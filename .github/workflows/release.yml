@@ -78,7 +78,6 @@ jobs:
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
           GOOGLE_OAUTH_WEB_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_WEB_CLIENT_ID }}
-          GOOGLE_OAUTH_WEB_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_WEB_CLIENT_SECRET }}
           GOOGLE_OAUTH_CALLBACK_URL: ${{ secrets.GOOGLE_OAUTH_CALLBACK_URL }}
         run: |
           {
@@ -86,12 +85,23 @@ jobs:
             echo "supabase.anon.key=$SUPABASE_ANON_KEY"
             echo "google.oauth.client_id=$GOOGLE_OAUTH_CLIENT_ID"
             echo "google.oauth.web_client_id=$GOOGLE_OAUTH_WEB_CLIENT_ID"
-            echo "google.oauth.web_client_secret=$GOOGLE_OAUTH_WEB_CLIENT_SECRET"
             echo "google.oauth.callback_url=$GOOGLE_OAUTH_CALLBACK_URL"
           } > local.properties
 
       - name: Run unit tests before release
         run: gradle testDebugUnitTest
+
+      - name: Write google-services.json from secret
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GOOGLE_SERVICES_JSON_BASE64}" ]; then
+            echo "::error::GOOGLE_SERVICES_JSON_BASE64 secret is empty"
+            exit 1
+          fi
+          echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > CampusOne/app/google-services.json
+          test -s CampusOne/app/google-services.json
 
       - name: Build signed release APK
         run: gradle assembleRelease

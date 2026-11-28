@@ -1066,7 +1066,7 @@ begin
   end if;
 
   insert into public.profiles (id, email, role, is_suspended, is_moderator_approved, created_at, updated_at)
-  values (v_uid, 'vvibhansh@gmail.com', 'SUPER_ADMIN', false, true,
+  values (v_uid, v_email, 'SUPER_ADMIN', false, true,
           (extract(epoch from now()) * 1000)::bigint,
           (extract(epoch from now()) * 1000)::bigint)
   on conflict (id) do update
