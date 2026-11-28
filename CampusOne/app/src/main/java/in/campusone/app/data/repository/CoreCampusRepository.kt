@@ -50,7 +50,7 @@ class CoreCampusRepository @Inject constructor(
 ) {
 
     companion object {
-        const val OWNER_EMAIL = "vvibhansh@gmail.com"
+        const val OWNER_EMAIL = ""
         private const val SYNC_THROTTLE_MILLIS = 60_000L
     }
 

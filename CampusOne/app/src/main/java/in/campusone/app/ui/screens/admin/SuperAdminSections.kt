@@ -400,7 +400,7 @@ private fun UserDetailDialog(
     onDismiss: () -> Unit
 ) {
     var selectedRole by remember(user.uid, user.role) { mutableStateOf(user.role) }
-    val isOwnerAccount = user.email.equals("vvibhansh@gmail.com", ignoreCase = true)
+    val isOwnerAccount = user.email.equals("", ignoreCase = true)
     val locked = isOwnerAccount || isSelf
 
     LaunchedEffect(user.uid) { onLoadAttendance() }
