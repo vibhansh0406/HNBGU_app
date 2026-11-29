@@ -194,8 +194,6 @@ private fun RowScope.NavSlot(
                         }
                     }
                 }
-                    }
-                }
             ) {
                 Icon(
                     imageVector = if (selected) destination.selectedIcon else destination.unselectedIcon,
