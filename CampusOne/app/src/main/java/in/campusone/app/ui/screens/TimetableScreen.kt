@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.animate.animateItem
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -228,7 +229,9 @@ fun TimetableScreen(
                         }
                     } else {
                         items(uiState.todaySchedule, key = { it.slot.id }) { evaluated ->
-                            TimetableSlotCard(slot = evaluated.slot, evaluated = evaluated)
+                            Box(Modifier.animateItem()) {
+                                TimetableSlotCard(slot = evaluated.slot, evaluated = evaluated)
+                            }
                         }
                     }
                 } else {
@@ -265,7 +268,9 @@ fun TimetableScreen(
                         }
                     } else {
                         items(daySlots, key = { it.id }) { slot ->
-                            TimetableSlotCard(slot = slot, evaluated = null)
+                            Box(Modifier.animateItem()) {
+                                TimetableSlotCard(slot = slot, evaluated = null)
+                            }
                         }
                     }
                 }

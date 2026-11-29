@@ -7,6 +7,7 @@ import android.os.ParcelFileDescriptor
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.animate.animateItem
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -1187,17 +1188,19 @@ fun NotesAndPyqScreen(
             }
 
             items(filtered, key = { it.id }) { res ->
-                StudyResourceCard(
-                    res = res,
-                    isCrOrModerator = isCrOrModerator,
-                    onOpenViewer = { viewingResource = res },
-                    onUpvote = { viewModel.upvoteResource(res.id) },
-                    onToggleBookmark = { viewModel.toggleBookmark(res.id, !res.isBookmarkedOffline) },
-                    onDownloadOffline = { viewModel.downloadResourceOffline(res) },
-                    onReport = { viewModel.reportResource(res.id) },
-                    onCrHide = { viewModel.crHideResource(res.id, true) },
-                    onRetryUpload = { viewModel.retryUpload(res.id) }
-                )
+                Box(Modifier.animateItem()) {
+                    StudyResourceCard(
+                        res = res,
+                        isCrOrModerator = isCrOrModerator,
+                        onOpenViewer = { viewingResource = res },
+                        onUpvote = { viewModel.upvoteResource(res.id) },
+                        onToggleBookmark = { viewModel.toggleBookmark(res.id, !res.isBookmarkedOffline) },
+                        onDownloadOffline = { viewModel.downloadResourceOffline(res) },
+                        onReport = { viewModel.reportResource(res.id) },
+                        onCrHide = { viewModel.crHideResource(res.id, true) },
+                        onRetryUpload = { viewModel.retryUpload(res.id) }
+                    )
+                }
             }
             if (filtered.isEmpty()) {
                 item {
@@ -1823,11 +1826,11 @@ fun AssignmentsScreen(
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                                 Icon(Icons.Default.Schedule, contentDescription = null, tint = MaterialTheme.colorScheme.onTertiaryContainer)
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text("NEXT DEADLINE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onTertiaryContainer, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                                    Text("Next deadline", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onTertiaryContainer, fontWeight = FontWeight.Bold)
                                     Text(nextDeadline.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onTertiaryContainer, fontWeight = FontWeight.Bold)
                                     Text(nextDeadline.subjectTag, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onTertiaryContainer)
                                 }
-                                FlagshipPill("UPCOMING", background = MaterialTheme.colorScheme.surface, foreground = MaterialTheme.colorScheme.secondary)
+                                FlagshipPill("Upcoming", background = MaterialTheme.colorScheme.surface, foreground = MaterialTheme.colorScheme.secondary)
                             }
                         }
                     }
@@ -2318,7 +2321,7 @@ fun ExamsAndSyllabusScreen(
                         FlagshipCard(containerColor = MaterialTheme.colorScheme.primaryContainer) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text("SYLLABUS COMPLETION", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                                    Text("Syllabus completion", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
                                     Text("${(overallProgress * 100).toInt()}% covered", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
                                     Text("$completedTopics of $totalTopics topics completed", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f))
                                 }

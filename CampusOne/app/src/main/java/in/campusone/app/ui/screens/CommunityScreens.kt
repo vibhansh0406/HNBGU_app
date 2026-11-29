@@ -1,6 +1,7 @@
 package `in`.campusone.app.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.animate.animateItem
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -406,13 +407,15 @@ private fun CommunityFeed(
                     verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
                 ) {
                     items(uiState.visiblePosts, key = { it.id }) { post ->
-                        CommunityPostCard(
-                            post = post,
-                            isOwn = post.authorUid == uiState.profile.uid,
-                            onClick = { onOpenPost(post.id) },
-                            onToggleLike = { onToggleLike(post) },
-                            onReport = { onReportPost(post) }
-                        )
+                        Box(Modifier.animateItem()) {
+                            CommunityPostCard(
+                                post = post,
+                                isOwn = post.authorUid == uiState.profile.uid,
+                                onClick = { onOpenPost(post.id) },
+                                onToggleLike = { onToggleLike(post) },
+                                onReport = { onReportPost(post) }
+                            )
+                        }
                     }
                     if (uiState.hasMore) {
                         item {

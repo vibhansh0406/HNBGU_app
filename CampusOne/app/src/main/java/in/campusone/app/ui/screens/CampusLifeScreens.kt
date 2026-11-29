@@ -3,6 +3,7 @@ package `in`.campusone.app.ui.screens
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.animate.animateItem
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -151,7 +152,7 @@ private fun EventsList(
     ) {
         items(events, key = { it.id }) { event ->
             C1SurfaceCard(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().animateItem(),
                 containerColor = MaterialTheme.colorScheme.surface
             ) {
                 Column(modifier = Modifier.padding(C1Spacing.lg)) {
@@ -209,7 +210,7 @@ private fun ClubsList(
     ) {
         items(clubs, key = { it.id }) { club ->
             C1SurfaceCard(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().animateItem(),
                 containerColor = MaterialTheme.colorScheme.surface
             ) {
                 Column(modifier = Modifier.padding(C1Spacing.lg)) {
@@ -662,7 +663,7 @@ fun CampusDirectoryScreen(
                 } else {
                     items(contacts, key = { it.id }) { contact ->
                         C1SurfaceCard(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().animateItem(),
                             containerColor = MaterialTheme.colorScheme.surface
                         ) {
                             Column(modifier = Modifier.padding(C1Spacing.lg)) {
