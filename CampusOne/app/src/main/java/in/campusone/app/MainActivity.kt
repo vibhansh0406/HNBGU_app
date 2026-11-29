@@ -101,6 +101,7 @@ import `in`.campusone.app.data.remote.AuthManager
 import `in`.campusone.app.data.remote.SupabaseSession
 import `in`.campusone.app.data.repository.CoreCampusRepository
 import `in`.campusone.app.data.remote.SupabaseSyncRepository
+import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.theme.C1GlassSurface
 import `in`.campusone.app.ui.theme.C1GlassVariant
 import `in`.campusone.app.ui.components.C1NavItem

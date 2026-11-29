@@ -107,6 +107,7 @@ import `in`.campusone.app.ui.theme.C1GlassSurface
 import `in`.campusone.app.ui.theme.C1GlassVariant
 import `in`.campusone.app.ui.theme.LocalReducedMotion
 import `in`.campusone.app.ui.theme.componentColors
+import `in`.campusone.app.ui.theme.extendedColors
 import `in`.campusone.app.ui.theme.glassColors
 import `in`.campusone.app.ui.theme.windowSize
 
