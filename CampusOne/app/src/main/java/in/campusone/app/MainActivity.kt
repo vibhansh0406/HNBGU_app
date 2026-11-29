@@ -474,7 +474,7 @@ fun CampusOneRoot(
             Column {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 NavigationBar(
-                    containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.90f),
                     tonalElevation = 0.dp
                 ) {
                     C1NavItem(
