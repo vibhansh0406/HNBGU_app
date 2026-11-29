@@ -159,11 +159,11 @@ class StudyAndCampusRepository @Inject constructor(
                 .select("*")
                 .eq("college_id", collegeId)
                 .order("created_at", ascending = false)
-                .limit(100)
+                .limit(1000)
                 .execute()
-            val lostFoundRows = remoteLostFound.data as? List<Map<String, Any>> ?: emptyList()
-            if (lostFoundRows.isNotEmpty()) {
-                campusLifeDao.upsertLostFound(lostFoundRows.mapNotNull { row ->
+            if (remoteLostFound.isSuccess) {
+                val lostFoundRows = remoteLostFound.data as? List<Map<String, Any>> ?: emptyList()
+                val syncedLostFound = lostFoundRows.mapNotNull { row ->
                     val itemId = row["id"] as? String ?: return@mapNotNull null
                     val createdAt = (row["created_at"] as? Number)?.toLong() ?: System.currentTimeMillis()
                     val resolved = row["is_resolved"] as? Boolean ?: false
@@ -188,7 +188,10 @@ class StudyAndCampusRepository @Inject constructor(
                         isFlagged = false,
                         createdAtMillis = createdAt
                     )
-                })
+                }
+                // Remove locally cached rows that were deleted or hidden remotely.
+                // On a failed request, keep the cache intact and retry next sync.
+                campusLifeDao.replaceLostFoundForCollege(collegeId, syncedLostFound)
             }
 
             val remoteAssignments = supabaseSync.downloadAssignments(sectionKey)

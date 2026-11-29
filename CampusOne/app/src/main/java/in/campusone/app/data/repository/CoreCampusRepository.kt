@@ -221,38 +221,44 @@ class CoreCampusRepository @Inject constructor(
             }
         if (subjects.isNotEmpty()) attendanceDao.upsertSubjects(subjects)
 
-        // Download notices independently — failure should not block timetable sync
-        val sectionNotices: List<Map<String, Any>> = supabaseSync.downloadNotices(sectionKey).getOrDefault(emptyList())
-        val globalNotices: List<Map<String, Any>> = supabaseSync.downloadNotices("global").getOrDefault(emptyList())
-        val remoteNotices = (sectionNotices + globalNotices).distinctBy { it["id"] }
-        val readIds = noticeDao.getReadNoticeIds(sectionKey).toSet()
-        noticeDao.replaceSectionNotices(sectionKey, remoteNotices.map { map ->
-            NoticeEntity(
-                id = map["id"] as? String ?: "notice_${System.currentTimeMillis()}",
-                sectionKey = sectionKey,
-                title = map["title"] as? String ?: "",
-                body = map["body"] as? String ?: "",
-                attachmentUrl = map["attachment_url"] as? String?,
-                attachmentType = runCatchingDefault({
-                    AttachmentType.valueOf(map["attachment_type"] as? String ?: "NONE")
-                }, AttachmentType.NONE),
-                isPinned = map["is_pinned"] == true,
-                category = map["category"] as? String ?: "GENERAL",
-                priority = map["priority"] as? String ?: "NORMAL",
-                isOfficial = map["is_official"] == true,
-                authorUid = map["author_uid"] as? String ?: "",
-                authorName = map["author_name"] as? String ?: "CampusOne",
-                authorRole = when ((map["author_role"] as? String)?.uppercase()) {
-                    "TEACHER", "CLUB_ADMIN" -> UserRole.MODERATOR
-                    "SUPER_ADMIN" -> UserRole.ADMIN
-                    else -> runCatchingDefault({
-                        UserRole.valueOf(map["author_role"] as? String ?: "CR")
-                    }, UserRole.CR)
-                },
-                createdAtMillis = TimestampUtils.toEpochMillis(map["created_at"]) ?: System.currentTimeMillis(),
-                isRead = map["is_read"] == true || map["id"] in readIds
-            )
-        })
+        // Replace the local notice feed only when BOTH cloud snapshots succeeded.
+        // A network/RLS failure must never be mistaken for an empty feed, otherwise
+        // a device could wipe its cached notices even though nothing was deleted.
+        val sectionNoticesResult = supabaseSync.downloadNotices(sectionKey)
+        val globalNoticesResult = supabaseSync.downloadNotices("global")
+        if (sectionNoticesResult.isSuccess && globalNoticesResult.isSuccess) {
+            val sectionNotices = sectionNoticesResult.getOrThrow()
+            val globalNotices = globalNoticesResult.getOrThrow()
+            val remoteNotices = (sectionNotices + globalNotices).distinctBy { it["id"] }
+            val readIds = noticeDao.getReadNoticeIds(sectionKey).toSet()
+            noticeDao.replaceSectionNotices(sectionKey, remoteNotices.map { map ->
+                NoticeEntity(
+                    id = map["id"] as? String ?: "notice_${System.currentTimeMillis()}",
+                    sectionKey = sectionKey,
+                    title = map["title"] as? String ?: "",
+                    body = map["body"] as? String ?: "",
+                    attachmentUrl = map["attachment_url"] as? String?,
+                    attachmentType = runCatchingDefault({
+                        AttachmentType.valueOf(map["attachment_type"] as? String ?: "NONE")
+                    }, AttachmentType.NONE),
+                    isPinned = map["is_pinned"] == true,
+                    category = map["category"] as? String ?: "GENERAL",
+                    priority = map["priority"] as? String ?: "NORMAL",
+                    isOfficial = map["is_official"] == true,
+                    authorUid = map["author_uid"] as? String ?: "",
+                    authorName = map["author_name"] as? String ?: "CampusOne",
+                    authorRole = when ((map["author_role"] as? String)?.uppercase()) {
+                        "TEACHER", "CLUB_ADMIN" -> UserRole.MODERATOR
+                        "SUPER_ADMIN" -> UserRole.ADMIN
+                        else -> runCatchingDefault({
+                            UserRole.valueOf(map["author_role"] as? String ?: "CR")
+                        }, UserRole.CR)
+                    },
+                    createdAtMillis = TimestampUtils.toEpochMillis(map["created_at"]) ?: System.currentTimeMillis(),
+                    isRead = map["is_read"] == true || map["id"] in readIds
+                )
+            })
+        }
 
         restoreAttendanceFromCloud()
     }
