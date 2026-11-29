@@ -229,7 +229,6 @@ fun CampusOneTheme(
                     .fillMaxSize()
                     .background(MaterialTheme.colorScheme.background)
             ) {
-                LiquidBackdrop()
                 content()
             }
         }

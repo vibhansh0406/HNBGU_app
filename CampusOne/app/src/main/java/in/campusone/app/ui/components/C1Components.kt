@@ -787,20 +787,13 @@ fun C1TopBar(
     actions: (@Composable androidx.compose.foundation.layout.RowScope.() -> Unit)? = null,
     centerTitle: Boolean = false
 ) {
-    C1GlassSurface(
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = C1Spacing.lg, vertical = C1Spacing.sm),
-        shape = C1Radius.lg,
-        variant = C1GlassVariant.NAVIGATION
+            .padding(horizontal = C1Spacing.lg, vertical = C1Spacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = if (centerTitle) Arrangement.Center else Arrangement.spacedBy(C1Spacing.md)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = C1Spacing.md, vertical = C1Spacing.sm),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = if (centerTitle) Arrangement.Center else Arrangement.spacedBy(C1Spacing.md)
-        ) {
         if (onBack != null) {
             val onBackClick = onBack
             IconButton(onClick = onBackClick, modifier = Modifier.size(C1Height.touch)) {
@@ -846,7 +839,6 @@ fun C1TopBar(
                     )
                 }
             }
-        }
         }
     }
 }
@@ -1338,20 +1330,13 @@ fun C1AppBar(
     onBack: (() -> Unit)? = null,
     actions: (@Composable RowScope.() -> Unit)? = null
 ) {
-    C1GlassSurface(
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = C1Spacing.lg, vertical = C1Spacing.sm),
-        shape = C1Radius.lg,
-        variant = C1GlassVariant.NAVIGATION
+            .padding(horizontal = C1Spacing.lg, vertical = C1Spacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = C1Spacing.md, vertical = C1Spacing.sm),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
-        ) {
         if (onBack != null) {
             val onBackClick = onBack
             IconButton(onClick = onBackClick, modifier = Modifier.size(C1Height.touch)) {
@@ -1378,7 +1363,6 @@ fun C1AppBar(
         }
         if (actions != null) {
             actions()
-        }
         }
     }
 }
