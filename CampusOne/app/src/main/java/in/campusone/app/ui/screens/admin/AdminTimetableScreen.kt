@@ -154,7 +154,7 @@ fun AdminTimetableScreen(
             ) {
                 C1SurfaceCard(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
-                    containerColor = MaterialTheme.colorScheme.surface
+                    containerColor = androidx.compose.ui.graphics.Color.Transparent
                 ) {
                     Column(modifier = Modifier.padding(C1Spacing.lg)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
