@@ -56,6 +56,7 @@ class UserPreferencesRepository @Inject constructor(
         val ASSIGNMENT_REMINDERS_ENABLED = booleanPreferencesKey("assignment_reminders_enabled")
         val EXAM_REMINDERS_ENABLED = booleanPreferencesKey("exam_reminders_enabled")
         val EVENT_REMINDERS_ENABLED = booleanPreferencesKey("event_reminders_enabled")
+        val THEME_MODE = stringPreferencesKey("theme_mode") // system, light, dark
     }
 
     val isOnboarded: Flow<Boolean> = context.dataStore.data.map { it[Keys.IS_ONBOARDED] ?: false }
@@ -88,6 +89,7 @@ class UserPreferencesRepository @Inject constructor(
     val assignmentRemindersEnabled: Flow<Boolean> = context.dataStore.data.map { it[Keys.ASSIGNMENT_REMINDERS_ENABLED] ?: true }
     val examRemindersEnabled: Flow<Boolean> = context.dataStore.data.map { it[Keys.EXAM_REMINDERS_ENABLED] ?: true }
     val eventRemindersEnabled: Flow<Boolean> = context.dataStore.data.map { it[Keys.EVENT_REMINDERS_ENABLED] ?: true }
+    val themeMode: Flow<String> = context.dataStore.data.map { it[Keys.THEME_MODE] ?: "system" }
 
     suspend fun setNotificationsEnabled(enabled: Boolean) {
         context.dataStore.edit { it[Keys.NOTIFICATIONS_ENABLED] = enabled }
@@ -161,6 +163,10 @@ class UserPreferencesRepository @Inject constructor(
             prefs[Keys.USER_PROFILE_JSON] = json.encodeToString(updated)
             prefs[Keys.REMINDER_LEAD_MINS] = updated.reminderLeadMinutes
         }
+    }
+
+    suspend fun setThemeMode(mode: String) {
+        context.dataStore.edit { it[Keys.THEME_MODE] = mode }
     }
 
     suspend fun switchLanguage(langTag: String) {

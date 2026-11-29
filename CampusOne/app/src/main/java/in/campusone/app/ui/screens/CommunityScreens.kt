@@ -243,7 +243,7 @@ private fun CommunityFeed(
 ) {
     Column(modifier = Modifier
         .fillMaxSize()
-        .background(MaterialTheme.colorScheme.background)
+        
     ) {
         // Header
         Row(
@@ -533,7 +533,7 @@ private fun CommunityPostDetail(
     var commentText by remember { mutableStateOf("") }
     Column(modifier = Modifier
         .fillMaxSize()
-        .background(MaterialTheme.colorScheme.background)
+        
     ) {
         Row(
             modifier = Modifier
@@ -903,7 +903,7 @@ fun NotificationsScreen(
 
     Box(modifier = Modifier
         .fillMaxSize()
-        .background(MaterialTheme.colorScheme.background)
+        
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
@@ -1044,7 +1044,7 @@ fun StudentProfileScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            
             .verticalScroll(rememberScrollState())
             .widthIn(max = 720.dp)
             .padding(horizontal = C1Spacing.pagePadding(windowSize), vertical = C1Spacing.lg),

@@ -69,9 +69,9 @@ import `in`.campusone.app.domain.usecase.AttendanceHealth
 import `in`.campusone.app.ui.viewmodel.CoreUiState
 import `in`.campusone.app.ui.theme.CampusOneBrandGreen
 import `in`.campusone.app.ui.theme.C1Height
+import `in`.campusone.app.ui.theme.C1GlassSurface
+import `in`.campusone.app.ui.theme.C1GlassVariant
 import `in`.campusone.app.ui.theme.C1Radius
-import `in`.campusone.app.ui.theme.C1Spacing
-import `in`.campusone.app.ui.theme.componentColors
 import `in`.campusone.app.ui.theme.extendedColors
 import `in`.campusone.app.ui.theme.windowSize
 import `in`.campusone.app.ui.components.C1Button
@@ -110,7 +110,7 @@ private val FlagshipInk: Color
 private val FlagshipMuted: Color
     @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
 private val FlagshipCanvas: Color
-    @Composable get() = MaterialTheme.colorScheme.background
+    @Composable get() = Color.Transparent
 private val FlagshipLine: Color
     @Composable get() = MaterialTheme.colorScheme.outlineVariant
 
@@ -128,7 +128,6 @@ fun FlagshipAppHeader(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
-            .background(MaterialTheme.colorScheme.background)
             .padding(horizontal = C1Spacing.pagePadding(ws), vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -218,7 +217,7 @@ fun FlagshipSubHeader(
     actions: (@Composable androidx.compose.foundation.layout.RowScope.() -> Unit)? = null
 ) {
     val ws = windowSize
-    Column(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -276,19 +275,22 @@ fun FlagshipPageTitle(
 @Composable
 fun FlagshipCard(
     modifier: Modifier = Modifier,
-    containerColor: Color = componentColors.cardBackground,
+    containerColor: Color = Color.Unspecified,
     contentPadding: PaddingValues = PaddingValues(C1Spacing.lg),
     onClick: (() -> Unit)? = null,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit
 ) {
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+    val tint = when {
+        containerColor == Color.Unspecified -> Color.Unspecified
+        containerColor == MaterialTheme.colorScheme.surface -> Color.Unspecified
+        else -> containerColor
+    }
+    `in`.campusone.app.ui.theme.C1GlassSurface(
+        modifier = modifier.fillMaxWidth(),
         shape = C1Radius.card,
-        color = containerColor,
-        border = androidx.compose.foundation.BorderStroke(1.dp, FlagshipLine),
-        shadowElevation = 0.dp
+        variant = if (onClick != null) C1GlassVariant.RAISED else C1GlassVariant.PANEL,
+        tint = tint,
+        onClick = onClick
     ) {
         Column(modifier = Modifier.padding(contentPadding), content = content)
     }
@@ -300,7 +302,7 @@ fun FlagshipPill(
     background: Color = MaterialTheme.colorScheme.primaryContainer,
     foreground: Color = MaterialTheme.colorScheme.onPrimaryContainer
 ) {
-    Surface(shape = C1Radius.pill, color = background) {
+    C1GlassSurface(shape = C1Radius.pill, variant = C1GlassVariant.SUBTLE, tint = background) {
         Text(
             text,
             modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),

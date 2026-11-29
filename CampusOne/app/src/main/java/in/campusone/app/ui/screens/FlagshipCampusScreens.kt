@@ -78,7 +78,7 @@ private val CampusPageGreen: Color
 private val CampusPageGreenSoft: Color
     @Composable get() = MaterialTheme.colorScheme.primaryContainer
 private val CampusPageCanvas: Color
-    @Composable get() = MaterialTheme.colorScheme.background
+    @Composable get() = Color.Transparent
 private val CampusPageBlue: Color
     @Composable get() = extendedColors.infoContainer
 private val CampusPageOchre: Color

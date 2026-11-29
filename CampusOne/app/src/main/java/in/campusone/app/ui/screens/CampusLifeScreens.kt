@@ -103,7 +103,7 @@ fun EventsAndClubsScreen(
     ) { innerPadding ->
         Box(modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            
             .padding(innerPadding)
         ) {
             when (selectedTab) {
@@ -341,7 +341,7 @@ fun LostAndFoundScreen(
     ) { innerPadding ->
         Column(modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            
             .padding(innerPadding)
         ) {
             Row(
@@ -589,7 +589,7 @@ fun CampusDirectoryScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
+                
                 .padding(innerPadding),
             contentAlignment = Alignment.TopCenter
         ) {
