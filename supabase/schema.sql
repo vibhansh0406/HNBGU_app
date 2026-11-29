@@ -1984,6 +1984,11 @@ create policy "notifications_update_own" on public.notifications
   using (user_id = auth.uid())
   with check (user_id = auth.uid());
 
+drop policy if exists "notifications_delete_own" on public.notifications;
+create policy "notifications_delete_own" on public.notifications
+  for delete to authenticated
+  using (user_id = auth.uid());
+
 -- ---- Moderation RPC for community content --------------------------------
 create or replace function public.admin_moderate_community(
   p_target_type text,
@@ -2056,7 +2061,7 @@ grant select on public.notifications to authenticated;
 grant insert, update, delete on public.community_posts to authenticated;
 grant insert, update, delete on public.community_comments to authenticated;
 grant insert, delete on public.community_likes to authenticated;
-grant update on public.notifications to authenticated;
+grant update, delete on public.notifications to authenticated;
 
 revoke all on public.community_posts from anon;
 revoke all on public.community_comments from anon;
