@@ -422,6 +422,7 @@ fun C1StatTile(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.Transparent)))
                 .padding(horizontal = C1Spacing.lg, vertical = C1Spacing.md),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1885,7 +1886,9 @@ fun C1ListItem(
         )
     ) {
         Row(
-            modifier = Modifier.padding(vertical = C1Spacing.md, horizontal = C1Spacing.md),
+            modifier = Modifier
+                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.Transparent)))
+                .padding(vertical = C1Spacing.md, horizontal = C1Spacing.md),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
         ) {
@@ -2036,6 +2039,8 @@ fun HubActionCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .animateContentSize()
+                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.18f), Color.Transparent)))
                 .padding(C1Spacing.md),
             verticalArrangement = Arrangement.spacedBy(C1Spacing.sm),
             horizontalAlignment = Alignment.CenterHorizontally
