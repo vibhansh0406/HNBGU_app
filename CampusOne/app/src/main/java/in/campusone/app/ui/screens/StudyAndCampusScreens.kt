@@ -1,5 +1,13 @@
 package `in`.campusone.app.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
+
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.pdf.PdfRenderer
@@ -1040,7 +1048,19 @@ fun MoreHubScreen(
                     .background(MaterialTheme.colorScheme.background.copy(alpha = 0.14f))
                     .padding(innerPadding)
             ) {
-                when (activeScreen) {
+                AnimatedContent(
+                    targetState = activeScreen,
+                    transitionSpec = {
+                        (fadeIn(animationSpec = tween(220)) +
+                            slideInVertically(animationSpec = tween(240)) { height -> height / 28 })
+                            .togetherWith(
+                                fadeOut(animationSpec = tween(140)) +
+                                    slideOutVertically(animationSpec = tween(140)) { height -> -height / 40 }
+                            )
+                    },
+                    label = "moreModuleTransition"
+                ) { displayedScreen ->
+                    when (displayedScreen) {
                     MoreSubScreen.CAMPUS_COMMUNITY,
                     MoreSubScreen.COMMUNITY,
                     MoreSubScreen.NOTIFICATIONS,
@@ -1146,6 +1166,7 @@ fun MoreHubScreen(
                         adminState, adminViewModel, onBack = { activeScreen = MoreSubScreen.SUPER_ADMIN }
                     )
                     MoreSubScreen.HUB -> Unit
+                    }
                 }
             }
         }
