@@ -642,12 +642,15 @@ class SupabaseSyncRepository @Inject constructor(
         return result.data as? List<Map<String, Any>> ?: emptyList()
     }
 
-    suspend fun deleteLostFound(itemId: String): Boolean {
-        if (!isSyncedEnabled()) return false
-        val result = supabaseClient.from("lost_found_items").eq("id", itemId).delete()
-        if (!result.isSuccess) logFailure("lost & found delete", result.error)
-        return result.isSuccess
-    }
+    suspend fun deleteLostFound(itemId: String): Boolean =
+        callAdmin(
+            "admin_moderate_content",
+            mapOf(
+                "p_target_type" to "LOST_FOUND",
+                "p_target_id" to itemId,
+                "p_action" to "DELETE"
+            )
+        )
 
     suspend fun deleteAssignmentRemote(id: String): Boolean {
         if (!isSyncedEnabled()) return false
@@ -903,11 +906,13 @@ class SupabaseSyncRepository @Inject constructor(
         return result.isSuccess
     }
 
-    suspend fun deleteNotification(notificationId: String): Boolean {
-        if (!isSyncedEnabled()) return false
+    suspend fun deleteNotification(notificationId: String, userId: String): Boolean {
+        if (!isSyncedEnabled() || userId != currentUserId) return false
         val result = supabaseClient.from("notifications")
             .eq("id", notificationId)
+            .eq("user_id", userId)
             .delete()
+        if (!result.isSuccess) logFailure("notification delete", result.error)
         return result.isSuccess
     }
 
