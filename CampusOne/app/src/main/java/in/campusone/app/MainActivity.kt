@@ -101,7 +101,7 @@ import `in`.campusone.app.data.remote.AuthManager
 import `in`.campusone.app.data.remote.SupabaseSession
 import `in`.campusone.app.data.repository.CoreCampusRepository
 import `in`.campusone.app.data.remote.SupabaseSyncRepository
-import `in`.campusone.app.ui.components.C1GlassSurface
+import `in`.campusone.app.ui.theme.C1GlassSurface
 import `in`.campusone.app.ui.theme.C1GlassVariant
 import `in`.campusone.app.ui.components.C1NavItem
 import `in`.campusone.app.ui.screens.AttendanceScreen
@@ -254,7 +254,7 @@ class MainActivity : AppCompatActivity() {
                 config.screenWidthDp < 1200 -> `in`.campusone.app.ui.theme.C1WindowSize.LARGE
                 else -> `in`.campusone.app.ui.theme.C1WindowSize.EXPANDED
             }
-            val themeMode by preferences.themeMode.collectAsStateWithLifecycle()
+            val themeMode by preferences.themeMode.collectAsStateWithLifecycle(initialValue = "system")
             val darkTheme = when (themeMode) {
                 "dark" -> true
                 "light" -> false
