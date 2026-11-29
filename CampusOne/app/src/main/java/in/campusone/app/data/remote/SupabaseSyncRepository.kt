@@ -544,6 +544,10 @@ class SupabaseSyncRepository @Inject constructor(
             .eq("section_key", sectionKey)
             .order("due_date_epoch_millis", ascending = true)
             .execute()
+        if (!result.isSuccess) {
+            logFailure("downloadAssignments", result.error)
+            throw IllegalStateException("Could not refresh assignments; cached content was kept")
+        }
         return result.data as? List<Map<String, Any>> ?: emptyList()
     }
 
@@ -557,6 +561,47 @@ class SupabaseSyncRepository @Inject constructor(
         return result.isSuccess
     }
 
+    suspend fun uploadSyllabusTopics(sectionKey: String, topics: List<Map<String, Any>>): Boolean {
+        if (!isSyncedEnabled() || topics.isEmpty()) return false
+        val result = supabaseClient.from("syllabus_topics").upsert(topics)
+        if (!result.isSuccess) logFailure("syllabus topic upsert", result.error)
+        return result.isSuccess
+    }
+
+    suspend fun uploadSubject(sectionKey: String, subject: Map<String, Any>): Boolean {
+        if (!isSyncedEnabled()) return false
+        val result = supabaseClient.from("subjects").upsert(listOf(subject))
+        if (!result.isSuccess) logFailure("subject upsert", result.error)
+        return result.isSuccess
+    }
+
+    suspend fun downloadSubjects(sectionKey: String): List<Map<String, Any>> {
+        if (!isSyncedEnabled()) return emptyList()
+        val result = supabaseClient.from("subjects")
+            .select("*")
+            .eq("section_key", sectionKey)
+            .execute()
+        if (!result.isSuccess) {
+            logFailure("subject download", result.error)
+            throw IllegalStateException("Could not refresh subjects; cached data was kept")
+        }
+        return result.data as? List<Map<String, Any>> ?: emptyList()
+    }
+
+    suspend fun downloadSyllabusTopics(sectionKey: String): List<Map<String, Any>> {
+        if (!isSyncedEnabled()) return emptyList()
+        val result = supabaseClient.from("syllabus_topics")
+            .select("*")
+            .eq("section_key", sectionKey)
+            .order("unit_number", ascending = true)
+            .execute()
+        if (!result.isSuccess) {
+            logFailure("syllabus topic download", result.error)
+            throw IllegalStateException("Could not refresh syllabus topics; cached data was kept")
+        }
+        return result.data as? List<Map<String, Any>> ?: emptyList()
+    }
+
     suspend fun downloadExams(sectionKey: String): List<Map<String, Any>> {
         if (!isSyncedEnabled()) return emptyList()
         val result = supabaseClient.from("exams")
@@ -564,6 +609,10 @@ class SupabaseSyncRepository @Inject constructor(
             .eq("section_key", sectionKey)
             .order("exam_date_epoch_millis", ascending = true)
             .execute()
+        if (!result.isSuccess) {
+            logFailure("downloadExams", result.error)
+            throw IllegalStateException("Could not refresh exams; cached content was kept")
+        }
         return result.data as? List<Map<String, Any>> ?: emptyList()
     }
 
@@ -584,15 +633,21 @@ class SupabaseSyncRepository @Inject constructor(
             .eq("section_key", sectionKey)
             .order("created_at", ascending = false)
             .execute()
+        if (!result.isSuccess) {
+            logFailure("downloadStudyResources", result.error)
+            throw IllegalStateException("Could not refresh study_resources; cached content was kept")
+        }
         return result.data as? List<Map<String, Any>> ?: emptyList()
     }
 
     // =========================================================================
     // CLUBS SYNC
     // =========================================================================
-    suspend fun uploadClubs(collegeId: String, clubs: List<Map<String, Any>>) {
-        if (!isSyncedEnabled() || clubs.isEmpty()) return
-        supabaseClient.from("clubs").upsert(clubs)
+    suspend fun uploadClubs(collegeId: String, clubs: List<Map<String, Any>>): Boolean {
+        if (!isSyncedEnabled() || clubs.isEmpty()) return false
+        val result = supabaseClient.from("clubs").upsert(clubs)
+        if (!result.isSuccess) logFailure("club upsert", result.error)
+        return result.isSuccess
     }
 
     suspend fun downloadClubs(collegeId: String): List<Map<String, Any>> {
@@ -601,15 +656,21 @@ class SupabaseSyncRepository @Inject constructor(
             .select("*")
             .eq("college_id", collegeId)
             .execute()
+        if (!result.isSuccess) {
+            logFailure("downloadClubs", result.error)
+            throw IllegalStateException("Could not refresh clubs; cached content was kept")
+        }
         return result.data as? List<Map<String, Any>> ?: emptyList()
     }
 
     // =========================================================================
     // EVENTS SYNC
     // =========================================================================
-    suspend fun uploadEvents(collegeId: String, events: List<Map<String, Any>>) {
-        if (!isSyncedEnabled() || events.isEmpty()) return
-        supabaseClient.from("campus_events").upsert(events)
+    suspend fun uploadEvents(collegeId: String, events: List<Map<String, Any>>): Boolean {
+        if (!isSyncedEnabled() || events.isEmpty()) return false
+        val result = supabaseClient.from("campus_events").upsert(events)
+        if (!result.isSuccess) logFailure("event upsert", result.error)
+        return result.isSuccess
     }
 
     suspend fun downloadEvents(collegeId: String): List<Map<String, Any>> {
@@ -618,6 +679,10 @@ class SupabaseSyncRepository @Inject constructor(
             .select("*")
             .eq("college_id", collegeId)
             .execute()
+        if (!result.isSuccess) {
+            logFailure("downloadEvents", result.error)
+            throw IllegalStateException("Could not refresh campus_events; cached content was kept")
+        }
         return result.data as? List<Map<String, Any>> ?: emptyList()
     }
 
@@ -635,88 +700,65 @@ class SupabaseSyncRepository @Inject constructor(
             .select("*")
             .eq("college_id", collegeId)
             .execute()
+        if (!result.isSuccess) {
+            logFailure("downloadLostFound", result.error)
+            throw IllegalStateException("Could not refresh lost_found_items; cached content was kept")
+        }
         return result.data as? List<Map<String, Any>> ?: emptyList()
     }
 
+
     suspend fun deleteLostFound(itemId: String): Boolean =
-        callAdmin(
-            "admin_moderate_content",
-            mapOf(
-                "p_target_type" to "LOST_FOUND",
-                "p_target_id" to itemId,
-                "p_action" to "DELETE"
-            )
+        adminModerateContent("LOST_FOUND", itemId, "DELETE")
+
+    suspend fun deleteAssignmentRemote(id: String): Boolean =
+        adminModerateContent("ASSIGNMENT", id, "DELETE")
+
+    suspend fun deleteExamRemote(id: String): Boolean =
+        adminModerateContent("EXAM", id, "DELETE")
+
+    suspend fun deleteSyllabusTopicRemote(id: String): Boolean =
+        adminModerateContent("SYLLABUS_TOPIC", id, "DELETE")
+
+    suspend fun deleteStudyResourceRemote(id: String): Boolean =
+        adminModerateContent("RESOURCE", id, "DELETE")
+
+    suspend fun deleteClubRemote(id: String): Boolean =
+        adminModerateContent("CLUB", id, "DELETE")
+
+    suspend fun deleteEventRemote(id: String): Boolean =
+        adminModerateContent("EVENT", id, "DELETE")
+
+    suspend fun deleteDirectoryContactRemote(id: String): Boolean =
+        adminModerateContent("DIRECTORY_CONTACT", id, "DELETE")
+
+    suspend fun deleteSubjectRemote(id: String): Boolean =
+        adminModerateContent("SUBJECT", id, "DELETE")
+
+    suspend fun downloadDeletedContentTombstones(
+        sectionKey: String,
+        collegeId: String
+    ): List<Map<String, Any>> {
+        if (!isSyncedEnabled()) return emptyList()
+        val result = supabaseClient.rpc(
+            "campusone_list_deleted_content",
+            mapOf("p_section_key" to sectionKey, "p_college_id" to collegeId)
         )
-
-    suspend fun deleteAssignmentRemote(id: String): Boolean {
-        if (!isSyncedEnabled()) return false
-        val result = supabaseClient.from("assignments").eq("id", id).delete()
-        if (!result.isSuccess) logFailure("assignment delete", result.error)
-        return result.isSuccess
-    }
-
-    suspend fun deleteExamRemote(id: String): Boolean {
-        if (!isSyncedEnabled()) return false
-        val result = supabaseClient.from("exams").eq("id", id).delete()
-        if (!result.isSuccess) logFailure("exam delete", result.error)
-        return result.isSuccess
-    }
-
-    suspend fun deleteSyllabusTopicRemote(id: String): Boolean {
-        if (!isSyncedEnabled()) return false
-        val result = supabaseClient.from("syllabus_topics").eq("id", id).delete()
-        if (!result.isSuccess) logFailure("syllabus topic delete", result.error)
-        return result.isSuccess
-    }
-
-    suspend fun deleteStudyResourceRemote(id: String): Boolean {
-        if (!isSyncedEnabled()) return false
-        val result = supabaseClient.from("study_resources").eq("id", id).delete()
-        if (!result.isSuccess) logFailure("study resource delete", result.error)
-        return result.isSuccess
-    }
-
-    suspend fun deleteClubRemote(id: String): Boolean {
-        if (!isSyncedEnabled()) return false
-        val result = supabaseClient.from("clubs").eq("id", id).delete()
-        if (!result.isSuccess) logFailure("club delete", result.error)
-        return result.isSuccess
-    }
-
-    suspend fun deleteEventRemote(id: String): Boolean {
-        if (!isSyncedEnabled()) return false
-        val result = supabaseClient.from("campus_events").eq("id", id).delete()
-        if (!result.isSuccess) logFailure("event delete", result.error)
-        return result.isSuccess
-    }
-
-    suspend fun deleteDirectoryContactRemote(id: String): Boolean {
-        if (!isSyncedEnabled()) return false
-        val result = supabaseClient.from("directory_contacts").eq("id", id).delete()
-        if (!result.isSuccess) logFailure("directory contact delete", result.error)
-        return result.isSuccess
-    }
-
-    suspend fun deleteSubjectRemote(id: String): Boolean {
-        if (!isSyncedEnabled()) return false
-        val result = supabaseClient.from("subjects").eq("id", id).delete()
-        if (!result.isSuccess) logFailure("subject delete", result.error)
-        return result.isSuccess
-    }
-
-    suspend fun deleteTimetableImportRemote(id: String): Boolean {
-        if (!isSyncedEnabled()) return false
-        val result = supabaseClient.from("timetable_imports").eq("id", id).delete()
-        if (!result.isSuccess) logFailure("timetable import delete", result.error)
-        return result.isSuccess
+        if (!result.isSuccess) {
+            logFailure("deleted content sync", result.error)
+            throw IllegalStateException("Could not sync deleted-content markers; local data was kept")
+        }
+        return result.data as? List<Map<String, Any>> ?: emptyList()
     }
 
     // =========================================================================
     // DIRECTORY SYNC
     // =========================================================================
-    suspend fun uploadDirectory(collegeId: String, contacts: List<Map<String, Any>>) {
-        if (!isSyncedEnabled() || contacts.isEmpty()) return
-        supabaseClient.from("directory_contacts").upsert(contacts)
+    suspend fun uploadDirectory(collegeId: String, contacts: List<Map<String, Any>>): Boolean {
+        if (!isSyncedEnabled() || contacts.isEmpty()) return false
+        val result = supabaseClient.from("directory_contacts").upsert(contacts)
+        if (!result.isSuccess) logFailure("directory contact upsert", result.error)
+        return result.isSuccess
     }
 
     suspend fun downloadDirectory(collegeId: String): List<Map<String, Any>> {
@@ -725,6 +767,10 @@ class SupabaseSyncRepository @Inject constructor(
             .select("*")
             .eq("college_id", collegeId)
             .execute()
+        if (!result.isSuccess) {
+            logFailure("downloadDirectory", result.error)
+            throw IllegalStateException("Could not refresh directory_contacts; cached content was kept")
+        }
         return result.data as? List<Map<String, Any>> ?: emptyList()
     }
 
