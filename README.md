@@ -55,16 +55,17 @@ CampusOne is a campus management application for HNB Garhwal University (HNBGU) 
    ```
    supabase.url=YOUR_SUPABASE_URL
    supabase.anon.key=YOUR_SUPABASE_ANON_KEY
-   google.oauth.client_id=YOUR_GOOGLE_CLIENT_ID
-   google.oauth.web_client_id=YOUR_GOOGLE_WEB_CLIENT_ID
-   google.oauth.web_client_secret=YOUR_GOOGLE_WEB_CLIENT_SECRET
-   google.oauth.callback_url=YOUR_SUPABASE_AUTH_CALLBACK_URL
-   sdk.dir=/path/to/your/android/sdk
-   ```
+    google.oauth.client_id=YOUR_GOOGLE_CLIENT_ID
+    google.oauth.web_client_id=YOUR_GOOGLE_WEB_CLIENT_ID
+    google.oauth.callback_url=YOUR_SUPABASE_AUTH_CALLBACK_URL
+    sdk.dir=/path/to/your/android/sdk
+    ```
 
-2. Apply Supabase schema migrations from `supabase/migrations/` to your Supabase project.
+2. Add your Firebase config: copy `CampusOne/app/google-services.json.example` to `CampusOne/app/google-services.json` and fill in values from the Firebase console. This file is git-ignored; never commit it. For CI, store it as the GitHub Actions secret `GOOGLE_SERVICES_JSON_BASE64` (`base64 -w0 google-services.json`).
 
-3. Build the debug APK:
+3. Apply Supabase schema migrations from `supabase/migrations/` to your Supabase project.
+
+4. Build the debug APK:
    ```
    cd CampusOne
    ./gradlew assembleDebug

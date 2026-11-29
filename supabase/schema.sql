@@ -1055,30 +1055,30 @@ create or replace function public.owner_recover_admin()
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
-as $$
-declare
-  v_uid uuid := auth.uid();
-  v_email text := public.campusone_caller_email();
+set search_path = 'public'
+as $function$
+declare v_uid uuid := auth.uid();
 begin
   if v_uid is null or v_uid <> 'b2b52ade-0fcc-4e1d-9c39-ca284789c960'::uuid then
-    return jsonb_build_object('ok', false, 'error', 'Owner identity required');
+    return jsonb_build_object('ok',false,'error','Owner identity required');
   end if;
 
-  insert into public.profiles (id, email, role, is_suspended, is_moderator_approved, created_at, updated_at)
-  values (v_uid, v_email, 'SUPER_ADMIN', false, true,
-          (extract(epoch from now()) * 1000)::bigint,
-          (extract(epoch from now()) * 1000)::bigint)
+  insert into public.profiles (
+    id,email,role,is_suspended,is_moderator_approved,created_at,updated_at
+  )
+  select v_uid,lower(u.email),'SUPER_ADMIN',false,true,
+    (extract(epoch from now())*1000)::bigint,
+    (extract(epoch from now())*1000)::bigint
+  from auth.users u where u.id=v_uid
   on conflict (id) do update
-    set role = 'SUPER_ADMIN',
-        is_suspended = false,
-        is_moderator_approved = true,
-        updated_at = (extract(epoch from now()) * 1000)::bigint;
+    set email=lower((select u.email from auth.users u where u.id=v_uid)),
+        role='SUPER_ADMIN',is_suspended=false,is_moderator_approved=true,
+        updated_at=(extract(epoch from now())*1000)::bigint;
 
-  perform public.campusone_audit('owner_recover_admin', 'profile', v_uid::text, '{}'::jsonb);
-  return jsonb_build_object('ok', true, 'role', 'SUPER_ADMIN');
+  perform public.campusone_audit('owner_recover_admin','profile',v_uid::text,'{}'::jsonb);
+  return jsonb_build_object('ok',true,'role','SUPER_ADMIN');
 end;
-$$;
+$function$;
 
 -- =========================================================================
 -- ROW LEVEL SECURITY — deny by default
@@ -1278,16 +1278,21 @@ create policy "campusone_storage_read" on storage.objects
 
 drop policy if exists "campusone_storage_insert" on storage.objects;
 create policy "campusone_storage_insert" on storage.objects
-  for insert to authenticated with check (bucket_id = 'study-resources');
+  for insert to authenticated
+  with check (bucket_id = 'study-resources' and name like 'resources/%');
 
+-- Only the uploader (owner_id) or staff may modify/delete an object.
+-- Objects created with the service key (Storage Worker) have no owner => staff only.
 drop policy if exists "campusone_storage_update" on storage.objects;
 create policy "campusone_storage_update" on storage.objects
-  for update to authenticated using (bucket_id = 'study-resources')
-  with check (bucket_id = 'study-resources');
+  for update to authenticated
+  using (bucket_id = 'study-resources' and (owner_id = (select auth.uid())::text or exists (select 1 from public.profiles p where p.id = auth.uid() and p.role in ('SUPER_ADMIN','ADMIN','MODERATOR','CR') and p.is_suspended = false)))
+  with check (bucket_id = 'study-resources' and (owner_id = (select auth.uid())::text or exists (select 1 from public.profiles p where p.id = auth.uid() and p.role in ('SUPER_ADMIN','ADMIN','MODERATOR','CR') and p.is_suspended = false)));
 
 drop policy if exists "campusone_storage_delete" on storage.objects;
 create policy "campusone_storage_delete" on storage.objects
-  for delete to authenticated using (bucket_id = 'study-resources');
+  for delete to authenticated
+  using (bucket_id = 'study-resources' and (owner_id = (select auth.uid())::text or exists (select 1 from public.profiles p where p.id = auth.uid() and p.role in ('SUPER_ADMIN','ADMIN','MODERATOR','CR') and p.is_suspended = false)));
 -- =========================================================================
 -- MISSION 4 — COMMUNITY, DISCUSSIONS, NOTIFICATIONS, ANNOUNCEMENTS
 -- =========================================================================
