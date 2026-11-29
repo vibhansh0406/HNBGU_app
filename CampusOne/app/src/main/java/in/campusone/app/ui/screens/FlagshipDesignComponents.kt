@@ -1,6 +1,5 @@
 package `in`.campusone.app.ui.screens
 
-import androidx.compose.animation.animateContentSize
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -349,7 +348,6 @@ fun FlagshipCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .animateContentSize()
                 .background(
                     androidx.compose.ui.graphics.Brush.verticalGradient(
                         listOf(

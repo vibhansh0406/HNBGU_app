@@ -1,6 +1,5 @@
 package `in`.campusone.app.ui.components
 
-import androidx.compose.animation.animateContentSize
 
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -686,7 +685,6 @@ fun C1SurfaceCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .animateContentSize()
                 .background(
                     Brush.verticalGradient(
                         listOf(
@@ -751,7 +749,6 @@ fun C1ElevatedCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .animateContentSize()
                 .background(
                     Brush.verticalGradient(
                         listOf(
@@ -2076,7 +2073,6 @@ fun HubActionCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .animateContentSize()
                 .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.18f), Color.Transparent)))
                 .padding(C1Spacing.md),
             verticalArrangement = Arrangement.spacedBy(C1Spacing.sm),
