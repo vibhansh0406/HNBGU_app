@@ -274,28 +274,20 @@ fun FlagshipPageTitle(
 }
 
 @Composable
+@Composable
 fun FlagshipCard(
     modifier: Modifier = Modifier,
-    containerColor: Color = Color.Unspecified,
+    containerColor: Color = componentColors.cardBackground,
     contentPadding: PaddingValues = PaddingValues(C1Spacing.lg),
     onClick: (() -> Unit)? = null,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit
-) {
-    val tint = when {
-        containerColor == Color.Unspecified -> Color.Unspecified
-        containerColor == MaterialTheme.colorScheme.surface -> Color.Unspecified
-        else -> containerColor
-    }
-    `in`.campusone.app.ui.theme.C1GlassSurface(
-        modifier = modifier.fillMaxWidth(),
-        shape = C1Radius.card,
-        variant = if (onClick != null) C1GlassVariant.RAISED else C1GlassVariant.PANEL,
-        tint = tint,
-        onClick = onClick
-    ) {
-        Column(modifier = Modifier.padding(contentPadding), content = content)
-    }
-}
+) = C1SurfaceCard(
+    modifier = modifier,
+    onClick = onClick,
+    contentPadding = contentPadding,
+    containerColor = containerColor,
+    content = content
+)
 
 @Composable
 fun FlagshipPill(

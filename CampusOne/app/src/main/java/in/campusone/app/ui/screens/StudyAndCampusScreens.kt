@@ -7,6 +7,7 @@ import android.os.ParcelFileDescriptor
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -147,6 +148,7 @@ import `in`.campusone.app.ui.components.HubListRow
 import `in`.campusone.app.ui.theme.C1Radius
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.theme.C1MaxContentWidth
+import `in`.campusone.app.ui.motion.sharedAxisX
 import `in`.campusone.app.ui.theme.extendedColors
 import `in`.campusone.app.ui.theme.windowSize
 import `in`.campusone.app.ui.viewmodel.CommunityViewModel
@@ -246,15 +248,15 @@ private val screenParent: Map<MoreSubScreen, MoreSubScreen> = mapOf(
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun MoreHubScreen(
+private fun MoreHubBody(
     uiState: StudyAndCampusUiState,
     viewModel: StudyAndCampusViewModel,
     onSignOut: () -> Unit = {},
     onOpenTimetable: () -> Unit = {},
     onOpenAttendance: () -> Unit = {},
     onOpenNotices: () -> Unit = {},
-    deepLink: MoreSubScreen? = null,
-    onDeepLinkConsumed: () -> Unit = {},
+    activeScreen: MoreSubScreen,
+    onNavigate: (MoreSubScreen) -> Unit,
     adminViewModel: `in`.campusone.app.ui.viewmodel.AdminViewModel = hiltViewModel(),
     moderatorViewModel: `in`.campusone.app.ui.viewmodel.ModeratorViewModel = hiltViewModel(),
     communityViewModel: CommunityViewModel = hiltViewModel(),
@@ -265,35 +267,10 @@ fun MoreHubScreen(
     focusAssignmentId: String? = null,
     onFocusAssignmentConsumed: () -> Unit = {}
 ) {
-    var activeScreen by rememberSaveable { mutableStateOf(MoreSubScreen.HUB) }
     var showRoleRequest by rememberSaveable { mutableStateOf(false) }
     var requestedRole by rememberSaveable { mutableStateOf(UserRole.CR.name) }
     var roleRequestNote by rememberSaveable { mutableStateOf("") }
     var showLogoutConfirm by rememberSaveable { mutableStateOf(false) }
-
-    LaunchedEffect(deepLink) {
-        if (deepLink != null) {
-            activeScreen = deepLink
-            onDeepLinkConsumed()
-        }
-    }
-
-    LaunchedEffect(focusPostId) {
-        if (focusPostId != null) {
-            activeScreen = MoreSubScreen.COMMUNITY
-            communityViewModel.openPost(focusPostId)
-            onFocusPostConsumed()
-        }
-    }
-
-    BackHandler(enabled = activeScreen != MoreSubScreen.HUB) {
-        val parent = screenParent[activeScreen]
-        if (parent != null) {
-            activeScreen = parent
-        } else {
-            activeScreen = MoreSubScreen.HUB
-        }
-    }
 
     // Owner/Admin uses only the Super Admin portal. Moderators use the normal Admin Portal.
     val isAdminOrStaff = uiState.profile.role == `in`.campusone.app.domain.model.UserRole.MODERATOR
@@ -304,11 +281,11 @@ fun MoreHubScreen(
 
     androidx.compose.runtime.LaunchedEffect(activeScreen, adminState.identity.isOwner, uiState.profile.role) {
         if (!adminState.identity.isOwner && activeScreen.name.startsWith("SUPER_ADMIN")) {
-            activeScreen = MoreSubScreen.HUB
+            onNavigate(MoreSubScreen.HUB)
         }
         if (activeScreen.name.startsWith("ADMIN_") &&
             (adminState.identity.isOwner || uiState.profile.role != UserRole.MODERATOR)) {
-            activeScreen = MoreSubScreen.HUB
+            onNavigate(MoreSubScreen.HUB)
         }
     }
 
@@ -320,21 +297,21 @@ fun MoreHubScreen(
     if (activeScreen == MoreSubScreen.COMMUNITY) {
         CommunityHubScreen(
             viewModel = communityViewModel,
-            onBack = { activeScreen = MoreSubScreen.HUB },
-            onOpenNotifications = { activeScreen = MoreSubScreen.NOTIFICATIONS },
-            onOpenProfile = { activeScreen = MoreSubScreen.PROFILE }
+            onBack = { onNavigate(MoreSubScreen.HUB) },
+            onOpenNotifications = { onNavigate(MoreSubScreen.NOTIFICATIONS) },
+            onOpenProfile = { onNavigate(MoreSubScreen.PROFILE) }
         )
         return
     }
     if (activeScreen == MoreSubScreen.NOTIFICATIONS) {
         FlagshipNotificationsScreen(
             viewModel = communityViewModel,
-            onBack = { activeScreen = MoreSubScreen.HUB },
+            onBack = { onNavigate(MoreSubScreen.HUB) },
             onNavigate = { targetType, targetId ->
-                activeScreen = MoreSubScreen.HUB
+                onNavigate(MoreSubScreen.HUB)
                 onNotificationNavigate(targetType, targetId)
             },
-            onOpenProfile = { activeScreen = MoreSubScreen.PROFILE }
+            onOpenProfile = { onNavigate(MoreSubScreen.PROFILE) }
         )
         return
     }
@@ -344,7 +321,7 @@ fun MoreHubScreen(
                 StudentProfileScreen(
                     uiState = coreState,
                     avatarUrl = coreViewModel.currentUserAvatarUrl,
-                    onBack = { activeScreen = MoreSubScreen.HUB },
+                    onBack = { onNavigate(MoreSubScreen.HUB) },
                     onSaveProfile = coreViewModel::updateAcademicProfile
                 )
             }
@@ -355,12 +332,12 @@ fun MoreHubScreen(
     if (activeScreen == MoreSubScreen.CAMPUS_COMMUNITY) {
         FlagshipCampusCommunityOverview(
             uiState = uiState,
-            onBack = { activeScreen = MoreSubScreen.HUB },
-            onOpenEvents = { activeScreen = MoreSubScreen.EVENTS_CLUBS },
-            onOpenLostFound = { activeScreen = MoreSubScreen.LOST_FOUND },
-            onOpenDirectory = { activeScreen = MoreSubScreen.DIRECTORY },
-            onOpenNotifications = { activeScreen = MoreSubScreen.NOTIFICATIONS },
-            onOpenProfile = { activeScreen = MoreSubScreen.PROFILE }
+            onBack = { onNavigate(MoreSubScreen.HUB) },
+            onOpenEvents = { onNavigate(MoreSubScreen.EVENTS_CLUBS) },
+            onOpenLostFound = { onNavigate(MoreSubScreen.LOST_FOUND) },
+            onOpenDirectory = { onNavigate(MoreSubScreen.DIRECTORY) },
+            onOpenNotifications = { onNavigate(MoreSubScreen.NOTIFICATIONS) },
+            onOpenProfile = { onNavigate(MoreSubScreen.PROFILE) }
         )
         return
     }
@@ -368,9 +345,9 @@ fun MoreHubScreen(
         FlagshipEventsAndClubsScreen(
             uiState = uiState,
             viewModel = viewModel,
-            onBack = { activeScreen = MoreSubScreen.CAMPUS_COMMUNITY },
-            onOpenNotifications = { activeScreen = MoreSubScreen.NOTIFICATIONS },
-            onOpenProfile = { activeScreen = MoreSubScreen.PROFILE }
+            onBack = { onNavigate(MoreSubScreen.CAMPUS_COMMUNITY) },
+            onOpenNotifications = { onNavigate(MoreSubScreen.NOTIFICATIONS) },
+            onOpenProfile = { onNavigate(MoreSubScreen.PROFILE) }
         )
         return
     }
@@ -378,9 +355,9 @@ fun MoreHubScreen(
         FlagshipLostAndFoundScreen(
             uiState = uiState,
             viewModel = viewModel,
-            onBack = { activeScreen = MoreSubScreen.CAMPUS_COMMUNITY },
-            onOpenNotifications = { activeScreen = MoreSubScreen.NOTIFICATIONS },
-            onOpenProfile = { activeScreen = MoreSubScreen.PROFILE }
+            onBack = { onNavigate(MoreSubScreen.CAMPUS_COMMUNITY) },
+            onOpenNotifications = { onNavigate(MoreSubScreen.NOTIFICATIONS) },
+            onOpenProfile = { onNavigate(MoreSubScreen.PROFILE) }
         )
         return
     }
@@ -388,9 +365,9 @@ fun MoreHubScreen(
         FlagshipCampusDirectoryScreen(
             uiState = uiState,
             viewModel = viewModel,
-            onBack = { activeScreen = MoreSubScreen.CAMPUS_COMMUNITY },
-            onOpenNotifications = { activeScreen = MoreSubScreen.NOTIFICATIONS },
-            onOpenProfile = { activeScreen = MoreSubScreen.PROFILE }
+            onBack = { onNavigate(MoreSubScreen.CAMPUS_COMMUNITY) },
+            onOpenNotifications = { onNavigate(MoreSubScreen.NOTIFICATIONS) },
+            onOpenProfile = { onNavigate(MoreSubScreen.PROFILE) }
         )
         return
     }
@@ -410,8 +387,8 @@ fun MoreHubScreen(
             FlagshipAppHeader(
                 campusName = profile.collegeName,
                 userName = profile.name,
-                onNotifications = { activeScreen = MoreSubScreen.NOTIFICATIONS },
-                onProfile = { activeScreen = MoreSubScreen.PROFILE }
+                onNotifications = { onNavigate(MoreSubScreen.NOTIFICATIONS) },
+                onProfile = { onNavigate(MoreSubScreen.PROFILE) }
             )
             LazyColumn(
                 modifier = Modifier
@@ -434,7 +411,7 @@ fun MoreHubScreen(
                             size = 54.dp,
                             imageUrl = coreViewModel.currentUserAvatarUrl,
                             fontSize = 22,
-                            onClick = { activeScreen = MoreSubScreen.PROFILE }
+                            onClick = { onNavigate(MoreSubScreen.PROFILE) }
                         )
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             FlagshipPill("CAMPUS PROFILE")
@@ -471,7 +448,7 @@ fun MoreHubScreen(
                             )
                         }
                     }
-                    TextButton(onClick = { activeScreen = MoreSubScreen.PROFILE }) {
+                    TextButton(onClick = { onNavigate(MoreSubScreen.PROFILE) }) {
                         Text("View student profile", color = MaterialTheme.colorScheme.onPrimaryContainer)
                     }
                 }
@@ -496,14 +473,14 @@ fun MoreHubScreen(
                         subtitle = stringResource(R.string.hub_resources_sub, uiState.resources.size),
                         icon = Icons.Default.Description,
                         iconColor = MaterialTheme.colorScheme.tertiary,
-                        onClick = { activeScreen = MoreSubScreen.NOTES_PYQ }
+                        onClick = { onNavigate(MoreSubScreen.NOTES_PYQ) }
                     )
                     HubActionCard(
                         title = stringResource(R.string.assignments_title),
                         subtitle = stringResource(R.string.hub_assignments_sub, uiState.assignments.count { !it.isCompleted && it.isAddedToPersonalList }),
                         icon = Icons.Default.Assignment,
                         iconColor = MaterialTheme.colorScheme.tertiary,
-                        onClick = { activeScreen = MoreSubScreen.ASSIGNMENTS }
+                        onClick = { onNavigate(MoreSubScreen.ASSIGNMENTS) }
                     )
                     HubActionCard(
                         title = stringResource(R.string.timetable_title),
@@ -541,14 +518,14 @@ fun MoreHubScreen(
                         subtitle = stringResource(R.string.hub_community_sub, communityState.posts.size),
                         icon = Icons.Default.Forum,
                         iconColor = MaterialTheme.colorScheme.secondary,
-                        onClick = { activeScreen = MoreSubScreen.COMMUNITY }
+                        onClick = { onNavigate(MoreSubScreen.COMMUNITY) }
                     )
                     HubActionCard(
                         title = stringResource(R.string.events_clubs),
                         subtitle = stringResource(R.string.hub_events_sub, uiState.events.size),
                         icon = Icons.Default.Event,
                         iconColor = MaterialTheme.colorScheme.tertiary,
-                        onClick = { activeScreen = MoreSubScreen.EVENTS_CLUBS }
+                        onClick = { onNavigate(MoreSubScreen.EVENTS_CLUBS) }
                     )
                 }
             }
@@ -560,7 +537,7 @@ fun MoreHubScreen(
                     subtitle = "Events, societies, Lost & Found and campus contacts",
                     icon = Icons.Default.Event,
                     iconColor = MaterialTheme.colorScheme.secondary,
-                    onClick = { activeScreen = MoreSubScreen.CAMPUS_COMMUNITY }
+                    onClick = { onNavigate(MoreSubScreen.CAMPUS_COMMUNITY) }
                 )
             }
 
@@ -581,13 +558,13 @@ fun MoreHubScreen(
                         title = stringResource(R.string.profile_title),
                         subtitle = stringResource(R.string.profile_subtitle),
                         icon = Icons.Default.Person,
-                        onClick = { activeScreen = MoreSubScreen.PROFILE }
+                        onClick = { onNavigate(MoreSubScreen.PROFILE) }
                     )
                     HubListRow(
                         title = stringResource(R.string.hub_settings_title),
                         subtitle = stringResource(R.string.hub_settings_subtitle),
                         icon = Icons.Default.Settings,
-                        onClick = { activeScreen = MoreSubScreen.SETTINGS }
+                        onClick = { onNavigate(MoreSubScreen.SETTINGS) }
                     )
                     HubListRow(
                         title = stringResource(R.string.hub_sign_out_title),
@@ -621,7 +598,7 @@ fun MoreHubScreen(
                                 iconColor = MaterialTheme.colorScheme.error,
                                 onClick = {
                                     adminViewModel.init(uiState.profile)
-                                    activeScreen = MoreSubScreen.SUPER_ADMIN
+                                    onNavigate(MoreSubScreen.SUPER_ADMIN)
                                 }
                             )
                         }
@@ -633,7 +610,7 @@ fun MoreHubScreen(
                                 iconColor = MaterialTheme.colorScheme.secondary,
                                 onClick = {
                                     adminViewModel.init(uiState.profile)
-                                    activeScreen = MoreSubScreen.ADMIN_PANEL
+                                    onNavigate(MoreSubScreen.ADMIN_PANEL)
                                 }
                             )
                         }
@@ -667,7 +644,7 @@ fun MoreHubScreen(
                     subtitle = stringResource(R.string.hub_privacy_sub),
                     icon = Icons.Default.PrivacyTip,
                     iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    onClick = { activeScreen = MoreSubScreen.PRIVACY_POLICY }
+                    onClick = { onNavigate(MoreSubScreen.PRIVACY_POLICY) }
                 )
             }
 
@@ -786,7 +763,7 @@ fun MoreHubScreen(
                 Column(modifier = Modifier) {
                     FlagshipSubHeader(
                         title = moduleTitle,
-                        onBack = { activeScreen = screenParent[activeScreen] ?: MoreSubScreen.HUB },
+                        onBack = { onNavigate(screenParent[activeScreen] ?: MoreSubScreen.HUB) },
                         subtitle = moduleSubtitle
                     )
                 }
@@ -817,17 +794,17 @@ fun MoreHubScreen(
                     MoreSubScreen.SETTINGS -> SettingsScreen(
                         profile = coreState.profile,
                         onSignOut = onSignOut,
-                        onOpenPrivacy = { activeScreen = MoreSubScreen.PRIVACY_POLICY },
+                        onOpenPrivacy = { onNavigate(MoreSubScreen.PRIVACY_POLICY) },
                         onSaveProfile = coreViewModel::updateAcademicProfile
                     )
                     MoreSubScreen.PRIVACY_POLICY -> PrivacyPolicyScreen()
 MoreSubScreen.ADMIN_PANEL -> AdminHubScreen(
                         uiState = adminViewModel.uiState.value,
                         viewModel = adminViewModel,
-                        onBack = { activeScreen = MoreSubScreen.HUB },
-                        onManageModerators = { activeScreen = MoreSubScreen.ADMIN_MODERATORS },
+                        onBack = { onNavigate(MoreSubScreen.HUB) },
+                        onManageModerators = { onNavigate(MoreSubScreen.ADMIN_MODERATORS) },
                         onNavigate = { route ->
-                            activeScreen = when (route) {
+                            onNavigate(when (route) {
                                 "SUBJECTS" -> MoreSubScreen.ADMIN_SUBJECTS
                                 "TIMETABLE" -> MoreSubScreen.ADMIN_TIMETABLE
                                 "NOTICES" -> MoreSubScreen.ADMIN_NOTICES
@@ -840,50 +817,50 @@ MoreSubScreen.ADMIN_PANEL -> AdminHubScreen(
                                 "USERS" -> if (adminState.identity.isOwner) MoreSubScreen.SUPER_ADMIN_USERS else MoreSubScreen.ADMIN_PANEL
                                 "REVIEW" -> MoreSubScreen.ADMIN_MODERATION
                                 else -> MoreSubScreen.ADMIN_PANEL
-                            }
+                            })
                         }
                     )
                     MoreSubScreen.ADMIN_MODERATORS -> ModeratorManagementScreen(
                         uiState = moderatorViewModel.uiState.value,
                         viewModel = moderatorViewModel,
-                        onBack = { activeScreen = MoreSubScreen.ADMIN_PANEL }
+                        onBack = { onNavigate(MoreSubScreen.ADMIN_PANEL) }
                     )
                     MoreSubScreen.ADMIN_SUBJECTS -> AdminSubjectsScreen(
-                        adminState, adminViewModel, onBack = { activeScreen = MoreSubScreen.ADMIN_PANEL }
+                        adminState, adminViewModel, onBack = { onNavigate(MoreSubScreen.ADMIN_PANEL) }
                     )
                     MoreSubScreen.ADMIN_TIMETABLE -> AdminTimetableScreen(
-                        adminState, adminViewModel, onBack = { activeScreen = MoreSubScreen.ADMIN_PANEL }
+                        adminState, adminViewModel, onBack = { onNavigate(MoreSubScreen.ADMIN_PANEL) }
                     )
                     MoreSubScreen.ADMIN_NOTICES -> AdminNoticesScreen(
-                        adminState, adminViewModel, onBack = { activeScreen = MoreSubScreen.ADMIN_PANEL }
+                        adminState, adminViewModel, onBack = { onNavigate(MoreSubScreen.ADMIN_PANEL) }
                     )
                     MoreSubScreen.ADMIN_ASSIGNMENTS -> AdminAssignmentsScreen(
-                        adminState, adminViewModel, onBack = { activeScreen = MoreSubScreen.ADMIN_PANEL }
+                        adminState, adminViewModel, onBack = { onNavigate(MoreSubScreen.ADMIN_PANEL) }
                     )
                     MoreSubScreen.ADMIN_EXAMS -> AdminExamsScreen(
-                        adminState, adminViewModel, onBack = { activeScreen = MoreSubScreen.ADMIN_PANEL }
+                        adminState, adminViewModel, onBack = { onNavigate(MoreSubScreen.ADMIN_PANEL) }
                     )
                     MoreSubScreen.ADMIN_CLUBS -> AdminClubsScreen(
-                        adminState, adminViewModel, onBack = { activeScreen = MoreSubScreen.ADMIN_PANEL }
+                        adminState, adminViewModel, onBack = { onNavigate(MoreSubScreen.ADMIN_PANEL) }
                     )
                     MoreSubScreen.ADMIN_EVENTS -> AdminEventsScreen(
-                        adminState, adminViewModel, onBack = { activeScreen = MoreSubScreen.ADMIN_PANEL }
+                        adminState, adminViewModel, onBack = { onNavigate(MoreSubScreen.ADMIN_PANEL) }
                     )
                     MoreSubScreen.ADMIN_LOST_FOUND -> AdminLostFoundScreen(
-                        adminState, adminViewModel, onBack = { activeScreen = MoreSubScreen.ADMIN_PANEL }
+                        adminState, adminViewModel, onBack = { onNavigate(MoreSubScreen.ADMIN_PANEL) }
                     )
                     MoreSubScreen.ADMIN_DIRECTORY -> AdminDirectoryScreen(
-                        adminState, adminViewModel, onBack = { activeScreen = MoreSubScreen.ADMIN_PANEL }
+                        adminState, adminViewModel, onBack = { onNavigate(MoreSubScreen.ADMIN_PANEL) }
                     )
                     MoreSubScreen.ADMIN_MODERATION -> SuperAdminModerationScreen(
-                        adminState, adminViewModel, onBack = { activeScreen = MoreSubScreen.ADMIN_PANEL }
+                        adminState, adminViewModel, onBack = { onNavigate(MoreSubScreen.ADMIN_PANEL) }
                     )
                     MoreSubScreen.SUPER_ADMIN -> SuperAdminPanelScreen(
                         uiState = adminViewModel.uiState,
                         viewModel = adminViewModel,
-                        onBack = { activeScreen = MoreSubScreen.HUB },
+                        onBack = { onNavigate(MoreSubScreen.HUB) },
                         onOpenSection = { section ->
-                            activeScreen = when (section) {
+                            onNavigate(when (section) {
                                 SuperAdminSection.USERS -> MoreSubScreen.SUPER_ADMIN_USERS
                                 SuperAdminSection.ROLES -> MoreSubScreen.SUPER_ADMIN_ROLES
                                 SuperAdminSection.CONTENT -> MoreSubScreen.SUPER_ADMIN_CONTENT
@@ -893,37 +870,103 @@ MoreSubScreen.ADMIN_PANEL -> AdminHubScreen(
                                 SuperAdminSection.ANALYTICS -> MoreSubScreen.SUPER_ADMIN_ANALYTICS
                                 SuperAdminSection.ACADEMIC -> MoreSubScreen.SUPER_ADMIN_ACADEMIC
                                 SuperAdminSection.OVERVIEW -> MoreSubScreen.SUPER_ADMIN
-                            }
+                            })
                         }
                     )
                     MoreSubScreen.SUPER_ADMIN_USERS -> SuperAdminUsersScreen(
-                        adminState, adminViewModel, onBack = { activeScreen = MoreSubScreen.SUPER_ADMIN }
+                        adminState, adminViewModel, onBack = { onNavigate(MoreSubScreen.SUPER_ADMIN) }
                     )
                     MoreSubScreen.SUPER_ADMIN_ROLES -> SuperAdminRolesScreen(
-                        adminState, adminViewModel, onBack = { activeScreen = MoreSubScreen.SUPER_ADMIN }
+                        adminState, adminViewModel, onBack = { onNavigate(MoreSubScreen.SUPER_ADMIN) }
                     )
                     MoreSubScreen.SUPER_ADMIN_CONTENT -> SuperAdminContentScreen(
-                        adminState, adminViewModel, onBack = { activeScreen = MoreSubScreen.SUPER_ADMIN }
+                        adminState, adminViewModel, onBack = { onNavigate(MoreSubScreen.SUPER_ADMIN) }
                     )
                     MoreSubScreen.SUPER_ADMIN_MODERATION -> SuperAdminModerationScreen(
-                        adminState, adminViewModel, onBack = { activeScreen = MoreSubScreen.SUPER_ADMIN }
+                        adminState, adminViewModel, onBack = { onNavigate(MoreSubScreen.SUPER_ADMIN) }
                     )
                     MoreSubScreen.SUPER_ADMIN_SETTINGS -> SuperAdminSettingsScreen(
-                        adminState, adminViewModel, onBack = { activeScreen = MoreSubScreen.SUPER_ADMIN }
+                        adminState, adminViewModel, onBack = { onNavigate(MoreSubScreen.SUPER_ADMIN) }
                     )
                     MoreSubScreen.SUPER_ADMIN_AUDIT -> SuperAdminAuditScreen(
-                        adminState, adminViewModel, onBack = { activeScreen = MoreSubScreen.SUPER_ADMIN }
+                        adminState, adminViewModel, onBack = { onNavigate(MoreSubScreen.SUPER_ADMIN) }
                     )
                     MoreSubScreen.SUPER_ADMIN_ANALYTICS -> SuperAdminAnalyticsScreen(
-                        adminState, adminViewModel, onBack = { activeScreen = MoreSubScreen.SUPER_ADMIN }
+                        adminState, adminViewModel, onBack = { onNavigate(MoreSubScreen.SUPER_ADMIN) }
                     )
                     MoreSubScreen.SUPER_ADMIN_ACADEMIC -> SuperAdminAcademicScreen(
-                        adminState, adminViewModel, onBack = { activeScreen = MoreSubScreen.SUPER_ADMIN }
+                        adminState, adminViewModel, onBack = { onNavigate(MoreSubScreen.SUPER_ADMIN) }
                     )
                     MoreSubScreen.HUB -> Unit
                 }
             }
         }
+    }
+}
+
+@Composable
+fun MoreHubScreen(
+    uiState: StudyAndCampusUiState,
+    viewModel: StudyAndCampusViewModel,
+    onSignOut: () -> Unit = {},
+    onOpenTimetable: () -> Unit = {},
+    onOpenAttendance: () -> Unit = {},
+    onOpenNotices: () -> Unit = {},
+    deepLink: MoreSubScreen? = null,
+    onDeepLinkConsumed: () -> Unit = {},
+    adminViewModel: `in`.campusone.app.ui.viewmodel.AdminViewModel = hiltViewModel(),
+    moderatorViewModel: `in`.campusone.app.ui.viewmodel.ModeratorViewModel = hiltViewModel(),
+    communityViewModel: CommunityViewModel = hiltViewModel(),
+    coreViewModel: CoreViewModel = hiltViewModel(),
+    onNotificationNavigate: (targetType: String, targetId: String) -> Unit = { _, _ -> },
+    focusPostId: String? = null,
+    onFocusPostConsumed: () -> Unit = {},
+    focusAssignmentId: String? = null,
+    onFocusAssignmentConsumed: () -> Unit = {}
+) {
+    var activeScreen by rememberSaveable { mutableStateOf(MoreSubScreen.HUB) }
+    LaunchedEffect(deepLink) {
+        if (deepLink != null) {
+            activeScreen = deepLink
+            onDeepLinkConsumed()
+        }
+    }
+    LaunchedEffect(focusPostId) {
+        if (focusPostId != null) {
+            activeScreen = MoreSubScreen.COMMUNITY
+            communityViewModel.openPost(focusPostId)
+            onFocusPostConsumed()
+        }
+    }
+    BackHandler(enabled = activeScreen != MoreSubScreen.HUB) {
+        onNavigate(screenParent[activeScreen] ?: MoreSubScreen.HUB)
+    }
+    AnimatedContent(
+        targetState = activeScreen,
+        transitionSpec = sharedAxisX { from, to ->
+            to != MoreSubScreen.HUB && screenParent[from] != to
+        },
+        label = "moreHub"
+    ) { screen ->
+        MoreHubBody(
+            activeScreen = screen,
+            onNavigate = { activeScreen = it },
+            uiState = uiState,
+            viewModel = viewModel,
+            onSignOut = onSignOut,
+            onOpenTimetable = onOpenTimetable,
+            onOpenAttendance = onOpenAttendance,
+            onOpenNotices = onOpenNotices,
+            adminViewModel = adminViewModel,
+            moderatorViewModel = moderatorViewModel,
+            communityViewModel = communityViewModel,
+            coreViewModel = coreViewModel,
+            onNotificationNavigate = onNotificationNavigate,
+            focusPostId = focusPostId,
+            onFocusPostConsumed = onFocusPostConsumed,
+            focusAssignmentId = focusAssignmentId,
+            onFocusAssignmentConsumed = onFocusAssignmentConsumed
+        )
     }
 }
 

@@ -104,7 +104,8 @@ fun HomeScreen(
     onOpenMore: (MoreSubScreen) -> Unit,
     onRetryRefresh: () -> Unit,
     campusEvents: List<CampusEventEntity> = emptyList(),
-    onOpenNotifications: () -> Unit = onOpenNotices
+    onOpenNotifications: () -> Unit = onOpenNotices,
+    unreadNotifications: Int = 0
 ) {
     val ws = windowSize
     val isCompact = ws == C1WindowSize.COMPACT
@@ -118,7 +119,8 @@ fun HomeScreen(
             campusName = uiState.profile.collegeName,
             userName = uiState.profile.name,
             onNotifications = onOpenNotifications,
-            onProfile = onOpenProfile
+            onProfile = onOpenProfile,
+            unreadCount = unreadNotifications
         )
         LazyColumn(
             modifier = Modifier.weight(1f),
@@ -128,22 +130,25 @@ fun HomeScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(C1Spacing.sectionGap(ws))
         ) {
-            item {
-                HomeHeader(
-                    uiState = uiState
-                )
+            item(key = "header") {
+                Box(Modifier.sessionEntrance("home.header", 0)) {
+                    HomeHeader(
+                        uiState = uiState
+                    )
+                }
             }
-            item {
-                NextClassCard(
-                    uiState = uiState,
-                    onOpenTimetable = onOpenTimetable
-                )
+            item(key = "hero") {
+                Box(Modifier.sessionEntrance("home.hero", 1)) {
+                    NextClassHero(uiState = uiState, onOpenTimetable = onOpenTimetable)
+                }
             }
-            item {
-                AttendanceSummaryCard(
-                    insight = uiState.overallInsight,
-                    onClick = onOpenAttendance
-                )
+            item(key = "att") {
+                Box(Modifier.sessionEntrance("home.att", 2)) {
+                    AttendanceSummaryCard(
+                        insight = uiState.overallInsight,
+                        onClick = onOpenAttendance
+                    )
+                }
             }
             item {
                 TodaySchedulePreview(uiState = uiState, onOpenTimetable = onOpenTimetable)
@@ -546,7 +551,8 @@ private fun AttendanceSummaryCard(
                 health = insight.health,
                 size = 90.dp,
                 strokeWidth = 10.dp,
-                label = "Overall"
+                label = "Overall",
+                targetPercentage = insight.targetPercentage
             )
         }
     }
@@ -606,50 +612,41 @@ private fun QuickActionTile(
     onOpenMore: (MoreSubScreen) -> Unit
 ) {
     val iconColor = MaterialTheme.colorScheme.secondary
-    var entered by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { entered = true }
 
-    AnimatedVisibility(
-        visible = entered,
-        enter = fadeIn(animationSpec = tween(C1Motion.normalMillis)) +
-            slideInVertically(animationSpec = tween(C1Motion.normalMillis)) { it / 10 },
-        modifier = modifier
+    C1SurfaceCard(
+        modifier = modifier.heightIn(min = 92.dp),
+        onClick = { onOpenMore(action.screen) },
+        contentPadding = PaddingValues(horizontal = C1Spacing.md, vertical = C1Spacing.md),
+        containerColor = MaterialTheme.colorScheme.surface
     ) {
-        C1SurfaceCard(
-            modifier = Modifier.heightIn(min = 92.dp),
-            onClick = { onOpenMore(action.screen) },
-            contentPadding = PaddingValues(horizontal = C1Spacing.md, vertical = C1Spacing.md),
-            containerColor = MaterialTheme.colorScheme.surface
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(C1Spacing.sm),
+            horizontalAlignment = Alignment.Start
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(C1Spacing.sm),
-                horizontalAlignment = Alignment.Start
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(C1Radius.tile)
+                    .background(iconColor.copy(alpha = 0.10f)),
+                contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(C1Radius.tile)
-                        .background(iconColor.copy(alpha = 0.10f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = action.icon,
-                        contentDescription = null,
-                        tint = iconColor,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                Text(
-                    text = stringResource(action.labelRes),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2,
-                    minLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                Icon(
+                    imageVector = action.icon,
+                    contentDescription = null,
+                    tint = iconColor,
+                    modifier = Modifier.size(20.dp)
                 )
             }
+            Text(
+                text = stringResource(action.labelRes),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                minLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

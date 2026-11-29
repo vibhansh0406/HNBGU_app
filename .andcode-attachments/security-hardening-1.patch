@@ -1,0 +1,1023 @@
+From d0afd7ebe8f280c336fb3c1ac13e53d1e977979b Mon Sep 17 00:00:00 2001
+From: Security Fix <security-fix@users.noreply.github.com>
+Date: Sun, 29 Nov 2026 14:35:10 +0000
+Subject: [PATCH 1/4] security: stop passing unused Google OAuth web secret to
+ CI; untrack google-services.json; add secret scanning
+
+- remove GOOGLE_OAUTH_WEB_CLIENT_SECRET from build/release workflows (not used by app)
+- google-services.json now restored from GOOGLE_SERVICES_JSON_BASE64 secret (add it BEFORE merging)
+- add gitleaks workflow and history purge guide
+---
+ .andcode-attachments/google-services.json  |  29 --
+ .github/workflows/build.yml                |  14 +-
+ .github/workflows/release.yml              |  14 +-
+ .github/workflows/secret-scan.yml          |  45 +++
+ .gitleaks.toml                             |  11 +
+ CampusOne/app/google-services.json         |  29 --
+ CampusOne/app/google-services.json.example |  19 +
+ CampusOne/firebase/firestore.rules         | 381 ---------------------
+ README.md                                  |   7 +-
+ docs/SECURITY_HISTORY_PURGE.md             |  39 +++
+ 10 files changed, 142 insertions(+), 446 deletions(-)
+ delete mode 100644 .andcode-attachments/google-services.json
+ create mode 100644 .github/workflows/secret-scan.yml
+ create mode 100644 .gitleaks.toml
+ delete mode 100644 CampusOne/app/google-services.json
+ create mode 100644 CampusOne/app/google-services.json.example
+ delete mode 100755 CampusOne/firebase/firestore.rules
+ create mode 100644 docs/SECURITY_HISTORY_PURGE.md
+
+diff --git a/.andcode-attachments/google-services.json b/.andcode-attachments/google-services.json
+deleted file mode 100644
+index 53badd3..0000000
+--- a/.andcode-attachments/google-services.json
++++ /dev/null
+@@ -1,29 +0,0 @@
+-{
+-  "project_info": {
+-    "project_number": "337892043984",
+-    "project_id": "campusone-67aba",
+-    "storage_bucket": "campusone-67aba.firebasestorage.app"
+-  },
+-  "client": [
+-    {
+-      "client_info": {
+-        "mobilesdk_app_id": "1:337892043984:android:7a4f45178f103b2f1f82d5",
+-        "android_client_info": {
+-          "package_name": "in.campusone.app"
+-        }
+-      },
+-      "oauth_client": [],
+-      "api_key": [
+-        {
+-          "current_key": "AIzaSyCDirZPdj8ATVn5ekfR0TkUCUwY8SAOzu8"
+-        }
+-      ],
+-      "services": {
+-        "appinvite_service": {
+-          "other_platform_oauth_client": []
+-        }
+-      }
+-    }
+-  ],
+-  "configuration_version": "1"
+-}
+\ No newline at end of file
+diff --git a/.github/workflows/build.yml b/.github/workflows/build.yml
+index 3ba4a48..899ae74 100644
+--- a/.github/workflows/build.yml
++++ b/.github/workflows/build.yml
+@@ -60,13 +60,24 @@ jobs:
+             echo "KEY_PASSWORD=$KEY_PASSWORD"
+           } >> "$GITHUB_ENV"
+ 
++      - name: Restore google-services.json
++        env:
++          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
++        run: |
++          set -euo pipefail
++          if [ -z "${GOOGLE_SERVICES_JSON_BASE64:-}" ]; then
++            echo "::error::Missing GitHub Actions secret: GOOGLE_SERVICES_JSON_BASE64"
++            exit 1
++          fi
++          printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > app/google-services.json
++          test -s app/google-services.json
++
+       - name: Configure app build properties
+         env:
+           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+           GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
+           GOOGLE_OAUTH_WEB_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_WEB_CLIENT_ID }}
+-          GOOGLE_OAUTH_WEB_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_WEB_CLIENT_SECRET }}
+           GOOGLE_OAUTH_CALLBACK_URL: ${{ secrets.GOOGLE_OAUTH_CALLBACK_URL }}
+         run: |
+           {
+@@ -74,7 +85,6 @@ jobs:
+             echo "supabase.anon.key=$SUPABASE_ANON_KEY"
+             echo "google.oauth.client_id=$GOOGLE_OAUTH_CLIENT_ID"
+             echo "google.oauth.web_client_id=$GOOGLE_OAUTH_WEB_CLIENT_ID"
+-            echo "google.oauth.web_client_secret=$GOOGLE_OAUTH_WEB_CLIENT_SECRET"
+             echo "google.oauth.callback_url=$GOOGLE_OAUTH_CALLBACK_URL"
+           } > local.properties
+ 
+diff --git a/.github/workflows/release.yml b/.github/workflows/release.yml
+index 214e49e..e5137cc 100644
+--- a/.github/workflows/release.yml
++++ b/.github/workflows/release.yml
+@@ -72,13 +72,24 @@ jobs:
+             echo "KEY_PASSWORD=$KEY_PASSWORD"
+           } >> "$GITHUB_ENV"
+ 
++      - name: Restore google-services.json
++        env:
++          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
++        run: |
++          set -euo pipefail
++          if [ -z "${GOOGLE_SERVICES_JSON_BASE64:-}" ]; then
++            echo "::error::Missing GitHub Actions secret: GOOGLE_SERVICES_JSON_BASE64"
++            exit 1
++          fi
++          printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > app/google-services.json
++          test -s app/google-services.json
++
+       - name: Configure app build properties
+         env:
+           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+           GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
+           GOOGLE_OAUTH_WEB_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_WEB_CLIENT_ID }}
+-          GOOGLE_OAUTH_WEB_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_WEB_CLIENT_SECRET }}
+           GOOGLE_OAUTH_CALLBACK_URL: ${{ secrets.GOOGLE_OAUTH_CALLBACK_URL }}
+         run: |
+           {
+@@ -86,7 +97,6 @@ jobs:
+             echo "supabase.anon.key=$SUPABASE_ANON_KEY"
+             echo "google.oauth.client_id=$GOOGLE_OAUTH_CLIENT_ID"
+             echo "google.oauth.web_client_id=$GOOGLE_OAUTH_WEB_CLIENT_ID"
+-            echo "google.oauth.web_client_secret=$GOOGLE_OAUTH_WEB_CLIENT_SECRET"
+             echo "google.oauth.callback_url=$GOOGLE_OAUTH_CALLBACK_URL"
+           } > local.properties
+ 
+diff --git a/.github/workflows/secret-scan.yml b/.github/workflows/secret-scan.yml
+new file mode 100644
+index 0000000..ea6316f
+--- /dev/null
++++ b/.github/workflows/secret-scan.yml
+@@ -0,0 +1,45 @@
++name: Secret scan
++
++on:
++  push:
++    branches: [main]
++  pull_request:
++
++permissions:
++  contents: read
++
++jobs:
++  gitleaks:
++    runs-on: ubuntu-latest
++    steps:
++      - uses: actions/checkout@v7
++        with:
++          fetch-depth: 0
++
++      - name: Install gitleaks (pinned)
++        run: |
++          set -euo pipefail
++          VERSION=8.18.4
++          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz" -o gitleaks.tgz
++          tar -xzf gitleaks.tgz gitleaks
++          ./gitleaks version
++
++      - name: Scan working tree
++        run: ./gitleaks detect --source . --no-git --redact --config .gitleaks.toml --exit-code 1
++
++      - name: Scan new commits
++        env:
++          EVENT_NAME: ${{ github.event_name }}
++          BASE_REF: ${{ github.base_ref }}
++          BEFORE_SHA: ${{ github.event.before }}
++          HEAD_SHA: ${{ github.sha }}
++        run: |
++          set -euo pipefail
++          if [ "$EVENT_NAME" = "pull_request" ]; then
++            RANGE="origin/${BASE_REF}..HEAD"
++          elif [ "$BEFORE_SHA" = "0000000000000000000000000000000000000000" ]; then
++            echo "New branch push, tree scan above is sufficient."; exit 0
++          else
++            RANGE="${BEFORE_SHA}..${HEAD_SHA}"
++          fi
++          ./gitleaks detect --source . --redact --config .gitleaks.toml --log-opts="$RANGE" --exit-code 1
+diff --git a/.gitleaks.toml b/.gitleaks.toml
+new file mode 100644
+index 0000000..3c56a61
+--- /dev/null
++++ b/.gitleaks.toml
+@@ -0,0 +1,11 @@
++title = "CampusOne gitleaks config"
++
++[extend]
++useDefault = true
++
++[allowlist]
++description = "Vendor docs for AI agent skills and placeholder examples (no real secrets)"
++paths = [
++  '''^\.opencode/''',
++  '''google-services\.json\.example$''',
++]
+diff --git a/CampusOne/app/google-services.json b/CampusOne/app/google-services.json
+deleted file mode 100644
+index 53badd3..0000000
+--- a/CampusOne/app/google-services.json
++++ /dev/null
+@@ -1,29 +0,0 @@
+-{
+-  "project_info": {
+-    "project_number": "337892043984",
+-    "project_id": "campusone-67aba",
+-    "storage_bucket": "campusone-67aba.firebasestorage.app"
+-  },
+-  "client": [
+-    {
+-      "client_info": {
+-        "mobilesdk_app_id": "1:337892043984:android:7a4f45178f103b2f1f82d5",
+-        "android_client_info": {
+-          "package_name": "in.campusone.app"
+-        }
+-      },
+-      "oauth_client": [],
+-      "api_key": [
+-        {
+-          "current_key": "AIzaSyCDirZPdj8ATVn5ekfR0TkUCUwY8SAOzu8"
+-        }
+-      ],
+-      "services": {
+-        "appinvite_service": {
+-          "other_platform_oauth_client": []
+-        }
+-      }
+-    }
+-  ],
+-  "configuration_version": "1"
+-}
+\ No newline at end of file
+diff --git a/CampusOne/app/google-services.json.example b/CampusOne/app/google-services.json.example
+new file mode 100644
+index 0000000..d7f1793
+--- /dev/null
++++ b/CampusOne/app/google-services.json.example
+@@ -0,0 +1,19 @@
++{
++  "project_info": {
++    "project_number": "YOUR_PROJECT_NUMBER",
++    "project_id": "your-firebase-project-id",
++    "storage_bucket": "your-firebase-project-id.firebasestorage.app"
++  },
++  "client": [
++    {
++      "client_info": {
++        "mobilesdk_app_id": "1:YOUR_PROJECT_NUMBER:android:YOUR_APP_ID",
++        "android_client_info": { "package_name": "in.campusone.app" }
++      },
++      "oauth_client": [],
++      "api_key": [ { "current_key": "YOUR_RESTRICTED_FIREBASE_API_KEY" } ],
++      "services": { "appinvite_service": { "other_platform_oauth_client": [] } }
++    }
++  ],
++  "configuration_version": "1"
++}
+diff --git a/CampusOne/firebase/firestore.rules b/CampusOne/firebase/firestore.rules
+deleted file mode 100755
+index 3440a29..0000000
+--- a/CampusOne/firebase/firestore.rules
++++ /dev/null
+@@ -1,381 +0,0 @@
+-rules_version = '2';
+-service cloud.firestore {
+-  match /databases/{database}/documents {
+-
+-    function isSignedIn() {
+-      return request.auth != null;
+-    }
+-
+-    function userDoc() {
+-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+-    }
+-
+-    function isSameCollege(collegeId) {
+-      return isSignedIn() && userDoc().collegeId == collegeId;
+-    }
+-
+-    function isSameSection(sectionKey) {
+-      return isSignedIn() && userDoc().sectionKey == sectionKey;
+-    }
+-
+-    function isAdminOrModerator() {
+-      return isSignedIn() && (
+-        userDoc().role == 'SUPER_ADMIN' ||
+-        (userDoc().role in ['ADMIN', 'MODERATOR'] && userDoc().verifiedRole == true)
+-      );
+-    }
+-
+-    function isCr() {
+-      return isSignedIn() && userDoc().role == 'CR' && userDoc().verifiedRole == true;
+-    }
+-
+-    function isSameCollegeSection(sectionKey) {
+-      return isSignedIn() && sectionKey.matches('^' + userDoc().collegeId + '_.*
+-
+-    // The separate Club Admin role is retired; only Moderators/Admins manage
+-    // college-wide club approvals. CRs may submit unapproved proposals.
+-    function isClubAdminFor(clubId) {
+-      return isAdminOrModerator();
+-    }
+-
+-    // Anti-spam rate limit & payload validation helper
+-    function isValidPostSize(textField, maxLen) {
+-      return textField is string && textField.size() > 0 && textField.size() <= maxLen;
+-    }
+-
+-    // 1. Colleges & Phase 3 Campus Life Collections (Per-College Isolated)
+-    match /colleges/{collegeId} {
+-      allow read: if isSignedIn();
+-      allow write: if false;
+-
+-      // Phase 3.1: Clubs (Moderators approve; CRs can submit their own proposals)
+-      match /clubs/{clubId} {
+-        allow read: if isSameCollege(collegeId) && (
+-          resource.data.isApproved == true || isClubAdminFor(clubId) || (isCr() && resource.data.adminUid == request.auth.uid)
+-        );
+-        allow create: if isSameCollege(collegeId)
+-          && isValidPostSize(request.resource.data.name, 100)
+-          && (isAdminOrModerator() || (isCr() && request.resource.data.isApproved == false && request.resource.data.adminUid == request.auth.uid));
+-        allow update: if isSameCollege(collegeId) && (isClubAdminFor(clubId) || (isCr() && resource.data.adminUid == request.auth.uid && request.resource.data.adminUid == request.auth.uid && resource.data.isApproved == false && request.resource.data.isApproved == false));
+-        allow delete: if isSameCollege(collegeId) && isAdminOrModerator();
+-      }
+-
+-      // Phase 3.1: Events Feed (Moderators approve; CRs can submit their own proposals)
+-      match /events/{eventId} {
+-        allow read: if isSameCollege(collegeId) && (
+-          resource.data.isApproved == true || isClubAdminFor(resource.data.clubId) || (isCr() && resource.data.adminUid == request.auth.uid)
+-        );
+-        allow create: if isSameCollege(collegeId)
+-          && (isClubAdminFor(request.resource.data.clubId) || (isCr() && request.resource.data.isApproved == false && request.resource.data.adminUid == request.auth.uid))
+-          && isValidPostSize(request.resource.data.title, 140)
+-          && (!('posterSizeBytes' in request.resource.data) || request.resource.data.posterSizeBytes <= 5242880);
+-        allow update: if isSameCollege(collegeId) && (
+-          isClubAdminFor(resource.data.clubId) ||
+-          (isCr() && resource.data.adminUid == request.auth.uid && request.resource.data.adminUid == request.auth.uid && resource.data.isApproved == false && request.resource.data.isApproved == false) ||
+-          // Students can update RSVP counters or report abuse
+-          request.resource.data.diff(resource.data).affectedKeys()
+-            .hasOnly(['goingCount', 'interestedCount', 'notGoingCount', 'reportCount', 'isFlagged', 'updatedAt'])
+-        );
+-        allow delete: if isSameCollege(collegeId) && isClubAdminFor(resource.data.clubId);
+-      }
+-
+-      // Phase 3.2: Privacy-First Lost & Found Board (No public phone numbers; 30-day auto-archive; Moderator/Admin moderation)
+-      match /lost_found/{itemId} {
+-        allow read: if isSameCollege(collegeId) && (
+-          resource.data.isHidden == false || isAdminOrModerator() || resource.data.reporterUid == request.auth.uid
+-        );
+-        allow create: if isSameCollege(collegeId)
+-          && request.resource.data.reporterUid == request.auth.uid
+-          && isValidPostSize(request.resource.data.itemTitle, 120)
+-          && (!('photoSizeBytes' in request.resource.data) || request.resource.data.photoSizeBytes <= 2097152);
+-        allow update: if isSameCollege(collegeId) && (
+-          resource.data.reporterUid == request.auth.uid ||
+-          isAdminOrModerator() ||
+-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reportCount', 'isFlagged'])
+-        );
+-        allow delete: if isSameCollege(collegeId) && (
+-          resource.data.reporterUid == request.auth.uid || isAdminOrModerator()
+-        );
+-
+-        // Private Claim / Contact Requests: only the requester and the item's poster can read/write
+-        match /contact_requests/{reqId} {
+-          allow read: if isSameCollege(collegeId) && (
+-            resource.data.requesterUid == request.auth.uid ||
+-            resource.data.posterUid == request.auth.uid
+-          );
+-          allow create: if isSameCollege(collegeId)
+-            && request.resource.data.requesterUid == request.auth.uid
+-            && request.resource.data.status == 'PENDING'
+-            && isValidPostSize(request.resource.data.message, 300);
+-          allow update: if isSameCollege(collegeId)
+-            && resource.data.posterUid == request.auth.uid
+-            && request.resource.data.status in ['ACCEPTED', 'IGNORED'];
+-        }
+-      }
+-
+-      // Phase 3.3: Campus Directory & Student Correction Suggestions
+-      match /directory/{entryId} {
+-        allow read: if isSameCollege(collegeId);
+-        allow write: if isSameCollege(collegeId) && isAdminOrModerator();
+-      }
+-
+-      match /directory_suggestions/{suggestionId} {
+-        allow read: if isSameCollege(collegeId) && (
+-          isAdminOrModerator() || resource.data.suggesterUid == request.auth.uid
+-        );
+-        allow create: if isSameCollege(collegeId)
+-          && request.resource.data.suggesterUid == request.auth.uid
+-          && isValidPostSize(request.resource.data.proposedChange, 300);
+-        allow update, delete: if isSameCollege(collegeId) && isAdminOrModerator();
+-      }
+-    }
+-
+-    // 2. Users & Personal Sync
+-    match /users/{uid} {
+-      allow read: if isSignedIn() && request.auth.uid == uid;
+-      allow create: if isSignedIn() && request.auth.uid == uid
+-        && request.resource.data.role == 'STUDENT'
+-        && request.resource.data.verifiedRole == false;
+-      allow update: if isSignedIn() && request.auth.uid == uid
+-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+-          'role', 'verifiedRole', 'assignedSectionKeys', 'managedClubIds', 'moderatorScope'
+-        ]);
+-
+-      match /attendance/{subjectId} {
+-        allow read, write: if isSignedIn() && request.auth.uid == uid;
+-      }
+-      match /personal_assignments/{assignmentId} {
+-        allow read, write: if isSignedIn() && request.auth.uid == uid;
+-      }
+-      match /syllabus_progress/{subjectId} {
+-        allow read, write: if isSignedIn() && request.auth.uid == uid;
+-      }
+-      match /gpa_semesters/{semesterNumber} {
+-        allow read, write: if isSignedIn() && request.auth.uid == uid;
+-      }
+-    }
+-
+-    // 3. Section-Scoped Data (Phase 1 Core + Phase 2 Study)
+-    match /sections/{sectionKey} {
+-      match /meta/timetable {
+-        allow read: if isSameSection(sectionKey);
+-        allow write: if canPublishToSection(sectionKey);
+-      }
+-
+-      match /notices/{noticeId} {
+-        allow read: if isSameSection(sectionKey);
+-        allow create, update: if canPublishToSection(sectionKey)
+-          && isValidPostSize(request.resource.data.title, 140);
+-        allow delete: if canPublishToSection(sectionKey);
+-      }
+-
+-      match /resources/{resourceId} {
+-        allow read: if isSameSection(sectionKey) && (
+-          resource.data.isHidden == false || canPublishToSection(sectionKey)
+-        );
+-        allow create: if isSameSection(sectionKey)
+-          && request.resource.data.uploaderUid == request.auth.uid
+-          && request.resource.data.fileSizeBytes is int
+-          && request.resource.data.fileSizeBytes <= 10485760
+-          && request.resource.data.category in ['NOTES', 'PYQ', 'ASSIGNMENT', 'OTHER'];
+-        allow update: if isSameSection(sectionKey) && (
+-          canPublishToSection(sectionKey) ||
+-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['upvotes', 'upvoterUids', 'reportCount', 'isFlagged', 'updatedAt'])
+-        );
+-        allow delete: if canPublishToSection(sectionKey) || resource.data.uploaderUid == request.auth.uid;
+-      }
+-
+-      match /shared_assignments/{assignmentId} {
+-        allow read: if isSameSection(sectionKey);
+-        allow create, update, delete: if canPublishToSection(sectionKey);
+-      }
+-
+-      match /exams/{examId} {
+-        allow read: if isSameSection(sectionKey);
+-        allow create, update, delete: if canPublishToSection(sectionKey);
+-      }
+-
+-      match /syllabus/{topicId} {
+-        allow read: if isSameSection(sectionKey);
+-        allow create, update, delete: if canPublishToSection(sectionKey);
+-      }
+-    }
+-  }
+-}
+-);
+-    }
+-
+-    function canPublishToSection(sectionKey) {
+-      return (isAdminOrModerator() && isSameCollegeSection(sectionKey)) ||
+-        (isSameSection(sectionKey) && isCr());
+-    }
+-
+-    // The separate Club Admin role is retired; only Moderators/Admins manage
+-    // college-wide club approvals. CRs may submit unapproved proposals.
+-    function isClubAdminFor(clubId) {
+-      return isAdminOrModerator();
+-    }
+-
+-    // Anti-spam rate limit & payload validation helper
+-    function isValidPostSize(textField, maxLen) {
+-      return textField is string && textField.size() > 0 && textField.size() <= maxLen;
+-    }
+-
+-    // 1. Colleges & Phase 3 Campus Life Collections (Per-College Isolated)
+-    match /colleges/{collegeId} {
+-      allow read: if isSignedIn();
+-      allow write: if false;
+-
+-      // Phase 3.1: Clubs (Moderation: public sees approved clubs; CR/Moderator manages club approvals)
+-      match /clubs/{clubId} {
+-        allow read: if isSameCollege(collegeId) && (
+-          resource.data.isApproved == true || isClubAdminFor(clubId)
+-        );
+-        allow create: if isSameCollege(collegeId)
+-          && isValidPostSize(request.resource.data.name, 100)
+-          && (isAdminOrModerator() || (isCr() && request.resource.data.isApproved == false));
+-        allow update: if isSameCollege(collegeId) && isClubAdminFor(clubId);
+-        allow delete: if isSameCollege(collegeId) && isAdminOrModerator();
+-      }
+-
+-      // Phase 3.1: Events Feed (3-State RSVP, Moderator creation, CR approval)
+-      match /events/{eventId} {
+-        allow read: if isSameCollege(collegeId) && (
+-          resource.data.isApproved == true || isClubAdminFor(resource.data.clubId)
+-        );
+-        allow create: if isSameCollege(collegeId)
+-          && (isClubAdminFor(request.resource.data.clubId) || (isCr() && request.resource.data.isApproved == false))
+-          && isValidPostSize(request.resource.data.title, 140)
+-          && (!('posterSizeBytes' in request.resource.data) || request.resource.data.posterSizeBytes <= 5242880);
+-        allow update: if isSameCollege(collegeId) && (
+-          isClubAdminFor(resource.data.clubId) ||
+-          // Students can update RSVP counters or report abuse
+-          request.resource.data.diff(resource.data).affectedKeys()
+-            .hasOnly(['goingCount', 'interestedCount', 'notGoingCount', 'reportCount', 'isFlagged', 'updatedAt'])
+-        );
+-        allow delete: if isSameCollege(collegeId) && isClubAdminFor(resource.data.clubId);
+-      }
+-
+-      // Phase 3.2: Privacy-First Lost & Found Board (No public phone numbers; 30-day auto-archive; CR moderation)
+-      match /lost_found/{itemId} {
+-        allow read: if isSameCollege(collegeId) && (
+-          resource.data.isHidden == false || isAdminOrModerator() || resource.data.reporterUid == request.auth.uid
+-        );
+-        allow create: if isSameCollege(collegeId)
+-          && request.resource.data.reporterUid == request.auth.uid
+-          && isValidPostSize(request.resource.data.itemTitle, 120)
+-          && (!('photoSizeBytes' in request.resource.data) || request.resource.data.photoSizeBytes <= 2097152);
+-        allow update: if isSameCollege(collegeId) && (
+-          resource.data.reporterUid == request.auth.uid ||
+-          isAdminOrModerator() ||
+-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reportCount', 'isFlagged'])
+-        );
+-        allow delete: if isSameCollege(collegeId) && (
+-          resource.data.reporterUid == request.auth.uid || isAdminOrModerator()
+-        );
+-
+-        // Private Claim / Contact Requests: only the requester and the item's poster can read/write
+-        match /contact_requests/{reqId} {
+-          allow read: if isSameCollege(collegeId) && (
+-            resource.data.requesterUid == request.auth.uid ||
+-            resource.data.posterUid == request.auth.uid
+-          );
+-          allow create: if isSameCollege(collegeId)
+-            && request.resource.data.requesterUid == request.auth.uid
+-            && request.resource.data.status == 'PENDING'
+-            && isValidPostSize(request.resource.data.message, 300);
+-          allow update: if isSameCollege(collegeId)
+-            && resource.data.posterUid == request.auth.uid
+-            && request.resource.data.status in ['ACCEPTED', 'IGNORED'];
+-        }
+-      }
+-
+-      // Phase 3.3: Campus Directory & Student Correction Suggestions
+-      match /directory/{entryId} {
+-        allow read: if isSameCollege(collegeId);
+-        allow write: if isSameCollege(collegeId) && isAdminOrModerator();
+-      }
+-
+-      match /directory_suggestions/{suggestionId} {
+-        allow read: if isSameCollege(collegeId) && (
+-          isAdminOrModerator() || resource.data.suggesterUid == request.auth.uid
+-        );
+-        allow create: if isSameCollege(collegeId)
+-          && request.resource.data.suggesterUid == request.auth.uid
+-          && isValidPostSize(request.resource.data.proposedChange, 300);
+-        allow update, delete: if isSameCollege(collegeId) && isAdminOrModerator();
+-      }
+-    }
+-
+-    // 2. Users & Personal Sync
+-    match /users/{uid} {
+-      allow read: if isSignedIn() && request.auth.uid == uid;
+-      allow create: if isSignedIn() && request.auth.uid == uid
+-        && request.resource.data.role == 'STUDENT'
+-        && request.resource.data.verifiedRole == false;
+-      allow update: if isSignedIn() && request.auth.uid == uid
+-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+-          'role', 'verifiedRole', 'assignedSectionKeys', 'managedClubIds', 'moderatorScope'
+-        ]);
+-
+-      match /attendance/{subjectId} {
+-        allow read, write: if isSignedIn() && request.auth.uid == uid;
+-      }
+-      match /personal_assignments/{assignmentId} {
+-        allow read, write: if isSignedIn() && request.auth.uid == uid;
+-      }
+-      match /syllabus_progress/{subjectId} {
+-        allow read, write: if isSignedIn() && request.auth.uid == uid;
+-      }
+-      match /gpa_semesters/{semesterNumber} {
+-        allow read, write: if isSignedIn() && request.auth.uid == uid;
+-      }
+-    }
+-
+-    // 3. Section-Scoped Data (Phase 1 Core + Phase 2 Study)
+-    match /sections/{sectionKey} {
+-      match /meta/timetable {
+-        allow read: if isSameSection(sectionKey);
+-        allow write: if canPublishToSection(sectionKey);
+-      }
+-
+-      match /notices/{noticeId} {
+-        allow read: if isSameSection(sectionKey);
+-        allow create, update: if canPublishToSection(sectionKey)
+-          && isValidPostSize(request.resource.data.title, 140);
+-        allow delete: if canPublishToSection(sectionKey);
+-      }
+-
+-      match /resources/{resourceId} {
+-        allow read: if isSameSection(sectionKey) && (
+-          resource.data.isHidden == false || canPublishToSection(sectionKey)
+-        );
+-        allow create: if isSameSection(sectionKey)
+-          && request.resource.data.uploaderUid == request.auth.uid
+-          && request.resource.data.fileSizeBytes is int
+-          && request.resource.data.fileSizeBytes <= 10485760
+-          && request.resource.data.category in ['NOTES', 'PYQ', 'ASSIGNMENT', 'OTHER'];
+-        allow update: if isSameSection(sectionKey) && (
+-          canPublishToSection(sectionKey) ||
+-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['upvotes', 'upvoterUids', 'reportCount', 'isFlagged', 'updatedAt'])
+-        );
+-        allow delete: if canPublishToSection(sectionKey) || resource.data.uploaderUid == request.auth.uid;
+-      }
+-
+-      match /shared_assignments/{assignmentId} {
+-        allow read: if isSameSection(sectionKey);
+-        allow create, update, delete: if canPublishToSection(sectionKey);
+-      }
+-
+-      match /exams/{examId} {
+-        allow read: if isSameSection(sectionKey);
+-        allow create, update, delete: if canPublishToSection(sectionKey);
+-      }
+-
+-      match /syllabus/{topicId} {
+-        allow read: if isSameSection(sectionKey);
+-        allow create, update, delete: if canPublishToSection(sectionKey);
+-      }
+-    }
+-  }
+-}
+diff --git a/README.md b/README.md
+index 0ee7d2f..3d43d27 100644
+--- a/README.md
++++ b/README.md
+@@ -57,14 +57,15 @@ CampusOne is a campus management application for HNB Garhwal University (HNBGU)
+    supabase.anon.key=YOUR_SUPABASE_ANON_KEY
+    google.oauth.client_id=YOUR_GOOGLE_CLIENT_ID
+    google.oauth.web_client_id=YOUR_GOOGLE_WEB_CLIENT_ID
+-   google.oauth.web_client_secret=YOUR_GOOGLE_WEB_CLIENT_SECRET
+    google.oauth.callback_url=YOUR_SUPABASE_AUTH_CALLBACK_URL
+    sdk.dir=/path/to/your/android/sdk
+    ```
+ 
+-2. Apply Supabase schema migrations from `supabase/migrations/` to your Supabase project.
++2. Add your Firebase config: copy `CampusOne/app/google-services.json.example` to `CampusOne/app/google-services.json` and fill in values from the Firebase console. This file is git-ignored; never commit it. For CI, store it as the GitHub Actions secret `GOOGLE_SERVICES_JSON_BASE64` (`base64 -w0 google-services.json`).
+ 
+-3. Build the debug APK:
++3. Apply Supabase schema migrations from `supabase/migrations/` to your Supabase project.
++
++4. Build the debug APK:
+    ```
+    cd CampusOne
+    ./gradlew assembleDebug
+diff --git a/docs/SECURITY_HISTORY_PURGE.md b/docs/SECURITY_HISTORY_PURGE.md
+new file mode 100644
+index 0000000..8e552bc
+--- /dev/null
++++ b/docs/SECURITY_HISTORY_PURGE.md
+@@ -0,0 +1,39 @@
++# Purging leaked files from git history
++
++**Do this only AFTER rotating the Google OAuth web client secret.** Rewriting history does not
++un-leak a secret that was already cloned or forked; rotation is the real fix.
++
++Files to purge from ALL history:
++- `build-output/campusone-debug.apk` (contains an old Google OAuth client secret)
++- `CampusOne/google-services.json`, `CampusOne/app/google-services.json`, `.andcode-attachments/google-services.json`
++
++## Steps
++```bash
++pip install git-filter-repo
++
++# 1. Full backup first
++git clone --mirror https://github.com/Vibhansh0406/hnbgu_app.git hnbgu_app-backup.git
++
++# 2. Fresh clone to rewrite
++git clone https://github.com/Vibhansh0406/hnbgu_app.git hnbgu_app-clean
++cd hnbgu_app-clean
++git filter-repo --invert-paths \
++  --path build-output/campusone-debug.apk \
++  --path CampusOne/google-services.json \
++  --path CampusOne/app/google-services.json \
++  --path .andcode-attachments/google-services.json
++
++# 3. filter-repo removes the remote; add it back and force-push everything
++git remote add origin https://github.com/Vibhansh0406/hnbgu_app.git
++git push --force --all
++git push --force --tags
++```
++
++## Afterwards
++- Temporarily disable branch protection on `main` if the force-push is rejected, then re-enable it.
++- All collaborators and agents must delete their clones and re-clone. Open PRs must be recreated or rebased.
++- Tags `v1.0.x` now point to rewritten commits. Their GitHub Release APK assets are separate files:
++  inspect them and delete/replace any built while the secret was embedded.
++- GitHub keeps old objects reachable via cached views and `refs/pull/*`. Contact GitHub Support
++  ("remove cached views / sensitive data") to purge them. Forks keep their own copies.
++- Enable GitHub secret scanning and push protection (Settings -> Code security).
+-- 
+2.43.0
+
+
+From a67da74400e1bd75a1f00d991e79ed98c619c14d Mon Sep 17 00:00:00 2001
+From: Security Fix <security-fix@users.noreply.github.com>
+Date: Sun, 29 Nov 2026 14:35:10 +0000
+Subject: [PATCH 2/4] security(storage): owner/staff-only update+delete on
+ study-resources; no upsert overwrite; schema.sql owner recovery without
+ literal email
+
+---
+ .../in/campusone/app/data/remote/FileStore.kt |  9 +++-
+ ...study_resources_storage_owner_policies.sql | 20 ++++++++
+ supabase/schema.sql                           | 47 ++++++++++---------
+ 3 files changed, 53 insertions(+), 23 deletions(-)
+ create mode 100644 supabase/migrations/20261129120000_study_resources_storage_owner_policies.sql
+
+diff --git a/CampusOne/app/src/main/java/in/campusone/app/data/remote/FileStore.kt b/CampusOne/app/src/main/java/in/campusone/app/data/remote/FileStore.kt
+index 22a5425..414cbb4 100644
+--- a/CampusOne/app/src/main/java/in/campusone/app/data/remote/FileStore.kt
++++ b/CampusOne/app/src/main/java/in/campusone/app/data/remote/FileStore.kt
+@@ -136,7 +136,8 @@ class SupabaseFileStore @Inject constructor(
+             conn.setRequestProperty("apikey", config.anonKey)
+             conn.setRequestProperty("Authorization", "Bearer ${bearer()}")
+             conn.setRequestProperty("Content-Type", contentType)
+-            conn.setRequestProperty("x-upsert", "true")
++            // Objects are content-addressed (resources/<sha256>.<ext>); never overwrite existing ones.
++            conn.setRequestProperty("x-upsert", "false")
+             conn.setFixedLengthStreamingMode(bytes.size)
+             try {
+                 conn.outputStream.use { out ->
+@@ -153,7 +154,11 @@ class SupabaseFileStore @Inject constructor(
+                 val code = conn.responseCode
+                 val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                 val body = stream?.bufferedReader()?.use { it.readText() } ?: ""
+-                if (code !in 200..299) {
++                // Same content hash already stored => identical bytes, treat as success.
++                val alreadyExists = code == 409 ||
++                    (code == 400 && (body.contains("Duplicate", ignoreCase = true) ||
++                        body.contains("already exists", ignoreCase = true)))
++                if (code !in 200..299 && !alreadyExists) {
+                     throw IllegalStateException("Storage upload failed ($code): ${body.take(200)}")
+                 }
+                 "$storageBase/object/authenticated/$bucket/$path"
+diff --git a/supabase/migrations/20261129120000_study_resources_storage_owner_policies.sql b/supabase/migrations/20261129120000_study_resources_storage_owner_policies.sql
+new file mode 100644
+index 0000000..9b56b80
+--- /dev/null
++++ b/supabase/migrations/20261129120000_study_resources_storage_owner_policies.sql
+@@ -0,0 +1,20 @@
++-- Security hardening: study-resources bucket (public read stays; writes are scoped).
++-- Before: any authenticated user could update/delete ANY object in the bucket.
++-- Self-contained: does not depend on helper functions that exist only in schema.sql.
++drop policy if exists "campusone_storage_insert" on storage.objects;
++create policy "campusone_storage_insert" on storage.objects
++  for insert to authenticated
++  with check (bucket_id = 'study-resources' and name like 'resources/%');
++
++-- Only the uploader (owner_id) or staff may modify/delete an object.
++-- Objects created with the service key (Storage Worker) have no owner => staff only.
++drop policy if exists "campusone_storage_update" on storage.objects;
++create policy "campusone_storage_update" on storage.objects
++  for update to authenticated
++  using (bucket_id = 'study-resources' and (owner_id = (select auth.uid())::text or exists (select 1 from public.profiles p where p.id = auth.uid() and p.role in ('SUPER_ADMIN','ADMIN','MODERATOR','CR') and p.is_suspended = false)))
++  with check (bucket_id = 'study-resources' and (owner_id = (select auth.uid())::text or exists (select 1 from public.profiles p where p.id = auth.uid() and p.role in ('SUPER_ADMIN','ADMIN','MODERATOR','CR') and p.is_suspended = false)));
++
++drop policy if exists "campusone_storage_delete" on storage.objects;
++create policy "campusone_storage_delete" on storage.objects
++  for delete to authenticated
++  using (bucket_id = 'study-resources' and (owner_id = (select auth.uid())::text or exists (select 1 from public.profiles p where p.id = auth.uid() and p.role in ('SUPER_ADMIN','ADMIN','MODERATOR','CR') and p.is_suspended = false)));
+diff --git a/supabase/schema.sql b/supabase/schema.sql
+index c15ed35..ce2c41d 100644
+--- a/supabase/schema.sql
++++ b/supabase/schema.sql
+@@ -1055,30 +1055,30 @@ create or replace function public.owner_recover_admin()
+ returns jsonb
+ language plpgsql
+ security definer
+-set search_path = public
+-as $$
+-declare
+-  v_uid uuid := auth.uid();
+-  v_email text := public.campusone_caller_email();
++set search_path = 'public'
++as $function$
++declare v_uid uuid := auth.uid();
+ begin
+   if v_uid is null or v_uid <> 'b2b52ade-0fcc-4e1d-9c39-ca284789c960'::uuid then
+-    return jsonb_build_object('ok', false, 'error', 'Owner identity required');
++    return jsonb_build_object('ok',false,'error','Owner identity required');
+   end if;
+ 
+-  insert into public.profiles (id, email, role, is_suspended, is_moderator_approved, created_at, updated_at)
+-  values (v_uid, 'vvibhansh@gmail.com', 'SUPER_ADMIN', false, true,
+-          (extract(epoch from now()) * 1000)::bigint,
+-          (extract(epoch from now()) * 1000)::bigint)
++  insert into public.profiles (
++    id,email,role,is_suspended,is_moderator_approved,created_at,updated_at
++  )
++  select v_uid,lower(u.email),'SUPER_ADMIN',false,true,
++    (extract(epoch from now())*1000)::bigint,
++    (extract(epoch from now())*1000)::bigint
++  from auth.users u where u.id=v_uid
+   on conflict (id) do update
+-    set role = 'SUPER_ADMIN',
+-        is_suspended = false,
+-        is_moderator_approved = true,
+-        updated_at = (extract(epoch from now()) * 1000)::bigint;
++    set email=lower((select u.email from auth.users u where u.id=v_uid)),
++        role='SUPER_ADMIN',is_suspended=false,is_moderator_approved=true,
++        updated_at=(extract(epoch from now())*1000)::bigint;
+ 
+-  perform public.campusone_audit('owner_recover_admin', 'profile', v_uid::text, '{}'::jsonb);
+-  return jsonb_build_object('ok', true, 'role', 'SUPER_ADMIN');
++  perform public.campusone_audit('owner_recover_admin','profile',v_uid::text,'{}'::jsonb);
++  return jsonb_build_object('ok',true,'role','SUPER_ADMIN');
+ end;
+-$$;
++$function$;
+ 
+ -- =========================================================================
+ -- ROW LEVEL SECURITY — deny by default
+@@ -1278,16 +1278,21 @@ create policy "campusone_storage_read" on storage.objects
+ 
+ drop policy if exists "campusone_storage_insert" on storage.objects;
+ create policy "campusone_storage_insert" on storage.objects
+-  for insert to authenticated with check (bucket_id = 'study-resources');
++  for insert to authenticated
++  with check (bucket_id = 'study-resources' and name like 'resources/%');
+ 
++-- Only the uploader (owner_id) or staff may modify/delete an object.
++-- Objects created with the service key (Storage Worker) have no owner => staff only.
+ drop policy if exists "campusone_storage_update" on storage.objects;
+ create policy "campusone_storage_update" on storage.objects
+-  for update to authenticated using (bucket_id = 'study-resources')
+-  with check (bucket_id = 'study-resources');
++  for update to authenticated
++  using (bucket_id = 'study-resources' and (owner_id = (select auth.uid())::text or exists (select 1 from public.profiles p where p.id = auth.uid() and p.role in ('SUPER_ADMIN','ADMIN','MODERATOR','CR') and p.is_suspended = false)))
++  with check (bucket_id = 'study-resources' and (owner_id = (select auth.uid())::text or exists (select 1 from public.profiles p where p.id = auth.uid() and p.role in ('SUPER_ADMIN','ADMIN','MODERATOR','CR') and p.is_suspended = false)));
+ 
+ drop policy if exists "campusone_storage_delete" on storage.objects;
+ create policy "campusone_storage_delete" on storage.objects
+-  for delete to authenticated using (bucket_id = 'study-resources');
++  for delete to authenticated
++  using (bucket_id = 'study-resources' and (owner_id = (select auth.uid())::text or exists (select 1 from public.profiles p where p.id = auth.uid() and p.role in ('SUPER_ADMIN','ADMIN','MODERATOR','CR') and p.is_suspended = false)));
+ -- =========================================================================
+ -- MISSION 4 — COMMUNITY, DISCUSSIONS, NOTIFICATIONS, ANNOUNCEMENTS
+ -- =========================================================================
+-- 
+2.43.0
+
+
+From 1e25e916fcd39d9c250c3c4238e3752862cdd8a9 Mon Sep 17 00:00:00 2001
+From: Security Fix <security-fix@users.noreply.github.com>
+Date: Sun, 29 Nov 2026 14:35:10 +0000
+Subject: [PATCH 3/4] security(android): disable app backup and data extraction
+
+---
+ CampusOne/app/src/main/AndroidManifest.xml     |  4 +++-
+ .../app/src/main/res/xml/backup_rules.xml      |  9 +++++++++
+ .../src/main/res/xml/data_extraction_rules.xml | 18 ++++++++++++++++++
+ 3 files changed, 30 insertions(+), 1 deletion(-)
+ create mode 100644 CampusOne/app/src/main/res/xml/backup_rules.xml
+ create mode 100644 CampusOne/app/src/main/res/xml/data_extraction_rules.xml
+
+diff --git a/CampusOne/app/src/main/AndroidManifest.xml b/CampusOne/app/src/main/AndroidManifest.xml
+index 63ec9c7..03e4c12 100755
+--- a/CampusOne/app/src/main/AndroidManifest.xml
++++ b/CampusOne/app/src/main/AndroidManifest.xml
+@@ -10,7 +10,9 @@
+ 
+     <application
+         android:name=".CampusOneApp"
+-        android:allowBackup="true"
++        android:allowBackup="false"
++        android:dataExtractionRules="@xml/data_extraction_rules"
++        android:fullBackupContent="@xml/backup_rules"
+         android:icon="@mipmap/ic_launcher"
+         android:label="@string/app_name"
+         android:roundIcon="@mipmap/ic_launcher_round"
+diff --git a/CampusOne/app/src/main/res/xml/backup_rules.xml b/CampusOne/app/src/main/res/xml/backup_rules.xml
+new file mode 100644
+index 0000000..0473f6c
+--- /dev/null
++++ b/CampusOne/app/src/main/res/xml/backup_rules.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Legacy (API < 31) full-backup rules: exclude everything. -->
++<full-backup-content>
++    <exclude domain="root" path="." />
++    <exclude domain="file" path="." />
++    <exclude domain="database" path="." />
++    <exclude domain="sharedpref" path="." />
++    <exclude domain="external" path="." />
++</full-backup-content>
+diff --git a/CampusOne/app/src/main/res/xml/data_extraction_rules.xml b/CampusOne/app/src/main/res/xml/data_extraction_rules.xml
+new file mode 100644
+index 0000000..ea7742f
+--- /dev/null
++++ b/CampusOne/app/src/main/res/xml/data_extraction_rules.xml
+@@ -0,0 +1,18 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Exclude all app data (attendance, GPA, session/prefs) from cloud backup and device transfer. -->
++<data-extraction-rules>
++    <cloud-backup>
++        <exclude domain="root" path="." />
++        <exclude domain="file" path="." />
++        <exclude domain="database" path="." />
++        <exclude domain="sharedpref" path="." />
++        <exclude domain="external" path="." />
++    </cloud-backup>
++    <device-transfer>
++        <exclude domain="root" path="." />
++        <exclude domain="file" path="." />
++        <exclude domain="database" path="." />
++        <exclude domain="sharedpref" path="." />
++        <exclude domain="external" path="." />
++    </device-transfer>
++</data-extraction-rules>
+-- 
+2.43.0
+
+
+From 704c6cd85b2a3467b8740ebf27207325217415d7 Mon Sep 17 00:00:00 2001
+From: Security Fix <security-fix@users.noreply.github.com>
+Date: Sun, 29 Nov 2026 14:35:10 +0000
+Subject: [PATCH 4/4] security: remove unused seedDemoModerators() (fake
+ moderators with real-looking emails)
+
+---
+ .../data/repository/ModeratorRepository.kt    | 52 -------------------
+ 1 file changed, 52 deletions(-)
+
+diff --git a/CampusOne/app/src/main/java/in/campusone/app/data/repository/ModeratorRepository.kt b/CampusOne/app/src/main/java/in/campusone/app/data/repository/ModeratorRepository.kt
+index a58e704..9d58ec1 100644
+--- a/CampusOne/app/src/main/java/in/campusone/app/data/repository/ModeratorRepository.kt
++++ b/CampusOne/app/src/main/java/in/campusone/app/data/repository/ModeratorRepository.kt
+@@ -101,56 +101,4 @@ class ModeratorRepository @Inject constructor(
+         }
+     }
+ 
+-    /** Seed demo moderators so the admin panel is usable on first launch. */
+-    suspend fun seedDemoModerators() {
+-        val list = moderators.first()
+-        if (list.isNotEmpty()) return
+-        val demos = listOf(
+-            UserProfile(
+-                uid = "mod_lifesci_001",
+-                name = "Dr. Anita Rawat",
+-                email = "anita.rawat@hnbgu.ac.in",
+-                role = UserRole.MODERATOR,
+-                moderatorScope = "BSc Life Science",
+-                isModeratorApproved = true,
+-                verifiedRole = true,
+-                collegeId = "hnbgu",
+-                courseId = "bsc_lifesci",
+-                courseName = "B.Sc. Life Science (NEP)",
+-                semester = 3,
+-                section = "A"
+-            ),
+-            UserProfile(
+-                uid = "mod_btechcs_001",
+-                name = "Prof. Vikram Singh",
+-                email = "vikram.singh@hnbgu.ac.in",
+-                role = UserRole.MODERATOR,
+-                moderatorScope = "BTech Computer Science",
+-                isModeratorApproved = false,
+-                verifiedRole = false,
+-                collegeId = "hnbgu",
+-                courseId = "btech_cse",
+-                courseName = "B.Tech Computer Science & Engg.",
+-                semester = 3,
+-                section = "A"
+-            ),
+-            UserProfile(
+-                uid = "mod_ba_001",
+-                name = "Dr. Meera Negi",
+-                email = "meera.negi@hnbgu.ac.in",
+-                role = UserRole.MODERATOR,
+-                moderatorScope = "B.A. (Hons) Arts",
+-                isModeratorApproved = true,
+-                verifiedRole = true,
+-                collegeId = "hnbgu",
+-                courseId = "ba_hons",
+-                courseName = "B.A. (Hons) Arts & Humanities",
+-                semester = 3,
+-                section = "A"
+-            )
+-        )
+-        context.moderatorStore.edit { prefs ->
+-            prefs[ModKeys.MODERATOR_LIST_JSON] = json.encodeToString(demos)
+-        }
+-    }
+ }
+-- 
+2.43.0
+
