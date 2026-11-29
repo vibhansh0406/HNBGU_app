@@ -202,6 +202,10 @@ object C1Motion {
     val springStiffness = Spring.StiffnessMedium
     val springFastStiffness = Spring.StiffnessHigh
     val springSlowStiffness = Spring.StiffnessLow
+    val pressSpringDamping = 0.72f
+    val pressSpringStiffness = 720f
+    val settleSpringDamping = 0.82f
+    val settleSpringStiffness = 420f
 }
 
 // ============================================================================
@@ -334,6 +338,38 @@ val LightSemanticColors = C1SemanticColors(
     scrim = Color(0x99000000)
 )
 
+val DarkSemanticColors = C1SemanticColors(
+    primary = Color(0xFF9BD3B5),
+    onPrimary = Color(0xFF0C2A1D),
+    primaryContainer = Color(0xFF22452F),
+    onPrimaryContainer = Color(0xFFD6EDE0),
+    secondary = Color(0xFFA9CDD6),
+    onSecondary = Color(0xFF0E2C34),
+    secondaryContainer = Color(0xFF1D3A3F),
+    onSecondaryContainer = Color(0xFFD4E8ED),
+    tertiary = Color(0xFFE7BD8A),
+    onTertiary = Color(0xFF3B2615),
+    tertiaryContainer = Color(0xFF3D2C1A),
+    onTertiaryContainer = Color(0xFFF3DDC2),
+    error = Color(0xFFFF8A7A),
+    onError = Color(0xFF3B0A04),
+    errorContainer = Color(0xFF4A1E18),
+    onErrorContainer = Color(0xFFFFDAD4),
+    background = Color(0xFF0B120F),
+    onBackground = Color(0xFFEDF4EE),
+    surface = Color(0xFF121C16),
+    onSurface = Color(0xFFEDF4EE),
+    surfaceVariant = Color(0xFF1B2A21),
+    onSurfaceVariant = Color(0xFFA8B9AD),
+    outline = Color(0xFF4A5D51),
+    outlineVariant = Color(0xFF2A3A30),
+    inverseSurface = Color(0xFFE3EDE5),
+    inverseOnSurface = Color(0xFF1A2A21),
+    inversePrimary = Color(0xFF1E634B),
+    surfaceTint = Color(0xFF9BD3B5),
+    scrim = Color(0xCC000000)
+)
+
 // ============================================================================
 // EXTENDED COLORS — Semantic roles beyond Material3 ColorScheme
 // ============================================================================
@@ -379,6 +415,26 @@ val LightExtendedColors = C1ExtendedColors(
     surfaceTint = Color(0xFF1E634B)
 )
 
+val DarkExtendedColors = C1ExtendedColors(
+    success = Color(0xFF8FD3AE),
+    onSuccess = Color(0xFF0E2A1D),
+    successContainer = Color(0xFF1B3B2B),
+    onSuccessContainer = Color(0xFFC9E8D6),
+    warning = Color(0xFFE2B277),
+    onWarning = Color(0xFF3A2410),
+    warningContainer = Color(0xFF3B2C18),
+    onWarningContainer = Color(0xFFF2D9B4),
+    info = Color(0xFF9CCBD4),
+    onInfo = Color(0xFF0F3037),
+    infoContainer = Color(0xFF18343A),
+    onInfoContainer = Color(0xFFCDE9EE),
+    hairline = Color(0xFF263A2E),
+    divider = Color(0xFF2E4638),
+    scrim = Color(0xCC000000),
+    overlay = Color(0xE6000000),
+    surfaceTint = Color(0xFF9BD3B5)
+)
+
 // ============================================================================
 // COMPONENT COLORS
 // ============================================================================
@@ -397,6 +453,7 @@ data class C1ComponentColors(
     val inputBorderError: Color,
     val chipBackground: Color,
     val chipBackgroundSelected: Color,
+    val chipContentSelected: Color,
     val chipBorder: Color,
     val chipBorderSelected: Color,
     val dividerColor: Color,
@@ -419,12 +476,36 @@ val LightComponentColors = C1ComponentColors(
     inputBorderError = Color(0xFFB42318),
     chipBackground = Color(0xFFEAF0E9),
     chipBackgroundSelected = Color(0xFF1E634B),
+    chipContentSelected = Color.White,
     chipBorder = Color(0xFFCED7CE),
     chipBorderSelected = Color(0xFF1E634B),
     dividerColor = Color(0xFFE2E8E1),
     skeletonBase = Color(0xFFEDF1EA),
     skeletonHighlight = Color(0xFFF6F7F2),
     badgeBackground = Color(0xFF1E634B),
+    badgeContent = Color.White
+)
+
+val DarkComponentColors = C1ComponentColors(
+    cardBackground = Color(0xFF16241C),
+    cardBorder = Color(0x33FFFFFF),
+    cardHover = Color(0xFF1E3025),
+    cardPressed = Color(0xFF22362A),
+    surfaceElevated = Color(0xFF1B2A21),
+    surfaceElevatedBorder = Color(0x3DFFFFFF),
+    inputBackground = Color(0xFF0D1711),
+    inputBorder = Color(0x33FFFFFF),
+    inputBorderFocused = Color(0xFF9BD3B5),
+    inputBorderError = Color(0xFFFF8A7A),
+    chipBackground = Color(0xFF1B2B21),
+    chipBackgroundSelected = Color(0xFF2E6B52),
+    chipContentSelected = Color.White,
+    chipBorder = Color(0x33FFFFFF),
+    chipBorderSelected = Color(0x804E9C78),
+    dividerColor = Color(0xFF263A2E),
+    skeletonBase = Color(0xFF1B2A21),
+    skeletonHighlight = Color(0xFF24382B),
+    badgeBackground = Color(0xFF2E6B52),
     badgeContent = Color.White
 )
 
@@ -494,17 +575,17 @@ fun c1Typography(windowSize: C1WindowSize): C1Typography {
     fun scaled(size: Int): Int = (size * scale).toInt().coerceAtLeast(12)
 
     return C1Typography(
-        displayLarge = c1Type(CampusOneDisplayFamily, FontWeight.Bold, scaled(57), scaled(64), -1.5),
-        displayMedium = c1Type(CampusOneDisplayFamily, FontWeight.Bold, scaled(45), scaled(52), -1.0),
-        displaySmall = c1Type(CampusOneDisplayFamily, FontWeight.Bold, scaled(36), scaled(44), -0.8),
-        headlineLarge = c1Type(CampusOneDisplayFamily, FontWeight.Bold, scaled(32), scaled(40), -0.6),
-        headlineMedium = c1Type(CampusOneDisplayFamily, FontWeight.SemiBold, scaled(28), scaled(36), -0.4),
-        headlineSmall = c1Type(CampusOneDisplayFamily, FontWeight.SemiBold, scaled(24), scaled(32), -0.3),
-        titleLarge = c1Type(CampusOneDisplayFamily, FontWeight.SemiBold, scaled(22), scaled(28), -0.2),
-        titleMedium = c1Type(CampusOneTextFamily, FontWeight.SemiBold, scaled(16), scaled(24), -0.1),
-        titleSmall = c1Type(CampusOneTextFamily, FontWeight.SemiBold, scaled(14), scaled(20), -0.1),
-        bodyLarge = c1Type(CampusOneTextFamily, FontWeight.Normal, scaled(16), scaled(24), -0.1),
-        bodyMedium = c1Type(CampusOneTextFamily, FontWeight.Normal, scaled(14), scaled(21), 0.0),
+        displayLarge = c1Type(CampusOneDisplayFamily, FontWeight.Bold, scaled(48), scaled(54), -1.4),
+        displayMedium = c1Type(CampusOneDisplayFamily, FontWeight.Bold, scaled(39), scaled(46), -1.0),
+        displaySmall = c1Type(CampusOneDisplayFamily, FontWeight.Bold, scaled(33), scaled(40), -0.8),
+        headlineLarge = c1Type(CampusOneDisplayFamily, FontWeight.Bold, scaled(28), scaled(36), -0.6),
+        headlineMedium = c1Type(CampusOneDisplayFamily, FontWeight.SemiBold, scaled(25), scaled(32), -0.4),
+        headlineSmall = c1Type(CampusOneDisplayFamily, FontWeight.SemiBold, scaled(22), scaled(29), -0.3),
+        titleLarge = c1Type(CampusOneDisplayFamily, FontWeight.SemiBold, scaled(20), scaled(26), -0.2),
+        titleMedium = c1Type(CampusOneTextFamily, FontWeight.SemiBold, scaled(15), scaled(22), -0.1),
+        titleSmall = c1Type(CampusOneTextFamily, FontWeight.SemiBold, scaled(13), scaled(19), -0.1),
+        bodyLarge = c1Type(CampusOneTextFamily, FontWeight.Normal, scaled(15), scaled(23), -0.1),
+        bodyMedium = c1Type(CampusOneTextFamily, FontWeight.Normal, scaled(13), scaled(20), 0.0),
         bodySmall = c1Type(CampusOneTextFamily, FontWeight.Normal, scaled(12), scaled(18), 0.0),
         labelLarge = c1Type(CampusOneTextFamily, FontWeight.SemiBold, scaled(14), scaled(20), 0.0),
         labelMedium = c1Type(CampusOneTextFamily, FontWeight.Medium, scaled(12), scaled(16), 0.1),

@@ -6,9 +6,11 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -49,6 +51,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -62,6 +65,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,6 +73,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -98,8 +103,11 @@ import `in`.campusone.app.ui.theme.C1WindowSize
 import `in`.campusone.app.ui.theme.C1ButtonSize
 import `in`.campusone.app.ui.theme.C1ButtonHeight
 import `in`.campusone.app.ui.theme.C1ButtonPadding
+import `in`.campusone.app.ui.theme.C1GlassSurface
+import `in`.campusone.app.ui.theme.C1GlassVariant
+import `in`.campusone.app.ui.theme.LocalReducedMotion
 import `in`.campusone.app.ui.theme.componentColors
-import `in`.campusone.app.ui.theme.extendedColors
+import `in`.campusone.app.ui.theme.glassColors
 import `in`.campusone.app.ui.theme.windowSize
 
 // ============================================================================
@@ -152,8 +160,8 @@ fun C1TextField(
             unfocusedBorderColor = compColors.inputBorder,
             errorBorderColor = MaterialTheme.colorScheme.error,
             cursorColor = MaterialTheme.colorScheme.primary,
-            focusedContainerColor = compColors.inputBackground,
-            unfocusedContainerColor = compColors.inputBackground,
+            focusedContainerColor = glassColors.fieldFill,
+            unfocusedContainerColor = glassColors.fieldFill,
             disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             disabledBorderColor = extColors.hairline
         )
@@ -186,7 +194,8 @@ fun C1StatusChip(
     Surface(
         modifier = modifier,
         shape = C1Radius.pill,
-        color = bg
+        color = bg,
+        border = BorderStroke(C1Border.hairline, fg.copy(alpha = 0.18f))
     ) {
         Row(
             modifier = Modifier.padding(horizontal = C1Spacing.md, vertical = C1Spacing.xs),
@@ -224,32 +233,37 @@ fun C1FilterChip(
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Surface(
+        C1GlassSurface(
             modifier = Modifier.heightIn(min = C1Height.chip),
             shape = C1Radius.pill,
-            color = if (selected) compColors.chipBackgroundSelected else compColors.chipBackground,
-            border = BorderStroke(
-                C1Border.hairline,
-                if (selected) compColors.chipBorderSelected else compColors.chipBorder
-            )
+            variant = if (selected) C1GlassVariant.TINTED else C1GlassVariant.SUBTLE,
+            tint = if (selected) compColors.chipBackgroundSelected else Color.Unspecified
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = C1Spacing.md, vertical = C1Spacing.xs),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)
+            CompositionLocalProvider(
+                LocalContentColor provides if (selected) {
+                    compColors.chipContentSelected
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
             ) {
-                leadingIcon?.invoke()
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                    color = if (selected) {
-                        MaterialTheme.colorScheme.onPrimary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-                )
-                trailingIcon?.invoke()
+                Row(
+                    modifier = Modifier.padding(horizontal = C1Spacing.md, vertical = C1Spacing.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)
+                ) {
+                    leadingIcon?.invoke()
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (selected) {
+                            compColors.chipContentSelected
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                    )
+                    trailingIcon?.invoke()
+                }
             }
         }
     }
@@ -268,29 +282,40 @@ fun C1ToggleButton(
     icon: (@Composable () -> Unit)? = null
 ) {
     val compColors = componentColors
-    Surface(
+    Box(
         modifier = modifier
-            .heightIn(min = C1Height.chip),
-        shape = C1Radius.pill,
-        color = if (selected) compColors.chipBackgroundSelected else compColors.chipBackground,
-        border = BorderStroke(
-            C1Border.hairline,
-            if (selected) compColors.chipBorderSelected else compColors.chipBorder
-        ),
-        onClick = onClick
+            .heightIn(min = C1Height.touch)
+            .clip(C1Radius.pill)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = C1Spacing.md, vertical = C1Spacing.sm),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)
+        C1GlassSurface(
+            modifier = Modifier.heightIn(min = C1Height.chip),
+            shape = C1Radius.pill,
+            variant = if (selected) C1GlassVariant.TINTED else C1GlassVariant.SUBTLE,
+            tint = if (selected) compColors.chipBackgroundSelected else Color.Unspecified
         ) {
-            icon?.invoke()
-            Text(
-                text = text,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            CompositionLocalProvider(
+                LocalContentColor provides if (selected) {
+                    compColors.chipContentSelected
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = C1Spacing.md, vertical = C1Spacing.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)
+                ) {
+                    icon?.invoke()
+                    Text(
+                        text = text,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (selected) compColors.chipContentSelected else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
     }
 }
@@ -307,19 +332,25 @@ fun C1IconToggleButton(
     icon: (@Composable () -> Unit)? = null
 ) {
     val compColors = componentColors
-    Surface(
+    C1GlassSurface(
         modifier = modifier
             .size(C1Height.touch)
             .aspectRatio(1f),
         shape = C1Radius.circle,
-        color = if (selected) compColors.chipBackgroundSelected else compColors.chipBackground,
-        border = BorderStroke(
-            C1Border.hairline,
-            if (selected) compColors.chipBorderSelected else compColors.chipBorder
-        ),
-        onClick = onClick
+        variant = if (selected) C1GlassVariant.TINTED else C1GlassVariant.SUBTLE,
+        tint = if (selected) compColors.chipBackgroundSelected else Color.Unspecified,
+        onClick = onClick,
+        enabled = enabled
     ) {
-        icon?.invoke()
+        CompositionLocalProvider(
+            LocalContentColor provides if (selected) {
+                compColors.chipContentSelected
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            }
+        ) {
+            icon?.invoke()
+        }
     }
 }
 
@@ -339,24 +370,44 @@ fun C1SectionHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.semantics { heading() }
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .height(18.dp)
+                    .clip(C1Radius.pill)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                MaterialTheme.colorScheme.primary,
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+                            )
+                        )
+                    )
             )
-            subtitle?.let {
+            Spacer(Modifier.width(C1Spacing.sm))
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { heading() }
                 )
+                subtitle?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
         if (actionLabel != null && onAction != null) {
@@ -388,12 +439,10 @@ fun C1StatTile(
     valueColor: Color = MaterialTheme.colorScheme.primary,
     trend: C1Trend? = null
 ) {
-    val compColors = componentColors
-    Surface(
+    C1GlassSurface(
         modifier = modifier,
         shape = C1Radius.card,
-        color = compColors.cardBackground,
-        border = BorderStroke(C1Border.hairline, compColors.cardBorder)
+        variant = C1GlassVariant.PANEL
     ) {
         Row(
             modifier = Modifier
@@ -403,7 +452,10 @@ fun C1StatTile(
         ) {
             if (icon != null) {
                 Box(
-                    modifier = Modifier.size(40.dp),
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(valueColor.copy(alpha = 0.12f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -470,8 +522,9 @@ fun C1Banner(
     }
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = C1Radius.sm,
-        color = bg
+        shape = C1Radius.md,
+        color = bg,
+        border = BorderStroke(C1Border.hairline, fg.copy(alpha = 0.16f))
     ) {
         Row(
             modifier = Modifier.padding(C1Spacing.md),
@@ -596,41 +649,22 @@ fun C1SurfaceCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(C1Spacing.lg),
-    containerColor: Color = MaterialTheme.colorScheme.surface,
-    borderColor: Color = MaterialTheme.colorScheme.outlineVariant,
+    containerColor: Color = Color.Unspecified,
+    borderColor: Color = Color.Unspecified,
     elevation: Dp = 0.dp,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit
 ) {
-    val compColors = componentColors
-    val shape = C1Radius.card
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) C1Motion.pressScale else 1f,
-        animationSpec = tween(durationMillis = C1Motion.fastMillis),
-        label = "cardPress"
-    )
-    val base = modifier
-        .fillMaxWidth()
-        .semantics(mergeDescendants = true) {}
-    val clickable = if (onClick != null) {
-        base.clickable(
-            interactionSource = interactionSource,
-            indication = ripple(),
-            onClick = onClick
-        )
-    } else {
-        base
+    val tint = when {
+        containerColor == Color.Unspecified -> Color.Unspecified
+        containerColor == MaterialTheme.colorScheme.surface -> Color.Unspecified
+        else -> containerColor
     }
-    Surface(
-        modifier = clickable.graphicsLayer {
-            scaleX = scale
-            scaleY = scale
-        },
-        shape = shape,
-        color = containerColor,
-        border = BorderStroke(C1Border.thin, borderColor),
-        shadowElevation = elevation
+    C1GlassSurface(
+        modifier = modifier.fillMaxWidth(),
+        shape = C1Radius.card,
+        variant = if (elevation > 0.dp) C1GlassVariant.RAISED else C1GlassVariant.PANEL,
+        tint = tint,
+        onClick = onClick
     ) {
         Column(modifier = Modifier.padding(contentPadding), content = content)
     }
@@ -644,38 +678,20 @@ fun C1ElevatedCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(C1Spacing.lg),
-    containerColor: Color = MaterialTheme.colorScheme.surface,
+    containerColor: Color = Color.Unspecified,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit
 ) {
-    val compColors = componentColors
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) C1Motion.pressScale else 1f,
-        animationSpec = tween(durationMillis = C1Motion.fastMillis),
-        label = "elevatedCardPress"
-    )
-    val base = modifier
-        .fillMaxWidth()
-        .semantics(mergeDescendants = true) {}
-    val clickable = if (onClick != null) {
-        base.clickable(
-            interactionSource = interactionSource,
-            indication = ripple(),
-            onClick = onClick
-        )
-    } else {
-        base
+    val tint = when {
+        containerColor == Color.Unspecified -> Color.Unspecified
+        containerColor == MaterialTheme.colorScheme.surface -> Color.Unspecified
+        else -> containerColor
     }
-    Surface(
-        modifier = clickable.graphicsLayer {
-            scaleX = scale
-            scaleY = scale
-        },
+    C1GlassSurface(
+        modifier = modifier.fillMaxWidth(),
         shape = C1Radius.card,
-        color = containerColor,
-        shadowElevation = C1Elevation.level2,
-        border = BorderStroke(C1Border.hairline, compColors.surfaceElevatedBorder)
+        variant = C1GlassVariant.RAISED,
+        tint = tint,
+        onClick = onClick
     ) {
         Column(modifier = Modifier.padding(contentPadding), content = content)
     }
@@ -714,26 +730,13 @@ fun C1ListRow(
     onClick: (() -> Unit)? = null,
     metadata: String? = null
 ) {
-    val compColors = componentColors
-    val interactionSource = remember { MutableInteractionSource() }
-    val base = modifier
-        .fillMaxWidth()
-        .heightIn(min = C1Height.listRow)
-        .semantics(mergeDescendants = true) {}
-    val row = if (onClick != null) {
-        base.clickable(
-            interactionSource = interactionSource,
-            indication = ripple(),
-            onClick = onClick
-        )
-    } else {
-        base
-    }
-    Surface(
-        modifier = row,
-        shape = C1Radius.sm,
-        color = compColors.cardBackground,
-        border = BorderStroke(C1Border.hairline, compColors.cardBorder)
+    C1GlassSurface(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = C1Height.listRow),
+        shape = C1Radius.md,
+        variant = C1GlassVariant.SUBTLE,
+        onClick = onClick
     ) {
         Row(
             modifier = Modifier.padding(vertical = C1Spacing.md, horizontal = C1Spacing.md),
@@ -783,13 +786,20 @@ fun C1TopBar(
     actions: (@Composable androidx.compose.foundation.layout.RowScope.() -> Unit)? = null,
     centerTitle: Boolean = false
 ) {
-    Row(
+    C1GlassSurface(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = C1Spacing.lg, vertical = C1Spacing.md),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = if (centerTitle) Arrangement.Center else Arrangement.spacedBy(C1Spacing.md)
+            .padding(horizontal = C1Spacing.lg, vertical = C1Spacing.sm),
+        shape = C1Radius.lg,
+        variant = C1GlassVariant.NAVIGATION
     ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = C1Spacing.md, vertical = C1Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = if (centerTitle) Arrangement.Center else Arrangement.spacedBy(C1Spacing.md)
+        ) {
         if (onBack != null) {
             val onBackClick = onBack
             IconButton(onClick = onBackClick, modifier = Modifier.size(C1Height.touch)) {
@@ -836,6 +846,7 @@ fun C1TopBar(
                 }
             }
         }
+        }
     }
 }
 
@@ -847,22 +858,35 @@ fun C1Skeleton(
     modifier: Modifier = Modifier,
     shape: androidx.compose.ui.graphics.Shape = C1Radius.sm
 ) {
-    val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "skeleton")
-    val progress by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-            animation = androidx.compose.animation.core.tween(durationMillis = 1200, easing = androidx.compose.animation.core.LinearEasing),
-            repeatMode = androidx.compose.animation.core.RepeatMode.Restart
-        ),
-        label = "skeletonProgress"
-    )
+    val reducedMotion = LocalReducedMotion.current
+    val progress = if (reducedMotion) {
+        0f
+    } else {
+        val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "skeleton")
+        val value by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                animation = androidx.compose.animation.core.tween(
+                    durationMillis = 1200,
+                    easing = androidx.compose.animation.core.LinearEasing
+                ),
+                repeatMode = androidx.compose.animation.core.RepeatMode.Restart
+            ),
+            label = "skeletonProgress"
+        )
+        value
+    }
     val compColors = componentColors
-    val brush = Brush.linearGradient(
-        colors = listOf(compColors.skeletonBase, compColors.skeletonHighlight, compColors.skeletonBase),
-        start = androidx.compose.ui.geometry.Offset(progress * 400f - 200f, 0f),
-        end = androidx.compose.ui.geometry.Offset(progress * 400f + 200f, 0f)
-    )
+    val brush = if (reducedMotion) {
+        Brush.linearGradient(listOf(compColors.skeletonBase, compColors.skeletonBase))
+    } else {
+        Brush.linearGradient(
+            colors = listOf(compColors.skeletonBase, compColors.skeletonHighlight, compColors.skeletonBase),
+            start = androidx.compose.ui.geometry.Offset(progress * 400f - 200f, 0f),
+            end = androidx.compose.ui.geometry.Offset(progress * 400f + 200f, 0f)
+        )
+    }
     Box(modifier = modifier.background(brush, shape))
 }
 
@@ -911,9 +935,10 @@ fun RowScope.C1NavItem(
     modifier: Modifier = Modifier,
     badgeCount: Int = 0
 ) {
+    val reducedMotion = LocalReducedMotion.current
     val iconScale by animateFloatAsState(
         targetValue = if (selected) 1f else 0.92f,
-        animationSpec = tween(durationMillis = C1Motion.fastMillis),
+        animationSpec = tween(durationMillis = if (reducedMotion) 0 else C1Motion.fastMillis),
         label = "navIconScale"
     )
     NavigationBarItem(
@@ -943,9 +968,9 @@ fun RowScope.C1NavItem(
         label = { Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         alwaysShowLabel = true,
         colors = NavigationBarItemDefaults.colors(
-            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            selectedTextColor = MaterialTheme.colorScheme.onSurface,
-            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+            selectedIconColor = MaterialTheme.colorScheme.primary,
+            selectedTextColor = MaterialTheme.colorScheme.primary,
+            indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.13f),
             unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
             unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -1051,33 +1076,12 @@ fun C1HeroCard(
     containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
     contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) C1Motion.pressScale else 1f,
-        animationSpec = tween(durationMillis = C1Motion.fastMillis),
-        label = "heroCardPress"
-    )
-    val base = modifier
-        .fillMaxWidth()
-        .semantics(mergeDescendants = true) {}
-    val clickable = if (onClick != null) {
-        base.clickable(
-            interactionSource = interactionSource,
-            indication = ripple(),
-            onClick = onClick
-        )
-    } else {
-        base
-    }
-    Surface(
-        modifier = clickable.graphicsLayer {
-            scaleX = scale
-            scaleY = scale
-        },
+    C1GlassSurface(
+        modifier = modifier.fillMaxWidth(),
         shape = C1Radius.xl,
-        color = containerColor,
-        border = BorderStroke(C1Border.hairline, MaterialTheme.colorScheme.outlineVariant)
+        variant = C1GlassVariant.RAISED,
+        tint = containerColor,
+        onClick = onClick
     ) {
         Column(
             modifier = Modifier
@@ -1088,7 +1092,10 @@ fun C1HeroCard(
         ) {
             imageVector?.let {
                 Box(
-                    modifier = Modifier.size(80.dp),
+                    modifier = Modifier
+                        .size(80.dp)
+                        .clip(CircleShape)
+                        .background(contentColor.copy(alpha = 0.12f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -1157,14 +1164,11 @@ fun C1FeatureCard(
     } else {
         base
     }
-    Surface(
-        modifier = clickable.graphicsLayer {
-            scaleX = scale
-            scaleY = scale
-        },
+    C1GlassSurface(
+        modifier = modifier.fillMaxWidth(),
         shape = C1Radius.lg,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(C1Border.hairline, MaterialTheme.colorScheme.outlineVariant)
+        variant = C1GlassVariant.SUBTLE,
+        onClick = onClick
     ) {
         Column(
             modifier = Modifier
@@ -1214,11 +1218,10 @@ fun C1CompactStatCard(
     trend: C1Trend? = null
 ) {
     val compColors = componentColors
-    Surface(
+    C1GlassSurface(
         modifier = modifier,
         shape = C1Radius.card,
-        color = compColors.cardBackground,
-        border = BorderStroke(C1Border.hairline, compColors.cardBorder)
+        variant = C1GlassVariant.SUBTLE
     ) {
         Column(
             modifier = Modifier
@@ -1286,6 +1289,9 @@ fun C1Dialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = C1Radius.xl,
+        containerColor = glassColors.sheetTop,
+        tonalElevation = 0.dp,
         text = {
             Column {
                 if (title != null) {
@@ -1331,14 +1337,20 @@ fun C1AppBar(
     onBack: (() -> Unit)? = null,
     actions: (@Composable RowScope.() -> Unit)? = null
 ) {
-    Row(
+    C1GlassSurface(
         modifier = modifier
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
             .fillMaxWidth()
-            .padding(horizontal = C1Spacing.lg, vertical = C1Spacing.md),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
+            .padding(horizontal = C1Spacing.lg, vertical = C1Spacing.sm),
+        shape = C1Radius.lg,
+        variant = C1GlassVariant.NAVIGATION
     ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = C1Spacing.md, vertical = C1Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
+        ) {
         if (onBack != null) {
             val onBackClick = onBack
             IconButton(onClick = onBackClick, modifier = Modifier.size(C1Height.touch)) {
@@ -1365,6 +1377,7 @@ fun C1AppBar(
         }
         if (actions != null) {
             actions()
+        }
         }
     }
 }
@@ -1631,8 +1644,9 @@ fun C1Badge(
 ) {
     if (count > 0) {
         val displayText = if (count > maxCount) "$maxCount+" else count.toString()
+        val reducedMotion = LocalReducedMotion.current
         val pulseAlpha by animateFloatAsState(
-            targetValue = if (pulse) 0.5f else 1f,
+            targetValue = if (pulse && !reducedMotion) 0.5f else 1f,
             animationSpec = infiniteRepeatable(
                 animation = tween(durationMillis = 1000),
                 repeatMode = RepeatMode.Reverse
@@ -1642,9 +1656,10 @@ fun C1Badge(
         Box(
             modifier = modifier
                 .padding(start = -8.dp, top = -8.dp)
-                .background(MaterialTheme.colorScheme.error, CircleShape)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.error)
                 .padding(horizontal = 4.dp, vertical = 1.dp)
-                .graphicsLayer { alpha = pulseAlpha },
+                .graphicsLayer { alpha = if (reducedMotion) 1f else pulseAlpha },
             contentAlignment = Alignment.Center
         ) {
             Text(
@@ -1901,8 +1916,8 @@ fun C1SearchBar(
                 unfocusedBorderColor = compColors.inputBorder,
                 errorBorderColor = MaterialTheme.colorScheme.error,
                 cursorColor = MaterialTheme.colorScheme.primary,
-                focusedContainerColor = compColors.inputBackground,
-                unfocusedContainerColor = compColors.inputBackground,
+                focusedContainerColor = glassColors.fieldFill,
+                unfocusedContainerColor = glassColors.fieldFill,
                 disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                 disabledBorderColor = extColors.hairline
             ),

@@ -80,6 +80,7 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val language by viewModel.languageTag.collectAsStateWithLifecycle()
+    val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val notifications by viewModel.notificationsEnabled.collectAsStateWithLifecycle()
     val announcements by viewModel.announcementsEnabled.collectAsStateWithLifecycle()
     val notices by viewModel.noticesEnabled.collectAsStateWithLifecycle()
@@ -116,7 +117,7 @@ fun SettingsScreen(
     LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
+                
                 .padding(horizontal = C1Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(C1Spacing.lg)
         ) {
@@ -192,6 +193,17 @@ fun SettingsScreen(
                         options = listOf("en" to "English", "hi" to "हिन्दी"),
                         selected = language,
                         onSelect = { viewModel.setLanguage(it) }
+                    )
+                }
+            }
+            item {
+                C1SurfaceCard(modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(C1Spacing.lg)) {
+                    SettingsChoiceRow(
+                        title = "Theme",
+                        subtitle = "Choose light, dark, or follow system appearance",
+                        options = listOf("system" to "System", "light" to "Light", "dark" to "Dark"),
+                        selected = themeMode,
+                        onSelect = { viewModel.setThemeMode(it) }
                     )
                 }
             }
