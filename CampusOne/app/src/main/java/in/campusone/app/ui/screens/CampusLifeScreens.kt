@@ -88,7 +88,6 @@ fun EventsAndClubsScreen(
 
     Scaffold(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
-        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             C1AppBar(
                 title = "Events & Clubs",
@@ -329,7 +328,6 @@ fun LostAndFoundScreen(
         .filter { selectedType == "ALL" || it.type == selectedType }
 
     Scaffold(
-        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             C1AppBar(
@@ -572,7 +570,6 @@ fun CampusDirectoryScreen(
     )
 
     Scaffold(
-        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             Column(modifier = Modifier.fillMaxWidth()) {

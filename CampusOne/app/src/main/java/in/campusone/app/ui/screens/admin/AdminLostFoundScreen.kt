@@ -53,7 +53,6 @@ fun AdminLostFoundScreen(
 
     Scaffold(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
-        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             C1AppBar(
                 title = "Lost & Found",
