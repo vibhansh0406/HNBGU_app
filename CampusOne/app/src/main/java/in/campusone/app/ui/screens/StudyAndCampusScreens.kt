@@ -7,7 +7,6 @@ import android.os.ParcelFileDescriptor
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.animate.animateItem
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -1188,19 +1187,17 @@ fun NotesAndPyqScreen(
             }
 
             items(filtered, key = { it.id }) { res ->
-                Box(Modifier.animateItem()) {
-                    StudyResourceCard(
-                        res = res,
-                        isCrOrModerator = isCrOrModerator,
-                        onOpenViewer = { viewingResource = res },
-                        onUpvote = { viewModel.upvoteResource(res.id) },
-                        onToggleBookmark = { viewModel.toggleBookmark(res.id, !res.isBookmarkedOffline) },
-                        onDownloadOffline = { viewModel.downloadResourceOffline(res) },
-                        onReport = { viewModel.reportResource(res.id) },
-                        onCrHide = { viewModel.crHideResource(res.id, true) },
-                        onRetryUpload = { viewModel.retryUpload(res.id) }
-                    )
-                }
+                StudyResourceCard(
+                    res = res,
+                    isCrOrModerator = isCrOrModerator,
+                    onOpenViewer = { viewingResource = res },
+                    onUpvote = { viewModel.upvoteResource(res.id) },
+                    onToggleBookmark = { viewModel.toggleBookmark(res.id, !res.isBookmarkedOffline) },
+                    onDownloadOffline = { viewModel.downloadResourceOffline(res) },
+                    onReport = { viewModel.reportResource(res.id) },
+                    onCrHide = { viewModel.crHideResource(res.id, true) },
+                    onRetryUpload = { viewModel.retryUpload(res.id) }
+                )
             }
             if (filtered.isEmpty()) {
                 item {
