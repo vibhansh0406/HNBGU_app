@@ -129,6 +129,9 @@ fun SuperAdminUsersScreen(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
+                colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = if (MaterialTheme.colorScheme.background.red < 0.2f) 0.92f else 0.74f)
+                ),
                 title = { Text("User management") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -546,6 +549,9 @@ fun SuperAdminRolesScreen(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
+                colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = if (MaterialTheme.colorScheme.background.red < 0.2f) 0.92f else 0.74f)
+                ),
                 title = { Text("Roles & permissions") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -787,6 +793,9 @@ fun SuperAdminContentScreen(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
+                colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = if (MaterialTheme.colorScheme.background.red < 0.2f) 0.92f else 0.74f)
+                ),
                 title = { Text("Content management") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -1362,6 +1371,9 @@ fun SuperAdminModerationScreen(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
+                colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = if (MaterialTheme.colorScheme.background.red < 0.2f) 0.92f else 0.74f)
+                ),
                 title = { Text("Reports & moderation") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -1499,6 +1511,9 @@ fun SuperAdminSettingsScreen(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
+                colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = if (MaterialTheme.colorScheme.background.red < 0.2f) 0.92f else 0.74f)
+                ),
                 title = { Text("Platform controls") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -1710,6 +1725,9 @@ fun SuperAdminAuditScreen(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
+                colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = if (MaterialTheme.colorScheme.background.red < 0.2f) 0.92f else 0.74f)
+                ),
                 title = { Text("Audit logs") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -1832,6 +1850,9 @@ fun SuperAdminAcademicScreen(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
+                colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = if (MaterialTheme.colorScheme.background.red < 0.2f) 0.92f else 0.74f)
+                ),
                 title = { Text("Academic structure") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
