@@ -183,17 +183,17 @@ private fun RowScope.NavSlot(
         ) {
             BadgedBox(
                 badge = {
-                    AnimatedVisibility(
-                        visible = destination.badgeCount > 0,
-                        enter = scaleIn(spring(dampingRatio = 0.45f)) + fadeIn(),
-                        exit = scaleOut() + fadeOut()
-                    ) {
+                    if (destination.badgeCount > 0) {
                         Badge {
                             Text(
-                                if (destination.badgeCount > 9) "9+"
-                                else destination.badgeCount.toString()
+                                text = if (destination.badgeCount > 9) "9+" else destination.badgeCount.toString(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                fontWeight = FontWeight.Bold
                             )
                         }
+                    }
+                }
                     }
                 }
             ) {

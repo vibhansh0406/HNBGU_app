@@ -38,7 +38,7 @@ import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Home
@@ -47,6 +47,7 @@ import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -462,7 +463,7 @@ fun CampusOneRoot(
                 C1NavDestination(Icons.Default.CheckCircle, Icons.Outlined.CheckCircle, stringResource(R.string.nav_attendance)),
                 C1NavDestination(Icons.Default.Schedule, Icons.Outlined.Schedule, stringResource(R.string.nav_timetable)),
                 C1NavDestination(Icons.Default.Campaign, Icons.Outlined.Campaign, stringResource(R.string.nav_notices), coreState.unreadNoticeCount),
-                C1NavDestination(Icons.Filled.GridView, Icons.Outlined.GridView, stringResource(R.string.nav_more), unreadNotifications)
+                C1NavDestination(Icons.Filled.MenuBook, Icons.Outlined.MenuBook, stringResource(R.string.nav_more), unreadNotifications)
             )
             C1BottomBar(
                 destinations = destinations,

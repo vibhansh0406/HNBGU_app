@@ -925,6 +925,7 @@ fun MoreHubScreen(
     onFocusAssignmentConsumed: () -> Unit = {}
 ) {
     var activeScreen by rememberSaveable { mutableStateOf(MoreSubScreen.HUB) }
+    val onNavigate = { screen: MoreSubScreen -> activeScreen = screen }
     LaunchedEffect(deepLink) {
         if (deepLink != null) {
             activeScreen = deepLink
@@ -950,7 +951,7 @@ fun MoreHubScreen(
     ) { screen ->
         MoreHubBody(
             activeScreen = screen,
-            onNavigate = { activeScreen = it },
+            onNavigate = onNavigate,
             uiState = uiState,
             viewModel = viewModel,
             onSignOut = onSignOut,

@@ -15,7 +15,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawscope.drawOutline
+import androidx.compose.ui.graphics.drawscope.drawPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -61,11 +61,11 @@ fun Modifier.shimmer(shape: Shape = RectangleShape): Modifier = composed {
         val band = size.width * 0.6f
         onDrawBehind {
             if (reduced || size.width <= 0f) {
-                drawOutline(outline, base)
+                drawPath(outline, color = base)
             } else {
                 val phase = ((clock.value / 1_000_000L) % 1500L) / 1500f
                 val x = -band + phase * (size.width + band)
-                drawOutline(
+                drawPath(
                     outline,
                     Brush.horizontalGradient(
                         colors = listOf(base, highlight, base),
