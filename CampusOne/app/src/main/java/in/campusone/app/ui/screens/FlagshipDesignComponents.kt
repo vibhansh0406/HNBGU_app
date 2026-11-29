@@ -311,8 +311,13 @@ fun FlagshipCard(
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         shape = C1Radius.card,
-        color = containerColor,
-        border = androidx.compose.foundation.BorderStroke(1.dp, FlagshipLine),
+        color = containerColor.copy(alpha = 0.94f),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            androidx.compose.ui.graphics.Brush.linearGradient(
+                listOf(Color.White.copy(alpha = 0.76f), FlagshipLine, Color.White.copy(alpha = 0.30f))
+            )
+        ),
         shadowElevation = 0.dp
     ) {
         Column(modifier = Modifier.padding(contentPadding), content = content)
