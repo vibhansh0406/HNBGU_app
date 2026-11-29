@@ -181,18 +181,14 @@ fun FlagshipAppHeader(
             if (showNotifications) {
                 Box(
                     modifier = Modifier
-                        .align(Alignment.TopEnd)
+                        .align(Alignment.Top)
                         .padding(4.dp)
-                        .defaultMinSize(minWidth = 16.dp, minHeight = 16.dp)
+                        .size(16.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.error),
                     contentAlignment = Alignment.Center
                 ) {
-                    AnimatedVisibility(
-                        visible = unreadCount > 0,
-                        enter = androidx.compose.animation.scaleIn(androidx.compose.animation.core.spring(dampingRatio = 0.45f)) + androidx.compose.animation.fadeIn(),
-                        exit = androidx.compose.animation.scaleOut() + androidx.compose.animation.fadeOut()
-                    ) {
+                    if (unreadCount > 0) {
                         Text(
                             text = if (unreadCount > 9) "9+" else unreadCount.toString(),
                             style = MaterialTheme.typography.labelSmall,

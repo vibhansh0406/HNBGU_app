@@ -96,8 +96,8 @@ import `in`.campusone.app.data.remote.SupabaseSyncRepository
 import `in`.campusone.app.ui.components.C1BottomBar
 import `in`.campusone.app.ui.components.C1NavDestination
 import `in`.campusone.app.ui.screens.AttendanceScreen
-import `in`.campusone.app.ui.screens.BrandScreens.BrandSplash
-import `in`.campusone.app.ui.screens.BrandScreens.BrandSignIn
+import `in`.campusone.app.ui.screens.BrandSplash
+import `in`.campusone.app.ui.screens.BrandSignIn
 import `in`.campusone.app.ui.screens.FlagshipAttendanceScreen
 import `in`.campusone.app.ui.screens.HomeScreen
 import `in`.campusone.app.ui.screens.MoreHubScreen
