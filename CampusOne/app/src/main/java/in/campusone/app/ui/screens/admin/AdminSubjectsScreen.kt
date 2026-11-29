@@ -63,7 +63,6 @@ fun AdminSubjectsScreen(
 
     Scaffold(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
-        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text("Manage Subjects", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) },
