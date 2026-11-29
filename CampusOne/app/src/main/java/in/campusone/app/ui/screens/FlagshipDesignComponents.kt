@@ -131,7 +131,7 @@ fun FlagshipAppHeader(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
-            .background(MaterialTheme.colorScheme.background)
+            .background(MaterialTheme.colorScheme.background.copy(alpha = 0.90f))
             .padding(horizontal = C1Spacing.pagePadding(ws), vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -243,7 +243,7 @@ fun FlagshipSubHeader(
     actions: (@Composable androidx.compose.foundation.layout.RowScope.() -> Unit)? = null
 ) {
     val ws = windowSize
-    Column(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
+    Column(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background.copy(alpha = 0.90f))) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
