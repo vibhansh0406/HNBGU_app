@@ -98,11 +98,12 @@ fun TimetableScreen(
     }
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background.copy(alpha = 0.90f))
+                .background(MaterialTheme.colorScheme.background.copy(alpha = 0.14f))
                 .padding(innerPadding)
         ) {
             FlagshipAppHeader(

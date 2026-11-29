@@ -39,6 +39,7 @@ fun AdminDirectoryScreen(
     onBack: () -> Unit
 ) {
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text("Campus Directory") },

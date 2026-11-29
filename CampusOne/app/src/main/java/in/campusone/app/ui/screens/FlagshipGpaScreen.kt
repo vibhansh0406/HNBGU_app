@@ -94,7 +94,7 @@ fun FlagshipGpaCalculatorScreen(
     val current = uiState.gpaResult
     val maximum = uiState.gpaScaleType.maxScalePoint.toFloat()
 
-    Column(modifier = Modifier.fillMaxSize().background(GpaCanvas)) {
+    Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background.copy(alpha = 0.14f))) {
         FlagshipSubHeader(
             title = "GPA & CGPA Simulator",
             onBack = onBack,

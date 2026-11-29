@@ -112,7 +112,7 @@ fun HomeScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background.copy(alpha = 0.90f))
+            .background(MaterialTheme.colorScheme.background.copy(alpha = 0.14f))
     ) {
         FlagshipAppHeader(
             campusName = uiState.profile.collegeName,

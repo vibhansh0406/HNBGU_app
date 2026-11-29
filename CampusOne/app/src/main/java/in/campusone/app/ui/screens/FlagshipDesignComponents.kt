@@ -136,7 +136,7 @@ fun FlagshipAppHeader(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
-            .background(MaterialTheme.colorScheme.background.copy(alpha = 0.90f))
+            .background(MaterialTheme.colorScheme.background.copy(alpha = 0.68f))
             .padding(horizontal = C1Spacing.pagePadding(ws), vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -248,7 +248,7 @@ fun FlagshipSubHeader(
     actions: (@Composable androidx.compose.foundation.layout.RowScope.() -> Unit)? = null
 ) {
     val ws = windowSize
-    Column(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background.copy(alpha = 0.90f))) {
+    Column(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background.copy(alpha = 0.68f))) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -335,16 +335,30 @@ fun FlagshipCard(
                 scaleY = scale
             },
         shape = C1Radius.card,
-        color = containerColor.copy(alpha = 0.80f),
+        color = containerColor.copy(alpha = if (MaterialTheme.colorScheme.background.red < 0.2f) 0.90f else 0.72f),
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
             androidx.compose.ui.graphics.Brush.linearGradient(
                 listOf(Color.White.copy(alpha = if (MaterialTheme.colorScheme.background.red < 0.2f) 0.20f else 0.76f), FlagshipLine, Color.White.copy(alpha = if (MaterialTheme.colorScheme.background.red < 0.2f) 0.08f else 0.30f))
             )
         ),
-        shadowElevation = 0.dp
+        shadowElevation = 2.dp
     ) {
-        Column(modifier = Modifier.padding(contentPadding), content = content)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = if (MaterialTheme.colorScheme.background.red < 0.2f) 0.06f else 0.24f),
+                            Color.Transparent,
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.025f)
+                        )
+                    )
+                )
+                .padding(contentPadding),
+            content = content
+        )
     }
 }
 
@@ -434,7 +448,7 @@ fun FlagshipAttendanceScreen(
         uiState.recentAttendanceLogs.groupBy { runCatching { LocalDate.parse(it.dateIso) }.getOrNull() }
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(FlagshipCanvas)) {
+    Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background.copy(alpha = 0.14f))) {
         FlagshipAppHeader(
             campusName = uiState.profile.collegeName,
             userName = uiState.profile.name,
@@ -822,7 +836,7 @@ fun FlagshipNotificationsScreen(
     }
     val order = listOf("Today", "Yesterday", "Earlier this week", "Earlier")
 
-    Column(modifier = Modifier.fillMaxSize().background(FlagshipCanvas)) {
+    Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background.copy(alpha = 0.14f))) {
         FlagshipSubHeader(
             title = "Notifications",
             onBack = onBack,
