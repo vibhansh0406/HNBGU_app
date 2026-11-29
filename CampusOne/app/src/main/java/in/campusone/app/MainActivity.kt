@@ -467,15 +467,8 @@ fun CampusOneRoot(
         bottomBar = {
             Column {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                C1GlassSurface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    shape = C1Radius.xxl,
-                    variant = C1GlassVariant.NAVIGATION
-                ) {
                 NavigationBar(
-                    containerColor = Color.Transparent,
+                    containerColor = MaterialTheme.colorScheme.surface,
                     tonalElevation = 0.dp
                 ) {
                     C1NavItem(
@@ -515,7 +508,6 @@ fun CampusOneRoot(
                         label = stringResource(R.string.nav_more),
                         badgeCount = unreadNotifications
                     )
-                }
                 }
             }
         }
