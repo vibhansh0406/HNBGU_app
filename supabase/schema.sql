@@ -1029,6 +1029,11 @@ begin
     else
       update public.lost_found_items set report_count = 0, updated_at = v_now where id = p_target_id;
     end if;
+  elsif p_target_type = 'NOTICE' then
+    if p_action <> 'DELETE' then
+      return jsonb_build_object('ok', false, 'error', 'Only DELETE is supported for notices');
+    end if;
+    delete from public.notices where id = p_target_id;
   else
     return jsonb_build_object('ok', false, 'error', 'Unsupported target type');
   end if;
