@@ -717,6 +717,7 @@ private fun NoticeImagePreview(
     }
 }
 
+@Composable
 private fun PostNoticeDialog(
     isAdmin: Boolean,
     onDismiss: () -> Unit,
