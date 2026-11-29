@@ -392,8 +392,13 @@ fun C1StatTile(
     Surface(
         modifier = modifier,
         shape = C1Radius.card,
-        color = compColors.cardBackground,
-        border = BorderStroke(C1Border.hairline, compColors.cardBorder)
+        color = compColors.cardBackground.copy(alpha = 0.94f),
+        border = BorderStroke(
+            C1Border.hairline,
+            Brush.linearGradient(
+                listOf(Color.White.copy(alpha = 0.76f), compColors.cardBorder, Color.White.copy(alpha = 0.30f))
+            )
+        )
     ) {
         Row(
             modifier = Modifier
@@ -628,8 +633,13 @@ fun C1SurfaceCard(
             scaleY = scale
         },
         shape = shape,
-        color = containerColor,
-        border = BorderStroke(C1Border.thin, borderColor),
+        color = containerColor.copy(alpha = containerColor.alpha * 0.94f),
+        border = BorderStroke(
+            C1Border.thin,
+            Brush.linearGradient(
+                listOf(Color.White.copy(alpha = 0.72f), borderColor.copy(alpha = 0.78f), Color.White.copy(alpha = 0.36f))
+            )
+        ),
         shadowElevation = elevation
     ) {
         Column(modifier = Modifier.padding(contentPadding), content = content)
@@ -673,9 +683,14 @@ fun C1ElevatedCard(
             scaleY = scale
         },
         shape = C1Radius.card,
-        color = containerColor,
+        color = containerColor.copy(alpha = containerColor.alpha * 0.94f),
         shadowElevation = C1Elevation.level2,
-        border = BorderStroke(C1Border.hairline, compColors.surfaceElevatedBorder)
+        border = BorderStroke(
+            C1Border.hairline,
+            Brush.linearGradient(
+                listOf(Color.White.copy(alpha = 0.76f), compColors.surfaceElevatedBorder, Color.White.copy(alpha = 0.30f))
+            )
+        )
     ) {
         Column(modifier = Modifier.padding(contentPadding), content = content)
     }
@@ -1163,8 +1178,13 @@ fun C1FeatureCard(
             scaleY = scale
         },
         shape = C1Radius.lg,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(C1Border.hairline, MaterialTheme.colorScheme.outlineVariant)
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+        border = BorderStroke(
+            C1Border.hairline,
+            Brush.linearGradient(
+                listOf(Color.White.copy(alpha = 0.78f), MaterialTheme.colorScheme.outlineVariant, Color.White.copy(alpha = 0.34f))
+            )
+        )
     ) {
         Column(
             modifier = Modifier
@@ -1949,8 +1969,13 @@ fun HubActionCard(
             )
             .graphicsLayer { scaleX = scale; scaleY = scale },
         shape = C1Radius.card,
-        color = componentColors.cardBackground,
-        border = BorderStroke(C1Border.hairline, componentColors.cardBorder)
+        color = componentColors.cardBackground.copy(alpha = 0.94f),
+        border = BorderStroke(
+            C1Border.hairline,
+            Brush.linearGradient(
+                listOf(Color.White.copy(alpha = 0.76f), componentColors.cardBorder, Color.White.copy(alpha = 0.30f))
+            )
+        )
     ) {
         Column(
             modifier = Modifier
