@@ -364,12 +364,8 @@ class SupabaseSyncRepository @Inject constructor(
         return retry.isSuccess
     }
 
-    suspend fun deleteNotice(noticeId: String): Boolean {
-        if (!isSyncedEnabled()) return false
-        val result = supabaseClient.from("notices").eq("id", noticeId).delete()
-        if (!result.isSuccess) logFailure("notice delete", result.error)
-        return result.isSuccess
-    }
+    suspend fun deleteNotice(noticeId: String): Boolean =
+        adminModerateContent("NOTICE", noticeId, "DELETE")
 
     suspend fun downloadNotices(sectionKey: String): Result<List<Map<String, Any>>> {
         if (!isSyncedEnabled()) return Result.success(emptyList())
