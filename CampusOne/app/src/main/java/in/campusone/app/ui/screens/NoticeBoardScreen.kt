@@ -6,7 +6,6 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.animate.animateItem
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -329,15 +328,13 @@ fun NoticeBoardScreen(
                     }
                 }
                 items(displayedNotices, key = { it.id }) { notice ->
-                    Box(Modifier.animateItem()) {
-                        NoticeListCard(
-                            notice = notice,
-                            onClick = {
-                                if (!notice.isRead) onMarkNoticeRead(notice.id)
-                                selectedNoticeId = notice.id
-                            }
-                        )
-                    }
+                    NoticeListCard(
+                        notice = notice,
+                        onClick = {
+                            if (!notice.isRead) onMarkNoticeRead(notice.id)
+                            selectedNoticeId = notice.id
+                        }
+                    )
                 }
             } else if (uiState.notices.isEmpty()) {
                 // State 4: Successfully loaded, genuinely empty
@@ -360,15 +357,13 @@ fun NoticeBoardScreen(
             } else {
                 // State 6: Successfully loaded with announcements
                 items(displayedNotices, key = { it.id }) { notice ->
-                    Box(Modifier.animateItem()) {
-                        NoticeListCard(
-                            notice = notice,
-                            onClick = {
-                                if (!notice.isRead) onMarkNoticeRead(notice.id)
-                                selectedNoticeId = notice.id
-                            }
-                        )
-                    }
+                    NoticeListCard(
+                        notice = notice,
+                        onClick = {
+                            if (!notice.isRead) onMarkNoticeRead(notice.id)
+                            selectedNoticeId = notice.id
+                        }
+                    )
                 }
             }
         }

@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.animate.animateItem
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
@@ -122,15 +121,13 @@ fun AttendanceScreen(
             }
         } else {
             items(uiState.subjectInsights, key = { it.summary.subjectId }) { item ->
-                Box(Modifier.animateItem()) {
-                    SubjectAttendanceCard(
-                        item = item,
-                        onMark = { status ->
-                            haptics.confirm()
-                            onMarkAttendance(item.summary.subjectId, status)
-                        }
-                    )
-                }
+                SubjectAttendanceCard(
+                    item = item,
+                    onMark = { status ->
+                        haptics.confirm()
+                        onMarkAttendance(item.summary.subjectId, status)
+                    }
+                )
             }
         }
 
@@ -177,14 +174,12 @@ fun AttendanceScreen(
             }
         } else {
             items(filteredLogs.take(30), key = { it.id }) { log ->
-                Box(Modifier.animateItem()) {
-                    AttendanceLogRow(
-                        subjectName = subjectNames[log.subjectId] ?: log.subjectId,
-                        dateIso = log.dateIso,
-                        isSynced = log.isSynced,
-                        status = log.status
-                    )
-                }
+                AttendanceLogRow(
+                    subjectName = subjectNames[log.subjectId] ?: log.subjectId,
+                    dateIso = log.dateIso,
+                    isSynced = log.isSynced,
+                    status = log.status
+                )
             }
         }
     }
