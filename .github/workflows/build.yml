@@ -86,7 +86,7 @@ jobs:
             exit 1
           fi
           echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > app/google-services.json
-          test -s CampusOne/app/google-services.json
+          test -s app/google-services.json
 
       - name: Build signed release APK
         run: gradle assembleRelease
