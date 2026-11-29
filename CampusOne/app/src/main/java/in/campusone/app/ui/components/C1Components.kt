@@ -836,7 +836,6 @@ fun C1TopBar(
  * Shimmering placeholder block used while content loads.
  */
 @Composable
-@Composable
 fun C1Skeleton(
     modifier: Modifier = Modifier,
     shape: androidx.compose.ui.graphics.Shape = C1Radius.sm

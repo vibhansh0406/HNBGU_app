@@ -66,6 +66,7 @@ import `in`.campusone.app.domain.model.AttendanceStatus
 import `in`.campusone.app.domain.model.AppNotification
 import `in`.campusone.app.domain.usecase.AttendanceCalculator
 import `in`.campusone.app.domain.usecase.AttendanceHealth
+import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.viewmodel.CoreUiState
 import `in`.campusone.app.ui.theme.CampusOneBrandGreen
 import `in`.campusone.app.ui.theme.C1Height
@@ -73,6 +74,7 @@ import `in`.campusone.app.ui.theme.C1GlassSurface
 import `in`.campusone.app.ui.theme.C1GlassVariant
 import `in`.campusone.app.ui.theme.C1Radius
 import `in`.campusone.app.ui.theme.C1Spacing
+import `in`.campusone.app.ui.theme.componentColors
 import `in`.campusone.app.ui.theme.extendedColors
 import `in`.campusone.app.ui.theme.windowSize
 import `in`.campusone.app.ui.components.C1Button
@@ -122,7 +124,8 @@ fun FlagshipAppHeader(
     onNotifications: () -> Unit = {},
     onProfile: () -> Unit = {},
     showActions: Boolean = true,
-    showNotifications: Boolean = true
+    showNotifications: Boolean = true,
+    unreadCount: Int = 0
 ) {
     val ws = windowSize
     Row(
@@ -176,6 +179,28 @@ fun FlagshipAppHeader(
         }
         if (showActions) {
             if (showNotifications) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(4.dp)
+                        .defaultMinSize(minWidth = 16.dp, minHeight = 16.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.error),
+                    contentAlignment = Alignment.Center
+                ) {
+                    AnimatedVisibility(
+                        visible = unreadCount > 0,
+                        enter = androidx.compose.animation.scaleIn(androidx.compose.animation.core.spring(dampingRatio = 0.45f)) + androidx.compose.animation.fadeIn(),
+                        exit = androidx.compose.animation.scaleOut() + androidx.compose.animation.fadeOut()
+                    ) {
+                        Text(
+                            text = if (unreadCount > 9) "9+" else unreadCount.toString(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
                 IconButton(onClick = onNotifications, modifier = Modifier.size(C1Height.touch)) {
                     Icon(
                         Icons.Default.Notifications,
@@ -273,7 +298,6 @@ fun FlagshipPageTitle(
     }
 }
 
-@Composable
 @Composable
 fun FlagshipCard(
     modifier: Modifier = Modifier,
