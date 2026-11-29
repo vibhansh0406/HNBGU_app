@@ -633,7 +633,7 @@ fun C1SurfaceCard(
             scaleY = scale
         },
         shape = shape,
-        color = containerColor.copy(alpha = containerColor.alpha * 0.94f),
+        color = containerColor.copy(alpha = containerColor.alpha * 0.78f),
         border = BorderStroke(
             C1Border.thin,
             Brush.linearGradient(
@@ -683,7 +683,7 @@ fun C1ElevatedCard(
             scaleY = scale
         },
         shape = C1Radius.card,
-        color = containerColor.copy(alpha = containerColor.alpha * 0.94f),
+        color = containerColor.copy(alpha = containerColor.alpha * 0.84f),
         shadowElevation = C1Elevation.level2,
         border = BorderStroke(
             C1Border.hairline,
