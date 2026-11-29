@@ -151,7 +151,7 @@ private fun EventsList(
         items(events, key = { it.id }) { event ->
             C1SurfaceCard(
                 modifier = Modifier.fillMaxWidth(),
-                containerColor = MaterialTheme.colorScheme.surface
+                containerColor = androidx.compose.ui.graphics.Color.Transparent
             ) {
                 Column(modifier = Modifier.padding(C1Spacing.lg)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
