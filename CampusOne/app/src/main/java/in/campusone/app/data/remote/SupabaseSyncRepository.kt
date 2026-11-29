@@ -878,7 +878,7 @@ class SupabaseSyncRepository @Inject constructor(
     // =========================================================================
     // NOTIFICATIONS SYNC
     // =========================================================================
-    suspend fun downloadNotifications(uid: String, limit: Int = 100): List<Map<String, Any>> {
+    suspend fun downloadNotifications(uid: String, limit: Int = 200): List<Map<String, Any>> {
         if (!isSyncedEnabled()) return emptyList()
         val result = supabaseClient.from("notifications")
             .select("*")
