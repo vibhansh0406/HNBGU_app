@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import `in`.campusone.app.data.local.entity.AssignmentEntity
 import `in`.campusone.app.data.local.entity.CampusEventEntity
 import `in`.campusone.app.data.local.entity.CampusMapPlaceEntity
@@ -190,6 +191,15 @@ interface CampusLifeDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertLostFound(items: List<LostFoundEntity>)
+
+    @Query("DELETE FROM lost_found_items WHERE collegeId = :collegeId")
+    suspend fun clearLostFoundForCollege(collegeId: String)
+
+    @Transaction
+    suspend fun replaceLostFoundForCollege(collegeId: String, items: List<LostFoundEntity>) {
+        clearLostFoundForCollege(collegeId)
+        if (items.isNotEmpty()) upsertLostFound(items)
+    }
 
     @Query("UPDATE lost_found_items SET isResolved = 1, status = 'RESOLVED' WHERE id = :id")
     suspend fun markLostFoundResolved(id: String)
