@@ -315,7 +315,7 @@ fun FlagshipCard(
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
             androidx.compose.ui.graphics.Brush.linearGradient(
-                listOf(Color.White.copy(alpha = 0.76f), FlagshipLine, Color.White.copy(alpha = 0.30f))
+                listOf(Color.White.copy(alpha = if (MaterialTheme.colorScheme.background.red < 0.2f) 0.20f else 0.76f), FlagshipLine, Color.White.copy(alpha = if (MaterialTheme.colorScheme.background.red < 0.2f) 0.08f else 0.30f))
             )
         ),
         shadowElevation = 0.dp
