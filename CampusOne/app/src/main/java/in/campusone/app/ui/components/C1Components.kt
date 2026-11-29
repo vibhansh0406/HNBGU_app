@@ -396,7 +396,7 @@ fun C1StatTile(
         border = BorderStroke(
             C1Border.hairline,
             Brush.linearGradient(
-                listOf(Color.White.copy(alpha = 0.76f), compColors.cardBorder, Color.White.copy(alpha = 0.30f))
+                listOf(Color.White.copy(alpha = if (MaterialTheme.colorScheme.background.red < 0.2f) 0.20f else 0.76f), compColors.cardBorder, Color.White.copy(alpha = if (MaterialTheme.colorScheme.background.red < 0.2f) 0.08f else 0.30f))
             )
         )
     ) {
@@ -637,7 +637,7 @@ fun C1SurfaceCard(
         border = BorderStroke(
             C1Border.thin,
             Brush.linearGradient(
-                listOf(Color.White.copy(alpha = 0.72f), borderColor.copy(alpha = 0.78f), Color.White.copy(alpha = 0.36f))
+                listOf(Color.White.copy(alpha = if (MaterialTheme.colorScheme.background.red < 0.2f) 0.18f else 0.72f), borderColor.copy(alpha = 0.78f), Color.White.copy(alpha = if (MaterialTheme.colorScheme.background.red < 0.2f) 0.08f else 0.36f))
             )
         ),
         shadowElevation = elevation
@@ -688,7 +688,7 @@ fun C1ElevatedCard(
         border = BorderStroke(
             C1Border.hairline,
             Brush.linearGradient(
-                listOf(Color.White.copy(alpha = 0.76f), compColors.surfaceElevatedBorder, Color.White.copy(alpha = 0.30f))
+                listOf(Color.White.copy(alpha = if (MaterialTheme.colorScheme.background.red < 0.2f) 0.20f else 0.76f), compColors.surfaceElevatedBorder, Color.White.copy(alpha = if (MaterialTheme.colorScheme.background.red < 0.2f) 0.08f else 0.30f))
             )
         )
     ) {
@@ -757,7 +757,7 @@ fun C1ListRow(
         border = BorderStroke(
             C1Border.hairline,
             Brush.linearGradient(
-                listOf(Color.White.copy(alpha = 0.72f), compColors.cardBorder, Color.White.copy(alpha = 0.30f))
+                listOf(Color.White.copy(alpha = if (MaterialTheme.colorScheme.background.red < 0.2f) 0.18f else 0.72f), compColors.cardBorder, Color.White.copy(alpha = if (MaterialTheme.colorScheme.background.red < 0.2f) 0.08f else 0.30f))
             )
         )
     ) {
@@ -1193,7 +1193,7 @@ fun C1FeatureCard(
         border = BorderStroke(
             C1Border.hairline,
             Brush.linearGradient(
-                listOf(Color.White.copy(alpha = 0.78f), MaterialTheme.colorScheme.outlineVariant, Color.White.copy(alpha = 0.34f))
+                listOf(Color.White.copy(alpha = if (MaterialTheme.colorScheme.background.red < 0.2f) 0.20f else 0.78f), MaterialTheme.colorScheme.outlineVariant, Color.White.copy(alpha = if (MaterialTheme.colorScheme.background.red < 0.2f) 0.08f else 0.34f))
             )
         )
     ) {
@@ -1984,7 +1984,7 @@ fun HubActionCard(
         border = BorderStroke(
             C1Border.hairline,
             Brush.linearGradient(
-                listOf(Color.White.copy(alpha = 0.76f), componentColors.cardBorder, Color.White.copy(alpha = 0.30f))
+                listOf(Color.White.copy(alpha = if (MaterialTheme.colorScheme.background.red < 0.2f) 0.20f else 0.76f), componentColors.cardBorder, Color.White.copy(alpha = if (MaterialTheme.colorScheme.background.red < 0.2f) 0.08f else 0.30f))
             )
         )
     ) {
