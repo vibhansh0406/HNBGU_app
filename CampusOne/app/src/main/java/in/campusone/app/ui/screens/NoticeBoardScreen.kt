@@ -397,7 +397,7 @@ private fun NoticeListCard(notice: NoticeItem, onClick: () -> Unit) {
     C1SurfaceCard(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         borderColor = if (!notice.isRead) {
             MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
         } else {
