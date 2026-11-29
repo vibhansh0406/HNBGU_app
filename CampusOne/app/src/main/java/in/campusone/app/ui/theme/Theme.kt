@@ -4,6 +4,9 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.os.Build
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -194,7 +197,10 @@ fun CampusOneTheme(
             shapes = CampusOneShapes
         ) {
             CampusOneSystemBars(darkTheme)
-            content()
+            Box(modifier = Modifier.fillMaxSize()) {
+                C1LiquidBackdrop()
+                content()
+            }
         }
     }
 }
