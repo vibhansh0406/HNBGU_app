@@ -371,14 +371,15 @@ class AdminViewModel @Inject constructor(
 
     fun deleteNoticeRemote(noticeId: String) {
         viewModelScope.launch {
-            // Optimistically remove from Room first so the notice disappears
-            // immediately from the admin list; network deletion runs afterward.
-            repository.deleteNotice(noticeId)
+            // Cloud is the source of truth: only remove local cache after the
+            // server confirms deletion so every device converges on the same feed.
             val ok = repository.deleteNoticeRemote(noticeId)
-            _messages.emit(
-                if (ok) "Notice deleted"
-                else "Notice removed on this device, but cloud deletion failed. Check connection and retry."
-            )
+            if (ok) {
+                repository.deleteNotice(noticeId)
+                _messages.emit("Notice deleted for everyone")
+            } else {
+                _messages.emit("Server rejected notice deletion. Check moderator permission and retry.")
+            }
         }
     }
 
