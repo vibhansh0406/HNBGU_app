@@ -190,7 +190,7 @@ class CommunityRepository @Inject constructor(
     suspend fun refreshNotifications(userId: String): Result<Unit> = runCatching {
         if (!supabaseSync.isSyncedEnabled()) return@runCatching
         val remote = supabaseSync.downloadNotifications(userId)
-        dao.upsertNotifications(remote.map { it.toNotificationEntity(userId) })
+        dao.replaceNotifications(userId, remote.map { it.toNotificationEntity(userId) })
     }
 
     suspend fun markNotificationRead(notificationId: String, userId: String) {
@@ -203,9 +203,11 @@ class CommunityRepository @Inject constructor(
         supabaseSync.markAllNotificationsRead(userId)
     }
 
-    suspend fun deleteNotification(notificationId: String, userId: String) {
+    suspend fun deleteNotification(notificationId: String, userId: String): Result<Unit> = runCatching {
+        check(supabaseSync.deleteNotification(notificationId, userId)) {
+            "Could not delete notification from the server. Please retry."
+        }
         dao.deleteNotification(notificationId, userId)
-        supabaseSync.deleteNotification(notificationId)
     }
 
     private fun Map<String, Any>.toPostEntity(liked: Set<String>): CommunityPostEntity {
