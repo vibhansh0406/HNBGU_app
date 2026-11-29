@@ -392,7 +392,7 @@ fun FlagshipAttendanceScreen(
         )
         val ws = windowSize
         androidx.compose.foundation.lazy.LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
             contentPadding = PaddingValues(
                 start = C1Spacing.pagePadding(ws),
                 end = C1Spacing.pagePadding(ws),

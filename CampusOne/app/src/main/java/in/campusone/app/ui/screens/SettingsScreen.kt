@@ -117,7 +117,7 @@ fun SettingsScreen(
     LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                
+                .background(MaterialTheme.colorScheme.background)
                 .padding(horizontal = C1Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(C1Spacing.lg)
         ) {

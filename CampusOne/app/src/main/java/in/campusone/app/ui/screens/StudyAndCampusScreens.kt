@@ -339,7 +339,7 @@ fun MoreHubScreen(
         return
     }
     if (activeScreen == MoreSubScreen.PROFILE) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             Box(modifier = Modifier.weight(1f)) {
                 StudentProfileScreen(
                     uiState = coreState,
