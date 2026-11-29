@@ -136,7 +136,7 @@ class MainActivity : AppCompatActivity() {
     private var pendingNotificationTarget by mutableStateOf<Pair<String, String>?>(null)
 
     /** True while a Google sign-in is in flight, so the button can be re-enabled on cancel/fail. */
-    private var signInInFlight by mutableStateOf(false)
+    private var signInInFlight: Boolean by mutableStateOf(false)
 
     private val googleSignInLauncher: ActivityResultLauncher<Intent> =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
