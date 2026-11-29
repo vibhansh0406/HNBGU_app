@@ -731,6 +731,12 @@ fun C1ListRow(
 ) {
     val compColors = componentColors
     val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed && onClick != null) C1Motion.pressScale else 1f,
+        animationSpec = tween(durationMillis = C1Motion.fastMillis),
+        label = "listRowPress"
+    )
     val base = modifier
         .fillMaxWidth()
         .heightIn(min = C1Height.listRow)
@@ -745,10 +751,15 @@ fun C1ListRow(
         base
     }
     Surface(
-        modifier = row,
+        modifier = row.graphicsLayer { scaleX = pressScale; scaleY = pressScale },
         shape = C1Radius.sm,
-        color = compColors.cardBackground,
-        border = BorderStroke(C1Border.hairline, compColors.cardBorder)
+        color = compColors.cardBackground.copy(alpha = 0.94f),
+        border = BorderStroke(
+            C1Border.hairline,
+            Brush.linearGradient(
+                listOf(Color.White.copy(alpha = 0.72f), compColors.cardBorder, Color.White.copy(alpha = 0.30f))
+            )
+        )
     ) {
         Row(
             modifier = Modifier.padding(vertical = C1Spacing.md, horizontal = C1Spacing.md),
