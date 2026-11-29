@@ -104,7 +104,7 @@ fun FlagshipCampusCommunityOverview(
     val clubs = uiState.clubs.filter { it.isApproved && !it.isFlagged }
     val items = uiState.lostFoundItems.filter { !it.isArchived && !it.isHidden && !it.isFlagged }.sortedByDescending { it.createdAtMillis }
     val contacts = uiState.directoryContacts
-    Column(modifier = Modifier.fillMaxSize().background(CampusPageCanvas)) {
+    Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background.copy(alpha = 0.14f))) {
         FlagshipSubHeader(
             title = "Campus & Community",
             onBack = onBack,
@@ -277,7 +277,7 @@ fun FlagshipEventsAndClubsScreen(
         .filter { query.isBlank() || it.name.contains(query, true) || it.description.contains(query, true) }
     val approvedClubs = uiState.clubs.filter { it.isApproved && !it.isFlagged }
     val canCreate = uiState.profile.role == UserRole.CR || uiState.profile.role == UserRole.ADMIN || uiState.profile.role == UserRole.MODERATOR
-    Column(modifier = Modifier.fillMaxSize().background(CampusPageCanvas)) {
+    Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background.copy(alpha = 0.14f))) {
         FlagshipSubHeader(
             title = "Events & Clubs",
             onBack = onBack,
@@ -452,7 +452,7 @@ fun FlagshipLostAndFoundScreen(
     val pendingClaims = uiState.contactRequests.filter { request ->
         request.status == "PENDING" && uiState.lostFoundItems.any { it.id == request.itemId && it.posterUid == uiState.profile.uid }
     }
-    Column(modifier = Modifier.fillMaxSize().background(CampusPageCanvas)) {
+    Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background.copy(alpha = 0.14f))) {
         FlagshipSubHeader(
             title = "Lost & Found",
             onBack = onBack,
@@ -640,7 +640,7 @@ fun FlagshipCampusDirectoryScreen(
     val regular = filtered.filterNot { it.isEmergencyOrImportant }
     val grouped = regular.groupBy { it.department }
 
-    Column(modifier = Modifier.fillMaxSize().background(CampusPageCanvas)) {
+    Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background.copy(alpha = 0.14f))) {
         FlagshipSubHeader(
             title = "Campus Directory",
             onBack = onBack,

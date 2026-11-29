@@ -66,6 +66,7 @@ fun AdminExamsScreen(
     var venue by rememberSaveable { mutableStateOf("") }
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             C1AppBar(
                 title = "Manage Exams",

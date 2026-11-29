@@ -63,6 +63,7 @@ fun AdminAssignmentsScreen(
     var dueDate by rememberSaveable { mutableStateOf("") }
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             C1AppBar(
                 title = "Manage Assignments",

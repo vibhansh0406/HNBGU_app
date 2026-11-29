@@ -126,6 +126,7 @@ fun SuperAdminUsersScreen(
     }
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text("User management") },
@@ -542,6 +543,7 @@ fun SuperAdminRolesScreen(
     val reviewed = uiState.roleRequests.filter { it.status != "PENDING" }
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text("Roles & permissions") },
@@ -782,6 +784,7 @@ fun SuperAdminContentScreen(
     var syllabusUnitNumber by remember { mutableIntStateOf(1) }
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text("Content management") },
@@ -1356,6 +1359,7 @@ fun SuperAdminModerationScreen(
     onBack: () -> Unit
 ) {
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text("Reports & moderation") },
@@ -1492,6 +1496,7 @@ fun SuperAdminSettingsScreen(
     var confirmMaintenance by remember { mutableStateOf(false) }
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text("Platform controls") },
@@ -1702,6 +1707,7 @@ fun SuperAdminAuditScreen(
     onBack: () -> Unit
 ) {
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text("Audit logs") },
@@ -1823,6 +1829,7 @@ fun SuperAdminAcademicScreen(
     var isElective by remember { mutableStateOf(false) }
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text("Academic structure") },

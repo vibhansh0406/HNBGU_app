@@ -87,6 +87,7 @@ fun EventsAndClubsScreen(
         uiState.profile.role == UserRole.MODERATOR
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             C1AppBar(
                 title = "Events & Clubs",
@@ -103,7 +104,7 @@ fun EventsAndClubsScreen(
     ) { innerPadding ->
         Box(modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background.copy(alpha = 0.90f))
+            .background(MaterialTheme.colorScheme.background.copy(alpha = 0.14f))
             .padding(innerPadding)
         ) {
             when (selectedTab) {
@@ -327,6 +328,7 @@ fun LostAndFoundScreen(
         .filter { selectedType == "ALL" || it.type == selectedType }
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             C1AppBar(
                 title = "Lost & Found",
@@ -341,7 +343,7 @@ fun LostAndFoundScreen(
     ) { innerPadding ->
         Column(modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background.copy(alpha = 0.90f))
+            .background(MaterialTheme.colorScheme.background.copy(alpha = 0.14f))
             .padding(innerPadding)
         ) {
             Row(
@@ -568,6 +570,7 @@ fun CampusDirectoryScreen(
     )
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             Column(modifier = Modifier.fillMaxWidth()) {
                 C1AppBar(title = "Campus Directory", onBack = { })
@@ -589,7 +592,7 @@ fun CampusDirectoryScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background.copy(alpha = 0.90f))
+                .background(MaterialTheme.colorScheme.background.copy(alpha = 0.14f))
                 .padding(innerPadding),
             contentAlignment = Alignment.TopCenter
         ) {

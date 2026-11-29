@@ -64,6 +64,7 @@ fun ModeratorManagementScreen(
     var editScope by rememberSaveable { mutableStateOf("") }
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text("Manage Moderators") },

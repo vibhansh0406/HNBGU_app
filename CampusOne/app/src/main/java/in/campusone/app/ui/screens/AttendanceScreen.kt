@@ -78,7 +78,7 @@ fun AttendanceScreen(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background.copy(alpha = 0.90f)),
+            .background(MaterialTheme.colorScheme.background.copy(alpha = 0.14f)),
         contentPadding = PaddingValues(
             start = C1Spacing.lg,
             end = C1Spacing.lg,

@@ -217,20 +217,43 @@ fun C1FilterChip(
     trailingIcon: (@Composable () -> Unit)? = null
 ) {
     val compColors = componentColors
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.965f else 1f,
+        animationSpec = tween(durationMillis = C1Motion.fastMillis),
+        label = "filterChipPress"
+    )
+    val container by androidx.compose.animation.animateColorAsState(
+        targetValue = if (selected) compColors.chipBackgroundSelected else compColors.chipBackground,
+        animationSpec = tween(durationMillis = C1Motion.normalMillis),
+        label = "filterChipSelection"
+    )
     Box(
         modifier = modifier
             .heightIn(min = C1Height.touch)
             .clip(C1Radius.pill)
-            .clickable(onClick = onClick),
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(),
+                onClick = onClick
+            )
+            .graphicsLayer { scaleX = scale; scaleY = scale },
         contentAlignment = Alignment.Center
     ) {
         Surface(
             modifier = Modifier.heightIn(min = C1Height.chip),
             shape = C1Radius.pill,
-            color = if (selected) compColors.chipBackgroundSelected else compColors.chipBackground,
+            color = container,
             border = BorderStroke(
                 C1Border.hairline,
-                if (selected) compColors.chipBorderSelected else compColors.chipBorder
+                Brush.linearGradient(
+                    listOf(
+                        Color.White.copy(alpha = if (MaterialTheme.colorScheme.background.red < 0.2f) 0.20f else 0.78f),
+                        if (selected) compColors.chipBorderSelected else compColors.chipBorder,
+                        Color.White.copy(alpha = 0.08f)
+                    )
+                )
             )
         ) {
             Row(
@@ -243,11 +266,7 @@ fun C1FilterChip(
                     text = label,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                    color = if (selected) {
-                        MaterialTheme.colorScheme.onPrimary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    }
+                    color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 trailingIcon?.invoke()
             }
@@ -392,7 +411,7 @@ fun C1StatTile(
     Surface(
         modifier = modifier,
         shape = C1Radius.card,
-        color = compColors.cardBackground.copy(alpha = 0.94f),
+        color = compColors.cardBackground.copy(alpha = if (MaterialTheme.colorScheme.background.red < 0.2f) 0.92f else 0.76f),
         border = BorderStroke(
             C1Border.hairline,
             Brush.linearGradient(
@@ -633,7 +652,7 @@ fun C1SurfaceCard(
             scaleY = scale
         },
         shape = shape,
-        color = containerColor.copy(alpha = containerColor.alpha * 0.78f),
+        color = containerColor.copy(alpha = containerColor.alpha * if (MaterialTheme.colorScheme.background.red < 0.2f) 0.90f else 0.74f),
         border = BorderStroke(
             C1Border.thin,
             Brush.linearGradient(
@@ -642,7 +661,21 @@ fun C1SurfaceCard(
         ),
         shadowElevation = elevation
     ) {
-        Column(modifier = Modifier.padding(contentPadding), content = content)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = if (MaterialTheme.colorScheme.background.red < 0.2f) 0.055f else 0.22f),
+                            Color.Transparent,
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.025f)
+                        )
+                    )
+                )
+                .padding(contentPadding),
+            content = content
+        )
     }
 }
 
@@ -683,7 +716,7 @@ fun C1ElevatedCard(
             scaleY = scale
         },
         shape = C1Radius.card,
-        color = containerColor.copy(alpha = containerColor.alpha * 0.84f),
+        color = containerColor.copy(alpha = containerColor.alpha * if (MaterialTheme.colorScheme.background.red < 0.2f) 0.94f else 0.82f),
         shadowElevation = C1Elevation.level2,
         border = BorderStroke(
             C1Border.hairline,
@@ -1833,11 +1866,23 @@ fun C1ListItem(
     } else {
         base
     }
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed && onClick != null) 0.98f else 1f,
+        animationSpec = tween(durationMillis = C1Motion.fastMillis),
+        label = "listItemPress"
+    )
     Surface(
-        modifier = row,
+        modifier = row.graphicsLayer { scaleX = pressScale; scaleY = pressScale },
         shape = C1Radius.sm,
-        color = if (pressed) compColors.cardPressed else compColors.cardBackground,
-        border = BorderStroke(C1Border.hairline, compColors.cardBorder)
+        color = (if (pressed) compColors.cardPressed else compColors.cardBackground).copy(
+            alpha = if (MaterialTheme.colorScheme.background.red < 0.2f) 0.92f else 0.74f
+        ),
+        border = BorderStroke(
+            C1Border.hairline,
+            Brush.linearGradient(
+                listOf(Color.White.copy(alpha = 0.62f), compColors.cardBorder, Color.White.copy(alpha = 0.08f))
+            )
+        )
     ) {
         Row(
             modifier = Modifier.padding(vertical = C1Spacing.md, horizontal = C1Spacing.md),
@@ -1980,7 +2025,7 @@ fun HubActionCard(
             )
             .graphicsLayer { scaleX = scale; scaleY = scale },
         shape = C1Radius.card,
-        color = componentColors.cardBackground.copy(alpha = 0.94f),
+        color = componentColors.cardBackground.copy(alpha = if (MaterialTheme.colorScheme.background.red < 0.2f) 0.92f else 0.76f),
         border = BorderStroke(
             C1Border.hairline,
             Brush.linearGradient(
@@ -2060,7 +2105,7 @@ fun HubListRow(
             )
             .graphicsLayer { scaleX = scale; scaleY = scale },
         shape = C1Radius.card,
-        color = componentColors.cardBackground,
+        color = componentColors.cardBackground.copy(alpha = if (MaterialTheme.colorScheme.background.red < 0.2f) 0.92f else 0.76f),
         border = BorderStroke(C1Border.hairline, componentColors.cardBorder)
     ) {
         Row(

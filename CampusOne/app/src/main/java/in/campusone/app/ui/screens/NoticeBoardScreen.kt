@@ -196,7 +196,7 @@ fun NoticeBoardScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background.copy(alpha = 0.90f))
+                .background(MaterialTheme.colorScheme.background.copy(alpha = 0.14f))
                 .padding(innerPadding)
         ) {
             FlagshipAppHeader(
@@ -519,12 +519,13 @@ private fun NoticeDetail(
     }
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background.copy(alpha = 0.90f))
+                .background(MaterialTheme.colorScheme.background.copy(alpha = 0.14f))
                 .padding(innerPadding),
             contentPadding = PaddingValues(
                 start = C1Spacing.lg,

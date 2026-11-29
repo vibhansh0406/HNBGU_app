@@ -52,6 +52,7 @@ fun AdminLostFoundScreen(
     var pendingDelete by remember { mutableStateOf<LostFoundEntity?>(null) }
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             C1AppBar(
                 title = "Lost & Found",
