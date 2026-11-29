@@ -309,7 +309,7 @@ fun SuperAdminAnalyticsScreen(
                 ElevatedCard(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.elevatedCardColors(
-                        containerColor = androidx.compose.ui.graphics.Color.TransparentVariant
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f)
                     )
                 ) {
                     Column(
