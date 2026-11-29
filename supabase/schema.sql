@@ -1029,6 +1029,11 @@ begin
     else
       update public.lost_found_items set report_count = 0, updated_at = v_now where id = p_target_id;
     end if;
+  elsif p_target_type = 'NOTICE' then
+    if p_action <> 'DELETE' then
+      return jsonb_build_object('ok', false, 'error', 'Only DELETE is supported for notices');
+    end if;
+    delete from public.notices where id = p_target_id;
   else
     return jsonb_build_object('ok', false, 'error', 'Unsupported target type');
   end if;
@@ -1829,6 +1834,23 @@ create policy notices_owner_manage on public.notices
   for all to authenticated
   using (public.campusone_is_owner() or public.campusone_caller_role() = 'ADMIN')
   with check (public.campusone_is_owner() or public.campusone_caller_role() = 'ADMIN');
+drop policy if exists "notices_delete_moderators" on public.notices;
+create policy "notices_delete_moderators" on public.notices
+  for delete to authenticated
+  using (
+    public.campusone_is_owner()
+    or public.campusone_caller_role() = 'ADMIN'
+    or (
+      public.campusone_caller_role() = 'MODERATOR'
+      and is_official = false
+      and exists (
+        select 1 from public.profiles p
+        where p.id = auth.uid()
+          and (section_key = 'global' or left(section_key, length(p.college_id) + 1) = p.college_id || '_')
+      )
+    )
+  );
+
 drop policy if exists notices_moderator_manage on public.notices;
 create policy notices_moderator_manage on public.notices
   for all to authenticated
@@ -1984,6 +2006,11 @@ create policy "notifications_update_own" on public.notifications
   using (user_id = auth.uid())
   with check (user_id = auth.uid());
 
+drop policy if exists "notifications_delete_own" on public.notifications;
+create policy "notifications_delete_own" on public.notifications
+  for delete to authenticated
+  using (user_id = auth.uid());
+
 -- ---- Moderation RPC for community content --------------------------------
 create or replace function public.admin_moderate_community(
   p_target_type text,
@@ -2056,7 +2083,7 @@ grant select on public.notifications to authenticated;
 grant insert, update, delete on public.community_posts to authenticated;
 grant insert, update, delete on public.community_comments to authenticated;
 grant insert, delete on public.community_likes to authenticated;
-grant update on public.notifications to authenticated;
+grant update, delete on public.notifications to authenticated;
 
 revoke all on public.community_posts from anon;
 revoke all on public.community_comments from anon;
