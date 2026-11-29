@@ -343,7 +343,7 @@ fun MoreHubScreen(
         return
     }
     if (activeScreen == MoreSubScreen.PROFILE) {
-        Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background.copy(alpha = 0.90f))) {
             Box(modifier = Modifier.weight(1f)) {
                 StudentProfileScreen(
                     uiState = coreState,
@@ -409,7 +409,7 @@ fun MoreHubScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
+                .background(MaterialTheme.colorScheme.background.copy(alpha = 0.90f))
         ) {
             FlagshipAppHeader(
                 campusName = profile.collegeName,
@@ -1024,7 +1024,7 @@ fun MoreHubScreen(
         }
         Scaffold(
             topBar = {
-                Column(modifier = Modifier.background(MaterialTheme.colorScheme.background)) {
+                Column(modifier = Modifier.background(MaterialTheme.colorScheme.background.copy(alpha = 0.90f))) {
                     FlagshipSubHeader(
                         title = moduleTitle,
                         onBack = { activeScreen = screenParent[activeScreen] ?: MoreSubScreen.HUB },
@@ -1036,7 +1036,7 @@ fun MoreHubScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
+                    .background(MaterialTheme.colorScheme.background.copy(alpha = 0.90f))
                     .padding(innerPadding)
             ) {
                 when (activeScreen) {
@@ -1218,7 +1218,7 @@ fun NotesAndPyqScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
+                .background(MaterialTheme.colorScheme.background.copy(alpha = 0.90f))
                 .padding(pad)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -1951,7 +1951,7 @@ fun AssignmentsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
+                .background(MaterialTheme.colorScheme.background.copy(alpha = 0.90f))
                 .padding(pad)
         ) {
             TabRow(selectedTabIndex = selectedTab) {
@@ -2441,7 +2441,7 @@ fun ExamsAndSyllabusScreen(
             }
         }
     ) { pad ->
-        Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(pad)) {
+        Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background.copy(alpha = 0.90f)).padding(pad)) {
             TabRow(selectedTabIndex = selectedExamTab) {
                 Tab(selected = selectedExamTab == 0, onClick = { selectedExamTab = 0 }, text = { Text("Exams & Notices") })
                 Tab(selected = selectedExamTab == 1, onClick = { selectedExamTab = 1 }, text = { Text("Syllabus & BOS") })
@@ -2642,7 +2642,7 @@ fun PrivacyPolicyScreen() {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(MaterialTheme.colorScheme.background.copy(alpha = 0.90f))
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
