@@ -196,7 +196,7 @@ fun NoticeBoardScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
+                .background(MaterialTheme.colorScheme.background.copy(alpha = 0.90f))
                 .padding(innerPadding)
         ) {
             FlagshipAppHeader(
@@ -524,7 +524,7 @@ private fun NoticeDetail(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
+                .background(MaterialTheme.colorScheme.background.copy(alpha = 0.90f))
                 .padding(innerPadding),
             contentPadding = PaddingValues(
                 start = C1Spacing.lg,
