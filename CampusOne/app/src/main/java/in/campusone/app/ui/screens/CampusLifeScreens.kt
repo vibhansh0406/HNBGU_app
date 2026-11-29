@@ -87,6 +87,7 @@ fun EventsAndClubsScreen(
         uiState.profile.role == UserRole.MODERATOR
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             C1AppBar(
                 title = "Events & Clubs",

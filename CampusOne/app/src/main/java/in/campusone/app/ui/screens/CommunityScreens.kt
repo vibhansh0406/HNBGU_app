@@ -124,7 +124,7 @@ fun CommunityHubScreen(
 
     val selectedPost = uiState.selectedPost
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         if (selectedPost != null) {
             CommunityPostDetail(
                 post = selectedPost,

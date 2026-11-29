@@ -111,7 +111,7 @@ fun FlagshipCampusCommunityOverview(
             subtitle = "Birla & Chauras campus life and utilities"
         )
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
             contentPadding = PaddingValues(15.dp, 10.dp, 15.dp, 24.dp),
             verticalArrangement = Arrangement.spacedBy(13.dp)
         ) {

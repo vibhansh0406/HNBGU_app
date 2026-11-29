@@ -102,7 +102,7 @@ fun FlagshipGpaCalculatorScreen(
             actions = { FlagshipPill("Sem " + uiState.profile.semester) }
         )
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
             contentPadding = PaddingValues(horizontal = 15.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {

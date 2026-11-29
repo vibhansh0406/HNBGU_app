@@ -102,7 +102,7 @@ fun TimetableScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                
+                .background(MaterialTheme.colorScheme.background)
                 .padding(innerPadding)
         ) {
             FlagshipAppHeader(
