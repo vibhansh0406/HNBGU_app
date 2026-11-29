@@ -136,7 +136,8 @@ class SupabaseFileStore @Inject constructor(
             conn.setRequestProperty("apikey", config.anonKey)
             conn.setRequestProperty("Authorization", "Bearer ${bearer()}")
             conn.setRequestProperty("Content-Type", contentType)
-            conn.setRequestProperty("x-upsert", "true")
+            // Objects are content-addressed (resources/<sha256>.<ext>); never overwrite existing ones.
+            conn.setRequestProperty("x-upsert", "false")
             conn.setFixedLengthStreamingMode(bytes.size)
             try {
                 conn.outputStream.use { out ->
@@ -153,7 +154,11 @@ class SupabaseFileStore @Inject constructor(
                 val code = conn.responseCode
                 val stream = if (code in 200..299) conn.inputStream else conn.errorStream
                 val body = stream?.bufferedReader()?.use { it.readText() } ?: ""
-                if (code !in 200..299) {
+                // Same content hash already stored => identical bytes, treat as success.
+                val alreadyExists = code == 409 ||
+                    (code == 400 && (body.contains("Duplicate", ignoreCase = true) ||
+                        body.contains("already exists", ignoreCase = true)))
+                if (code !in 200..299 && !alreadyExists) {
                     throw IllegalStateException("Storage upload failed ($code): ${body.take(200)}")
                 }
                 "$storageBase/object/authenticated/$bucket/$path"
