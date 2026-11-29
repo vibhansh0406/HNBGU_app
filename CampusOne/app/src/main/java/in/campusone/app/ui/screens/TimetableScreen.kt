@@ -98,11 +98,12 @@ fun TimetableScreen(
     }
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
+                .background(MaterialTheme.colorScheme.background.copy(alpha = 0.14f))
                 .padding(innerPadding)
         ) {
             FlagshipAppHeader(
@@ -284,7 +285,7 @@ private fun ReminderLeadTimeCard(
     C1SurfaceCard(
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(C1Spacing.lg),
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = androidx.compose.ui.graphics.Color.Transparent
     ) {
         Column(modifier = Modifier.padding(horizontal = C1Spacing.lg)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

@@ -1,12 +1,12 @@
 -- CampusOne: enable authenticated file uploads for Study Resources and Notice attachments.
 -- This is the existing shared bucket contract used by SupabaseFileStore.
 insert into storage.buckets (id, name, public)
-values ('study-resources', 'study-resources', true)
+values ('study-resources', 'study-resources', false)
 on conflict (id) do update set public = excluded.public;
 
 drop policy if exists "campusone_storage_read" on storage.objects;
 create policy "campusone_storage_read" on storage.objects
-  for select using (bucket_id = 'study-resources');
+  for select to authenticated using (bucket_id = 'study-resources');
 
 drop policy if exists "campusone_storage_insert" on storage.objects;
 create policy "campusone_storage_insert" on storage.objects

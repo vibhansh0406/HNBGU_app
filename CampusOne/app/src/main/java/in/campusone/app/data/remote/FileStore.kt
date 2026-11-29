@@ -6,6 +6,7 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLDecoder
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -20,6 +21,8 @@ interface FileStore {
     ): Result<String>
 
     suspend fun download(url: String): Result<ByteArray>
+
+    suspend fun createSignedUrl(url: String, expiresInSeconds: Int = 3600): Result<String>
 }
 
 object StorageBuckets {
@@ -162,6 +165,74 @@ class SupabaseFileStore @Inject constructor(
             }
         }
     }
+
+    override suspend fun createSignedUrl(url: String, expiresInSeconds: Int): Result<String> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                require(expiresInSeconds in 60..86400) { "Signed URL expiry must be between 60 seconds and 24 hours" }
+                val parsed = URL(url)
+                val legacyMarker = "/storage/v1/object/authenticated/"
+                val publicMarker = "/storage/v1/object/public/"
+                val workerMarker = "/v1/objects/"
+                if (parsed.path.contains(workerMarker)) {
+                    throw IllegalStateException("Storage Worker attachments can be previewed in-app but do not support external signed links")
+                }
+                val objectPath = when {
+                    parsed.path.contains(legacyMarker) -> parsed.path.substringAfter(legacyMarker, "")
+                    parsed.path.contains(publicMarker) -> parsed.path.substringAfter(publicMarker, "")
+                    else -> ""
+                }
+                if (objectPath.isBlank()) {
+                    if (parsed.path.contains("/storage/v1/object/sign/")) return@runCatching url
+                    if (parsed.protocol == "https") return@runCatching url
+                    throw IllegalArgumentException("Unsupported attachment URL")
+                }
+
+                val bucket = objectPath.substringBefore('/')
+                val path = objectPath.substringAfter('/', "")
+                require(bucket == StorageBuckets.STUDY_RESOURCES && path.isNotBlank()) {
+                    "Attachment does not point to an allowed CampusOne storage object"
+                }
+                val encodedPath = path.split('/').joinToString("/") {
+                    val decoded = URLDecoder.decode(it, "UTF-8")
+                    java.net.URLEncoder.encode(decoded, "UTF-8").replace("+", "%20")
+                }
+                val conn = URL("$storageBase/object/sign/$bucket/$encodedPath")
+                    .openConnection() as HttpURLConnection
+                conn.requestMethod = "POST"
+                conn.doOutput = true
+                conn.connectTimeout = 15_000
+                conn.readTimeout = 30_000
+                conn.setRequestProperty("apikey", config.anonKey)
+                conn.setRequestProperty("Authorization", "Bearer ${bearer()}")
+                conn.setRequestProperty("Content-Type", "application/json")
+                conn.setRequestProperty("Accept", "application/json")
+                try {
+                    val body = JSONObject().put("expiresIn", expiresInSeconds).toString()
+                    conn.outputStream.use { out ->
+                        out.write(body.toByteArray(Charsets.UTF_8))
+                        out.flush()
+                    }
+                    val code = conn.responseCode
+                    val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                    val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                    if (code !in 200..299) {
+                        throw IllegalStateException("Could not create a private attachment link ($code): ${response.take(160)}")
+                    }
+                    val signed = JSONObject(response).optString("signedURL")
+                        .ifBlank { JSONObject(response).optString("signedUrl") }
+                    if (signed.isBlank()) throw IllegalStateException("Storage returned no signed attachment URL")
+                    when {
+                        signed.startsWith("https://") || signed.startsWith("http://") -> signed
+                        signed.startsWith("/storage/v1/") -> config.url.trimEnd('/') + signed
+                        signed.startsWith("/") -> storageBase + signed
+                        else -> storageBase + "/" + signed
+                    }
+                } finally {
+                    conn.disconnect()
+                }
+            }
+        }
 
     override suspend fun download(url: String): Result<ByteArray> = withContext(Dispatchers.IO) {
         runCatching {

@@ -409,17 +409,17 @@ data class C1ComponentColors(
 )
 
 val LightComponentColors = C1ComponentColors(
-    cardBackground = Color.White,
+    cardBackground = Color(0xEBFFFFFF),
     cardBorder = Color(0xFFE2E8E1),
     cardHover = Color(0xFFF2F4EF),
     cardPressed = Color(0xFFEDF1EA),
-    surfaceElevated = Color.White,
+    surfaceElevated = Color(0xF0FFFFFF),
     surfaceElevatedBorder = Color(0xFFCED7CE),
-    inputBackground = Color.White,
+    inputBackground = Color(0xE8FFFFFF),
     inputBorder = Color(0xFFCED7CE),
     inputBorderFocused = Color(0xFF1E634B),
     inputBorderError = Color(0xFFB42318),
-    chipBackground = Color(0xFFEAF0E9),
+    chipBackground = Color(0xDCEAF0E9),
     chipBackgroundSelected = Color(0xFF1E634B),
     chipBorder = Color(0xFFCED7CE),
     chipBorderSelected = Color(0xFF1E634B),
@@ -452,17 +452,17 @@ val DarkExtendedColors = C1ExtendedColors(
 )
 
 val DarkComponentColors = C1ComponentColors(
-    cardBackground = Color(0xFF14231B),
+    cardBackground = Color(0xE814231B),
     cardBorder = Color(0xFF1E3024),
     cardHover = Color(0xFF1E3024),
     cardPressed = Color(0xFF253A2C),
-    surfaceElevated = Color(0xFF1E3024),
+    surfaceElevated = Color(0xE81E3024),
     surfaceElevatedBorder = Color(0xFF2C3D31),
-    inputBackground = Color(0xFF1E3024),
+    inputBackground = Color(0xE61E3024),
     inputBorder = Color(0xFF2C3D31),
     inputBorderFocused = Color(0xFF6FCF97),
     inputBorderError = Color(0xFFFF8A7A),
-    chipBackground = Color(0xFF1E3024),
+    chipBackground = Color(0xD91E3024),
     chipBackgroundSelected = Color(0xFF163D2E),
     chipBorder = Color(0xFF2C3D31),
     chipBorderSelected = Color(0xFF6FCF97),

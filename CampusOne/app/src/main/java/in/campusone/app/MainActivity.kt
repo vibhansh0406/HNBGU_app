@@ -246,7 +246,7 @@ class MainActivity : AppCompatActivity() {
         pendingNotificationTarget = handleNotificationIntent(intent)
         setContent {
             NotificationPermissionRequest()
-            val themeMode by userPreferences.themeMode.collectAsStateWithLifecycle(initialValue = "system")
+            val themeMode by userPreferences.themeMode.collectAsStateWithLifecycle(initialValue = "light")
             val config = androidx.compose.ui.platform.LocalConfiguration.current
             val ws = when {
                 config.screenWidthDp < 600 -> `in`.campusone.app.ui.theme.C1WindowSize.COMPACT
@@ -468,12 +468,13 @@ fun CampusOneRoot(
     }
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             Column {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.48f))
                 NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surface,
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = if (MaterialTheme.colorScheme.background.red < 0.2f) 0.90f else 0.76f),
                     tonalElevation = 0.dp
                 ) {
                     C1NavItem(
@@ -607,6 +608,8 @@ fun CampusOneRoot(
                         onMarkAllRead = coreViewModel::markAllNoticesRead,
                         onPostNotice = coreViewModel::postNotice,
                         onUploadNoticeAttachment = coreViewModel::uploadNoticeAttachment,
+                        onResolveNoticeAttachmentUrl = coreViewModel::resolveNoticeAttachmentUrl,
+                        onDownloadNoticeAttachment = coreViewModel::downloadNoticeAttachment,
                         dataRefreshError = noticesSyncError,
                         onRetryRefresh = coreViewModel::refreshNotices,
                         focusNoticeId = pendingNoticeId,
@@ -682,7 +685,7 @@ fun CampusOneRoot(
 fun SignInScreen(onGoogleSignIn: () -> Unit, isSigningIn: Boolean) {
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
+        color = MaterialTheme.colorScheme.background.copy(alpha = 0.76f)
     ) {
         Column(
             modifier = Modifier

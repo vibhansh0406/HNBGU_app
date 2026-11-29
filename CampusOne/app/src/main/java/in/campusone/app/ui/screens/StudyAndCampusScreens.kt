@@ -1,5 +1,13 @@
 package `in`.campusone.app.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
+
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.pdf.PdfRenderer
@@ -343,7 +351,7 @@ fun MoreHubScreen(
         return
     }
     if (activeScreen == MoreSubScreen.PROFILE) {
-        Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background.copy(alpha = 0.14f))) {
             Box(modifier = Modifier.weight(1f)) {
                 StudentProfileScreen(
                     uiState = coreState,
@@ -409,7 +417,7 @@ fun MoreHubScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
+                .background(MaterialTheme.colorScheme.background.copy(alpha = 0.14f))
         ) {
             FlagshipAppHeader(
                 campusName = profile.collegeName,
@@ -1023,8 +1031,9 @@ fun MoreHubScreen(
             else -> "AUTHORIZED CAMPUS OPERATIONS"
         }
         Scaffold(
+            containerColor = androidx.compose.ui.graphics.Color.Transparent,
             topBar = {
-                Column(modifier = Modifier.background(MaterialTheme.colorScheme.background)) {
+                Column(modifier = Modifier.background(MaterialTheme.colorScheme.background.copy(alpha = 0.14f))) {
                     FlagshipSubHeader(
                         title = moduleTitle,
                         onBack = { activeScreen = screenParent[activeScreen] ?: MoreSubScreen.HUB },
@@ -1036,10 +1045,22 @@ fun MoreHubScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
+                    .background(MaterialTheme.colorScheme.background.copy(alpha = 0.14f))
                     .padding(innerPadding)
             ) {
-                when (activeScreen) {
+                AnimatedContent(
+                    targetState = activeScreen,
+                    transitionSpec = {
+                        (fadeIn(animationSpec = tween(220)) +
+                            slideInVertically(animationSpec = tween(240)) { height -> height / 28 })
+                            .togetherWith(
+                                fadeOut(animationSpec = tween(140)) +
+                                    slideOutVertically(animationSpec = tween(140)) { height -> -height / 40 }
+                            )
+                    },
+                    label = "moreModuleTransition"
+                ) { displayedScreen ->
+                    when (displayedScreen) {
                     MoreSubScreen.CAMPUS_COMMUNITY,
                     MoreSubScreen.COMMUNITY,
                     MoreSubScreen.NOTIFICATIONS,
@@ -1145,6 +1166,7 @@ fun MoreHubScreen(
                         adminState, adminViewModel, onBack = { activeScreen = MoreSubScreen.SUPER_ADMIN }
                     )
                     MoreSubScreen.HUB -> Unit
+                    }
                 }
             }
         }
@@ -1209,6 +1231,7 @@ fun NotesAndPyqScreen(
         }
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         floatingActionButton = {
             FloatingActionButton(onClick = { showUploadDialog = true }) {
                 Icon(Icons.Default.Add, contentDescription = "Upload Notes or PYQ")
@@ -1218,7 +1241,7 @@ fun NotesAndPyqScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
+                .background(MaterialTheme.colorScheme.background.copy(alpha = 0.14f))
                 .padding(pad)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -1444,7 +1467,7 @@ private fun StudyResourceCard(
 
     C1SurfaceCard(
         modifier = Modifier.fillMaxWidth(),
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = androidx.compose.ui.graphics.Color.Transparent
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -1942,6 +1965,7 @@ fun AssignmentsScreen(
     val completionRate = if (personalTasks.isEmpty()) "—" else "${(completedCount * 100) / personalTasks.size}%"
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         floatingActionButton = {
             FloatingActionButton(onClick = { showAddDialog = true }) {
                 Icon(Icons.Default.Add, contentDescription = stringResource(R.string.add_assignment))
@@ -1951,7 +1975,7 @@ fun AssignmentsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
+                .background(MaterialTheme.colorScheme.background.copy(alpha = 0.14f))
                 .padding(pad)
         ) {
             TabRow(selectedTabIndex = selectedTab) {
@@ -2433,6 +2457,7 @@ fun ExamsAndSyllabusScreen(
     val overallProgress = if (totalTopics > 0) completedTopics.toFloat() / totalTopics.toFloat() else 0f
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         floatingActionButton = {
             FloatingActionButton(onClick = {
                 if (selectedExamTab == 0) showAddExamDialog = true else showAddTopicDialog = true
@@ -2441,7 +2466,7 @@ fun ExamsAndSyllabusScreen(
             }
         }
     ) { pad ->
-        Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(pad)) {
+        Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background.copy(alpha = 0.14f)).padding(pad)) {
             TabRow(selectedTabIndex = selectedExamTab) {
                 Tab(selected = selectedExamTab == 0, onClick = { selectedExamTab = 0 }, text = { Text("Exams & Notices") })
                 Tab(selected = selectedExamTab == 1, onClick = { selectedExamTab = 1 }, text = { Text("Syllabus & BOS") })
@@ -2642,7 +2667,7 @@ fun PrivacyPolicyScreen() {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(MaterialTheme.colorScheme.background.copy(alpha = 0.14f))
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {

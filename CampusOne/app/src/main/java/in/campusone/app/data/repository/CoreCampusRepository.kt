@@ -473,6 +473,18 @@ class CoreCampusRepository @Inject constructor(
             }
         }
 
+    suspend fun resolveNoticeAttachmentUrl(url: String): Result<String> =
+        fileStore.createSignedUrl(url)
+
+    suspend fun downloadNoticeAttachment(url: String): Result<ByteArray> =
+        fileStore.createSignedUrl(url).fold(
+            onSuccess = { signedUrl -> fileStore.download(signedUrl) },
+            onFailure = {
+                // Storage Worker URLs require the current bearer token and are read directly in-app.
+                fileStore.download(url)
+            }
+        )
+
     /**
      * CR / Moderator action: Post a new announcement to the section Notice Board.
      * The creator identity is derived from the active Supabase authenticated

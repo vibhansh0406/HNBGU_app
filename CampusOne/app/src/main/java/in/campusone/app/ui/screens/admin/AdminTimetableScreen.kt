@@ -111,8 +111,12 @@ fun AdminTimetableScreen(
     }
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
+                colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = if (MaterialTheme.colorScheme.background.red < 0.2f) 0.92f else 0.74f)
+                ),
                 title = { Text("Timetable Management") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -154,7 +158,7 @@ fun AdminTimetableScreen(
             ) {
                 C1SurfaceCard(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
-                    containerColor = MaterialTheme.colorScheme.surface
+                    containerColor = androidx.compose.ui.graphics.Color.Transparent
                 ) {
                     Column(modifier = Modifier.padding(C1Spacing.lg)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -234,7 +238,7 @@ fun AdminTimetableScreen(
                                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                     Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                                        IconButton(onClick = { viewModel.viewModelScope.launch { vm.repository.deleteTimetableSlot(slot.id, uiState.sectionKey) } }) {
+                                        IconButton(onClick = { vm.deleteTimetableSlot(slot.id, uiState.sectionKey) }) {
                                             Icon(Icons.Default.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
                                         }
                                     }

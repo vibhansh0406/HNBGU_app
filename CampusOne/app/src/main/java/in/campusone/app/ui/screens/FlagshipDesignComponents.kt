@@ -1,8 +1,11 @@
 package `in`.campusone.app.ui.screens
 
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,6 +49,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -57,6 +62,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -131,7 +137,7 @@ fun FlagshipAppHeader(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
-            .background(MaterialTheme.colorScheme.background)
+            .background(MaterialTheme.colorScheme.background.copy(alpha = 0.68f))
             .padding(horizontal = C1Spacing.pagePadding(ws), vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -243,7 +249,7 @@ fun FlagshipSubHeader(
     actions: (@Composable androidx.compose.foundation.layout.RowScope.() -> Unit)? = null
 ) {
     val ws = windowSize
-    Column(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
+    Column(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background.copy(alpha = 0.68f))) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -306,16 +312,54 @@ fun FlagshipCard(
     onClick: (() -> Unit)? = null,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && onClick != null) 0.985f else 1f,
+        animationSpec = tween(durationMillis = 130),
+        label = "flagshipGlassPress"
+    )
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        onClick = onClick
+                    )
+                } else Modifier
+            )
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            },
         shape = C1Radius.card,
-        color = containerColor,
-        border = androidx.compose.foundation.BorderStroke(1.dp, FlagshipLine),
-        shadowElevation = 0.dp
+        color = containerColor.copy(alpha = if (MaterialTheme.colorScheme.background.red < 0.2f) 0.90f else 0.72f),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            androidx.compose.ui.graphics.Brush.linearGradient(
+                listOf(Color.White.copy(alpha = if (MaterialTheme.colorScheme.background.red < 0.2f) 0.20f else 0.76f), FlagshipLine, Color.White.copy(alpha = if (MaterialTheme.colorScheme.background.red < 0.2f) 0.08f else 0.30f))
+            )
+        ),
+        shadowElevation = 2.dp
     ) {
-        Column(modifier = Modifier.padding(contentPadding), content = content)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = if (MaterialTheme.colorScheme.background.red < 0.2f) 0.06f else 0.24f),
+                            Color.Transparent,
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.025f)
+                        )
+                    )
+                )
+                .padding(contentPadding),
+            content = content
+        )
     }
 }
 
@@ -405,7 +449,7 @@ fun FlagshipAttendanceScreen(
         uiState.recentAttendanceLogs.groupBy { runCatching { LocalDate.parse(it.dateIso) }.getOrNull() }
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(FlagshipCanvas)) {
+    Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background.copy(alpha = 0.14f))) {
         FlagshipAppHeader(
             campusName = uiState.profile.collegeName,
             userName = uiState.profile.name,
@@ -793,7 +837,7 @@ fun FlagshipNotificationsScreen(
     }
     val order = listOf("Today", "Yesterday", "Earlier this week", "Earlier")
 
-    Column(modifier = Modifier.fillMaxSize().background(FlagshipCanvas)) {
+    Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background.copy(alpha = 0.14f))) {
         FlagshipSubHeader(
             title = "Notifications",
             onBack = onBack,
