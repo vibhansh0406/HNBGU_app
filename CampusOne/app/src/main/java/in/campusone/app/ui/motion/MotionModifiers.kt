@@ -61,8 +61,8 @@ fun Modifier.shimmer(shape: Shape = RectangleShape): Modifier = composed {
         val outline = shape.createOutline(size, layoutDirection, this)
         val path = when (outline) {
             is Outline.Rectangle -> Path().apply { addRect(outline.rect) }
-            is Outline.RoundedRect -> Path().apply { addRoundRect(outline.rect, outline.cornerRadius) }
             is Outline.Generic -> outline.path
+            else -> Path().apply { addRect(0f, 0f, size.width, size.height) }
         }
         val band = size.width * 0.6f
         onDrawBehind {
