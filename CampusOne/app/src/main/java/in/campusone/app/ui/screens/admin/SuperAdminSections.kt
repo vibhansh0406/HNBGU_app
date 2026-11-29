@@ -2005,7 +2005,7 @@ private fun SubjectRow(
 ) {
     C1SurfaceCard(
         modifier = Modifier.fillMaxWidth(),
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = androidx.compose.ui.graphics.Color.Transparent
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
