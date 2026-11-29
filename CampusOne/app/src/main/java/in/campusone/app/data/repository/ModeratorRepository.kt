@@ -100,4 +100,5 @@ class ModeratorRepository @Inject constructor(
             prefs[ModKeys.MODERATOR_LIST_JSON] = json.encodeToString(list)
         }
     }
+}
 
