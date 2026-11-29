@@ -2115,6 +2115,7 @@ fun HubListRow(
     ) {
         Row(
             modifier = Modifier
+                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.Transparent)))
                 .padding(horizontal = C1Spacing.lg, vertical = C1Spacing.md),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
