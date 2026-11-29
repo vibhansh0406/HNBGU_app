@@ -6,6 +6,7 @@ import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import dagger.hilt.android.qualifiers.ApplicationContext
+import `in`.campusone.app.data.local.dao.AttendanceDao
 import `in`.campusone.app.data.local.dao.CampusLifeDao
 import `in`.campusone.app.data.local.dao.StudyDao
 import `in`.campusone.app.data.local.entity.AssignmentEntity
@@ -19,6 +20,7 @@ import `in`.campusone.app.data.local.entity.GpaSemesterEntity
 import `in`.campusone.app.data.local.entity.LostFoundContactRequestEntity
 import `in`.campusone.app.data.local.entity.LostFoundEntity
 import `in`.campusone.app.data.local.entity.StudyResourceEntity
+import `in`.campusone.app.data.local.entity.SubjectEntity
 import `in`.campusone.app.data.local.entity.SyllabusTopicEntity
 import `in`.campusone.app.domain.model.EventRsvpStatus
 import `in`.campusone.app.domain.model.UserProfile
@@ -51,6 +53,7 @@ class StudyAndCampusRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val studyDao: StudyDao,
     private val campusLifeDao: CampusLifeDao,
+    private val attendanceDao: AttendanceDao,
     private val prefs: UserPreferencesRepository,
     private val supabaseClient: SupabaseClient,
     private val supabaseSync: SupabaseSyncRepository,
@@ -132,7 +135,7 @@ class StudyAndCampusRepository @Inject constructor(
                         sectionKey = sectionKey,
                         subjectId = map["subject_id"] as? String ?: "",
                         subjectName = map["subject_name"] as? String ?: "",
-                        semester = (map["semester"] as? Number)?.toInt() ?: 1,
+                        semester = (map["semester"] as? Number)?.toInt() ?: (map["semester"] as? String)?.toIntOrNull() ?: 1,
                         title = map["title"] as? String ?: "",
                         category = map["category"] as? String ?: "NOTES",
                         examYear = (map["exam_year"] as? Number)?.toInt() ?: 2025,
@@ -194,6 +197,126 @@ class StudyAndCampusRepository @Inject constructor(
                 campusLifeDao.replaceLostFoundForCollege(collegeId, syncedLostFound)
             }
 
+            val remoteSubjects = supabaseSync.downloadSubjects(sectionKey)
+            if (remoteSubjects.isNotEmpty()) {
+                attendanceDao.upsertSubjects(remoteSubjects.mapNotNull { map ->
+                    val id = map["id"] as? String ?: return@mapNotNull null
+                    SubjectEntity(
+                        subjectId = id,
+                        sectionKey = sectionKey,
+                        subjectName = map["subject_name"] as? String ?: "",
+                        subjectCode = map["subject_code"] as? String ?: "",
+                        teacherName = "",
+                        isElective = map["is_elective"] as? Boolean ?: false,
+                        isEnrolled = map["is_enrolled"] as? Boolean ?: true
+                    )
+                })
+            }
+
+            val remoteSyllabus = supabaseSync.downloadSyllabusTopics(sectionKey)
+            if (remoteSyllabus.isNotEmpty()) {
+                val existingTopics = studyDao.observeSyllabusTopics().first().associateBy { it.id }
+                studyDao.upsertSyllabusTopics(remoteSyllabus.mapNotNull { map ->
+                    val id = map["id"] as? String ?: return@mapNotNull null
+                    val unitNumber = (map["unit_number"] as? Number)?.toInt() ?: 1
+                    val existing = existingTopics[id]
+                    SyllabusTopicEntity(
+                        id = id,
+                        sectionKey = sectionKey,
+                        subjectId = map["subject_id"] as? String ?: "",
+                        subjectName = map["subject_name"] as? String ?: "",
+                        unitNumber = unitNumber,
+                        unitTitle = existing?.unitTitle ?: "Unit $unitNumber",
+                        topicTitle = map["topic_title"] as? String ?: "",
+                        isCompleted = existing?.isCompleted ?: (map["is_completed"] as? Boolean ?: false),
+                        publishedByCrOrTeacher = true,
+                        updatedAtMillis = (map["updated_at"] as? Number)?.toLong() ?: System.currentTimeMillis()
+                    )
+                })
+            }
+
+            val remoteClubs = supabaseSync.downloadClubs(collegeId)
+            if (remoteClubs.isNotEmpty()) {
+                val existingClubs = campusLifeDao.observeClubs(collegeId).first().associateBy { it.id }
+                campusLifeDao.upsertClubs(remoteClubs.mapNotNull { map ->
+                    val id = map["id"] as? String ?: return@mapNotNull null
+                    val existing = existingClubs[id]
+                    ClubEntity(
+                        id = id,
+                        collegeId = collegeId,
+                        name = map["name"] as? String ?: "",
+                        logoEmojiOrUrl = existing?.logoEmojiOrUrl ?: "💻",
+                        description = map["description"] as? String ?: "",
+                        category = map["category"] as? String ?: "TECH",
+                        memberCount = (map["member_count"] as? Number)?.toInt() ?: 0,
+                        contactEmail = map["contact_email"] as? String ?: "",
+                        socialLink = map["social_link"] as? String ?: "",
+                        adminUid = map["admin_uid"] as? String ?: "",
+                        adminName = map["admin_name"] as? String ?: "CampusOne",
+                        isFollowedByMe = existing?.isFollowedByMe ?: false,
+                        isApproved = map["is_approved"] as? Boolean ?: false,
+                        reportCount = (map["report_count"] as? Number)?.toInt() ?: 0,
+                        isFlagged = map["is_flagged"] as? Boolean ?: false,
+                        updatedAtMillis = (map["updated_at"] as? Number)?.toLong() ?: System.currentTimeMillis()
+                    )
+                })
+            }
+
+            val remoteEvents = supabaseSync.downloadEvents(collegeId)
+            if (remoteEvents.isNotEmpty()) {
+                val existingEvents = campusLifeDao.observeEvents(collegeId).first().associateBy { it.id }
+                campusLifeDao.upsertEvents(remoteEvents.mapNotNull { map ->
+                    val id = map["id"] as? String ?: return@mapNotNull null
+                    val existing = existingEvents[id]
+                    CampusEventEntity(
+                        id = id,
+                        collegeId = collegeId,
+                        clubId = map["club_id"] as? String ?: "club_general",
+                        clubName = existing?.clubName ?: "Campus Club",
+                        category = existing?.category ?: "TECH",
+                        title = map["title"] as? String ?: "",
+                        description = map["description"] as? String ?: "",
+                        posterUrl = existing?.posterUrl,
+                        venue = map["venue"] as? String ?: "",
+                        eventDateFormatted = existing?.eventDateFormatted ?: "Scheduled event",
+                        eventEpochMillis = (map["event_epoch_millis"] as? Number)?.toLong() ?: 0L,
+                        goingCount = (map["going_count"] as? Number)?.toInt() ?: 0,
+                        interestedCount = (map["interested_count"] as? Number)?.toInt() ?: 0,
+                        notGoingCount = (map["not_going_count"] as? Number)?.toInt() ?: 0,
+                        myRsvpStatus = existing?.myRsvpStatus ?: "NONE",
+                        reminderLeadMinutes = existing?.reminderLeadMinutes ?: 60,
+                        isApproved = map["is_approved"] as? Boolean ?: false,
+                        reportCount = (map["report_count"] as? Number)?.toInt() ?: 0,
+                        isFlagged = map["is_flagged"] as? Boolean ?: false,
+                        updatedAtMillis = (map["updated_at"] as? Number)?.toLong() ?: System.currentTimeMillis()
+                    )
+                })
+            }
+
+            val remoteDirectory = supabaseSync.downloadDirectory(collegeId)
+            if (remoteDirectory.isNotEmpty()) {
+                val existingDirectory = campusLifeDao.observeDirectory(collegeId).first().associateBy { it.id }
+                campusLifeDao.upsertDirectory(remoteDirectory.mapNotNull { map ->
+                    val id = map["id"] as? String ?: return@mapNotNull null
+                    val existing = existingDirectory[id]
+                    val category = map["category"] as? String ?: "FACULTY"
+                    val role = map["role"] as? String ?: ""
+                    DirectoryContactEntity(
+                        id = id,
+                        collegeId = collegeId,
+                        category = category,
+                        department = existing?.department ?: role,
+                        name = map["name"] as? String ?: "",
+                        designation = role,
+                        phone = map["phone"] as? String ?: "",
+                        email = map["email"] as? String ?: "",
+                        officeLocation = map["location"] as? String ?: "",
+                        officeHours = existing?.officeHours ?: "",
+                        isEmergencyOrImportant = category in setOf("EMERGENCY", "IMPORTANT_OFFICE", "HOSTEL_MEDICAL")
+                    )
+                })
+            }
+
             val remoteAssignments = supabaseSync.downloadAssignments(sectionKey)
             if (remoteAssignments.isNotEmpty()) {
                 studyDao.upsertAssignments(remoteAssignments.map { map ->
@@ -220,6 +343,24 @@ class StudyAndCampusRepository @Inject constructor(
                         updatedAtMillis = System.currentTimeMillis()
                     )
                 })
+            }
+        }
+
+        // Reconcile stale Room rows left by older app builds that saved shared data locally only.
+        // The server retains a scope-limited deletion marker so offline devices can catch up later.
+        val deletedRows = supabaseSync.downloadDeletedContentTombstones(sectionKey, collegeId)
+        deletedRows.forEach { marker ->
+            val id = marker["target_id"] as? String ?: return@forEach
+            when ((marker["target_type"] as? String)?.uppercase()) {
+                "ASSIGNMENT" -> studyDao.deleteAssignment(id)
+                "EXAM" -> studyDao.deleteExam(id)
+                "SYLLABUS_TOPIC" -> studyDao.deleteSyllabusTopic(id)
+                "RESOURCE" -> studyDao.deleteResourceByCr(id)
+                "CLUB" -> campusLifeDao.deleteClub(id)
+                "EVENT" -> campusLifeDao.deleteEvent(id)
+                "DIRECTORY_CONTACT" -> campusLifeDao.deleteDirectoryContacts(listOf(id))
+                "LOST_FOUND" -> campusLifeDao.deleteLostFoundById(id)
+                "SUBJECT" -> attendanceDao.setSubjectEnrollment(id, false)
             }
         }
 

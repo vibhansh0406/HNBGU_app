@@ -473,6 +473,113 @@ class AdminRepository @Inject constructor(
         attendanceDao.setSubjectEnrollment(subjectId, false)
     }
 
+    suspend fun publishSubjectRemote(subject: SubjectEntity): Boolean =
+        supabaseSync.uploadSubject(subject.sectionKey, mapOf(
+            "id" to subject.subjectId,
+            "section_key" to subject.sectionKey,
+            "subject_name" to subject.subjectName,
+            "subject_code" to subject.subjectCode,
+            "is_elective" to subject.isElective,
+            "is_enrolled" to subject.isEnrolled,
+            "updated_at" to System.currentTimeMillis()
+        ))
+
+    suspend fun publishSyllabusTopicRemote(topic: SyllabusTopicEntity): Boolean =
+        supabaseSync.uploadSyllabusTopics(topic.sectionKey, listOf(mapOf(
+            "id" to topic.id,
+            "section_key" to topic.sectionKey,
+            "subject_id" to topic.subjectId,
+            "subject_name" to topic.subjectName,
+            "unit_number" to topic.unitNumber,
+            "topic_title" to topic.topicTitle,
+            "is_completed" to topic.isCompleted,
+            "updated_at" to topic.updatedAtMillis
+        )))
+
+    suspend fun publishClubRemote(club: ClubEntity): Boolean =
+        supabaseSync.uploadClubs(club.collegeId, listOf(mapOf(
+            "id" to club.id,
+            "college_id" to club.collegeId,
+            "name" to club.name,
+            "category" to club.category,
+            "description" to club.description,
+            "member_count" to club.memberCount,
+            "is_followed_by_me" to false,
+            "is_approved" to club.isApproved,
+            "is_flagged" to club.isFlagged,
+            "contact_email" to club.contactEmail,
+            "social_link" to club.socialLink,
+            "admin_uid" to club.adminUid,
+            "admin_name" to club.adminName,
+            "created_at" to club.updatedAtMillis,
+            "updated_at" to club.updatedAtMillis
+        )))
+
+    suspend fun publishEventRemote(event: CampusEventEntity): Boolean =
+        supabaseSync.uploadEvents(event.collegeId, listOf(mapOf(
+            "id" to event.id,
+            "college_id" to event.collegeId,
+            "club_id" to event.clubId,
+            "title" to event.title,
+            "description" to event.description,
+            "event_epoch_millis" to event.eventEpochMillis,
+            "venue" to event.venue,
+            "going_count" to event.goingCount,
+            "interested_count" to event.interestedCount,
+            "not_going_count" to event.notGoingCount,
+            "my_rsvp_status" to "NONE",
+            "is_approved" to event.isApproved,
+            "is_flagged" to event.isFlagged,
+            "report_count" to event.reportCount,
+            "created_at" to event.updatedAtMillis,
+            "updated_at" to event.updatedAtMillis
+        )))
+
+    suspend fun publishDirectoryContactRemote(contact: DirectoryContactEntity): Boolean =
+        supabaseSync.uploadDirectory(contact.collegeId, listOf(mapOf(
+            "id" to contact.id,
+            "college_id" to contact.collegeId,
+            "name" to contact.name,
+            "category" to contact.category,
+            "role" to contact.designation,
+            "phone" to contact.phone,
+            "email" to contact.email,
+            "location" to contact.officeLocation,
+            "created_at" to System.currentTimeMillis()
+        )))
+
+    suspend fun publishStudyResourceRemote(resource: StudyResourceEntity): Boolean =
+        supabaseSync.uploadStudyResources(resource.sectionKey, listOf(mapOf(
+            "id" to resource.id,
+            "section_key" to resource.sectionKey,
+            "title" to resource.title,
+            "subject_tag" to resource.subjectName,
+            "category" to resource.category,
+            "semester" to resource.semester.toString(),
+            "file_name" to resource.title,
+            "file_size_mb" to (resource.fileSizeBytes.toFloat() / (1024f * 1024f)),
+            "uploader_uid" to resource.uploaderUid,
+            "uploader_name" to resource.uploaderName,
+            "upvotes" to resource.upvotes,
+            "downloads" to 0,
+            "is_bookmarked" to false,
+            "is_hidden" to resource.isHidden,
+            "report_count" to resource.reportCount,
+            "upload_status" to resource.uploadStatus,
+            "created_at" to resource.createdAtMillis,
+            "updated_at" to resource.updatedAtMillis,
+            "subject_id" to resource.subjectId,
+            "subject_name" to resource.subjectName,
+            "exam_year" to resource.examYear,
+            "file_url" to resource.fileUrl,
+            "file_type" to resource.fileType,
+            "file_size_bytes" to resource.fileSizeBytes,
+            "file_hash" to resource.fileHash,
+            "show_uploader_name" to resource.showUploaderName,
+            "is_flagged" to resource.isFlagged,
+            "is_approved_by_cr" to resource.isApprovedByCr
+        )))
+
     // =========================================================================
     // TIMETABLE
     // =========================================================================
@@ -666,6 +773,9 @@ class AdminRepository @Inject constructor(
     suspend fun approveClub(clubId: String) =
         campusLifeDao.approveClubByCr(clubId)
 
+    suspend fun approveClubRemote(clubId: String): Boolean =
+        supabaseSync.adminModerateContent("CLUB", clubId, "RESTORE")
+
     suspend fun deleteClub(clubId: String) =
         campusLifeDao.deleteClub(clubId)
 
@@ -680,6 +790,9 @@ class AdminRepository @Inject constructor(
 
     suspend fun approveEvent(eventId: String) =
         campusLifeDao.approveEventByCr(eventId)
+
+    suspend fun approveEventRemote(eventId: String): Boolean =
+        supabaseSync.adminModerateContent("EVENT", eventId, "RESTORE")
 
     suspend fun deleteEvent(eventId: String) =
         campusLifeDao.deleteEvent(eventId)
@@ -713,7 +826,6 @@ class AdminRepository @Inject constructor(
     suspend fun deleteEventRemote(id: String): Boolean = supabaseSync.deleteEventRemote(id)
     suspend fun deleteDirectoryContactRemote(id: String): Boolean = supabaseSync.deleteDirectoryContactRemote(id)
     suspend fun deleteSubjectRemote(id: String): Boolean = supabaseSync.deleteSubjectRemote(id)
-    suspend fun deleteTimetableImportRemote(id: String): Boolean = supabaseSync.deleteTimetableImportRemote(id)
 
     // =========================================================================
     // DIRECTORY

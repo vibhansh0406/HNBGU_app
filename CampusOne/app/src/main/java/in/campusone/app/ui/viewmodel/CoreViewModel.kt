@@ -394,6 +394,12 @@ class CoreViewModel @Inject constructor(
     suspend fun uploadNoticeAttachment(contentUri: String, mimeType: String): Result<String> =
         repository.uploadNoticeAttachment(contentUri, mimeType)
 
+    suspend fun resolveNoticeAttachmentUrl(url: String): Result<String> =
+        repository.resolveNoticeAttachmentUrl(url)
+
+    suspend fun downloadNoticeAttachment(url: String): Result<ByteArray> =
+        repository.downloadNoticeAttachment(url)
+
     fun postNotice(
         title: String,
         body: String,

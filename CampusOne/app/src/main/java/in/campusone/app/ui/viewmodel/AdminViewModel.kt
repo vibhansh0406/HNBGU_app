@@ -280,22 +280,42 @@ class AdminViewModel @Inject constructor(
         }
     }
 
+    private fun deleteSharedContent(
+        successMessage: String,
+        remoteDelete: suspend () -> Boolean,
+        localDelete: suspend () -> Unit
+    ) {
+        viewModelScope.launch {
+            val serverConfirmed = runCatching { remoteDelete() }.getOrDefault(false)
+            if (!serverConfirmed) {
+                _messages.emit("Server rejected deletion. Nothing was removed locally; check connection and permissions, then retry.")
+                return@launch
+            }
+            runCatching { localDelete() }
+            _messages.emit(successMessage)
+        }
+    }
+
     // =========================================================================
     // SUBJECTS
     // =========================================================================
     fun saveSubject(subject: SubjectEntity) {
         viewModelScope.launch {
-            repository.upsertSubjects(listOf(subject))
-            _messages.emit("Subject saved: ${subject.subjectName}")
+            if (repository.publishSubjectRemote(subject)) {
+                repository.upsertSubjects(listOf(subject))
+                _messages.emit("Subject saved for everyone: ${subject.subjectName}")
+            } else {
+                _messages.emit("Subject could not be saved to cloud; local data was not changed")
+            }
         }
     }
 
     fun deleteSubject(subjectId: String) {
-        viewModelScope.launch {
-            repository.deleteSubject(subjectId)
-            val ok = repository.deleteSubjectRemote(subjectId)
-            _messages.emit(if (ok) "Subject removed" else "Subject removed on this device, but cloud deletion failed. Check connection and retry.")
-        }
+        deleteSharedContent(
+            successMessage = "Subject removed for everyone",
+            remoteDelete = { repository.deleteSubjectRemote(subjectId) },
+            localDelete = { repository.deleteSubject(subjectId) }
+        )
     }
 
     // =========================================================================
@@ -336,9 +356,9 @@ class AdminViewModel @Inject constructor(
 
     fun deleteTimetableImport(importId: String) {
         viewModelScope.launch {
+            // This calls the permission-checked server RPC (which also removes its timetable slots).
             val outcome = repository.deleteTimetableImport(importId)
-            val ok = repository.deleteTimetableImportRemote(importId)
-            _messages.emit(if (ok) outcome.message else "Import removed on this device, but cloud deletion failed. Check connection and retry.")
+            _messages.emit(outcome.message)
         }
     }
 
@@ -388,11 +408,11 @@ class AdminViewModel @Inject constructor(
     // =========================================================================
     fun saveAssignment(assignment: AssignmentEntity) {
         viewModelScope.launch {
-            repository.upsertAssignments(listOf(assignment))
             val (synced, pushed) = repository.publishAssignmentRemote(assignment)
+            if (synced) repository.upsertAssignments(listOf(assignment))
             _messages.emit(
                 when {
-                    !synced -> "Assignment saved locally, but cloud publishing failed"
+                    !synced -> "Assignment could not be saved to cloud; local data was not changed"
                     pushed -> "Assignment published to its section and push notification sent"
                     else -> "Assignment published to its section; push not delivered (check FCM setup/devices)"
                 }
@@ -401,11 +421,11 @@ class AdminViewModel @Inject constructor(
     }
 
     fun deleteAssignment(id: String) {
-        viewModelScope.launch {
-            repository.deleteAssignment(id)
-            val ok = repository.deleteAssignmentRemote(id)
-            _messages.emit(if (ok) "Assignment deleted" else "Assignment removed on this device, but cloud deletion failed. Check connection and retry.")
-        }
+        deleteSharedContent(
+            successMessage = "Assignment deleted for everyone",
+            remoteDelete = { repository.deleteAssignmentRemote(id) },
+            localDelete = { repository.deleteAssignment(id) }
+        )
     }
 
     // =========================================================================
@@ -413,11 +433,11 @@ class AdminViewModel @Inject constructor(
     // =========================================================================
     fun saveExam(exam: ExamEntity) {
         viewModelScope.launch {
-            repository.upsertExams(listOf(exam))
             val (synced, pushed) = repository.publishExamRemote(exam)
+            if (synced) repository.upsertExams(listOf(exam))
             _messages.emit(
                 when {
-                    !synced -> "Exam saved locally, but cloud publishing failed"
+                    !synced -> "Exam could not be saved to cloud; local data was not changed"
                     pushed -> "Exam published to its section and push notification sent"
                     else -> "Exam published to its section; push not delivered (check FCM setup/devices)"
                 }
@@ -426,11 +446,11 @@ class AdminViewModel @Inject constructor(
     }
 
     fun deleteExam(id: String) {
-        viewModelScope.launch {
-            repository.deleteExam(id)
-            val ok = repository.deleteExamRemote(id)
-            _messages.emit(if (ok) "Exam deleted" else "Exam removed on this device, but cloud deletion failed. Check connection and retry.")
-        }
+        deleteSharedContent(
+            successMessage = "Exam deleted for everyone",
+            remoteDelete = { repository.deleteExamRemote(id) },
+            localDelete = { repository.deleteExam(id) }
+        )
     }
 
     // =========================================================================
@@ -438,17 +458,21 @@ class AdminViewModel @Inject constructor(
     // =========================================================================
     fun saveSyllabusTopic(topic: SyllabusTopicEntity) {
         viewModelScope.launch {
-            repository.upsertSyllabusTopics(listOf(topic))
-            _messages.emit("Syllabus topic saved")
+            if (repository.publishSyllabusTopicRemote(topic)) {
+                repository.upsertSyllabusTopics(listOf(topic))
+                _messages.emit("Syllabus topic saved for everyone")
+            } else {
+                _messages.emit("Syllabus topic could not be saved to cloud; local data was not changed")
+            }
         }
     }
 
     fun deleteSyllabusTopic(id: String) {
-        viewModelScope.launch {
-            repository.deleteSyllabusTopic(id)
-            val ok = repository.deleteSyllabusTopicRemote(id)
-            _messages.emit(if (ok) "Syllabus topic removed" else "Topic removed on this device, but cloud deletion failed. Check connection and retry.")
-        }
+        deleteSharedContent(
+            successMessage = "Syllabus topic removed for everyone",
+            remoteDelete = { repository.deleteSyllabusTopicRemote(id) },
+            localDelete = { repository.deleteSyllabusTopic(id) }
+        )
     }
 
     // =========================================================================
@@ -456,17 +480,21 @@ class AdminViewModel @Inject constructor(
     // =========================================================================
     fun saveStudyResource(resource: StudyResourceEntity) {
         viewModelScope.launch {
-            repository.upsertStudyResources(listOf(resource))
-            _messages.emit("Resource saved: ${resource.title}")
+            if (repository.publishStudyResourceRemote(resource)) {
+                repository.upsertStudyResources(listOf(resource))
+                _messages.emit("Study resource published for everyone")
+            } else {
+                _messages.emit("Study resource could not be saved to cloud; local data was not changed")
+            }
         }
     }
 
     fun deleteStudyResource(id: String) {
-        viewModelScope.launch {
-            repository.deleteStudyResource(id)
-            val ok = repository.deleteStudyResourceRemote(id)
-            _messages.emit(if (ok) "Resource removed" else "Resource removed on this device, but cloud deletion failed. Check connection and retry.")
-        }
+        deleteSharedContent(
+            successMessage = "Study resource removed for everyone",
+            remoteDelete = { repository.deleteStudyResourceRemote(id) },
+            localDelete = { repository.deleteStudyResource(id) }
+        )
     }
 
     // =========================================================================
@@ -474,24 +502,32 @@ class AdminViewModel @Inject constructor(
     // =========================================================================
     fun saveClub(club: ClubEntity) {
         viewModelScope.launch {
-            repository.upsertClubs(listOf(club))
-            _messages.emit("Club saved: ${club.name}")
+            if (repository.publishClubRemote(club)) {
+                repository.upsertClubs(listOf(club))
+                _messages.emit("Club saved for everyone: ${club.name}")
+            } else {
+                _messages.emit("Club could not be saved to cloud; local data was not changed")
+            }
         }
     }
 
     fun approveClub(clubId: String) {
         viewModelScope.launch {
-            repository.approveClub(clubId)
-            _messages.emit("Club approved")
+            if (repository.approveClubRemote(clubId)) {
+                repository.approveClub(clubId)
+                _messages.emit("Club approved for everyone")
+            } else {
+                _messages.emit("Club approval failed on the server")
+            }
         }
     }
 
     fun deleteClub(clubId: String) {
-        viewModelScope.launch {
-            repository.deleteClub(clubId)
-            val ok = repository.deleteClubRemote(clubId)
-            _messages.emit(if (ok) "Club deleted" else "Club removed on this device, but cloud deletion failed. Check connection and retry.")
-        }
+        deleteSharedContent(
+            successMessage = "Club deleted for everyone",
+            remoteDelete = { repository.deleteClubRemote(clubId) },
+            localDelete = { repository.deleteClub(clubId) }
+        )
     }
 
     // =========================================================================
@@ -499,24 +535,32 @@ class AdminViewModel @Inject constructor(
     // =========================================================================
     fun saveEvent(event: CampusEventEntity) {
         viewModelScope.launch {
-            repository.upsertEvents(listOf(event))
-            _messages.emit("Event saved: ${event.title}")
+            if (repository.publishEventRemote(event)) {
+                repository.upsertEvents(listOf(event))
+                _messages.emit("Event saved for everyone: ${event.title}")
+            } else {
+                _messages.emit("Event could not be saved to cloud; local data was not changed")
+            }
         }
     }
 
     fun approveEvent(eventId: String) {
         viewModelScope.launch {
-            repository.approveEvent(eventId)
-            _messages.emit("Event approved")
+            if (repository.approveEventRemote(eventId)) {
+                repository.approveEvent(eventId)
+                _messages.emit("Event approved for everyone")
+            } else {
+                _messages.emit("Event approval failed on the server")
+            }
         }
     }
 
     fun deleteEvent(eventId: String) {
-        viewModelScope.launch {
-            repository.deleteEvent(eventId)
-            val ok = repository.deleteEventRemote(eventId)
-            _messages.emit(if (ok) "Event deleted" else "Event removed on this device, but cloud deletion failed. Check connection and retry.")
-        }
+        deleteSharedContent(
+            successMessage = "Event deleted for everyone",
+            remoteDelete = { repository.deleteEventRemote(eventId) },
+            localDelete = { repository.deleteEvent(eventId) }
+        )
     }
 
     // =========================================================================
@@ -560,17 +604,21 @@ class AdminViewModel @Inject constructor(
     // =========================================================================
     fun saveDirectoryContact(contact: DirectoryContactEntity) {
         viewModelScope.launch {
-            repository.upsertDirectory(listOf(contact))
-            _messages.emit("Directory contact saved: ${contact.name}")
+            if (repository.publishDirectoryContactRemote(contact)) {
+                repository.upsertDirectory(listOf(contact))
+                _messages.emit("Directory contact saved for everyone: ${contact.name}")
+            } else {
+                _messages.emit("Directory contact could not be saved to cloud; local data was not changed")
+            }
         }
     }
 
     fun deleteDirectoryContact(id: String) {
-        viewModelScope.launch {
-            repository.deleteDirectoryContact(id)
-            val ok = repository.deleteDirectoryContactRemote(id)
-            _messages.emit(if (ok) "Directory contact deleted" else "Contact removed on this device, but cloud deletion failed. Check connection and retry.")
-        }
+        deleteSharedContent(
+            successMessage = "Directory contact deleted for everyone",
+            remoteDelete = { repository.deleteDirectoryContactRemote(id) },
+            localDelete = { repository.deleteDirectoryContact(id) }
+        )
     }
 
     // =========================================================================
