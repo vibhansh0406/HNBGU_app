@@ -284,7 +284,7 @@ private fun ReminderLeadTimeCard(
     C1SurfaceCard(
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(C1Spacing.lg),
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = androidx.compose.ui.graphics.Color.Transparent
     ) {
         Column(modifier = Modifier.padding(horizontal = C1Spacing.lg)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
