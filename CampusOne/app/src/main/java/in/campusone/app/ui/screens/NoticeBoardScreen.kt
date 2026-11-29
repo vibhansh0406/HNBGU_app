@@ -385,7 +385,7 @@ private fun NoticeEmptyState(
 ) {
     C1SurfaceCard(
         modifier = Modifier.fillMaxWidth(),
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = androidx.compose.ui.graphics.Color.Transparent
     ) {
         C1EmptyState(icon = icon, title = title, message = message)
     }
