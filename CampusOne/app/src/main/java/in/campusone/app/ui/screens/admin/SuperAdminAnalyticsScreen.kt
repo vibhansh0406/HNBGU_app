@@ -81,7 +81,7 @@ fun SuperAdminAnalyticsScreen(
             androidx.compose.material3.TopAppBar(
                 title = { Text("Analytics & reporting") },
                 colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = if (MaterialTheme.colorScheme.background.red < 0.2f) 0.92f else 0.74f)
                 ),
                 navigationIcon = {
                     IconButton(onClick = onBack) {

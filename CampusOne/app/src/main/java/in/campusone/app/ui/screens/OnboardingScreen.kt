@@ -125,7 +125,7 @@ fun OnboardingScreen(
 
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
+        color = MaterialTheme.colorScheme.background.copy(alpha = 0.76f)
     ) {
         Column(
             modifier = Modifier.fillMaxSize(),
@@ -312,7 +312,7 @@ fun OnboardingScreen(
                                 subtitle = "Choose your current semester and section so your timetable, attendance and notices stay relevant."
                             )
                             Spacer(Modifier.height(C1Spacing.lg))
-                            FlagshipCard(containerColor = MaterialTheme.colorScheme.primaryContainer) {
+                            FlagshipCard(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = if (MaterialTheme.colorScheme.background.red < 0.2f) 0.92f else 0.74f)) {
                                 Text("SELECTED PROGRAMME", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
                                 Spacer(Modifier.height(C1Spacing.xs))
                                 Text(courses.getOrNull(selectedCourseIndex)?.second ?: "Programme not selected", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
