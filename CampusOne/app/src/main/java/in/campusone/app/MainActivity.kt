@@ -38,7 +38,7 @@ import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Home
@@ -47,19 +47,14 @@ import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -76,12 +71,8 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.scale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -101,11 +92,11 @@ import `in`.campusone.app.data.remote.AuthManager
 import `in`.campusone.app.data.remote.SupabaseSession
 import `in`.campusone.app.data.repository.CoreCampusRepository
 import `in`.campusone.app.data.remote.SupabaseSyncRepository
-import `in`.campusone.app.ui.components.C1Button
-import `in`.campusone.app.ui.theme.C1GlassSurface
-import `in`.campusone.app.ui.theme.C1GlassVariant
-import `in`.campusone.app.ui.components.C1NavItem
+import `in`.campusone.app.ui.components.C1BottomBar
+import `in`.campusone.app.ui.components.C1NavDestination
 import `in`.campusone.app.ui.screens.AttendanceScreen
+import `in`.campusone.app.ui.screens.BrandScreens.BrandSplash
+import `in`.campusone.app.ui.screens.BrandScreens.BrandSignIn
 import `in`.campusone.app.ui.screens.FlagshipAttendanceScreen
 import `in`.campusone.app.ui.screens.HomeScreen
 import `in`.campusone.app.ui.screens.MoreHubScreen
@@ -113,10 +104,8 @@ import `in`.campusone.app.ui.screens.MoreSubScreen
 import `in`.campusone.app.ui.screens.NoticeBoardScreen
 import `in`.campusone.app.ui.screens.OnboardingScreen
 import `in`.campusone.app.ui.screens.TimetableScreen
-import `in`.campusone.app.ui.theme.C1Radius
-import `in`.campusone.app.ui.theme.C1Motion
-import `in`.campusone.app.ui.theme.CampusOneDisplayFamily
 import `in`.campusone.app.ui.theme.CampusOneTheme
+import `in`.campusone.app.ui.motion.fadeThrough
 import `in`.campusone.app.ui.viewmodel.CommunityViewModel
 import `in`.campusone.app.ui.viewmodel.CoreViewModel
 import `in`.campusone.app.ui.viewmodel.StudyAndCampusViewModel
@@ -145,8 +134,13 @@ class MainActivity : AppCompatActivity() {
     /** Notification target delivered while the app is running (warm start via onNewIntent). */
     private var pendingNotificationTarget by mutableStateOf<Pair<String, String>?>(null)
 
+    /** True while a Google sign-in is in flight, so the button can be re-enabled on cancel/fail. */
+    private var signInInFlight by mutableStateOf(false)
+
     private val googleSignInLauncher: ActivityResultLauncher<Intent> =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            // Clear the in-flight flag on cancel/failure so the button re-enables.
+            signInInFlight = false
             result.data?.let { data ->
                 val task = GoogleSignIn.getSignedInAccountFromIntent(data)
                 if (task.isSuccessful) {
@@ -242,6 +236,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         val onGoogleSignIn = {
+            signInInFlight = true
             googleSignInLauncher.launch(authManager.getSignInIntent())
         }
         // Handle notification tap intent from onCreate (cold start)
@@ -264,13 +259,15 @@ class MainActivity : AppCompatActivity() {
             CampusOneTheme(windowSize = ws, darkTheme = darkTheme) {
                 var showSplash by rememberSaveable { mutableStateOf(true) }
                 LaunchedEffect(Unit) {
-                    delay(1200)
+                    delay(900)
                     showSplash = false
                 }
-                if (showSplash) {
-                    SplashScreen()
-                } else {
-                    CampusOneRoot(
+                AnimatedContent(
+                    targetState = showSplash,
+                    transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(180)) },
+                    label = "splashToRoot"
+                ) { splash ->
+                    if (splash) BrandSplash() else CampusOneRoot(
                         onGoogleSignIn = onGoogleSignIn,
                         authSession = authManager.session,
                         onSignOut = {
@@ -284,6 +281,7 @@ class MainActivity : AppCompatActivity() {
                                 authManager.signOut()
                             }
                         },
+                        isSigningIn = signInInFlight,
                         pendingNotificationTarget = pendingNotificationTarget
                     )
                 }
@@ -336,6 +334,7 @@ fun CampusOneRoot(
     onGoogleSignIn: () -> Unit,
     authSession: StateFlow<SupabaseSession?>,
     onSignOut: () -> Unit,
+    isSigningIn: Boolean,
     coreViewModel: CoreViewModel = hiltViewModel(),
     studyCampusViewModel: StudyAndCampusViewModel = hiltViewModel(),
     communityViewModel: CommunityViewModel = hiltViewModel(),
@@ -352,7 +351,6 @@ fun CampusOneRoot(
     var pendingCommunityPostId by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingAssignmentId by rememberSaveable { mutableStateOf<String?>(null) }
     var lastNotificationNavAt by remember { mutableLongStateOf(0L) }
-    var isSigningIn by remember { mutableStateOf(false) }
     val noticesSyncError by coreViewModel.noticesSyncError.collectAsStateWithLifecycle()
     val unreadNotifications by communityViewModel.unreadNotificationCount.collectAsStateWithLifecycle()
 
@@ -419,20 +417,14 @@ fun CampusOneRoot(
 
     // If not signed in to Supabase/Google, show sign-in screen
     if (authSessionState == null) {
-        val onGoogleSignInWithGuard = {
-            if (!isSigningIn) {
-                isSigningIn = true
-                onGoogleSignIn()
-            }
-        }
         Box(
             modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
             contentAlignment = Alignment.TopCenter
         ) {
             Box(modifier = Modifier.widthIn(max = 560.dp).fillMaxSize()) {
-                SignInScreen(
-                    onGoogleSignIn = onGoogleSignInWithGuard,
-                    isSigningIn = isSigningIn
+                BrandSignIn(
+                    onGoogleSignIn = onGoogleSignIn,
+                    isSigningIn = signInInFlight
                 )
             }
         }
@@ -465,51 +457,18 @@ fun CampusOneRoot(
         containerColor = Color.Transparent,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
-            Column {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 0.dp
-                ) {
-                    C1NavItem(
-                        selected = currentTab == BottomNavTab.HOME,
-                        onClick = { currentTab = BottomNavTab.HOME },
-                        selectedIcon = Icons.Default.Home,
-                        unselectedIcon = Icons.Outlined.Home,
-                        label = stringResource(R.string.nav_home)
-                    )
-                    C1NavItem(
-                        selected = currentTab == BottomNavTab.ATTENDANCE,
-                        onClick = { currentTab = BottomNavTab.ATTENDANCE },
-                        selectedIcon = Icons.Default.CheckCircle,
-                        unselectedIcon = Icons.Outlined.CheckCircle,
-                        label = stringResource(R.string.nav_attendance)
-                    )
-                    C1NavItem(
-                        selected = currentTab == BottomNavTab.TIMETABLE,
-                        onClick = { currentTab = BottomNavTab.TIMETABLE },
-                        selectedIcon = Icons.Default.Schedule,
-                        unselectedIcon = Icons.Outlined.Schedule,
-                        label = stringResource(R.string.nav_timetable)
-                    )
-                    C1NavItem(
-                        selected = currentTab == BottomNavTab.NOTICES,
-                        onClick = { currentTab = BottomNavTab.NOTICES },
-                        selectedIcon = Icons.Default.Campaign,
-                        unselectedIcon = Icons.Outlined.Campaign,
-                        label = stringResource(R.string.nav_notices),
-                        badgeCount = coreState.unreadNoticeCount
-                    )
-                    C1NavItem(
-                        selected = currentTab == BottomNavTab.MORE,
-                        onClick = { currentTab = BottomNavTab.MORE },
-                        selectedIcon = Icons.Default.MenuBook,
-                        unselectedIcon = Icons.Outlined.MenuBook,
-                        label = stringResource(R.string.nav_more),
-                        badgeCount = unreadNotifications
-                    )
-                }
-            }
+            val destinations = listOf(
+                C1NavDestination(Icons.Default.Home, Icons.Outlined.Home, stringResource(R.string.nav_home)),
+                C1NavDestination(Icons.Default.CheckCircle, Icons.Outlined.CheckCircle, stringResource(R.string.nav_attendance)),
+                C1NavDestination(Icons.Default.Schedule, Icons.Outlined.Schedule, stringResource(R.string.nav_timetable)),
+                C1NavDestination(Icons.Default.Campaign, Icons.Outlined.Campaign, stringResource(R.string.nav_notices), coreState.unreadNoticeCount),
+                C1NavDestination(Icons.Filled.GridView, Icons.Outlined.GridView, stringResource(R.string.nav_more), unreadNotifications)
+            )
+            C1BottomBar(
+                destinations = destinations,
+                selectedIndex = currentTab.ordinal,
+                onSelect = { currentTab = BottomNavTab.entries[it] }
+            )
         }
     ) { innerPadding ->
         androidx.compose.foundation.layout.Box(
@@ -521,24 +480,7 @@ fun CampusOneRoot(
             ) {
             AnimatedContent(
                 targetState = currentTab,
-                transitionSpec = {
-                    val forward = targetState.ordinal > initialState.ordinal
-                    val offset = if (forward) 1 else -1
-                    (fadeIn(animationSpec = spring(
-                        dampingRatio = C1Motion.springDampingRatio,
-                        stiffness = C1Motion.springStiffness
-                    )) +
-                        slideInHorizontally(
-                            animationSpec = spring(
-                                dampingRatio = C1Motion.springDampingRatio,
-                                stiffness = C1Motion.springStiffness
-                            )
-                        ) { width -> offset * width / 8 })
-                        .togetherWith(fadeOut(animationSpec = spring(
-                            dampingRatio = C1Motion.springDampingRatio,
-                            stiffness = C1Motion.springStiffness
-                        )))
-                },
+                transitionSpec = fadeThrough<BottomNavTab>(),
                 label = "bottomTabTransition"
             ) { tab ->
                 stateHolder.SaveableStateProvider(tab.name) {
@@ -568,7 +510,8 @@ fun CampusOneRoot(
                             pendingMoreScreen = screen
                             currentTab = BottomNavTab.MORE
                         },
-                        onRetryRefresh = coreViewModel::refreshNotices
+                        onRetryRefresh = coreViewModel::refreshNotices,
+                        unreadNotifications = unreadNotifications
                     )
                         BottomNavTab.ATTENDANCE -> FlagshipAttendanceScreen(
                         uiState = coreState,
@@ -665,95 +608,3 @@ fun CampusOneRoot(
     }
 }
 
-@Composable
-fun SignInScreen(onGoogleSignIn: () -> Unit, isSigningIn: Boolean) {
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 32.dp)
-                .padding(bottom = 56.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(92.dp)
-                    .clip(C1Radius.xl)
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center
-            ) {
-            Image(
-                painter = painterResource(R.drawable.ic_campusone_c_mark),
-                contentDescription = "CampusOne",
-                colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onPrimaryContainer),
-                modifier = Modifier.size(46.dp)
-            )
-            }
-            androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(36.dp))
-            Text(
-                text = stringResource(`in`.campusone.app.R.string.welcome_title),
-                style = MaterialTheme.typography.headlineLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center
-            )
-            androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = stringResource(`in`.campusone.app.R.string.welcome_subtitle),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-            androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(32.dp))
-            C1Button(
-                text = if (isSigningIn) "Signing in..." else stringResource(`in`.campusone.app.R.string.sign_in_google),
-                onClick = onGoogleSignIn,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp),
-                enabled = !isSigningIn
-            )
-            androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(20.dp))
-            Text(
-                text = stringResource(`in`.campusone.app.R.string.sign_in_subtitle),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-        }
-    }
-}
-
-/**
- * Initial launch screen. Shows the CampusOne mark with a subtle VEDA Labs
- * developer attribution. Shown only once before the main interface appears.
- */
-@Composable
-fun SplashScreen() {
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
-    ) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Image(
-                painter = painterResource(R.drawable.ic_campusone_c_mark),
-                contentDescription = "CampusOne",
-                modifier = Modifier.size(64.dp)
-            )
-            Spacer(modifier = Modifier.height(24.dp))
-            Text(
-                text = stringResource(R.string.splash_veda_attribution),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                textAlign = TextAlign.Center
-            )
-        }
-    }
-}

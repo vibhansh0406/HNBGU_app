@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.os.Build
-import android.provider.Settings as AndroidSettings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -16,7 +15,6 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -31,6 +29,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import `in`.campusone.app.R
+import `in`.campusone.app.ui.motion.LocalReducedMotion
+import `in`.campusone.app.ui.motion.rememberReducedMotion
 
 // ============================================================================
 // MATERIAL3 COLOR SCHEME — Evergreen Studio
@@ -142,20 +142,6 @@ private fun CampusOneSystemBars(darkTheme: Boolean) {
     }
 }
 
-@Composable
-private fun rememberReducedMotion(): Boolean {
-    val context = LocalContext.current
-    return remember(context) {
-        runCatching {
-            AndroidSettings.Global.getFloat(
-                context.contentResolver,
-                AndroidSettings.Global.ANIMATOR_DURATION_SCALE,
-                1f
-            ) == 0f
-        }.getOrDefault(false)
-    }
-}
-
 // ============================================================================
 // SHAPES
 // ============================================================================
@@ -261,7 +247,7 @@ val isCampusOneDarkTheme: Boolean
     @Composable get() = LocalDarkTheme.current
 
 /** True when the system asks for reduced motion. */
-val LocalReducedMotion = staticCompositionLocalOf { false }
+val LocalReducedMotion = `in`.campusone.app.ui.motion.LocalReducedMotion
 
 /** Window size class for responsive layout decisions. */
 val LocalWindowSize = staticCompositionLocalOf { C1WindowSize.COMPACT }

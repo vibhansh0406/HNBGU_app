@@ -7,6 +7,8 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import `in`.campusone.app.ui.motion.pressScale
+import `in`.campusone.app.ui.motion.shimmer
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -604,15 +606,9 @@ fun C1SurfaceCard(
     val compColors = componentColors
     val shape = C1Radius.card
     val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) C1Motion.pressScale else 1f,
-        animationSpec = tween(durationMillis = C1Motion.fastMillis),
-        label = "cardPress"
-    )
     val base = modifier
         .fillMaxWidth()
-        .semantics(mergeDescendants = true) {}
+        .let { if (onClick != null) it.semantics(mergeDescendants = true) {} else it }
     val clickable = if (onClick != null) {
         base.clickable(
             interactionSource = interactionSource,
@@ -623,10 +619,7 @@ fun C1SurfaceCard(
         base
     }
     Surface(
-        modifier = clickable.graphicsLayer {
-            scaleX = scale
-            scaleY = scale
-        },
+        modifier = clickable.pressScale(interactionSource),
         shape = shape,
         color = containerColor,
         border = BorderStroke(C1Border.thin, borderColor),
@@ -843,27 +836,12 @@ fun C1TopBar(
  * Shimmering placeholder block used while content loads.
  */
 @Composable
+@Composable
 fun C1Skeleton(
     modifier: Modifier = Modifier,
     shape: androidx.compose.ui.graphics.Shape = C1Radius.sm
 ) {
-    val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "skeleton")
-    val progress by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-            animation = androidx.compose.animation.core.tween(durationMillis = 1200, easing = androidx.compose.animation.core.LinearEasing),
-            repeatMode = androidx.compose.animation.core.RepeatMode.Restart
-        ),
-        label = "skeletonProgress"
-    )
-    val compColors = componentColors
-    val brush = Brush.linearGradient(
-        colors = listOf(compColors.skeletonBase, compColors.skeletonHighlight, compColors.skeletonBase),
-        start = androidx.compose.ui.geometry.Offset(progress * 400f - 200f, 0f),
-        end = androidx.compose.ui.geometry.Offset(progress * 400f + 200f, 0f)
-    )
-    Box(modifier = modifier.background(brush, shape))
+    Box(modifier = modifier.shimmer(shape))
 }
 
 /**
@@ -1414,12 +1392,6 @@ fun C1Button(
     }
 
     val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed && enabled && !loading) C1Motion.pressScale else 1f,
-        animationSpec = tween(durationMillis = C1Motion.fastMillis),
-        label = "buttonPress"
-    )
 
     val height = C1ButtonHeight(size)
     val padding = C1ButtonPadding(size)
@@ -1427,7 +1399,7 @@ fun C1Button(
     val m = modifier
         .heightIn(min = height)
         .widthIn(min = 88.dp)
-        .graphicsLayer { scaleX = scale; scaleY = scale }
+        .pressScale(interactionSource)
     // Use one-line labels and a consistent touch target even in compact button groups.
     val buttonModifier = if (fullWidth) m.fillMaxWidth() else m
 
@@ -1441,8 +1413,9 @@ fun C1Button(
                     modifier = Modifier.size(16.dp),
                     strokeWidth = 2.dp,
                     color = when (intent) {
+                        C1ButtonIntent.PRIMARY -> Color.White
                         C1ButtonIntent.DANGER -> MaterialTheme.colorScheme.onErrorContainer
-                        else -> MaterialTheme.colorScheme.onPrimaryContainer
+                        else -> MaterialTheme.colorScheme.primary
                     }
                 )
             }
@@ -1516,28 +1489,7 @@ fun C1LoadingSkeleton(
     width: Dp = Dp.Unspecified,
     height: Dp = 16.dp
 ) {
-    val compColors = componentColors
-    val transition = rememberInfiniteTransition(label = "skeleton")
-    val progress by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "skeletonProgress"
-    )
-    val brush = Brush.linearGradient(
-        colors = listOf(compColors.skeletonBase, compColors.skeletonHighlight, compColors.skeletonBase),
-        start = Offset(progress * 400f - 200f, 0f),
-        end = Offset(progress * 400f + 200f, 0f)
-    )
-    Box(
-        modifier = modifier
-            .width(width)
-            .height(height)
-            .background(brush, shape)
-    )
+    Box(modifier = modifier.width(width).height(height).shimmer(shape))
 }
 
 /**
