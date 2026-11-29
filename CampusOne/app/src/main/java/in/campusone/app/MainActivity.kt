@@ -685,7 +685,7 @@ fun CampusOneRoot(
 fun SignInScreen(onGoogleSignIn: () -> Unit, isSigningIn: Boolean) {
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
+        color = MaterialTheme.colorScheme.background.copy(alpha = 0.76f)
     ) {
         Column(
             modifier = Modifier
