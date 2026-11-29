@@ -9,6 +9,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import `in`.campusone.app.data.local.dao.AttendanceDao
 import `in`.campusone.app.data.local.dao.CampusLifeDao
 import `in`.campusone.app.data.local.dao.StudyDao
+import `in`.campusone.app.data.local.dao.TimetableDao
 import `in`.campusone.app.data.local.entity.AssignmentEntity
 import `in`.campusone.app.data.local.entity.CampusEventEntity
 import `in`.campusone.app.data.local.entity.CampusMapPlaceEntity
@@ -54,6 +55,7 @@ class StudyAndCampusRepository @Inject constructor(
     private val studyDao: StudyDao,
     private val campusLifeDao: CampusLifeDao,
     private val attendanceDao: AttendanceDao,
+    private val timetableDao: TimetableDao,
     private val prefs: UserPreferencesRepository,
     private val supabaseClient: SupabaseClient,
     private val supabaseSync: SupabaseSyncRepository,
@@ -360,6 +362,7 @@ class StudyAndCampusRepository @Inject constructor(
                 "EVENT" -> campusLifeDao.deleteEvent(id)
                 "DIRECTORY_CONTACT" -> campusLifeDao.deleteDirectoryContacts(listOf(id))
                 "LOST_FOUND" -> campusLifeDao.deleteLostFoundById(id)
+                "TIMETABLE_SLOT" -> timetableDao.deleteSlot(id)
                 "SUBJECT" -> attendanceDao.setSubjectEnrollment(id, false)
             }
         }

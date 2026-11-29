@@ -735,6 +735,9 @@ class SupabaseSyncRepository @Inject constructor(
     suspend fun deleteSubjectRemote(id: String): Boolean =
         adminModerateContent("SUBJECT", id, "DELETE")
 
+    suspend fun deleteTimetableSlotRemote(id: String): Boolean =
+        adminModerateContent("TIMETABLE_SLOT", id, "DELETE")
+
     suspend fun downloadDeletedContentTombstones(
         sectionKey: String,
         collegeId: String

@@ -328,6 +328,16 @@ class AdminViewModel @Inject constructor(
         }
     }
 
+    fun deleteTimetableSlot(slotId: String, sectionKey: String) {
+        viewModelScope.launch {
+            val ok = repository.deleteTimetableSlot(slotId, sectionKey)
+            _messages.emit(
+                if (ok) "Timetable slot deleted for everyone"
+                else "Server rejected timetable deletion. Nothing was removed locally; retry."
+            )
+        }
+    }
+
     fun publishTimetable(
         courseCode: String,
         courseName: String,

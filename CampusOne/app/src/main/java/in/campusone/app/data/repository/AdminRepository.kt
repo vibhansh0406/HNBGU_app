@@ -589,8 +589,10 @@ class AdminRepository @Inject constructor(
     suspend fun upsertTimetableSlots(slots: List<TimetableSlotEntity>) =
         timetableDao.upsertSlots(slots)
 
-    suspend fun deleteTimetableSlot(slotId: String, sectionKey: String) {
-        timetableDao.deleteSlot(slotId)
+    suspend fun deleteTimetableSlot(slotId: String, sectionKey: String): Boolean {
+        val deleted = supabaseSync.deleteTimetableSlotRemote(slotId)
+        if (deleted) timetableDao.deleteSlot(slotId)
+        return deleted
     }
 
     // Remote timetable operations (admin only)
