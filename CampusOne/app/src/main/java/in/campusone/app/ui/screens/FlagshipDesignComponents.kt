@@ -57,6 +57,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -84,9 +85,8 @@ import `in`.campusone.app.ui.components.C1Tone
 import `in`.campusone.app.ui.viewmodel.CommunityViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.text.style.TextAlign
+import `in`.campusone.app.ui.motion.rememberC1Haptics
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -373,7 +373,7 @@ fun FlagshipAttendanceScreen(
     onOpenNotifications: () -> Unit = {},
     onOpenProfile: () -> Unit = {}
 ) {
-    val haptics = LocalHapticFeedback.current
+    val haptics = rememberC1Haptics()
     var futureMissed by rememberSaveable { mutableIntStateOf(1) }
     var futureAttended by rememberSaveable { mutableIntStateOf(0) }
     var showHistory by rememberSaveable { mutableStateOf(false) }
@@ -415,7 +415,7 @@ fun FlagshipAttendanceScreen(
         ) {
             item {
                 FlagshipPageTitle(
-                    "Attendance",
+                    stringResource(R.string.attendance_page_title),
                     (uiState.profile.courseName.ifBlank { "Your programme" }) + " · Semester " + uiState.profile.semester
                 )
             }
@@ -426,9 +426,9 @@ fun FlagshipAttendanceScreen(
                     else -> C1Tone.NEUTRAL
                 }
                 val statusLabel = when {
-                    insight.classesCanMissSafely > 0 -> "Safe zone"
-                    insight.classesMustAttendToRecover > 0 -> "Recovery needed"
-                    else -> "Tracking"
+                    insight.classesCanMissSafely > 0 -> stringResource(R.string.attendance_safe_zone)
+                    insight.classesMustAttendToRecover > 0 -> stringResource(R.string.attendance_recovery_needed)
+                    else -> stringResource(R.string.attendance_tracking)
                 }
                 FlagshipCard(contentPadding = PaddingValues(C1Spacing.lg)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -438,7 +438,7 @@ fun FlagshipAttendanceScreen(
                                 horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)
                             ) {
                                 Text(
-                                    "Overall attendance",
+                                    stringResource(R.string.attendance_overall_label),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = FlagshipInk
@@ -452,12 +452,12 @@ fun FlagshipAttendanceScreen(
                                 color = FlagshipInk
                             )
                             Text(
-                                insight.attended.toString() + " of " + insight.totalConducted + " classes attended",
+                                stringResource(R.string.attendance_classes_attended, insight.attended, insight.totalConducted),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = FlagshipMuted
                             )
                             Text(
-                                "Required: " + target + "%",
+                                stringResource(R.string.attendance_required, target),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = FlagshipMuted
                             )
@@ -658,11 +658,11 @@ fun FlagshipAttendanceScreen(
                         )
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
                             TextButton(
-                                onClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onMarkAttendance(summary.subjectId, AttendanceStatus.PRESENT) },
+                                onClick = { haptics.confirm(); onMarkAttendance(summary.subjectId, AttendanceStatus.PRESENT) },
                                 modifier = Modifier.heightIn(min = C1Height.touch)
                             ) { Text("Present", style = MaterialTheme.typography.labelLarge, color = FlagshipGreen) }
                             TextButton(
-                                onClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onMarkAttendance(summary.subjectId, AttendanceStatus.ABSENT) },
+                                onClick = { haptics.confirm(); onMarkAttendance(summary.subjectId, AttendanceStatus.ABSENT) },
                                 modifier = Modifier.heightIn(min = C1Height.touch)
                             ) { Text("Missed", style = MaterialTheme.typography.labelLarge, color = extendedColors.warning) }
                             TextButton(
@@ -719,6 +719,7 @@ fun FlagshipAttendanceScreen(
 
 @Composable
 private fun ProjectionStepper(label: String, value: Int, onMinus: () -> Unit, onPlus: () -> Unit, modifier: Modifier = Modifier) {
+    val haptics = rememberC1Haptics()
     Column(
         modifier = modifier.background(MaterialTheme.colorScheme.surfaceContainer, C1Radius.control).padding(C1Spacing.sm),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -727,14 +728,14 @@ private fun ProjectionStepper(label: String, value: Int, onMinus: () -> Unit, on
         Text(label, style = MaterialTheme.typography.labelSmall, color = FlagshipMuted, minLines = 2, maxLines = 2, textAlign = TextAlign.Center)
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(
-                onClick = onMinus,
+                onClick = { haptics.tick(); onMinus() },
                 modifier = Modifier.size(C1Height.touch).background(MaterialTheme.colorScheme.surface, CircleShape)
             ) {
                 Icon(Icons.Default.Remove, contentDescription = "Decrease " + label, tint = FlagshipBrand, modifier = Modifier.size(18.dp))
             }
             Text(value.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = FlagshipInk, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
             IconButton(
-                onClick = onPlus,
+                onClick = { haptics.tick(); onPlus() },
                 modifier = Modifier.size(C1Height.touch).background(MaterialTheme.colorScheme.surface, CircleShape)
             ) {
                 Icon(Icons.Default.Add, contentDescription = "Increase " + label, tint = FlagshipBrand, modifier = Modifier.size(18.dp))

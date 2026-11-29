@@ -50,6 +50,14 @@
     <string name="attendance_attended_of">%2$d में से %1$d व्याख्यान उपस्थित</string>
     <string name="attendance_history_hint">नई उपस्थिति प्रविष्टियाँ यहाँ दिखाई देंगी।</string>
 
+    <string name="attendance_page_title">उपस्थिति</string>
+    <string name="attendance_overall_label">कुल उपस्थिति</string>
+    <string name="attendance_safe_zone">सुरक्षित क्षेत्र</string>
+    <string name="attendance_recovery_needed">रिकवरी की आवश्यकता</string>
+    <string name="attendance_tracking">ट्रैकिंग</string>
+    <string name="attendance_required">आवश्यक: %1$d%%</string>
+    <string name="attendance_classes_attended">%2$d में से %1$d कक्षाएं उपस्थित</string>
+
     <!-- Timetable & Widget -->
     <string name="timetable_today">आज की समय-सारणी</string>
     <string name="timetable_weekly">साप्ताहिक समय-सारणी</string>

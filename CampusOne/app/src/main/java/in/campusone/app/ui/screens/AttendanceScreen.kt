@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.animate.animateItem
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
@@ -31,9 +32,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import `in`.campusone.app.ui.motion.rememberC1Haptics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -66,7 +66,7 @@ fun AttendanceScreen(
     onMarkAttendance: (subjectId: String, status: AttendanceStatus) -> Unit,
     onTargetPctChange: (Int) -> Unit
 ) {
-    val haptics = LocalHapticFeedback.current
+    val haptics = rememberC1Haptics()
     var historyWindowDays by rememberSaveable { mutableIntStateOf(7) }
     val subjectNames = uiState.subjectInsights.associate { it.summary.subjectId to it.summary.subjectName }
     val cutoffEpochDay = LocalDate.now().minusDays(historyWindowDays.toLong()).toEpochDay()
@@ -122,13 +122,15 @@ fun AttendanceScreen(
             }
         } else {
             items(uiState.subjectInsights, key = { it.summary.subjectId }) { item ->
-                SubjectAttendanceCard(
-                    item = item,
-                    onMark = { status ->
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onMarkAttendance(item.summary.subjectId, status)
-                    }
-                )
+                Box(Modifier.animateItem()) {
+                    SubjectAttendanceCard(
+                        item = item,
+                        onMark = { status ->
+                            haptics.confirm()
+                            onMarkAttendance(item.summary.subjectId, status)
+                        }
+                    )
+                }
             }
         }
 
@@ -175,12 +177,14 @@ fun AttendanceScreen(
             }
         } else {
             items(filteredLogs.take(30), key = { it.id }) { log ->
-                AttendanceLogRow(
-                    subjectName = subjectNames[log.subjectId] ?: log.subjectId,
-                    dateIso = log.dateIso,
-                    isSynced = log.isSynced,
-                    status = log.status
-                )
+                Box(Modifier.animateItem()) {
+                    AttendanceLogRow(
+                        subjectName = subjectNames[log.subjectId] ?: log.subjectId,
+                        dateIso = log.dateIso,
+                        isSynced = log.isSynced,
+                        status = log.status
+                    )
+                }
             }
         }
     }

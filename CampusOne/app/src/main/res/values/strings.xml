@@ -51,11 +51,19 @@
     <string name="attendance_attended_of">Attended %1$d of %2$d lectures</string>
     <string name="attendance_history_hint">New attendance entries will appear here.</string>
 
+    <string name="attendance_page_title">Attendance</string>
+    <string name="attendance_overall_label">Overall attendance</string>
+    <string name="attendance_safe_zone">Safe zone</string>
+    <string name="attendance_recovery_needed">Recovery needed</string>
+    <string name="attendance_tracking">Tracking</string>
+    <string name="attendance_required">Required: %1$d%%</string>
+    <string name="attendance_classes_attended">%1$d of %2$d classes attended</string>
+
     <!-- Timetable & Widget -->
     <string name="timetable_today">Today\u2019s Schedule</string>
     <string name="timetable_weekly">Weekly Grid</string>
-    <string name="next_class_badge">UP NEXT</string>
-    <string name="ongoing_class_badge">ONGOING NOW</string>
+    <string name="next_class_badge">Up next</string>
+    <string name="ongoing_class_badge">Ongoing now</string>
     <string name="publish_timetable">Publish Section Timetable</string>
     <string name="reminder_lead_time">Reminder %1$d mins before class</string>
     <string name="widget_next_class_title">CampusOne Next Class</string>
