@@ -1,5 +1,7 @@
 package `in`.campusone.app.ui.components
 
+import androidx.compose.animation.animateContentSize
+
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.LinearEasing
@@ -287,16 +289,26 @@ fun C1ToggleButton(
     icon: (@Composable () -> Unit)? = null
 ) {
     val compColors = componentColors
+    val container by androidx.compose.animation.animateColorAsState(
+        targetValue = if (selected) compColors.chipBackgroundSelected else compColors.chipBackground,
+        animationSpec = tween(durationMillis = C1Motion.normalMillis),
+        label = "toggleSurface"
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (selected) 1.015f else 1f,
+        animationSpec = tween(durationMillis = C1Motion.normalMillis),
+        label = "toggleSelectionScale"
+    )
     Surface(
-        modifier = modifier
-            .heightIn(min = C1Height.chip),
+        modifier = modifier.heightIn(min = C1Height.chip).graphicsLayer { scaleX = scale; scaleY = scale },
         shape = C1Radius.pill,
-        color = if (selected) compColors.chipBackgroundSelected else compColors.chipBackground,
+        color = container,
         border = BorderStroke(
             C1Border.hairline,
-            if (selected) compColors.chipBorderSelected else compColors.chipBorder
+            Brush.linearGradient(listOf(Color.White.copy(alpha = 0.72f), if (selected) compColors.chipBorderSelected else compColors.chipBorder, Color.White.copy(alpha = 0.08f)))
         ),
-        onClick = onClick
+        onClick = onClick,
+        enabled = enabled
     ) {
         Row(
             modifier = Modifier.padding(horizontal = C1Spacing.md, vertical = C1Spacing.sm),
@@ -308,7 +320,7 @@ fun C1ToggleButton(
                 text = text,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -326,17 +338,26 @@ fun C1IconToggleButton(
     icon: (@Composable () -> Unit)? = null
 ) {
     val compColors = componentColors
+    val container by androidx.compose.animation.animateColorAsState(
+        targetValue = if (selected) compColors.chipBackgroundSelected else compColors.chipBackground,
+        animationSpec = tween(durationMillis = C1Motion.normalMillis),
+        label = "iconToggleSurface"
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (selected) 1.04f else 1f,
+        animationSpec = tween(durationMillis = C1Motion.normalMillis),
+        label = "iconToggleSelectionScale"
+    )
     Surface(
-        modifier = modifier
-            .size(C1Height.touch)
-            .aspectRatio(1f),
+        modifier = modifier.size(C1Height.touch).aspectRatio(1f).graphicsLayer { scaleX = scale; scaleY = scale },
         shape = C1Radius.circle,
-        color = if (selected) compColors.chipBackgroundSelected else compColors.chipBackground,
+        color = container,
         border = BorderStroke(
             C1Border.hairline,
-            if (selected) compColors.chipBorderSelected else compColors.chipBorder
+            Brush.linearGradient(listOf(Color.White.copy(alpha = 0.72f), if (selected) compColors.chipBorderSelected else compColors.chipBorder, Color.White.copy(alpha = 0.08f)))
         ),
-        onClick = onClick
+        onClick = onClick,
+        enabled = enabled
     ) {
         icon?.invoke()
     }
@@ -653,7 +674,7 @@ fun C1SurfaceCard(
             scaleY = scale
         },
         shape = shape,
-        color = containerColor.copy(alpha = containerColor.alpha * if (MaterialTheme.colorScheme.background.red < 0.2f) 0.90f else 0.74f),
+        color = containerColor.copy(alpha = containerColor.alpha * (if (MaterialTheme.colorScheme.background.red < 0.2f) 0.90f else 0.74f)),
         border = BorderStroke(
             C1Border.thin,
             Brush.linearGradient(
@@ -665,6 +686,7 @@ fun C1SurfaceCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .animateContentSize()
                 .background(
                     Brush.verticalGradient(
                         listOf(
@@ -717,7 +739,7 @@ fun C1ElevatedCard(
             scaleY = scale
         },
         shape = C1Radius.card,
-        color = containerColor.copy(alpha = containerColor.alpha * if (MaterialTheme.colorScheme.background.red < 0.2f) 0.94f else 0.82f),
+        color = containerColor.copy(alpha = containerColor.alpha * (if (MaterialTheme.colorScheme.background.red < 0.2f) 0.94f else 0.82f)),
         shadowElevation = C1Elevation.level2,
         border = BorderStroke(
             C1Border.hairline,
@@ -726,7 +748,22 @@ fun C1ElevatedCard(
             )
         )
     ) {
-        Column(modifier = Modifier.padding(contentPadding), content = content)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .animateContentSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = if (MaterialTheme.colorScheme.background.red < 0.2f) 0.055f else 0.22f),
+                            Color.Transparent,
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.025f)
+                        )
+                    )
+                )
+                .padding(contentPadding),
+            content = content
+        )
     }
 }
 

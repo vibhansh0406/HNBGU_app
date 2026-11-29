@@ -127,6 +127,7 @@ fun SuperAdminUsersScreen(
 
     Scaffold(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text("User management") },
@@ -544,6 +545,7 @@ fun SuperAdminRolesScreen(
 
     Scaffold(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text("Roles & permissions") },
@@ -784,6 +786,7 @@ fun SuperAdminContentScreen(
     var syllabusUnitNumber by remember { mutableIntStateOf(1) }
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
@@ -1360,6 +1363,7 @@ fun SuperAdminModerationScreen(
 ) {
     Scaffold(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text("Reports & moderation") },
@@ -1496,6 +1500,7 @@ fun SuperAdminSettingsScreen(
     var confirmMaintenance by remember { mutableStateOf(false) }
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
@@ -1708,6 +1713,7 @@ fun SuperAdminAuditScreen(
 ) {
     Scaffold(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text("Audit logs") },
@@ -1829,6 +1835,7 @@ fun SuperAdminAcademicScreen(
     var isElective by remember { mutableStateOf(false) }
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(

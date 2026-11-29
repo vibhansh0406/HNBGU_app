@@ -76,6 +76,7 @@ fun SuperAdminAnalyticsScreen(
     val identity = state.identity
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             androidx.compose.material3.TopAppBar(
                 title = { Text("Analytics & reporting") },

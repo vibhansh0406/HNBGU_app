@@ -1031,6 +1031,7 @@ fun MoreHubScreen(
             else -> "AUTHORIZED CAMPUS OPERATIONS"
         }
         Scaffold(
+            containerColor = androidx.compose.ui.graphics.Color.Transparent,
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
             topBar = {
                 Column(modifier = Modifier.background(MaterialTheme.colorScheme.background.copy(alpha = 0.14f))) {
@@ -1231,6 +1232,7 @@ fun NotesAndPyqScreen(
         }
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
         floatingActionButton = {
             FloatingActionButton(onClick = { showUploadDialog = true }) {
@@ -1966,6 +1968,7 @@ fun AssignmentsScreen(
 
     Scaffold(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         floatingActionButton = {
             FloatingActionButton(onClick = { showAddDialog = true }) {
                 Icon(Icons.Default.Add, contentDescription = stringResource(R.string.add_assignment))
@@ -2457,6 +2460,7 @@ fun ExamsAndSyllabusScreen(
     val overallProgress = if (totalTopics > 0) completedTopics.toFloat() / totalTopics.toFloat() else 0f
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
         floatingActionButton = {
             FloatingActionButton(onClick = {

@@ -119,6 +119,7 @@ fun ModeratorPanelScreen(
     var deletingLostFound by remember { mutableStateOf<LostFoundEntity?>(null) }
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text("Moderator Panel") },

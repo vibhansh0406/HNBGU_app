@@ -45,6 +45,7 @@ fun AdminEventsScreen(
 ) {
     Scaffold(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text("Manage Events") },
