@@ -289,7 +289,8 @@ class CommunityViewModel @Inject constructor(
         if (uid.isBlank()) return
         viewModelScope.launch {
             repository.deleteNotification(notificationId, uid)
-            _messages.emit("Notification deleted")
+                .onSuccess { _messages.emit("Notification deleted") }
+                .onFailure { _messages.emit(it.message ?: "Could not delete notification.") }
         }
     }
 
