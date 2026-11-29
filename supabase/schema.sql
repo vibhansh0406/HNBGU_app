@@ -1834,6 +1834,23 @@ create policy notices_owner_manage on public.notices
   for all to authenticated
   using (public.campusone_is_owner() or public.campusone_caller_role() = 'ADMIN')
   with check (public.campusone_is_owner() or public.campusone_caller_role() = 'ADMIN');
+drop policy if exists "notices_delete_moderators" on public.notices;
+create policy "notices_delete_moderators" on public.notices
+  for delete to authenticated
+  using (
+    public.campusone_is_owner()
+    or public.campusone_caller_role() = 'ADMIN'
+    or (
+      public.campusone_caller_role() = 'MODERATOR'
+      and is_official = false
+      and exists (
+        select 1 from public.profiles p
+        where p.id = auth.uid()
+          and (section_key = 'global' or left(section_key, length(p.college_id) + 1) = p.college_id || '_')
+      )
+    )
+  );
+
 drop policy if exists notices_moderator_manage on public.notices;
 create policy notices_moderator_manage on public.notices
   for all to authenticated
