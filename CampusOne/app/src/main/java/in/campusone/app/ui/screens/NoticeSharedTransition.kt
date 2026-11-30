@@ -14,7 +14,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 
@@ -32,3 +31,23 @@ internal class NoticeShared(
 internal val LocalNoticeShared = compositionLocalOf<NoticeShared?> { null }
 
 /** Hosts list and detail in one SharedTransitionLayout. [content] gets the id being shown (null = list). */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+internal fun NoticeSharedHost(
+    targetId: String?,
+    content: @Composable (openId: String?) -> Unit
+) {
+    SharedTransitionLayout {
+        AnimatedContent(
+            targetState = targetId,
+            transitionSpec = { fadeIn(tween(180, delayMillis = 40)) togetherWith fadeOut(tween(140)) },
+            label = "noticeSharedHost"
+        ) { openId ->
+            CompositionLocalProvider(
+                LocalNoticeShared provides NoticeShared(this@SharedTransitionLayout, this@AnimatedContent)
+            ) {
+                content(openId)
+            }
+        }
+    }
+}
