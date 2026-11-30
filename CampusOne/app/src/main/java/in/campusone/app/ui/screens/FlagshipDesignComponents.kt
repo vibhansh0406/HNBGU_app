@@ -178,11 +178,10 @@ fun FlagshipAppHeader(
                 Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = C1Radius.pill) {
                     Text(
                         "HNBGU",
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp).graphicsLayer { alpha = 1f - collapseProgress() },
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                         fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.graphicsLayer { alpha = 1f - collapseProgress() }
                     )
                 }
                 collapsedTitle?.let { title ->
