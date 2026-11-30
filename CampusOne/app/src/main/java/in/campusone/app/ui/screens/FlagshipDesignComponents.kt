@@ -213,7 +213,7 @@ fun FlagshipAppHeader(
                 ) {
                     Box(
                         modifier = Modifier
-                            .align(Alignment.Vertical.Top)
+                            .align(Alignment.TopEnd)
                             .padding(4.dp)
                             .widthIn(min = 16.dp).heightIn(min = 16.dp)
                             .clip(CircleShape)
