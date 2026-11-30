@@ -1,5 +1,6 @@
 package `in`.campusone.app.ui.screens
 
+import `in`.campusone.app.ui.components.LocalOpenCommandPalette
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -204,6 +205,16 @@ fun FlagshipAppHeader(
             )
         }
         if (showActions) {
+            LocalOpenCommandPalette.current?.let { openPalette ->
+                IconButton(onClick = openPalette, modifier = Modifier.size(C1Height.touch)) {
+                    Icon(
+                        Icons.Default.Search,
+                        contentDescription = stringResource(R.string.cmd_open),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(23.dp)
+                    )
+                }
+            }
             if (showNotifications) {
                 AnimatedVisibility(
                     visible = unreadCount > 0,

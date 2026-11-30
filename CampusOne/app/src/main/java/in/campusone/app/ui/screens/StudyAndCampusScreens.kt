@@ -1,5 +1,15 @@
 package `in`.campusone.app.ui.screens
 
+import androidx.compose.material.icons.filled.Quiz
+import androidx.compose.material.icons.filled.Contacts
+import androidx.compose.ui.res.pluralStringResource
+import `in`.campusone.app.ui.components.HubGroupCard
+import `in`.campusone.app.ui.components.HubProfileStrip
+import `in`.campusone.app.ui.components.HubRowItem
+import `in`.campusone.app.ui.components.HubSearchEntry
+import `in`.campusone.app.ui.components.HubTileGrid
+import `in`.campusone.app.ui.components.HubTileItem
+import `in`.campusone.app.ui.components.LocalOpenCommandPalette
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.pdf.PdfRenderer
@@ -345,7 +355,7 @@ private fun MoreHubBody(
         FlagshipEventsAndClubsScreen(
             uiState = uiState,
             viewModel = viewModel,
-            onBack = { onNavigate(MoreSubScreen.CAMPUS_COMMUNITY) },
+            onBack = { onNavigate(MoreSubScreen.HUB) },
             onOpenNotifications = { onNavigate(MoreSubScreen.NOTIFICATIONS) },
             onOpenProfile = { onNavigate(MoreSubScreen.PROFILE) }
         )
@@ -355,7 +365,7 @@ private fun MoreHubBody(
         FlagshipLostAndFoundScreen(
             uiState = uiState,
             viewModel = viewModel,
-            onBack = { onNavigate(MoreSubScreen.CAMPUS_COMMUNITY) },
+            onBack = { onNavigate(MoreSubScreen.HUB) },
             onOpenNotifications = { onNavigate(MoreSubScreen.NOTIFICATIONS) },
             onOpenProfile = { onNavigate(MoreSubScreen.PROFILE) }
         )
@@ -365,7 +375,7 @@ private fun MoreHubBody(
         FlagshipCampusDirectoryScreen(
             uiState = uiState,
             viewModel = viewModel,
-            onBack = { onNavigate(MoreSubScreen.CAMPUS_COMMUNITY) },
+            onBack = { onNavigate(MoreSubScreen.HUB) },
             onOpenNotifications = { onNavigate(MoreSubScreen.NOTIFICATIONS) },
             onOpenProfile = { onNavigate(MoreSubScreen.PROFILE) }
         )
@@ -398,182 +408,120 @@ private fun MoreHubBody(
                 contentPadding = PaddingValues(top = C1Spacing.lg, bottom = C1Spacing.xl),
                 verticalArrangement = Arrangement.spacedBy(C1Spacing.xl)
             ) {
-            // ===== Verified student profile =====
+            // ===== Identity =====
             item {
-                FlagshipCard(containerColor = MaterialTheme.colorScheme.primaryContainer) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
-                    ) {
+                HubProfileStrip(
+                    name = profile.name.ifBlank { stringResource(R.string.hub_greeting_default) },
+                    detail = stringResource(R.string.hub_profile_detail, profile.semester, profile.section, profile.courseName),
+                    avatar = {
                         C1Avatar(
                             name = profile.name,
-                            size = 54.dp,
+                            size = 48.dp,
                             imageUrl = coreViewModel.currentUserAvatarUrl,
-                            fontSize = 22,
-                            onClick = { onNavigate(MoreSubScreen.PROFILE) }
+                            fontSize = 20
                         )
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            FlagshipPill("CAMPUS PROFILE")
-                            Text(
-                                text = greeting,
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                            Text(
-                                text = "${profile.collegeName} · ${profile.courseName}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f),
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            val academicYear = when {
-                                profile.semester in 1..2 -> "1st Year"
-                                profile.semester in 3..4 -> "2nd Year"
-                                profile.semester in 5..6 -> "3rd Year"
-                                profile.semester in 7..8 -> "4th Year"
-                                else -> "${profile.semester}th Year"
-                            }
-                            Text(
-                                text = academicYear,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
-                            )
-                            Text(
-                                text = "Current Semester: Semester ${profile.semester} · Section ${profile.section}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
-                            )
-                        }
-                    }
-                    TextButton(onClick = { onNavigate(MoreSubScreen.PROFILE) }) {
-                        Text("View student profile", color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    }
-                }
-            }
-
-            // ===== Quick Actions =====
-            item {
-                C1SectionHeader(
-                    title = stringResource(R.string.hub_quick_actions),
-                    actionLabel = stringResource(R.string.home_view_all),
-                    onAction = null
+                    },
+                    onClick = { onNavigate(MoreSubScreen.PROFILE) }
                 )
             }
+
+            // ===== One search entry for everything =====
             item {
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(C1Spacing.md),
-                    verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
-                ) {
-                    HubActionCard(
-                        title = stringResource(R.string.notes_pyq),
-                        subtitle = stringResource(R.string.hub_resources_sub, uiState.resources.size),
-                        icon = Icons.Default.Description,
-                        iconColor = MaterialTheme.colorScheme.tertiary,
-                        onClick = { onNavigate(MoreSubScreen.NOTES_PYQ) }
-                    )
-                    HubActionCard(
-                        title = stringResource(R.string.assignments_title),
-                        subtitle = stringResource(R.string.hub_assignments_sub, uiState.assignments.count { !it.isCompleted && it.isAddedToPersonalList }),
-                        icon = Icons.Default.Assignment,
-                        iconColor = MaterialTheme.colorScheme.tertiary,
-                        onClick = { onNavigate(MoreSubScreen.ASSIGNMENTS) }
-                    )
-                    HubActionCard(
-                        title = stringResource(R.string.timetable_title),
-                        subtitle = stringResource(R.string.hub_timetable_sub, coreState.allTimetableSlots.size),
-                        icon = Icons.Default.Schedule,
-                        iconColor = MaterialTheme.colorScheme.secondary,
-                        onClick = { onOpenTimetable() }
-                    )
-                    HubActionCard(
-                        title = stringResource(R.string.nav_attendance),
-                        subtitle = stringResource(R.string.hub_attendance_sub, Math.round(coreState.overallInsight.currentPercentage)),
-                        icon = Icons.Default.CheckCircle,
-                        iconColor = extendedColors.success,
-                        onClick = { onOpenAttendance() }
-                    )
+                val openPalette = LocalOpenCommandPalette.current
+                if (openPalette != null) {
+                    HubSearchEntry(hint = stringResource(R.string.hub_search_hint), onClick = openPalette)
                 }
             }
 
-            // ===== Community & Events =====
+            // ===== Study =====
+            item { C1SectionHeader(title = stringResource(R.string.cmd_group_study)) }
             item {
-                C1SectionHeader(
-                    title = stringResource(R.string.hub_community_events),
-                    actionLabel = null,
-                    onAction = null
+                HubTileGrid(
+                    tint = extendedColors.brandForeground,
+                    items = listOf(
+                        HubTileItem(
+                            title = stringResource(R.string.notes_pyq),
+                            subtitle = pluralStringResource(R.plurals.hub_tile_files, uiState.resources.size, uiState.resources.size),
+                            icon = Icons.Default.Description
+                        ) { onNavigate(MoreSubScreen.NOTES_PYQ) },
+                        HubTileItem(
+                            title = stringResource(R.string.assignments_title),
+                            subtitle = pluralStringResource(
+                                R.plurals.hub_tile_pending,
+                                uiState.assignments.count { !it.isCompleted && it.isAddedToPersonalList },
+                                uiState.assignments.count { !it.isCompleted && it.isAddedToPersonalList }
+                            ),
+                            icon = Icons.Default.Assignment
+                        ) { onNavigate(MoreSubScreen.ASSIGNMENTS) },
+                        HubTileItem(
+                            title = stringResource(R.string.cmd_exams),
+                            subtitle = pluralStringResource(R.plurals.hub_tile_exams, uiState.exams.size, uiState.exams.size),
+                            icon = Icons.Default.Quiz
+                        ) { onNavigate(MoreSubScreen.EXAMS_SYLLABUS) }
+                    )
                 )
             }
-            item {
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(C1Spacing.md),
-                    verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
-                ) {
-                    HubActionCard(
-                        title = stringResource(R.string.community_title),
-                        subtitle = stringResource(R.string.hub_community_sub, communityState.posts.size),
-                        icon = Icons.Default.Forum,
-                        iconColor = MaterialTheme.colorScheme.secondary,
-                        onClick = { onNavigate(MoreSubScreen.COMMUNITY) }
-                    )
-                    HubActionCard(
-                        title = stringResource(R.string.events_clubs),
-                        subtitle = stringResource(R.string.hub_events_sub, uiState.events.size),
-                        icon = Icons.Default.Event,
-                        iconColor = MaterialTheme.colorScheme.tertiary,
-                        onClick = { onNavigate(MoreSubScreen.EVENTS_CLUBS) }
-                    )
-                }
-            }
 
-            // ===== Campus & Community overview =====
+            // ===== Campus =====
+            item { C1SectionHeader(title = stringResource(R.string.cmd_group_campus)) }
             item {
-                HubActionCard(
-                    title = "Campus & Community",
-                    subtitle = "Events, societies, Lost & Found and campus contacts",
-                    icon = Icons.Default.Event,
-                    iconColor = MaterialTheme.colorScheme.secondary,
-                    onClick = { onNavigate(MoreSubScreen.CAMPUS_COMMUNITY) }
+                HubTileGrid(
+                    tint = MaterialTheme.colorScheme.secondary,
+                    items = listOf(
+                        HubTileItem(
+                            title = stringResource(R.string.community_title),
+                            subtitle = pluralStringResource(R.plurals.hub_tile_posts, communityState.posts.size, communityState.posts.size),
+                            icon = Icons.Default.Forum
+                        ) { onNavigate(MoreSubScreen.COMMUNITY) },
+                        HubTileItem(
+                            title = stringResource(R.string.events_clubs),
+                            subtitle = pluralStringResource(R.plurals.hub_tile_events, uiState.events.size, uiState.events.size),
+                            icon = Icons.Default.Event
+                        ) { onNavigate(MoreSubScreen.EVENTS_CLUBS) },
+                        HubTileItem(
+                            title = stringResource(R.string.cmd_lostfound),
+                            subtitle = pluralStringResource(R.plurals.hub_tile_active, uiState.lostFoundItems.size, uiState.lostFoundItems.size),
+                            icon = Icons.Default.Search
+                        ) { onNavigate(MoreSubScreen.LOST_FOUND) },
+                        HubTileItem(
+                            title = stringResource(R.string.cmd_directory),
+                            subtitle = pluralStringResource(R.plurals.hub_tile_contacts, uiState.directoryContacts.size, uiState.directoryContacts.size),
+                            icon = Icons.Default.Contacts
+                        ) { onNavigate(MoreSubScreen.DIRECTORY) }
+                    )
                 )
             }
 
             // ===== Account =====
+            item { C1SectionHeader(title = stringResource(R.string.hub_account)) }
             item {
-                C1SectionHeader(
-                    title = stringResource(R.string.hub_account),
-                    actionLabel = null,
-                    onAction = null
+                HubGroupCard(
+                    rows = listOf(
+                        HubRowItem(
+                            title = stringResource(R.string.profile_title),
+                            subtitle = stringResource(R.string.profile_subtitle),
+                            icon = Icons.Default.Person,
+                            onClick = { onNavigate(MoreSubScreen.PROFILE) }
+                        ),
+                        HubRowItem(
+                            title = stringResource(R.string.hub_settings_title),
+                            subtitle = stringResource(R.string.hub_settings_subtitle),
+                            icon = Icons.Default.Settings,
+                            onClick = { onNavigate(MoreSubScreen.SETTINGS) }
+                        ),
+                        HubRowItem(
+                            title = stringResource(R.string.privacy_policy),
+                            icon = Icons.Default.PrivacyTip,
+                            onClick = { onNavigate(MoreSubScreen.PRIVACY_POLICY) }
+                        ),
+                        HubRowItem(
+                            title = stringResource(R.string.hub_sign_out_title),
+                            icon = Icons.Default.Logout,
+                            tint = MaterialTheme.colorScheme.error,
+                            onClick = { showLogoutConfirm = true }
+                        )
+                    )
                 )
-            }
-            item {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
-                ) {
-                    HubListRow(
-                        title = stringResource(R.string.profile_title),
-                        subtitle = stringResource(R.string.profile_subtitle),
-                        icon = Icons.Default.Person,
-                        onClick = { onNavigate(MoreSubScreen.PROFILE) }
-                    )
-                    HubListRow(
-                        title = stringResource(R.string.hub_settings_title),
-                        subtitle = stringResource(R.string.hub_settings_subtitle),
-                        icon = Icons.Default.Settings,
-                        onClick = { onNavigate(MoreSubScreen.SETTINGS) }
-                    )
-                    HubListRow(
-                        title = stringResource(R.string.hub_sign_out_title),
-                        subtitle = stringResource(R.string.hub_signout_sub),
-                        icon = Icons.Default.Logout,
-                        iconColor = MaterialTheme.colorScheme.error,
-                        onClick = { showLogoutConfirm = true }
-                    )
-                }
             }
 
             // ===== Administration (authorized users only) =====
@@ -636,16 +584,6 @@ private fun MoreHubBody(
                         onClick = { showRoleRequest = true }
                     )
                 }
-            }
-
-            item {
-                HubListRow(
-                    title = stringResource(R.string.privacy_policy),
-                    subtitle = stringResource(R.string.hub_privacy_sub),
-                    icon = Icons.Default.PrivacyTip,
-                    iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    onClick = { onNavigate(MoreSubScreen.PRIVACY_POLICY) }
-                )
             }
 
             item { Spacer(modifier = Modifier.height(C1Spacing.md)) }
@@ -754,9 +692,9 @@ private fun MoreHubBody(
             else -> activeScreen.name.replace("_", " ")
         }
         val moduleSubtitle = when (activeScreen) {
-            MoreSubScreen.NOTES_PYQ, MoreSubScreen.ASSIGNMENTS, MoreSubScreen.EXAMS_SYLLABUS -> "ACADEMIC WORKSPACE"
-            MoreSubScreen.SETTINGS, MoreSubScreen.PRIVACY_POLICY -> "ACCOUNT & PREFERENCES"
-            else -> "AUTHORIZED CAMPUS OPERATIONS"
+            MoreSubScreen.NOTES_PYQ, MoreSubScreen.ASSIGNMENTS, MoreSubScreen.EXAMS_SYLLABUS -> "Academic workspace"
+            MoreSubScreen.SETTINGS, MoreSubScreen.PRIVACY_POLICY -> "Account and preferences"
+            else -> "Authorized campus operations"
         }
         Scaffold(
             topBar = {

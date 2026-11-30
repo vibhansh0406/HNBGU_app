@@ -407,4 +407,33 @@
 
     <!-- Splash screen attribution -->
     <string name="splash_veda_attribution">Developed by VEDA Labs</string>
+    <!-- Command palette -->
+    <string name="cmd_open">Search and jump</string>
+    <string name="cmd_placeholder">Jump to a screen</string>
+    <string name="cmd_empty">Nothing matches that</string>
+    <string name="cmd_group_go">Go to</string>
+    <string name="cmd_group_study">Study</string>
+    <string name="cmd_group_campus">Campus</string>
+    <string name="cmd_group_account">Account</string>
+    <string name="cmd_notes">Notes &amp; PYQ</string>
+    <string name="cmd_assignments">Assignments</string>
+    <string name="cmd_exams">Exams &amp; syllabus</string>
+    <string name="cmd_community">Community</string>
+    <string name="cmd_events">Events &amp; clubs</string>
+    <string name="cmd_lostfound">Lost &amp; found</string>
+    <string name="cmd_directory">Campus directory</string>
+    <string name="cmd_notifications">Notifications</string>
+    <string name="cmd_profile">My profile</string>
+    <string name="cmd_settings">Settings</string>
+    <string name="cmd_privacy">Privacy policy</string>
+    <!-- Hub rework -->
+    <string name="hub_profile_detail">Semester %1$s · Section %2$s · %3$s</string>
+    <string name="hub_search_hint">Search screens and tools</string>
+    <plurals name="hub_tile_files"><item quantity="one">%1$d file</item><item quantity="other">%1$d files</item></plurals>
+    <plurals name="hub_tile_pending"><item quantity="one">%1$d pending</item><item quantity="other">%1$d pending</item></plurals>
+    <plurals name="hub_tile_exams"><item quantity="one">%1$d exam</item><item quantity="other">%1$d exams</item></plurals>
+    <plurals name="hub_tile_posts"><item quantity="one">%1$d post</item><item quantity="other">%1$d posts</item></plurals>
+    <plurals name="hub_tile_events"><item quantity="one">%1$d event</item><item quantity="other">%1$d events</item></plurals>
+    <plurals name="hub_tile_active"><item quantity="one">%1$d active</item><item quantity="other">%1$d active</item></plurals>
+    <plurals name="hub_tile_contacts"><item quantity="one">%1$d contact</item><item quantity="other">%1$d contacts</item></plurals>
 </resources>

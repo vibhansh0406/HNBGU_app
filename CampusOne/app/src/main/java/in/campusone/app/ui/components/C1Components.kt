@@ -1,5 +1,7 @@
 package `in`.campusone.app.ui.components
 
+import `in`.campusone.app.ui.theme.C1Depth
+import `in`.campusone.app.ui.theme.c1Depth
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.LinearEasing
@@ -590,7 +592,7 @@ fun C1ErrorState(
 }
 
 /**
- * Flat content surface: hairline border, no shadow, optional press feedback.
+ * Content surface: hairline border plus a soft palette-tinted depth ([C1Depth]), optional press feedback.
  * Cards group content; they are never nested inside another card.
  */
 @Composable
@@ -601,6 +603,7 @@ fun C1SurfaceCard(
     containerColor: Color = MaterialTheme.colorScheme.surface,
     borderColor: Color = MaterialTheme.colorScheme.outlineVariant,
     elevation: Dp = 0.dp,
+    depth: C1Depth = C1Depth.Raised,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit
 ) {
     val compColors = componentColors
@@ -619,7 +622,9 @@ fun C1SurfaceCard(
         base
     }
     Surface(
-        modifier = clickable.pressScale(interactionSource),
+        modifier = clickable
+            .pressScale(interactionSource)
+            .c1Depth(shape, if (elevation > 0.dp) C1Depth.Flat else depth),
         shape = shape,
         color = containerColor,
         border = BorderStroke(C1Border.thin, borderColor),

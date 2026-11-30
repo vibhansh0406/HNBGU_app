@@ -345,4 +345,33 @@
     <string name="hub_notices_count">%1$d कैंपस सूचनाएं</string>
     <string name="hub_my_timetable">मेरा टाइमटेबल</string>
     <string name="hub_role_request_pending">भूमिका अनुरोध लंबित</string>
+    <!-- Command palette -->
+    <string name="cmd_open">खोजें और जाएँ</string>
+    <string name="cmd_placeholder">किसी स्क्रीन पर जाएँ</string>
+    <string name="cmd_empty">कुछ नहीं मिला</string>
+    <string name="cmd_group_go">जाएँ</string>
+    <string name="cmd_group_study">पढ़ाई</string>
+    <string name="cmd_group_campus">कैम्पस</string>
+    <string name="cmd_group_account">खाता</string>
+    <string name="cmd_notes">नोट्स और PYQ</string>
+    <string name="cmd_assignments">असाइनमेंट</string>
+    <string name="cmd_exams">परीक्षा और सिलेबस</string>
+    <string name="cmd_community">कम्युनिटी</string>
+    <string name="cmd_events">इवेंट और क्लब</string>
+    <string name="cmd_lostfound">खोया-पाया</string>
+    <string name="cmd_directory">कैम्पस डायरेक्टरी</string>
+    <string name="cmd_notifications">नोटिफिकेशन</string>
+    <string name="cmd_profile">मेरी प्रोफ़ाइल</string>
+    <string name="cmd_settings">सेटिंग्स</string>
+    <string name="cmd_privacy">गोपनीयता नीति</string>
+    <!-- Hub rework -->
+    <string name="hub_profile_detail">सेमेस्टर %1$s · सेक्शन %2$s · %3$s</string>
+    <string name="hub_search_hint">स्क्रीन और टूल खोजें</string>
+    <plurals name="hub_tile_files"><item quantity="one">%1$d फ़ाइल</item><item quantity="other">%1$d फ़ाइलें</item></plurals>
+    <plurals name="hub_tile_pending"><item quantity="one">%1$d लंबित</item><item quantity="other">%1$d लंबित</item></plurals>
+    <plurals name="hub_tile_exams"><item quantity="one">%1$d परीक्षा</item><item quantity="other">%1$d परीक्षाएँ</item></plurals>
+    <plurals name="hub_tile_posts"><item quantity="one">%1$d पोस्ट</item><item quantity="other">%1$d पोस्ट</item></plurals>
+    <plurals name="hub_tile_events"><item quantity="one">%1$d इवेंट</item><item quantity="other">%1$d इवेंट</item></plurals>
+    <plurals name="hub_tile_active"><item quantity="one">%1$d सक्रिय</item><item quantity="other">%1$d सक्रिय</item></plurals>
+    <plurals name="hub_tile_contacts"><item quantity="one">%1$d संपर्क</item><item quantity="other">%1$d संपर्क</item></plurals>
 </resources>
