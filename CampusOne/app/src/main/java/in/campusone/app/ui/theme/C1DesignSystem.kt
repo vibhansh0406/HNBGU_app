@@ -391,7 +391,8 @@ data class C1ExtendedColors(
     val divider: Color,
     val scrim: Color,
     val overlay: Color,
-    val surfaceTint: Color
+    val surfaceTint: Color,
+    val brandForeground: Color
 )
 
 val LightExtendedColors = C1ExtendedColors(
@@ -411,7 +412,8 @@ val LightExtendedColors = C1ExtendedColors(
     divider = Color(0xFFCED7CE),
     scrim = Color(0x99000000),
     overlay = Color(0xCC000000),
-    surfaceTint = Color(0xFF1E634B)
+    surfaceTint = Color(0xFF1E634B),
+    brandForeground = Color(0xFF1E634B)
 )
 
 val DarkExtendedColors = C1ExtendedColors(
@@ -431,7 +433,8 @@ val DarkExtendedColors = C1ExtendedColors(
     divider = Color(0xFF2E4638),
     scrim = Color(0xCC000000),
     overlay = Color(0xE6000000),
-    surfaceTint = Color(0xFF9BD3B5)
+    surfaceTint = Color(0xFF9BD3B5),
+    brandForeground = Color(0xFF6FCF97)
 )
 
 // ============================================================================

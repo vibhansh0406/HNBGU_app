@@ -131,7 +131,7 @@ class MainActivity : AppCompatActivity() {
     lateinit var supabaseSync: SupabaseSyncRepository
 
     @Inject
-    lateinit var preferences: UserPreferencesRepository
+    lateinit var userPreferences: UserPreferencesRepository
 
     /** Notification target delivered while the app is running (warm start via onNewIntent). */
     private var pendingNotificationTarget by mutableStateOf<Pair<String, String>?>(null)
@@ -253,7 +253,7 @@ class MainActivity : AppCompatActivity() {
                 config.screenWidthDp < 1200 -> `in`.campusone.app.ui.theme.C1WindowSize.LARGE
                 else -> `in`.campusone.app.ui.theme.C1WindowSize.EXPANDED
             }
-            val themeMode by preferences.themeMode.collectAsStateWithLifecycle(initialValue = "system")
+            val themeMode by userPreferences.themeMode.collectAsStateWithLifecycle(initialValue = "system")
             val darkTheme = when (themeMode) {
                 "dark" -> true
                 "light" -> false
