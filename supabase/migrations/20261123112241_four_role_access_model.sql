@@ -1,0 +1,1 @@
+-- No-op stub: history alignment only. Original SQL not recoverable.
