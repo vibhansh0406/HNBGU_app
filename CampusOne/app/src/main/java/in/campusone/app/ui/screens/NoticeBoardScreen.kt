@@ -162,8 +162,9 @@ fun NoticeBoardScreen(
 
     NoticeSharedHost(targetId = selectedNoticeId) { openId ->
         if (openId != null) {
-            uiState.notices.firstOrNull { it.id == openId }?.let { notice ->
-                androidx.compose.foundation.layout.Box(modifier = Modifier.noticeSharedBounds(openId)) {
+            val notice = uiState.notices.firstOrNull { it.id == openId }
+            if (notice != null) {
+                androidx.compose.foundation.layout.Box(modifier = Modifier) {
                     NoticeDetail(
                         notice = notice,
                         onBack = { selectedNoticeId = null },
