@@ -104,7 +104,7 @@ Use each semantic foreground/background pair from the theme rather than choosing
 - Use the 4dp spacing rhythm: 4 / 8 / 12 / 16 / 20 / 24 / 32dp.
 - Page margins are 16dp on compact phones and scale with the existing window-size classes.
 - Use the existing C1 radii: 8dp / 12dp / 16dp / 20dp / 24dp; pills remain fully rounded.
-- Prefer tonal surface steps and 1dp borders over shadows. Elevation belongs to floating controls, menus and dialogs only.
+- Depth comes from three tiers (`C1Depth`): Flat (hairline), Raised (resting cards), Floating (palette, menus, hero). Light theme uses a soft shadow tinted with `onBackground`, never neutral grey; dark theme uses a 1dp lit top edge because shadows vanish on dark canvases. Tonal surface steps and 1dp borders still do most of the work.
 - Interactive targets should be at least 48dp high and have clear spacing.
 
 ## Screen inventory (audited repository destinations)
@@ -156,3 +156,15 @@ A setting is not a setting unless it changes app behaviour and survives process 
 
 ## Engineering boundaries
 Preserve package `in.campusone.app`, Supabase auth and RLS, role enforcement, existing repositories/ViewModels, FCM, WorkManager, Room and storage contracts. Keep privileged actions server-authorised. Do not add mock production data or unnecessary dependencies. The release certificate is fixed at `50:34:1B:DA:AE:1E:1C:FC:C7:E2:68:93:D3:CF:8A:1F:7A:FC:35:A2`; the release pipeline and secrets are immutable.
+
+## Adaptive navigation
+- Phones (< 600dp): `C1BottomBar` with the travelling pill.
+- Tablets and foldables (>= 600dp): `C1NavRail` (88dp) with the same destinations, pill language and badges, brand tile on top, search entry above the tabs. The content column keeps its 1120dp max width.
+
+## Command palette
+- Header search icon (phones) or Ctrl+K / Ctrl+/ (keyboard) opens a quick-jump palette, `C1CommandPalette`, for student-level destinations only. Admin routes are never listed.
+- Hardware keyboard: Ctrl+1..5 switches tabs; arrows move, Enter runs, Esc closes.
+- New destinations are added in `C1AppCommands.kt` with en + hi strings and English `keywords`.
+
+## More hub (finder, not poster)
+Order: profile strip (one row) → search entry (opens the command palette) → Study tiles → Campus tiles → Account group card → role-gated Administration. Tiles show a short live count via plurals. One tint per group (brand foreground for Study, teal for Campus). No ALL-CAPS labels, no nested cards. Timetable and Attendance are not repeated here; they are bottom tabs.
