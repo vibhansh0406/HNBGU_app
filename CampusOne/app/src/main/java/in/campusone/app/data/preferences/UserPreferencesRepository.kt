@@ -57,7 +57,6 @@ class UserPreferencesRepository @Inject constructor(
         val ASSIGNMENT_REMINDERS_ENABLED = booleanPreferencesKey("assignment_reminders_enabled")
         val EXAM_REMINDERS_ENABLED = booleanPreferencesKey("exam_reminders_enabled")
         val EVENT_REMINDERS_ENABLED = booleanPreferencesKey("event_reminders_enabled")
-        val THEME_MODE = stringPreferencesKey("theme_mode") // system, light, dark
     }
 
     val isOnboarded: Flow<Boolean> = context.dataStore.data.map { it[Keys.IS_ONBOARDED] ?: false }
@@ -176,10 +175,6 @@ class UserPreferencesRepository @Inject constructor(
         }
         val appLocale = LocaleListCompat.forLanguageTags(langTag)
         AppCompatDelegate.setApplicationLocales(appLocale)
-    }
-
-    suspend fun setThemeMode(mode: String) {
-        context.dataStore.edit { prefs -> prefs[Keys.THEME_MODE] = mode }
     }
 
     suspend fun getLastSyncTimestamps(): Pair<Long, Long> {
