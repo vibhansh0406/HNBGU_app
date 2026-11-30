@@ -6,7 +6,6 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -107,6 +106,7 @@ import `in`.campusone.app.ui.screens.OnboardingScreen
 import `in`.campusone.app.ui.screens.TimetableScreen
 import `in`.campusone.app.ui.theme.CampusOneTheme
 import `in`.campusone.app.ui.motion.fadeThrough
+import `in`.campusone.app.ui.motion.PredictiveBackNav
 import `in`.campusone.app.ui.viewmodel.CommunityViewModel
 import `in`.campusone.app.ui.viewmodel.CoreViewModel
 import `in`.campusone.app.ui.viewmodel.StudyAndCampusViewModel
@@ -187,10 +187,11 @@ class MainActivity : AppCompatActivity() {
                                         "Sign-in failed: ${result.exceptionOrNull()?.message ?: "unknown error"}",
                                         android.widget.Toast.LENGTH_LONG
                                     ).show()
-                                }
-                            }
-                        }
-                    }
+            }
+            }
+            }
+        }
+    }
                 } else {
                     val err = task.exception
                     val code = (err as? com.google.android.gms.common.api.ApiException)?.statusCode ?: -1
@@ -401,10 +402,6 @@ fun CampusOneRoot(
         }
     }
 
-    BackHandler(enabled = currentTab != BottomNavTab.HOME) {
-        currentTab = BottomNavTab.HOME
-    }
-
     LaunchedEffect(Unit) {
         coreViewModel.uiMessages.collect { msg ->
             snackbarHostState.showSnackbar(msg)
@@ -479,11 +476,15 @@ fun CampusOneRoot(
             androidx.compose.foundation.layout.Box(
                 modifier = Modifier.widthIn(max = 1120.dp).fillMaxSize()
             ) {
-            AnimatedContent(
-                targetState = currentTab,
-                transitionSpec = fadeThrough<BottomNavTab>(),
-                label = "bottomTabTransition"
-            ) { tab ->
+            PredictiveBackNav(
+                enabled = currentTab != BottomNavTab.HOME,
+                onBack = { currentTab = BottomNavTab.HOME }
+            ) {
+                AnimatedContent(
+                    targetState = currentTab,
+                    transitionSpec = fadeThrough<BottomNavTab>(),
+                    label = "bottomTabTransition"
+                ) { tab ->
                 stateHolder.SaveableStateProvider(tab.name) {
                     when (tab) {
                         BottomNavTab.HOME -> HomeScreen(
