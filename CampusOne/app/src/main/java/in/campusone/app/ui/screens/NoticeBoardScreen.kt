@@ -143,15 +143,6 @@ fun NoticeBoardScreen(
         }
     }
 
-    if (selectedNotice != null) {
-        NoticeDetail(
-            notice = selectedNotice,
-            onBack = { selectedNoticeId = null },
-            onMarkRead = onMarkNoticeRead
-        )
-        return
-    }
-
     val canPost = uiState.profile.role == UserRole.CR ||
         uiState.profile.role == UserRole.ADMIN ||
         uiState.profile.role == UserRole.MODERATOR
@@ -169,8 +160,20 @@ fun NoticeBoardScreen(
         NoticeFilter.OFFICIAL -> searched.filter { it.isOfficial }
     }
 
-    Scaffold(
-        floatingActionButton = {
+    NoticeSharedHost(targetId = selectedNoticeId) { openId ->
+        if (openId != null) {
+            uiState.notices.firstOrNull { it.id == openId }?.let { notice ->
+                Box(modifier = Modifier.noticeSharedBounds(openId)) {
+                    NoticeDetail(
+                        notice = notice,
+                        onBack = { selectedNoticeId = null },
+                        onMarkRead = onMarkNoticeRead
+                    )
+                }
+            }
+        } else {
+            Scaffold(
+                floatingActionButton = {
             if (canPost) {
                 FloatingActionButton(
                     onClick = { showComposer = true },
@@ -335,13 +338,15 @@ fun NoticeBoardScreen(
                     }
                 }
                 items(displayedNotices, key = { it.id }) { notice ->
-                    NoticeListCard(
-                        notice = notice,
-                        onClick = {
-                            if (!notice.isRead) onMarkNoticeRead(notice.id)
-                            selectedNoticeId = notice.id
-                        }
-                    )
+                    Box(modifier = Modifier.noticeSharedBounds(notice.id)) {
+                        NoticeListCard(
+                            notice = notice,
+                            onClick = {
+                                if (!notice.isRead) onMarkNoticeRead(notice.id)
+                                selectedNoticeId = notice.id
+                            }
+                        )
+                    }
                 }
             } else if (uiState.notices.isEmpty()) {
                 // State 4: Successfully loaded, genuinely empty
@@ -364,16 +369,20 @@ fun NoticeBoardScreen(
             } else {
                 // State 6: Successfully loaded with announcements
                 items(displayedNotices, key = { it.id }) { notice ->
-                    NoticeListCard(
-                        notice = notice,
-                        onClick = {
-                            if (!notice.isRead) onMarkNoticeRead(notice.id)
-                            selectedNoticeId = notice.id
-                        }
-                    )
+                    Box(modifier = Modifier.noticeSharedBounds(notice.id)) {
+                        NoticeListCard(
+                            notice = notice,
+                            onClick = {
+                                if (!notice.isRead) onMarkNoticeRead(notice.id)
+                                selectedNoticeId = notice.id
+                            }
+                        )
+                    }
                 }
             }
         }
+        }
+    }
         }
     }
 
