@@ -61,5 +61,4 @@ class SettingsViewModel @Inject constructor(
     fun setLocalReminder(category: String, enabled: Boolean) = viewModelScope.launch {
         preferences.setLocalReminderEnabled(category, enabled)
     }
-    fun setThemeMode(mode: String) = viewModelScope.launch { preferences.setThemeMode(mode) }
 }
