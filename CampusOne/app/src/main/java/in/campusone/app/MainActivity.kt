@@ -176,22 +176,21 @@ class MainActivity : AppCompatActivity() {
                                                     fcmToken = fcmToken,
                                                     devicePlatform = "android",
                                                     deviceName = android.os.Build.MODEL,
-                                                    email = account.email ?: ""
-                                                )
-        }
-    }
-}
-}
+                                                email = account.email ?: ""
+                                            )
+                                        }
+                                    }
                                 } else {
                                     android.widget.Toast.makeText(
                                         this@MainActivity,
                                         "Sign-in failed: ${result.exceptionOrNull()?.message ?: "unknown error"}",
                                         android.widget.Toast.LENGTH_LONG
                                     ).show()
-            }
-            }
-            }
+                                }
         }
+    }
+}
+}
                 } else {
                     val err = task.exception
                     val code = (err as? com.google.android.gms.common.api.ApiException)?.statusCode ?: -1
@@ -203,6 +202,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
