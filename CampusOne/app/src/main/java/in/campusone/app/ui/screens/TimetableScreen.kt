@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -52,6 +53,7 @@ import `in`.campusone.app.ui.components.C1EmptyState
 import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.C1StatusChip
 import `in`.campusone.app.ui.components.C1Tone
+import `in`.campusone.app.ui.components.rememberTitleCollapse
 import `in`.campusone.app.ui.theme.C1Radius
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.viewmodel.CoreUiState
@@ -90,6 +92,8 @@ fun TimetableScreen(
             uiState.profile.section.takeIf { it.isNotBlank() }?.let { "Section $it" }
         ).joinToString(" · ")
     }
+    val listState = rememberLazyListState()
+    val collapseProgress = rememberTitleCollapse(listState)
 
     LaunchedEffect(availableDays.size, availableDays.hashCode()) {
         if (availableDays.isNotEmpty() && selectedDayOfWeek !in availableDays) {
@@ -136,6 +140,7 @@ fun TimetableScreen(
             }
 
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = C1Spacing.lg),
