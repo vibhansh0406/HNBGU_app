@@ -186,7 +186,7 @@ class MainActivity : AppCompatActivity() {
                                         "Sign-in failed: ${result.exceptionOrNull()?.message ?: "unknown error"}",
                                         android.widget.Toast.LENGTH_LONG
                                     ).show()
-                                }
+        }
         }
     }
 }
