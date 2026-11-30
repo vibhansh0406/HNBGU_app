@@ -13,6 +13,7 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,11 +38,11 @@ import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.outlined.AccountCircle
@@ -244,6 +245,7 @@ class MainActivity : AppCompatActivity() {
         pendingNotificationTarget = handleNotificationIntent(intent)
         setContent {
             NotificationPermissionRequest()
+            val themeMode by userPreferences.themeMode.collectAsStateWithLifecycle(initialValue = "system")
             val config = androidx.compose.ui.platform.LocalConfiguration.current
             val ws = when {
                 config.screenWidthDp < 600 -> `in`.campusone.app.ui.theme.C1WindowSize.COMPACT
@@ -394,6 +396,14 @@ fun CampusOneRoot(
                 }
                 "ADMIN" -> {
                     pendingMoreScreen = MoreSubScreen.ADMIN_PANEL
+                    currentTab = BottomNavTab.MORE
+                }
+                "ROLE_REQUEST" -> {
+                    pendingMoreScreen = MoreSubScreen.SUPER_ADMIN_ROLES
+                    currentTab = BottomNavTab.MORE
+                }
+                "PROFILE" -> {
+                    pendingMoreScreen = MoreSubScreen.PROFILE
                     currentTab = BottomNavTab.MORE
                 }
             }
@@ -592,6 +602,14 @@ fun CampusOneRoot(
                                 }
                                 "ADMIN" -> {
                                     pendingMoreScreen = MoreSubScreen.SUPER_ADMIN_MODERATION
+                                    currentTab = BottomNavTab.MORE
+                                }
+                                "ROLE_REQUEST" -> {
+                                    pendingMoreScreen = MoreSubScreen.SUPER_ADMIN_ROLES
+                                    currentTab = BottomNavTab.MORE
+                                }
+                                "PROFILE" -> {
+                                    pendingMoreScreen = MoreSubScreen.PROFILE
                                     currentTab = BottomNavTab.MORE
                                 }
                             }

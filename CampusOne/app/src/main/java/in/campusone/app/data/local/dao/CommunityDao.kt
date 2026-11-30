@@ -66,9 +66,21 @@ interface CommunityDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertNotifications(notifications: List<AppNotificationEntity>)
 
+    @Query("DELETE FROM app_notifications WHERE userId = :userId")
+    suspend fun clearNotificationsForUser(userId: String)
+
+    @Transaction
+    suspend fun replaceNotifications(userId: String, notifications: List<AppNotificationEntity>) {
+        clearNotificationsForUser(userId)
+        if (notifications.isNotEmpty()) upsertNotifications(notifications)
+    }
+
     @Query("UPDATE app_notifications SET isRead = 1 WHERE id = :notificationId AND userId = :userId")
     suspend fun markNotificationRead(notificationId: String, userId: String)
 
     @Query("UPDATE app_notifications SET isRead = 1 WHERE userId = :userId")
     suspend fun markAllNotificationsRead(userId: String)
+
+    @Query("DELETE FROM app_notifications WHERE id = :notificationId AND userId = :userId")
+    suspend fun deleteNotification(notificationId: String, userId: String)
 }

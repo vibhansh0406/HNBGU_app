@@ -293,7 +293,8 @@ class AdminViewModel @Inject constructor(
     fun deleteSubject(subjectId: String) {
         viewModelScope.launch {
             repository.deleteSubject(subjectId)
-            _messages.emit("Subject removed")
+            val ok = repository.deleteSubjectRemote(subjectId)
+            _messages.emit(if (ok) "Subject removed" else "Subject removed on this device, but cloud deletion failed. Check connection and retry.")
         }
     }
 
@@ -336,7 +337,8 @@ class AdminViewModel @Inject constructor(
     fun deleteTimetableImport(importId: String) {
         viewModelScope.launch {
             val outcome = repository.deleteTimetableImport(importId)
-            _messages.emit(outcome.message)
+            val ok = repository.deleteTimetableImportRemote(importId)
+            _messages.emit(if (ok) outcome.message else "Import removed on this device, but cloud deletion failed. Check connection and retry.")
         }
     }
 
@@ -369,14 +371,15 @@ class AdminViewModel @Inject constructor(
 
     fun deleteNoticeRemote(noticeId: String) {
         viewModelScope.launch {
-            // Optimistically remove from Room first so the notice disappears
-            // immediately from the admin list; network deletion runs afterward.
-            repository.deleteNotice(noticeId)
+            // Cloud is the source of truth: only remove local cache after the
+            // server confirms deletion so every device converges on the same feed.
             val ok = repository.deleteNoticeRemote(noticeId)
-            _messages.emit(
-                if (ok) "Notice deleted"
-                else "Notice removed on this device, but cloud deletion failed. Check connection and retry."
-            )
+            if (ok) {
+                repository.deleteNotice(noticeId)
+                _messages.emit("Notice deleted for everyone")
+            } else {
+                _messages.emit("Server rejected notice deletion. Check moderator permission and retry.")
+            }
         }
     }
 
@@ -400,7 +403,8 @@ class AdminViewModel @Inject constructor(
     fun deleteAssignment(id: String) {
         viewModelScope.launch {
             repository.deleteAssignment(id)
-            _messages.emit("Assignment deleted")
+            val ok = repository.deleteAssignmentRemote(id)
+            _messages.emit(if (ok) "Assignment deleted" else "Assignment removed on this device, but cloud deletion failed. Check connection and retry.")
         }
     }
 
@@ -424,7 +428,8 @@ class AdminViewModel @Inject constructor(
     fun deleteExam(id: String) {
         viewModelScope.launch {
             repository.deleteExam(id)
-            _messages.emit("Exam deleted")
+            val ok = repository.deleteExamRemote(id)
+            _messages.emit(if (ok) "Exam deleted" else "Exam removed on this device, but cloud deletion failed. Check connection and retry.")
         }
     }
 
@@ -441,7 +446,8 @@ class AdminViewModel @Inject constructor(
     fun deleteSyllabusTopic(id: String) {
         viewModelScope.launch {
             repository.deleteSyllabusTopic(id)
-            _messages.emit("Syllabus topic removed")
+            val ok = repository.deleteSyllabusTopicRemote(id)
+            _messages.emit(if (ok) "Syllabus topic removed" else "Topic removed on this device, but cloud deletion failed. Check connection and retry.")
         }
     }
 
@@ -458,7 +464,8 @@ class AdminViewModel @Inject constructor(
     fun deleteStudyResource(id: String) {
         viewModelScope.launch {
             repository.deleteStudyResource(id)
-            _messages.emit("Resource removed")
+            val ok = repository.deleteStudyResourceRemote(id)
+            _messages.emit(if (ok) "Resource removed" else "Resource removed on this device, but cloud deletion failed. Check connection and retry.")
         }
     }
 
@@ -476,6 +483,14 @@ class AdminViewModel @Inject constructor(
         viewModelScope.launch {
             repository.approveClub(clubId)
             _messages.emit("Club approved")
+        }
+    }
+
+    fun deleteClub(clubId: String) {
+        viewModelScope.launch {
+            repository.deleteClub(clubId)
+            val ok = repository.deleteClubRemote(clubId)
+            _messages.emit(if (ok) "Club deleted" else "Club removed on this device, but cloud deletion failed. Check connection and retry.")
         }
     }
 
@@ -499,7 +514,8 @@ class AdminViewModel @Inject constructor(
     fun deleteEvent(eventId: String) {
         viewModelScope.launch {
             repository.deleteEvent(eventId)
-            _messages.emit("Event deleted")
+            val ok = repository.deleteEventRemote(eventId)
+            _messages.emit(if (ok) "Event deleted" else "Event removed on this device, but cloud deletion failed. Check connection and retry.")
         }
     }
 
@@ -527,6 +543,18 @@ class AdminViewModel @Inject constructor(
         }
     }
 
+    fun deleteLostFound(id: String) {
+        viewModelScope.launch {
+            val ok = repository.deleteLostFoundRemote(id)
+            if (ok) {
+                repository.deleteLostFound(id)
+                _messages.emit("Lost & Found item deleted")
+            } else {
+                _messages.emit("Server rejected deletion. Check admin moderation permission and retry.")
+            }
+        }
+    }
+
     // =========================================================================
     // DIRECTORY
     // =========================================================================
@@ -534,6 +562,14 @@ class AdminViewModel @Inject constructor(
         viewModelScope.launch {
             repository.upsertDirectory(listOf(contact))
             _messages.emit("Directory contact saved: ${contact.name}")
+        }
+    }
+
+    fun deleteDirectoryContact(id: String) {
+        viewModelScope.launch {
+            repository.deleteDirectoryContact(id)
+            val ok = repository.deleteDirectoryContactRemote(id)
+            _messages.emit(if (ok) "Directory contact deleted" else "Contact removed on this device, but cloud deletion failed. Check connection and retry.")
         }
     }
 
