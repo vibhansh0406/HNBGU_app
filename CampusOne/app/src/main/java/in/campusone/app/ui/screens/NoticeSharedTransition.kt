@@ -60,13 +60,12 @@ internal fun Modifier.noticeSharedBounds(id: String): Modifier {
     val shared = LocalNoticeShared.current ?: return this
     return with(shared.transition) {
         this@noticeSharedBounds.sharedBounds(
-            sharedContentState = rememberSharedContentState(key = "notice-$id"),
+            sharedContentState = remember { },
             animatedVisibilityScope = shared.visibility,
             boundsTransform = { _, _ ->
                 spring(
                     dampingRatio = 0.85f,
-                    stiffness = Spring.StiffnessMediumLow,
-                    visibilityThreshold = Rect.VisibilityThreshold
+                    stiffness = Spring.StiffnessMediumLow
                 )
             }
         )

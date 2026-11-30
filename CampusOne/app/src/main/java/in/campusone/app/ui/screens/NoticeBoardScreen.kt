@@ -163,7 +163,7 @@ fun NoticeBoardScreen(
     NoticeSharedHost(targetId = selectedNoticeId) { openId ->
         if (openId != null) {
             uiState.notices.firstOrNull { it.id == openId }?.let { notice ->
-                Box(modifier = Modifier.noticeSharedBounds(openId)) {
+                androidx.compose.foundation.layout.Box(modifier = Modifier.noticeSharedBounds(openId)) {
                     NoticeDetail(
                         notice = notice,
                         onBack = { selectedNoticeId = null },
@@ -338,7 +338,7 @@ fun NoticeBoardScreen(
                     }
                 }
                 items(displayedNotices, key = { it.id }) { notice ->
-                    Box(modifier = Modifier.noticeSharedBounds(notice.id)) {
+                    androidx.compose.foundation.layout.Box(modifier = Modifier.noticeSharedBounds(notice.id)) {
                         NoticeListCard(
                             notice = notice,
                             onClick = {
@@ -369,7 +369,7 @@ fun NoticeBoardScreen(
             } else {
                 // State 6: Successfully loaded with announcements
                 items(displayedNotices, key = { it.id }) { notice ->
-                    Box(modifier = Modifier.noticeSharedBounds(notice.id)) {
+                    androidx.compose.foundation.layout.Box(modifier = Modifier.noticeSharedBounds(notice.id)) {
                         NoticeListCard(
                             notice = notice,
                             onClick = {
