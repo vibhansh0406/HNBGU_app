@@ -178,10 +178,9 @@ class MainActivity : AppCompatActivity() {
                                                     deviceName = android.os.Build.MODEL,
                                                     email = account.email ?: ""
                                                 )
-        }
-    }
-}
-}
+                                            }
+                                        }
+                                    }
                                 } else {
                                     android.widget.Toast.makeText(
                                         this@MainActivity,
@@ -610,3 +609,4 @@ fun CampusOneRoot(
     }
 }
 
+}
