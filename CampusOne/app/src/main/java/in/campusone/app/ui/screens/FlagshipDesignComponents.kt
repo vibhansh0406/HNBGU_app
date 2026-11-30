@@ -136,7 +136,7 @@ fun FlagshipAppHeader(
     showNotifications: Boolean = true,
     unreadCount: Int = 0,
     collapsedTitle: String? = null,
-    collapseProgress: Float = 0f
+    collapseProgress: () -> Float = { 0f }
 ) {
     val ws = windowSize
     Row(
@@ -152,8 +152,8 @@ fun FlagshipAppHeader(
                 .clip(C1Radius.tile)
                 .background(CampusOneBrandGreen)
                 .graphicsLayer {
-                    scaleX = 1f - 0.4f * collapseProgress
-                    scaleY = 1f - 0.4f * collapseProgress
+                    scaleX = 1f - 0.4f * collapseProgress()
+                    scaleY = 1f - 0.4f * collapseProgress()
                 },
             contentAlignment = Alignment.Center
         ) {
@@ -172,7 +172,7 @@ fun FlagshipAppHeader(
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = FlagshipBrand,
-                    modifier = Modifier.graphicsLayer { alpha = 1f - collapseProgress }
+                    modifier = Modifier.graphicsLayer { alpha = 1f - collapseProgress() }
                 )
                 Spacer(Modifier.width(6.dp))
                 Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = C1Radius.pill) {
@@ -182,7 +182,7 @@ fun FlagshipAppHeader(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                         fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.graphicsLayer { alpha = 1f - collapseProgress }
+                        modifier = Modifier.graphicsLayer { alpha = 1f - collapseProgress() }
                     )
                 }
                 collapsedTitle?.let { title ->
@@ -191,7 +191,7 @@ fun FlagshipAppHeader(
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = FlagshipBrand,
-                        modifier = Modifier.graphicsLayer { alpha = collapseProgress }
+                        modifier = Modifier.graphicsLayer { alpha = collapseProgress() }
                     )
                 }
             }
@@ -201,7 +201,7 @@ fun FlagshipAppHeader(
                 color = FlagshipMuted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.graphicsLayer { alpha = 1f - collapseProgress }
+                modifier = Modifier.graphicsLayer { alpha = 1f - collapseProgress() }
             )
         }
         if (showActions) {
@@ -213,7 +213,7 @@ fun FlagshipAppHeader(
                 ) {
                     Box(
                         modifier = Modifier
-                            .align(Alignment.TopEnd)
+                            .align(Alignment.Vertical.Top)
                             .padding(4.dp)
                             .widthIn(min = 16.dp).heightIn(min = 16.dp)
                             .clip(CircleShape)
