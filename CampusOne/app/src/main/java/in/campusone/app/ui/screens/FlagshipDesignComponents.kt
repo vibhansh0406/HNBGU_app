@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -44,6 +45,12 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -82,6 +89,7 @@ import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.components.C1FilterChip
 import `in`.campusone.app.ui.components.C1StatusChip
 import `in`.campusone.app.ui.components.C1Tone
+import `in`.campusone.app.ui.components.rememberTitleCollapse
 import `in`.campusone.app.ui.viewmodel.CommunityViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.LaunchedEffect
@@ -125,7 +133,9 @@ fun FlagshipAppHeader(
     onProfile: () -> Unit = {},
     showActions: Boolean = true,
     showNotifications: Boolean = true,
-    unreadCount: Int = 0
+    unreadCount: Int = 0,
+    collapsedTitle: String? = null,
+    collapseProgress: Float = 0f
 ) {
     val ws = windowSize
     Row(
@@ -139,7 +149,11 @@ fun FlagshipAppHeader(
             modifier = Modifier
                 .size(36.dp)
                 .clip(C1Radius.tile)
-                .background(CampusOneBrandGreen),
+                .background(CampusOneBrandGreen)
+                .graphicsLayer {
+                    scaleX = 1f - 0.4f * collapseProgress
+                    scaleY = 1f - 0.4f * collapseProgress
+                },
             contentAlignment = Alignment.Center
         ) {
             androidx.compose.foundation.Image(
@@ -156,7 +170,8 @@ fun FlagshipAppHeader(
                     "CampusOne",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = FlagshipBrand
+                    color = FlagshipBrand,
+                    modifier = Modifier.alpha(1f - collapseProgress)
                 )
                 Spacer(Modifier.width(6.dp))
                 Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = C1Radius.pill) {
@@ -165,7 +180,17 @@ fun FlagshipAppHeader(
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.alpha(1f - collapseProgress)
+                    )
+                }
+                collapsedTitle?.let { title ->
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = FlagshipBrand,
+                        modifier = Modifier.alpha(collapseProgress)
                     )
                 }
             }
@@ -174,21 +199,26 @@ fun FlagshipAppHeader(
                 style = MaterialTheme.typography.labelSmall,
                 color = FlagshipMuted,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.alpha(1f - collapseProgress)
             )
         }
         if (showActions) {
             if (showNotifications) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.Top)
-                        .padding(4.dp)
-                        .size(16.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.error),
-                    contentAlignment = Alignment.Center
+                AnimatedVisibility(
+                    visible = unreadCount > 0,
+                    enter = scaleIn(spring(dampingRatio = 0.45f)) + fadeIn(),
+                    exit = scaleOut() + fadeOut()
                 ) {
-                    if (unreadCount > 0) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(4.dp)
+                            .defaultMinSize(minWidth = 16.dp, minHeight = 16.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.error),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Text(
                             text = if (unreadCount > 9) "9+" else unreadCount.toString(),
                             style = MaterialTheme.typography.labelSmall,
@@ -394,16 +424,21 @@ fun FlagshipAttendanceScreen(
     val grouped = remember(uiState.recentAttendanceLogs) {
         uiState.recentAttendanceLogs.groupBy { runCatching { LocalDate.parse(it.dateIso) }.getOrNull() }
     }
+    val listState = rememberLazyListState()
+    val collapseProgress = rememberTitleCollapse(listState)
 
     Column(modifier = Modifier.fillMaxSize().background(FlagshipCanvas)) {
         FlagshipAppHeader(
             campusName = uiState.profile.collegeName,
             userName = uiState.profile.name,
             onNotifications = onOpenNotifications,
-            onProfile = onOpenProfile
+            onProfile = onOpenProfile,
+            collapsedTitle = stringResource(R.string.attendance_page_title),
+            collapseProgress = collapseProgress
         )
         val ws = windowSize
         androidx.compose.foundation.lazy.LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
             contentPadding = PaddingValues(
                 start = C1Spacing.pagePadding(ws),

@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -77,6 +78,7 @@ import `in`.campusone.app.ui.components.C1EmptyState
 import `in`.campusone.app.ui.components.C1ErrorState
 import `in`.campusone.app.ui.components.C1SectionHeader
 import `in`.campusone.app.ui.components.C1SurfaceCard
+import `in`.campusone.app.ui.components.rememberTitleCollapse
 import `in`.campusone.app.ui.components.C1LoadingState
 import `in`.campusone.app.ui.components.C1StatusChip
 import `in`.campusone.app.ui.components.C1TextField
@@ -123,6 +125,8 @@ fun NoticeBoardScreen(
     var selectedNoticeId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedCategory by rememberSaveable { mutableStateOf<String?>(null) }
     val filter = NoticeFilter.entries[filterIndex]
+    val listState = rememberLazyListState()
+    val collapseProgress = rememberTitleCollapse(listState)
 
     val selectedNotice = uiState.notices.firstOrNull { it.id == selectedNoticeId }
 
@@ -188,9 +192,12 @@ fun NoticeBoardScreen(
                 campusName = uiState.profile.collegeName,
                 userName = uiState.profile.name,
                 onNotifications = onOpenNotifications,
-                onProfile = onOpenProfile
+                onProfile = onOpenProfile,
+                collapsedTitle = stringResource(R.string.notices_title),
+                collapseProgress = collapseProgress
             )
             LazyColumn(
+                state = listState,
                 modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(
                 start = C1Spacing.lg,
