@@ -215,7 +215,7 @@ fun FlagshipAppHeader(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(4.dp)
-                            .sizeIn(minWidth = 16.dp, minHeight = 16.dp)
+                            .widthIn(min = 16.dp).heightIn(min = 16.dp)
                             .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.error),
                         contentAlignment = Alignment.Center
