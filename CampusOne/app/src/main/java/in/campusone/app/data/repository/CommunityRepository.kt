@@ -190,7 +190,7 @@ class CommunityRepository @Inject constructor(
     suspend fun refreshNotifications(userId: String): Result<Unit> = runCatching {
         if (!supabaseSync.isSyncedEnabled()) return@runCatching
         val remote = supabaseSync.downloadNotifications(userId)
-        dao.upsertNotifications(remote.map { it.toNotificationEntity(userId) })
+        dao.replaceNotifications(userId, remote.map { it.toNotificationEntity(userId) })
     }
 
     suspend fun markNotificationRead(notificationId: String, userId: String) {
@@ -201,6 +201,13 @@ class CommunityRepository @Inject constructor(
     suspend fun markAllNotificationsRead(userId: String) {
         dao.markAllNotificationsRead(userId)
         supabaseSync.markAllNotificationsRead(userId)
+    }
+
+    suspend fun deleteNotification(notificationId: String, userId: String): Result<Unit> = runCatching {
+        check(supabaseSync.deleteNotification(notificationId, userId)) {
+            "Could not delete notification from the server. Please retry."
+        }
+        dao.deleteNotification(notificationId, userId)
     }
 
     private fun Map<String, Any>.toPostEntity(liked: Set<String>): CommunityPostEntity {
@@ -242,7 +249,9 @@ class CommunityRepository @Inject constructor(
             targetType = this["target_type"] as? String ?: "",
             targetId = this["target_id"] as? String ?: "",
             isRead = this["is_read"] == true,
-            createdAtMillis = long(this["created_at"])
+            createdAtMillis = long(this["created_at"]),
+            attachmentUrl = this["attachment_url"] as? String,
+            attachmentType = this["attachment_type"] as? String
         )
 
     private fun CommunityPostEntity.toModel() = CommunityPost(
@@ -280,7 +289,9 @@ class CommunityRepository @Inject constructor(
         targetType = targetType,
         targetId = targetId,
         isRead = isRead,
-        createdAtMillis = createdAtMillis
+        createdAtMillis = createdAtMillis,
+        attachmentUrl = attachmentUrl,
+        attachmentType = attachmentType
     )
 
     private fun role(value: String?): UserRole = when (value?.uppercase()) {

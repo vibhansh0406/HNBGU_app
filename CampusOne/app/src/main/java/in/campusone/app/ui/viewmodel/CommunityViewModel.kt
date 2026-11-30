@@ -284,6 +284,16 @@ class CommunityViewModel @Inject constructor(
         }
     }
 
+    fun deleteNotification(notificationId: String) {
+        val uid = _uiState.value.profile.uid
+        if (uid.isBlank()) return
+        viewModelScope.launch {
+            repository.deleteNotification(notificationId, uid)
+                .onSuccess { _messages.emit("Notification deleted") }
+                .onFailure { _messages.emit(it.message ?: "Could not delete notification.") }
+        }
+    }
+
     private fun CommunityUiState.withVisiblePosts(): CommunityUiState {
         val sorted = CommunityFilter.apply(
             posts = posts,
