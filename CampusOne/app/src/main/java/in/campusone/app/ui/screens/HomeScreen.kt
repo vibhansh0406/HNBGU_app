@@ -579,7 +579,7 @@ private fun QuickActionsSection(onOpenMore: (MoreSubScreen) -> Unit) {
     val actions = listOf(
         HomeQuickAction(Icons.AutoMirrored.Filled.Assignment, R.string.qa_assignments, R.string.qa_assignments_desc, MoreSubScreen.ASSIGNMENTS),
         HomeQuickAction(Icons.AutoMirrored.Filled.EventNote, R.string.qa_exams, R.string.qa_exams_desc, MoreSubScreen.EXAMS_SYLLABUS),
-        HomeQuickAction(Icons.AutoMirrored.Filled.MenuBook, R.string.qa_notes, R.string.qa_notes_desc, MoreSubScreen.NOTES_PYQ),
+        HomeQuickAction(Icons.Filled.MenuBook, R.string.qa_notes, R.string.qa_notes_desc, MoreSubScreen.NOTES_PYQ),
         HomeQuickAction(Icons.Default.Search, R.string.qa_lost_found, R.string.qa_lost_found_desc, MoreSubScreen.LOST_FOUND),
         HomeQuickAction(Icons.Default.ContactPhone, R.string.qa_directory, R.string.qa_directory_desc, MoreSubScreen.DIRECTORY)
     )
