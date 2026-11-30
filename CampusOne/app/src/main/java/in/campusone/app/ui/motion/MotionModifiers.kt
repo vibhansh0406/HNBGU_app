@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.ui.theme.componentColors
@@ -62,7 +63,7 @@ fun Modifier.shimmer(shape: Shape = RectangleShape): Modifier = composed {
         val path = when (outline) {
             is Outline.Rectangle -> Path().apply { addRect(outline.rect) }
             is Outline.Generic -> outline.path
-            else -> Path().apply { addRect(0f, 0f, size.width, size.height) }
+            else -> Path().apply { addRect(Rect(0f, 0f, size.width, size.height)) }
         }
         val band = size.width * 0.6f
         onDrawBehind {

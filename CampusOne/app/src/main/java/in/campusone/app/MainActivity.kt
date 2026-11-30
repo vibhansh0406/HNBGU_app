@@ -425,7 +425,7 @@ fun CampusOneRoot(
             Box(modifier = Modifier.widthIn(max = 560.dp).fillMaxSize()) {
                 BrandSignIn(
                     onGoogleSignIn = onGoogleSignIn,
-                    isSigningIn = signInInFlight
+                    isSigningIn = isSigningIn
                 )
             }
         }
