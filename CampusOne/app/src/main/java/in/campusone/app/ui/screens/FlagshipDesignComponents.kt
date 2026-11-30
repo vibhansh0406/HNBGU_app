@@ -172,7 +172,7 @@ fun FlagshipAppHeader(
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = FlagshipBrand,
-                    modifier = Modifier.alpha(1f - collapseProgress)
+                    modifier = Modifier.graphicsLayer { alpha = 1f - collapseProgress }
                 )
                 Spacer(Modifier.width(6.dp))
                 Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = C1Radius.pill) {
@@ -182,7 +182,7 @@ fun FlagshipAppHeader(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                         fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.alpha(1f - collapseProgress)
+                    modifier = Modifier.graphicsLayer { alpha = 1f - collapseProgress }
                     )
                 }
                 collapsedTitle?.let { title ->
@@ -191,7 +191,7 @@ fun FlagshipAppHeader(
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = FlagshipBrand,
-                        modifier = Modifier.alpha(collapseProgress)
+                        modifier = Modifier.graphicsLayer { alpha = collapseProgress }
                     )
                 }
             }
@@ -201,7 +201,7 @@ fun FlagshipAppHeader(
                 color = FlagshipMuted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.alpha(1f - collapseProgress)
+                modifier = Modifier.graphicsLayer { alpha = 1f - collapseProgress }
             )
         }
         if (showActions) {
@@ -215,7 +215,7 @@ fun FlagshipAppHeader(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(4.dp)
-                            .defaultMinSize(minWidth = 16.dp, minHeight = 16.dp)
+                            .sizeIn(minWidth = 16.dp, minHeight = 16.dp)
                             .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.error),
                         contentAlignment = Alignment.Center
