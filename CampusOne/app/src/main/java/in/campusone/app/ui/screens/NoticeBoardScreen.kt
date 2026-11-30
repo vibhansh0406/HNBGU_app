@@ -338,7 +338,7 @@ fun NoticeBoardScreen(
                     }
                 }
                 items(displayedNotices, key = { it.id }) { notice ->
-                    androidx.compose.foundation.layout.Box(modifier = Modifier.noticeSharedBounds(notice.id)) {
+                    androidx.compose.foundation.layout.Box(modifier = Modifier) {
                         NoticeListCard(
                             notice = notice,
                             onClick = {
@@ -369,7 +369,7 @@ fun NoticeBoardScreen(
             } else {
                 // State 6: Successfully loaded with announcements
                 items(displayedNotices, key = { it.id }) { notice ->
-                    androidx.compose.foundation.layout.Box(modifier = Modifier.noticeSharedBounds(notice.id)) {
+                    androidx.compose.foundation.layout.Box(modifier = Modifier) {
                         NoticeListCard(
                             notice = notice,
                             onClick = {
