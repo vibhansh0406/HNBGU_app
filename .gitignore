@@ -83,3 +83,5 @@ google-services.json
 
 # Supabase local
 .supabase/
+# Agent attachment staging
+.andcode-attachments/
