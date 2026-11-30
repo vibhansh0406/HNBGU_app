@@ -49,9 +49,6 @@ class SettingsViewModel @Inject constructor(
     val eventRemindersEnabled = preferences.eventRemindersEnabled.stateIn(
         viewModelScope, SharingStarted.WhileSubscribed(5_000), true
     )
-    val themeMode = preferences.themeMode.stateIn(
-        viewModelScope, SharingStarted.WhileSubscribed(5_000), "system"
-    )
 
     fun setLanguage(language: String) = viewModelScope.launch { preferences.switchLanguage(language) }
     fun setThemeMode(mode: String) = viewModelScope.launch { preferences.setThemeMode(mode) }
