@@ -465,10 +465,10 @@ private fun TodaySchedulePreview(
                                 Text("${slot.subjectCode} · ${slot.roomNumber}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             when (evaluated.state) {
-                                SlotLiveState.ONGOING -> FlagshipPill("LIVE")
-                                SlotLiveState.UP_NEXT -> FlagshipPill("UP NEXT", background = MaterialTheme.colorScheme.tertiaryContainer, foreground = MaterialTheme.colorScheme.onTertiaryContainer)
-                                SlotLiveState.COMPLETED -> FlagshipPill("DONE", background = MaterialTheme.colorScheme.surfaceVariant, foreground = MaterialTheme.colorScheme.onSurfaceVariant)
-                                SlotLiveState.UPCOMING_LATER -> FlagshipPill("LATER", background = MaterialTheme.colorScheme.surfaceVariant, foreground = MaterialTheme.colorScheme.onSurfaceVariant)
+                                SlotLiveState.ONGOING -> FlagshipPill("Live")
+                                SlotLiveState.UP_NEXT -> FlagshipPill("Up next", background = MaterialTheme.colorScheme.tertiaryContainer, foreground = MaterialTheme.colorScheme.onTertiaryContainer)
+                                SlotLiveState.COMPLETED -> FlagshipPill("Done", background = MaterialTheme.colorScheme.surfaceVariant, foreground = MaterialTheme.colorScheme.onSurfaceVariant)
+                                SlotLiveState.UPCOMING_LATER -> FlagshipPill("Later", background = MaterialTheme.colorScheme.surfaceVariant, foreground = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                         if (index != entries.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

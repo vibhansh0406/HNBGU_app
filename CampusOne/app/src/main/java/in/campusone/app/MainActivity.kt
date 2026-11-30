@@ -1,5 +1,13 @@
 package `in`.campusone.app
 
+import androidx.compose.runtime.CompositionLocalProvider
+import `in`.campusone.app.ui.components.C1CommandPalette
+import `in`.campusone.app.ui.components.C1NavRail
+import `in`.campusone.app.ui.components.LocalOpenCommandPalette
+import `in`.campusone.app.ui.components.c1GlobalShortcuts
+import `in`.campusone.app.ui.components.rememberAppCommands
+import `in`.campusone.app.ui.theme.C1WindowSize
+import `in`.campusone.app.ui.theme.LocalWindowSize
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -349,6 +357,7 @@ fun CampusOneRoot(
     val stateHolder = rememberSaveableStateHolder()
     var currentTab by rememberSaveable { mutableStateOf(BottomNavTab.HOME) }
     var pendingMoreScreen by rememberSaveable { mutableStateOf<MoreSubScreen?>(null) }
+    var paletteOpen by rememberSaveable { mutableStateOf(false) }
     var pendingNoticeId by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingCommunityPostId by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingAssignmentId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -459,171 +468,211 @@ fun CampusOneRoot(
         return
     }
 
-    Scaffold(
-        containerColor = Color.Transparent,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        bottomBar = {
-            val destinations = listOf(
-                C1NavDestination(Icons.Default.Home, Icons.Outlined.Home, stringResource(R.string.nav_home)),
-                C1NavDestination(Icons.Default.CheckCircle, Icons.Outlined.CheckCircle, stringResource(R.string.nav_attendance)),
-                C1NavDestination(Icons.Default.Schedule, Icons.Outlined.Schedule, stringResource(R.string.nav_timetable)),
-                C1NavDestination(Icons.Default.Campaign, Icons.Outlined.Campaign, stringResource(R.string.nav_notices), coreState.unreadNoticeCount),
-                C1NavDestination(Icons.Filled.MenuBook, Icons.Filled.MenuBook, stringResource(R.string.nav_more), unreadNotifications)
-            )
-            C1BottomBar(
-                destinations = destinations,
-                selectedIndex = currentTab.ordinal,
-                onSelect = { currentTab = BottomNavTab.entries[it] }
-            )
-        }
-    ) { innerPadding ->
-        androidx.compose.foundation.layout.Box(
-            modifier = Modifier.fillMaxSize().padding(innerPadding),
-            contentAlignment = Alignment.TopCenter
+    val navDestinations = listOf(
+        C1NavDestination(Icons.Default.Home, Icons.Outlined.Home, stringResource(R.string.nav_home)),
+        C1NavDestination(Icons.Default.CheckCircle, Icons.Outlined.CheckCircle, stringResource(R.string.nav_attendance)),
+        C1NavDestination(Icons.Default.Schedule, Icons.Outlined.Schedule, stringResource(R.string.nav_timetable)),
+        C1NavDestination(Icons.Default.Campaign, Icons.Outlined.Campaign, stringResource(R.string.nav_notices), coreState.unreadNoticeCount),
+        C1NavDestination(Icons.Filled.MenuBook, Icons.Filled.MenuBook, stringResource(R.string.nav_more), unreadNotifications)
+    )
+    val railMode = LocalWindowSize.current != C1WindowSize.COMPACT
+    CompositionLocalProvider(LocalOpenCommandPalette provides { paletteOpen = true }) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .c1GlobalShortcuts(
+                    onPalette = { paletteOpen = true },
+                    onTab = { currentTab = BottomNavTab.entries[it] }
+                )
         ) {
-            androidx.compose.foundation.layout.Box(
-                modifier = Modifier.widthIn(max = 1120.dp).fillMaxSize()
-            ) {
-            PredictiveBackNav(
-                enabled = currentTab != BottomNavTab.HOME,
-                onBack = { currentTab = BottomNavTab.HOME }
-            ) {
-                AnimatedContent(
-                    targetState = currentTab,
-                    transitionSpec = fadeThrough<BottomNavTab>(),
-                    label = "bottomTabTransition"
-                ) { tab ->
-                stateHolder.SaveableStateProvider(tab.name) {
-                    when (tab) {
-                        BottomNavTab.HOME -> HomeScreen(
-                        uiState = coreState,
-                        campusEvents = studyCampusState.events,
-                        nextThreeDeadlines = studyCampusState.nextThreeDeadlines,
-                        nextUpcomingExam = studyCampusState.nextUpcomingExam,
-                        dataRefreshError = noticesSyncError,
-                        onOpenProfile = {
-                            pendingMoreScreen = MoreSubScreen.PROFILE
-                            currentTab = BottomNavTab.MORE
-                        },
-                        onOpenNotifications = {
-                            pendingMoreScreen = MoreSubScreen.NOTIFICATIONS
-                            currentTab = BottomNavTab.MORE
-                        },
-                        onOpenAttendance = { currentTab = BottomNavTab.ATTENDANCE },
-                        onOpenTimetable = { currentTab = BottomNavTab.TIMETABLE },
-                        onOpenNotices = { currentTab = BottomNavTab.NOTICES },
-                        onOpenNotice = { noticeId ->
-                            coreViewModel.markNoticeRead(noticeId)
-                            currentTab = BottomNavTab.NOTICES
-                        },
-                        onOpenMore = { screen ->
-                            pendingMoreScreen = screen
-                            currentTab = BottomNavTab.MORE
-                        },
-                        onRetryRefresh = coreViewModel::refreshNotices,
-                        unreadNotifications = unreadNotifications
-                    )
-                        BottomNavTab.ATTENDANCE -> FlagshipAttendanceScreen(
-                        uiState = coreState,
-                        onMarkAttendance = coreViewModel::markAttendance,
-                        onTargetPctChange = coreViewModel::updateTargetPercentage,
-                        onOpenNotifications = {
-                            pendingMoreScreen = MoreSubScreen.NOTIFICATIONS
-                            currentTab = BottomNavTab.MORE
-                        },
-                        onOpenProfile = {
-                            pendingMoreScreen = MoreSubScreen.PROFILE
-                            currentTab = BottomNavTab.MORE
-                        }
+            if (railMode) {
+                C1NavRail(
+                    destinations = navDestinations,
+                    selectedIndex = currentTab.ordinal,
+                    onSelect = { currentTab = BottomNavTab.entries[it] },
+                    searchLabel = stringResource(R.string.cmd_open),
+                    onSearch = { paletteOpen = true }
+                )
+            }
+            Box(modifier = Modifier.weight(1f).fillMaxSize()) {
+            Scaffold(
+                containerColor = Color.Transparent,
+                snackbarHost = { SnackbarHost(snackbarHostState) },
+                bottomBar = {
+                    if (!railMode) {
+                        C1BottomBar(
+                            destinations = navDestinations,
+                            selectedIndex = currentTab.ordinal,
+                            onSelect = { currentTab = BottomNavTab.entries[it] }
                         )
-                        BottomNavTab.TIMETABLE -> TimetableScreen(
-                        uiState = coreState,
-                        onUpdateReminderMinutes = coreViewModel::updateReminderLeadMinutes,
-                        onRefresh = coreViewModel::refreshTimetable,
-                        onOpenNotifications = {
-                            pendingMoreScreen = MoreSubScreen.NOTIFICATIONS
-                            currentTab = BottomNavTab.MORE
-                        },
-                        onOpenProfile = {
-                            pendingMoreScreen = MoreSubScreen.PROFILE
-                            currentTab = BottomNavTab.MORE
-                        }
-                        )
-                        BottomNavTab.NOTICES -> NoticeBoardScreen(
-                        uiState = coreState,
-                        onMarkNoticeRead = coreViewModel::markNoticeRead,
-                        onMarkAllRead = coreViewModel::markAllNoticesRead,
-                        onPostNotice = coreViewModel::postNotice,
-                        onUploadNoticeAttachment = coreViewModel::uploadNoticeAttachment,
-                        dataRefreshError = noticesSyncError,
-                        onRetryRefresh = coreViewModel::refreshNotices,
-                        focusNoticeId = pendingNoticeId,
-                        onFocusConsumed = { pendingNoticeId = null },
-                        onOpenNotifications = {
-                            pendingMoreScreen = MoreSubScreen.NOTIFICATIONS
-                            currentTab = BottomNavTab.MORE
-                        },
-                        onOpenProfile = {
-                            pendingMoreScreen = MoreSubScreen.PROFILE
-                            currentTab = BottomNavTab.MORE
-                        }
-                        )
-                        BottomNavTab.MORE -> MoreHubScreen(
-                        uiState = studyCampusState,
-                        viewModel = studyCampusViewModel,
-                        onSignOut = {
-                            onSignOut()
-                            currentTab = BottomNavTab.HOME
-                        },
-                        onOpenTimetable = { currentTab = BottomNavTab.TIMETABLE },
-                        onOpenAttendance = { currentTab = BottomNavTab.ATTENDANCE },
-                        onOpenNotices = { currentTab = BottomNavTab.NOTICES },
-                        deepLink = pendingMoreScreen,
-                        onDeepLinkConsumed = { pendingMoreScreen = null },
-                        communityViewModel = communityViewModel,
-                        coreViewModel = coreViewModel,
-                        onNotificationNavigate = { targetType, targetId ->
-                            when (targetType) {
-                                "NOTICE" -> {
-                                    pendingNoticeId = targetId
-                                    coreViewModel.refreshNotices()
+                    }
+                }
+            ) { innerPadding ->
+                androidx.compose.foundation.layout.Box(
+                    modifier = Modifier.fillMaxSize().padding(innerPadding),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    androidx.compose.foundation.layout.Box(
+                        modifier = Modifier.widthIn(max = 1120.dp).fillMaxSize()
+                    ) {
+                    PredictiveBackNav(
+                        enabled = currentTab != BottomNavTab.HOME,
+                        onBack = { currentTab = BottomNavTab.HOME }
+                    ) {
+                        AnimatedContent(
+                            targetState = currentTab,
+                            transitionSpec = fadeThrough<BottomNavTab>(),
+                            label = "bottomTabTransition"
+                        ) { tab ->
+                        stateHolder.SaveableStateProvider(tab.name) {
+                            when (tab) {
+                                BottomNavTab.HOME -> HomeScreen(
+                                uiState = coreState,
+                                campusEvents = studyCampusState.events,
+                                nextThreeDeadlines = studyCampusState.nextThreeDeadlines,
+                                nextUpcomingExam = studyCampusState.nextUpcomingExam,
+                                dataRefreshError = noticesSyncError,
+                                onOpenProfile = {
+                                    pendingMoreScreen = MoreSubScreen.PROFILE
+                                    currentTab = BottomNavTab.MORE
+                                },
+                                onOpenNotifications = {
+                                    pendingMoreScreen = MoreSubScreen.NOTIFICATIONS
+                                    currentTab = BottomNavTab.MORE
+                                },
+                                onOpenAttendance = { currentTab = BottomNavTab.ATTENDANCE },
+                                onOpenTimetable = { currentTab = BottomNavTab.TIMETABLE },
+                                onOpenNotices = { currentTab = BottomNavTab.NOTICES },
+                                onOpenNotice = { noticeId ->
+                                    coreViewModel.markNoticeRead(noticeId)
                                     currentTab = BottomNavTab.NOTICES
-                                }
-                                "ASSIGNMENT" -> {
-                                    pendingAssignmentId = targetId
-                                    pendingMoreScreen = MoreSubScreen.ASSIGNMENTS
+                                },
+                                onOpenMore = { screen ->
+                                    pendingMoreScreen = screen
                                     currentTab = BottomNavTab.MORE
-                                }
-                                "POST" -> {
-                                    pendingCommunityPostId = targetId
-                                    pendingMoreScreen = MoreSubScreen.COMMUNITY
+                                },
+                                onRetryRefresh = coreViewModel::refreshNotices,
+                                unreadNotifications = unreadNotifications
+                            )
+                                BottomNavTab.ATTENDANCE -> FlagshipAttendanceScreen(
+                                uiState = coreState,
+                                onMarkAttendance = coreViewModel::markAttendance,
+                                onTargetPctChange = coreViewModel::updateTargetPercentage,
+                                onOpenNotifications = {
+                                    pendingMoreScreen = MoreSubScreen.NOTIFICATIONS
                                     currentTab = BottomNavTab.MORE
-                                }
-                                "ADMIN" -> {
-                                    pendingMoreScreen = MoreSubScreen.SUPER_ADMIN_MODERATION
-                                    currentTab = BottomNavTab.MORE
-                                }
-                                "ROLE_REQUEST" -> {
-                                    pendingMoreScreen = MoreSubScreen.SUPER_ADMIN_ROLES
-                                    currentTab = BottomNavTab.MORE
-                                }
-                                "PROFILE" -> {
+                                },
+                                onOpenProfile = {
                                     pendingMoreScreen = MoreSubScreen.PROFILE
                                     currentTab = BottomNavTab.MORE
                                 }
+                                )
+                                BottomNavTab.TIMETABLE -> TimetableScreen(
+                                uiState = coreState,
+                                onUpdateReminderMinutes = coreViewModel::updateReminderLeadMinutes,
+                                onRefresh = coreViewModel::refreshTimetable,
+                                onOpenNotifications = {
+                                    pendingMoreScreen = MoreSubScreen.NOTIFICATIONS
+                                    currentTab = BottomNavTab.MORE
+                                },
+                                onOpenProfile = {
+                                    pendingMoreScreen = MoreSubScreen.PROFILE
+                                    currentTab = BottomNavTab.MORE
+                                }
+                                )
+                                BottomNavTab.NOTICES -> NoticeBoardScreen(
+                                uiState = coreState,
+                                onMarkNoticeRead = coreViewModel::markNoticeRead,
+                                onMarkAllRead = coreViewModel::markAllNoticesRead,
+                                onPostNotice = coreViewModel::postNotice,
+                                onUploadNoticeAttachment = coreViewModel::uploadNoticeAttachment,
+                                dataRefreshError = noticesSyncError,
+                                onRetryRefresh = coreViewModel::refreshNotices,
+                                focusNoticeId = pendingNoticeId,
+                                onFocusConsumed = { pendingNoticeId = null },
+                                onOpenNotifications = {
+                                    pendingMoreScreen = MoreSubScreen.NOTIFICATIONS
+                                    currentTab = BottomNavTab.MORE
+                                },
+                                onOpenProfile = {
+                                    pendingMoreScreen = MoreSubScreen.PROFILE
+                                    currentTab = BottomNavTab.MORE
+                                }
+                                )
+                                BottomNavTab.MORE -> MoreHubScreen(
+                                uiState = studyCampusState,
+                                viewModel = studyCampusViewModel,
+                                onSignOut = {
+                                    onSignOut()
+                                    currentTab = BottomNavTab.HOME
+                                },
+                                onOpenTimetable = { currentTab = BottomNavTab.TIMETABLE },
+                                onOpenAttendance = { currentTab = BottomNavTab.ATTENDANCE },
+                                onOpenNotices = { currentTab = BottomNavTab.NOTICES },
+                                deepLink = pendingMoreScreen,
+                                onDeepLinkConsumed = { pendingMoreScreen = null },
+                                communityViewModel = communityViewModel,
+                                coreViewModel = coreViewModel,
+                                onNotificationNavigate = { targetType, targetId ->
+                                    when (targetType) {
+                                        "NOTICE" -> {
+                                            pendingNoticeId = targetId
+                                            coreViewModel.refreshNotices()
+                                            currentTab = BottomNavTab.NOTICES
+                                        }
+                                        "ASSIGNMENT" -> {
+                                            pendingAssignmentId = targetId
+                                            pendingMoreScreen = MoreSubScreen.ASSIGNMENTS
+                                            currentTab = BottomNavTab.MORE
+                                        }
+                                        "POST" -> {
+                                            pendingCommunityPostId = targetId
+                                            pendingMoreScreen = MoreSubScreen.COMMUNITY
+                                            currentTab = BottomNavTab.MORE
+                                        }
+                                        "ADMIN" -> {
+                                            pendingMoreScreen = MoreSubScreen.SUPER_ADMIN_MODERATION
+                                            currentTab = BottomNavTab.MORE
+                                        }
+                                        "ROLE_REQUEST" -> {
+                                            pendingMoreScreen = MoreSubScreen.SUPER_ADMIN_ROLES
+                                            currentTab = BottomNavTab.MORE
+                                        }
+                                        "PROFILE" -> {
+                                            pendingMoreScreen = MoreSubScreen.PROFILE
+                                            currentTab = BottomNavTab.MORE
+                                        }
+                                    }
+                                },
+                                focusPostId = pendingCommunityPostId,
+                                onFocusPostConsumed = { pendingCommunityPostId = null },
+                                focusAssignmentId = pendingAssignmentId,
+                                onFocusAssignmentConsumed = { pendingAssignmentId = null }
+                            )
                             }
-                        },
-                        focusPostId = pendingCommunityPostId,
-                        onFocusPostConsumed = { pendingCommunityPostId = null },
-                        focusAssignmentId = pendingAssignmentId,
-                        onFocusAssignmentConsumed = { pendingAssignmentId = null }
-                    )
+                        }
+                    }
                     }
                 }
             }
+        }
             }
         }
+        if (paletteOpen) {
+            C1CommandPalette(
+                commands = rememberAppCommands(
+                    showShortcuts = railMode,
+                    onTab = { currentTab = BottomNavTab.entries[it] },
+                    onMore = {
+                        pendingMoreScreen = it
+                        currentTab = BottomNavTab.MORE
+                    }
+                ),
+                placeholder = stringResource(R.string.cmd_placeholder),
+                emptyText = stringResource(R.string.cmd_empty),
+                onDismiss = { paletteOpen = false }
+            )
+        }
     }
-}
 
 }

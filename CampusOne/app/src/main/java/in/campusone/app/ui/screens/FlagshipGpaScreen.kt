@@ -123,7 +123,7 @@ fun FlagshipGpaCalculatorScreen(
             item {
                 FlagshipCard(containerColor = MaterialTheme.colorScheme.primaryContainer) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("LIVE FORECAST", color = MaterialTheme.colorScheme.onPrimaryContainer, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
+                        Text("Live forecast", color = MaterialTheme.colorScheme.onPrimaryContainer, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                         FlagshipPill("Calculated from inputs", extendedColors.successContainer, extendedColors.onSuccessContainer)
                     }
                     Spacer(Modifier.height(10.dp))
