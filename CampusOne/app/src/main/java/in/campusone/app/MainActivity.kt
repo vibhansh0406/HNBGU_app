@@ -178,9 +178,10 @@ class MainActivity : AppCompatActivity() {
                                                     deviceName = android.os.Build.MODEL,
                                                     email = account.email ?: ""
                                                 )
-                                            }
-                                        }
-                                    }
+        }
+    }
+}
+}
                                 } else {
                                     android.widget.Toast.makeText(
                                         this@MainActivity,
@@ -191,7 +192,6 @@ class MainActivity : AppCompatActivity() {
             }
             }
         }
-    }
                 } else {
                     val err = task.exception
                     val code = (err as? com.google.android.gms.common.api.ApiException)?.statusCode ?: -1
