@@ -7,9 +7,10 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.drawOutline
 import androidx.compose.ui.unit.dp
 
 /**
@@ -33,8 +34,16 @@ fun Modifier.c1Depth(shape: Shape, depth: C1Depth = C1Depth.Raised): Modifier = 
         val edge = if (depth == C1Depth.Floating) 0.14f else 0.07f
         Modifier.drawWithContent {
             drawContent()
-            drawOutline(
-                outline = shape.createOutline(size, layoutDirection, this),
+            val outline = shape.createOutline(size, layoutDirection, this)
+            val path = Path().apply {
+                when (outline) {
+                    is Outline.Rectangle -> addRect(outline.rect)
+                    is Outline.Rounded -> addRoundRect(outline.roundRect)
+                    is Outline.Generic -> addPath(outline.path)
+                }
+            }
+            drawPath(
+                path = path,
                 brush = Brush.verticalGradient(
                     colors = listOf(Color.White.copy(alpha = edge), Color.Transparent),
                     endY = size.height * 0.5f
