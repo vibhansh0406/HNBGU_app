@@ -240,7 +240,7 @@ serve(async (req) => {
 
     const isActiveProfile = profile != null && profile.is_suspended !== true;
     const isApprovedModerator = isActiveProfile && profile?.role === "MODERATOR" &&
-      profile?.verified_role === true && profile?.is_moderator_approved === true;
+      profile?.is_moderator_approved === true;
     const canSendCollegeNotifications = isActiveProfile && (
       profile?.role === "SUPER_ADMIN" ||
       (profile?.role === "ADMIN" && profile?.verified_role === true) ||
