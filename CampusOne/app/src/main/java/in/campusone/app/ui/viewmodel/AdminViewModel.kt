@@ -355,6 +355,32 @@ class AdminViewModel @Inject constructor(
         }
     }
 
+    /**
+     * All notice composers (main Notice Board and Admin Panel) publish through
+     * CoreCampusRepository so UUIDs, moderator audience and Supabase payloads
+     * stay consistent. Existing IDs are preserved when editing a notice.
+     */
+    fun publishNotice(notice: NoticeEntity) {
+        viewModelScope.launch {
+            val result = coreCampusRepository.postNotice(
+                profile = _uiState.value.profile,
+                title = notice.title,
+                body = notice.body,
+                attachmentUrl = notice.attachmentUrl,
+                attachmentType = notice.attachmentType,
+                isPinned = notice.isPinned,
+                category = notice.category,
+                priority = notice.priority,
+                isOfficial = notice.isOfficial,
+                noticeId = notice.id
+            )
+            _messages.emit(
+                if (result.isSuccess) "Notice published successfully"
+                else result.exceptionOrNull()?.message ?: "Notice could not be published"
+            )
+        }
+    }
+
     fun saveNoticeRemote(notice: NoticeEntity, shouldNotify: Boolean = true) {
         viewModelScope.launch {
             val (synced, pushed) = repository.saveNoticeRemote(notice, shouldNotify)
