@@ -173,6 +173,9 @@ class SupabaseSyncRepository @Inject constructor(
     suspend fun adminSetSuspended(uid: String, suspended: Boolean): Boolean =
         callAdmin("admin_set_suspended", mapOf("p_uid" to uid, "p_suspended" to suspended))
 
+    suspend fun adminSetModeratorScope(uid: String, scope: String): Boolean =
+        callAdmin("admin_set_moderator_scope", mapOf("p_uid" to uid, "p_scope" to scope.trim()))
+
     suspend fun adminDeleteUser(uid: String): Boolean =
         callAdmin("admin_delete_user", mapOf("p_uid" to uid))
 
