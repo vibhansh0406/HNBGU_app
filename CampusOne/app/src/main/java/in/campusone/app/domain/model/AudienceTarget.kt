@@ -55,6 +55,9 @@ data class AudienceTarget(
     )
 
     companion object {
+        fun initialFor(profile: UserProfile): AudienceTarget =
+            if (profile.role == UserRole.ADMIN) AudienceTarget() else forProfile(profile)
+
         fun forProfile(profile: UserProfile) = AudienceTarget(
             campuses = listOf(profile.collegeName),
             courseIds = listOf(profile.courseId),
