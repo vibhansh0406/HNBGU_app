@@ -43,6 +43,37 @@ class ModeratorRepository @Inject constructor(
     /** Current logged-in profile (from main prefs). */
     val currentProfile: Flow<UserProfile> = prefs.userProfile
 
+    /** Refresh the Admin roster from authoritative Supabase profiles. */
+    suspend fun refreshModerators() {
+        val rows = supabaseSync.adminListModerators()
+        if (rows.isEmpty()) return
+        val profiles = rows.mapNotNull { row ->
+            val uid = row["id"] as? String ?: return@mapNotNull null
+            val role = runCatching {
+                UserRole.valueOf((row["role"] as? String ?: "MODERATOR").uppercase())
+            }.getOrDefault(UserRole.MODERATOR)
+            UserProfile(
+                uid = uid,
+                name = row["full_name"] as? String ?: "",
+                email = row["email"] as? String ?: "",
+                role = role,
+                verifiedRole = row["verified_role"] as? Boolean ?: false,
+                collegeId = row["college_id"] as? String ?: "hnbgu",
+                collegeName = row["college_name"] as? String ?: "",
+                courseId = row["course_id"] as? String ?: "",
+                courseName = row["course_name"] as? String ?: "",
+                semester = (row["semester"] as? Number)?.toInt() ?: 1,
+                section = row["section"] as? String ?: "A",
+                moderatorScope = row["moderator_scope"] as? String ?: "",
+                isModeratorApproved = row["is_moderator_approved"] as? Boolean ?: false,
+                onboardingCompleted = row["onboarding_completed"] as? Boolean ?: false
+            )
+        }
+        context.moderatorStore.edit { store ->
+            store[ModKeys.MODERATOR_LIST_JSON] = json.encodeToString(profiles)
+        }
+    }
+
     /**
      * Appoint a user as moderator for a given department scope.
      * Only an Admin can call this. The moderator is NOT active until `isApproved = true`.
