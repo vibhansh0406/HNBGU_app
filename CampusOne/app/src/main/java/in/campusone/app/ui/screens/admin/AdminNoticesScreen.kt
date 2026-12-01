@@ -344,6 +344,19 @@ private fun NoticeDialog(
                     label = "Body / Details",
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (canChooseAudience) {
+                    AudienceTargetingSelector(
+                        value = audienceTarget,
+                        onValueChange = onAudienceTargetChange,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    Text(
+                        "Audience: Your assigned academic section",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 C1TextField(
                     value = attachmentUrl,
                     onValueChange = onAttachmentUrlChange,
