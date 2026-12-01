@@ -522,13 +522,13 @@ class CoreCampusRepository @Inject constructor(
             "Only CRs, Moderators or Admins can post announcements."
         }
         require(audienceTarget.isValid()) { "Choose a complete audience before publishing." }
-        require(profile.role == UserRole.ADMIN || audienceTarget == AudienceTarget.forProfile(profile)) {
-            "Your account can only publish to its assigned academic section."
+        require(audienceTarget.canBePublishedBy(profile)) {
+            "Your account can only publish within its assigned academic scope."
         }
         require(!isOfficial || profile.role == UserRole.ADMIN) {
             "Only administrators can publish official announcements."
         }
-        val targetSectionKey = if (profile.role == UserRole.ADMIN && audienceTarget != AudienceTarget.forProfile(profile)) "global" else profile.sectionKey
+        val targetSectionKey = if (audienceTarget != AudienceTarget.forProfile(profile)) "global" else profile.sectionKey
         val now = System.currentTimeMillis()
         val resolvedNoticeId = noticeId?.takeIf { it.isNotBlank() }
             ?: java.util.UUID.randomUUID().toString()
