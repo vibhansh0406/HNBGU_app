@@ -176,6 +176,16 @@ class SupabaseSyncRepository @Inject constructor(
     suspend fun adminSetModeratorScope(uid: String, scope: String): Boolean =
         callAdmin("admin_set_moderator_scope", mapOf("p_uid" to uid, "p_scope" to scope.trim()))
 
+    suspend fun adminListModerators(): List<Map<String, Any>> {
+        if (!isSyncedEnabled()) return emptyList()
+        val response = supabaseClient.rpc("admin_list_moderators")
+        if (!response.isSuccess) {
+            logFailure("admin moderator roster", response.error)
+            return emptyList()
+        }
+        return response.data as? List<Map<String, Any>> ?: emptyList()
+    }
+
     suspend fun adminDeleteUser(uid: String): Boolean =
         callAdmin("admin_delete_user", mapOf("p_uid" to uid))
 
