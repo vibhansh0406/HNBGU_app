@@ -79,7 +79,7 @@ data class AudienceTarget(
                 "bsccomputerscience" to "bsc_cs",
                 "bsccs" to "bsc_cs"
             )
-            aliases[scope]?.let { return it }
+            aliases[scope]?.takeIf { it == profile.courseId }?.let { return it }
             val profileCourse = normalizeModeratorScope(profile.courseName)
             if (profile.courseId.isNotBlank() && (
                     profileCourse == scope ||
@@ -91,7 +91,7 @@ data class AudienceTarget(
                 normalizeModeratorScope(id) == scope ||
                     normalizeModeratorScope(label) == scope ||
                     normalizeModeratorScope(label.replace("hons", "", ignoreCase = true)) == scope
-            }?.first
+            }?.first?.takeIf { it == profile.courseId }
         }
 
         fun forModerator(profile: UserProfile): AudienceTarget {
@@ -99,8 +99,8 @@ data class AudienceTarget(
             return AudienceTarget(
                 campuses = listOf(profile.collegeName),
                 courseIds = listOf(scopedCourseId),
-                semesters = listOf(profile.semester.coerceIn(1, 8)),
-                sections = listOf(profile.section.uppercase().takeIf { it in listOf("A", "B", "C") } ?: "A")
+                semesters = listOf(profile.semester),
+                sections = listOf(profile.section.uppercase())
             )
         }
 
