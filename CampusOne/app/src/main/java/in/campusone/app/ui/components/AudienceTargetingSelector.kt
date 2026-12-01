@@ -23,21 +23,103 @@ import `in`.campusone.app.domain.model.HnbguAcademicCatalog
 fun AudienceTargetingSelector(
     value: AudienceTarget,
     onValueChange: (AudienceTarget) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    lockedCampus: String? = null,
+    lockedCourseId: String? = null
 ) {
+    val moderatorLocked = !lockedCampus.isNullOrBlank() && !lockedCourseId.isNullOrBlank()
+    val lockedCourseLabel = HnbguAcademicCatalog.courses.firstOrNull { it.first == lockedCourseId }?.second ?: lockedCourseId.orEmpty()
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text("Who should receive this?", style = MaterialTheme.typography.titleSmall)
-        AudienceCheckRow(
-            label = "Entire HNBGU",
-            checked = value.isEntireUniversity,
-            onCheckedChange = { checked ->
-                onValueChange(if (checked) AudienceTarget(isEntireUniversity = true) else AudienceTarget())
+        if (moderatorLocked) {
+            Text("Moderator access scope", style = MaterialTheme.typography.labelLarge)
+            AudienceCheckRow(
+                label = lockedCampus.orEmpty(),
+                checked = true,
+                onCheckedChange = {},
+                enabled = false
+            )
+            AudienceCheckRow(
+                label = lockedCourseLabel,
+                checked = true,
+                onCheckedChange = {},
+                enabled = false
+            )
+            Text("Semester", style = MaterialTheme.typography.labelLarge)
+            MultiAudienceOptions(
+                allLabel = "All semesters",
+                options = (1..8).map { it.toString() to "Semester $it" },
+                allSelected = value.allSemesters,
+                selected = value.semesters.map(Int::toString),
+                onAllChange = { all ->
+                    onValueChange(value.copy(
+                        isEntireUniversity = false,
+                        allCampuses = false,
+                        campuses = listOf(lockedCampus.orEmpty()),
+                        allCourses = false,
+                        courseIds = listOf(lockedCourseId.orEmpty()),
+                        allSemesters = all,
+                        semesters = if (all) emptyList() else value.semesters
+                    ))
+                },
+                onSelectionChange = { selected ->
+                    onValueChange(value.copy(
+                        isEntireUniversity = false,
+                        allCampuses = false,
+                        campuses = listOf(lockedCampus.orEmpty()),
+                        allCourses = false,
+                        courseIds = listOf(lockedCourseId.orEmpty()),
+                        allSemesters = false,
+                        semesters = selected.mapNotNull(String::toIntOrNull),
+                        allSections = false,
+                        sections = emptyList()
+                    ))
+                }
+            )
+            if (value.allSemesters || value.semesters.isNotEmpty()) {
+                Text("Section", style = MaterialTheme.typography.labelLarge)
+                MultiAudienceOptions(
+                    allLabel = "All sections",
+                    options = listOf("A" to "Section A", "B" to "Section B", "C" to "Section C"),
+                    allSelected = value.allSections,
+                    selected = value.sections,
+                    onAllChange = { all ->
+                        onValueChange(value.copy(
+                            isEntireUniversity = false,
+                            allCampuses = false,
+                            campuses = listOf(lockedCampus.orEmpty()),
+                            allCourses = false,
+                            courseIds = listOf(lockedCourseId.orEmpty()),
+                            allSections = all,
+                            sections = if (all) emptyList() else value.sections
+                        ))
+                    },
+                    onSelectionChange = { selected ->
+                        onValueChange(value.copy(
+                            isEntireUniversity = false,
+                            allCampuses = false,
+                            campuses = listOf(lockedCampus.orEmpty()),
+                            allCourses = false,
+                            courseIds = listOf(lockedCourseId.orEmpty()),
+                            allSections = false,
+                            sections = selected
+                        ))
+                    }
+                )
             }
-        )
-        if (!value.isEntireUniversity) {
+        } else {
+            AudienceCheckRow(
+                label = "Entire HNBGU",
+                checked = value.isEntireUniversity,
+                onCheckedChange = { checked ->
+                    onValueChange(if (checked) AudienceTarget(isEntireUniversity = true) else AudienceTarget())
+                }
+            )
+        }
+        if (!value.isEntireUniversity && !moderatorLocked) {
             Text("Campus", style = MaterialTheme.typography.labelLarge)
             MultiAudienceOptions(
                 allLabel = "All campuses",
@@ -135,13 +217,18 @@ private fun AudienceCheckRow(
     label: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
-    indent: Boolean = false
+    indent: Boolean = false,
+    enabled: Boolean = true
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(start = if (indent) 18.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
-        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
