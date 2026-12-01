@@ -263,7 +263,7 @@ fun AdminNoticesScreen(
             onSave = {
                 val notice = NoticeEntity(
                     id = editingNotice?.id ?: java.util.UUID.randomUUID().toString(),
-                    sectionKey = editingNotice?.sectionKey ?: uiState.sectionKey,
+                    sectionKey = if (uiState.profile.role == UserRole.ADMIN && audienceTarget != AudienceTarget.forProfile(uiState.profile)) "global" else uiState.sectionKey,
                     title = title,
                     body = body,
                     isPinned = isPinned,
@@ -328,7 +328,7 @@ private fun NoticeDialog(
         title = { Text(if (title.isNotBlank()) "Edit Notice" else "Add Notice") },
         text = {
             Column(
-                modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                modifier = Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
             ) {
                 C1TextField(
