@@ -17,6 +17,7 @@ import `in`.campusone.app.data.local.entity.StudyResourceEntity
 import `in`.campusone.app.data.local.entity.SyllabusTopicEntity
 import `in`.campusone.app.data.preferences.UserPreferencesRepository
 import `in`.campusone.app.data.repository.StudyAndCampusRepository
+import `in`.campusone.app.domain.model.AudienceTarget
 import `in`.campusone.app.domain.model.EventRsvpStatus
 import `in`.campusone.app.domain.model.UserProfile
 import `in`.campusone.app.domain.model.UserRole
@@ -213,7 +214,10 @@ class StudyAndCampusViewModel @Inject constructor(
                 fileType = fileType,
                 uploaderUid = p.uid,
                 uploaderName = p.name,
-                showUploaderName = showUploaderName
+                showUploaderName = showUploaderName,
+                audience = if (p.role == UserRole.MODERATOR) {
+                    AudienceTarget.forProfile(p).copy(semesters = listOf(semester))
+                } else null
             )
             if (result.isSuccess) {
                 _statusMessages.emit("Upload complete & indexed offline!")
