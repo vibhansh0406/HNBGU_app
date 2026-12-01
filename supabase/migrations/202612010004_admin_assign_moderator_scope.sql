@@ -95,3 +95,27 @@ $$;
 
 revoke execute on function public.admin_set_moderator_scope(uuid, text) from public, anon;
 grant execute on function public.admin_set_moderator_scope(uuid, text) to authenticated;
+
+
+-- Read the live Moderator roster for the Admin management screen.
+create or replace function public.admin_list_moderators()
+returns setof public.profiles
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not public.campusone_has_permission('MANAGE_USERS') then
+    return;
+  end if;
+
+  return query
+    select *
+      from public.profiles
+     where role = 'MODERATOR'
+     order by full_name asc;
+end;
+$$;
+
+revoke execute on function public.admin_list_moderators() from public, anon;
+grant execute on function public.admin_list_moderators() to authenticated;
