@@ -1,5 +1,6 @@
 package `in`.campusone.app.ui.screens
 
+import `in`.campusone.app.ui.theme.c1Atmosphere
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -106,7 +107,7 @@ fun TimetableScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
+                .c1Atmosphere()
                 .padding(innerPadding)
         ) {
             FlagshipAppHeader(

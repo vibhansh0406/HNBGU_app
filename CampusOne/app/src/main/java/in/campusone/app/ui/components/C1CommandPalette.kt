@@ -1,5 +1,7 @@
 package `in`.campusone.app.ui.components
 
+import `in`.campusone.app.ui.theme.C1GlassSurface
+import `in`.campusone.app.ui.theme.C1GlassVariant
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -140,14 +142,12 @@ fun C1CommandPalette(
                 .padding(horizontal = C1Spacing.lg, vertical = C1Spacing.xxl),
             contentAlignment = Alignment.TopCenter
         ) {
-            Surface(
+            C1GlassSurface(
                 modifier = Modifier
                     .widthIn(max = 560.dp)
-                    .fillMaxWidth()
-                    .c1Depth(C1Radius.xl, C1Depth.Floating),
+                    .fillMaxWidth(),
                 shape = C1Radius.xl,
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                variant = C1GlassVariant.SHEET
             ) {
                 Column {
                     TextField(

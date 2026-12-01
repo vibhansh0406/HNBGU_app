@@ -1,5 +1,8 @@
 package `in`.campusone.app.ui.components
 
+import androidx.compose.foundation.layout.widthIn
+import `in`.campusone.app.ui.theme.C1GlassSurface
+import `in`.campusone.app.ui.theme.C1GlassVariant
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -73,7 +76,7 @@ private val BarHeight = 68.dp
 private val PillTop = 10.dp
 
 /**
- * Bottom bar with ONE indicator pill that travels between tabs on a spring
+ * Floating liquid-glass navigation (Balanced Futurism). One indicator pill that travels between tabs on a spring
  * (the stock NavigationBar fades a separate pill in and out per item).
  * Selected icon pops once, labels cross-fade colour, badges pop in.
  */
@@ -85,13 +88,20 @@ fun C1BottomBar(
     modifier: Modifier = Modifier
 ) {
     val haptics = rememberC1Haptics()
-    Surface(
-        modifier = modifier,
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 0.dp
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Column(modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars)) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        C1GlassSurface(
+            modifier = Modifier
+                .widthIn(max = 520.dp)
+                .fillMaxWidth(),
+            shape = CircleShape,
+            variant = C1GlassVariant.NAVIGATION
+        ) {
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
