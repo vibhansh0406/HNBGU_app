@@ -317,8 +317,16 @@ class StudyAndCampusRepository @Inject constructor(
         fileType: String,
         uploaderUid: String,
         uploaderName: String,
-        showUploaderName: Boolean
+        showUploaderName: Boolean,
+        audience: AudienceTarget? = null
     ): Result<Unit> {
+        val publisher = prefs.userProfile.first()
+        if (publisher.role == UserRole.MODERATOR) {
+            val target = audience ?: AudienceTarget.forProfile(publisher)
+            if (!target.canBePublishedBy(publisher)) {
+                return Result.failure(IllegalArgumentException("You can publish only within your approved campus, course and section scope."))
+            }
+        }
         checkRateLimit().getOrThrow()
         val resId = "res_${System.currentTimeMillis()}"
         val initialEntity = StudyResourceEntity(
@@ -336,6 +344,7 @@ class StudyAndCampusRepository @Inject constructor(
             uploaderUid = uploaderUid,
             uploaderName = uploaderName,
             showUploaderName = showUploaderName,
+            audienceJson = audience?.toJson(),
             uploadStatus = "UPLOADING",
             uploadProgressPct = 5
         )
@@ -410,7 +419,8 @@ class StudyAndCampusRepository @Inject constructor(
             fileType = resource.fileType,
             uploaderUid = resource.uploaderUid,
             uploaderName = resource.uploaderName,
-            showUploaderName = resource.showUploaderName
+            showUploaderName = resource.showUploaderName,
+            audience = AudienceTarget.fromJson(resource.audienceJson)
         )
     }
 
