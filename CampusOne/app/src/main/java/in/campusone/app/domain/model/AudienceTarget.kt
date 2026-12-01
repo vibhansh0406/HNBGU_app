@@ -80,6 +80,13 @@ data class AudienceTarget(
                 "bsccs" to "bsc_cs"
             )
             aliases[scope]?.let { return it }
+            val profileCourse = normalizeModeratorScope(profile.courseName)
+            if (profile.courseId.isNotBlank() && (
+                    profileCourse == scope ||
+                    normalizeModeratorScope(profile.courseId) == scope ||
+                    (scope.length >= 8 && profileCourse.endsWith(scope))
+                )
+            ) return profile.courseId
             return HnbguAcademicCatalog.courses.firstOrNull { (id, label) ->
                 normalizeModeratorScope(id) == scope ||
                     normalizeModeratorScope(label) == scope ||
