@@ -84,7 +84,7 @@ fun AdminNoticesScreen(
     var isOfficial by rememberSaveable { mutableStateOf(false) }
     var attachmentUrl by rememberSaveable { mutableStateOf("") }
     var attachmentType by rememberSaveable { mutableStateOf(AttachmentType.NONE.name) }
-    var audienceTarget by remember(uiState.profile.uid) { mutableStateOf(AudienceTarget.forProfile(uiState.profile)) }
+    var audienceTarget by remember(uiState.profile.uid) { mutableStateOf(AudienceTarget.initialFor(uiState.profile)) }
     val canManageOfficialNotices = uiState.identity.isOwner
     var isUploadingAttachment by rememberSaveable { mutableStateOf(false) }
     var attachmentUploadError by rememberSaveable { mutableStateOf<String?>(null) }
@@ -137,7 +137,7 @@ fun AdminNoticesScreen(
                     isOfficial = false
                     attachmentUrl = ""
                     attachmentType = AttachmentType.NONE.name
-                    audienceTarget = AudienceTarget.forProfile(uiState.profile)
+                    audienceTarget = AudienceTarget.initialFor(uiState.profile)
                     attachmentUploadError = null
                     showDialog = true
                 }
@@ -206,7 +206,7 @@ fun AdminNoticesScreen(
                                 isOfficial = notice.isOfficial
                                 attachmentUrl = notice.attachmentUrl.orEmpty()
                                 attachmentType = notice.attachmentType.name
-                                audienceTarget = AudienceTarget.fromJson(notice.audienceJson) ?: AudienceTarget.forProfile(uiState.profile)
+                                audienceTarget = AudienceTarget.fromJson(notice.audienceJson) ?: AudienceTarget.initialFor(uiState.profile)
                                 attachmentUploadError = null
                                 showDialog = true
                             }) {
@@ -263,7 +263,7 @@ fun AdminNoticesScreen(
             onSave = {
                 val notice = NoticeEntity(
                     id = editingNotice?.id ?: java.util.UUID.randomUUID().toString(),
-                    sectionKey = if (uiState.profile.role == UserRole.ADMIN && audienceTarget != AudienceTarget.forProfile(uiState.profile)) "global" else uiState.sectionKey,
+                    sectionKey = if (uiState.profile.role == UserRole.ADMIN && audienceTarget != AudienceTarget.initialFor(uiState.profile)) "global" else uiState.sectionKey,
                     title = title,
                     body = body,
                     isPinned = isPinned,
