@@ -40,6 +40,13 @@ data class AudienceTarget(
         return campusMatches && courseMatches && semesterMatches && sectionMatches
     }
 
+    /**
+     * Moderator publications always use the shared feed, even when the
+     * selected audience happens to equal the moderator's own profile section.
+     */
+    fun shouldUseSharedFeed(profile: UserProfile): Boolean =
+        profile.role == UserRole.MODERATOR || this != forProfile(profile)
+
     fun canBePublishedBy(profile: UserProfile): Boolean {
         if (profile.role == UserRole.ADMIN) return isValid()
         if (profile.role != UserRole.MODERATOR) return this == forProfile(profile)
