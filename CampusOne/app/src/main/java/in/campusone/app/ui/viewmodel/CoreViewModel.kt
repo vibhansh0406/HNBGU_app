@@ -44,6 +44,7 @@ data class CoreUiState(
     val isLoading: Boolean = true,
     val isOnboarded: Boolean = false,
     val profile: UserProfile = UserProfile(),
+    val avatarUrl: String? = null,
     val languageTag: String = "en",
     val overallInsight: AttendanceInsight = AttendanceCalculator.calculate(0, 0),
     val subjectInsights: List<SubjectWithInsight> = emptyList(),
@@ -69,6 +70,8 @@ class CoreViewModel @Inject constructor(
     private val _noticesSyncError = MutableStateFlow(false)
     val noticesSyncError: StateFlow<Boolean> = _noticesSyncError.asStateFlow()
 
+    private val _avatarUrl = MutableStateFlow(authManager.currentUserAvatarUrl())
+
     val introSeen: StateFlow<Boolean?> = prefs.hasSeenIntro
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -79,6 +82,7 @@ class CoreViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             authManager.session.collect { session ->
+                _avatarUrl.value = authManager.currentUserAvatarUrl()
                 if (session != null) {
                     runCatching {
                         syncProfileOnSignIn(
@@ -235,6 +239,8 @@ class CoreViewModel @Inject constructor(
                 notices = notices,
                 unreadNoticeCount = unreadCount
             )
+        }.combine(_avatarUrl) { state, avatarUrl ->
+            state.copy(avatarUrl = avatarUrl)
         }
     }.stateIn(
         scope = viewModelScope,
@@ -454,8 +460,4 @@ class CoreViewModel @Inject constructor(
             }
         }
     }
-
-    /** Current Supabase authenticated user's avatar URL (avatar_url / picture from auth metadata). */
-    val currentUserAvatarUrl: String?
-        get() = authManager.currentUserAvatarUrl()
 }

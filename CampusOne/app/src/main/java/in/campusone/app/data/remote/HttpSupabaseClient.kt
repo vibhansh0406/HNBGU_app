@@ -17,7 +17,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Persisted Supabase session (access/refresh token + user id).
+ * Persisted Supabase session (access/refresh token, user id and Google avatar URL).
  * Stored in a private SharedPreferences file so the session survives process death.
  */
 @Singleton
@@ -36,12 +36,14 @@ class SessionStore @Inject constructor(
             editor.remove("expires_at")
             editor.remove("user_id")
             editor.remove("user_email")
+            editor.remove("user_avatar_url")
         } else {
             editor.putString("access_token", session.accessToken)
             editor.putString("refresh_token", session.refreshToken)
             editor.putLong("expires_at", session.expiresAt)
             editor.putString("user_id", session.user?.id)
             editor.putString("user_email", session.user?.email)
+            editor.putString("user_avatar_url", session.user?.avatarUrl)
         }
         editor.apply()
         _session.value = session
@@ -57,7 +59,8 @@ class SessionStore @Inject constructor(
             expiresAt = prefs.getLong("expires_at", 0L),
             user = SupabaseUser(
                 id = prefs.getString("user_id", null),
-                email = prefs.getString("user_email", null)
+                email = prefs.getString("user_email", null),
+                avatarUrl = prefs.getString("user_avatar_url", null)
             )
         )
     }
@@ -494,9 +497,15 @@ private class HttpSupabaseAuth(
             val refreshToken = obj.optString("refresh_token").takeIf { it.isNotBlank() }
             val expiresIn = obj.optLong("expires_in", 3600L)
             val userObj = obj.optJSONObject("user")
-            val meta = userObj?.optJSONObject("raw_user_meta_data")
+            val meta = userObj?.optJSONObject("user_metadata")
+                ?: userObj?.optJSONObject("raw_user_meta_data")
+            val identity = userObj?.optJSONArray("identities")
+                ?.optJSONObject(0)
+                ?.optJSONObject("identity_data")
             val avatarUrl = meta?.optString("avatar_url")?.takeIf { it.isNotBlank() }
                 ?: meta?.optString("picture")?.takeIf { it.isNotBlank() }
+                ?: identity?.optString("avatar_url")?.takeIf { it.isNotBlank() }
+                ?: identity?.optString("picture")?.takeIf { it.isNotBlank() }
             SupabaseSession(
                 accessToken = accessToken,
                 refreshToken = refreshToken,

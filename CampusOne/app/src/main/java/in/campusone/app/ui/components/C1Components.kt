@@ -46,6 +46,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
@@ -81,6 +82,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
@@ -88,6 +90,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.geometry.Offset
+import coil.compose.SubcomposeAsyncImage
 import `in`.campusone.app.R
 import `in`.campusone.app.ui.theme.CampusOneBrandGreen
 import `in`.campusone.app.ui.theme.C1Border
@@ -1603,8 +1606,8 @@ fun C1Badge(
 
 /**
  * Avatar with optional image URL (Google profile photo) and status indicator.
- * Currently renders initials; imageUrl is accepted for future image-loading integration.
- * Falls back to initials. The painter key includes the URL so account switching triggers a reload.
+ * Shows the remote image when available and falls back to initials while loading,
+ * on failure, or when no URL is set.
  */
 @Composable
 fun C1Avatar(
@@ -1636,12 +1639,24 @@ fun C1Avatar(
         modifier = clickable,
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = initial,
-            style = MaterialTheme.typography.titleMedium.copy(fontSize = fontSize.sp),
-            fontWeight = FontWeight.Bold,
-            color = contentColor
-        )
+        if (imageUrl.isNullOrBlank()) {
+            AvatarInitials(initial = initial, fontSize = fontSize, contentColor = contentColor)
+        } else {
+            SubcomposeAsyncImage(
+                model = imageUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(CircleShape),
+                loading = {
+                    AvatarInitials(initial = initial, fontSize = fontSize, contentColor = contentColor)
+                },
+                error = {
+                    AvatarInitials(initial = initial, fontSize = fontSize, contentColor = contentColor)
+                }
+            )
+        }
         if (status != null) {
             Surface(
                 modifier = Modifier
@@ -1659,6 +1674,29 @@ fun C1Avatar(
             ) {
             }
         }
+    }
+}
+
+@Composable
+private fun AvatarInitials(
+    initial: String,
+    fontSize: Int,
+    contentColor: Color
+) {
+    if (initial.isEmpty()) {
+        Icon(
+            imageVector = Icons.Default.Person,
+            contentDescription = null,
+            tint = contentColor,
+            modifier = Modifier.size((fontSize + 6).dp)
+        )
+    } else {
+        Text(
+            text = initial,
+            style = MaterialTheme.typography.titleMedium.copy(fontSize = fontSize.sp),
+            fontWeight = FontWeight.Bold,
+            color = contentColor
+        )
     }
 }
 

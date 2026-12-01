@@ -1,6 +1,7 @@
 package `in`.campusone.app.ui.screens
 
 import `in`.campusone.app.ui.theme.c1ScreenBackground
+import `in`.campusone.app.ui.components.C1Avatar
 import `in`.campusone.app.ui.components.LocalOpenCommandPalette
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -32,7 +33,6 @@ import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
@@ -133,6 +133,7 @@ private val FlagshipLine: Color
 fun FlagshipAppHeader(
     campusName: String,
     userName: String = "",
+    avatarUrl: String? = null,
     onNotifications: () -> Unit = {},
     onProfile: () -> Unit = {},
     showActions: Boolean = true,
@@ -265,25 +266,14 @@ fun FlagshipAppHeader(
                     .size(C1Height.touch)
                     .semantics { contentDescription = profileLabel }
             ) {
-                Surface(shape = CircleShape, color = FlagshipBrand, modifier = Modifier.size(32.dp)) {
-                    Box(contentAlignment = Alignment.Center) {
-                        if (userName.isNotBlank()) {
-                            Text(
-                                userName.trim().take(1).uppercase(),
-                                color = MaterialTheme.colorScheme.onPrimary,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold
-                            )
-                        } else {
-                            Icon(
-                                Icons.Default.Person,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-                }
+                C1Avatar(
+                    name = userName,
+                    size = 32.dp,
+                    imageUrl = avatarUrl,
+                    containerColor = FlagshipBrand,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    fontSize = 13
+                )
             }
         }
     }
@@ -460,6 +450,7 @@ fun FlagshipAttendanceScreen(
         FlagshipAppHeader(
             campusName = uiState.profile.collegeName,
             userName = uiState.profile.name,
+            avatarUrl = uiState.avatarUrl,
             onNotifications = onOpenNotifications,
             onProfile = onOpenProfile,
             collapsedTitle = stringResource(R.string.attendance_page_title),
