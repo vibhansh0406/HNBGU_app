@@ -198,7 +198,8 @@ class StudyAndCampusViewModel @Inject constructor(
         examYear: Int,
         contentUri: String,
         fileType: String,
-        showUploaderName: Boolean
+        showUploaderName: Boolean,
+        audience: AudienceTarget? = null
     ) {
         val p = uiState.value.profile
         viewModelScope.launch {
@@ -215,9 +216,7 @@ class StudyAndCampusViewModel @Inject constructor(
                 uploaderUid = p.uid,
                 uploaderName = p.name,
                 showUploaderName = showUploaderName,
-                audience = if (p.role == UserRole.MODERATOR) {
-                    AudienceTarget.forProfile(p).copy(semesters = listOf(semester))
-                } else null
+                audience = audience ?: if (p.role == UserRole.MODERATOR) AudienceTarget.forProfile(p) else null
             )
             if (result.isSuccess) {
                 _statusMessages.emit("Upload complete & indexed offline!")
