@@ -72,7 +72,10 @@ data class AudienceTarget(
 
         fun moderatorCourseId(profile: UserProfile): String? {
             val scope = normalizeModeratorScope(profile.moderatorScope)
-            if (scope.isBlank() || profile.courseId.isBlank()) return null
+            // Existing approved moderators already have a verified course_id in profiles.
+            // moderator_scope is legacy/optional metadata and may be blank for older accounts.
+            if (profile.courseId.isBlank()) return null
+            if (scope.isBlank()) return profile.courseId
             val aliases = mapOf(
                 "btechcs" to "btech_cse",
                 "btechcse" to "btech_cse",
