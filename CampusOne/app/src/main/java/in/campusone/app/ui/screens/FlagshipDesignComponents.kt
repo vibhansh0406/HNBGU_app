@@ -84,8 +84,6 @@ import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.viewmodel.CoreUiState
 import `in`.campusone.app.ui.theme.CampusOneBrandGreen
 import `in`.campusone.app.ui.theme.C1Height
-import `in`.campusone.app.ui.theme.C1GlassSurface
-import `in`.campusone.app.ui.theme.C1GlassVariant
 import `in`.campusone.app.ui.theme.C1Radius
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.theme.componentColors
@@ -376,7 +374,7 @@ fun FlagshipPill(
     background: Color = MaterialTheme.colorScheme.primaryContainer,
     foreground: Color = MaterialTheme.colorScheme.onPrimaryContainer
 ) {
-    C1GlassSurface(shape = C1Radius.pill, variant = C1GlassVariant.SUBTLE, tint = background) {
+    Surface(shape = C1Radius.pill, color = background) {
         Text(
             text,
             modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),

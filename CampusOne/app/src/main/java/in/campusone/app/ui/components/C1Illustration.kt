@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,8 +27,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import `in`.campusone.app.ui.motion.LocalReducedMotion
-import `in`.campusone.app.ui.theme.C1GlassSurface
-import `in`.campusone.app.ui.theme.C1GlassVariant
+import `in`.campusone.app.ui.theme.C1Depth
+import `in`.campusone.app.ui.theme.c1Depth
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -90,10 +91,12 @@ fun C1EmptyIllustration(
                 .graphicsLayer { rotationZ = -(animated?.value ?: 0f) * 0.4f }
                 .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.14f), C1BlobShape(4, 0.12f, 1.2f))
         )
-        C1GlassSurface(
-            modifier = Modifier.size(size * 0.46f),
+        Surface(
+            modifier = Modifier
+                .size(size * 0.46f)
+                .c1Depth(CircleShape, C1Depth.Raised),
             shape = CircleShape,
-            variant = C1GlassVariant.RAISED
+            color = MaterialTheme.colorScheme.surface
         ) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Icon(
