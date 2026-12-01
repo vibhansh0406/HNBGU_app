@@ -101,7 +101,10 @@ class CoreCampusRepository @Inject constructor(
     suspend fun fetchRemoteProfile(uid: String): UserProfile? {
         val remote = supabaseSync.downloadProfile(uid) ?: return null
         val courseId = remote["course_id"] as? String ?: ""
-        val remoteRole = remote["role"] as? String ?: ""
+        // Supabase enum/text values may arrive with different casing. Normalize
+        // before resolving the role so an approved MODERATOR is never hydrated
+        // locally as STUDENT and hidden from the Admin Panel.
+        val remoteRole = (remote["role"] as? String).orEmpty().trim().uppercase()
         val isOwner = (remote["email"] as? String)?.equals(OWNER_EMAIL, ignoreCase = true) == true
         val role = when {
             isOwner || remoteRole == "SUPER_ADMIN" -> UserRole.ADMIN
@@ -121,6 +124,7 @@ class CoreCampusRepository @Inject constructor(
             semester = (remote["semester"] as? Number)?.toInt() ?: 3,
             section = remote["section"] as? String ?: "A",
             moderatorScope = remote["moderator_scope"] as? String ?: "",
+            isModeratorApproved = remote["is_moderator_approved"] as? Boolean ?: false,
             onboardingCompleted = remote["onboarding_completed"] as? Boolean ?: false
         )
     }
