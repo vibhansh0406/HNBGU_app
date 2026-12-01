@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -30,6 +31,7 @@ import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -118,6 +120,25 @@ fun AdminNoticesScreen(
                 }
             )
         },
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = {
+                    editingNotice = null
+                    title = ""
+                    body = ""
+                    isPinned = false
+                    category = "GENERAL"
+                    priority = "NORMAL"
+                    isOfficial = false
+                    attachmentUrl = ""
+                    attachmentType = AttachmentType.NONE.name
+                    attachmentUploadError = null
+                    showDialog = true
+                }
+            ) {
+                Icon(Icons.Default.Add, contentDescription = "Add notice")
+            }
+        }
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = C1Spacing.lg),
@@ -190,7 +211,7 @@ fun AdminNoticesScreen(
                                 Icon(Icons.Default.Delete, contentDescription = "Delete from cloud")
                             }
                             IconButton(onClick = {
-                                viewModel.saveNoticeRemote(notice, shouldNotify = editingNotice == null)
+                                viewModel.publishNotice(notice)
                             }) {
                                 Icon(Icons.Default.CloudUpload, contentDescription = "Sync to cloud")
                             }
