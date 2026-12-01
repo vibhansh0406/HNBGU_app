@@ -83,7 +83,7 @@ fun AdminTimetableScreen(
     val courseName = profile.courseName
     val semester = profile.semester
     val section = profile.section
-    var audienceTarget by remember(profile.uid) { mutableStateOf(AudienceTarget.forProfile(profile)) }
+    var audienceTarget by remember(profile.uid) { mutableStateOf(AudienceTarget.initialFor(profile)) }
     val academicYear = "${java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)}-${java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) + 1}"
 
     fun publishCsv() {
