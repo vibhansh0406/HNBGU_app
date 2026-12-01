@@ -554,6 +554,8 @@ class AdminRepository @Inject constructor(
         studyDao.upsertAssignments(items)
 
     suspend fun publishAssignmentRemote(item: AssignmentEntity): Pair<Boolean, Boolean> {
+        val audience = AudienceTarget.fromJson(item.audienceJson) ?: return false to false
+        if (!audience.isValid()) return false to false
         val synced = supabaseSync.uploadAssignments(item.sectionKey, listOf(mapOf<String, Any>(
             "id" to item.id,
             "section_key" to item.sectionKey,
@@ -575,7 +577,7 @@ class AdminRepository @Inject constructor(
             "is_synced" to true,
             "created_at" to item.createdAtMillis,
             "updated_at" to item.updatedAtMillis,
-            "audience" to (AudienceTarget.fromJson(item.audienceJson) ?: AudienceTarget()).toRemoteObject()
+            "audience" to audience.toRemoteObject()
         )))
         if (!synced) return false to false
         val pushed = supabaseSync.sendPushNotification(
@@ -655,7 +657,8 @@ class AdminRepository @Inject constructor(
         studyDao.upsertResources(items)
 
     suspend fun publishStudyResourceRemote(item: StudyResourceEntity): Boolean {
-        val audience = AudienceTarget.fromJson(item.audienceJson) ?: AudienceTarget()
+        val audience = AudienceTarget.fromJson(item.audienceJson) ?: return false
+        if (!audience.isValid()) return false
         val row = mapOf<String, Any>(
             "id" to item.id,
             "section_key" to item.sectionKey,
@@ -713,7 +716,8 @@ class AdminRepository @Inject constructor(
         campusLifeDao.upsertEvents(items)
 
     suspend fun publishEventRemote(item: CampusEventEntity): Boolean {
-        val audience = AudienceTarget.fromJson(item.audienceJson) ?: AudienceTarget()
+        val audience = AudienceTarget.fromJson(item.audienceJson) ?: return false
+        if (!audience.isValid()) return false
         val row = mapOf<String, Any>(
             "id" to item.id,
             "college_id" to item.collegeId,
