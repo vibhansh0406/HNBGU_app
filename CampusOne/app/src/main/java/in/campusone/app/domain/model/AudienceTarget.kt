@@ -40,6 +40,17 @@ data class AudienceTarget(
         return campusMatches && courseMatches && semesterMatches && sectionMatches
     }
 
+    fun canBePublishedBy(profile: UserProfile): Boolean {
+        if (profile.role == UserRole.ADMIN) return isValid()
+        if (profile.role != UserRole.MODERATOR) return this == forProfile(profile)
+        val scopedCourseId = moderatorCourseId(profile) ?: return this == forProfile(profile)
+        if (!isValid() || isEntireUniversity || allCampuses || allCourses) return false
+        if (campuses != listOf(profile.collegeName) || courseIds != listOf(scopedCourseId)) return false
+        if (!allSemesters && (semesters.isEmpty() || semesters.any { it !in 1..8 })) return false
+        if (!allSections && (sections.isEmpty() || sections.any { it.uppercase() !in listOf("A", "B", "C") })) return false
+        return true
+    }
+
     fun toJson(): String = audienceJsonCodec.encodeToString(this)
 
     fun toRemoteObject(): Map<String, Any> = mapOf(
@@ -57,6 +68,40 @@ data class AudienceTarget(
     companion object {
         fun initialFor(profile: UserProfile): AudienceTarget =
             if (profile.role == UserRole.ADMIN) AudienceTarget() else forProfile(profile)
+
+        fun moderatorCourseId(profile: UserProfile): String? {
+            val scope = normalizeModeratorScope(profile.moderatorScope)
+            if (scope.isBlank()) return null
+            val aliases = mapOf(
+                "btechcs" to "btech_cse",
+                "btechcse" to "btech_cse",
+                "bsccomputerscience" to "bsc_cs",
+                "bsccs" to "bsc_cs"
+            )
+            aliases[scope]?.let { return it }
+            return HnbguAcademicCatalog.courses.firstOrNull { (id, label) ->
+                normalizeModeratorScope(id) == scope ||
+                    normalizeModeratorScope(label) == scope ||
+                    normalizeModeratorScope(label.replace("hons", "", ignoreCase = true)) == scope
+            }?.first
+        }
+
+        fun forModerator(profile: UserProfile): AudienceTarget {
+            val scopedCourseId = moderatorCourseId(profile) ?: return forProfile(profile)
+            return AudienceTarget(
+                campuses = listOf(profile.collegeName),
+                courseIds = listOf(scopedCourseId),
+                semesters = listOf(profile.semester.coerceIn(1, 8)),
+                sections = listOf(profile.section.uppercase().takeIf { it in listOf("A", "B", "C") } ?: "A")
+            )
+        }
+
+        private fun normalizeModeratorScope(value: String): String =
+            value.lowercase()
+                .replace("honours", "")
+                .replace("honors", "")
+                .replace("hons", "")
+                .filter(Char::isLetterOrDigit)
 
         fun forProfile(profile: UserProfile) = AudienceTarget(
             campuses = listOf(profile.collegeName),
