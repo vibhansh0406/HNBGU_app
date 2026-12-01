@@ -14,7 +14,18 @@ create policy "campusone_read_own_timetable" on public.timetable_slots
        where p.id = auth.uid()
          and (
            (
-             p.semester = timetable_slots.semester
+             -- Preserve exact-scope visibility for legacy rows only. New valid
+             -- audience rows must pass the audience matcher below as well.
+             not coalesce((timetable_slots.audience ->> 'isEntireUniversity')::boolean, false)
+             and not coalesce((timetable_slots.audience ->> 'allCampuses')::boolean, false)
+             and jsonb_array_length(coalesce(timetable_slots.audience -> 'campuses', '[]'::jsonb)) = 0
+             and not coalesce((timetable_slots.audience ->> 'allCourses')::boolean, false)
+             and jsonb_array_length(coalesce(timetable_slots.audience -> 'courseIds', '[]'::jsonb)) = 0
+             and not coalesce((timetable_slots.audience ->> 'allSemesters')::boolean, false)
+             and jsonb_array_length(coalesce(timetable_slots.audience -> 'semesters', '[]'::jsonb)) = 0
+             and not coalesce((timetable_slots.audience ->> 'allSections')::boolean, false)
+             and jsonb_array_length(coalesce(timetable_slots.audience -> 'sections', '[]'::jsonb)) = 0
+             and p.semester = timetable_slots.semester
              and upper(coalesce(p.section, '')) = upper(timetable_slots.section)
              and (
                p.course_id = timetable_slots.course_code
