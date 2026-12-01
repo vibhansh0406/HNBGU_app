@@ -36,14 +36,19 @@ fun AudienceTargetingSelector(
         Text("Who should receive this?", style = MaterialTheme.typography.titleSmall)
         if (moderatorLocked) {
             Text("Moderator access scope", style = MaterialTheme.typography.labelLarge)
+            Text(
+                "Campus and Course are assigned by Admin. You can select multiple semesters and sections within this scope.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             AudienceCheckRow(
-                label = lockedCampus.orEmpty(),
+                label = "Campus • ${lockedCampus.orEmpty()}",
                 checked = true,
                 onCheckedChange = {},
                 enabled = false
             )
             AudienceCheckRow(
-                label = lockedCourseLabel,
+                label = "Course • $lockedCourseLabel",
                 checked = true,
                 onCheckedChange = {},
                 enabled = false
