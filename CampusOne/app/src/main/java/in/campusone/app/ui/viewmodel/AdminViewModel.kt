@@ -29,6 +29,7 @@ import `in`.campusone.app.data.repository.FlaggedItem
 import `in`.campusone.app.data.repository.PlatformSettings
 import `in`.campusone.app.data.repository.RoleRequestRecord
 import `in`.campusone.app.data.repository.UserAttendanceRow
+import `in`.campusone.app.domain.model.AudienceTarget
 import `in`.campusone.app.domain.model.UserProfile
 import `in`.campusone.app.domain.model.UserRole
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -372,7 +373,8 @@ class AdminViewModel @Inject constructor(
                 category = notice.category,
                 priority = notice.priority,
                 isOfficial = notice.isOfficial,
-                noticeId = notice.id
+                noticeId = notice.id,
+                audienceTarget = AudienceTarget.fromJson(notice.audienceJson) ?: AudienceTarget.forProfile(_uiState.value.profile)
             )
             _messages.emit(
                 if (result.isSuccess) "Notice published successfully"
