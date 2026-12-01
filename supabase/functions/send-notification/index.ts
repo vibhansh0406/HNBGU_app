@@ -337,10 +337,17 @@ serve(async (req) => {
           resolvedScope === resolvedName || resolvedScope === resolvedId ||
           (resolvedScope.length >= 8 && resolvedName.endsWith(resolvedScope))
         );
-        const moderatorScopeValid = scopeMatchesCourse &&
-          !isEntireUniversity && !allCampuses && !allCourses &&
+        const exactProfileFallback = !isEntireUniversity && !allCampuses && !allCourses &&
+          !allSemesters && !allSections &&
           campuses.length === 1 && campuses[0] === profile?.college_name &&
-          courseIds.length === 1 && courseIds[0] === profile?.course_id;
+          courseIds.length === 1 && courseIds[0] === profile?.course_id &&
+          semesters.length === 1 && semesters[0] === Number(profile?.semester) &&
+          sections.length === 1 && sections[0] === String(profile?.section ?? "").toUpperCase();
+        const moderatorScopeValid = scopeMatchesCourse
+          ? !isEntireUniversity && !allCampuses && !allCourses &&
+            campuses.length === 1 && campuses[0] === profile?.college_name &&
+            courseIds.length === 1 && courseIds[0] === profile?.course_id
+          : exactProfileFallback;
         if (!moderatorScopeValid) {
           return new Response(JSON.stringify({ ok: false, error: "Moderator audience must stay within the assigned campus and verified course." }), {
             status: 403, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
