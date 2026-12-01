@@ -169,18 +169,18 @@ fun ModeratorManagementScreen(
                 }
             }
 
-            // Approved moderators who still need their Admin-assigned course scope.
+            // Approved Moderators can publish without a legacy course-scope assignment.
             val unscoped = viewModel.unscopedModerators()
             if (unscoped.isNotEmpty()) {
                 Column {
                     Text(
-                        text = "Approved • Course scope required",
+                        text = "Approved • HNBGU publishing enabled",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.error
+                        color = MaterialTheme.colorScheme.primary
                     )
                     Text(
-                        text = "Assign the verified course for these moderators. Their hierarchy publishing stays locked until this is saved.",
+                        text = "These approved Moderators can already publish across HNBGU. The legacy course-scope field is optional metadata.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -340,8 +340,7 @@ private fun ModeratorRow(
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = when {
-                        mod.isActiveModerator -> "Active • ${mod.moderatorScope}"
-                        mod.isModeratorApproved && mod.moderatorScope.isBlank() -> "Approved • course scope required"
+                        mod.isActiveModerator -> "Active • HNBGU publishing enabled"
                         else -> "Pending approval"
                     },
                     style = MaterialTheme.typography.bodyMedium,
