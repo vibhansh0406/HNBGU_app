@@ -469,7 +469,7 @@ fun ModeratorPanelScreen(
                     authorUid = uiState.profile.uid,
                     createdAtMillis = now
                 )
-                viewModel.saveNoticeRemote(notice, shouldNotify = true)
+                viewModel.publishNotice(notice)
                 openNoticeDialog = false
             }
         )
