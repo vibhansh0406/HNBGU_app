@@ -1,6 +1,6 @@
 package `in`.campusone.app.ui.screens
 
-import `in`.campusone.app.ui.theme.c1Atmosphere
+import `in`.campusone.app.ui.theme.c1ScreenBackground
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -103,7 +103,7 @@ fun FlagshipGpaCalculatorScreen(
             actions = { FlagshipPill("Sem " + uiState.profile.semester) }
         )
         LazyColumn(
-            modifier = Modifier.fillMaxSize().c1Atmosphere(),
+            modifier = Modifier.fillMaxSize().c1ScreenBackground(),
             contentPadding = PaddingValues(horizontal = 15.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {

@@ -38,7 +38,7 @@ Read `PRODUCT.md` (who/why) and `DESIGN.md` (tokens, motion, depth) before touch
 - Do not redo work listed as done in `.agent/SESSION_STATE.md`.
 
 ## Balanced Futurism rules (see DESIGN.md for the table)
-- Every full screen root uses `Modifier.c1Atmosphere(...)`, never a flat `background(colorScheme.background)`.
-- Glass is selective: nav, sheets, palette, one hero per screen, pills. Rows and forms stay solid.
+- Every full screen root uses `Modifier.c1ScreenBackground()` (solid theme background). No gradients or washes.
+- Glass is bottom navigation only. Sheets, palette, pills, illustrations and rows stay solid.
 - One tilt surface and one idle animation per screen at most. Respect `LocalReducedMotion`. No blur on scrolling content.
 - Light is primary; always verify the dark counterpart before finishing.

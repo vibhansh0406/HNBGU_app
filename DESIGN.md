@@ -170,19 +170,18 @@ Preserve package `in.campusone.app`, Supabase auth and RLS, role enforcement, ex
 Order: profile strip (one row) → search entry (opens the command palette) → Study tiles → Campus tiles → Account group card → role-gated Administration. Tiles show a short live count via plurals. One tint per group (brand foreground for Study, teal for Campus). No ALL-CAPS labels, no nested cards. Timetable and Attendance are not repeated here; they are bottom tabs.
 
 ## Balanced Futurism (visual direction, locked)
-Premium minimalism first. Light theme is primary; dark is its exact counterpart (same tokens, same layout). Brand identity (Evergreen, Manrope/Inter, C mark) is unchanged. Moderate depth, solid surfaces. Liquid glass is reserved for the floating bottom bar; everything else is solid. Futuristic but not overwhelming; animated but performance-conscious.
+Premium minimalism first. Light theme is primary; dark is its exact counterpart (same tokens, same layout). Brand identity (Evergreen, Manrope/Inter, C mark) is unchanged. Flat solid background, moderate depth, solid surfaces. Liquid glass is reserved for the floating bottom bar; everything else is solid. Futuristic but not overwhelming; animated but performance-conscious.
 
 | Layer | Implementation | Where it is allowed |
 |---|---|---|
-| Atmosphere (ambient light, reactive) | `Modifier.c1Atmosphere(mood, scroll)` in `theme/Atmosphere.kt` | Root of every full screen, replacing `background(colorScheme.background)` |
+| Background | `Modifier.c1ScreenBackground()` in `theme/Atmosphere.kt` | Root of every full screen. Solid `colorScheme.background`; no gradients, washes or translucent layers |
 | Liquid glass | `C1GlassSurface` + `C1GlassVariant` in `theme/Glass.kt` | Floating bottom bar only. Command palette, sheets, dialogs, pills and illustrations use solid `Surface` + `C1Depth`. Not list rows, not forms |
 | Depth tiers | `C1Depth` / `c1Depth` | Solid cards (Raised), floating layers (Floating) |
 | Spatial navigation | Floating glass `C1BottomBar` (phones), `C1NavRail` (tablets) | App shell |
 | Micro-3D | `Modifier.c1Tilt()` | One hero surface per screen (Home next-class card) |
-| Scroll depth | `Modifier.c1ScrollParallax(listState, itemIndex)` + atmosphere drift | Hero items, screen background |
+| Scroll depth | `Modifier.c1ScrollParallax(listState, itemIndex)` | Hero items only |
 | Motion typography | `C1RollingNumber`, ring count-up | Key figures only (attendance, can-miss, days to exam) |
 | Organic shape | `C1BlobShape` | Illustrations and one hero accent. Never buttons or inputs |
 | Illustrations | `C1EmptyIllustration` (inside `C1EmptyState`) | Empty states. The only idle loop in the app |
-| Mood | `C1Mood` Calm / Focus / Alert / Success | Calm default; Alert when attendance is Warning/Critical; Focus near exams; Success after a completed action |
 
-Budgets: no blur or `RenderEffect` on scrolling content; at most one tilt surface and one idle loop per screen; every effect checks `LocalReducedMotion`; glass relies on the static atmosphere, not backdrop blur. Test on a 2 GB RAM Android 8 device profile.
+Budgets: no blur or `RenderEffect` on scrolling content; at most one tilt surface and one idle loop per screen; every effect checks `LocalReducedMotion`; glass relies on the solid background, not backdrop blur. Test on a 2 GB RAM Android 8 device profile.

@@ -1,6 +1,6 @@
 package `in`.campusone.app.ui.screens
 
-import `in`.campusone.app.ui.theme.c1Atmosphere
+import `in`.campusone.app.ui.theme.c1ScreenBackground
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings as AndroidSettings
@@ -118,7 +118,7 @@ fun SettingsScreen(
     LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .c1Atmosphere()
+                .c1ScreenBackground()
                 .padding(horizontal = C1Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(C1Spacing.lg)
         ) {

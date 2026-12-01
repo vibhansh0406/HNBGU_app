@@ -1,6 +1,6 @@
 package `in`.campusone.app.ui.screens
 
-import `in`.campusone.app.ui.theme.c1Atmosphere
+import `in`.campusone.app.ui.theme.c1ScreenBackground
 import `in`.campusone.app.ui.components.LocalOpenCommandPalette
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -468,7 +468,7 @@ fun FlagshipAttendanceScreen(
         val ws = windowSize
         androidx.compose.foundation.lazy.LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize().c1Atmosphere(),
+            modifier = Modifier.fillMaxSize().c1ScreenBackground(),
             contentPadding = PaddingValues(
                 start = C1Spacing.pagePadding(ws),
                 end = C1Spacing.pagePadding(ws),
