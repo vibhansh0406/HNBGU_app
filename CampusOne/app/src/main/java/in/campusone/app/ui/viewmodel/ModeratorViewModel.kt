@@ -190,11 +190,11 @@ class ModeratorViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(newModeratorScope = SecurityUtils.sanitize(value))
     }
 
-    /** Returns moderators filtered by whether they are active (approved). */
+    /** Approved moderators with optional legacy course metadata assigned. */
     fun activeModerators(): List<UserProfile> =
-        _uiState.value.moderators.filter { it.isActiveModerator }
+        _uiState.value.moderators.filter { it.isActiveModerator && it.moderatorScope.isNotBlank() }
 
-    /** Approved accounts that still need an Admin-assigned course scope. */
+    /** Approved accounts with no legacy course metadata; they can still publish across HNBGU. */
     fun unscopedModerators(): List<UserProfile> =
         _uiState.value.moderators.filter {
             it.role == UserRole.MODERATOR && it.isModeratorApproved && it.moderatorScope.isBlank()
