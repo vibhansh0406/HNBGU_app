@@ -454,7 +454,7 @@ fun ModeratorPanelScreen(
             onSave = { title, body, isPinned, category, priority, isOfficial, attachmentUrl, attachmentType ->
                 val now = System.currentTimeMillis()
                 val notice = NoticeEntity(
-                    id = editingNotice?.id ?: "notice_$now",
+                    id = editingNotice?.id ?: java.util.UUID.randomUUID().toString(),
                     sectionKey = uiState.sectionKey,
                     title = title,
                     body = body,
