@@ -1159,7 +1159,7 @@ fun NotesAndPyqScreen(
             profile = uiState.profile,
             defaultSemester = uiState.profile.semester,
             onDismiss = { showUploadDialog = false },
-            onUpload = { subjId, subjName, sem, title, cat, year, uri, type, showName ->
+            onUpload = { subjId, subjName, sem, title, cat, year, uri, type, showName, audience ->
                 viewModel.uploadResource(
                     subjectId = subjId,
                     subjectName = subjName,
