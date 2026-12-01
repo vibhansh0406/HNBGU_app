@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -269,6 +271,7 @@ fun AdminTimetableScreen(
                 modifier = Modifier
                     .width(400.dp)
                     .height(560.dp)
+                    .verticalScroll(rememberScrollState())
                     .padding(C1Spacing.lg),
                 verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
             ) {
