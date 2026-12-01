@@ -42,6 +42,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.R
 import `in`.campusone.app.data.local.entity.TimetableSlotEntity
+import `in`.campusone.app.domain.model.AudienceTarget
+import `in`.campusone.app.domain.model.UserRole
+import `in`.campusone.app.ui.components.AudienceTargetingSelector
 import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.components.C1ButtonIntent
 import `in`.campusone.app.ui.components.C1EmptyState
@@ -78,6 +81,7 @@ fun AdminTimetableScreen(
     val courseName = profile.courseName
     val semester = profile.semester
     val section = profile.section
+    var audienceTarget by remember(profile.uid) { mutableStateOf(AudienceTarget.forProfile(profile)) }
     val academicYear = "${java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)}-${java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) + 1}"
 
     fun publishCsv() {
@@ -88,7 +92,7 @@ fun AdminTimetableScreen(
             return
         }
         val rows = result.rows.map { it.toRemoteMap() }
-        vm.publishTimetable(courseCode, courseName, semester, section, academicYear, "manual_entry.csv", rows)
+        vm.publishTimetable(courseCode, courseName, semester, section, academicYear, "manual_entry.csv", rows, audienceTarget)
         showUploadDialog = false
         csvText = ""
     }
@@ -264,7 +268,7 @@ fun AdminTimetableScreen(
             Column(
                 modifier = Modifier
                     .width(400.dp)
-                    .height(400.dp)
+                    .height(560.dp)
                     .padding(C1Spacing.lg),
                 verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
             ) {
@@ -275,6 +279,15 @@ fun AdminTimetableScreen(
                     label = "CSV Content",
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (profile.role == UserRole.ADMIN) {
+                    AudienceTargetingSelector(
+                        value = audienceTarget,
+                        onValueChange = { audienceTarget = it },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    Text("Audience: Your assigned academic section", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 Text("Format: subject_code,subject_name,room,day,start,end", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Example: SOET-CS-301,Data Structures,Dr. Smith,Room 101,1,09:00,10:00", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
