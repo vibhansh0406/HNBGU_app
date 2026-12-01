@@ -262,6 +262,7 @@ serve(async (req) => {
       });
     }
 
+    let targetUserIds: string[] | null = null;
     const audienceTarget = body.audience_target;
     if (audienceTarget !== undefined) {
       const allowedKeys = new Set([
@@ -391,7 +392,7 @@ serve(async (req) => {
 
     // Resolve section-scoped recipients from trusted profile columns.
     // sectionKey format: college_course_semN_secX (course may contain underscores).
-    let targetUserIds: string[] | null = user_ids && Array.isArray(user_ids)
+    targetUserIds = user_ids && Array.isArray(user_ids)
       ? [...new Set(user_ids.filter((id: unknown) => typeof id === "string"))]
       : null;
 
