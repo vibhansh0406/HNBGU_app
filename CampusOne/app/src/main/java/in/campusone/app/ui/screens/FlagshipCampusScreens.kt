@@ -1,6 +1,6 @@
 package `in`.campusone.app.ui.screens
 
-import `in`.campusone.app.ui.theme.c1Atmosphere
+import `in`.campusone.app.ui.theme.c1ScreenBackground
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -112,7 +112,7 @@ fun FlagshipCampusCommunityOverview(
             subtitle = "Birla & Chauras campus life and utilities"
         )
         LazyColumn(
-            modifier = Modifier.fillMaxSize().c1Atmosphere(),
+            modifier = Modifier.fillMaxSize().c1ScreenBackground(),
             contentPadding = PaddingValues(15.dp, 10.dp, 15.dp, 24.dp),
             verticalArrangement = Arrangement.spacedBy(13.dp)
         ) {

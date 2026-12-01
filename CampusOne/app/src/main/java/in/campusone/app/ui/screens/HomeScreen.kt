@@ -1,7 +1,6 @@
 package `in`.campusone.app.ui.screens
 
-import `in`.campusone.app.ui.theme.C1Mood
-import `in`.campusone.app.ui.theme.c1Atmosphere
+import `in`.campusone.app.ui.theme.c1ScreenBackground
 import `in`.campusone.app.ui.motion.c1Tilt
 import `in`.campusone.app.ui.motion.c1ScrollParallax
 import androidx.compose.animation.AnimatedVisibility
@@ -116,18 +115,10 @@ fun HomeScreen(
     val isCompact = ws == C1WindowSize.COMPACT
 
     val homeListState = androidx.compose.foundation.lazy.rememberLazyListState()
-    val homeMood = when (uiState.overallInsight.health) {
-        `in`.campusone.app.domain.usecase.AttendanceHealth.CRITICAL,
-        `in`.campusone.app.domain.usecase.AttendanceHealth.WARNING -> C1Mood.Alert
-        else -> C1Mood.Calm
-    }
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .c1Atmosphere(
-                mood = homeMood,
-                scroll = { homeListState.firstVisibleItemIndex * 700f + homeListState.firstVisibleItemScrollOffset }
-            )
+            .c1ScreenBackground()
     ) {
         FlagshipAppHeader(
             campusName = uiState.profile.collegeName,

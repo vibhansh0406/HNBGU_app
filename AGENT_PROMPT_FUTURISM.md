@@ -1,10 +1,12 @@
 # AGENT PROMPT — CampusOne "Balanced Futurism" rollout
 
+> Status: partly superseded. The background is now flat (`Modifier.c1ScreenBackground()`), liquid glass is bottom-bar only, and palette, pills and illustrations are solid. Keep the motion, tilt and illustration guidance below unless it names atmosphere or glass. Current rules live in `AGENTS.md` and `DESIGN.md`.
+
 You are a senior Android/Compose engineer and motion designer. You CAN run Gradle. Foundation code was written without a compiler.
 Read `AGENTS.md`, `DESIGN.md` (Balanced Futurism table), `PRODUCT.md`, `.agent/SESSION_STATE.md`. Do this together with the screen reworks in `AGENT_PROMPT.md` (1-8): that file says WHAT each screen contains, this file says HOW it looks and moves.
 
 ## Direction (locked, do not reinterpret)
-Premium minimalism, light theme primary, dark as exact counterpart, brand unchanged (Evergreen, Manrope/Inter, C mark). Moderate spatial depth, solid surfaces plus selective liquid glass. Futuristic but not overwhelming, expressive but not distracting, animated but performance-conscious. The app should feel like a living digital campus with a recognisable personality, not a generic student app and not a tech demo.
+Premium minimalism, light theme primary, dark as exact counterpart, brand unchanged (Evergreen, Manrope/Inter, C mark). Moderate spatial depth, solid surfaces; liquid glass only in the floating bottom bar. Futuristic but not overwhelming, expressive but not distracting, animated but performance-conscious. The app should feel like a living digital campus with a recognisable personality, not a generic student app and not a tech demo.
 
 ## Step 0 — Build gate
 `./gradlew assembleDebug lintDebug testDebugUnitTest`. Fix errors in: `theme/Atmosphere.kt`, `motion/SpatialMotion.kt`, `components/C1Illustration.kt`, `C1BottomBar.kt` (floating glass), `C1CommandPalette.kt` (glass sheet), `HomeScreen.kt` (mood, tilt, parallax), the 9 other screens where `.c1Atmosphere()` replaced the flat background, plus earlier-phase files. Smallest fixes only. Commit `fix: build after futurism foundation`.

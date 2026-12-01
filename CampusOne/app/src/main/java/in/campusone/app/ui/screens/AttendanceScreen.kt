@@ -1,6 +1,6 @@
 package `in`.campusone.app.ui.screens
 
-import `in`.campusone.app.ui.theme.c1Atmosphere
+import `in`.campusone.app.ui.theme.c1ScreenBackground
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -78,7 +78,7 @@ fun AttendanceScreen(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .c1Atmosphere(),
+            .c1ScreenBackground(),
         contentPadding = PaddingValues(
             start = C1Spacing.lg,
             end = C1Spacing.lg,

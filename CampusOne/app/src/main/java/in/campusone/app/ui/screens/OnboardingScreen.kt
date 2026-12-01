@@ -1,6 +1,6 @@
 package `in`.campusone.app.ui.screens
 
-import `in`.campusone.app.ui.theme.c1Atmosphere
+import `in`.campusone.app.ui.theme.c1ScreenBackground
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -128,7 +128,7 @@ fun OnboardingScreen(
         color = MaterialTheme.colorScheme.background
     ) {
         Column(
-            modifier = Modifier.fillMaxSize().c1Atmosphere(),
+            modifier = Modifier.fillMaxSize().c1ScreenBackground(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Column(
