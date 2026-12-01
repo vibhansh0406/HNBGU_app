@@ -17,6 +17,7 @@ import `in`.campusone.app.data.local.entity.SubjectEntity
 import `in`.campusone.app.data.local.entity.TimetableSlotEntity
 import `in`.campusone.app.data.preferences.UserPreferencesRepository
 import `in`.campusone.app.domain.model.AttachmentType
+import `in`.campusone.app.domain.model.AudienceTarget
 import `in`.campusone.app.domain.model.AttendanceStatus
 import `in`.campusone.app.domain.model.NoticeItem
 import `in`.campusone.app.domain.model.SubjectAttendanceSummary
@@ -233,7 +234,17 @@ class CoreCampusRepository @Inject constructor(
         if (sectionNoticesResult.isSuccess && globalNoticesResult.isSuccess) {
             val sectionNotices = sectionNoticesResult.getOrThrow()
             val globalNotices = globalNoticesResult.getOrThrow()
-            val remoteNotices = (sectionNotices + globalNotices).distinctBy { it["id"] }
+            val profile = prefs.userProfile.first()
+            val remoteNotices = (sectionNotices + globalNotices)
+                .distinctBy { it["id"] }
+                .filter { map ->
+                    val audience = AudienceTarget.fromRemote(map["audience"])
+                    if (audience?.isValid() == true) audience.matches(profile)
+                    else {
+                        val remoteSection = map["section_key"] as? String
+                        remoteSection == "global" || remoteSection == sectionKey
+                    }
+                }
             val readIds = noticeDao.getReadNoticeIds(sectionKey).toSet()
             noticeDao.replaceSectionNotices(sectionKey, remoteNotices.map { map ->
                 NoticeEntity(
@@ -259,7 +270,8 @@ class CoreCampusRepository @Inject constructor(
                         }, UserRole.CR)
                     },
                     createdAtMillis = TimestampUtils.toEpochMillis(map["created_at"]) ?: System.currentTimeMillis(),
-                    isRead = map["is_read"] == true || map["id"] in readIds
+                    isRead = map["is_read"] == true || map["id"] in readIds,
+                    audienceJson = AudienceTarget.fromRemote(map["audience"])?.toJson()
                 )
             })
         }
@@ -493,7 +505,8 @@ class CoreCampusRepository @Inject constructor(
         category: String = "GENERAL",
         priority: String = "NORMAL",
         isOfficial: Boolean = false,
-        noticeId: String? = null
+        noticeId: String? = null,
+        audienceTarget: AudienceTarget = AudienceTarget.forProfile(profile)
     ): kotlin.Result<Unit> = runCatching {
         require(
             profile.role == UserRole.CR ||
@@ -502,10 +515,14 @@ class CoreCampusRepository @Inject constructor(
         ) {
             "Only CRs, Moderators or Admins can post announcements."
         }
+        require(audienceTarget.isValid()) { "Choose a complete audience before publishing." }
+        require(profile.role == UserRole.ADMIN || audienceTarget == AudienceTarget.forProfile(profile)) {
+            "Your account can only publish to its assigned academic section."
+        }
         require(!isOfficial || profile.role == UserRole.ADMIN) {
             "Only administrators can publish official announcements."
         }
-        val targetSectionKey = if (profile.role == UserRole.ADMIN || profile.role == UserRole.MODERATOR) "global" else profile.sectionKey
+        val targetSectionKey = if (profile.role == UserRole.ADMIN && audienceTarget != AudienceTarget.forProfile(profile)) "global" else profile.sectionKey
         val now = System.currentTimeMillis()
         val resolvedNoticeId = noticeId?.takeIf { it.isNotBlank() }
             ?: java.util.UUID.randomUUID().toString()
@@ -527,7 +544,8 @@ class CoreCampusRepository @Inject constructor(
             authorName = profile.name.ifBlank { "CampusOne" },
             authorRole = profile.role,
             createdAtMillis = now,
-            isRead = true
+            isRead = true,
+            audienceJson = audienceTarget.toJson()
         )
         noticeDao.upsertNotices(listOf(entity))
 
@@ -549,7 +567,8 @@ class CoreCampusRepository @Inject constructor(
                 "author_role" to entity.authorRole.name,
                 "created_at" to entity.createdAtMillis,
                 "updated_at" to now,
-                "is_read" to entity.isRead
+                "is_read" to entity.isRead,
+                "audience" to audienceTarget.toRemoteObject()
             )))
             check(uploaded) { "Notice could not be published to the shared campus feed" }
 
