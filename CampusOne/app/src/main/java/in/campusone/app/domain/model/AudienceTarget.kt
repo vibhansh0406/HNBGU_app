@@ -47,9 +47,18 @@ data class AudienceTarget(
         if (!isValid()) return false
         // Approved Moderators can publish to any valid HNBGU audience.
         // Their own profile campus/course/semester/section never limits publishing.
-        if (isEntireUniversity) return true
+        if (isEntireUniversity) {
+            return !allCampuses && campuses.isEmpty() &&
+                !allCourses && courseIds.isEmpty() &&
+                !allSemesters && semesters.isEmpty() &&
+                !allSections && sections.isEmpty()
+        }
         val allowedCampuses = HnbguAcademicCatalog.campuses.toSet()
         val allowedCourseIds = HnbguAcademicCatalog.courses.map { it.first }.toSet()
+        if (allCampuses && campuses.isNotEmpty()) return false
+        if (allCourses && courseIds.isNotEmpty()) return false
+        if (allSemesters && semesters.isNotEmpty()) return false
+        if (allSections && sections.isNotEmpty()) return false
         if (!allCampuses && campuses.any { it !in allowedCampuses }) return false
         if (!allCourses && courseIds.any { it !in allowedCourseIds }) return false
         if (!allSemesters && semesters.any { it !in 1..8 }) return false
