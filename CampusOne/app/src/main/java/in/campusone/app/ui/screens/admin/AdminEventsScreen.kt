@@ -63,13 +63,13 @@ fun AdminEventsScreen(
         AudienceTarget.moderatorCourseId(uiState.profile)
     } else null
     val canChooseAudience = uiState.profile.role == UserRole.ADMIN ||
-        (uiState.profile.role == UserRole.MODERATOR && uiState.profile.isModeratorApproved && moderatorCourseId != null)
+        (uiState.profile.role == UserRole.MODERATOR && uiState.profile.isModeratorApproved)
     val initialAudienceTarget = if (uiState.profile.role == UserRole.MODERATOR) {
         AudienceTarget.forModerator(uiState.profile)
     } else {
         AudienceTarget.initialFor(uiState.profile)
     }
-    val lockedModeratorCampus = if (uiState.profile.role == UserRole.MODERATOR) uiState.profile.collegeName else null
+    val lockedModeratorCampus: String? = null
 
     var showDialog by rememberSaveable { mutableStateOf(false) }
     var clubName by rememberSaveable { mutableStateOf("CampusOne") }
@@ -181,8 +181,8 @@ fun AdminEventsScreen(
                             value = audienceTarget,
                             onValueChange = { audienceTarget = it },
                             modifier = Modifier.fillMaxWidth(),
-                            lockedCampus = lockedModeratorCampus,
-                            lockedCourseId = moderatorCourseId
+                            lockedCampus = null,
+                            lockedCourseId = null
                         )
                     } else {
                         Text(
