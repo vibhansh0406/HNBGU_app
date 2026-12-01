@@ -87,19 +87,27 @@ begin
 
   -- Approved Moderators may select one HNBGU campus and one listed course,
   -- then target any valid semester/section within that selected academic scope.
-  -- The campus and course options are mirrored by HnbguAcademicCatalog in the app.
+  -- The campus and course options mirror HnbguAcademicCatalog in the Android app.
   if v_profile.role = 'MODERATOR'
      and v_profile.is_moderator_approved = true
      and public.campusone_audience_target_is_valid(v_audience)
      and coalesce(v_audience ->> 'isEntireUniversity', 'false') = 'false'
      and coalesce(v_audience ->> 'allCampuses', 'false') = 'false'
      and coalesce(v_audience ->> 'allCourses', 'false') = 'false'
-     and jsonb_array_length(v_audience -> 'campuses') = 1
+     and case
+       when jsonb_typeof(v_audience -> 'campuses') = 'array'
+         then jsonb_array_length(v_audience -> 'campuses') = 1
+       else false
+     end
      and jsonb_build_array(
        'Birla Campus, Srinagar (Garhwal)',
        'Chauras Campus, Srinagar (Garhwal)'
      ) @> (v_audience -> 'campuses')
-     and jsonb_array_length(v_audience -> 'courseIds') = 1
+     and case
+       when jsonb_typeof(v_audience -> 'courseIds') = 'array'
+         then jsonb_array_length(v_audience -> 'courseIds') = 1
+       else false
+     end
      and jsonb_build_array(
        'bsc_cs', 'bsc_life', 'bsc_phy', 'bsc_chem', 'bsc_math', 'bsc_bot',
        'bsc_zoo', 'bsc_micro', 'bsc_biochem', 'bsc_biotech', 'bsc_geology',
@@ -117,58 +125,7 @@ begin
           and not exists (
             select 1
               from jsonb_array_elements_text(v_audience -> 'semesters') as item(value)
-             where item.value !~ '^[1-8]
-
-  if tg_table_name = 'campus_events' then
-    if not (v_target_is_exact or v_target_is_moderator_course)
-       or v_row ->> 'college_id' is distinct from v_profile.college_id then
-      raise exception 'Publish only to your assigned campus and academic scope';
-    end if;
-  else
-    if v_target_is_exact then
-      if v_row ->> 'section_key' is distinct from public.campusone_own_section_key() then
-        raise exception 'Exact-section content must use your assigned section key';
-      end if;
-    elsif v_target_is_moderator_course then
-      if v_row ->> 'section_key' not in ('global', public.campusone_own_section_key()) then
-        raise exception 'Moderator course-scope content must use the shared feed key';
-      end if;
-    else
-      -- Preserve old clients' exact-section writes when they omit audience JSON.
-      if v_row ->> 'section_key' is distinct from public.campusone_own_section_key()
-         or public.campusone_audience_target_is_valid(v_audience) then
-        raise exception 'Non-admin publishers cannot choose an audience outside their authorized scope';
-      end if;
-    end if;
-  end if;
-
-  return new;
-end;
-$$;
-
-drop trigger if exists notices_audience_scope_guard on public.notices;
-create trigger notices_audience_scope_guard
-  before insert or update on public.notices
-  for each row execute function public.campusone_guard_audience_scope();
-
-drop trigger if exists assignments_audience_scope_guard on public.assignments;
-create trigger assignments_audience_scope_guard
-  before insert or update on public.assignments
-  for each row execute function public.campusone_guard_audience_scope();
-
-drop trigger if exists study_resources_audience_scope_guard on public.study_resources;
-create trigger study_resources_audience_scope_guard
-  before insert or update on public.study_resources
-  for each row execute function public.campusone_guard_audience_scope();
-
-drop trigger if exists campus_events_audience_scope_guard on public.campus_events;
-create trigger campus_events_audience_scope_guard
-  before insert or update on public.campus_events
-  for each row execute function public.campusone_guard_audience_scope();
-
-revoke execute on function public.campusone_audience_target_is_valid(jsonb) from public, anon;
-revoke execute on function public.campusone_guard_audience_scope() from public, anon;
-
+             where item.value !~ '^[1-8]$'
           )
       end
       and
@@ -191,13 +148,15 @@ revoke execute on function public.campusone_guard_audience_scope() from public, 
       raise exception 'Publish only to your assigned campus and academic scope';
     end if;
   else
-    if v_target_is_exact then
-      if v_row ->> 'section_key' is distinct from public.campusone_own_section_key() then
-        raise exception 'Exact-section content must use your assigned section key';
-      end if;
-    elsif v_target_is_moderator_course then
+    if v_target_is_moderator_course then
+      -- Even a one-semester/one-section target may equal the publisher's own
+      -- profile scope; Moderator publications still go through the shared feed.
       if v_row ->> 'section_key' not in ('global', public.campusone_own_section_key()) then
         raise exception 'Moderator course-scope content must use the shared feed key';
+      end if;
+    elsif v_target_is_exact then
+      if v_row ->> 'section_key' is distinct from public.campusone_own_section_key() then
+        raise exception 'Exact-section content must use your assigned section key';
       end if;
     else
       -- Preserve old clients' exact-section writes when they omit audience JSON.
