@@ -122,7 +122,7 @@ fun ModeratorPanelScreen(
     var assignmentAudience by remember(uiState.profile.uid) { mutableStateOf(initialPublisherAudience) }
     var openEventDialog by remember { mutableStateOf(false) }
     var editingEvent by remember { mutableStateOf<CampusEventEntity?>(null) }
-    var eventAudience by remember(uiState.profile.uid) { mutableStateOf(AudienceTarget.forModerator(uiState.profile)) }
+    var eventAudience by remember(uiState.profile.uid) { mutableStateOf(initialPublisherAudience) }
     var openClubDialog by remember { mutableStateOf(false) }
     var editingClub by remember { mutableStateOf<ClubEntity?>(null) }
     var openDirectoryDialog by remember { mutableStateOf(false) }
@@ -939,9 +939,14 @@ private fun <T> ModeratorContentCard(
 @Composable
 private fun NoticeEditorDialog(
     notice: NoticeEntity?,
+    audienceTarget: AudienceTarget,
+    canChooseAudience: Boolean,
+    lockedCampus: String?,
+    lockedCourseId: String?,
+    onAudienceTargetChange: (AudienceTarget) -> Unit,
     onDismiss: () -> Unit,
     onUploadAttachment: suspend (contentUri: String, mimeType: String) -> Result<String>,
-    onSave: (String, String, Boolean, String, String, Boolean, String?, `in`.campusone.app.domain.model.AttachmentType) -> Unit
+    onSave: (String, String, Boolean, String, String, Boolean, String?, `in`.campusone.app.domain.model.AttachmentType, AudienceTarget) -> Unit
 ) {
     var title by rememberSaveable { mutableStateOf(notice?.title ?: "") }
     var body by rememberSaveable { mutableStateOf(notice?.body ?: "") }
@@ -1041,6 +1046,21 @@ private fun NoticeEditorDialog(
                         }
                     }
                 }
+                if (canChooseAudience) {
+                    AudienceTargetingSelector(
+                        value = audienceTarget,
+                        onValueChange = onAudienceTargetChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        lockedCampus = lockedCampus,
+                        lockedCourseId = lockedCourseId
+                    )
+                } else {
+                    Text(
+                        "Audience: Your assigned academic section",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 // Attachment upload
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1091,7 +1111,7 @@ private fun NoticeEditorDialog(
                         attachmentUrl.endsWith(".png", true) || attachmentUrl.endsWith(".jpg", true) -> `in`.campusone.app.domain.model.AttachmentType.IMAGE
                         else -> `in`.campusone.app.domain.model.AttachmentType.LINK
                     }
-                    onSave(title, body, isPinned, category, priority, isOfficial, attachmentUrl.ifBlank { null }, attType)
+                    onSave(title, body, isPinned, category, priority, isOfficial, attachmentUrl.ifBlank { null }, attType, audienceTarget)
                 },
                 intent = C1ButtonIntent.PRIMARY,
                 enabled = title.isNotBlank() && body.isNotBlank() && !isUploadingAttachment,
@@ -1113,8 +1133,13 @@ private fun NoticeEditorDialog(
 @Composable
 private fun AssignmentEditorDialog(
     assignment: AssignmentEntity?,
+    audienceTarget: AudienceTarget,
+    canChooseAudience: Boolean,
+    lockedCampus: String?,
+    lockedCourseId: String?,
+    onAudienceTargetChange: (AudienceTarget) -> Unit,
     onDismiss: () -> Unit,
-    onSave: (String, String, String, String, String) -> Unit
+    onSave: (String, String, String, String, String, AudienceTarget) -> Unit
 ) {
     var subjectTag by rememberSaveable { mutableStateOf(assignment?.subjectTag ?: "") }
     var title by rememberSaveable { mutableStateOf(assignment?.title ?: "") }
@@ -1148,6 +1173,21 @@ private fun AssignmentEditorDialog(
                     singleLine = false,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp)
                 )
+                if (canChooseAudience) {
+                    AudienceTargetingSelector(
+                        value = audienceTarget,
+                        onValueChange = onAudienceTargetChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        lockedCampus = lockedCampus,
+                        lockedCourseId = lockedCourseId
+                    )
+                } else {
+                    Text(
+                        "Audience: Your assigned academic section",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
                     Text("Priority", style = MaterialTheme.typography.bodyMedium)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
@@ -1172,7 +1212,7 @@ private fun AssignmentEditorDialog(
         confirmButton = {
             C1Button(
                 text = "Save",
-                onClick = { onSave(subjectTag, title, description, priority, dueDate) },
+                onClick = { onSave(subjectTag, title, description, priority, dueDate, audienceTarget) },
                 intent = C1ButtonIntent.PRIMARY,
                 enabled = title.isNotBlank() && subjectTag.isNotBlank(),
                 modifier = Modifier.fillMaxWidth()
@@ -1194,6 +1234,8 @@ private fun EventEditorDialog(
     event: CampusEventEntity?,
     audienceTarget: AudienceTarget,
     canChooseAudience: Boolean,
+    lockedCampus: String?,
+    lockedCourseId: String?,
     onAudienceTargetChange: (AudienceTarget) -> Unit,
     onDismiss: () -> Unit,
     onSave: (String, String, String, String, String, String, AudienceTarget) -> Unit
@@ -1239,7 +1281,13 @@ private fun EventEditorDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (canChooseAudience) {
-                    AudienceTargetingSelector(value = audienceTarget, onValueChange = onAudienceTargetChange, modifier = Modifier.fillMaxWidth())
+                    AudienceTargetingSelector(
+                        value = audienceTarget,
+                        onValueChange = onAudienceTargetChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        lockedCampus = lockedCampus,
+                        lockedCourseId = lockedCourseId
+                    )
                 } else {
                     Text("Audience: Your assigned academic section", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
