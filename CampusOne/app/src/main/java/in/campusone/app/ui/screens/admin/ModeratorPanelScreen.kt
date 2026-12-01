@@ -108,14 +108,20 @@ fun ModeratorPanelScreen(
     val canManageEvents = uiState.can(AdminPermission.MANAGE_EVENTS)
     val canManageClubs = uiState.can(AdminPermission.MANAGE_EVENTS)
     val canModerateReports = uiState.can(AdminPermission.MODERATE_REPORTS)
+    val isModeratorPublisher = uiState.profile.role == UserRole.MODERATOR
+    val moderatorCourseId = if (isModeratorPublisher) AudienceTarget.moderatorCourseId(uiState.profile) else null
+    val canChoosePublisherAudience = !isModeratorPublisher || moderatorCourseId != null
+    val lockedModeratorCampus = if (isModeratorPublisher) uiState.profile.collegeName else null
 
     var openNoticeDialog by remember { mutableStateOf(false) }
     var editingNotice by remember { mutableStateOf<NoticeEntity?>(null) }
+    var noticeAudience by remember(uiState.profile.uid) { mutableStateOf(AudienceTarget.forModerator(uiState.profile)) }
     var openAssignmentDialog by remember { mutableStateOf(false) }
     var editingAssignment by remember { mutableStateOf<AssignmentEntity?>(null) }
+    var assignmentAudience by remember(uiState.profile.uid) { mutableStateOf(AudienceTarget.forModerator(uiState.profile)) }
     var openEventDialog by remember { mutableStateOf(false) }
     var editingEvent by remember { mutableStateOf<CampusEventEntity?>(null) }
-    var eventAudience by remember(uiState.profile.uid) { mutableStateOf(AudienceTarget.initialFor(uiState.profile)) }
+    var eventAudience by remember(uiState.profile.uid) { mutableStateOf(AudienceTarget.forModerator(uiState.profile)) }
     var openClubDialog by remember { mutableStateOf(false) }
     var editingClub by remember { mutableStateOf<ClubEntity?>(null) }
     var openDirectoryDialog by remember { mutableStateOf(false) }
@@ -183,11 +189,19 @@ fun ModeratorPanelScreen(
                     subtitle = "${uiState.notices.size} campus notices",
                     icon = Icons.Default.Campaign,
                     addEnabled = canManageNotices,
-                    onAdd = { openNoticeDialog = true; editingNotice = null },
+                    onAdd = {
+                        editingNotice = null
+                        noticeAudience = AudienceTarget.forModerator(uiState.profile)
+                        openNoticeDialog = true
+                    },
                     emptyText = "No notices yet",
                     items = uiState.notices,
                     idExtractor = { it.id },
-                    onItemClick = { editingNotice = it; openNoticeDialog = true },
+                    onItemClick = {
+                        editingNotice = it
+                        noticeAudience = AudienceTarget.fromJson(it.audienceJson) ?: AudienceTarget.forModerator(uiState.profile)
+                        openNoticeDialog = true
+                    },
                     onDelete = { viewModel.deleteNoticeRemote(it) },
                     onSync = { viewModel.saveNoticeRemote(it, shouldNotify = false) },
                     itemContent = { notice ->
@@ -235,11 +249,19 @@ fun ModeratorPanelScreen(
                     subtitle = "${uiState.assignments.size} active assignments",
                     icon = Icons.AutoMirrored.Filled.Assignment,
                     addEnabled = canManageAssignments,
-                    onAdd = { openAssignmentDialog = true; editingAssignment = null },
+                    onAdd = {
+                        editingAssignment = null
+                        assignmentAudience = AudienceTarget.forModerator(uiState.profile)
+                        openAssignmentDialog = true
+                    },
                     emptyText = "No assignments yet",
                     items = uiState.assignments,
                     idExtractor = { it.id },
-                    onItemClick = { editingAssignment = it; openAssignmentDialog = true },
+                    onItemClick = {
+                        editingAssignment = it
+                        assignmentAudience = AudienceTarget.fromJson(it.audienceJson) ?: AudienceTarget.forModerator(uiState.profile)
+                        openAssignmentDialog = true
+                    },
                     onDelete = { viewModel.deleteAssignment(it) },
                     onSync = null,
                     itemContent = { assignment ->
@@ -266,13 +288,13 @@ fun ModeratorPanelScreen(
                     subtitle = "${uiState.events.size} upcoming events",
                     icon = Icons.Default.Event,
                     addEnabled = canManageEvents,
-                    onAdd = { openEventDialog = true; editingEvent = null; eventAudience = AudienceTarget.initialFor(uiState.profile) },
+                    onAdd = { openEventDialog = true; editingEvent = null; eventAudience = AudienceTarget.forModerator(uiState.profile) },
                     emptyText = "No events yet",
                     items = uiState.events,
                     idExtractor = { it.id },
                     onItemClick = {
                         editingEvent = it
-                        eventAudience = AudienceTarget.fromJson(it.audienceJson) ?: AudienceTarget.initialFor(uiState.profile)
+                        eventAudience = AudienceTarget.fromJson(it.audienceJson) ?: AudienceTarget.forModerator(uiState.profile)
                         openEventDialog = true
                     },
                     onDelete = { viewModel.deleteEvent(it) },
@@ -455,15 +477,20 @@ fun ModeratorPanelScreen(
     if (openNoticeDialog) {
         NoticeEditorDialog(
             notice = editingNotice,
+            audienceTarget = noticeAudience,
+            canChooseAudience = canChoosePublisherAudience,
+            lockedCampus = lockedModeratorCampus,
+            lockedCourseId = moderatorCourseId,
+            onAudienceTargetChange = { noticeAudience = it },
             onDismiss = { openNoticeDialog = false },
             onUploadAttachment = { contentUri, mimeType ->
                 viewModel.uploadNoticeAttachment(contentUri, mimeType)
             },
-            onSave = { title, body, isPinned, category, priority, isOfficial, attachmentUrl, attachmentType ->
+            onSave = { title, body, isPinned, category, priority, isOfficial, attachmentUrl, attachmentType, selectedAudience ->
                 val now = System.currentTimeMillis()
                 val notice = NoticeEntity(
                     id = editingNotice?.id ?: java.util.UUID.randomUUID().toString(),
-                    sectionKey = uiState.sectionKey,
+                    sectionKey = if (selectedAudience != AudienceTarget.forProfile(uiState.profile)) "global" else uiState.sectionKey,
                     title = title,
                     body = body,
                     attachmentUrl = attachmentUrl,
@@ -476,7 +503,7 @@ fun ModeratorPanelScreen(
                     authorRole = uiState.profile.role,
                     authorUid = uiState.profile.uid,
                     createdAtMillis = now,
-                    audienceJson = AudienceTarget.forProfile(uiState.profile).toJson()
+                    audienceJson = selectedAudience.toJson()
                 )
                 viewModel.publishNotice(notice)
                 openNoticeDialog = false
@@ -488,12 +515,17 @@ fun ModeratorPanelScreen(
     if (openAssignmentDialog) {
         AssignmentEditorDialog(
             assignment = editingAssignment,
+            audienceTarget = assignmentAudience,
+            canChooseAudience = canChoosePublisherAudience,
+            lockedCampus = lockedModeratorCampus,
+            lockedCourseId = moderatorCourseId,
+            onAudienceTargetChange = { assignmentAudience = it },
             onDismiss = { openAssignmentDialog = false },
-            onSave = { subjectTag, title, description, priority, dueDate ->
+            onSave = { subjectTag, title, description, priority, dueDate, selectedAudience ->
                 val now = System.currentTimeMillis()
                 val assignment = AssignmentEntity(
                     id = editingAssignment?.id ?: "assign_$now",
-                    sectionKey = uiState.sectionKey,
+                    sectionKey = if (selectedAudience != AudienceTarget.forProfile(uiState.profile)) "global" else uiState.sectionKey,
                     subjectId = subjectTag.substringAfterLast("•").trim(),
                     subjectTag = subjectTag,
                     title = title,
@@ -511,7 +543,7 @@ fun ModeratorPanelScreen(
                     isSynced = false,
                     createdAtMillis = now,
                     updatedAtMillis = now,
-                    audienceJson = AudienceTarget.forProfile(uiState.profile).toJson()
+                    audienceJson = selectedAudience.toJson()
                 )
                 viewModel.saveAssignment(assignment)
                 openAssignmentDialog = false
@@ -525,7 +557,9 @@ fun ModeratorPanelScreen(
             event = editingEvent,
             onDismiss = { openEventDialog = false },
             audienceTarget = eventAudience,
-            canChooseAudience = uiState.profile.role == UserRole.ADMIN,
+            canChooseAudience = canChoosePublisherAudience,
+            lockedCampus = lockedModeratorCampus,
+            lockedCourseId = moderatorCourseId,
             onAudienceTargetChange = { eventAudience = it },
             onSave = { clubName, category, title, description, venue, eventDate, selectedAudience ->
                 val now = System.currentTimeMillis()
