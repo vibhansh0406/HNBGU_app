@@ -78,6 +78,8 @@ import `in`.campusone.app.data.local.entity.ClubEntity
 import `in`.campusone.app.data.local.entity.DirectoryContactEntity
 import `in`.campusone.app.data.local.entity.LostFoundEntity
 import `in`.campusone.app.data.local.entity.NoticeEntity
+import `in`.campusone.app.domain.model.AudienceTarget
+import `in`.campusone.app.domain.model.UserRole
 import `in`.campusone.app.data.repository.AdminPermission
 import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.components.C1ButtonIntent
@@ -86,6 +88,7 @@ import `in`.campusone.app.ui.components.C1ElevatedCard
 import `in`.campusone.app.ui.components.C1FilterChip
 import `in`.campusone.app.ui.components.C1IconButton
 import `in`.campusone.app.ui.components.C1SectionHeader
+import `in`.campusone.app.ui.components.AudienceTargetingSelector
 import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.theme.extendedColors
@@ -112,6 +115,7 @@ fun ModeratorPanelScreen(
     var editingAssignment by remember { mutableStateOf<AssignmentEntity?>(null) }
     var openEventDialog by remember { mutableStateOf(false) }
     var editingEvent by remember { mutableStateOf<CampusEventEntity?>(null) }
+    var eventAudience by remember(uiState.profile.uid) { mutableStateOf(AudienceTarget.forProfile(uiState.profile)) }
     var openClubDialog by remember { mutableStateOf(false) }
     var editingClub by remember { mutableStateOf<ClubEntity?>(null) }
     var openDirectoryDialog by remember { mutableStateOf(false) }
@@ -467,7 +471,8 @@ fun ModeratorPanelScreen(
                     authorName = uiState.profile.name,
                     authorRole = uiState.profile.role,
                     authorUid = uiState.profile.uid,
-                    createdAtMillis = now
+                    createdAtMillis = now,
+                    audienceJson = AudienceTarget.forProfile(uiState.profile).toJson()
                 )
                 viewModel.publishNotice(notice)
                 openNoticeDialog = false
@@ -501,7 +506,8 @@ fun ModeratorPanelScreen(
                     authorName = uiState.profile.name,
                     isSynced = false,
                     createdAtMillis = now,
-                    updatedAtMillis = now
+                    updatedAtMillis = now,
+                    audienceJson = AudienceTarget.forProfile(uiState.profile).toJson()
                 )
                 viewModel.saveAssignment(assignment)
                 openAssignmentDialog = false
@@ -514,7 +520,10 @@ fun ModeratorPanelScreen(
         EventEditorDialog(
             event = editingEvent,
             onDismiss = { openEventDialog = false },
-            onSave = { clubName, category, title, description, venue, eventDate ->
+            audienceTarget = eventAudience,
+            canChooseAudience = uiState.profile.role == UserRole.ADMIN,
+            onAudienceTargetChange = { eventAudience = it },
+            onSave = { clubName, category, title, description, venue, eventDate, selectedAudience ->
                 val now = System.currentTimeMillis()
                 val event = CampusEventEntity(
                     id = editingEvent?.id ?: "event_$now",
@@ -528,7 +537,8 @@ fun ModeratorPanelScreen(
                     eventDateFormatted = eventDate,
                     eventEpochMillis = now,
                     isApproved = true,
-                    updatedAtMillis = now
+                    updatedAtMillis = now,
+                    audienceJson = selectedAudience.toJson()
                 )
                 viewModel.saveEvent(event)
                 openEventDialog = false
@@ -1143,8 +1153,11 @@ private fun AssignmentEditorDialog(
 @Composable
 private fun EventEditorDialog(
     event: CampusEventEntity?,
+    audienceTarget: AudienceTarget,
+    canChooseAudience: Boolean,
+    onAudienceTargetChange: (AudienceTarget) -> Unit,
     onDismiss: () -> Unit,
-    onSave: (String, String, String, String, String, String) -> Unit
+    onSave: (String, String, String, String, String, String, AudienceTarget) -> Unit
 ) {
     var clubName by rememberSaveable { mutableStateOf(event?.clubName ?: "") }
     var category by rememberSaveable { mutableStateOf(event?.category ?: "TECH") }
@@ -1186,6 +1199,11 @@ private fun EventEditorDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (canChooseAudience) {
+                    AudienceTargetingSelector(value = audienceTarget, onValueChange = onAudienceTargetChange, modifier = Modifier.fillMaxWidth())
+                } else {
+                    Text("Audience: Your assigned academic section", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column {
                         Text("Category: $category", style = MaterialTheme.typography.bodyMedium)
@@ -1213,7 +1231,7 @@ private fun EventEditorDialog(
         confirmButton = {
             C1Button(
                 text = "Save",
-                onClick = { onSave(clubName, category, title, description, venue, eventDate) },
+                onClick = { onSave(clubName, category, title, description, venue, eventDate, audienceTarget) },
                 intent = C1ButtonIntent.PRIMARY,
                 enabled = title.isNotBlank() && clubName.isNotBlank(),
                 modifier = Modifier.fillMaxWidth()
