@@ -488,7 +488,8 @@ class CoreCampusRepository @Inject constructor(
         isPinned: Boolean,
         category: String = "GENERAL",
         priority: String = "NORMAL",
-        isOfficial: Boolean = false
+        isOfficial: Boolean = false,
+        noticeId: String? = null
     ): kotlin.Result<Unit> = runCatching {
         require(
             profile.role == UserRole.CR ||
@@ -502,12 +503,13 @@ class CoreCampusRepository @Inject constructor(
         }
         val targetSectionKey = if (profile.role == UserRole.ADMIN || profile.role == UserRole.MODERATOR) "global" else profile.sectionKey
         val now = System.currentTimeMillis()
-        val noticeId = java.util.UUID.randomUUID().toString()
+        val resolvedNoticeId = noticeId?.takeIf { it.isNotBlank() }
+            ?: java.util.UUID.randomUUID().toString()
         // Derive creator identity from the active Supabase authenticated user UUID,
         // never from a stale cached profile ID. This prevents impersonation.
         val authUid = authManager.currentUserId() ?: throw IllegalStateException("Not signed in to Supabase")
         val entity = NoticeEntity(
-            id = noticeId,
+            id = resolvedNoticeId,
             sectionKey = targetSectionKey,
             title = title.trim(),
             body = body.trim(),
