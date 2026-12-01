@@ -50,6 +50,14 @@ begin
     end if;
 
     if public.campusone_audience_target_is_valid(v_audience) then
+      if (v_audience ? 'isEntireUniversity' and jsonb_typeof(v_audience -> 'isEntireUniversity') <> 'boolean')
+         or (v_audience ? 'allCampuses' and jsonb_typeof(v_audience -> 'allCampuses') <> 'boolean')
+         or (v_audience ? 'allCourses' and jsonb_typeof(v_audience -> 'allCourses') <> 'boolean')
+         or (v_audience ? 'allSemesters' and jsonb_typeof(v_audience -> 'allSemesters') <> 'boolean')
+         or (v_audience ? 'allSections' and jsonb_typeof(v_audience -> 'allSections') <> 'boolean') then
+        raise exception 'Audience flags must be boolean values';
+      end if;
+
       v_is_entire := coalesce(v_audience ->> 'isEntireUniversity', 'false') = 'true';
       v_all_campuses := coalesce(v_audience ->> 'allCampuses', 'false') = 'true';
       v_all_courses := coalesce(v_audience ->> 'allCourses', 'false') = 'true';
