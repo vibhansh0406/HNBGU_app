@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import `in`.campusone.app.domain.model.AttachmentType
+import `in`.campusone.app.domain.model.AudienceTarget
 import `in`.campusone.app.domain.model.AttendanceStatus
 import `in`.campusone.app.domain.model.UserRole
 
