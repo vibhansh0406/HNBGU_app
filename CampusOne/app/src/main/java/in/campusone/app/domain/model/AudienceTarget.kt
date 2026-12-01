@@ -91,6 +91,7 @@ data class AudienceTarget(
         }
 
         fun forModerator(profile: UserProfile): AudienceTarget {
+            if (!profile.isModeratorApproved) return forProfile(profile)
             val scopedCourseId = moderatorCourseId(profile) ?: return forProfile(profile)
             return AudienceTarget(
                 campuses = listOf(profile.collegeName),
