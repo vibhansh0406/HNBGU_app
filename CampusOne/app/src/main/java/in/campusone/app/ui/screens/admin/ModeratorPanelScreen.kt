@@ -115,7 +115,7 @@ fun ModeratorPanelScreen(
     var editingAssignment by remember { mutableStateOf<AssignmentEntity?>(null) }
     var openEventDialog by remember { mutableStateOf(false) }
     var editingEvent by remember { mutableStateOf<CampusEventEntity?>(null) }
-    var eventAudience by remember(uiState.profile.uid) { mutableStateOf(AudienceTarget.forProfile(uiState.profile)) }
+    var eventAudience by remember(uiState.profile.uid) { mutableStateOf(AudienceTarget.initialFor(uiState.profile)) }
     var openClubDialog by remember { mutableStateOf(false) }
     var editingClub by remember { mutableStateOf<ClubEntity?>(null) }
     var openDirectoryDialog by remember { mutableStateOf(false) }
