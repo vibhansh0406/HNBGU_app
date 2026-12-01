@@ -167,23 +167,27 @@ fun FlagshipAppHeader(
         }
         Spacer(Modifier.width(C1Spacing.sm))
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "CampusOne",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = FlagshipBrand,
+            Box {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.graphicsLayer { alpha = 1f - collapseProgress() }
-                )
-                Spacer(Modifier.width(6.dp))
-                Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = C1Radius.pill) {
+                ) {
                     Text(
-                        "HNBGU",
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp).graphicsLayer { alpha = 1f - collapseProgress() },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        fontWeight = FontWeight.SemiBold,
+                        "CampusOne",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = FlagshipBrand
                     )
+                    Spacer(Modifier.width(6.dp))
+                    Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = C1Radius.pill) {
+                        Text(
+                            "HNBGU",
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
                 }
                 collapsedTitle?.let { title ->
                     Text(
@@ -191,7 +195,11 @@ fun FlagshipAppHeader(
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = FlagshipBrand,
-                        modifier = Modifier.graphicsLayer { alpha = collapseProgress() }
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .graphicsLayer { alpha = collapseProgress() }
                     )
                 }
             }
