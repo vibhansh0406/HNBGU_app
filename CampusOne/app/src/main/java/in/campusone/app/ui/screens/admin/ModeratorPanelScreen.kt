@@ -110,7 +110,7 @@ fun ModeratorPanelScreen(
     val canModerateReports = uiState.can(AdminPermission.MODERATE_REPORTS)
     val isModeratorPublisher = uiState.profile.role == UserRole.MODERATOR
     val moderatorCourseId = if (isModeratorPublisher) AudienceTarget.moderatorCourseId(uiState.profile) else null
-    val canChoosePublisherAudience = uiState.profile.role == UserRole.ADMIN || (isModeratorPublisher && moderatorCourseId != null)
+    val canChoosePublisherAudience = uiState.profile.role == UserRole.ADMIN || (isModeratorPublisher && uiState.profile.isModeratorApproved && moderatorCourseId != null)
     val initialPublisherAudience = if (isModeratorPublisher) AudienceTarget.forModerator(uiState.profile) else AudienceTarget.initialFor(uiState.profile)
     val lockedModeratorCampus = if (isModeratorPublisher) uiState.profile.collegeName else null
 
@@ -260,7 +260,7 @@ fun ModeratorPanelScreen(
                     idExtractor = { it.id },
                     onItemClick = {
                         editingAssignment = it
-                        assignmentAudience = AudienceTarget.fromJson(it.audienceJson) ?: AudienceTarget.forModerator(uiState.profile)
+                        assignmentAudience = AudienceTarget.fromJson(it.audienceJson) ?: initialPublisherAudience
                         openAssignmentDialog = true
                     },
                     onDelete = { viewModel.deleteAssignment(it) },
@@ -295,7 +295,7 @@ fun ModeratorPanelScreen(
                     idExtractor = { it.id },
                     onItemClick = {
                         editingEvent = it
-                        eventAudience = AudienceTarget.fromJson(it.audienceJson) ?: AudienceTarget.forModerator(uiState.profile)
+                        eventAudience = AudienceTarget.fromJson(it.audienceJson) ?: initialPublisherAudience
                         openEventDialog = true
                     },
                     onDelete = { viewModel.deleteEvent(it) },
