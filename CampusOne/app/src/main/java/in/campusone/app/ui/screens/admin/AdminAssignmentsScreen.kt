@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -29,6 +32,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -37,6 +41,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.R
 import `in`.campusone.app.data.local.entity.AssignmentEntity
+import `in`.campusone.app.domain.model.AudienceTarget
+import `in`.campusone.app.domain.model.UserRole
+import `in`.campusone.app.ui.components.AudienceTargetingSelector
 import `in`.campusone.app.ui.components.C1AppBar
 import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.components.C1ButtonIntent
@@ -61,6 +68,7 @@ fun AdminAssignmentsScreen(
     var description by rememberSaveable { mutableStateOf("") }
     var priority by rememberSaveable { mutableStateOf("MEDIUM") }
     var dueDate by rememberSaveable { mutableStateOf("") }
+    var audienceTarget by remember(uiState.profile.uid) { mutableStateOf(AudienceTarget.forProfile(uiState.profile)) }
 
     Scaffold(
         topBar = {
@@ -77,6 +85,7 @@ fun AdminAssignmentsScreen(
                 description = ""
                 priority = "MEDIUM"
                 dueDate = ""
+                audienceTarget = AudienceTarget.forProfile(uiState.profile)
                 showDialog = true
             }) {
                 Icon(Icons.Default.Add, contentDescription = "Add Assignment")
@@ -97,6 +106,7 @@ fun AdminAssignmentsScreen(
                         description = assignment.description
                         priority = assignment.priority
                         dueDate = assignment.dueDateFormatted
+                        audienceTarget = AudienceTarget.fromJson(assignment.audienceJson) ?: AudienceTarget.forProfile(uiState.profile)
                         showDialog = true
                     }
                 ) {
@@ -146,6 +156,9 @@ fun AdminAssignmentsScreen(
             description = description,
             priority = priority,
             dueDate = dueDate,
+            audienceTarget = audienceTarget,
+            canChooseAudience = uiState.profile.role == UserRole.ADMIN,
+            onAudienceTargetChange = { audienceTarget = it },
             onSubjectTagChange = { subjectTag = it },
             onTitleChange = { title = it },
             onDescriptionChange = { description = it },
@@ -156,7 +169,7 @@ fun AdminAssignmentsScreen(
                 val now = System.currentTimeMillis()
                 val assignment = AssignmentEntity(
                     id = editingAssignment?.id ?: "assign_$now",
-                    sectionKey = uiState.sectionKey,
+                    sectionKey = if (uiState.profile.role == UserRole.ADMIN && audienceTarget != AudienceTarget.forProfile(uiState.profile)) "global" else uiState.sectionKey,
                     subjectId = subjectTag.substringAfterLast("•").trim(),
                     subjectTag = subjectTag,
                     title = title,
@@ -172,7 +185,8 @@ fun AdminAssignmentsScreen(
                     isAddedToPersonalList = true,
                     authorName = uiState.profile.name,
                     isSynced = false,
-                    updatedAtMillis = now
+                    updatedAtMillis = now,
+                    audienceJson = audienceTarget.toJson()
                 )
                 viewModel.saveAssignment(assignment)
                 showDialog = false
@@ -189,6 +203,9 @@ private fun AssignmentDialog(
     description: String,
     priority: String,
     dueDate: String,
+    audienceTarget: AudienceTarget,
+    canChooseAudience: Boolean,
+    onAudienceTargetChange: (AudienceTarget) -> Unit,
     onSubjectTagChange: (String) -> Unit,
     onTitleChange: (String) -> Unit,
     onDescriptionChange: (String) -> Unit,
@@ -201,7 +218,7 @@ private fun AssignmentDialog(
         onDismissRequest = onDismiss,
         title = { Text("Assignment", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+            Column(modifier = Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                 C1TextField(
                     value = subjectTag,
                     onValueChange = onSubjectTagChange,
@@ -223,6 +240,15 @@ private fun AssignmentDialog(
                     singleLine = false,
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (canChooseAudience) {
+                    AudienceTargetingSelector(
+                        value = audienceTarget,
+                        onValueChange = onAudienceTargetChange,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    Text("Audience: Your assigned academic section", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
                     Text("Priority", style = MaterialTheme.typography.bodyMedium)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
