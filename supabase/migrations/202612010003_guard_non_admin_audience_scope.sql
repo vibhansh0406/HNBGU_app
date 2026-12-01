@@ -108,7 +108,12 @@ begin
     and v_scope_normalized <> ''
     and (
       v_scope_normalized = regexp_replace(lower(btrim(coalesce(v_profile.course_id, ''))), '[^a-z0-9]', '', 'g')
-      or (v_profile_course_normalized <> '' and v_scope_normalized = v_profile_course_normalized)
+      or (v_profile_course_normalized <> '' and (
+        v_scope_normalized = v_profile_course_normalized
+        or (length(v_scope_normalized) >= 8 and v_profile_course_normalized like '%' || v_scope_normalized)
+      ))
+      or (v_scope_normalized in ('btechcs', 'btechcse') and v_profile.course_id = 'btech_cse')
+      or (v_scope_normalized in ('bsccomputerscience', 'bsccs') and v_profile.course_id = 'bsc_cs')
     )
     and (
       coalesce(v_audience ->> 'allSemesters', 'false') = 'true'
