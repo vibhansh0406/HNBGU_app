@@ -68,7 +68,7 @@ as $$
 declare
   v_result jsonb;
   v_import_id uuid;
-  v_campus text;
+  v_profile public.profiles%rowtype;
   v_can_target_wide boolean := public.campusone_is_owner()
     or (public.campusone_caller_role() = 'ADMIN' and public.campusone_is_staff());
   v_is_entire boolean;
@@ -76,6 +76,10 @@ declare
   v_all_courses boolean;
   v_all_semesters boolean;
   v_all_sections boolean;
+  v_is_exact_scope boolean := false;
+  v_is_moderator_course_scope boolean := false;
+  v_scope_normalized text;
+  v_profile_course_normalized text;
   v_broad boolean;
   v_global boolean;
 begin
@@ -103,20 +107,95 @@ begin
   end if;
 
   if not v_can_target_wide then
-    select p.college_name into v_campus
+    select * into v_profile
       from public.profiles p
      where p.id = auth.uid();
 
-    if v_is_entire or v_all_campuses or v_all_courses or v_all_semesters or v_all_sections
-       or jsonb_array_length(p_audience -> 'campuses') <> 1
-       or p_audience -> 'campuses' ->> 0 is distinct from v_campus
-       or jsonb_array_length(p_audience -> 'courseIds') <> 1
-       or p_audience -> 'courseIds' ->> 0 is distinct from btrim(coalesce(p_course_code, ''))
-       or jsonb_array_length(p_audience -> 'semesters') <> 1
-       or (p_audience -> 'semesters' ->> 0)::integer is distinct from p_semester
-       or jsonb_array_length(p_audience -> 'sections') <> 1
-       or upper(p_audience -> 'sections' ->> 0) is distinct from upper(btrim(coalesce(p_section, ''))) then
-      return jsonb_build_object('ok', false, 'error', 'Your account can only publish to its assigned timetable scope');
+    if not found or v_profile.is_suspended then
+      return jsonb_build_object('ok', false, 'error', 'An active profile is required to publish a timetable');
+    end if;
+
+    v_is_exact_scope :=
+      not v_is_entire
+      and not v_all_campuses
+      and not v_all_courses
+      and not v_all_semesters
+      and not v_all_sections
+      and jsonb_array_length(p_audience -> 'campuses') = 1
+      and p_audience -> 'campuses' ->> 0 is not distinct from v_profile.college_name
+      and jsonb_array_length(p_audience -> 'courseIds') = 1
+      and p_audience -> 'courseIds' ->> 0 is not distinct from v_profile.course_id
+      and jsonb_array_length(p_audience -> 'semesters') = 1
+      and (p_audience -> 'semesters' ->> 0)::integer is not distinct from v_profile.semester
+      and jsonb_array_length(p_audience -> 'sections') = 1
+      and upper(p_audience -> 'sections' ->> 0) is not distinct from upper(v_profile.section)
+      and btrim(coalesce(p_course_code, '')) = v_profile.course_id
+      and p_semester = v_profile.semester
+      and upper(btrim(coalesce(p_section, ''))) = upper(v_profile.section);
+
+    v_scope_normalized := regexp_replace(
+      regexp_replace(lower(btrim(coalesce(v_profile.moderator_scope, ''))), '(honours|honors|hons)', '', 'g'),
+      '[^a-z0-9]', '', 'g'
+    );
+    v_profile_course_normalized := regexp_replace(
+      regexp_replace(lower(btrim(coalesce(v_profile.course_name, ''))), '(honours|honors|hons)', '', 'g'),
+      '[^a-z0-9]', '', 'g'
+    );
+
+    if v_profile.role = 'MODERATOR'
+       and v_profile.is_moderator_approved = true
+       and not v_is_entire
+       and not v_all_campuses
+       and not v_all_courses
+       and jsonb_array_length(p_audience -> 'campuses') = 1
+       and p_audience -> 'campuses' ->> 0 is not distinct from v_profile.college_name
+       and jsonb_array_length(p_audience -> 'courseIds') = 1
+       and p_audience -> 'courseIds' ->> 0 is not distinct from v_profile.course_id
+       and btrim(coalesce(p_course_code, '')) = v_profile.course_id
+       and p_semester = v_profile.semester
+       and upper(btrim(coalesce(p_section, ''))) = upper(v_profile.section)
+       and v_scope_normalized <> ''
+       and (
+         v_scope_normalized = regexp_replace(lower(btrim(coalesce(v_profile.course_id, ''))), '[^a-z0-9]', '', 'g')
+         or (
+           v_profile_course_normalized <> ''
+           and (
+             v_scope_normalized = v_profile_course_normalized
+             or (length(v_scope_normalized) >= 8 and v_profile_course_normalized like '%' || v_scope_normalized)
+           )
+         )
+         or (v_scope_normalized in ('btechcs', 'btechcse') and v_profile.course_id = 'btech_cse')
+         or (v_scope_normalized in ('bsccomputerscience', 'bsccs') and v_profile.course_id = 'bsc_cs')
+       ) then
+      v_is_moderator_course_scope :=
+        case
+          when v_all_semesters then true
+          else
+            jsonb_array_length(p_audience -> 'semesters') > 0
+            and not exists (
+              select 1
+                from jsonb_array_elements_text(p_audience -> 'semesters') as item(value)
+               where item.value !~ '^[1-8]$'
+            )
+        end
+        and
+        case
+          when v_all_sections then true
+          else
+            jsonb_array_length(p_audience -> 'sections') > 0
+            and not exists (
+              select 1
+                from jsonb_array_elements_text(p_audience -> 'sections') as item(value)
+               where upper(item.value) not in ('A', 'B', 'C')
+            )
+        end;
+    end if;
+
+    if not (v_is_exact_scope or v_is_moderator_course_scope) then
+      return jsonb_build_object(
+        'ok', false,
+        'error', 'Your account can only publish within its assigned timetable scope'
+      );
     end if;
   end if;
 
