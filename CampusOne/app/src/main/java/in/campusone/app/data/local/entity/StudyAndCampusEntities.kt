@@ -88,8 +88,7 @@ data class ExamEntity(
     val roomOrCenter: String,
     val reminderEnabled: Boolean = true,
     val publishedByCrOrTeacher: Boolean = true,
-    val updatedAtMillis: Long = System.currentTimeMillis(),
-    val audienceJson: String? = null
+    val updatedAtMillis: Long = System.currentTimeMillis()
 )
 
 @Entity(
@@ -143,7 +142,8 @@ data class ClubEntity(
     val isApproved: Boolean = true, // Moderation: new clubs require CR/Moderator approval
     val reportCount: Int = 0,
     val isFlagged: Boolean = false,
-    val updatedAtMillis: Long = System.currentTimeMillis()
+    val updatedAtMillis: Long = System.currentTimeMillis(),
+    val audienceJson: String? = null
 )
 
 @Entity(
