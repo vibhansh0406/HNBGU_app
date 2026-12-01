@@ -88,6 +88,10 @@ fun AdminTimetableScreen(
 
     fun publishCsv() {
         if (csvText.isBlank()) return
+        if (!audienceTarget.isValid()) {
+            vm.emitMessage("Choose a complete timetable audience before publishing")
+            return
+        }
         val result = TimetableCsvParser.parse(csvText)
         if (result.errors.isNotEmpty()) {
             vm.emitMessage("Validation errors: ${result.errors.joinToString(", ")}")
