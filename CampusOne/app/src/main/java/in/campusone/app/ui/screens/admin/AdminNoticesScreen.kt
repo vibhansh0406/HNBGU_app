@@ -84,7 +84,16 @@ fun AdminNoticesScreen(
     var isOfficial by rememberSaveable { mutableStateOf(false) }
     var attachmentUrl by rememberSaveable { mutableStateOf("") }
     var attachmentType by rememberSaveable { mutableStateOf(AttachmentType.NONE.name) }
-    var audienceTarget by remember(uiState.profile.uid) { mutableStateOf(AudienceTarget.initialFor(uiState.profile)) }
+    val moderatorCourseId = if (uiState.profile.role == UserRole.MODERATOR) AudienceTarget.moderatorCourseId(uiState.profile) else null
+    val canChooseAudience = uiState.profile.role == UserRole.ADMIN ||
+        (uiState.profile.role == UserRole.MODERATOR && uiState.profile.isModeratorApproved && moderatorCourseId != null)
+    val initialAudienceTarget = if (uiState.profile.role == UserRole.MODERATOR) AudienceTarget.forModerator(uiState.profile)
+        else AudienceTarget.initialFor(uiState.profile)
+    val lockedModeratorCampus = if (uiState.profile.role == UserRole.MODERATOR) uiState.profile.collegeName else null
+    var audienceTarget by remember(
+        uiState.profile.uid, uiState.profile.role, uiState.profile.moderatorScope,
+        uiState.profile.courseId, uiState.profile.collegeName
+    ) { mutableStateOf(initialAudienceTarget) }
     val canManageOfficialNotices = uiState.identity.isOwner
     var isUploadingAttachment by rememberSaveable { mutableStateOf(false) }
     var attachmentUploadError by rememberSaveable { mutableStateOf<String?>(null) }
@@ -137,7 +146,7 @@ fun AdminNoticesScreen(
                     isOfficial = false
                     attachmentUrl = ""
                     attachmentType = AttachmentType.NONE.name
-                    audienceTarget = AudienceTarget.initialFor(uiState.profile)
+                    audienceTarget = initialAudienceTarget
                     attachmentUploadError = null
                     showDialog = true
                 }
@@ -206,7 +215,7 @@ fun AdminNoticesScreen(
                                 isOfficial = notice.isOfficial
                                 attachmentUrl = notice.attachmentUrl.orEmpty()
                                 attachmentType = notice.attachmentType.name
-                                audienceTarget = AudienceTarget.fromJson(notice.audienceJson) ?: AudienceTarget.initialFor(uiState.profile)
+                                audienceTarget = AudienceTarget.fromJson(notice.audienceJson) ?: initialAudienceTarget
                                 attachmentUploadError = null
                                 showDialog = true
                             }) {
@@ -242,7 +251,9 @@ fun AdminNoticesScreen(
             attachmentUrl = attachmentUrl,
             attachmentType = attachmentType,
             audienceTarget = audienceTarget,
-            canChooseAudience = uiState.profile.role == UserRole.ADMIN,
+            canChooseAudience = canChooseAudience,
+            lockedCampus = lockedModeratorCampus,
+            lockedCourseId = moderatorCourseId,
             onAudienceTargetChange = { audienceTarget = it },
             isUploadingAttachment = isUploadingAttachment,
             attachmentUploadError = attachmentUploadError,
@@ -263,7 +274,7 @@ fun AdminNoticesScreen(
             onSave = {
                 val notice = NoticeEntity(
                     id = editingNotice?.id ?: java.util.UUID.randomUUID().toString(),
-                    sectionKey = if (uiState.profile.role == UserRole.ADMIN && audienceTarget != AudienceTarget.initialFor(uiState.profile)) "global" else uiState.sectionKey,
+                    sectionKey = if (audienceTarget != AudienceTarget.forProfile(uiState.profile)) "global" else uiState.sectionKey,
                     title = title,
                     body = body,
                     isPinned = isPinned,
@@ -309,6 +320,8 @@ private fun NoticeDialog(
     attachmentType: String,
     audienceTarget: AudienceTarget,
     canChooseAudience: Boolean,
+    lockedCampus: String?,
+    lockedCourseId: String?,
     onAudienceTargetChange: (AudienceTarget) -> Unit,
     isUploadingAttachment: Boolean,
     attachmentUploadError: String?,
@@ -348,7 +361,9 @@ private fun NoticeDialog(
                     AudienceTargetingSelector(
                         value = audienceTarget,
                         onValueChange = onAudienceTargetChange,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        lockedCampus = lockedCampus,
+                        lockedCourseId = lockedCourseId
                     )
                 } else {
                     Text(
