@@ -118,8 +118,11 @@ private fun <T> MultiAudienceOptions(
             label = label,
             checked = allSelected || key in selected,
             onCheckedChange = { checked ->
-                val next = if (checked) (if (allSelected) listOf(key) else selected + key)
-                    else selected.filterNot { it == key }
+                val next = when {
+                    allSelected && !checked -> options.map { it.first }.filterNot { it == key }
+                    checked -> selected + key
+                    else -> selected.filterNot { it == key }
+                }
                 onSelectionChange(next.distinct())
             },
             indent = true
