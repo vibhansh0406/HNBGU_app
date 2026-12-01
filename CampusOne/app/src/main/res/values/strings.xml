@@ -13,7 +13,7 @@
 
     <!-- Onboarding & Auth -->
     <string name="welcome_title">Welcome to CampusOne</string>
-    <string name="welcome_subtitle">Built for HNB Garhwal University &amp; Indian colleges. Works seamlessly offline.</string>
+    <string name="welcome_subtitle">Built for HNB Garhwal University &amp; Indian colleges. Works offline.</string>
     <string name="sign_in_google">Continue with Google</string>
     <string name="sign_in_subtitle">Offline first. Synced only for you.</string>
     <string name="select_college">Select University / College</string>
@@ -35,7 +35,7 @@
     <string name="mark_absent">Absent</string>
     <string name="mark_cancelled">Cancelled</string>
     <string name="bunk_safe">Safe to miss %1$d more classes and stay ≥ %2$d%%</string>
-    <string name="bunk_on_edge">On the edge! Don\u2019t miss the next class to stay at %1$d%%</string>
+    <string name="bunk_on_edge">Close to the limit. Don\u2019t miss the next class to stay at %1$d%%</string>
     <string name="bunk_recover">Attend next %1$d classes consecutively to reach %2$d%%</string>
     <string name="no_classes_recorded">No classes recorded yet. Mark your first class below.</string>
     <string name="attendance_history">Attendance History</string>
@@ -61,6 +61,7 @@
 
     <!-- Timetable & Widget -->
     <string name="timetable_today">Today\u2019s Schedule</string>
+    <string name="timetable_today_glance">Today at a glance</string>
     <string name="timetable_weekly">Weekly Grid</string>
     <string name="next_class_badge">Up next</string>
     <string name="ongoing_class_badge">Ongoing now</string>
@@ -92,7 +93,7 @@
     <string name="notices_pinned">Pinned Announcements</string>
     <string name="notices_unread_only">Unread Only</string>
     <string name="post_notice">Post Announcement</string>
-    <string name="empty_notices">All caught up! No announcements yet.</string>
+    <string name="empty_notices">No announcements yet.</string>
     <string name="empty_notices_hint">Announcements from your CR, faculty and the university will appear here.</string>
     <string name="mark_all_read">Mark all read</string>
     <string name="new_badge">NEW</string>
@@ -201,7 +202,7 @@
     <string name="add_to_calendar">Add to Calendar</string>
     <string name="share_event">Share Event</string>
     <string name="follow_club">Follow Club</string>
-    <string name="following_club">Following ✓</string>
+    <string name="following_club">Following</string>
 
     <string name="lost_found">Lost &amp; Found Board</string>
     <string name="privacy_hidden_contact">Contact hidden for privacy • Send a Claim/Contact Request</string>
@@ -357,6 +358,18 @@
     <string name="onboarding_admin_access">Admin access</string>
     <string name="onboarding_signed_in_as_owner">Signed in as the app owner. The admin panel will be enabled automatically.</string>
     <string name="onboarding_cr_teacher_access">CR and Moderator access is granted only after Admin approval.</string>
+    <string name="onboarding_step_of">Step %1$d of %2$d</string>
+    <string name="onboarding_select_campus">Select your campus</string>
+    <string name="onboarding_programme">Programme</string>
+    <string name="onboarding_semester">Semester</string>
+    <string name="onboarding_section">Section</string>
+    <string name="onboarding_role">Campus role</string>
+    <string name="selected_programme">Selected programme</string>
+    <string name="onboarding_finish">Finish setup</string>
+    <string name="onboarding_saved_hint">Your campus profile is saved to your account.</string>
+    <string name="onboarding_review_hint">You can review these details before entering.</string>
+    <string name="campus_default">HNBGU campuses</string>
+    <string name="resource_downloaded">Downloaded for offline viewing</string>
     <string name="hub_campus_life">Campus Life &amp; Utilities</string>
     <string name="hub_request_sent">Your request is sent to the admin. Access is granted only after approval.</string>
     <string name="hub_my_stuff">My Stuff</string>
@@ -400,10 +413,6 @@
 
     <!-- Notices -->
     <string name="notices_sync_error">Could not load announcements. Pull to refresh.</string>
-    <string name="notices_empty">All caught up! No announcements yet.</string>
-    <string name="notices_empty_hint">Announcements from your CR, faculty and the university will appear here.</string>
-
-    <string name="home_quick_actions_subtitle">The things you use most, one tap away</string>
 
     <!-- Splash screen attribution -->
     <string name="splash_veda_attribution">Developed by VEDA Labs</string>
@@ -436,4 +445,6 @@
     <plurals name="hub_tile_events"><item quantity="one">%1$d event</item><item quantity="other">%1$d events</item></plurals>
     <plurals name="hub_tile_active"><item quantity="one">%1$d active</item><item quantity="other">%1$d active</item></plurals>
     <plurals name="hub_tile_contacts"><item quantity="one">%1$d contact</item><item quantity="other">%1$d contacts</item></plurals>
+    <plurals name="notifications_count"><item quantity="one">%1$d alert</item><item quantity="other">%1$d alerts</item></plurals>
+    <plurals name="event_in_days"><item quantity="one">In %1$d day</item><item quantity="other">In %1$d days</item></plurals>
 </resources>

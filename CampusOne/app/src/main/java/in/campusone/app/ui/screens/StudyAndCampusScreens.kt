@@ -1276,7 +1276,7 @@ private fun StudyResourceCard(
             )
             if (res.localFilePath != null) {
                     Text(
-                        text = "✓ Downloaded for offline viewing",
+                        text = stringResource(R.string.resource_downloaded),
                         style = MaterialTheme.typography.labelLarge,
                         color = extendedColors.success
                     )
@@ -2244,7 +2244,7 @@ fun ExamsAndSyllabusScreen(
                                         Text("${exam.examDateFormatted} · ${exam.roomOrCenter}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                     FlagshipPill(
-                                        text = if (daysLeft < 0) "PAST" else if (daysLeft == 0L) "TODAY" else "${daysLeft}d left",
+                                        text = if (daysLeft < 0) "Past" else if (daysLeft == 0L) "Today" else if (daysLeft == 1L) "1 day left" else "$daysLeft days left",
                                         background = if (daysLeft in 0L..3L) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                                         foreground = if (daysLeft in 0L..3L) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
                                     )

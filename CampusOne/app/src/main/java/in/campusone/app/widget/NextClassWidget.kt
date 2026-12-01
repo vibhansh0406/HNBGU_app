@@ -99,7 +99,7 @@ class NextClassWidget : GlanceAppWidget() {
                 )
             } else {
                 Text(
-                    text = "No more classes scheduled today! 🎉",
+                    text = "No classes left today",
                     style = TextStyle(
                         color = GlanceTheme.colors.onPrimaryContainer,
                         fontSize = 14.sp,

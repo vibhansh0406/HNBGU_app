@@ -13,7 +13,7 @@
 
     <!-- Onboarding & Auth -->
     <string name="welcome_title">CampusOne में आपका स्वागत है</string>
-    <string name="welcome_subtitle">एचएनबी गढ़वाल विश्वविद्यालय और भारतीय कॉलेजों के लिए निर्मित। बिना इंटरनेट के भी तेज़ चले।</string>
+    <string name="welcome_subtitle">एचएनबी गढ़वाल विश्वविद्यालय और भारतीय कॉलेजों के लिए निर्मित। ऑफ़लाइन भी चलता है।</string>
     <string name="sign_in_google">Google के साथ जारी रखें</string>
     <string name="select_college">विश्वविद्यालय / कॉलेज चुनें</string>
     <string name="select_course">कोर्स / पाठ्यक्रम चुनें</string>
@@ -34,7 +34,7 @@
     <string name="mark_absent">अनुपस्थित</string>
     <string name="mark_cancelled">रद्द</string>
     <string name="bunk_safe">आप %2$d%% से ऊपर रहते हुए %1$d और कक्षाएं छोड़ सकते हैं</string>
-    <string name="bunk_on_edge">सावधान! %1$d%% बनाए रखने के लिए अगली कक्षा न छोड़ें</string>
+    <string name="bunk_on_edge">सीमा के करीब। %1$d%% बनाए रखने के लिए अगली कक्षा न छोड़ें।</string>
     <string name="bunk_recover">%2$d%% तक पहुँचने के लिए अगली %1$d कक्षाओं में लगातार उपस्थित रहें</string>
     <string name="no_classes_recorded">अभी तक कोई कक्षा दर्ज नहीं की गई है। नीचे अपनी पहली उपस्थिति दर्ज करें।</string>
     <string name="attendance_history">उपस्थिति इतिहास</string>
@@ -60,6 +60,7 @@
 
     <!-- Timetable & Widget -->
     <string name="timetable_today">आज की समय-सारणी</string>
+    <string name="timetable_today_glance">आज एक नज़र में</string>
     <string name="timetable_weekly">साप्ताहिक समय-सारणी</string>
     <string name="next_class_badge">अगली कक्षा</string>
     <string name="ongoing_class_badge">अभी चल रही है</string>
@@ -91,7 +92,7 @@
     <string name="notices_pinned">पिन की गई सूचनाएं</string>
     <string name="notices_unread_only">केवल अपठित</string>
     <string name="post_notice">नई सूचना प्रकाशित करें</string>
-    <string name="empty_notices">कोई नई सूचना नहीं है!</string>
+    <string name="empty_notices">अभी कोई सूचना नहीं है।</string>
     <string name="empty_notices_hint">आपके CR, शिक्षक और विश्वविद्यालय की सूचनाएं यहां दिखाई देंगी।</string>
     <string name="mark_all_read">सभी पढ़ी हुई करें</string>
     <string name="new_badge">नई</string>
@@ -111,6 +112,7 @@
     <string name="notice_composer_pin">सूचना को शीर्ष पर पिन करें</string>
     <string name="notice_publish">प्रकाशित करें</string>
     <string name="action_back">वापस</string>
+    <string name="action_next">आगे</string>
 
     <!-- Phase 2: Study Hub -->
     <string name="study_hub">अध्ययन केंद्र (Study Hub)</string>
@@ -199,7 +201,7 @@
     <string name="add_to_calendar">कैलेंडर में जोड़ें</string>
     <string name="share_event">इवेंट शेयर करें</string>
     <string name="follow_club">फ़ॉलो करें</string>
-    <string name="following_club">फ़ॉलो किया गया ✓</string>
+    <string name="following_club">फ़ॉलो कर रहे हैं</string>
 
     <string name="lost_found">खोया और पाया (Lost &amp; Found)</string>
     <string name="privacy_hidden_contact">गोपनीयता हेतु फ़ोन नंबर छुपाया गया है • संपर्क अनुरोध भेजें</string>
@@ -335,9 +337,20 @@
     <string name="onboarding_admin_access">एडमिन एक्सेस</string>
     <string name="onboarding_signed_in_as_owner">आप ऐप के मालिक के रूप में साइन इन हैं। एडमिन पैनल स्वचालित रूप से सक्षम हो जाएगा।</string>
     <string name="onboarding_cr_teacher_access">CR और Moderator एक्सेस केवल Admin की मंजूरी के बाद मिलेगा।</string>
+    <string name="onboarding_step_of">चरण %1$d / %2$d</string>
+    <string name="onboarding_select_campus">अपना कैंपस चुनें</string>
+    <string name="onboarding_programme">प्रोग्राम</string>
+    <string name="onboarding_semester">सेमेस्टर</string>
+    <string name="onboarding_section">सेक्शन</string>
+    <string name="onboarding_role">कैंपस भूमिका</string>
+    <string name="selected_programme">चयनित प्रोग्राम</string>
+    <string name="onboarding_finish">सेटअप पूरा करें</string>
+    <string name="onboarding_saved_hint">आपकी कैंपस प्रोफ़ाइल आपके खाते में सुरक्षित है।</string>
+    <string name="onboarding_review_hint">आगे बढ़ने से पहले आप ये विवरण देख सकते हैं।</string>
+    <string name="campus_default">HNBGU कैंपस</string>
+    <string name="resource_downloaded">ऑफ़लाइन देखने के लिए डाउनलोड किया गया</string>
     <string name="hub_campus_life">कैंपस लाइफ और उपयोगिताएं</string>
     <string name="hub_request_sent">आपका अनुरोध एडमिन को भेज दिया गया है। एक्सेस केवल मंजूरी के बाद दिया जाता है।</string>
-    <string name="home_quick_actions_subtitle">आपके सबसे ज़रूरी काम, एक टैप में</string>
     <string name="hub_my_stuff">मेरी चीज़ें</string>
     <string name="hub_my_assignments">मेरे असाइनमेंट</string>
     <string name="hub_assignments_due">%1$d लंबित कार्य • जल्द देय</string>
@@ -374,4 +387,6 @@
     <plurals name="hub_tile_events"><item quantity="one">%1$d इवेंट</item><item quantity="other">%1$d इवेंट</item></plurals>
     <plurals name="hub_tile_active"><item quantity="one">%1$d सक्रिय</item><item quantity="other">%1$d सक्रिय</item></plurals>
     <plurals name="hub_tile_contacts"><item quantity="one">%1$d संपर्क</item><item quantity="other">%1$d संपर्क</item></plurals>
+    <plurals name="notifications_count"><item quantity="one">%1$d अलर्ट</item><item quantity="other">%1$d अलर्ट</item></plurals>
+    <plurals name="event_in_days"><item quantity="one">%1$d दिन में</item><item quantity="other">%1$d दिनों में</item></plurals>
 </resources>
