@@ -194,6 +194,12 @@ class ModeratorViewModel @Inject constructor(
     fun activeModerators(): List<UserProfile> =
         _uiState.value.moderators.filter { it.isActiveModerator }
 
+    /** Approved accounts that still need an Admin-assigned course scope. */
+    fun unscopedModerators(): List<UserProfile> =
+        _uiState.value.moderators.filter {
+            it.role == UserRole.MODERATOR && it.isModeratorApproved && it.moderatorScope.isBlank()
+        }
+
     /** Returns pending moderator appointments. */
     fun pendingModerators(): List<UserProfile> =
         _uiState.value.moderators.filter { it.role == UserRole.MODERATOR && !it.isModeratorApproved }
