@@ -1762,7 +1762,7 @@ fun SuperAdminSettingsScreen(
                         }
                         remoteConfigViewModel.publish(remoteDraft.copy(announcements = announcements))
                     },
-                    enabled = !remoteState.isPublishing && !remoteAnnouncementTitle.let { it.length > 90 }
+                    enabled = !remoteState.isPublishing && remoteAnnouncementTitle.length <= 90 && remoteAnnouncementBody.length <= 320 && remoteDraft.maintenance.message.length <= 180
                 ) { Text(if (remoteState.isPublishing) "Publishing…" else "Publish remote changes") }
             }
 
