@@ -104,11 +104,11 @@ data class RemoteAppConfig(
 @Singleton
 class RemoteAppConfigRepository @Inject constructor(
     @ApplicationContext context: Context,
-    private val config: SupabaseConfig,
+    private val supabaseConfig: SupabaseConfig,
     private val sessionStore: SessionStore
 ) {
     private val preferences = context.getSharedPreferences("campusone_remote_config", Context.MODE_PRIVATE)
-    private val workerBase = config.storageApiUrl.trimEnd('/')
+    private val workerBase = supabaseConfig.storageApiUrl.trimEnd('/')
     private val _config = MutableStateFlow(readCached())
     val config: StateFlow<RemoteAppConfig> = _config.asStateFlow()
 
