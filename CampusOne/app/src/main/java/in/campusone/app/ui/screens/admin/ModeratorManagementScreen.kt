@@ -160,6 +160,7 @@ fun ModeratorManagementScreen(
                             onEdit = {
                                 editingUid = mod.uid
                                 editName = mod.name
+                                editEmail = mod.email
                                 editScope = mod.moderatorScope
                                 showDialog = true
                             }
