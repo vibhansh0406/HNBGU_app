@@ -9,6 +9,7 @@ import java.net.URL
 import java.nio.charset.StandardCharsets
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import `in`.campusone.app.domain.model.AudienceTarget
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -429,7 +430,23 @@ class SupabaseSyncRepository @Inject constructor(
             }
             rows = byName.data as? List<Map<String, Any>> ?: emptyList()
         }
-        return Result.success(rows.distinctBy { it["id"] })
+        // Broadly targeted schedules are stored under section_key=global.
+        // RLS still restricts each row to profiles matching its audience JSON.
+        val broad = supabaseClient.from("timetable_slots")
+            .select("*")
+            .eq("section_key", "global")
+            .order("day_of_week", ascending = true)
+            .order("start_time", ascending = true)
+            .execute()
+        val broadRows = if (broad.isSuccess) {
+            (broad.data as? List<Map<String, Any>> ?: emptyList()).filter { map ->
+                AudienceTarget.fromRemote(map["audience"])?.isValid() == true
+            }
+        } else {
+            logFailure("broad timetable download", broad.error)
+            emptyList()
+        }
+        return Result.success((rows + broadRows).distinctBy { it["id"] })
     }
 
     private suspend fun queryTimetableScope(
@@ -468,10 +485,14 @@ class SupabaseSyncRepository @Inject constructor(
         section: String,
         academicYear: String,
         fileName: String,
-        rows: List<Map<String, Any>>
+        rows: List<Map<String, Any>>,
+        audienceTarget: AudienceTarget
     ): TimetablePublishOutcome {
         if (!isSyncedEnabled()) {
             return TimetablePublishOutcome(false, "Sign in to publish a timetable")
+        }
+        if (!audienceTarget.isValid()) {
+            return TimetablePublishOutcome(false, "Choose a complete timetable audience")
         }
         val result = supabaseClient.rpc(
             "campusone_publish_timetable",
@@ -482,7 +503,8 @@ class SupabaseSyncRepository @Inject constructor(
                 "p_section" to section,
                 "p_academic_year" to academicYear,
                 "p_file_name" to fileName,
-                "p_slots" to rows
+                "p_slots" to rows,
+                "p_audience" to audienceTarget.toRemoteObject()
             )
         )
         if (!result.isSuccess) {
