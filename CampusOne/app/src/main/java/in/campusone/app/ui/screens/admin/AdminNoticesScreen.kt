@@ -43,6 +43,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -51,6 +52,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.data.local.entity.NoticeEntity
 import `in`.campusone.app.domain.model.AttachmentType
+import `in`.campusone.app.domain.model.AudienceTarget
+import `in`.campusone.app.domain.model.UserRole
+import `in`.campusone.app.ui.components.AudienceTargetingSelector
 import `in`.campusone.app.ui.viewmodel.AdminViewModel
 import `in`.campusone.app.ui.viewmodel.AdminViewModel.AdminUiState
 import `in`.campusone.app.ui.components.C1Button
@@ -80,6 +84,7 @@ fun AdminNoticesScreen(
     var isOfficial by rememberSaveable { mutableStateOf(false) }
     var attachmentUrl by rememberSaveable { mutableStateOf("") }
     var attachmentType by rememberSaveable { mutableStateOf(AttachmentType.NONE.name) }
+    var audienceTarget by remember(uiState.profile.uid) { mutableStateOf(AudienceTarget.forProfile(uiState.profile)) }
     val canManageOfficialNotices = uiState.identity.isOwner
     var isUploadingAttachment by rememberSaveable { mutableStateOf(false) }
     var attachmentUploadError by rememberSaveable { mutableStateOf<String?>(null) }
@@ -132,6 +137,7 @@ fun AdminNoticesScreen(
                     isOfficial = false
                     attachmentUrl = ""
                     attachmentType = AttachmentType.NONE.name
+                    audienceTarget = AudienceTarget.forProfile(uiState.profile)
                     attachmentUploadError = null
                     showDialog = true
                 }
@@ -200,6 +206,7 @@ fun AdminNoticesScreen(
                                 isOfficial = notice.isOfficial
                                 attachmentUrl = notice.attachmentUrl.orEmpty()
                                 attachmentType = notice.attachmentType.name
+                                audienceTarget = AudienceTarget.fromJson(notice.audienceJson) ?: AudienceTarget.forProfile(uiState.profile)
                                 attachmentUploadError = null
                                 showDialog = true
                             }) {
@@ -234,6 +241,9 @@ fun AdminNoticesScreen(
             canMarkOfficial = canManageOfficialNotices,
             attachmentUrl = attachmentUrl,
             attachmentType = attachmentType,
+            audienceTarget = audienceTarget,
+            canChooseAudience = uiState.profile.role == UserRole.ADMIN,
+            onAudienceTargetChange = { audienceTarget = it },
             isUploadingAttachment = isUploadingAttachment,
             attachmentUploadError = attachmentUploadError,
             onAttachmentUrlChange = {
@@ -275,7 +285,8 @@ fun AdminNoticesScreen(
                     authorName = uiState.profile.name,
                     authorRole = uiState.profile.role,
                     createdAtMillis = editingNotice?.createdAtMillis ?: System.currentTimeMillis(),
-                    isRead = false
+                    isRead = false,
+                    audienceJson = audienceTarget.toJson()
                 )
                 // Use the same validated publishing path as the main Notice Board.
                 viewModel.publishNotice(notice)
@@ -296,6 +307,9 @@ private fun NoticeDialog(
     canMarkOfficial: Boolean,
     attachmentUrl: String,
     attachmentType: String,
+    audienceTarget: AudienceTarget,
+    canChooseAudience: Boolean,
+    onAudienceTargetChange: (AudienceTarget) -> Unit,
     isUploadingAttachment: Boolean,
     attachmentUploadError: String?,
     onAttachmentUrlChange: (String) -> Unit,
