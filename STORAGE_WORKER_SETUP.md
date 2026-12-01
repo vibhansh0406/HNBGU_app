@@ -21,3 +21,15 @@ Rebuild the app. When the value is non-empty, new study-resource uploads use the
 The Worker code is in the separate private repository vibhansh0406/campusone-storage-infrastructure. It is not deployed yet. Create a dedicated private GitHub repository for binary objects, configure Cloudflare Worker variables/secrets, deploy, then set storage.api.url above.
 
 GitHub is only a constrained pilot adapter. Move to R2 before production-scale usage.
+
+## Remote app configuration
+
+The same Worker URL configured by `storage.api.url` also serves remote app configuration:
+- Android refreshes `GET /v1/config` when the app resumes and keeps the last known good configuration locally for offline use.
+- The dashboard can display remote announcements and a maintenance notice.
+- Dashboard sections for notices, events, assignments and attendance summary can be remotely hidden or shown.
+- Super Admin → Platform Settings → Remote app configuration can publish the settings through `PUT /v1/admin/config`. The Worker checks the current Supabase session and the SUPER_ADMIN/ADMIN role before accepting changes.
+- Config reads are public and do not query Supabase. Config writes use the existing Worker GitHub token and store a small JSON file in the existing private `campusone-storage-objects` repository.
+- The first APK containing this client integration is required once. After that, supported remote configuration/content changes do not require another APK release. New native components, permissions or code still require an APK update.
+
+The config endpoint is edge-cached briefly, so allow up to 15 seconds for a published change to propagate everywhere. Do not put secrets or private student information in remote config.
