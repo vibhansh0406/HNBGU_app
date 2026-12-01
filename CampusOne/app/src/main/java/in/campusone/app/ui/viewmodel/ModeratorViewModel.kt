@@ -158,8 +158,12 @@ class ModeratorViewModel @Inject constructor(
             return
         }
         viewModelScope.launch {
-            repository.updateModeratorScope(uid, scopeResult.getOrNull() ?: "")
-            _messages.emit("Moderator scope updated.")
+            val saved = repository.updateModeratorScope(uid, scopeResult.getOrNull() ?: "")
+            if (saved) {
+                _messages.emit("Moderator scope updated in the server profile.")
+            } else {
+                _errors.emit("Scope could not be saved. Check your Admin permission and try again.")
+            }
         }
     }
 
