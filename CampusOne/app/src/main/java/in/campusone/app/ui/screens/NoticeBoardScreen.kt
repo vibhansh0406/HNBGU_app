@@ -379,7 +379,7 @@ fun NoticeBoardScreen(
     if (showComposer) {
         PostNoticeDialog(
             isAdmin = uiState.profile.role == UserRole.ADMIN,
-            initialAudienceTarget = AudienceTarget.forProfile(uiState.profile),
+            initialAudienceTarget = AudienceTarget.initialFor(uiState.profile),
             onDismiss = { showComposer = false },
             onUploadAttachment = onUploadNoticeAttachment,
             onSubmit = { title, body, url, type, pinned, category, priority, official, audience ->
