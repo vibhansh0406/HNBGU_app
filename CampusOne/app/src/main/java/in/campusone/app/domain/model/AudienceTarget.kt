@@ -44,9 +44,13 @@ data class AudienceTarget(
         if (profile.role == UserRole.ADMIN) return isValid()
         if (profile.role != UserRole.MODERATOR) return this == forProfile(profile)
         if (!profile.isModeratorApproved) return this == forProfile(profile)
-        val scopedCourseId = moderatorCourseId(profile) ?: return this == forProfile(profile)
         if (!isValid() || isEntireUniversity || allCampuses || allCourses) return false
-        if (campuses != listOf(profile.collegeName) || courseIds != listOf(scopedCourseId)) return false
+        // Moderators may choose any listed HNBGU campus and course, but only
+        // one campus and one course per publication. They cannot publish university-wide.
+        val allowedCampuses = (HnbguAcademicCatalog.campuses + profile.collegeName).distinct()
+        val allowedCourseIds = (HnbguAcademicCatalog.courses.map { it.first } + profile.courseId).distinct()
+        if (campuses.size != 1 || campuses.single() !in allowedCampuses) return false
+        if (courseIds.size != 1 || courseIds.single() !in allowedCourseIds) return false
         if (!allSemesters && (semesters.isEmpty() || semesters.any { it !in 1..8 })) return false
         if (!allSections && (sections.isEmpty() || sections.any { it.uppercase() !in listOf("A", "B", "C") })) return false
         return true
