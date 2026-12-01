@@ -1,5 +1,6 @@
 package `in`.campusone.app.ui.screens
 
+import `in`.campusone.app.ui.theme.c1Atmosphere
 import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.ui.res.pluralStringResource
@@ -326,7 +327,7 @@ private fun MoreHubBody(
         return
     }
     if (activeScreen == MoreSubScreen.PROFILE) {
-        Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        Column(modifier = Modifier.fillMaxSize().c1Atmosphere()) {
             Box(modifier = Modifier.weight(1f)) {
                 StudentProfileScreen(
                     uiState = coreState,

@@ -1,5 +1,7 @@
 # AGENT PROMPT — CampusOne UI/UX 10x (read fully, then execute in order)
 
+> Visual language for every screen below is defined in `AGENT_PROMPT_FUTURISM.md` (Balanced Futurism). Do both together.
+
 You are a senior Android/Compose engineer and product designer working in this repo. You CAN run Gradle. The previous passes were written without a compiler, so step 0 is mandatory.
 
 Read first: `AGENTS.md`, `PRODUCT.md`, `DESIGN.md`, `.agent/SESSION_STATE.md`. Obey them. Do not change applicationId, signing, role gates, or the free-tier constraint.

@@ -1517,19 +1517,7 @@ fun C1EmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(C1Spacing.lg)
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .size(illustrationSize)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(iconSize)
-            )
-        }
+        C1EmptyIllustration(icon = icon, size = illustrationSize * 1.5f)
         Text(
             text = title,
             style = MaterialTheme.typography.titleLarge,

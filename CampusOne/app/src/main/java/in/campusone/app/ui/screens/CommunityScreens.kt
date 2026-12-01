@@ -1,5 +1,6 @@
 package `in`.campusone.app.ui.screens
 
+import `in`.campusone.app.ui.theme.c1Atmosphere
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -125,7 +126,7 @@ fun CommunityHubScreen(
 
     val selectedPost = uiState.selectedPost
 
-    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Box(modifier = Modifier.fillMaxSize().c1Atmosphere()) {
         if (selectedPost != null) {
             CommunityPostDetail(
                 post = selectedPost,

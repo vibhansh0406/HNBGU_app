@@ -1,5 +1,9 @@
 package `in`.campusone.app.ui.screens
 
+import `in`.campusone.app.ui.theme.C1Mood
+import `in`.campusone.app.ui.theme.c1Atmosphere
+import `in`.campusone.app.ui.motion.c1Tilt
+import `in`.campusone.app.ui.motion.c1ScrollParallax
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
@@ -111,10 +115,19 @@ fun HomeScreen(
     val ws = windowSize
     val isCompact = ws == C1WindowSize.COMPACT
 
+    val homeListState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val homeMood = when (uiState.overallInsight.health) {
+        `in`.campusone.app.domain.usecase.AttendanceHealth.CRITICAL,
+        `in`.campusone.app.domain.usecase.AttendanceHealth.WARNING -> C1Mood.Alert
+        else -> C1Mood.Calm
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .c1Atmosphere(
+                mood = homeMood,
+                scroll = { homeListState.firstVisibleItemIndex * 700f + homeListState.firstVisibleItemScrollOffset }
+            )
     ) {
         FlagshipAppHeader(
             campusName = uiState.profile.collegeName,
@@ -124,6 +137,7 @@ fun HomeScreen(
             unreadCount = unreadNotifications
         )
         LazyColumn(
+            state = homeListState,
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(
                 horizontal = C1Spacing.pagePadding(ws),
@@ -139,7 +153,7 @@ fun HomeScreen(
                 }
             }
             item(key = "hero") {
-                Box(Modifier.sessionEntrance("home.hero", 1)) {
+                Box(Modifier.sessionEntrance("home.hero", 1).c1ScrollParallax(homeListState, itemIndex = 1).c1Tilt()) {
                     NextClassHero(uiState = uiState, onOpenTimetable = onOpenTimetable)
                 }
             }
