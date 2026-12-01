@@ -111,7 +111,7 @@ fun ModeratorPanelScreen(
     val isModeratorPublisher = uiState.profile.role == UserRole.MODERATOR
     val moderatorCourseId = if (isModeratorPublisher) AudienceTarget.moderatorCourseId(uiState.profile) else null
     val canChoosePublisherAudience = uiState.profile.role == UserRole.ADMIN || (isModeratorPublisher && moderatorCourseId != null)
-    val initialPublisherAudience = if (isModeratorPublisher) initialPublisherAudience else AudienceTarget.initialFor(uiState.profile)
+    val initialPublisherAudience = if (isModeratorPublisher) AudienceTarget.forModerator(uiState.profile) else AudienceTarget.initialFor(uiState.profile)
     val lockedModeratorCampus = if (isModeratorPublisher) uiState.profile.collegeName else null
 
     var openNoticeDialog by remember { mutableStateOf(false) }
@@ -119,7 +119,7 @@ fun ModeratorPanelScreen(
     var noticeAudience by remember(uiState.profile.uid) { mutableStateOf(initialPublisherAudience) }
     var openAssignmentDialog by remember { mutableStateOf(false) }
     var editingAssignment by remember { mutableStateOf<AssignmentEntity?>(null) }
-    var assignmentAudience by remember(uiState.profile.uid) { mutableStateOf(AudienceTarget.forModerator(uiState.profile)) }
+    var assignmentAudience by remember(uiState.profile.uid) { mutableStateOf(initialPublisherAudience) }
     var openEventDialog by remember { mutableStateOf(false) }
     var editingEvent by remember { mutableStateOf<CampusEventEntity?>(null) }
     var eventAudience by remember(uiState.profile.uid) { mutableStateOf(AudienceTarget.forModerator(uiState.profile)) }
@@ -192,7 +192,7 @@ fun ModeratorPanelScreen(
                     addEnabled = canManageNotices,
                     onAdd = {
                         editingNotice = null
-                        noticeAudience = AudienceTarget.forModerator(uiState.profile)
+                        noticeAudience = initialPublisherAudience
                         openNoticeDialog = true
                     },
                     emptyText = "No notices yet",
@@ -200,7 +200,7 @@ fun ModeratorPanelScreen(
                     idExtractor = { it.id },
                     onItemClick = {
                         editingNotice = it
-                        noticeAudience = AudienceTarget.fromJson(it.audienceJson) ?: AudienceTarget.forModerator(uiState.profile)
+                        noticeAudience = AudienceTarget.fromJson(it.audienceJson) ?: initialPublisherAudience
                         openNoticeDialog = true
                     },
                     onDelete = { viewModel.deleteNoticeRemote(it) },
@@ -252,7 +252,7 @@ fun ModeratorPanelScreen(
                     addEnabled = canManageAssignments,
                     onAdd = {
                         editingAssignment = null
-                        assignmentAudience = AudienceTarget.forModerator(uiState.profile)
+                        assignmentAudience = initialPublisherAudience
                         openAssignmentDialog = true
                     },
                     emptyText = "No assignments yet",
@@ -289,7 +289,7 @@ fun ModeratorPanelScreen(
                     subtitle = "${uiState.events.size} upcoming events",
                     icon = Icons.Default.Event,
                     addEnabled = canManageEvents,
-                    onAdd = { openEventDialog = true; editingEvent = null; eventAudience = AudienceTarget.forModerator(uiState.profile) },
+                    onAdd = { openEventDialog = true; editingEvent = null; eventAudience = initialPublisherAudience },
                     emptyText = "No events yet",
                     items = uiState.events,
                     idExtractor = { it.id },
