@@ -2641,6 +2641,7 @@ private fun AssignmentDialog(
                     label = "Description",
                     modifier = Modifier.fillMaxWidth()
                 )
+                AudienceTargetingSelector(value = audienceTarget, onValueChange = onAudienceTargetChange, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     C1TextField(
                         value = priority,
