@@ -83,6 +83,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -138,6 +140,9 @@ import androidx.compose.ui.unit.sp
 import `in`.campusone.app.R
 import `in`.campusone.app.data.local.entity.AssignmentEntity
 import `in`.campusone.app.data.local.entity.StudyResourceEntity
+import `in`.campusone.app.domain.model.AudienceTarget
+import `in`.campusone.app.domain.model.HnbguAcademicCatalog
+import `in`.campusone.app.domain.model.UserProfile
 import `in`.campusone.app.domain.model.UserRole
 import `in`.campusone.app.domain.usecase.GradingScaleType
 import `in`.campusone.app.domain.usecase.SemesterGpaRecord
@@ -1154,9 +1159,10 @@ fun NotesAndPyqScreen(
 
     if (showUploadDialog) {
         UploadStudyResourceDialog(
+            profile = uiState.profile,
             defaultSemester = uiState.profile.semester,
             onDismiss = { showUploadDialog = false },
-            onUpload = { subjId, subjName, sem, title, cat, year, uri, type, showName ->
+            onUpload = { subjId, subjName, sem, title, cat, year, uri, type, showName, audience ->
                 viewModel.uploadResource(
                     subjectId = subjId,
                     subjectName = subjName,
@@ -1166,7 +1172,8 @@ fun NotesAndPyqScreen(
                     examYear = year,
                     contentUri = uri,
                     fileType = type,
-                    showUploaderName = showName
+                    showUploaderName = showName,
+                    audience = audience
                 )
                 showUploadDialog = false
             }
@@ -1321,6 +1328,7 @@ private fun StudyResourceCard(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun UploadStudyResourceDialog(
+    profile: UserProfile,
     defaultSemester: Int,
     onDismiss: () -> Unit,
     onUpload: (
@@ -1332,7 +1340,8 @@ private fun UploadStudyResourceDialog(
         examYear: Int,
         fileUri: String,
         fileType: String,
-        showUploaderName: Boolean
+        showUploaderName: Boolean,
+        audience: AudienceTarget?
     ) -> Unit
 ) {
     var subjectId by rememberSaveable { mutableStateOf("CS301") }
@@ -1345,6 +1354,24 @@ private fun UploadStudyResourceDialog(
     var selectedUriString by rememberSaveable { mutableStateOf("") }
     var pickedSizeMb by rememberSaveable { mutableFloatStateOf(0f) }
     var showUploaderName by rememberSaveable { mutableStateOf(true) }
+    var selectedSemesters by rememberSaveable { mutableStateOf(setOf(defaultSemester.coerceIn(1, 8))) }
+    var selectedSections by rememberSaveable { mutableStateOf(setOf(profile.section.uppercase().ifBlank { "A" })) }
+    var selectedCampus by rememberSaveable { mutableStateOf(profile.collegeName) }
+    var selectedCourseId by rememberSaveable { mutableStateOf(profile.courseId) }
+    var campusMenuExpanded by rememberSaveable { mutableStateOf(false) }
+    var courseMenuExpanded by rememberSaveable { mutableStateOf(false) }
+    val campusOptions = (HnbguAcademicCatalog.campuses + profile.collegeName).distinct()
+    val courseOptions = (HnbguAcademicCatalog.courses + (profile.courseId to profile.courseName))
+        .distinctBy { it.first }
+    val selectedCourseName = courseOptions.firstOrNull { it.first == selectedCourseId }?.second
+        ?: selectedCourseId
+    val isScopedModerator = profile.role == UserRole.MODERATOR && profile.isModeratorApproved
+    val uploadAudience = if (isScopedModerator) AudienceTarget(
+        campuses = listOf(selectedCampus),
+        courseIds = listOf(selectedCourseId),
+        semesters = selectedSemesters.sorted(),
+        sections = selectedSections.sorted()
+    ) else null
     val context = LocalContext.current
 
     val filePickerLauncher = rememberLauncherForActivityResult(
@@ -1366,7 +1393,95 @@ private fun UploadStudyResourceDialog(
         onDismissRequest = onDismiss,
         title = { Text("Upload Notes / PYQ / Assignment") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (isScopedModerator) {
+                    Text("Publishing scope", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text("Choose the campus, course and student groups that should receive this material.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Campus", style = MaterialTheme.typography.labelLarge)
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = { campusMenuExpanded = true },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(selectedCampus, maxLines = 2, modifier = Modifier.weight(1f))
+                                Text("Change")
+                            }
+                        }
+                        DropdownMenu(
+                            expanded = campusMenuExpanded,
+                            onDismissRequest = { campusMenuExpanded = false }
+                        ) {
+                            campusOptions.forEach { campus ->
+                                DropdownMenuItem(
+                                    text = { Text(campus) },
+                                    onClick = {
+                                        selectedCampus = campus
+                                        campusMenuExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    Text("Course / Subject", style = MaterialTheme.typography.labelLarge)
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = { courseMenuExpanded = true },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(selectedCourseName, maxLines = 2, modifier = Modifier.weight(1f))
+                                Text("Change")
+                            }
+                        }
+                        DropdownMenu(
+                            expanded = courseMenuExpanded,
+                            onDismissRequest = { courseMenuExpanded = false }
+                        ) {
+                            courseOptions.forEach { (courseId, courseName) ->
+                                DropdownMenuItem(
+                                    text = { Text(courseName) },
+                                    onClick = {
+                                        selectedCourseId = courseId
+                                        courseMenuExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    Text("Select semesters", style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        (1..8).forEach { sem ->
+                            FilterChip(
+                                selected = sem in selectedSemesters,
+                                onClick = { selectedSemesters = if (sem in selectedSemesters) selectedSemesters - sem else selectedSemesters + sem },
+                                label = { Text("Sem $sem") }
+                            )
+                        }
+                    }
+                    Text("Select sections", style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("A", "B", "C").forEach { section ->
+                            FilterChip(
+                                selected = section in selectedSections,
+                                onClick = { selectedSections = if (section in selectedSections) selectedSections - section else selectedSections + section },
+                                label = { Text("Section $section") }
+                            )
+                        }
+                    }
+                    if (selectedSemesters.isEmpty() || selectedSections.isEmpty()) {
+                        Text("Select at least one semester and one section.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
                 Text(
                     text = stringResource(R.string.file_limit_note),
                     style = MaterialTheme.typography.bodyMedium,
@@ -1388,6 +1503,13 @@ private fun UploadStudyResourceDialog(
                         modifier = Modifier.weight(1f)
                     )
                 }
+                C1TextField(
+                    value = subjectName,
+                    onValueChange = { subjectName = it },
+                    label = "Subject Name",
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 C1TextField(
                     value = title,
                     onValueChange = { title = it },
@@ -1456,10 +1578,11 @@ private fun UploadStudyResourceDialog(
                         examYear,
                         selectedUriString,
                         fileType,
-                        showUploaderName
+                        showUploaderName,
+                        uploadAudience
                     )
                 },
-                enabled = title.isNotBlank() && hasFile && !isOverLimit
+                enabled = title.isNotBlank() && hasFile && !isOverLimit && (!isScopedModerator || (selectedSemesters.isNotEmpty() && selectedSections.isNotEmpty() && uploadAudience?.canBePublishedBy(profile) == true))
             )
         },
         dismissButton = {

@@ -160,7 +160,47 @@ fun ModeratorManagementScreen(
                             onEdit = {
                                 editingUid = mod.uid
                                 editName = mod.name
+                                editEmail = mod.email
                                 editScope = mod.moderatorScope
+                                showDialog = true
+                            }
+                        )
+                    }
+                }
+            }
+
+            // Approved Moderators can publish without a legacy course-scope assignment.
+            val unscoped = viewModel.unscopedModerators()
+            if (unscoped.isNotEmpty()) {
+                Column {
+                    Text(
+                        text = "Approved • HNBGU publishing enabled",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "These approved Moderators can already publish across HNBGU. The legacy course-scope field is optional metadata.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(unscoped, key = { it.uid }) { mod ->
+                        ModeratorRow(
+                            mod = mod,
+                            isAdmin = uiState.isAdmin,
+                            onApproveChange = { approved -> viewModel.setModeratorApproval(mod.uid, approved) },
+                            onScopeChange = { newScope -> viewModel.updateModeratorScope(mod.uid, newScope) },
+                            onRevoke = { viewModel.revokeModerator(mod.uid) },
+                            onEdit = {
+                                editingUid = mod.uid
+                                editName = mod.name
+                                editEmail = mod.email
+                                editScope = mod.courseName.ifBlank { mod.courseId }
                                 showDialog = true
                             }
                         )
@@ -299,7 +339,10 @@ private fun ModeratorRow(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = if (mod.isActiveModerator) "Active • ${mod.moderatorScope}" else "Pending approval",
+                    text = when {
+                        mod.isActiveModerator -> "Active • HNBGU publishing enabled"
+                        else -> "Pending approval"
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (mod.isActiveModerator) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = FontWeight.Medium

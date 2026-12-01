@@ -17,6 +17,7 @@ import `in`.campusone.app.data.local.entity.SubjectEntity
 import `in`.campusone.app.data.local.entity.TimetableSlotEntity
 import `in`.campusone.app.data.preferences.UserPreferencesRepository
 import `in`.campusone.app.domain.model.AttachmentType
+import `in`.campusone.app.domain.model.AudienceTarget
 import `in`.campusone.app.domain.model.AttendanceStatus
 import `in`.campusone.app.domain.model.NoticeItem
 import `in`.campusone.app.domain.model.SubjectAttendanceSummary
@@ -101,7 +102,10 @@ class CoreCampusRepository @Inject constructor(
     suspend fun fetchRemoteProfile(uid: String): UserProfile? {
         val remote = supabaseSync.downloadProfile(uid) ?: return null
         val courseId = remote["course_id"] as? String ?: ""
-        val remoteRole = remote["role"] as? String ?: ""
+        // Supabase enum/text values may arrive with different casing. Normalize
+        // before resolving the role so an approved MODERATOR is never hydrated
+        // locally as STUDENT and hidden from the Admin Panel.
+        val remoteRole = (remote["role"] as? String).orEmpty().trim().uppercase()
         val isOwner = (remote["email"] as? String)?.equals(OWNER_EMAIL, ignoreCase = true) == true
         val role = when {
             isOwner || remoteRole == "SUPER_ADMIN" -> UserRole.ADMIN
@@ -121,6 +125,7 @@ class CoreCampusRepository @Inject constructor(
             semester = (remote["semester"] as? Number)?.toInt() ?: 3,
             section = remote["section"] as? String ?: "A",
             moderatorScope = remote["moderator_scope"] as? String ?: "",
+            isModeratorApproved = remote["is_moderator_approved"] as? Boolean ?: false,
             onboardingCompleted = remote["onboarding_completed"] as? Boolean ?: false
         )
     }
@@ -185,7 +190,12 @@ class CoreCampusRepository @Inject constructor(
             section = profile.section
         ).getOrDefault(emptyList())
 
-        val slots = remoteTimetable.map { map ->
+        val visibleTimetable = remoteTimetable.filter { map ->
+            val audience = AudienceTarget.fromRemote(map["audience"])
+            if (audience?.isValid() == true) audience.matches(profile)
+            else (map["section_key"] as? String) != "global"
+        }
+        val slots = visibleTimetable.map { map ->
             TimetableSlotEntity(
                 id = map["id"] as? String ?: "slot_${System.currentTimeMillis()}",
                 sectionKey = sectionKey,
@@ -198,7 +208,8 @@ class CoreCampusRepository @Inject constructor(
                 startTime = map["start_time"] as? String ?: "09:00",
                 endTime = map["end_time"] as? String ?: "10:00",
                 isElective = map["is_elective"] == true,
-                updatedAtMillis = System.currentTimeMillis()
+                updatedAtMillis = System.currentTimeMillis(),
+                audienceJson = AudienceTarget.fromRemote(map["audience"])?.toJson()
             )
         }
         // A successful empty response means the administrator has not published
@@ -229,7 +240,17 @@ class CoreCampusRepository @Inject constructor(
         if (sectionNoticesResult.isSuccess && globalNoticesResult.isSuccess) {
             val sectionNotices = sectionNoticesResult.getOrThrow()
             val globalNotices = globalNoticesResult.getOrThrow()
-            val remoteNotices = (sectionNotices + globalNotices).distinctBy { it["id"] }
+            val profile = prefs.userProfile.first()
+            val remoteNotices = (sectionNotices + globalNotices)
+                .distinctBy { it["id"] }
+                .filter { map ->
+                    val audience = AudienceTarget.fromRemote(map["audience"])
+                    if (audience?.isValid() == true) audience.matches(profile)
+                    else {
+                        val remoteSection = map["section_key"] as? String
+                        remoteSection == "global" || remoteSection == sectionKey
+                    }
+                }
             val readIds = noticeDao.getReadNoticeIds(sectionKey).toSet()
             noticeDao.replaceSectionNotices(sectionKey, remoteNotices.map { map ->
                 NoticeEntity(
@@ -255,7 +276,8 @@ class CoreCampusRepository @Inject constructor(
                         }, UserRole.CR)
                     },
                     createdAtMillis = TimestampUtils.toEpochMillis(map["created_at"]) ?: System.currentTimeMillis(),
-                    isRead = map["is_read"] == true || map["id"] in readIds
+                    isRead = map["is_read"] == true || map["id"] in readIds,
+                    audienceJson = AudienceTarget.fromRemote(map["audience"])?.toJson()
                 )
             })
         }
@@ -488,7 +510,9 @@ class CoreCampusRepository @Inject constructor(
         isPinned: Boolean,
         category: String = "GENERAL",
         priority: String = "NORMAL",
-        isOfficial: Boolean = false
+        isOfficial: Boolean = false,
+        noticeId: String? = null,
+        audienceTarget: AudienceTarget = AudienceTarget.forProfile(profile)
     ): kotlin.Result<Unit> = runCatching {
         require(
             profile.role == UserRole.CR ||
@@ -497,17 +521,22 @@ class CoreCampusRepository @Inject constructor(
         ) {
             "Only CRs, Moderators or Admins can post announcements."
         }
+        require(audienceTarget.isValid()) { "Choose a complete audience before publishing." }
+        require(audienceTarget.canBePublishedBy(profile)) {
+            "Your account can only publish within its assigned academic scope."
+        }
         require(!isOfficial || profile.role == UserRole.ADMIN) {
             "Only administrators can publish official announcements."
         }
-        val targetSectionKey = if (profile.role == UserRole.ADMIN || profile.role == UserRole.MODERATOR) "global" else profile.sectionKey
+        val targetSectionKey = if (audienceTarget.shouldUseSharedFeed(profile)) "global" else profile.sectionKey
         val now = System.currentTimeMillis()
-        val noticeId = java.util.UUID.randomUUID().toString()
+        val resolvedNoticeId = noticeId?.takeIf { it.isNotBlank() }
+            ?: java.util.UUID.randomUUID().toString()
         // Derive creator identity from the active Supabase authenticated user UUID,
         // never from a stale cached profile ID. This prevents impersonation.
         val authUid = authManager.currentUserId() ?: throw IllegalStateException("Not signed in to Supabase")
         val entity = NoticeEntity(
-            id = noticeId,
+            id = resolvedNoticeId,
             sectionKey = targetSectionKey,
             title = title.trim(),
             body = body.trim(),
@@ -521,7 +550,8 @@ class CoreCampusRepository @Inject constructor(
             authorName = profile.name.ifBlank { "CampusOne" },
             authorRole = profile.role,
             createdAtMillis = now,
-            isRead = true
+            isRead = true,
+            audienceJson = audienceTarget.toJson()
         )
         noticeDao.upsertNotices(listOf(entity))
 
@@ -543,7 +573,8 @@ class CoreCampusRepository @Inject constructor(
                 "author_role" to entity.authorRole.name,
                 "created_at" to entity.createdAtMillis,
                 "updated_at" to now,
-                "is_read" to entity.isRead
+                "is_read" to entity.isRead,
+                "audience" to audienceTarget.toRemoteObject()
             )))
             check(uploaded) { "Notice could not be published to the shared campus feed" }
 
@@ -557,7 +588,8 @@ class CoreCampusRepository @Inject constructor(
                     category = if (isOfficial) "announcement" else "notice",
                     targetType = "NOTICE",
                     targetId = entity.id,
-                    sectionKey = targetSectionKey
+                    sectionKey = targetSectionKey,
+                    audienceTarget = audienceTarget
                 )
             }
         }

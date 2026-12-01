@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import `in`.campusone.app.domain.model.AttachmentType
+import `in`.campusone.app.domain.model.AudienceTarget
 import `in`.campusone.app.domain.model.AttendanceStatus
 import `in`.campusone.app.domain.model.UserRole
 
@@ -54,7 +55,8 @@ data class TimetableSlotEntity(
     val startTime: String, // "09:00"
     val endTime: String,   // "10:00"
     val isElective: Boolean = false,
-    val updatedAtMillis: Long = System.currentTimeMillis()
+    val updatedAtMillis: Long = System.currentTimeMillis(),
+    val audienceJson: String? = null
 )
 
 @Entity(
@@ -76,7 +78,8 @@ data class NoticeEntity(
     val authorName: String,
     val authorRole: UserRole,
     val createdAtMillis: Long,
-    val isRead: Boolean = false
+    val isRead: Boolean = false,
+    val audienceJson: String? = null
 )
 
 fun NoticeEntity.toRemoteMap(): Map<String, Any> = mapOf<String, Any>(
@@ -94,6 +97,7 @@ fun NoticeEntity.toRemoteMap(): Map<String, Any> = mapOf<String, Any>(
     "author_name" to authorName,
     "author_role" to authorRole.name,
     "created_at" to createdAtMillis,
-    "is_read" to isRead
+    "is_read" to isRead,
+    "audience" to (AudienceTarget.fromJson(audienceJson) ?: AudienceTarget()).toRemoteObject()
 )
 

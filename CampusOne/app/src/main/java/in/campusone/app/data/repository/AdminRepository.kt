@@ -21,6 +21,7 @@ import `in`.campusone.app.data.local.entity.SyllabusTopicEntity
 import `in`.campusone.app.data.local.entity.TimetableSlotEntity
 import `in`.campusone.app.data.preferences.UserPreferencesRepository
 import `in`.campusone.app.data.remote.SupabaseSyncRepository
+import `in`.campusone.app.domain.model.AudienceTarget
 import `in`.campusone.app.domain.model.UserProfile
 import `in`.campusone.app.domain.model.UserRole
 import kotlinx.coroutines.flow.Flow
@@ -494,8 +495,9 @@ class AdminRepository @Inject constructor(
         section: String,
         academicYear: String,
         fileName: String,
-        rows: List<Map<String, Any>>
-    ) = supabaseSync.publishTimetable(courseCode, courseName, semester, section, academicYear, fileName, rows)
+        rows: List<Map<String, Any>>,
+        audienceTarget: AudienceTarget
+    ) = supabaseSync.publishTimetable(courseCode, courseName, semester, section, academicYear, fileName, rows, audienceTarget)
 
     suspend fun listTimetableImports() = supabaseSync.listTimetableImports()
 
@@ -531,7 +533,8 @@ class AdminRepository @Inject constructor(
             category = category,
             targetType = "NOTICE",
             targetId = notice.id,
-            sectionKey = notice.sectionKey
+            sectionKey = notice.sectionKey,
+            audienceTarget = AudienceTarget.fromJson(notice.audienceJson)
         )
         if (!pushed) {
             android.util.Log.w("CampusOneFCM", "Notice saved, but push delivery was not confirmed")
@@ -552,6 +555,8 @@ class AdminRepository @Inject constructor(
         studyDao.upsertAssignments(items)
 
     suspend fun publishAssignmentRemote(item: AssignmentEntity): Pair<Boolean, Boolean> {
+        val audience = AudienceTarget.fromJson(item.audienceJson) ?: return false to false
+        if (!audience.isValid()) return false to false
         val synced = supabaseSync.uploadAssignments(item.sectionKey, listOf(mapOf<String, Any>(
             "id" to item.id,
             "section_key" to item.sectionKey,
@@ -572,7 +577,8 @@ class AdminRepository @Inject constructor(
             "author_name" to item.authorName,
             "is_synced" to true,
             "created_at" to item.createdAtMillis,
-            "updated_at" to item.updatedAtMillis
+            "updated_at" to item.updatedAtMillis,
+            "audience" to audience.toRemoteObject()
         )))
         if (!synced) return false to false
         val pushed = supabaseSync.sendPushNotification(
@@ -581,7 +587,8 @@ class AdminRepository @Inject constructor(
             category = "assignment",
             targetType = "ASSIGNMENT",
             targetId = item.id,
-            sectionKey = item.sectionKey
+            sectionKey = item.sectionKey,
+            audienceTarget = audience
         )
         return true to pushed
     }
@@ -651,6 +658,38 @@ class AdminRepository @Inject constructor(
     suspend fun upsertStudyResources(items: List<StudyResourceEntity>) =
         studyDao.upsertResources(items)
 
+    suspend fun publishStudyResourceRemote(item: StudyResourceEntity): Boolean {
+        val audience = AudienceTarget.fromJson(item.audienceJson) ?: return false
+        if (!audience.isValid()) return false
+        val row = mapOf<String, Any>(
+            "id" to item.id,
+            "section_key" to item.sectionKey,
+            "subject_id" to item.subjectId,
+            "subject_name" to item.subjectName,
+            "semester" to item.semester,
+            "title" to item.title,
+            "category" to item.category,
+            "exam_year" to item.examYear,
+            "file_url" to item.fileUrl,
+            "file_type" to item.fileType,
+            "file_size_bytes" to item.fileSizeBytes,
+            "file_hash" to item.fileHash,
+            "uploader_uid" to item.uploaderUid,
+            "uploader_name" to item.uploaderName,
+            "show_uploader_name" to item.showUploaderName,
+            "upvotes" to item.upvotes,
+            "report_count" to item.reportCount,
+            "is_flagged" to item.isFlagged,
+            "is_hidden" to item.isHidden,
+            "is_approved_by_cr" to item.isApprovedByCr,
+            "upload_status" to item.uploadStatus,
+            "created_at" to item.createdAtMillis,
+            "updated_at" to item.updatedAtMillis,
+            "audience" to audience.toRemoteObject()
+        )
+        return supabaseSync.uploadStudyResources(item.sectionKey, listOf(row))
+    }
+
     suspend fun deleteStudyResource(id: String) =
         studyDao.deleteResourceByCr(id)
 
@@ -677,6 +716,31 @@ class AdminRepository @Inject constructor(
 
     suspend fun upsertEvents(items: List<CampusEventEntity>) =
         campusLifeDao.upsertEvents(items)
+
+    suspend fun publishEventRemote(item: CampusEventEntity): Boolean {
+        val audience = AudienceTarget.fromJson(item.audienceJson) ?: return false
+        if (!audience.isValid()) return false
+        val row = mapOf<String, Any>(
+            "id" to item.id,
+            "college_id" to item.collegeId,
+            "club_id" to item.clubId,
+            "title" to item.title,
+            "description" to item.description,
+            "event_epoch_millis" to item.eventEpochMillis,
+            "venue" to item.venue,
+            "going_count" to item.goingCount,
+            "interested_count" to item.interestedCount,
+            "not_going_count" to item.notGoingCount,
+            "my_rsvp_status" to item.myRsvpStatus,
+            "is_approved" to item.isApproved,
+            "is_flagged" to item.isFlagged,
+            "report_count" to item.reportCount,
+            "created_at" to item.updatedAtMillis,
+            "updated_at" to item.updatedAtMillis,
+            "audience" to audience.toRemoteObject()
+        )
+        return supabaseSync.uploadEvents(item.collegeId, listOf(row))
+    }
 
     suspend fun approveEvent(eventId: String) =
         campusLifeDao.approveEventByCr(eventId)
@@ -767,6 +831,7 @@ private fun noticeToRemoteMap(notice: NoticeEntity): Map<String, Any> = mapOf<St
     "author_name" to notice.authorName,
     "author_role" to notice.authorRole.name,
     "created_at" to notice.createdAtMillis,
-    "is_read" to notice.isRead
+    "is_read" to notice.isRead,
+    "audience" to (AudienceTarget.fromJson(notice.audienceJson) ?: AudienceTarget()).toRemoteObject()
 )
 }

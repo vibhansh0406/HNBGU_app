@@ -78,6 +78,8 @@ import `in`.campusone.app.data.local.entity.ClubEntity
 import `in`.campusone.app.data.local.entity.DirectoryContactEntity
 import `in`.campusone.app.data.local.entity.LostFoundEntity
 import `in`.campusone.app.data.local.entity.NoticeEntity
+import `in`.campusone.app.domain.model.AudienceTarget
+import `in`.campusone.app.domain.model.UserRole
 import `in`.campusone.app.data.repository.AdminPermission
 import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.components.C1ButtonIntent
@@ -86,6 +88,7 @@ import `in`.campusone.app.ui.components.C1ElevatedCard
 import `in`.campusone.app.ui.components.C1FilterChip
 import `in`.campusone.app.ui.components.C1IconButton
 import `in`.campusone.app.ui.components.C1SectionHeader
+import `in`.campusone.app.ui.components.AudienceTargetingSelector
 import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.theme.extendedColors
@@ -105,13 +108,20 @@ fun ModeratorPanelScreen(
     val canManageEvents = uiState.can(AdminPermission.MANAGE_EVENTS)
     val canManageClubs = uiState.can(AdminPermission.MANAGE_EVENTS)
     val canModerateReports = uiState.can(AdminPermission.MODERATE_REPORTS)
+    val isModeratorPublisher = uiState.profile.role == UserRole.MODERATOR
+    val canChoosePublisherAudience = uiState.profile.role == UserRole.ADMIN ||
+        (isModeratorPublisher && uiState.profile.isModeratorApproved)
+    val initialPublisherAudience = if (isModeratorPublisher) AudienceTarget.forModerator(uiState.profile) else AudienceTarget.initialFor(uiState.profile)
 
     var openNoticeDialog by remember { mutableStateOf(false) }
     var editingNotice by remember { mutableStateOf<NoticeEntity?>(null) }
+    var noticeAudience by remember(uiState.profile.uid) { mutableStateOf(initialPublisherAudience) }
     var openAssignmentDialog by remember { mutableStateOf(false) }
     var editingAssignment by remember { mutableStateOf<AssignmentEntity?>(null) }
+    var assignmentAudience by remember(uiState.profile.uid) { mutableStateOf(initialPublisherAudience) }
     var openEventDialog by remember { mutableStateOf(false) }
     var editingEvent by remember { mutableStateOf<CampusEventEntity?>(null) }
+    var eventAudience by remember(uiState.profile.uid) { mutableStateOf(initialPublisherAudience) }
     var openClubDialog by remember { mutableStateOf(false) }
     var editingClub by remember { mutableStateOf<ClubEntity?>(null) }
     var openDirectoryDialog by remember { mutableStateOf(false) }
@@ -179,11 +189,19 @@ fun ModeratorPanelScreen(
                     subtitle = "${uiState.notices.size} campus notices",
                     icon = Icons.Default.Campaign,
                     addEnabled = canManageNotices,
-                    onAdd = { openNoticeDialog = true; editingNotice = null },
+                    onAdd = {
+                        editingNotice = null
+                        noticeAudience = initialPublisherAudience
+                        openNoticeDialog = true
+                    },
                     emptyText = "No notices yet",
                     items = uiState.notices,
                     idExtractor = { it.id },
-                    onItemClick = { editingNotice = it; openNoticeDialog = true },
+                    onItemClick = {
+                        editingNotice = it
+                        noticeAudience = AudienceTarget.fromJson(it.audienceJson) ?: initialPublisherAudience
+                        openNoticeDialog = true
+                    },
                     onDelete = { viewModel.deleteNoticeRemote(it) },
                     onSync = { viewModel.saveNoticeRemote(it, shouldNotify = false) },
                     itemContent = { notice ->
@@ -231,11 +249,19 @@ fun ModeratorPanelScreen(
                     subtitle = "${uiState.assignments.size} active assignments",
                     icon = Icons.AutoMirrored.Filled.Assignment,
                     addEnabled = canManageAssignments,
-                    onAdd = { openAssignmentDialog = true; editingAssignment = null },
+                    onAdd = {
+                        editingAssignment = null
+                        assignmentAudience = initialPublisherAudience
+                        openAssignmentDialog = true
+                    },
                     emptyText = "No assignments yet",
                     items = uiState.assignments,
                     idExtractor = { it.id },
-                    onItemClick = { editingAssignment = it; openAssignmentDialog = true },
+                    onItemClick = {
+                        editingAssignment = it
+                        assignmentAudience = AudienceTarget.fromJson(it.audienceJson) ?: initialPublisherAudience
+                        openAssignmentDialog = true
+                    },
                     onDelete = { viewModel.deleteAssignment(it) },
                     onSync = null,
                     itemContent = { assignment ->
@@ -262,11 +288,15 @@ fun ModeratorPanelScreen(
                     subtitle = "${uiState.events.size} upcoming events",
                     icon = Icons.Default.Event,
                     addEnabled = canManageEvents,
-                    onAdd = { openEventDialog = true; editingEvent = null },
+                    onAdd = { openEventDialog = true; editingEvent = null; eventAudience = initialPublisherAudience },
                     emptyText = "No events yet",
                     items = uiState.events,
                     idExtractor = { it.id },
-                    onItemClick = { editingEvent = it; openEventDialog = true },
+                    onItemClick = {
+                        editingEvent = it
+                        eventAudience = AudienceTarget.fromJson(it.audienceJson) ?: initialPublisherAudience
+                        openEventDialog = true
+                    },
                     onDelete = { viewModel.deleteEvent(it) },
                     onSync = null,
                     itemContent = { event ->
@@ -447,15 +477,20 @@ fun ModeratorPanelScreen(
     if (openNoticeDialog) {
         NoticeEditorDialog(
             notice = editingNotice,
+            audienceTarget = noticeAudience,
+            canChooseAudience = canChoosePublisherAudience,
+            lockedCampus = null,
+            lockedCourseId = null,
+            onAudienceTargetChange = { noticeAudience = it },
             onDismiss = { openNoticeDialog = false },
             onUploadAttachment = { contentUri, mimeType ->
                 viewModel.uploadNoticeAttachment(contentUri, mimeType)
             },
-            onSave = { title, body, isPinned, category, priority, isOfficial, attachmentUrl, attachmentType ->
+            onSave = { title, body, isPinned, category, priority, isOfficial, attachmentUrl, attachmentType, selectedAudience ->
                 val now = System.currentTimeMillis()
                 val notice = NoticeEntity(
-                    id = editingNotice?.id ?: "notice_$now",
-                    sectionKey = uiState.sectionKey,
+                    id = editingNotice?.id ?: java.util.UUID.randomUUID().toString(),
+                    sectionKey = if (isModeratorPublisher || selectedAudience != AudienceTarget.forProfile(uiState.profile)) "global" else uiState.sectionKey,
                     title = title,
                     body = body,
                     attachmentUrl = attachmentUrl,
@@ -467,9 +502,10 @@ fun ModeratorPanelScreen(
                     authorName = uiState.profile.name,
                     authorRole = uiState.profile.role,
                     authorUid = uiState.profile.uid,
-                    createdAtMillis = now
+                    createdAtMillis = now,
+                    audienceJson = selectedAudience.toJson()
                 )
-                viewModel.saveNoticeRemote(notice, shouldNotify = true)
+                viewModel.publishNotice(notice)
                 openNoticeDialog = false
             }
         )
@@ -479,12 +515,17 @@ fun ModeratorPanelScreen(
     if (openAssignmentDialog) {
         AssignmentEditorDialog(
             assignment = editingAssignment,
+            audienceTarget = assignmentAudience,
+            canChooseAudience = canChoosePublisherAudience,
+            lockedCampus = null,
+            lockedCourseId = null,
+            onAudienceTargetChange = { assignmentAudience = it },
             onDismiss = { openAssignmentDialog = false },
-            onSave = { subjectTag, title, description, priority, dueDate ->
+            onSave = { subjectTag, title, description, priority, dueDate, selectedAudience ->
                 val now = System.currentTimeMillis()
                 val assignment = AssignmentEntity(
                     id = editingAssignment?.id ?: "assign_$now",
-                    sectionKey = uiState.sectionKey,
+                    sectionKey = if (isModeratorPublisher || selectedAudience != AudienceTarget.forProfile(uiState.profile)) "global" else uiState.sectionKey,
                     subjectId = subjectTag.substringAfterLast("•").trim(),
                     subjectTag = subjectTag,
                     title = title,
@@ -501,7 +542,8 @@ fun ModeratorPanelScreen(
                     authorName = uiState.profile.name,
                     isSynced = false,
                     createdAtMillis = now,
-                    updatedAtMillis = now
+                    updatedAtMillis = now,
+                    audienceJson = selectedAudience.toJson()
                 )
                 viewModel.saveAssignment(assignment)
                 openAssignmentDialog = false
@@ -514,7 +556,12 @@ fun ModeratorPanelScreen(
         EventEditorDialog(
             event = editingEvent,
             onDismiss = { openEventDialog = false },
-            onSave = { clubName, category, title, description, venue, eventDate ->
+            audienceTarget = eventAudience,
+            canChooseAudience = canChoosePublisherAudience,
+            lockedCampus = null,
+            lockedCourseId = null,
+            onAudienceTargetChange = { eventAudience = it },
+            onSave = { clubName, category, title, description, venue, eventDate, selectedAudience ->
                 val now = System.currentTimeMillis()
                 val event = CampusEventEntity(
                     id = editingEvent?.id ?: "event_$now",
@@ -528,7 +575,8 @@ fun ModeratorPanelScreen(
                     eventDateFormatted = eventDate,
                     eventEpochMillis = now,
                     isApproved = true,
-                    updatedAtMillis = now
+                    updatedAtMillis = now,
+                    audienceJson = selectedAudience.toJson()
                 )
                 viewModel.saveEvent(event)
                 openEventDialog = false
@@ -890,9 +938,14 @@ private fun <T> ModeratorContentCard(
 @Composable
 private fun NoticeEditorDialog(
     notice: NoticeEntity?,
+    audienceTarget: AudienceTarget,
+    canChooseAudience: Boolean,
+    lockedCampus: String?,
+    lockedCourseId: String?,
+    onAudienceTargetChange: (AudienceTarget) -> Unit,
     onDismiss: () -> Unit,
     onUploadAttachment: suspend (contentUri: String, mimeType: String) -> Result<String>,
-    onSave: (String, String, Boolean, String, String, Boolean, String?, `in`.campusone.app.domain.model.AttachmentType) -> Unit
+    onSave: (String, String, Boolean, String, String, Boolean, String?, `in`.campusone.app.domain.model.AttachmentType, AudienceTarget) -> Unit
 ) {
     var title by rememberSaveable { mutableStateOf(notice?.title ?: "") }
     var body by rememberSaveable { mutableStateOf(notice?.body ?: "") }
@@ -992,6 +1045,21 @@ private fun NoticeEditorDialog(
                         }
                     }
                 }
+                if (canChooseAudience) {
+                    AudienceTargetingSelector(
+                        value = audienceTarget,
+                        onValueChange = onAudienceTargetChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        lockedCampus = lockedCampus,
+                        lockedCourseId = lockedCourseId
+                    )
+                } else {
+                    Text(
+                        "Audience: Your assigned academic section. Course-level targeting needs a mapped Moderator scope.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 // Attachment upload
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1042,7 +1110,7 @@ private fun NoticeEditorDialog(
                         attachmentUrl.endsWith(".png", true) || attachmentUrl.endsWith(".jpg", true) -> `in`.campusone.app.domain.model.AttachmentType.IMAGE
                         else -> `in`.campusone.app.domain.model.AttachmentType.LINK
                     }
-                    onSave(title, body, isPinned, category, priority, isOfficial, attachmentUrl.ifBlank { null }, attType)
+                    onSave(title, body, isPinned, category, priority, isOfficial, attachmentUrl.ifBlank { null }, attType, audienceTarget)
                 },
                 intent = C1ButtonIntent.PRIMARY,
                 enabled = title.isNotBlank() && body.isNotBlank() && !isUploadingAttachment,
@@ -1064,8 +1132,13 @@ private fun NoticeEditorDialog(
 @Composable
 private fun AssignmentEditorDialog(
     assignment: AssignmentEntity?,
+    audienceTarget: AudienceTarget,
+    canChooseAudience: Boolean,
+    lockedCampus: String?,
+    lockedCourseId: String?,
+    onAudienceTargetChange: (AudienceTarget) -> Unit,
     onDismiss: () -> Unit,
-    onSave: (String, String, String, String, String) -> Unit
+    onSave: (String, String, String, String, String, AudienceTarget) -> Unit
 ) {
     var subjectTag by rememberSaveable { mutableStateOf(assignment?.subjectTag ?: "") }
     var title by rememberSaveable { mutableStateOf(assignment?.title ?: "") }
@@ -1077,7 +1150,10 @@ private fun AssignmentEditorDialog(
         onDismissRequest = onDismiss,
         title = { Text("Assignment", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+            Column(
+                modifier = Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
+            ) {
                 androidx.compose.material3.TextField(
                     value = subjectTag,
                     onValueChange = { subjectTag = it },
@@ -1099,6 +1175,21 @@ private fun AssignmentEditorDialog(
                     singleLine = false,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp)
                 )
+                if (canChooseAudience) {
+                    AudienceTargetingSelector(
+                        value = audienceTarget,
+                        onValueChange = onAudienceTargetChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        lockedCampus = lockedCampus,
+                        lockedCourseId = lockedCourseId
+                    )
+                } else {
+                    Text(
+                        "Audience: Your assigned academic section",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
                     Text("Priority", style = MaterialTheme.typography.bodyMedium)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
@@ -1123,7 +1214,7 @@ private fun AssignmentEditorDialog(
         confirmButton = {
             C1Button(
                 text = "Save",
-                onClick = { onSave(subjectTag, title, description, priority, dueDate) },
+                onClick = { onSave(subjectTag, title, description, priority, dueDate, audienceTarget) },
                 intent = C1ButtonIntent.PRIMARY,
                 enabled = title.isNotBlank() && subjectTag.isNotBlank(),
                 modifier = Modifier.fillMaxWidth()
@@ -1143,8 +1234,13 @@ private fun AssignmentEditorDialog(
 @Composable
 private fun EventEditorDialog(
     event: CampusEventEntity?,
+    audienceTarget: AudienceTarget,
+    canChooseAudience: Boolean,
+    lockedCampus: String?,
+    lockedCourseId: String?,
+    onAudienceTargetChange: (AudienceTarget) -> Unit,
     onDismiss: () -> Unit,
-    onSave: (String, String, String, String, String, String) -> Unit
+    onSave: (String, String, String, String, String, String, AudienceTarget) -> Unit
 ) {
     var clubName by rememberSaveable { mutableStateOf(event?.clubName ?: "") }
     var category by rememberSaveable { mutableStateOf(event?.category ?: "TECH") }
@@ -1157,7 +1253,10 @@ private fun EventEditorDialog(
         onDismissRequest = onDismiss,
         title = { Text("Event", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+            Column(
+                modifier = Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
+            ) {
                 androidx.compose.material3.TextField(
                     value = clubName,
                     onValueChange = { clubName = it },
@@ -1186,6 +1285,17 @@ private fun EventEditorDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (canChooseAudience) {
+                    AudienceTargetingSelector(
+                        value = audienceTarget,
+                        onValueChange = onAudienceTargetChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        lockedCampus = lockedCampus,
+                        lockedCourseId = lockedCourseId
+                    )
+                } else {
+                    Text("Audience: Your assigned academic section", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column {
                         Text("Category: $category", style = MaterialTheme.typography.bodyMedium)
@@ -1213,7 +1323,7 @@ private fun EventEditorDialog(
         confirmButton = {
             C1Button(
                 text = "Save",
-                onClick = { onSave(clubName, category, title, description, venue, eventDate) },
+                onClick = { onSave(clubName, category, title, description, venue, eventDate, audienceTarget) },
                 intent = C1ButtonIntent.PRIMARY,
                 enabled = title.isNotBlank() && clubName.isNotBlank(),
                 modifier = Modifier.fillMaxWidth()

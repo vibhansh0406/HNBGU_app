@@ -234,16 +234,19 @@ serve(async (req) => {
     // Only Admin and Moderator roles may use the college-wide push sender.
     const { data: profile } = await supabase
       .from("profiles")
-      .select("role, college_id, course_id, semester, section, verified_role, is_moderator_approved")
+      .select("role, college_id, college_name, course_id, course_name, semester, section, academic_session, verified_role, is_moderator_approved, moderator_scope, is_suspended")
       .eq("id", user.id)
       .single();
 
-    const isApprovedModerator = profile?.role === "MODERATOR" &&
-      profile?.verified_role === true && profile?.is_moderator_approved === true;
-    const canSendCollegeNotifications = profile?.role === "SUPER_ADMIN" ||
+    const isActiveProfile = profile != null && profile.is_suspended !== true;
+    const isApprovedModerator = isActiveProfile && profile?.role === "MODERATOR" &&
+      profile?.is_moderator_approved === true;
+    const canSendCollegeNotifications = isActiveProfile && (
+      profile?.role === "SUPER_ADMIN" ||
       (profile?.role === "ADMIN" && profile?.verified_role === true) ||
-      isApprovedModerator;
-    const isSectionCr = profile?.role === "CR" && profile?.verified_role === true;
+      isApprovedModerator
+    );
+    const isSectionCr = isActiveProfile && profile?.role === "CR" && profile?.verified_role === true;
     if (!canSendCollegeNotifications && !isSectionCr) {
       return new Response(JSON.stringify({ ok: false, error: "Admin or Moderator access required" }), {
         status: 403,
@@ -262,6 +265,108 @@ serve(async (req) => {
       });
     }
 
+    let targetUserIds: string[] | null = null;
+    const audienceTarget = body.audience_target;
+    if (audienceTarget !== undefined) {
+      const allowedKeys = new Set([
+        "isEntireUniversity", "allCampuses", "campuses", "allCourses", "courseIds",
+        "allSemesters", "semesters", "allSections", "sections"
+      ]);
+      const isRecord = audienceTarget !== null && typeof audienceTarget === "object" && !Array.isArray(audienceTarget);
+      if (!isRecord || Object.keys(audienceTarget).some((key) => !allowedKeys.has(key))) {
+        return new Response(JSON.stringify({ ok: false, error: "Invalid audience_target object." }), {
+          status: 400, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
+        });
+      }
+      const boolValue = (key: string) => audienceTarget[key] === true;
+      const stringList = (key: string): string[] => Array.isArray(audienceTarget[key])
+        ? [...new Set(audienceTarget[key].filter((value: unknown) => typeof value === "string" && value.trim()).map((value: string) => value.trim()))]
+        : [];
+      const numberList = (key: string): number[] => Array.isArray(audienceTarget[key])
+        ? [...new Set(audienceTarget[key].filter((value: unknown) => typeof value === "number" && Number.isInteger(value)).map((value: number) => value))]
+        : [];
+      const isEntireUniversity = boolValue("isEntireUniversity");
+      const allCampuses = boolValue("allCampuses");
+      const allCourses = boolValue("allCourses");
+      const allSemesters = boolValue("allSemesters");
+      const allSections = boolValue("allSections");
+      const campuses = stringList("campuses");
+      const courseIds = stringList("courseIds");
+      const semesters = numberList("semesters");
+      const sections = stringList("sections").map((value) => value.toUpperCase());
+      const allowedCampuses = new Set([
+        "Birla Campus, Srinagar (Garhwal)",
+        "Chauras Campus, Srinagar (Garhwal)"
+      ]);
+      const allowedCourses = new Set([
+        "bsc_cs", "bsc_life", "bsc_phy", "bsc_chem", "bsc_math", "bsc_bot",
+        "bsc_zoo", "bsc_micro", "bsc_biochem", "bsc_biotech", "bsc_geology",
+        "bsc_stats", "bsc_geog", "bsc_anthro", "bsc_econ", "bsc_defence",
+        "bsc_yogic", "bsc_forestry", "bsc_horti", "ba_hons", "ba_jmc",
+        "bcom", "bba", "btech_cse", "btech_ece", "btech_it", "btech_me",
+        "btech_ie", "bpharm", "bhm", "bed", "bped", "blib"
+      ]);
+      const malformed =
+        ["allCampuses", "allCourses", "allSemesters", "allSections", "isEntireUniversity"]
+          .some((key) => audienceTarget[key] !== undefined && typeof audienceTarget[key] !== "boolean") ||
+        ["campuses", "courseIds", "semesters", "sections"]
+          .some((key) => audienceTarget[key] !== undefined && !Array.isArray(audienceTarget[key])) ||
+        (Array.isArray(audienceTarget.campuses) && audienceTarget.campuses.some((v: unknown) => typeof v !== "string" || !allowedCampuses.has(v))) ||
+        (Array.isArray(audienceTarget.courseIds) && audienceTarget.courseIds.some((v: unknown) => typeof v !== "string" || !allowedCourses.has(v))) ||
+        (Array.isArray(audienceTarget.semesters) && audienceTarget.semesters.some((v: unknown) => typeof v !== "number" || !Number.isInteger(v) || v < 1 || v > 8)) ||
+        (Array.isArray(audienceTarget.sections) && audienceTarget.sections.some((v: unknown) => typeof v !== "string" || !["A", "B", "C"].includes(v.toUpperCase()))) ||
+        (isEntireUniversity && (allCampuses || allCourses || allSemesters || allSections || campuses.length > 0 || courseIds.length > 0 || semesters.length > 0 || sections.length > 0));
+      const validShape = isEntireUniversity ||
+        ((allCampuses || campuses.length > 0) && (allCourses || courseIds.length > 0) &&
+          (allSemesters || semesters.length > 0) && (allSections || sections.length > 0));
+      if (malformed || !validShape) {
+        return new Response(JSON.stringify({ ok: false, error: "Audience must specify valid campus, course, semester and section scopes." }), {
+          status: 400, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
+        });
+      }
+
+      if (isSectionCr) {
+        const exact = !isEntireUniversity && !allCampuses && !allCourses && !allSemesters && !allSections &&
+          campuses.length === 1 && campuses[0] === profile?.college_name &&
+          courseIds.length === 1 && courseIds[0] === profile?.course_id &&
+          semesters.length === 1 && semesters[0] === Number(profile?.semester) &&
+          sections.length === 1 && sections[0] === String(profile?.section ?? "").toUpperCase();
+        if (!exact) {
+          return new Response(JSON.stringify({ ok: false, error: "CR notifications are restricted to their assigned section." }), {
+            status: 403, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
+          });
+        }
+      } else if (!canSendCollegeNotifications) {
+        return new Response(JSON.stringify({ ok: false, error: "This role cannot publish hierarchical notifications." }), {
+          status: 403, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
+        });
+      }
+
+      const studentRows = await fetchAllRows<{
+        id: string; college_name: string | null; course_id: string | null;
+        semester: number | null; section: string | null;
+      }>((from, to) => supabase.from("profiles")
+        .select("id, college_name, course_id, semester, section")
+        .eq("role", "STUDENT")
+        .eq("college_id", profile?.college_id ?? "")
+        .order("id", { ascending: true })
+        .range(from, to));
+
+      targetUserIds = studentRows.filter((student) => {
+        const campusMatch = allCampuses || campuses.includes(String(student.college_name ?? ""));
+        const courseMatch = allCourses || courseIds.includes(String(student.course_id ?? ""));
+        const semesterMatch = allSemesters || semesters.includes(Number(student.semester));
+        const sectionMatch = allSections || sections.includes(String(student.section ?? "").toUpperCase());
+        return isEntireUniversity || (campusMatch && courseMatch && semesterMatch && sectionMatch);
+      }).map((student) => student.id);
+    } else {
+      // Legacy clients can only use the exact section path for Moderators.
+      // In particular, "global" must never become an implicit campus broadcast.
+      if (isApprovedModerator && section_key === "global") {
+        return new Response(JSON.stringify({ ok: false, error: "Update the app to use the new scoped notification audience." }), {
+          status: 400, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
+        });
+      }
     // CRs may notify only students in their own assigned section. Admins and
     // Moderators may choose a broader audience, but every recipient is still
     // resolved from trusted student profiles in the sender's college.
@@ -277,7 +382,7 @@ serve(async (req) => {
 
     // Resolve section-scoped recipients from trusted profile columns.
     // sectionKey format: college_course_semN_secX (course may contain underscores).
-    let targetUserIds: string[] | null = user_ids && Array.isArray(user_ids)
+    targetUserIds = user_ids && Array.isArray(user_ids)
       ? [...new Set(user_ids.filter((id: unknown) => typeof id === "string"))]
       : null;
 
@@ -348,6 +453,7 @@ serve(async (req) => {
         status: 400,
         headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
       });
+    }
     }
 
     // Fetch tokens in bounded user batches and page each query. This avoids

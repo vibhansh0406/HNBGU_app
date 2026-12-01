@@ -8,6 +8,7 @@ import `in`.campusone.app.data.preferences.UserPreferencesRepository
 import `in`.campusone.app.data.remote.AuthManager
 import `in`.campusone.app.data.repository.CoreCampusRepository
 import `in`.campusone.app.domain.model.AttachmentType
+import `in`.campusone.app.domain.model.AudienceTarget
 import `in`.campusone.app.domain.model.AttendanceStatus
 import `in`.campusone.app.domain.model.NoticeItem
 import `in`.campusone.app.domain.model.SubjectAttendanceSummary
@@ -408,7 +409,8 @@ class CoreViewModel @Inject constructor(
         isPinned: Boolean,
         category: String = "GENERAL",
         priority: String = "NORMAL",
-        isOfficial: Boolean = false
+        isOfficial: Boolean = false,
+        audienceTarget: AudienceTarget = AudienceTarget.forProfile(uiState.value.profile)
     ) {
         viewModelScope.launch {
             val result = repository.postNotice(
@@ -420,7 +422,8 @@ class CoreViewModel @Inject constructor(
                 isPinned = isPinned,
                 category = category,
                 priority = priority,
-                isOfficial = isOfficial
+                isOfficial = isOfficial,
+                audienceTarget = audienceTarget
             )
             if (result.isSuccess) {
                 _uiMessages.emit("Notice published to section!")

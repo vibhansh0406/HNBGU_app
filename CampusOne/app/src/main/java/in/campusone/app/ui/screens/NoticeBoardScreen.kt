@@ -72,8 +72,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.R
 import `in`.campusone.app.domain.model.AttachmentType
+import `in`.campusone.app.domain.model.AudienceTarget
 import `in`.campusone.app.domain.model.NoticeItem
 import `in`.campusone.app.domain.model.UserRole
+import `in`.campusone.app.ui.components.AudienceTargetingSelector
 import `in`.campusone.app.ui.components.C1Banner
 import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.components.C1ButtonIntent
@@ -115,7 +117,8 @@ fun NoticeBoardScreen(
         isPinned: Boolean,
         category: String,
         priority: String,
-        isOfficial: Boolean
+        isOfficial: Boolean,
+        audienceTarget: AudienceTarget
     ) -> Unit,
     onUploadNoticeAttachment: suspend (contentUri: String, mimeType: String) -> Result<String>,
     dataRefreshError: Boolean = false,
@@ -376,10 +379,11 @@ fun NoticeBoardScreen(
     if (showComposer) {
         PostNoticeDialog(
             isAdmin = uiState.profile.role == UserRole.ADMIN,
+            initialAudienceTarget = AudienceTarget.initialFor(uiState.profile),
             onDismiss = { showComposer = false },
             onUploadAttachment = onUploadNoticeAttachment,
-            onSubmit = { title, body, url, type, pinned, category, priority, official ->
-                onPostNotice(title, body, url, type, pinned, category, priority, official)
+            onSubmit = { title, body, url, type, pinned, category, priority, official, audience ->
+                onPostNotice(title, body, url, type, pinned, category, priority, official, audience)
                 showComposer = false
             }
         )
@@ -662,6 +666,7 @@ private fun NoticeDetail(
 @Composable
 private fun PostNoticeDialog(
     isAdmin: Boolean,
+    initialAudienceTarget: AudienceTarget,
     onDismiss: () -> Unit,
     onUploadAttachment: suspend (contentUri: String, mimeType: String) -> Result<String>,
     onSubmit: (
@@ -672,9 +677,11 @@ private fun PostNoticeDialog(
         isPinned: Boolean,
         category: String,
         priority: String,
-        isOfficial: Boolean
+        isOfficial: Boolean,
+        audienceTarget: AudienceTarget
     ) -> Unit
 ) {
+    var audienceTarget by remember { mutableStateOf(initialAudienceTarget) }
     var title by rememberSaveable { mutableStateOf("") }
     var body by rememberSaveable { mutableStateOf("") }
     var attachmentUrl by rememberSaveable { mutableStateOf("") }
@@ -730,6 +737,15 @@ private fun PostNoticeDialog(
                     label = stringResource(R.string.notice_composer_body),
                     singleLine = false
                 )
+                if (isAdmin) {
+                    AudienceTargetingSelector(
+                        value = audienceTarget,
+                        onValueChange = { audienceTarget = it },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    Text("Audience: Your assigned academic section", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 Text(
                     text = stringResource(R.string.notice_composer_category),
                     style = MaterialTheme.typography.labelLarge
@@ -833,7 +849,8 @@ private fun PostNoticeDialog(
                         isPinned,
                         category,
                         priority,
-                        isOfficial
+                        isOfficial,
+                        audienceTarget
                     )
                 },
                 enabled = title.isNotBlank() && body.isNotBlank() && !isUploadingAttachment
