@@ -600,8 +600,7 @@ private fun QuickActionsSection(onOpenMore: (MoreSubScreen) -> Unit) {
 
     Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
         C1SectionHeader(
-            title = stringResource(R.string.home_quick_actions),
-            subtitle = stringResource(R.string.home_quick_actions_subtitle)
+            title = stringResource(R.string.home_quick_actions)
         )
         actions.chunked(cols).forEach { rowActions ->
             Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
