@@ -266,11 +266,15 @@ fun ModeratorPanelScreen(
                     subtitle = "${uiState.events.size} upcoming events",
                     icon = Icons.Default.Event,
                     addEnabled = canManageEvents,
-                    onAdd = { openEventDialog = true; editingEvent = null },
+                    onAdd = { openEventDialog = true; editingEvent = null; eventAudience = AudienceTarget.initialFor(uiState.profile) },
                     emptyText = "No events yet",
                     items = uiState.events,
                     idExtractor = { it.id },
-                    onItemClick = { editingEvent = it; openEventDialog = true },
+                    onItemClick = {
+                        editingEvent = it
+                        eventAudience = AudienceTarget.fromJson(it.audienceJson) ?: AudienceTarget.initialFor(uiState.profile)
+                        openEventDialog = true
+                    },
                     onDelete = { viewModel.deleteEvent(it) },
                     onSync = null,
                     itemContent = { event ->
