@@ -190,7 +190,12 @@ class CoreCampusRepository @Inject constructor(
             section = profile.section
         ).getOrDefault(emptyList())
 
-        val slots = remoteTimetable.map { map ->
+        val visibleTimetable = remoteTimetable.filter { map ->
+            val audience = AudienceTarget.fromRemote(map["audience"])
+            if (audience?.isValid() == true) audience.matches(profile)
+            else (map["section_key"] as? String) != "global"
+        }
+        val slots = visibleTimetable.map { map ->
             TimetableSlotEntity(
                 id = map["id"] as? String ?: "slot_${System.currentTimeMillis()}",
                 sectionKey = sectionKey,
@@ -203,7 +208,8 @@ class CoreCampusRepository @Inject constructor(
                 startTime = map["start_time"] as? String ?: "09:00",
                 endTime = map["end_time"] as? String ?: "10:00",
                 isElective = map["is_elective"] == true,
-                updatedAtMillis = System.currentTimeMillis()
+                updatedAtMillis = System.currentTimeMillis(),
+                audienceJson = AudienceTarget.fromRemote(map["audience"])?.toJson()
             )
         }
         // A successful empty response means the administrator has not published
