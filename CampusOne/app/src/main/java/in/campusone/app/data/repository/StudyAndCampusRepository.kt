@@ -324,7 +324,7 @@ class StudyAndCampusRepository @Inject constructor(
         if (publisher.role == UserRole.MODERATOR) {
             val target = audience ?: AudienceTarget.forProfile(publisher)
             if (!target.canBePublishedBy(publisher)) {
-                return Result.failure(IllegalArgumentException("You can publish only within your approved campus, course and section scope."))
+                return Result.failure(IllegalArgumentException("Only approved Moderators can upload resources, and the selected HNBGU audience must be valid."))
             }
         }
         checkRateLimit().getOrThrow()
