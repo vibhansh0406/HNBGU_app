@@ -7,7 +7,8 @@ drop policy if exists "campusone_read_own_timetable" on public.timetable_slots;
 create policy "campusone_read_own_timetable" on public.timetable_slots
   for select to authenticated
   using (
-    public.campusone_has_permission('MANAGE_TIMETABLE')
+    public.campusone_is_owner()
+    or public.campusone_caller_role() = 'ADMIN'
     or exists (
       select 1
         from public.profiles p
