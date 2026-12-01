@@ -72,26 +72,22 @@ data class AudienceTarget(
 
         fun moderatorCourseId(profile: UserProfile): String? {
             val scope = normalizeModeratorScope(profile.moderatorScope)
-            if (scope.isBlank()) return null
+            if (scope.isBlank() || profile.courseId.isBlank()) return null
             val aliases = mapOf(
                 "btechcs" to "btech_cse",
                 "btechcse" to "btech_cse",
                 "bsccomputerscience" to "bsc_cs",
                 "bsccs" to "bsc_cs"
             )
-            aliases[scope]?.takeIf { it == profile.courseId }?.let { return it }
+            val aliasCourse = aliases[scope]
+            if (aliasCourse != null) return aliasCourse.takeIf { it == profile.courseId }
+
             val profileCourse = normalizeModeratorScope(profile.courseName)
-            if (profile.courseId.isNotBlank() && (
-                    profileCourse == scope ||
+            val matchesAssignedProfileCourse =
+                profileCourse == scope ||
                     normalizeModeratorScope(profile.courseId) == scope ||
                     (scope.length >= 8 && profileCourse.endsWith(scope))
-                )
-            ) return profile.courseId
-            return HnbguAcademicCatalog.courses.firstOrNull { (id, label) ->
-                normalizeModeratorScope(id) == scope ||
-                    normalizeModeratorScope(label) == scope ||
-                    normalizeModeratorScope(label.replace("hons", "", ignoreCase = true)) == scope
-            }?.first?.takeIf { it == profile.courseId }
+            return profile.courseId.takeIf { matchesAssignedProfileCourse }
         }
 
         fun forModerator(profile: UserProfile): AudienceTarget {
