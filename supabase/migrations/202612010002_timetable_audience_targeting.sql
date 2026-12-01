@@ -69,7 +69,8 @@ declare
   v_result jsonb;
   v_import_id uuid;
   v_campus text;
-  v_can_target_wide boolean := public.campusone_is_catalog_admin();
+  v_can_target_wide boolean := public.campusone_is_owner()
+    or (public.campusone_caller_role() = 'ADMIN' and public.campusone_is_staff());
   v_is_entire boolean;
   v_all_campuses boolean;
   v_all_courses boolean;
