@@ -49,6 +49,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import `in`.campusone.app.data.remote.RemoteAnnouncement
+import `in`.campusone.app.ui.viewmodel.RemoteAppConfigViewModel
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -113,6 +117,8 @@ fun HomeScreen(
 ) {
     val ws = windowSize
     val isCompact = ws == C1WindowSize.COMPACT
+    val remoteConfigViewModel: RemoteAppConfigViewModel = hiltViewModel()
+    val remoteConfigState by remoteConfigViewModel.uiState.collectAsStateWithLifecycle()
 
     val homeListState = androidx.compose.foundation.lazy.rememberLazyListState()
     Column(
@@ -137,6 +143,21 @@ fun HomeScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(C1Spacing.sectionGap(ws))
         ) {
+            if (remoteConfigState.config.maintenance.enabled) {
+                item(key = "remote-maintenance") {
+                    RemoteConfigNoticeCard(
+                        title = "CampusOne maintenance",
+                        body = remoteConfigState.config.maintenance.message.ifBlank {
+                            "Some services may be temporarily unavailable."
+                        }
+                    )
+                }
+            }
+            remoteConfigState.config.announcements.filter { it.enabled }.forEach { announcement ->
+                item(key = "remote-announcement-${announcement.id}") {
+                    RemoteConfigNoticeCard(title = announcement.title, body = announcement.body)
+                }
+            }
             item(key = "header") {
                 Box(Modifier.sessionEntrance("home.header", 0)) {
                     HomeHeader(
@@ -149,27 +170,32 @@ fun HomeScreen(
                     NextClassHero(uiState = uiState, onOpenTimetable = onOpenTimetable)
                 }
             }
-            item(key = "att") {
-                Box(Modifier.sessionEntrance("home.att", 2)) {
-                    AttendanceSummaryCard(
-                        insight = uiState.overallInsight,
-                        onClick = onOpenAttendance
-                    )
+            if (remoteConfigState.config.isFeatureEnabled("attendance")) {
+                item(key = "att") {
+                    Box(Modifier.sessionEntrance("home.att", 2)) {
+                        AttendanceSummaryCard(
+                            insight = uiState.overallInsight,
+                            onClick = onOpenAttendance
+                        )
+                    }
                 }
             }
             item {
                 TodaySchedulePreview(uiState = uiState, onOpenTimetable = onOpenTimetable)
             }
-            item {
-                AnnouncementsSection(
-                    uiState = uiState,
-                    dataRefreshError = dataRefreshError,
-                    onOpenNotice = onOpenNotice,
-                    onOpenNotices = onOpenNotices,
-                    onRetryRefresh = onRetryRefresh
-                )
+            if (remoteConfigState.config.isFeatureEnabled("notices")) {
+                item {
+                    AnnouncementsSection(
+                        uiState = uiState,
+                        dataRefreshError = dataRefreshError,
+                        onOpenNotice = onOpenNotice,
+                        onOpenNotices = onOpenNotices,
+                        onRetryRefresh = onRetryRefresh
+                    )
+                }
             }
-            if (campusEvents.any { it.isApproved && it.eventEpochMillis >= System.currentTimeMillis() }) {
+            if (remoteConfigState.config.isFeatureEnabled("events") &&
+                campusEvents.any { it.isApproved && it.eventEpochMillis >= System.currentTimeMillis() }) {
                 item {
                     CampusBuzzSection(
                         events = campusEvents,
@@ -177,7 +203,8 @@ fun HomeScreen(
                     )
                 }
             }
-            if (nextThreeDeadlines.isNotEmpty() || nextUpcomingExam != null) {
+            if (remoteConfigState.config.isFeatureEnabled("assignments") &&
+                (nextThreeDeadlines.isNotEmpty() || nextUpcomingExam != null)) {
                 item {
                     AtAGlanceSection(
                         deadlines = nextThreeDeadlines,
@@ -188,6 +215,35 @@ fun HomeScreen(
             }
             item {
                 QuickActionsSection(onOpenMore = onOpenMore)
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun RemoteConfigNoticeCard(title: String, body: String) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.secondaryContainer
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSecondaryContainer
+            )
+            if (body.isNotBlank()) {
+                Text(
+                    text = body,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
             }
         }
     }
