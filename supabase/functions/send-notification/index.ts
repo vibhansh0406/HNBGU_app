@@ -291,15 +291,28 @@ serve(async (req) => {
       const courseIds = stringList("courseIds");
       const semesters = numberList("semesters");
       const sections = stringList("sections").map((value) => value.toUpperCase());
+      const allowedCampuses = new Set([
+        "Birla Campus, Srinagar (Garhwal)",
+        "Chauras Campus, Srinagar (Garhwal)"
+      ]);
+      const allowedCourses = new Set([
+        "bsc_cs", "bsc_life", "bsc_phy", "bsc_chem", "bsc_math", "bsc_bot",
+        "bsc_zoo", "bsc_micro", "bsc_biochem", "bsc_biotech", "bsc_geology",
+        "bsc_stats", "bsc_geog", "bsc_anthro", "bsc_econ", "bsc_defence",
+        "bsc_yogic", "bsc_forestry", "bsc_horti", "ba_hons", "ba_jmc",
+        "bcom", "bba", "btech_cse", "btech_ece", "btech_it", "btech_me",
+        "btech_ie", "bpharm", "bhm", "bed", "bped", "blib"
+      ]);
       const malformed =
         ["allCampuses", "allCourses", "allSemesters", "allSections", "isEntireUniversity"]
           .some((key) => audienceTarget[key] !== undefined && typeof audienceTarget[key] !== "boolean") ||
         ["campuses", "courseIds", "semesters", "sections"]
           .some((key) => audienceTarget[key] !== undefined && !Array.isArray(audienceTarget[key])) ||
-        (Array.isArray(audienceTarget.campuses) && audienceTarget.campuses.some((v: unknown) => typeof v !== "string" || !v.trim())) ||
-        (Array.isArray(audienceTarget.courseIds) && audienceTarget.courseIds.some((v: unknown) => typeof v !== "string" || !v.trim())) ||
+        (Array.isArray(audienceTarget.campuses) && audienceTarget.campuses.some((v: unknown) => typeof v !== "string" || !allowedCampuses.has(v))) ||
+        (Array.isArray(audienceTarget.courseIds) && audienceTarget.courseIds.some((v: unknown) => typeof v !== "string" || !allowedCourses.has(v))) ||
         (Array.isArray(audienceTarget.semesters) && audienceTarget.semesters.some((v: unknown) => typeof v !== "number" || !Number.isInteger(v) || v < 1 || v > 8)) ||
-        (Array.isArray(audienceTarget.sections) && audienceTarget.sections.some((v: unknown) => typeof v !== "string" || !["A", "B", "C"].includes(v.toUpperCase())));
+        (Array.isArray(audienceTarget.sections) && audienceTarget.sections.some((v: unknown) => typeof v !== "string" || !["A", "B", "C"].includes(v.toUpperCase()))) ||
+        (isEntireUniversity && (allCampuses || allCourses || allSemesters || allSections || campuses.length > 0 || courseIds.length > 0 || semesters.length > 0 || sections.length > 0));
       const validShape = isEntireUniversity ||
         ((allCampuses || campuses.length > 0) && (allCourses || courseIds.length > 0) &&
           (allSemesters || semesters.length > 0) && (allSections || sections.length > 0));
