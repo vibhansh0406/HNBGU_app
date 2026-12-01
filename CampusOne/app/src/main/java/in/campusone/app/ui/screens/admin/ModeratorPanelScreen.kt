@@ -1056,7 +1056,7 @@ private fun NoticeEditorDialog(
                     )
                 } else {
                     Text(
-                        "Audience: Your assigned academic section",
+                        "Audience: Your assigned academic section. Course-level targeting needs a mapped Moderator scope.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1151,7 +1151,10 @@ private fun AssignmentEditorDialog(
         onDismissRequest = onDismiss,
         title = { Text("Assignment", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+            Column(
+                modifier = Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
+            ) {
                 androidx.compose.material3.TextField(
                     value = subjectTag,
                     onValueChange = { subjectTag = it },
@@ -1251,7 +1254,10 @@ private fun EventEditorDialog(
         onDismissRequest = onDismiss,
         title = { Text("Event", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+            Column(
+                modifier = Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
+            ) {
                 androidx.compose.material3.TextField(
                     value = clubName,
                     onValueChange = { clubName = it },
