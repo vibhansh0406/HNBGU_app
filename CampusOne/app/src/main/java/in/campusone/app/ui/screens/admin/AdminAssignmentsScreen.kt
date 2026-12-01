@@ -68,7 +68,16 @@ fun AdminAssignmentsScreen(
     var description by rememberSaveable { mutableStateOf("") }
     var priority by rememberSaveable { mutableStateOf("MEDIUM") }
     var dueDate by rememberSaveable { mutableStateOf("") }
-    var audienceTarget by remember(uiState.profile.uid) { mutableStateOf(AudienceTarget.initialFor(uiState.profile)) }
+    val moderatorCourseId = if (uiState.profile.role == UserRole.MODERATOR) AudienceTarget.moderatorCourseId(uiState.profile) else null
+    val canChooseAudience = uiState.profile.role == UserRole.ADMIN ||
+        (uiState.profile.role == UserRole.MODERATOR && uiState.profile.isModeratorApproved && moderatorCourseId != null)
+    val initialAudienceTarget = if (uiState.profile.role == UserRole.MODERATOR) AudienceTarget.forModerator(uiState.profile)
+        else AudienceTarget.initialFor(uiState.profile)
+    val lockedModeratorCampus = if (uiState.profile.role == UserRole.MODERATOR) uiState.profile.collegeName else null
+    var audienceTarget by remember(
+        uiState.profile.uid, uiState.profile.role, uiState.profile.moderatorScope,
+        uiState.profile.courseId, uiState.profile.collegeName
+    ) { mutableStateOf(initialAudienceTarget) }
 
     Scaffold(
         topBar = {
@@ -85,7 +94,7 @@ fun AdminAssignmentsScreen(
                 description = ""
                 priority = "MEDIUM"
                 dueDate = ""
-                audienceTarget = AudienceTarget.initialFor(uiState.profile)
+                audienceTarget = initialAudienceTarget
                 showDialog = true
             }) {
                 Icon(Icons.Default.Add, contentDescription = "Add Assignment")
@@ -106,7 +115,7 @@ fun AdminAssignmentsScreen(
                         description = assignment.description
                         priority = assignment.priority
                         dueDate = assignment.dueDateFormatted
-                        audienceTarget = AudienceTarget.fromJson(assignment.audienceJson) ?: AudienceTarget.initialFor(uiState.profile)
+                        audienceTarget = AudienceTarget.fromJson(assignment.audienceJson) ?: initialAudienceTarget
                         showDialog = true
                     }
                 ) {
@@ -135,6 +144,7 @@ fun AdminAssignmentsScreen(
                                 description = assignment.description
                                 priority = assignment.priority
                                 dueDate = assignment.dueDateFormatted
+                                audienceTarget = AudienceTarget.fromJson(assignment.audienceJson) ?: initialAudienceTarget
                                 showDialog = true
                             }) {
                                 Icon(Icons.Default.Edit, contentDescription = "Edit")
@@ -157,7 +167,9 @@ fun AdminAssignmentsScreen(
             priority = priority,
             dueDate = dueDate,
             audienceTarget = audienceTarget,
-            canChooseAudience = uiState.profile.role == UserRole.ADMIN,
+            canChooseAudience = canChooseAudience,
+            lockedCampus = lockedModeratorCampus,
+            lockedCourseId = moderatorCourseId,
             onAudienceTargetChange = { audienceTarget = it },
             onSubjectTagChange = { subjectTag = it },
             onTitleChange = { title = it },
@@ -169,7 +181,7 @@ fun AdminAssignmentsScreen(
                 val now = System.currentTimeMillis()
                 val assignment = AssignmentEntity(
                     id = editingAssignment?.id ?: "assign_$now",
-                    sectionKey = if (uiState.profile.role == UserRole.ADMIN && audienceTarget != AudienceTarget.initialFor(uiState.profile)) "global" else uiState.sectionKey,
+                    sectionKey = if (audienceTarget != AudienceTarget.forProfile(uiState.profile)) "global" else uiState.sectionKey,
                     subjectId = subjectTag.substringAfterLast("•").trim(),
                     subjectTag = subjectTag,
                     title = title,
@@ -205,6 +217,8 @@ private fun AssignmentDialog(
     dueDate: String,
     audienceTarget: AudienceTarget,
     canChooseAudience: Boolean,
+    lockedCampus: String?,
+    lockedCourseId: String?,
     onAudienceTargetChange: (AudienceTarget) -> Unit,
     onSubjectTagChange: (String) -> Unit,
     onTitleChange: (String) -> Unit,
@@ -244,7 +258,9 @@ private fun AssignmentDialog(
                     AudienceTargetingSelector(
                         value = audienceTarget,
                         onValueChange = onAudienceTargetChange,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        lockedCampus = lockedCampus,
+                        lockedCourseId = lockedCourseId
                     )
                 } else {
                     Text("Audience: Your assigned academic section", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
