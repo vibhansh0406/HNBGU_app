@@ -30,6 +30,19 @@ class AudienceTargetTest {
     }
 
     @Test
+    fun `moderator always uses shared feed even for own exact section`() {
+        val ownAudience = AudienceTarget.forProfile(approvedModerator)
+        assertTrue(ownAudience.canBePublishedBy(approvedModerator))
+        assertTrue(ownAudience.shouldUseSharedFeed(approvedModerator))
+    }
+
+    @Test
+    fun `CR exact section does not require shared feed`() {
+        val cr = approvedModerator.copy(role = UserRole.CR)
+        assertFalse(AudienceTarget.forProfile(cr).shouldUseSharedFeed(cr))
+    }
+
+    @Test
     fun `approved moderator can publish to entire HNBGU`() {
         assertTrue(
             AudienceTarget(isEntireUniversity = true)
