@@ -109,10 +109,9 @@ fun ModeratorPanelScreen(
     val canManageClubs = uiState.can(AdminPermission.MANAGE_EVENTS)
     val canModerateReports = uiState.can(AdminPermission.MODERATE_REPORTS)
     val isModeratorPublisher = uiState.profile.role == UserRole.MODERATOR
-    val moderatorCourseId = if (isModeratorPublisher) AudienceTarget.moderatorCourseId(uiState.profile) else null
-    val canChoosePublisherAudience = uiState.profile.role == UserRole.ADMIN || (isModeratorPublisher && uiState.profile.isModeratorApproved && moderatorCourseId != null)
+    val canChoosePublisherAudience = uiState.profile.role == UserRole.ADMIN ||
+        (isModeratorPublisher && uiState.profile.isModeratorApproved)
     val initialPublisherAudience = if (isModeratorPublisher) AudienceTarget.forModerator(uiState.profile) else AudienceTarget.initialFor(uiState.profile)
-    val lockedModeratorCampus = if (isModeratorPublisher) uiState.profile.collegeName else null
 
     var openNoticeDialog by remember { mutableStateOf(false) }
     var editingNotice by remember { mutableStateOf<NoticeEntity?>(null) }
@@ -480,8 +479,8 @@ fun ModeratorPanelScreen(
             notice = editingNotice,
             audienceTarget = noticeAudience,
             canChooseAudience = canChoosePublisherAudience,
-            lockedCampus = lockedModeratorCampus,
-            lockedCourseId = moderatorCourseId,
+            lockedCampus = null,
+            lockedCourseId = null,
             onAudienceTargetChange = { noticeAudience = it },
             onDismiss = { openNoticeDialog = false },
             onUploadAttachment = { contentUri, mimeType ->
@@ -491,7 +490,7 @@ fun ModeratorPanelScreen(
                 val now = System.currentTimeMillis()
                 val notice = NoticeEntity(
                     id = editingNotice?.id ?: java.util.UUID.randomUUID().toString(),
-                    sectionKey = if (selectedAudience != AudienceTarget.forProfile(uiState.profile)) "global" else uiState.sectionKey,
+                    sectionKey = if (isModeratorPublisher || selectedAudience != AudienceTarget.forProfile(uiState.profile)) "global" else uiState.sectionKey,
                     title = title,
                     body = body,
                     attachmentUrl = attachmentUrl,
