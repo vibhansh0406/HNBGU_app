@@ -99,6 +99,7 @@ import javax.inject.Inject
 import `in`.campusone.app.data.preferences.UserPreferencesRepository
 import `in`.campusone.app.data.remote.AuthManager
 import `in`.campusone.app.data.remote.SupabaseSession
+import `in`.campusone.app.data.remote.RemoteAppConfigRepository
 import `in`.campusone.app.data.repository.CoreCampusRepository
 import `in`.campusone.app.data.remote.SupabaseSyncRepository
 import `in`.campusone.app.ui.components.C1BottomBar
@@ -140,6 +141,9 @@ class MainActivity : AppCompatActivity() {
 
     @Inject
     lateinit var userPreferences: UserPreferencesRepository
+
+    @Inject
+    lateinit var remoteAppConfigRepository: RemoteAppConfigRepository
 
     /** Notification target delivered while the app is running (warm start via onNewIntent). */
     private var pendingNotificationTarget by mutableStateOf<Pair<String, String>?>(null)
@@ -295,6 +299,15 @@ class MainActivity : AppCompatActivity() {
                         pendingNotificationTarget = pendingNotificationTarget
                     )
                 }
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        lifecycleScope.launch {
+            remoteAppConfigRepository.refresh().onFailure { error ->
+                android.util.Log.w("CampusOneRemoteConfig", "Remote config refresh failed; keeping cached config", error)
             }
         }
     }
