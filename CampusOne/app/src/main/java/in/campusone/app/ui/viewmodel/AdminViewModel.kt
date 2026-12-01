@@ -322,7 +322,7 @@ class AdminViewModel @Inject constructor(
         viewModelScope.launch {
             val profile = _uiState.value.profile
             if (!audienceTarget.canBePublishedBy(profile)) {
-                _messages.emit("Choose a timetable audience within your assigned academic scope")
+                _messages.emit("Choose a valid HNBGU timetable audience")
                 return@launch
             }
             val outcome = repository.publishTimetable(courseCode, courseName, semester, section, academicYear, fileName, rows, audienceTarget)
@@ -424,7 +424,7 @@ class AdminViewModel @Inject constructor(
         viewModelScope.launch {
             val audience = AudienceTarget.fromJson(assignment.audienceJson)
             if (audience?.canBePublishedBy(_uiState.value.profile) != true) {
-                _messages.emit("Choose an audience within your assigned academic scope")
+                _messages.emit("Choose a valid HNBGU audience")
                 return@launch
             }
             repository.upsertAssignments(listOf(assignment))
@@ -497,7 +497,7 @@ class AdminViewModel @Inject constructor(
         viewModelScope.launch {
             val audience = AudienceTarget.fromJson(resource.audienceJson)
             if (audience?.canBePublishedBy(_uiState.value.profile) != true) {
-                _messages.emit("Choose an audience within your assigned academic scope")
+                _messages.emit("Choose a valid HNBGU audience")
                 return@launch
             }
             repository.upsertStudyResources(listOf(resource))
@@ -549,7 +549,7 @@ class AdminViewModel @Inject constructor(
         viewModelScope.launch {
             val audience = AudienceTarget.fromJson(event.audienceJson)
             if (audience?.canBePublishedBy(_uiState.value.profile) != true) {
-                _messages.emit("Choose an audience within your assigned academic scope")
+                _messages.emit("Choose a valid HNBGU audience")
                 return@launch
             }
             repository.upsertEvents(listOf(event))
