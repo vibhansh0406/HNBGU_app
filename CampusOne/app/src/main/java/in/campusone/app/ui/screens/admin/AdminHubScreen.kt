@@ -133,7 +133,7 @@ private val adminActions = listOf(
     AdminAction(route = "ASSIGNMENTS", label = "Assignments", permission = null),
     AdminAction(route = "EXAMS", label = "Exams", permission = null),
     AdminAction(route = "CLUBS", label = "Clubs", permission = null),
-    AdminAction(route = "EVENTS", label = "Events", permission = null),
+    AdminAction(route = "EVENTS", label = "Events", permission = AdminPermission.MANAGE_EVENTS),
     AdminAction(route = "LOST_FOUND", label = "Lost & Found", permission = null),
     AdminAction(route = "DIRECTORY", label = "Directory", permission = null),
     AdminAction(route = "USERS", label = "Users", permission = AdminPermission.VIEW_USERS),
