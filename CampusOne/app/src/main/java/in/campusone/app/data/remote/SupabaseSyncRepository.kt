@@ -610,9 +610,11 @@ class SupabaseSyncRepository @Inject constructor(
     // =========================================================================
     // EVENTS SYNC
     // =========================================================================
-    suspend fun uploadEvents(collegeId: String, events: List<Map<String, Any>>) {
-        if (!isSyncedEnabled() || events.isEmpty()) return
-        supabaseClient.from("campus_events").upsert(events)
+    suspend fun uploadEvents(collegeId: String, events: List<Map<String, Any>>): Boolean {
+        if (!isSyncedEnabled() || events.isEmpty()) return false
+        val result = supabaseClient.from("campus_events").upsert(events)
+        if (!result.isSuccess) logFailure("campus event upsert", result.error)
+        return result.isSuccess
     }
 
     suspend fun downloadEvents(collegeId: String): List<Map<String, Any>> {
