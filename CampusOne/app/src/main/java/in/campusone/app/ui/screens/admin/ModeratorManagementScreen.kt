@@ -168,6 +168,45 @@ fun ModeratorManagementScreen(
                 }
             }
 
+            // Approved moderators who still need their Admin-assigned course scope.
+            val unscoped = viewModel.unscopedModerators()
+            if (unscoped.isNotEmpty()) {
+                Column {
+                    Text(
+                        text = "Approved • Course scope required",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    Text(
+                        text = "Assign the verified course for these moderators. Their hierarchy publishing stays locked until this is saved.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(unscoped, key = { it.uid }) { mod ->
+                        ModeratorRow(
+                            mod = mod,
+                            isAdmin = uiState.isAdmin,
+                            onApproveChange = { approved -> viewModel.setModeratorApproval(mod.uid, approved) },
+                            onScopeChange = { newScope -> viewModel.updateModeratorScope(mod.uid, newScope) },
+                            onRevoke = { viewModel.revokeModerator(mod.uid) },
+                            onEdit = {
+                                editingUid = mod.uid
+                                editName = mod.name
+                                editEmail = mod.email
+                                editScope = mod.courseName.ifBlank { mod.courseId }
+                                showDialog = true
+                            }
+                        )
+                    }
+                }
+            }
+
             // Pending moderators section
             val pending = viewModel.pendingModerators()
             if (pending.isNotEmpty()) {
@@ -299,7 +338,11 @@ private fun ModeratorRow(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = if (mod.isActiveModerator) "Active • ${mod.moderatorScope}" else "Pending approval",
+                    text = when {
+                        mod.isActiveModerator -> "Active • ${mod.moderatorScope}"
+                        mod.isModeratorApproved && mod.moderatorScope.isBlank() -> "Approved • course scope required"
+                        else -> "Pending approval"
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (mod.isActiveModerator) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = FontWeight.Medium
