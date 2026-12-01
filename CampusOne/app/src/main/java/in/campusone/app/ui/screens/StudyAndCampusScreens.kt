@@ -1382,7 +1382,10 @@ private fun UploadStudyResourceDialog(
         onDismissRequest = onDismiss,
         title = { Text("Upload Notes / PYQ / Assignment") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 if (isScopedModerator) {
                     Text("Publishing scope", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text("${profile.collegeName} • ${profile.courseName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
