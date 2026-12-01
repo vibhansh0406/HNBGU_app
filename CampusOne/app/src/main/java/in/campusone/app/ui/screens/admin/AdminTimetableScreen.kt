@@ -85,10 +85,10 @@ fun AdminTimetableScreen(
     val section = profile.section
     val moderatorCourseId = if (profile.role == UserRole.MODERATOR) AudienceTarget.moderatorCourseId(profile) else null
     val canChooseAudience = profile.role == UserRole.ADMIN ||
-        (profile.role == UserRole.MODERATOR && profile.isModeratorApproved && moderatorCourseId != null)
+        (profile.role == UserRole.MODERATOR && profile.isModeratorApproved)
     val initialAudienceTarget = if (profile.role == UserRole.MODERATOR) AudienceTarget.forModerator(profile)
         else AudienceTarget.initialFor(profile)
-    val lockedModeratorCampus = if (profile.role == UserRole.MODERATOR) profile.collegeName else null
+    val lockedModeratorCampus: String? = null
     var audienceTarget by remember(
         profile.uid, profile.role, profile.moderatorScope, profile.courseId, profile.collegeName
     ) { mutableStateOf(initialAudienceTarget) }
@@ -299,8 +299,8 @@ fun AdminTimetableScreen(
                         value = audienceTarget,
                         onValueChange = { audienceTarget = it },
                         modifier = Modifier.fillMaxWidth(),
-                        lockedCampus = lockedModeratorCampus,
-                        lockedCourseId = moderatorCourseId
+                        lockedCampus = null,
+                        lockedCourseId = null
                     )
                 } else {
                     Text("Audience: Your assigned academic section", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
