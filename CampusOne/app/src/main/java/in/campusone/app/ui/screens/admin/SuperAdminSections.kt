@@ -48,11 +48,15 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.data.local.entity.AssignmentEntity
+import `in`.campusone.app.data.remote.RemoteAppConfig
+import `in`.campusone.app.data.remote.RemoteAnnouncement
 import `in`.campusone.app.data.local.entity.ExamEntity
 import `in`.campusone.app.data.local.entity.NoticeEntity
 import `in`.campusone.app.data.local.entity.StudyResourceEntity
@@ -73,6 +77,7 @@ import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.C1TextField
 import `in`.campusone.app.ui.viewmodel.AdminViewModel
 import `in`.campusone.app.ui.viewmodel.AdminViewModel.AdminUiState
+import `in`.campusone.app.ui.viewmodel.RemoteAppConfigViewModel
 import `in`.campusone.app.ui.theme.extendedColors
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -1490,6 +1495,18 @@ fun SuperAdminSettingsScreen(
 ) {
     var draft by remember(uiState.settings) { mutableStateOf(uiState.settings) }
     var confirmMaintenance by remember { mutableStateOf(false) }
+    val remoteConfigViewModel: RemoteAppConfigViewModel = hiltViewModel()
+    val remoteState by remoteConfigViewModel.uiState.collectAsStateWithLifecycle()
+    var remoteDraft by remember(remoteState.config) { mutableStateOf(remoteState.config) }
+    var remoteAnnouncementTitle by remember(remoteState.config) {
+        mutableStateOf(remoteState.config.announcements.firstOrNull()?.title.orEmpty())
+    }
+    var remoteAnnouncementBody by remember(remoteState.config) {
+        mutableStateOf(remoteState.config.announcements.firstOrNull()?.body.orEmpty())
+    }
+    var remoteAnnouncementEnabled by remember(remoteState.config) {
+        mutableStateOf(remoteState.config.announcements.firstOrNull()?.enabled ?: false)
+    }
 
     Scaffold(
         topBar = {
@@ -1623,6 +1640,138 @@ fun SuperAdminSettingsScreen(
                         modifier = Modifier.weight(1f)
                     ) { Text("Save changes") }
                 }
+            }
+
+            item { HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp)) }
+            item { SettingsGroupTitle("Remote app configuration") }
+            item {
+                Text(
+                    text = "These controls publish through the CampusOne Worker. Students receive changes on the next app refresh, without an APK release.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(
+                        onClick = { remoteConfigViewModel.refresh() },
+                        enabled = !remoteState.isRefreshing
+                    ) { Text(if (remoteState.isRefreshing) "Refreshing…" else "Refresh remote config") }
+                }
+            }
+            item {
+                ToggleRow(
+                    title = "Remote maintenance notice",
+                    subtitle = "Shows a maintenance notice on the student dashboard",
+                    checked = remoteDraft.maintenance.enabled,
+                    onChange = { remoteDraft = remoteDraft.copy(
+                        maintenance = remoteDraft.maintenance.copy(enabled = it)
+                    ) }
+                )
+            }
+            item {
+                OutlinedTextField(
+                    value = remoteDraft.maintenance.message,
+                    onValueChange = { remoteDraft = remoteDraft.copy(
+                        maintenance = remoteDraft.maintenance.copy(message = it)
+                    ) },
+                    label = { Text("Maintenance message") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            item { SettingsGroupTitle("Remote feature visibility") }
+            item {
+                ToggleRow(
+                    title = "Notices on dashboard",
+                    checked = remoteDraft.features["notices"] ?: true,
+                    onChange = { remoteDraft = remoteDraft.copy(features = remoteDraft.features + ("notices" to it)) }
+                )
+            }
+            item {
+                ToggleRow(
+                    title = "Study resources",
+                    checked = remoteDraft.features["study_resources"] ?: true,
+                    onChange = { remoteDraft = remoteDraft.copy(features = remoteDraft.features + ("study_resources" to it)) }
+                )
+            }
+            item {
+                ToggleRow(
+                    title = "Assignments",
+                    checked = remoteDraft.features["assignments"] ?: true,
+                    onChange = { remoteDraft = remoteDraft.copy(features = remoteDraft.features + ("assignments" to it)) }
+                )
+            }
+            item {
+                ToggleRow(
+                    title = "Events & clubs",
+                    checked = remoteDraft.features["events"] ?: true,
+                    onChange = { remoteDraft = remoteDraft.copy(features = remoteDraft.features + ("events" to it)) }
+                )
+            }
+            item {
+                ToggleRow(
+                    title = "Attendance summary",
+                    checked = remoteDraft.features["attendance"] ?: true,
+                    onChange = { remoteDraft = remoteDraft.copy(features = remoteDraft.features + ("attendance" to it)) }
+                )
+            }
+            item { SettingsGroupTitle("Remote announcement") }
+            item {
+                OutlinedTextField(
+                    value = remoteAnnouncementTitle,
+                    onValueChange = { remoteAnnouncementTitle = it },
+                    label = { Text("Announcement title") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            item {
+                OutlinedTextField(
+                    value = remoteAnnouncementBody,
+                    onValueChange = { remoteAnnouncementBody = it },
+                    label = { Text("Announcement message") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            item {
+                ToggleRow(
+                    title = "Show announcement",
+                    checked = remoteAnnouncementEnabled,
+                    onChange = { remoteAnnouncementEnabled = it }
+                )
+            }
+            item {
+                if (remoteState.error != null) {
+                    Text(remoteState.error.orEmpty(), color = MaterialTheme.colorScheme.error)
+                } else if (remoteState.published) {
+                    Text("Remote configuration published · revision ${remoteState.config.revision}",
+                        color = MaterialTheme.colorScheme.primary)
+                } else {
+                    Text("Current remote revision: ${remoteState.config.revision}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            item {
+                TextButton(
+                    onClick = {
+                        val announcements = if (remoteAnnouncementTitle.isBlank()) {
+                            emptyList()
+                        } else {
+                            listOf(RemoteAnnouncement(
+                                id = "admin_banner",
+                                title = remoteAnnouncementTitle.trim(),
+                                body = remoteAnnouncementBody,
+                                enabled = remoteAnnouncementEnabled
+                            ))
+                        }
+                        remoteConfigViewModel.publish(remoteDraft.copy(announcements = announcements))
+                    },
+                    enabled = !remoteState.isPublishing && !remoteAnnouncementTitle.let { it.length > 90 }
+                ) { Text(if (remoteState.isPublishing) "Publishing…" else "Publish remote changes") }
             }
 
             item { Spacer(modifier = Modifier.height(24.dp)) }
