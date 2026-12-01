@@ -43,6 +43,7 @@ data class AudienceTarget(
     fun canBePublishedBy(profile: UserProfile): Boolean {
         if (profile.role == UserRole.ADMIN) return isValid()
         if (profile.role != UserRole.MODERATOR) return this == forProfile(profile)
+        if (!profile.isModeratorApproved) return this == forProfile(profile)
         val scopedCourseId = moderatorCourseId(profile) ?: return this == forProfile(profile)
         if (!isValid() || isEntireUniversity || allCampuses || allCourses) return false
         if (campuses != listOf(profile.collegeName) || courseIds != listOf(scopedCourseId)) return false
