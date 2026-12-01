@@ -106,9 +106,12 @@ begin
      and coalesce(v_audience ->> 'allCourses', 'false') = 'false'
      and v_audience -> 'campuses' = jsonb_build_array(v_profile.college_name)
      and v_audience -> 'courseIds' = jsonb_build_array(v_profile.course_id)
-     and v_scope_normalized <> ''
+     and coalesce(v_profile.course_id, '') <> ''
      and (
-       v_scope_normalized = regexp_replace(lower(btrim(coalesce(v_profile.course_id, ''))), '[^a-z0-9]', '', 'g')
+       -- Older approved Moderator profiles may have a blank legacy scope.
+       -- Their verified course_id in profiles remains the authoritative scope.
+       v_scope_normalized = ''
+       or v_scope_normalized = regexp_replace(lower(btrim(coalesce(v_profile.course_id, ''))), '[^a-z0-9]', '', 'g')
        or (
          v_profile_course_normalized <> ''
          and (
