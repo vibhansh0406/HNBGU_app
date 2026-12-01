@@ -711,6 +711,30 @@ class AdminRepository @Inject constructor(
     suspend fun upsertEvents(items: List<CampusEventEntity>) =
         campusLifeDao.upsertEvents(items)
 
+    suspend fun publishEventRemote(item: CampusEventEntity): Boolean {
+        val audience = AudienceTarget.fromJson(item.audienceJson) ?: AudienceTarget()
+        val row = mapOf<String, Any>(
+            "id" to item.id,
+            "college_id" to item.collegeId,
+            "club_id" to item.clubId,
+            "title" to item.title,
+            "description" to item.description,
+            "event_epoch_millis" to item.eventEpochMillis,
+            "venue" to item.venue,
+            "going_count" to item.goingCount,
+            "interested_count" to item.interestedCount,
+            "not_going_count" to item.notGoingCount,
+            "my_rsvp_status" to item.myRsvpStatus,
+            "is_approved" to item.isApproved,
+            "is_flagged" to item.isFlagged,
+            "report_count" to item.reportCount,
+            "created_at" to item.updatedAtMillis,
+            "updated_at" to item.updatedAtMillis,
+            "audience" to audience.toRemoteObject()
+        )
+        return supabaseSync.uploadEvents(item.collegeId, listOf(row))
+    }
+
     suspend fun approveEvent(eventId: String) =
         campusLifeDao.approveEventByCr(eventId)
 
@@ -800,6 +824,7 @@ private fun noticeToRemoteMap(notice: NoticeEntity): Map<String, Any> = mapOf<St
     "author_name" to notice.authorName,
     "author_role" to notice.authorRole.name,
     "created_at" to notice.createdAtMillis,
-    "is_read" to notice.isRead
+    "is_read" to notice.isRead,
+    "audience" to (AudienceTarget.fromJson(notice.audienceJson) ?: AudienceTarget()).toRemoteObject()
 )
 }
