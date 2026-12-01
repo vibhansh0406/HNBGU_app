@@ -752,7 +752,7 @@ fun SuperAdminContentScreen(
     var noticePriority by remember { mutableStateOf("NORMAL") }
     var noticePinned by remember { mutableStateOf(false) }
     var noticeOfficial by remember { mutableStateOf(false) }
-    var noticeAudience by remember { mutableStateOf(AudienceTarget.forProfile(uiState.profile)) }
+    var noticeAudience by remember { mutableStateOf(AudienceTarget.initialFor(uiState.profile)) }
     var showResourceDialog by remember { mutableStateOf(false) }
     var editingResource by remember { mutableStateOf<StudyResourceEntity?>(null) }
     var resourceTitle by remember { mutableStateOf("") }
@@ -762,7 +762,7 @@ fun SuperAdminContentScreen(
     var resourceFileUrl by remember { mutableStateOf("") }
     var resourceFileType by remember { mutableStateOf("PDF") }
     var resourceSemester by remember { mutableIntStateOf(1) }
-    var resourceAudience by remember { mutableStateOf(AudienceTarget.forProfile(uiState.profile)) }
+    var resourceAudience by remember { mutableStateOf(AudienceTarget.initialFor(uiState.profile)) }
     var showAssignmentDialog by remember { mutableStateOf(false) }
     var editingAssignment by remember { mutableStateOf<AssignmentEntity?>(null) }
     var assignmentTitle by remember { mutableStateOf("") }
@@ -771,7 +771,7 @@ fun SuperAdminContentScreen(
     var assignmentDescription by remember { mutableStateOf("") }
     var assignmentPriority by remember { mutableStateOf("MEDIUM") }
     var assignmentDueDate by remember { mutableStateOf("") }
-    var assignmentAudience by remember { mutableStateOf(AudienceTarget.forProfile(uiState.profile)) }
+    var assignmentAudience by remember { mutableStateOf(AudienceTarget.initialFor(uiState.profile)) }
     var showExamDialog by remember { mutableStateOf(false) }
     var editingExam by remember { mutableStateOf<ExamEntity?>(null) }
     var examTitle by remember { mutableStateOf("") }
@@ -891,7 +891,7 @@ fun SuperAdminContentScreen(
                                 noticePriority = notice.priority
                                 noticePinned = notice.isPinned
                                 noticeOfficial = notice.isOfficial
-                                noticeAudience = AudienceTarget.fromJson(notice.audienceJson) ?: AudienceTarget.forProfile(uiState.profile)
+                                noticeAudience = AudienceTarget.fromJson(notice.audienceJson) ?: AudienceTarget.initialFor(uiState.profile)
                                 showNoticeDialog = true
                             },
                             onDelete = { viewModel.deleteNoticeRemote(notice.id) }
@@ -916,7 +916,7 @@ fun SuperAdminContentScreen(
                         resourceFileUrl = ""
                         resourceFileType = "PDF"
                         resourceSemester = 1
-                        resourceAudience = AudienceTarget.forProfile(uiState.profile)
+                        resourceAudience = AudienceTarget.initialFor(uiState.profile)
                         showResourceDialog = true
                     }) {
                         Text("Add resource")
@@ -966,7 +966,7 @@ fun SuperAdminContentScreen(
                         assignmentDescription = ""
                         assignmentPriority = "MEDIUM"
                         assignmentDueDate = ""
-                        assignmentAudience = AudienceTarget.forProfile(uiState.profile)
+                        assignmentAudience = AudienceTarget.initialFor(uiState.profile)
                         showAssignmentDialog = true
                     }) {
                         Text("Add assignment")
@@ -1146,7 +1146,7 @@ fun SuperAdminContentScreen(
             onSave = {
                 val notice = NoticeEntity(
                     id = editingNotice?.id ?: java.util.UUID.randomUUID().toString(),
-                    sectionKey = if (noticeAudience != AudienceTarget.forProfile(uiState.profile)) "global" else uiState.sectionKey,
+                    sectionKey = if (noticeAudience != AudienceTarget.initialFor(uiState.profile)) "global" else uiState.sectionKey,
                     title = noticeTitle,
                     body = noticeBody,
                     isPinned = noticePinned,
@@ -1191,7 +1191,7 @@ fun SuperAdminContentScreen(
             onSave = {
                 val resource = StudyResourceEntity(
                     id = editingResource?.id ?: java.util.UUID.randomUUID().toString(),
-                    sectionKey = if (resourceAudience != AudienceTarget.forProfile(uiState.profile)) "global" else uiState.sectionKey,
+                    sectionKey = if (resourceAudience != AudienceTarget.initialFor(uiState.profile)) "global" else uiState.sectionKey,
                     subjectId = resourceSubjectId,
                     subjectName = resourceSubjectName,
                     semester = resourceSemester,
@@ -1229,7 +1229,7 @@ fun SuperAdminContentScreen(
             onSave = {
                 val assignment = AssignmentEntity(
                     id = editingAssignment?.id ?: java.util.UUID.randomUUID().toString(),
-                    sectionKey = if (assignmentAudience != AudienceTarget.forProfile(uiState.profile)) "global" else uiState.sectionKey,
+                    sectionKey = if (assignmentAudience != AudienceTarget.initialFor(uiState.profile)) "global" else uiState.sectionKey,
                     subjectId = assignmentSubjectId,
                     subjectTag = assignmentSubjectTag,
                     title = assignmentTitle,
