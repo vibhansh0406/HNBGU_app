@@ -417,6 +417,11 @@ class AdminViewModel @Inject constructor(
     // =========================================================================
     fun saveAssignment(assignment: AssignmentEntity) {
         viewModelScope.launch {
+            val audience = AudienceTarget.fromJson(assignment.audienceJson)
+            if (audience?.isValid() != true) {
+                _messages.emit("Choose a complete assignment audience before publishing")
+                return@launch
+            }
             repository.upsertAssignments(listOf(assignment))
             val (synced, pushed) = repository.publishAssignmentRemote(assignment)
             _messages.emit(
@@ -485,6 +490,11 @@ class AdminViewModel @Inject constructor(
     // =========================================================================
     fun saveStudyResource(resource: StudyResourceEntity) {
         viewModelScope.launch {
+            val audience = AudienceTarget.fromJson(resource.audienceJson)
+            if (audience?.isValid() != true) {
+                _messages.emit("Choose a complete resource audience before publishing")
+                return@launch
+            }
             repository.upsertStudyResources(listOf(resource))
             val synced = resource.fileUrl.startsWith("http") && repository.publishStudyResourceRemote(resource)
             _messages.emit(
@@ -532,6 +542,11 @@ class AdminViewModel @Inject constructor(
     // =========================================================================
     fun saveEvent(event: CampusEventEntity) {
         viewModelScope.launch {
+            val audience = AudienceTarget.fromJson(event.audienceJson)
+            if (audience?.isValid() != true) {
+                _messages.emit("Choose a complete event audience before publishing")
+                return@launch
+            }
             repository.upsertEvents(listOf(event))
             val synced = repository.publishEventRemote(event)
             _messages.emit(
