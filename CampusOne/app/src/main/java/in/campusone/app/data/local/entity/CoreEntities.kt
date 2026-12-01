@@ -96,6 +96,7 @@ fun NoticeEntity.toRemoteMap(): Map<String, Any> = mapOf<String, Any>(
     "author_name" to authorName,
     "author_role" to authorRole.name,
     "created_at" to createdAtMillis,
-    "is_read" to isRead
+    "is_read" to isRead,
+    "audience" to (AudienceTarget.fromJson(audienceJson) ?: AudienceTarget()).toRemoteObject()
 )
 
