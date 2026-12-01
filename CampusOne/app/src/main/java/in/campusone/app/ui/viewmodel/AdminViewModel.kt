@@ -320,6 +320,11 @@ class AdminViewModel @Inject constructor(
         audienceTarget: AudienceTarget = AudienceTarget.forProfile(_uiState.value.profile)
     ) {
         viewModelScope.launch {
+            val profile = _uiState.value.profile
+            if (!audienceTarget.canBePublishedBy(profile)) {
+                _messages.emit("Choose a timetable audience within your assigned academic scope")
+                return@launch
+            }
             val outcome = repository.publishTimetable(courseCode, courseName, semester, section, academicYear, fileName, rows, audienceTarget)
             _messages.emit(outcome.message)
         }
