@@ -27,7 +27,7 @@ fun AudienceTargetingSelector(
     lockedCampus: String? = null,
     lockedCourseId: String? = null
 ) {
-    val moderatorLocked = !lockedCampus.isNullOrBlank() && !lockedCourseId.isNullOrBlank()
+    val moderatorLocked = lockedCampus != null && !lockedCourseId.isNullOrBlank()
     val lockedCourseLabel = HnbguAcademicCatalog.courses.firstOrNull { it.first == lockedCourseId }?.second ?: lockedCourseId.orEmpty()
     Column(
         modifier = modifier.fillMaxWidth(),
