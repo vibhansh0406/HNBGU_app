@@ -38,7 +38,8 @@ data class StudyResourceEntity(
     val uploadStatus: String = "COMPLETED",
     val uploadProgressPct: Int = 100,
     val createdAtMillis: Long = System.currentTimeMillis(),
-    val updatedAtMillis: Long = System.currentTimeMillis()
+    val updatedAtMillis: Long = System.currentTimeMillis(),
+    val audienceJson: String? = null
 )
 
 @Entity(
@@ -68,7 +69,8 @@ data class AssignmentEntity(
     val authorName: String = "Self",
     val isSynced: Boolean = false,
     val createdAtMillis: Long = System.currentTimeMillis(),
-    val updatedAtMillis: Long = System.currentTimeMillis()
+    val updatedAtMillis: Long = System.currentTimeMillis(),
+    val audienceJson: String? = null
 )
 
 @Entity(tableName = "exams")
@@ -86,7 +88,8 @@ data class ExamEntity(
     val roomOrCenter: String,
     val reminderEnabled: Boolean = true,
     val publishedByCrOrTeacher: Boolean = true,
-    val updatedAtMillis: Long = System.currentTimeMillis()
+    val updatedAtMillis: Long = System.currentTimeMillis(),
+    val audienceJson: String? = null
 )
 
 @Entity(
