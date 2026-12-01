@@ -29,6 +29,7 @@ import `in`.campusone.app.data.repository.FlaggedItem
 import `in`.campusone.app.data.repository.PlatformSettings
 import `in`.campusone.app.data.repository.RoleRequestRecord
 import `in`.campusone.app.data.repository.UserAttendanceRow
+import `in`.campusone.app.domain.model.AudienceTarget
 import `in`.campusone.app.domain.model.UserProfile
 import `in`.campusone.app.domain.model.UserRole
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -315,10 +316,16 @@ class AdminViewModel @Inject constructor(
         section: String,
         academicYear: String,
         fileName: String,
-        rows: List<Map<String, Any>>
+        rows: List<Map<String, Any>>,
+        audienceTarget: AudienceTarget = AudienceTarget.forProfile(_uiState.value.profile)
     ) {
         viewModelScope.launch {
-            val outcome = repository.publishTimetable(courseCode, courseName, semester, section, academicYear, fileName, rows)
+            val profile = _uiState.value.profile
+            if (!audienceTarget.canBePublishedBy(profile)) {
+                _messages.emit("Choose a valid HNBGU timetable audience")
+                return@launch
+            }
+            val outcome = repository.publishTimetable(courseCode, courseName, semester, section, academicYear, fileName, rows, audienceTarget)
             _messages.emit(outcome.message)
         }
     }
@@ -355,6 +362,33 @@ class AdminViewModel @Inject constructor(
         }
     }
 
+    /**
+     * All notice composers (main Notice Board and Admin Panel) publish through
+     * CoreCampusRepository so UUIDs, moderator audience and Supabase payloads
+     * stay consistent. Existing IDs are preserved when editing a notice.
+     */
+    fun publishNotice(notice: NoticeEntity) {
+        viewModelScope.launch {
+            val result = coreCampusRepository.postNotice(
+                profile = _uiState.value.profile,
+                title = notice.title,
+                body = notice.body,
+                attachmentUrl = notice.attachmentUrl,
+                attachmentType = notice.attachmentType,
+                isPinned = notice.isPinned,
+                category = notice.category,
+                priority = notice.priority,
+                isOfficial = notice.isOfficial,
+                noticeId = notice.id,
+                audienceTarget = AudienceTarget.fromJson(notice.audienceJson) ?: AudienceTarget.forProfile(_uiState.value.profile)
+            )
+            _messages.emit(
+                if (result.isSuccess) "Notice published successfully"
+                else result.exceptionOrNull()?.message ?: "Notice could not be published"
+            )
+        }
+    }
+
     fun saveNoticeRemote(notice: NoticeEntity, shouldNotify: Boolean = true) {
         viewModelScope.launch {
             val (synced, pushed) = repository.saveNoticeRemote(notice, shouldNotify)
@@ -388,6 +422,11 @@ class AdminViewModel @Inject constructor(
     // =========================================================================
     fun saveAssignment(assignment: AssignmentEntity) {
         viewModelScope.launch {
+            val audience = AudienceTarget.fromJson(assignment.audienceJson)
+            if (audience?.canBePublishedBy(_uiState.value.profile) != true) {
+                _messages.emit("Choose a valid HNBGU audience")
+                return@launch
+            }
             repository.upsertAssignments(listOf(assignment))
             val (synced, pushed) = repository.publishAssignmentRemote(assignment)
             _messages.emit(
@@ -456,8 +495,17 @@ class AdminViewModel @Inject constructor(
     // =========================================================================
     fun saveStudyResource(resource: StudyResourceEntity) {
         viewModelScope.launch {
+            val audience = AudienceTarget.fromJson(resource.audienceJson)
+            if (audience?.canBePublishedBy(_uiState.value.profile) != true) {
+                _messages.emit("Choose a valid HNBGU audience")
+                return@launch
+            }
             repository.upsertStudyResources(listOf(resource))
-            _messages.emit("Resource saved: ${resource.title}")
+            val synced = resource.fileUrl.startsWith("http") && repository.publishStudyResourceRemote(resource)
+            _messages.emit(
+                if (synced) "Resource published: ${resource.title}"
+                else "Resource saved locally, but cloud publishing failed or the file URL is not a remote link"
+            )
         }
     }
 
@@ -499,8 +547,17 @@ class AdminViewModel @Inject constructor(
     // =========================================================================
     fun saveEvent(event: CampusEventEntity) {
         viewModelScope.launch {
+            val audience = AudienceTarget.fromJson(event.audienceJson)
+            if (audience?.canBePublishedBy(_uiState.value.profile) != true) {
+                _messages.emit("Choose a valid HNBGU audience")
+                return@launch
+            }
             repository.upsertEvents(listOf(event))
-            _messages.emit("Event saved: ${event.title}")
+            val synced = repository.publishEventRemote(event)
+            _messages.emit(
+                if (synced) "Event published: ${event.title}"
+                else "Event saved locally, but cloud publishing failed"
+            )
         }
     }
 

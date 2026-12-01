@@ -40,6 +40,7 @@ import `in`.campusone.app.ui.theme.C1Height
 import `in`.campusone.app.ui.theme.extendedColors
 import `in`.campusone.app.ui.viewmodel.AdminViewModel
 import `in`.campusone.app.data.repository.AdminPermission
+import `in`.campusone.app.domain.model.UserRole
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -57,7 +58,12 @@ fun AdminHubScreen(
         adminActions.filter { action ->
             (allowedRoutes == null || action.route in allowedRoutes) &&
                 (action.route != "USERS" || state.identity.isOwner) &&
-                (action.permission == null || state.identity.can(action.permission!!))
+                (action.permission == null ||
+                    state.identity.can(action.permission!!) ||
+                    // The approved Moderator role includes notice publishing. Keep
+                    // its entry point visible while the server identity is refreshing;
+                    // Supabase RLS remains the final authorization check.
+                    (action.route == "NOTICES" && state.profile.role == UserRole.MODERATOR))
         }
     }
 
@@ -127,7 +133,7 @@ private val adminActions = listOf(
     AdminAction(route = "ASSIGNMENTS", label = "Assignments", permission = null),
     AdminAction(route = "EXAMS", label = "Exams", permission = null),
     AdminAction(route = "CLUBS", label = "Clubs", permission = null),
-    AdminAction(route = "EVENTS", label = "Events", permission = null),
+    AdminAction(route = "EVENTS", label = "Events", permission = AdminPermission.MANAGE_EVENTS),
     AdminAction(route = "LOST_FOUND", label = "Lost & Found", permission = null),
     AdminAction(route = "DIRECTORY", label = "Directory", permission = null),
     AdminAction(route = "USERS", label = "Users", permission = AdminPermission.VIEW_USERS),

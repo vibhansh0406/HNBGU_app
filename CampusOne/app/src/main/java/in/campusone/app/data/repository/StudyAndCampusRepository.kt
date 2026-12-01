@@ -20,6 +20,7 @@ import `in`.campusone.app.data.local.entity.LostFoundContactRequestEntity
 import `in`.campusone.app.data.local.entity.LostFoundEntity
 import `in`.campusone.app.data.local.entity.StudyResourceEntity
 import `in`.campusone.app.data.local.entity.SyllabusTopicEntity
+import `in`.campusone.app.domain.model.AudienceTarget
 import `in`.campusone.app.domain.model.EventRsvpStatus
 import `in`.campusone.app.domain.model.UserProfile
 import `in`.campusone.app.domain.model.UserRole
@@ -123,8 +124,17 @@ class StudyAndCampusRepository @Inject constructor(
                     )
                 })
             }
-            val remoteResources = supabaseSync.downloadStudyResources(sectionKey) +
-                supabaseSync.downloadStudyResources("global")
+            val remoteResources = (supabaseSync.downloadStudyResources(sectionKey) +
+                supabaseSync.downloadStudyResources("global"))
+                .distinctBy { it["id"] }
+                .filter { map ->
+                    val audience = AudienceTarget.fromRemote(map["audience"])
+                    if (audience?.isValid() == true) audience.matches(profile)
+                    else {
+                        val remoteSection = map["section_key"] as? String
+                        remoteSection == "global" || remoteSection == sectionKey
+                    }
+                }
             if (remoteResources.isNotEmpty()) {
                 studyDao.upsertResources(remoteResources.map { map ->
                     StudyResourceEntity(
@@ -151,7 +161,39 @@ class StudyAndCampusRepository @Inject constructor(
                         isApprovedByCr = map["is_approved_by_cr"] as? Boolean ?: true,
                         uploadStatus = map["upload_status"] as? String ?: "PUBLISHED",
                         createdAtMillis = (map["created_at"] as? Number)?.toLong() ?: System.currentTimeMillis(),
-                        updatedAtMillis = System.currentTimeMillis()
+                        updatedAtMillis = System.currentTimeMillis(),
+                        audienceJson = AudienceTarget.fromRemote(map["audience"])?.toJson()
+                    )
+                })
+            }
+            val remoteEvents = supabaseSync.downloadEvents(collegeId)
+                .distinctBy { it["id"] }
+                .filter { map ->
+                    val audience = AudienceTarget.fromRemote(map["audience"])
+                    audience?.isValid() != true || audience.matches(profile)
+                }
+            if (remoteEvents.isNotEmpty()) {
+                campusLifeDao.upsertEvents(remoteEvents.map { map ->
+                    val epoch = (map["event_epoch_millis"] as? Number)?.toLong()
+                        ?: System.currentTimeMillis()
+                    CampusEventEntity(
+                        id = map["id"] as? String ?: "event_${System.currentTimeMillis()}",
+                        collegeId = map["college_id"] as? String ?: collegeId,
+                        clubId = map["club_id"] as? String ?: "",
+                        clubName = "Campus Event",
+                        title = map["title"] as? String ?: "",
+                        description = map["description"] as? String ?: "",
+                        venue = map["venue"] as? String ?: "",
+                        eventDateFormatted = java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(epoch)),
+                        eventEpochMillis = epoch,
+                        goingCount = (map["going_count"] as? Number)?.toInt() ?: 0,
+                        interestedCount = (map["interested_count"] as? Number)?.toInt() ?: 0,
+                        notGoingCount = (map["not_going_count"] as? Number)?.toInt() ?: 0,
+                        isApproved = map["is_approved"] as? Boolean ?: true,
+                        isFlagged = map["is_flagged"] as? Boolean ?: false,
+                        reportCount = (map["report_count"] as? Number)?.toInt() ?: 0,
+                        updatedAtMillis = (map["updated_at"] as? Number)?.toLong() ?: epoch,
+                        audienceJson = AudienceTarget.fromRemote(map["audience"])?.toJson()
                     )
                 })
             }
@@ -195,6 +237,15 @@ class StudyAndCampusRepository @Inject constructor(
             }
 
             val remoteAssignments = supabaseSync.downloadAssignments(sectionKey)
+                .distinctBy { it["id"] }
+                .filter { map ->
+                    val audience = AudienceTarget.fromRemote(map["audience"])
+                    if (audience?.isValid() == true) audience.matches(profile)
+                    else {
+                        val remoteSection = map["section_key"] as? String
+                        remoteSection == "global" || remoteSection == sectionKey
+                    }
+                }
             if (remoteAssignments.isNotEmpty()) {
                 studyDao.upsertAssignments(remoteAssignments.map { map ->
                     AssignmentEntity(
@@ -217,7 +268,8 @@ class StudyAndCampusRepository @Inject constructor(
                         authorName = map["author_name"] as? String ?: "Self",
                         isSynced = map["is_synced"] as? Boolean ?: false,
                         createdAtMillis = System.currentTimeMillis(),
-                        updatedAtMillis = System.currentTimeMillis()
+                        updatedAtMillis = System.currentTimeMillis(),
+                        audienceJson = AudienceTarget.fromRemote(map["audience"])?.toJson()
                     )
                 })
             }
@@ -265,8 +317,16 @@ class StudyAndCampusRepository @Inject constructor(
         fileType: String,
         uploaderUid: String,
         uploaderName: String,
-        showUploaderName: Boolean
+        showUploaderName: Boolean,
+        audience: AudienceTarget? = null
     ): Result<Unit> {
+        val publisher = prefs.userProfile.first()
+        if (publisher.role == UserRole.MODERATOR) {
+            val target = audience ?: AudienceTarget.forProfile(publisher)
+            if (!target.canBePublishedBy(publisher)) {
+                return Result.failure(IllegalArgumentException("Only approved Moderators can upload resources, and the selected HNBGU audience must be valid."))
+            }
+        }
         checkRateLimit().getOrThrow()
         val resId = "res_${System.currentTimeMillis()}"
         val initialEntity = StudyResourceEntity(
@@ -284,6 +344,7 @@ class StudyAndCampusRepository @Inject constructor(
             uploaderUid = uploaderUid,
             uploaderName = uploaderName,
             showUploaderName = showUploaderName,
+            audienceJson = audience?.toJson(),
             uploadStatus = "UPLOADING",
             uploadProgressPct = 5
         )
@@ -296,8 +357,10 @@ class StudyAndCampusRepository @Inject constructor(
             studyDao.finishResourceUpload(resId, remoteUrl, hash, bytes.size.toLong(), "COMPLETED", 100)
             val saved = studyDao.getResourceById(resId) ?: initialEntity
             if (supabaseSync.isSyncedEnabled() && remoteUrl.startsWith("http")) {
-                val isAdmin = prefs.userProfile.first().role == UserRole.ADMIN
-                val syncSectionKey = if (isAdmin) "global" else sectionKey
+                val isAdmin = publisher.role == UserRole.ADMIN
+                // Targeted Moderator resources must enter the shared feed so every
+                // selected semester/section can retrieve and audience-filter them.
+                val syncSectionKey = if (isAdmin || (publisher.role == UserRole.MODERATOR && audience != null)) "global" else sectionKey
                 val published = supabaseSync.uploadStudyResources(
                     syncSectionKey,
                     listOf(studyResourceSyncMap(saved, syncSectionKey))
@@ -358,7 +421,8 @@ class StudyAndCampusRepository @Inject constructor(
             fileType = resource.fileType,
             uploaderUid = resource.uploaderUid,
             uploaderName = resource.uploaderName,
-            showUploaderName = resource.showUploaderName
+            showUploaderName = resource.showUploaderName,
+            audience = AudienceTarget.fromJson(resource.audienceJson)
         )
     }
 
@@ -466,6 +530,9 @@ class StudyAndCampusRepository @Inject constructor(
             "created_at" to r.createdAtMillis,
             "updated_at" to r.updatedAtMillis
         )
+        AudienceTarget.fromJson(r.audienceJson)?.takeIf { it.isValid() }?.let {
+            values["audience"] = it.toRemoteObject()
+        }
         Regex("/v1/objects/([0-9a-fA-F-]{36})/download")
             .find(r.fileUrl)
             ?.groupValues

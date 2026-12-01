@@ -9,6 +9,7 @@ import java.net.URL
 import java.nio.charset.StandardCharsets
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import `in`.campusone.app.domain.model.AudienceTarget
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -171,6 +172,19 @@ class SupabaseSyncRepository @Inject constructor(
 
     suspend fun adminSetSuspended(uid: String, suspended: Boolean): Boolean =
         callAdmin("admin_set_suspended", mapOf("p_uid" to uid, "p_suspended" to suspended))
+
+    suspend fun adminSetModeratorScope(uid: String, scope: String): Boolean =
+        callAdmin("admin_set_moderator_scope", mapOf("p_uid" to uid, "p_scope" to scope.trim()))
+
+    suspend fun adminListModerators(): List<Map<String, Any>> {
+        if (!isSyncedEnabled()) return emptyList()
+        val response = supabaseClient.rpc("admin_list_moderators")
+        if (!response.isSuccess) {
+            logFailure("admin moderator roster", response.error)
+            return emptyList()
+        }
+        return response.data as? List<Map<String, Any>> ?: emptyList()
+    }
 
     suspend fun adminDeleteUser(uid: String): Boolean =
         callAdmin("admin_delete_user", mapOf("p_uid" to uid))
@@ -353,6 +367,9 @@ class SupabaseSyncRepository @Inject constructor(
         val result = supabaseClient.from("notices").upsert(notices)
         if (result.isSuccess) return true
         logFailure("notice upsert", result.error)
+        // Never strip audience from a targeted notice on an older schema.
+        // The migration must be applied before this payload can be published.
+        if (notices.any { "audience" in it }) return false
         // Older deployments have not run the announcements migration yet.
         // Retry with only the columns every version of the table has so an
         // announcement is never silently lost.
@@ -426,7 +443,23 @@ class SupabaseSyncRepository @Inject constructor(
             }
             rows = byName.data as? List<Map<String, Any>> ?: emptyList()
         }
-        return Result.success(rows.distinctBy { it["id"] })
+        // Broadly targeted schedules are stored under section_key=global.
+        // RLS still restricts each row to profiles matching its audience JSON.
+        val broad = supabaseClient.from("timetable_slots")
+            .select("*")
+            .eq("section_key", "global")
+            .order("day_of_week", ascending = true)
+            .order("start_time", ascending = true)
+            .execute()
+        val broadRows = if (broad.isSuccess) {
+            (broad.data as? List<Map<String, Any>> ?: emptyList()).filter { map ->
+                AudienceTarget.fromRemote(map["audience"])?.isValid() == true
+            }
+        } else {
+            logFailure("broad timetable download", broad.error)
+            emptyList()
+        }
+        return Result.success((rows + broadRows).distinctBy { it["id"] })
     }
 
     private suspend fun queryTimetableScope(
@@ -465,10 +498,14 @@ class SupabaseSyncRepository @Inject constructor(
         section: String,
         academicYear: String,
         fileName: String,
-        rows: List<Map<String, Any>>
+        rows: List<Map<String, Any>>,
+        audienceTarget: AudienceTarget
     ): TimetablePublishOutcome {
         if (!isSyncedEnabled()) {
             return TimetablePublishOutcome(false, "Sign in to publish a timetable")
+        }
+        if (!audienceTarget.isValid()) {
+            return TimetablePublishOutcome(false, "Choose a complete timetable audience")
         }
         val result = supabaseClient.rpc(
             "campusone_publish_timetable",
@@ -479,7 +516,8 @@ class SupabaseSyncRepository @Inject constructor(
                 "p_section" to section,
                 "p_academic_year" to academicYear,
                 "p_file_name" to fileName,
-                "p_slots" to rows
+                "p_slots" to rows,
+                "p_audience" to audienceTarget.toRemoteObject()
             )
         )
         if (!result.isSuccess) {
@@ -541,7 +579,7 @@ class SupabaseSyncRepository @Inject constructor(
         if (!isSyncedEnabled()) return emptyList()
         val result = supabaseClient.from("assignments")
             .select("*")
-            .eq("section_key", sectionKey)
+            .or("section_key.eq.$sectionKey,section_key.eq.global")
             .order("due_date_epoch_millis", ascending = true)
             .execute()
         return result.data as? List<Map<String, Any>> ?: emptyList()
@@ -607,9 +645,11 @@ class SupabaseSyncRepository @Inject constructor(
     // =========================================================================
     // EVENTS SYNC
     // =========================================================================
-    suspend fun uploadEvents(collegeId: String, events: List<Map<String, Any>>) {
-        if (!isSyncedEnabled() || events.isEmpty()) return
-        supabaseClient.from("campus_events").upsert(events)
+    suspend fun uploadEvents(collegeId: String, events: List<Map<String, Any>>): Boolean {
+        if (!isSyncedEnabled() || events.isEmpty()) return false
+        val result = supabaseClient.from("campus_events").upsert(events)
+        if (!result.isSuccess) logFailure("campus event upsert", result.error)
+        return result.isSuccess
     }
 
     suspend fun downloadEvents(collegeId: String): List<Map<String, Any>> {
@@ -922,7 +962,8 @@ class SupabaseSyncRepository @Inject constructor(
         category: String,
         targetType: String,
         targetId: String,
-        sectionKey: String
+        sectionKey: String,
+        audienceTarget: AudienceTarget? = null
     ): Boolean {
         val edgeUrl = authManager.config.edgeFunctionUrl.trimEnd('/')
         val sessionToken = authManager.currentSession()?.accessToken ?: run {
@@ -956,6 +997,7 @@ class SupabaseSyncRepository @Inject constructor(
                     .put("target_type", targetType)
                     .put("target_id", targetId)
                     .put("section_key", sectionKey)
+                    .apply { audienceTarget?.let { put("audience_target", org.json.JSONObject(it.toRemoteObject())) } }
 
                 conn.outputStream.use {
                     it.write(payload.toString().toByteArray(StandardCharsets.UTF_8))

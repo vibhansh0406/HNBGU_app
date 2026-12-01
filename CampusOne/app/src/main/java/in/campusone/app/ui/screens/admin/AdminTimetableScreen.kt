@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -42,6 +44,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.R
 import `in`.campusone.app.data.local.entity.TimetableSlotEntity
+import `in`.campusone.app.domain.model.AudienceTarget
+import `in`.campusone.app.domain.model.UserRole
+import `in`.campusone.app.ui.components.AudienceTargetingSelector
 import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.components.C1ButtonIntent
 import `in`.campusone.app.ui.components.C1EmptyState
@@ -78,17 +83,30 @@ fun AdminTimetableScreen(
     val courseName = profile.courseName
     val semester = profile.semester
     val section = profile.section
+    val moderatorCourseId = if (profile.role == UserRole.MODERATOR) AudienceTarget.moderatorCourseId(profile) else null
+    val canChooseAudience = profile.role == UserRole.ADMIN ||
+        (profile.role == UserRole.MODERATOR && profile.isModeratorApproved)
+    val initialAudienceTarget = if (profile.role == UserRole.MODERATOR) AudienceTarget.forModerator(profile)
+        else AudienceTarget.initialFor(profile)
+    val lockedModeratorCampus: String? = null
+    var audienceTarget by remember(
+        profile.uid, profile.role, profile.moderatorScope, profile.courseId, profile.collegeName
+    ) { mutableStateOf(initialAudienceTarget) }
     val academicYear = "${java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)}-${java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) + 1}"
 
     fun publishCsv() {
         if (csvText.isBlank()) return
+        if (!audienceTarget.canBePublishedBy(profile)) {
+            vm.emitMessage("Choose an audience within your assigned academic scope")
+            return
+        }
         val result = TimetableCsvParser.parse(csvText)
         if (result.errors.isNotEmpty()) {
             vm.emitMessage("Validation errors: ${result.errors.joinToString(", ")}")
             return
         }
         val rows = result.rows.map { it.toRemoteMap() }
-        vm.publishTimetable(courseCode, courseName, semester, section, academicYear, "manual_entry.csv", rows)
+        vm.publishTimetable(courseCode, courseName, semester, section, academicYear, "manual_entry.csv", rows, audienceTarget)
         showUploadDialog = false
         csvText = ""
     }
@@ -264,7 +282,8 @@ fun AdminTimetableScreen(
             Column(
                 modifier = Modifier
                     .width(400.dp)
-                    .height(400.dp)
+                    .height(560.dp)
+                    .verticalScroll(rememberScrollState())
                     .padding(C1Spacing.lg),
                 verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
             ) {
@@ -275,6 +294,17 @@ fun AdminTimetableScreen(
                     label = "CSV Content",
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (canChooseAudience) {
+                    AudienceTargetingSelector(
+                        value = audienceTarget,
+                        onValueChange = { audienceTarget = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        lockedCampus = null,
+                        lockedCourseId = null
+                    )
+                } else {
+                    Text("Audience: Your assigned academic section", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 Text("Format: subject_code,subject_name,room,day,start,end", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Example: SOET-CS-301,Data Structures,Dr. Smith,Room 101,1,09:00,10:00", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)) {

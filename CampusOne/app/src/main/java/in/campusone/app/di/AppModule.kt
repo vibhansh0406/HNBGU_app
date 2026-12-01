@@ -28,6 +28,16 @@ object AppModule {
         }
     }
 
+    private val MIGRATION_5_6 = object : Migration(5, 6) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE notices ADD COLUMN audienceJson TEXT")
+            db.execSQL("ALTER TABLE assignments ADD COLUMN audienceJson TEXT")
+            db.execSQL("ALTER TABLE study_resources ADD COLUMN audienceJson TEXT")
+            db.execSQL("ALTER TABLE campus_events ADD COLUMN audienceJson TEXT")
+            db.execSQL("ALTER TABLE timetable_slots ADD COLUMN audienceJson TEXT")
+        }
+    }
+
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): CampusOneDatabase {
@@ -35,7 +45,7 @@ object AppModule {
             context,
             CampusOneDatabase::class.java,
             "campusone_offline.db"
-        ).addMigrations(MIGRATION_3_4).fallbackToDestructiveMigration().build()
+        ).addMigrations(MIGRATION_3_4, MIGRATION_5_6).fallbackToDestructiveMigration().build()
     }
 
     @Provides

@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -30,6 +31,7 @@ import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -41,6 +43,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,6 +52,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.data.local.entity.NoticeEntity
 import `in`.campusone.app.domain.model.AttachmentType
+import `in`.campusone.app.domain.model.AudienceTarget
+import `in`.campusone.app.domain.model.UserRole
+import `in`.campusone.app.ui.components.AudienceTargetingSelector
 import `in`.campusone.app.ui.viewmodel.AdminViewModel
 import `in`.campusone.app.ui.viewmodel.AdminViewModel.AdminUiState
 import `in`.campusone.app.ui.components.C1Button
@@ -78,6 +84,16 @@ fun AdminNoticesScreen(
     var isOfficial by rememberSaveable { mutableStateOf(false) }
     var attachmentUrl by rememberSaveable { mutableStateOf("") }
     var attachmentType by rememberSaveable { mutableStateOf(AttachmentType.NONE.name) }
+    val moderatorCourseId = if (uiState.profile.role == UserRole.MODERATOR) AudienceTarget.moderatorCourseId(uiState.profile) else null
+    val canChooseAudience = uiState.profile.role == UserRole.ADMIN ||
+        (uiState.profile.role == UserRole.MODERATOR && uiState.profile.isModeratorApproved)
+    val initialAudienceTarget = if (uiState.profile.role == UserRole.MODERATOR) AudienceTarget.forModerator(uiState.profile)
+        else AudienceTarget.initialFor(uiState.profile)
+    val lockedModeratorCampus: String? = null
+    var audienceTarget by remember(
+        uiState.profile.uid, uiState.profile.role, uiState.profile.moderatorScope,
+        uiState.profile.courseId, uiState.profile.collegeName
+    ) { mutableStateOf(initialAudienceTarget) }
     val canManageOfficialNotices = uiState.identity.isOwner
     var isUploadingAttachment by rememberSaveable { mutableStateOf(false) }
     var attachmentUploadError by rememberSaveable { mutableStateOf<String?>(null) }
@@ -118,6 +134,26 @@ fun AdminNoticesScreen(
                 }
             )
         },
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = {
+                    editingNotice = null
+                    title = ""
+                    body = ""
+                    isPinned = false
+                    category = "GENERAL"
+                    priority = "NORMAL"
+                    isOfficial = false
+                    attachmentUrl = ""
+                    attachmentType = AttachmentType.NONE.name
+                    audienceTarget = initialAudienceTarget
+                    attachmentUploadError = null
+                    showDialog = true
+                }
+            ) {
+                Icon(Icons.Default.Add, contentDescription = "Add notice")
+            }
+        }
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = C1Spacing.lg),
@@ -179,6 +215,7 @@ fun AdminNoticesScreen(
                                 isOfficial = notice.isOfficial
                                 attachmentUrl = notice.attachmentUrl.orEmpty()
                                 attachmentType = notice.attachmentType.name
+                                audienceTarget = AudienceTarget.fromJson(notice.audienceJson) ?: initialAudienceTarget
                                 attachmentUploadError = null
                                 showDialog = true
                             }) {
@@ -190,7 +227,7 @@ fun AdminNoticesScreen(
                                 Icon(Icons.Default.Delete, contentDescription = "Delete from cloud")
                             }
                             IconButton(onClick = {
-                                viewModel.saveNoticeRemote(notice, shouldNotify = editingNotice == null)
+                                viewModel.publishNotice(notice)
                             }) {
                                 Icon(Icons.Default.CloudUpload, contentDescription = "Sync to cloud")
                             }
@@ -213,6 +250,11 @@ fun AdminNoticesScreen(
             canMarkOfficial = canManageOfficialNotices,
             attachmentUrl = attachmentUrl,
             attachmentType = attachmentType,
+            audienceTarget = audienceTarget,
+            canChooseAudience = canChooseAudience,
+            lockedCampus = null,
+            lockedCourseId = null,
+            onAudienceTargetChange = { audienceTarget = it },
             isUploadingAttachment = isUploadingAttachment,
             attachmentUploadError = attachmentUploadError,
             onAttachmentUrlChange = {
@@ -232,7 +274,7 @@ fun AdminNoticesScreen(
             onSave = {
                 val notice = NoticeEntity(
                     id = editingNotice?.id ?: java.util.UUID.randomUUID().toString(),
-                    sectionKey = editingNotice?.sectionKey ?: uiState.sectionKey,
+                    sectionKey = if (audienceTarget != AudienceTarget.forProfile(uiState.profile)) "global" else uiState.sectionKey,
                     title = title,
                     body = body,
                     isPinned = isPinned,
@@ -254,11 +296,11 @@ fun AdminNoticesScreen(
                     authorName = uiState.profile.name,
                     authorRole = uiState.profile.role,
                     createdAtMillis = editingNotice?.createdAtMillis ?: System.currentTimeMillis(),
-                    isRead = false
+                    isRead = false,
+                    audienceJson = audienceTarget.toJson()
                 )
-                viewModel.saveNotice(notice)
-                // Persist every notice centrally; important notices also trigger FCM.
-                viewModel.saveNoticeRemote(notice)
+                // Use the same validated publishing path as the main Notice Board.
+                viewModel.publishNotice(notice)
                 showDialog = false
             }
         )
@@ -276,6 +318,11 @@ private fun NoticeDialog(
     canMarkOfficial: Boolean,
     attachmentUrl: String,
     attachmentType: String,
+    audienceTarget: AudienceTarget,
+    canChooseAudience: Boolean,
+    lockedCampus: String?,
+    lockedCourseId: String?,
+    onAudienceTargetChange: (AudienceTarget) -> Unit,
     isUploadingAttachment: Boolean,
     attachmentUploadError: String?,
     onAttachmentUrlChange: (String) -> Unit,
@@ -294,7 +341,7 @@ private fun NoticeDialog(
         title = { Text(if (title.isNotBlank()) "Edit Notice" else "Add Notice") },
         text = {
             Column(
-                modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                modifier = Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
             ) {
                 C1TextField(
@@ -310,6 +357,21 @@ private fun NoticeDialog(
                     label = "Body / Details",
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (canChooseAudience) {
+                    AudienceTargetingSelector(
+                        value = audienceTarget,
+                        onValueChange = onAudienceTargetChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        lockedCampus = lockedCampus,
+                        lockedCourseId = lockedCourseId
+                    )
+                } else {
+                    Text(
+                        "Audience: Your assigned academic section",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 C1TextField(
                     value = attachmentUrl,
                     onValueChange = onAttachmentUrlChange,

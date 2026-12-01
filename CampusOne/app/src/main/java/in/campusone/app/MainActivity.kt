@@ -260,11 +260,11 @@ class MainActivity : AppCompatActivity() {
                 config.screenWidthDp < 1200 -> `in`.campusone.app.ui.theme.C1WindowSize.LARGE
                 else -> `in`.campusone.app.ui.theme.C1WindowSize.EXPANDED
             }
-            val themeMode by userPreferences.themeMode.collectAsStateWithLifecycle(initialValue = "system")
+            val themeMode by userPreferences.themeMode.collectAsStateWithLifecycle(initialValue = "light")
             val darkTheme = when (themeMode) {
                 "dark" -> true
                 "light" -> false
-                else -> androidx.compose.foundation.isSystemInDarkTheme()
+                else -> false
             }
             CampusOneTheme(windowSize = ws, darkTheme = darkTheme) {
                 var showSplash by rememberSaveable { mutableStateOf(true) }

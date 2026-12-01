@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -47,6 +48,12 @@ class ModeratorViewModel @Inject constructor(
     val uiState: StateFlow<ModeratorUiState> = _uiState
 
     fun init() {
+        viewModelScope.launch {
+            val profile = repository.currentProfile.first()
+            if (profile.role == UserRole.ADMIN) {
+                repository.refreshModerators()
+            }
+        }
         viewModelScope.launch {
             combine(repository.currentProfile, repository.moderators) { profile, mods ->
                 Triple(profile, mods, profile.role == UserRole.ADMIN)
@@ -158,8 +165,12 @@ class ModeratorViewModel @Inject constructor(
             return
         }
         viewModelScope.launch {
-            repository.updateModeratorScope(uid, scopeResult.getOrNull() ?: "")
-            _messages.emit("Moderator scope updated.")
+            val saved = repository.updateModeratorScope(uid, scopeResult.getOrNull() ?: "")
+            if (saved) {
+                _messages.emit("Moderator scope updated in the server profile.")
+            } else {
+                _errors.emit("Scope could not be saved. Check your Admin permission and try again.")
+            }
         }
     }
 
@@ -179,9 +190,15 @@ class ModeratorViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(newModeratorScope = SecurityUtils.sanitize(value))
     }
 
-    /** Returns moderators filtered by whether they are active (approved). */
+    /** Approved moderators with optional legacy course metadata assigned. */
     fun activeModerators(): List<UserProfile> =
-        _uiState.value.moderators.filter { it.isActiveModerator }
+        _uiState.value.moderators.filter { it.isActiveModerator && it.moderatorScope.isNotBlank() }
+
+    /** Approved accounts with no legacy course metadata; they can still publish across HNBGU. */
+    fun unscopedModerators(): List<UserProfile> =
+        _uiState.value.moderators.filter {
+            it.role == UserRole.MODERATOR && it.isModeratorApproved && it.moderatorScope.isBlank()
+        }
 
     /** Returns pending moderator appointments. */
     fun pendingModerators(): List<UserProfile> =

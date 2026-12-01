@@ -81,7 +81,7 @@ class RoomConverters {
         CommunityCommentEntity::class,
         AppNotificationEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = true
 )
 @TypeConverters(RoomConverters::class)
