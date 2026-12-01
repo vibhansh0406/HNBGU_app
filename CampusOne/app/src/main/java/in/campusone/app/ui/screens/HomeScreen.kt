@@ -142,6 +142,13 @@ fun HomeScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(C1Spacing.sectionGap(ws))
         ) {
+            item(key = "header") {
+                Box(Modifier.sessionEntrance("home.header", 0)) {
+                    HomeHeader(
+                        uiState = uiState
+                    )
+                }
+            }
             if (remoteConfigState.config.maintenance.enabled) {
                 item(key = "remote-maintenance") {
                     RemoteConfigNoticeCard(
@@ -155,13 +162,6 @@ fun HomeScreen(
             remoteConfigState.config.announcements.filter { it.enabled }.forEach { announcement ->
                 item(key = "remote-announcement-${announcement.id}") {
                     RemoteConfigNoticeCard(title = announcement.title, body = announcement.body)
-                }
-            }
-            item(key = "header") {
-                Box(Modifier.sessionEntrance("home.header", 0)) {
-                    HomeHeader(
-                        uiState = uiState
-                    )
                 }
             }
             item(key = "hero") {
