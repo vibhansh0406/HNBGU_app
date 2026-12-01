@@ -320,39 +320,6 @@ serve(async (req) => {
             status: 403, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
           });
         }
-      } else if (isApprovedModerator) {
-        const normalize = (value: unknown) => String(value ?? "").toLowerCase()
-          .replace(/honours|honors|hons/g, "").replace(/[^a-z0-9]/g, "");
-        const scope = normalize(profile?.moderator_scope);
-        const profileCourseName = normalize(profile?.course_name);
-        const profileCourseId = normalize(profile?.course_id);
-        const aliases: Record<string, string> = {
-          btechcs: "btechcse", btechcse: "btechcse",
-          bsccomputerscience: "bsccomputerscience", bsccs: "bsccomputerscience"
-        };
-        const resolvedScope = aliases[scope] ?? scope;
-        const resolvedName = aliases[profileCourseName] ?? profileCourseName;
-        const resolvedId = aliases[profileCourseId] ?? profileCourseId;
-        const scopeMatchesCourse = !!scope && (
-          resolvedScope === resolvedName || resolvedScope === resolvedId ||
-          (resolvedScope.length >= 8 && resolvedName.endsWith(resolvedScope))
-        );
-        const exactProfileFallback = !isEntireUniversity && !allCampuses && !allCourses &&
-          !allSemesters && !allSections &&
-          campuses.length === 1 && campuses[0] === profile?.college_name &&
-          courseIds.length === 1 && courseIds[0] === profile?.course_id &&
-          semesters.length === 1 && semesters[0] === Number(profile?.semester) &&
-          sections.length === 1 && sections[0] === String(profile?.section ?? "").toUpperCase();
-        const moderatorScopeValid = scopeMatchesCourse
-          ? !isEntireUniversity && !allCampuses && !allCourses &&
-            campuses.length === 1 && campuses[0] === profile?.college_name &&
-            courseIds.length === 1 && courseIds[0] === profile?.course_id
-          : exactProfileFallback;
-        if (!moderatorScopeValid) {
-          return new Response(JSON.stringify({ ok: false, error: "Moderator audience must stay within the assigned campus and verified course." }), {
-            status: 403, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
-          });
-        }
       } else if (!canSendCollegeNotifications) {
         return new Response(JSON.stringify({ ok: false, error: "This role cannot publish hierarchical notifications." }), {
           status: 403, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
