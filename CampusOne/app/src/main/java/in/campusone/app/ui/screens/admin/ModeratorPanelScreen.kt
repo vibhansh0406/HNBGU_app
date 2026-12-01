@@ -517,15 +517,15 @@ fun ModeratorPanelScreen(
             assignment = editingAssignment,
             audienceTarget = assignmentAudience,
             canChooseAudience = canChoosePublisherAudience,
-            lockedCampus = lockedModeratorCampus,
-            lockedCourseId = moderatorCourseId,
+            lockedCampus = null,
+            lockedCourseId = null,
             onAudienceTargetChange = { assignmentAudience = it },
             onDismiss = { openAssignmentDialog = false },
             onSave = { subjectTag, title, description, priority, dueDate, selectedAudience ->
                 val now = System.currentTimeMillis()
                 val assignment = AssignmentEntity(
                     id = editingAssignment?.id ?: "assign_$now",
-                    sectionKey = if (selectedAudience != AudienceTarget.forProfile(uiState.profile)) "global" else uiState.sectionKey,
+                    sectionKey = if (isModeratorPublisher || selectedAudience != AudienceTarget.forProfile(uiState.profile)) "global" else uiState.sectionKey,
                     subjectId = subjectTag.substringAfterLast("•").trim(),
                     subjectTag = subjectTag,
                     title = title,
@@ -558,8 +558,8 @@ fun ModeratorPanelScreen(
             onDismiss = { openEventDialog = false },
             audienceTarget = eventAudience,
             canChooseAudience = canChoosePublisherAudience,
-            lockedCampus = lockedModeratorCampus,
-            lockedCourseId = moderatorCourseId,
+            lockedCampus = null,
+            lockedCourseId = null,
             onAudienceTargetChange = { eventAudience = it },
             onSave = { clubName, category, title, description, venue, eventDate, selectedAudience ->
                 val now = System.currentTimeMillis()
