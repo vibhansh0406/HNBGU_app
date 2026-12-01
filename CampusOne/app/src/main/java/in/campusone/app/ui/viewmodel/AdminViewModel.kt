@@ -316,10 +316,11 @@ class AdminViewModel @Inject constructor(
         section: String,
         academicYear: String,
         fileName: String,
-        rows: List<Map<String, Any>>
+        rows: List<Map<String, Any>>,
+        audienceTarget: AudienceTarget = AudienceTarget.forProfile(_uiState.value.profile)
     ) {
         viewModelScope.launch {
-            val outcome = repository.publishTimetable(courseCode, courseName, semester, section, academicYear, fileName, rows)
+            val outcome = repository.publishTimetable(courseCode, courseName, semester, section, academicYear, fileName, rows, audienceTarget)
             _messages.emit(outcome.message)
         }
     }
