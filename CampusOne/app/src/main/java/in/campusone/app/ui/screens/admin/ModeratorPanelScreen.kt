@@ -110,12 +110,13 @@ fun ModeratorPanelScreen(
     val canModerateReports = uiState.can(AdminPermission.MODERATE_REPORTS)
     val isModeratorPublisher = uiState.profile.role == UserRole.MODERATOR
     val moderatorCourseId = if (isModeratorPublisher) AudienceTarget.moderatorCourseId(uiState.profile) else null
-    val canChoosePublisherAudience = !isModeratorPublisher || moderatorCourseId != null
+    val canChoosePublisherAudience = uiState.profile.role == UserRole.ADMIN || (isModeratorPublisher && moderatorCourseId != null)
+    val initialPublisherAudience = if (isModeratorPublisher) initialPublisherAudience else AudienceTarget.initialFor(uiState.profile)
     val lockedModeratorCampus = if (isModeratorPublisher) uiState.profile.collegeName else null
 
     var openNoticeDialog by remember { mutableStateOf(false) }
     var editingNotice by remember { mutableStateOf<NoticeEntity?>(null) }
-    var noticeAudience by remember(uiState.profile.uid) { mutableStateOf(AudienceTarget.forModerator(uiState.profile)) }
+    var noticeAudience by remember(uiState.profile.uid) { mutableStateOf(initialPublisherAudience) }
     var openAssignmentDialog by remember { mutableStateOf(false) }
     var editingAssignment by remember { mutableStateOf<AssignmentEntity?>(null) }
     var assignmentAudience by remember(uiState.profile.uid) { mutableStateOf(AudienceTarget.forModerator(uiState.profile)) }
