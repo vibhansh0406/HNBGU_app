@@ -574,7 +574,7 @@ class AdminRepository @Inject constructor(
             "is_synced" to true,
             "created_at" to item.createdAtMillis,
             "updated_at" to item.updatedAtMillis,
-            "audience" to (AudienceTarget.fromJson(item.audienceJson) ?: AudienceTarget.forProfile(UserProfile())).toRemoteObject()
+            "audience" to (AudienceTarget.fromJson(item.audienceJson) ?: AudienceTarget()).toRemoteObject()
         )))
         if (!synced) return false to false
         val pushed = supabaseSync.sendPushNotification(
