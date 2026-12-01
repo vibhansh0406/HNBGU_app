@@ -949,7 +949,8 @@ class SupabaseSyncRepository @Inject constructor(
         category: String,
         targetType: String,
         targetId: String,
-        sectionKey: String
+        sectionKey: String,
+        audienceTarget: AudienceTarget? = null
     ): Boolean {
         val edgeUrl = authManager.config.edgeFunctionUrl.trimEnd('/')
         val sessionToken = authManager.currentSession()?.accessToken ?: run {
@@ -983,6 +984,7 @@ class SupabaseSyncRepository @Inject constructor(
                     .put("target_type", targetType)
                     .put("target_id", targetId)
                     .put("section_key", sectionKey)
+                    .apply { audienceTarget?.let { put("audience_target", org.json.JSONObject(it.toRemoteObject())) } }
 
                 conn.outputStream.use {
                     it.write(payload.toString().toByteArray(StandardCharsets.UTF_8))
