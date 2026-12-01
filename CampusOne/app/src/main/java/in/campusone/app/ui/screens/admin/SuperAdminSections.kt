@@ -55,7 +55,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.data.local.entity.AssignmentEntity
-import `in`.campusone.app.data.remote.RemoteAppConfig
 import `in`.campusone.app.data.remote.RemoteAnnouncement
 import `in`.campusone.app.data.local.entity.ExamEntity
 import `in`.campusone.app.data.local.entity.NoticeEntity
@@ -1688,13 +1687,6 @@ fun SuperAdminSettingsScreen(
                     title = "Notices on dashboard",
                     checked = remoteDraft.features["notices"] ?: true,
                     onChange = { remoteDraft = remoteDraft.copy(features = remoteDraft.features + ("notices" to it)) }
-                )
-            }
-            item {
-                ToggleRow(
-                    title = "Study resources",
-                    checked = remoteDraft.features["study_resources"] ?: true,
-                    onChange = { remoteDraft = remoteDraft.copy(features = remoteDraft.features + ("study_resources" to it)) }
                 )
             }
             item {
