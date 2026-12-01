@@ -83,6 +83,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -139,6 +141,7 @@ import `in`.campusone.app.R
 import `in`.campusone.app.data.local.entity.AssignmentEntity
 import `in`.campusone.app.data.local.entity.StudyResourceEntity
 import `in`.campusone.app.domain.model.AudienceTarget
+import `in`.campusone.app.domain.model.HnbguAcademicCatalog
 import `in`.campusone.app.domain.model.UserProfile
 import `in`.campusone.app.domain.model.UserRole
 import `in`.campusone.app.domain.usecase.GradingScaleType
@@ -1353,11 +1356,19 @@ private fun UploadStudyResourceDialog(
     var showUploaderName by rememberSaveable { mutableStateOf(true) }
     var selectedSemesters by rememberSaveable { mutableStateOf(setOf(defaultSemester.coerceIn(1, 8))) }
     var selectedSections by rememberSaveable { mutableStateOf(setOf(profile.section.uppercase().ifBlank { "A" })) }
+    var selectedCampus by rememberSaveable { mutableStateOf(profile.collegeName) }
+    var selectedCourseId by rememberSaveable { mutableStateOf(profile.courseId) }
+    var campusMenuExpanded by rememberSaveable { mutableStateOf(false) }
+    var courseMenuExpanded by rememberSaveable { mutableStateOf(false) }
+    val campusOptions = (HnbguAcademicCatalog.campuses + profile.collegeName).distinct()
+    val courseOptions = (HnbguAcademicCatalog.courses + (profile.courseId to profile.courseName))
+        .distinctBy { it.first }
+    val selectedCourseName = courseOptions.firstOrNull { it.first == selectedCourseId }?.second
+        ?: selectedCourseId
     val isScopedModerator = profile.role == UserRole.MODERATOR && profile.isModeratorApproved
-    val moderatorCourseId = AudienceTarget.moderatorCourseId(profile) ?: profile.courseId
     val uploadAudience = if (isScopedModerator) AudienceTarget(
-        campuses = listOf(profile.collegeName),
-        courseIds = listOf(moderatorCourseId),
+        campuses = listOf(selectedCampus),
+        courseIds = listOf(selectedCourseId),
         semesters = selectedSemesters.sorted(),
         sections = selectedSections.sorted()
     ) else null
@@ -1388,7 +1399,65 @@ private fun UploadStudyResourceDialog(
             ) {
                 if (isScopedModerator) {
                     Text("Publishing scope", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Text("${profile.collegeName} • ${profile.courseName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Choose the campus, course and student groups that should receive this material.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Campus", style = MaterialTheme.typography.labelLarge)
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = { campusMenuExpanded = true },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(selectedCampus, maxLines = 2, modifier = Modifier.weight(1f))
+                                Text("Change")
+                            }
+                        }
+                        DropdownMenu(
+                            expanded = campusMenuExpanded,
+                            onDismissRequest = { campusMenuExpanded = false }
+                        ) {
+                            campusOptions.forEach { campus ->
+                                DropdownMenuItem(
+                                    text = { Text(campus) },
+                                    onClick = {
+                                        selectedCampus = campus
+                                        campusMenuExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    Text("Course / Subject", style = MaterialTheme.typography.labelLarge)
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = { courseMenuExpanded = true },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(selectedCourseName, maxLines = 2, modifier = Modifier.weight(1f))
+                                Text("Change")
+                            }
+                        }
+                        DropdownMenu(
+                            expanded = courseMenuExpanded,
+                            onDismissRequest = { courseMenuExpanded = false }
+                        ) {
+                            courseOptions.forEach { (courseId, courseName) ->
+                                DropdownMenuItem(
+                                    text = { Text(courseName) },
+                                    onClick = {
+                                        selectedCourseId = courseId
+                                        courseMenuExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
                     Text("Select semesters", style = MaterialTheme.typography.labelLarge)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         (1..8).forEach { sem ->
@@ -1434,6 +1503,13 @@ private fun UploadStudyResourceDialog(
                         modifier = Modifier.weight(1f)
                     )
                 }
+                C1TextField(
+                    value = subjectName,
+                    onValueChange = { subjectName = it },
+                    label = "Subject Name",
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 C1TextField(
                     value = title,
                     onValueChange = { title = it },
