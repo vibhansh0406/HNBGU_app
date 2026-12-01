@@ -21,6 +21,7 @@ import `in`.campusone.app.data.local.entity.SyllabusTopicEntity
 import `in`.campusone.app.data.local.entity.TimetableSlotEntity
 import `in`.campusone.app.data.preferences.UserPreferencesRepository
 import `in`.campusone.app.data.remote.SupabaseSyncRepository
+import `in`.campusone.app.domain.model.AudienceTarget
 import `in`.campusone.app.domain.model.UserProfile
 import `in`.campusone.app.domain.model.UserRole
 import kotlinx.coroutines.flow.Flow
@@ -572,7 +573,8 @@ class AdminRepository @Inject constructor(
             "author_name" to item.authorName,
             "is_synced" to true,
             "created_at" to item.createdAtMillis,
-            "updated_at" to item.updatedAtMillis
+            "updated_at" to item.updatedAtMillis,
+            "audience" to (AudienceTarget.fromJson(item.audienceJson) ?: AudienceTarget.forProfile(UserProfile())).toRemoteObject()
         )))
         if (!synced) return false to false
         val pushed = supabaseSync.sendPushNotification(
