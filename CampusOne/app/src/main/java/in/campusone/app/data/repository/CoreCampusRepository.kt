@@ -528,7 +528,7 @@ class CoreCampusRepository @Inject constructor(
         require(!isOfficial || profile.role == UserRole.ADMIN) {
             "Only administrators can publish official announcements."
         }
-        val targetSectionKey = if (audienceTarget != AudienceTarget.forProfile(profile)) "global" else profile.sectionKey
+        val targetSectionKey = if (audienceTarget.shouldUseSharedFeed(profile)) "global" else profile.sectionKey
         val now = System.currentTimeMillis()
         val resolvedNoticeId = noticeId?.takeIf { it.isNotBlank() }
             ?: java.util.UUID.randomUUID().toString()
