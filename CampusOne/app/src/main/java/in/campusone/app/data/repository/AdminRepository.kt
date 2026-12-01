@@ -653,6 +653,37 @@ class AdminRepository @Inject constructor(
     suspend fun upsertStudyResources(items: List<StudyResourceEntity>) =
         studyDao.upsertResources(items)
 
+    suspend fun publishStudyResourceRemote(item: StudyResourceEntity): Boolean {
+        val audience = AudienceTarget.fromJson(item.audienceJson) ?: AudienceTarget()
+        val row = mapOf<String, Any>(
+            "id" to item.id,
+            "section_key" to item.sectionKey,
+            "subject_id" to item.subjectId,
+            "subject_name" to item.subjectName,
+            "semester" to item.semester,
+            "title" to item.title,
+            "category" to item.category,
+            "exam_year" to item.examYear,
+            "file_url" to item.fileUrl,
+            "file_type" to item.fileType,
+            "file_size_bytes" to item.fileSizeBytes,
+            "file_hash" to item.fileHash,
+            "uploader_uid" to item.uploaderUid,
+            "uploader_name" to item.uploaderName,
+            "show_uploader_name" to item.showUploaderName,
+            "upvotes" to item.upvotes,
+            "report_count" to item.reportCount,
+            "is_flagged" to item.isFlagged,
+            "is_hidden" to item.isHidden,
+            "is_approved_by_cr" to item.isApprovedByCr,
+            "upload_status" to item.uploadStatus,
+            "created_at" to item.createdAtMillis,
+            "updated_at" to item.updatedAtMillis,
+            "audience" to audience.toRemoteObject()
+        )
+        return supabaseSync.uploadStudyResources(item.sectionKey, listOf(row))
+    }
+
     suspend fun deleteStudyResource(id: String) =
         studyDao.deleteResourceByCr(id)
 
