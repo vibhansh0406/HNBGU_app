@@ -1,6 +1,11 @@
 package `in`.campusone.app.domain.model
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
+
+private val audienceJsonCodec = Json { ignoreUnknownKeys = true }
 
 /**
  * Shared audience contract for campus-wide and academic-scope content.
@@ -27,12 +32,27 @@ data class AudienceTarget(
 
     fun matches(profile: UserProfile): Boolean {
         if (isEntireUniversity) return true
+        if (!isValid()) return false
         val campusMatches = allCampuses || profile.collegeName in campuses
         val courseMatches = allCourses || profile.courseId in courseIds
         val semesterMatches = allSemesters || profile.semester in semesters
         val sectionMatches = allSections || profile.section.uppercase() in sections.map(String::uppercase)
         return campusMatches && courseMatches && semesterMatches && sectionMatches
     }
+
+    fun toJson(): String = audienceJsonCodec.encodeToString(this)
+
+    fun toRemoteObject(): Map<String, Any> = mapOf(
+        "isEntireUniversity" to isEntireUniversity,
+        "allCampuses" to allCampuses,
+        "campuses" to campuses,
+        "allCourses" to allCourses,
+        "courseIds" to courseIds,
+        "allSemesters" to allSemesters,
+        "semesters" to semesters,
+        "allSections" to allSections,
+        "sections" to sections
+    )
 
     companion object {
         fun forProfile(profile: UserProfile) = AudienceTarget(
@@ -41,5 +61,28 @@ data class AudienceTarget(
             semesters = listOf(profile.semester),
             sections = listOf(profile.section.uppercase())
         )
+
+        fun fromJson(value: String?): AudienceTarget? =
+            value?.takeIf(String::isNotBlank)?.let {
+                runCatching { audienceJsonCodec.decodeFromString<AudienceTarget>(it) }.getOrNull()
+            }
+
+        fun fromRemote(value: Any?): AudienceTarget? = when (value) {
+            is String -> fromJson(value)
+            is Map<*, *> -> runCatching {
+                AudienceTarget(
+                    isEntireUniversity = value["isEntireUniversity"] as? Boolean ?: false,
+                    allCampuses = value["allCampuses"] as? Boolean ?: false,
+                    campuses = (value["campuses"] as? List<*>)?.filterIsInstance<String>() ?: emptyList(),
+                    allCourses = value["allCourses"] as? Boolean ?: false,
+                    courseIds = (value["courseIds"] as? List<*>)?.filterIsInstance<String>() ?: emptyList(),
+                    allSemesters = value["allSemesters"] as? Boolean ?: false,
+                    semesters = (value["semesters"] as? List<*>)?.mapNotNull { (it as? Number)?.toInt() } ?: emptyList(),
+                    allSections = value["allSections"] as? Boolean ?: false,
+                    sections = (value["sections"] as? List<*>)?.filterIsInstance<String>() ?: emptyList()
+                )
+            }.getOrNull()
+            else -> null
+        }
     }
 }
