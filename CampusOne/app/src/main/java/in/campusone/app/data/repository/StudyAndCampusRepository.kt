@@ -357,8 +357,10 @@ class StudyAndCampusRepository @Inject constructor(
             studyDao.finishResourceUpload(resId, remoteUrl, hash, bytes.size.toLong(), "COMPLETED", 100)
             val saved = studyDao.getResourceById(resId) ?: initialEntity
             if (supabaseSync.isSyncedEnabled() && remoteUrl.startsWith("http")) {
-                val isAdmin = prefs.userProfile.first().role == UserRole.ADMIN
-                val syncSectionKey = if (isAdmin) "global" else sectionKey
+                val isAdmin = publisher.role == UserRole.ADMIN
+                // Targeted Moderator resources must enter the shared feed so every
+                // selected semester/section can retrieve and audience-filter them.
+                val syncSectionKey = if (isAdmin || (publisher.role == UserRole.MODERATOR && audience != null)) "global" else sectionKey
                 val published = supabaseSync.uploadStudyResources(
                     syncSectionKey,
                     listOf(studyResourceSyncMap(saved, syncSectionKey))
