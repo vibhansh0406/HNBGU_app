@@ -69,7 +69,7 @@ declare
   v_result jsonb;
   v_import_id uuid;
   v_campus text;
-  v_is_owner boolean := public.campusone_is_owner();
+  v_can_target_wide boolean := public.campusone_is_catalog_admin();
   v_is_entire boolean;
   v_all_campuses boolean;
   v_all_courses boolean;
@@ -101,7 +101,7 @@ begin
     return jsonb_build_object('ok', false, 'error', 'Choose a complete timetable audience');
   end if;
 
-  if not v_is_owner then
+  if not v_can_target_wide then
     select p.college_name into v_campus
       from public.profiles p
      where p.id = auth.uid();
