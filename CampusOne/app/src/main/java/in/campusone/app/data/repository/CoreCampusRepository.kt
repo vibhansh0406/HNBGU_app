@@ -588,7 +588,8 @@ class CoreCampusRepository @Inject constructor(
                     category = if (isOfficial) "announcement" else "notice",
                     targetType = "NOTICE",
                     targetId = entity.id,
-                    sectionKey = targetSectionKey
+                    sectionKey = targetSectionKey,
+                    audienceTarget = audienceTarget
                 )
             }
         }
