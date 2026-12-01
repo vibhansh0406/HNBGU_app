@@ -485,7 +485,11 @@ class AdminViewModel @Inject constructor(
     fun saveStudyResource(resource: StudyResourceEntity) {
         viewModelScope.launch {
             repository.upsertStudyResources(listOf(resource))
-            _messages.emit("Resource saved: ${resource.title}")
+            val synced = resource.fileUrl.startsWith("http") && repository.publishStudyResourceRemote(resource)
+            _messages.emit(
+                if (synced) "Resource published: ${resource.title}"
+                else "Resource saved locally, but cloud publishing failed or the file URL is not a remote link"
+            )
         }
     }
 
@@ -528,7 +532,11 @@ class AdminViewModel @Inject constructor(
     fun saveEvent(event: CampusEventEntity) {
         viewModelScope.launch {
             repository.upsertEvents(listOf(event))
-            _messages.emit("Event saved: ${event.title}")
+            val synced = repository.publishEventRemote(event)
+            _messages.emit(
+                if (synced) "Event published: ${event.title}"
+                else "Event saved locally, but cloud publishing failed"
+            )
         }
     }
 
