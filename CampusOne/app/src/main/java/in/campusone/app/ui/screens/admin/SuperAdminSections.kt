@@ -66,9 +66,11 @@ import `in`.campusone.app.data.repository.FlaggedItem
 import `in`.campusone.app.data.repository.PlatformSettings
 import `in`.campusone.app.data.repository.RoleRequestRecord
 import `in`.campusone.app.domain.model.AttachmentType
+import `in`.campusone.app.domain.model.AudienceTarget
 import `in`.campusone.app.domain.model.UserRole
 import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.components.C1ButtonIntent
+import `in`.campusone.app.ui.components.AudienceTargetingSelector
 import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.C1TextField
 import `in`.campusone.app.ui.viewmodel.AdminViewModel
@@ -750,6 +752,7 @@ fun SuperAdminContentScreen(
     var noticePriority by remember { mutableStateOf("NORMAL") }
     var noticePinned by remember { mutableStateOf(false) }
     var noticeOfficial by remember { mutableStateOf(false) }
+    var noticeAudience by remember { mutableStateOf(AudienceTarget.forProfile(uiState.profile)) }
     var showResourceDialog by remember { mutableStateOf(false) }
     var editingResource by remember { mutableStateOf<StudyResourceEntity?>(null) }
     var resourceTitle by remember { mutableStateOf("") }
@@ -759,6 +762,7 @@ fun SuperAdminContentScreen(
     var resourceFileUrl by remember { mutableStateOf("") }
     var resourceFileType by remember { mutableStateOf("PDF") }
     var resourceSemester by remember { mutableIntStateOf(1) }
+    var resourceAudience by remember { mutableStateOf(AudienceTarget.forProfile(uiState.profile)) }
     var showAssignmentDialog by remember { mutableStateOf(false) }
     var editingAssignment by remember { mutableStateOf<AssignmentEntity?>(null) }
     var assignmentTitle by remember { mutableStateOf("") }
@@ -767,6 +771,7 @@ fun SuperAdminContentScreen(
     var assignmentDescription by remember { mutableStateOf("") }
     var assignmentPriority by remember { mutableStateOf("MEDIUM") }
     var assignmentDueDate by remember { mutableStateOf("") }
+    var assignmentAudience by remember { mutableStateOf(AudienceTarget.forProfile(uiState.profile)) }
     var showExamDialog by remember { mutableStateOf(false) }
     var editingExam by remember { mutableStateOf<ExamEntity?>(null) }
     var examTitle by remember { mutableStateOf("") }
@@ -886,6 +891,7 @@ fun SuperAdminContentScreen(
                                 noticePriority = notice.priority
                                 noticePinned = notice.isPinned
                                 noticeOfficial = notice.isOfficial
+                                noticeAudience = AudienceTarget.fromJson(notice.audienceJson) ?: AudienceTarget.forProfile(uiState.profile)
                                 showNoticeDialog = true
                             },
                             onDelete = { viewModel.deleteNoticeRemote(notice.id) }
@@ -910,6 +916,7 @@ fun SuperAdminContentScreen(
                         resourceFileUrl = ""
                         resourceFileType = "PDF"
                         resourceSemester = 1
+                        resourceAudience = AudienceTarget.forProfile(uiState.profile)
                         showResourceDialog = true
                     }) {
                         Text("Add resource")
@@ -959,6 +966,7 @@ fun SuperAdminContentScreen(
                         assignmentDescription = ""
                         assignmentPriority = "MEDIUM"
                         assignmentDueDate = ""
+                        assignmentAudience = AudienceTarget.forProfile(uiState.profile)
                         showAssignmentDialog = true
                     }) {
                         Text("Add assignment")
@@ -1126,6 +1134,8 @@ fun SuperAdminContentScreen(
             priority = noticePriority,
             isPinned = noticePinned,
             isOfficial = noticeOfficial,
+            audienceTarget = noticeAudience,
+            onAudienceTargetChange = { noticeAudience = it },
             onTitleChange = { noticeTitle = it },
             onBodyChange = { noticeBody = it },
             onCategoryChange = { noticeCategory = it },
@@ -1136,7 +1146,7 @@ fun SuperAdminContentScreen(
             onSave = {
                 val notice = NoticeEntity(
                     id = editingNotice?.id ?: java.util.UUID.randomUUID().toString(),
-                    sectionKey = editingNotice?.sectionKey ?: uiState.sectionKey,
+                    sectionKey = if (noticeAudience != AudienceTarget.forProfile(uiState.profile)) "global" else uiState.sectionKey,
                     title = noticeTitle,
                     body = noticeBody,
                     isPinned = noticePinned,
@@ -1149,7 +1159,8 @@ fun SuperAdminContentScreen(
                     authorName = uiState.profile.name,
                     authorRole = uiState.profile.role,
                     createdAtMillis = editingNotice?.createdAtMillis ?: System.currentTimeMillis(),
-                    isRead = false
+                    isRead = false,
+                    audienceJson = noticeAudience.toJson()
                 )
                 viewModel.saveNotice(notice)
                 viewModel.saveNoticeRemote(notice)
@@ -1167,6 +1178,8 @@ fun SuperAdminContentScreen(
             fileUrl = resourceFileUrl,
             fileType = resourceFileType,
             semester = resourceSemester,
+            audienceTarget = resourceAudience,
+            onAudienceTargetChange = { resourceAudience = it },
             onTitleChange = { resourceTitle = it },
             onSubjectIdChange = { resourceSubjectId = it },
             onSubjectNameChange = { resourceSubjectName = it },
@@ -1178,7 +1191,7 @@ fun SuperAdminContentScreen(
             onSave = {
                 val resource = StudyResourceEntity(
                     id = editingResource?.id ?: java.util.UUID.randomUUID().toString(),
-                    sectionKey = editingResource?.sectionKey ?: uiState.sectionKey,
+                    sectionKey = if (resourceAudience != AudienceTarget.forProfile(uiState.profile)) "global" else uiState.sectionKey,
                     subjectId = resourceSubjectId,
                     subjectName = resourceSubjectName,
                     semester = resourceSemester,
@@ -1187,7 +1200,8 @@ fun SuperAdminContentScreen(
                     fileUrl = resourceFileUrl,
                     fileType = resourceFileType,
                     uploaderUid = uiState.profile.uid,
-                    uploaderName = uiState.profile.name
+                    uploaderName = uiState.profile.name,
+                    audienceJson = resourceAudience.toJson()
                 )
                 viewModel.saveStudyResource(resource)
                 showResourceDialog = false
@@ -1203,6 +1217,8 @@ fun SuperAdminContentScreen(
             description = assignmentDescription,
             priority = assignmentPriority,
             dueDate = assignmentDueDate,
+            audienceTarget = assignmentAudience,
+            onAudienceTargetChange = { assignmentAudience = it },
             onTitleChange = { assignmentTitle = it },
             onSubjectIdChange = { assignmentSubjectId = it },
             onSubjectTagChange = { assignmentSubjectTag = it },
@@ -1213,7 +1229,7 @@ fun SuperAdminContentScreen(
             onSave = {
                 val assignment = AssignmentEntity(
                     id = editingAssignment?.id ?: java.util.UUID.randomUUID().toString(),
-                    sectionKey = editingAssignment?.sectionKey ?: uiState.sectionKey,
+                    sectionKey = if (assignmentAudience != AudienceTarget.forProfile(uiState.profile)) "global" else uiState.sectionKey,
                     subjectId = assignmentSubjectId,
                     subjectTag = assignmentSubjectTag,
                     title = assignmentTitle,
@@ -1221,7 +1237,8 @@ fun SuperAdminContentScreen(
                     priority = assignmentPriority,
                     dueDateEpochMillis = System.currentTimeMillis(),
                     dueDateFormatted = assignmentDueDate,
-                    authorName = uiState.profile.name
+                    authorName = uiState.profile.name,
+                    audienceJson = assignmentAudience.toJson()
                 )
                 viewModel.saveAssignment(assignment)
                 showAssignmentDialog = false
@@ -2204,6 +2221,8 @@ private fun NoticeDialog(
     priority: String,
     isPinned: Boolean,
     isOfficial: Boolean,
+    audienceTarget: AudienceTarget,
+    onAudienceTargetChange: (AudienceTarget) -> Unit,
     onTitleChange: (String) -> Unit,
     onBodyChange: (String) -> Unit,
     onCategoryChange: (String) -> Unit,
@@ -2234,6 +2253,7 @@ private fun NoticeDialog(
                     label = "Body / Details",
                     modifier = Modifier.fillMaxWidth()
                 )
+                AudienceTargetingSelector(value = audienceTarget, onValueChange = onAudienceTargetChange, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     C1TextField(
                         value = category,
@@ -2338,6 +2358,8 @@ private fun ResourceDialog(
     fileUrl: String,
     fileType: String,
     semester: Int,
+    audienceTarget: AudienceTarget,
+    onAudienceTargetChange: (AudienceTarget) -> Unit,
     onTitleChange: (String) -> Unit,
     onSubjectIdChange: (String) -> Unit,
     onSubjectNameChange: (String) -> Unit,
@@ -2400,6 +2422,7 @@ private fun ResourceDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                AudienceTargetingSelector(value = audienceTarget, onValueChange = onAudienceTargetChange, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     C1TextField(
                         value = fileType,
@@ -2572,6 +2595,8 @@ private fun AssignmentDialog(
     description: String,
     priority: String,
     dueDate: String,
+    audienceTarget: AudienceTarget,
+    onAudienceTargetChange: (AudienceTarget) -> Unit,
     onTitleChange: (String) -> Unit,
     onSubjectIdChange: (String) -> Unit,
     onSubjectTagChange: (String) -> Unit,
