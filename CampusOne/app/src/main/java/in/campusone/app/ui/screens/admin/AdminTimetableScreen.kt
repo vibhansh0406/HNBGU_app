@@ -83,13 +83,21 @@ fun AdminTimetableScreen(
     val courseName = profile.courseName
     val semester = profile.semester
     val section = profile.section
-    var audienceTarget by remember(profile.uid) { mutableStateOf(AudienceTarget.initialFor(profile)) }
+    val moderatorCourseId = if (profile.role == UserRole.MODERATOR) AudienceTarget.moderatorCourseId(profile) else null
+    val canChooseAudience = profile.role == UserRole.ADMIN ||
+        (profile.role == UserRole.MODERATOR && profile.isModeratorApproved && moderatorCourseId != null)
+    val initialAudienceTarget = if (profile.role == UserRole.MODERATOR) AudienceTarget.forModerator(profile)
+        else AudienceTarget.initialFor(profile)
+    val lockedModeratorCampus = if (profile.role == UserRole.MODERATOR) profile.collegeName else null
+    var audienceTarget by remember(
+        profile.uid, profile.role, profile.moderatorScope, profile.courseId, profile.collegeName
+    ) { mutableStateOf(initialAudienceTarget) }
     val academicYear = "${java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)}-${java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) + 1}"
 
     fun publishCsv() {
         if (csvText.isBlank()) return
-        if (!audienceTarget.isValid()) {
-            vm.emitMessage("Choose a complete timetable audience before publishing")
+        if (!audienceTarget.canBePublishedBy(profile)) {
+            vm.emitMessage("Choose an audience within your assigned academic scope")
             return
         }
         val result = TimetableCsvParser.parse(csvText)
@@ -286,11 +294,13 @@ fun AdminTimetableScreen(
                     label = "CSV Content",
                     modifier = Modifier.fillMaxWidth()
                 )
-                if (profile.role == UserRole.ADMIN) {
+                if (canChooseAudience) {
                     AudienceTargetingSelector(
                         value = audienceTarget,
                         onValueChange = { audienceTarget = it },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        lockedCampus = lockedModeratorCampus,
+                        lockedCourseId = moderatorCourseId
                     )
                 } else {
                     Text("Audience: Your assigned academic section", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
