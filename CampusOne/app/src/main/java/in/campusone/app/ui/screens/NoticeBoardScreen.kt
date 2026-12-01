@@ -201,6 +201,7 @@ fun NoticeBoardScreen(
             FlagshipAppHeader(
                 campusName = uiState.profile.collegeName,
                 userName = uiState.profile.name,
+                avatarUrl = uiState.avatarUrl,
                 onNotifications = onOpenNotifications,
                 onProfile = onOpenProfile,
                 collapsedTitle = stringResource(R.string.notices_title),

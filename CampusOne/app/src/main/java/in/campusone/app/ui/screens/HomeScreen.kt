@@ -123,6 +123,7 @@ fun HomeScreen(
         FlagshipAppHeader(
             campusName = uiState.profile.collegeName,
             userName = uiState.profile.name,
+            avatarUrl = uiState.avatarUrl,
             onNotifications = onOpenNotifications,
             onProfile = onOpenProfile,
             unreadCount = unreadNotifications

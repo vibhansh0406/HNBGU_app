@@ -331,7 +331,7 @@ private fun MoreHubBody(
             Box(modifier = Modifier.weight(1f)) {
                 StudentProfileScreen(
                     uiState = coreState,
-                    avatarUrl = coreViewModel.currentUserAvatarUrl,
+                    avatarUrl = coreState.avatarUrl,
                     onBack = { onNavigate(MoreSubScreen.HUB) },
                     onSaveProfile = coreViewModel::updateAcademicProfile
                 )
@@ -398,6 +398,7 @@ private fun MoreHubBody(
             FlagshipAppHeader(
                 campusName = profile.collegeName,
                 userName = profile.name,
+                avatarUrl = coreState.avatarUrl,
                 onNotifications = { onNavigate(MoreSubScreen.NOTIFICATIONS) },
                 onProfile = { onNavigate(MoreSubScreen.PROFILE) }
             )
@@ -418,7 +419,7 @@ private fun MoreHubBody(
                         C1Avatar(
                             name = profile.name,
                             size = 48.dp,
-                            imageUrl = coreViewModel.currentUserAvatarUrl,
+                            imageUrl = coreState.avatarUrl,
                             fontSize = 20
                         )
                     },
