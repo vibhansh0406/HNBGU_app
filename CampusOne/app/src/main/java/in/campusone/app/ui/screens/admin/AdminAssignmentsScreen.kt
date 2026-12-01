@@ -68,7 +68,7 @@ fun AdminAssignmentsScreen(
     var description by rememberSaveable { mutableStateOf("") }
     var priority by rememberSaveable { mutableStateOf("MEDIUM") }
     var dueDate by rememberSaveable { mutableStateOf("") }
-    var audienceTarget by remember(uiState.profile.uid) { mutableStateOf(AudienceTarget.forProfile(uiState.profile)) }
+    var audienceTarget by remember(uiState.profile.uid) { mutableStateOf(AudienceTarget.initialFor(uiState.profile)) }
 
     Scaffold(
         topBar = {
@@ -85,7 +85,7 @@ fun AdminAssignmentsScreen(
                 description = ""
                 priority = "MEDIUM"
                 dueDate = ""
-                audienceTarget = AudienceTarget.forProfile(uiState.profile)
+                audienceTarget = AudienceTarget.initialFor(uiState.profile)
                 showDialog = true
             }) {
                 Icon(Icons.Default.Add, contentDescription = "Add Assignment")
@@ -106,7 +106,7 @@ fun AdminAssignmentsScreen(
                         description = assignment.description
                         priority = assignment.priority
                         dueDate = assignment.dueDateFormatted
-                        audienceTarget = AudienceTarget.fromJson(assignment.audienceJson) ?: AudienceTarget.forProfile(uiState.profile)
+                        audienceTarget = AudienceTarget.fromJson(assignment.audienceJson) ?: AudienceTarget.initialFor(uiState.profile)
                         showDialog = true
                     }
                 ) {
@@ -169,7 +169,7 @@ fun AdminAssignmentsScreen(
                 val now = System.currentTimeMillis()
                 val assignment = AssignmentEntity(
                     id = editingAssignment?.id ?: "assign_$now",
-                    sectionKey = if (uiState.profile.role == UserRole.ADMIN && audienceTarget != AudienceTarget.forProfile(uiState.profile)) "global" else uiState.sectionKey,
+                    sectionKey = if (uiState.profile.role == UserRole.ADMIN && audienceTarget != AudienceTarget.initialFor(uiState.profile)) "global" else uiState.sectionKey,
                     subjectId = subjectTag.substringAfterLast("•").trim(),
                     subjectTag = subjectTag,
                     title = title,
