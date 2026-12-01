@@ -54,7 +54,8 @@ data class TimetableSlotEntity(
     val startTime: String, // "09:00"
     val endTime: String,   // "10:00"
     val isElective: Boolean = false,
-    val updatedAtMillis: Long = System.currentTimeMillis()
+    val updatedAtMillis: Long = System.currentTimeMillis(),
+    val audienceJson: String? = null
 )
 
 @Entity(
@@ -76,7 +77,8 @@ data class NoticeEntity(
     val authorName: String,
     val authorRole: UserRole,
     val createdAtMillis: Long,
-    val isRead: Boolean = false
+    val isRead: Boolean = false,
+    val audienceJson: String? = null
 )
 
 fun NoticeEntity.toRemoteMap(): Map<String, Any> = mapOf<String, Any>(
