@@ -943,6 +943,7 @@ fun SuperAdminContentScreen(
                                 resourceFileUrl = resource.fileUrl.orEmpty()
                                 resourceFileType = resource.fileType
                                 resourceSemester = resource.semester
+                                resourceAudience = AudienceTarget.fromJson(resource.audienceJson) ?: AudienceTarget.initialFor(uiState.profile)
                                 showResourceDialog = true
                             },
                             onDelete = { viewModel.deleteStudyResource(resource.id) }
@@ -992,6 +993,7 @@ fun SuperAdminContentScreen(
                                 assignmentDescription = assignment.description
                                 assignmentPriority = assignment.priority
                                 assignmentDueDate = assignment.dueDateFormatted
+                                assignmentAudience = AudienceTarget.fromJson(assignment.audienceJson) ?: AudienceTarget.initialFor(uiState.profile)
                                 showAssignmentDialog = true
                             },
                             onDelete = { viewModel.deleteAssignment(assignment.id) }
