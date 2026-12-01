@@ -544,7 +544,7 @@ class SupabaseSyncRepository @Inject constructor(
         if (!isSyncedEnabled()) return emptyList()
         val result = supabaseClient.from("assignments")
             .select("*")
-            .eq("section_key", sectionKey)
+            .or("section_key.eq.$sectionKey,section_key.eq.global")
             .order("due_date_epoch_millis", ascending = true)
             .execute()
         return result.data as? List<Map<String, Any>> ?: emptyList()
