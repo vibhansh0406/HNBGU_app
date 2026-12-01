@@ -48,7 +48,7 @@ fun AudienceTargetingSelector(
                     onValueChange(value.copy(allCampuses = all, campuses = if (all) emptyList() else value.campuses))
                 },
                 onSelectionChange = { selected ->
-                    onValueChange(value.copy(allCampuses = false, campuses = selected))
+                    onValueChange(value.copy(allCampuses = false, campuses = selected, allCourses = false, courseIds = emptyList(), allSemesters = false, semesters = emptyList(), allSections = false, sections = emptyList()))
                 }
             )
 
@@ -63,7 +63,7 @@ fun AudienceTargetingSelector(
                         onValueChange(value.copy(allCourses = all, courseIds = if (all) emptyList() else value.courseIds))
                     },
                     onSelectionChange = { selected ->
-                        onValueChange(value.copy(allCourses = false, courseIds = selected))
+                        onValueChange(value.copy(allCourses = false, courseIds = selected, allSemesters = false, semesters = emptyList(), allSections = false, sections = emptyList()))
                     }
                 )
             }
@@ -79,7 +79,7 @@ fun AudienceTargetingSelector(
                         onValueChange(value.copy(allSemesters = all, semesters = if (all) emptyList() else value.semesters))
                     },
                     onSelectionChange = { selected ->
-                        onValueChange(value.copy(allSemesters = false, semesters = selected.mapNotNull(String::toIntOrNull)))
+                        onValueChange(value.copy(allSemesters = false, semesters = selected.mapNotNull(String::toIntOrNull), allSections = false, sections = emptyList()))
                     }
                 )
             }
