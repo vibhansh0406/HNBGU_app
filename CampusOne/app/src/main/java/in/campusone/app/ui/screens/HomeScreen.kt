@@ -51,7 +51,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import `in`.campusone.app.data.remote.RemoteAnnouncement
 import `in`.campusone.app.ui.viewmodel.RemoteAppConfigViewModel
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
