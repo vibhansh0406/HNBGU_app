@@ -41,7 +41,7 @@ fun AudienceTargetingSelector(
             Text("Campus", style = MaterialTheme.typography.labelLarge)
             MultiAudienceOptions(
                 allLabel = "All campuses",
-                options = HnbguAcademicCatalog.campuses,
+                options = HnbguAcademicCatalog.campuses.map { it to it },
                 allSelected = value.allCampuses,
                 selected = value.campuses,
                 onAllChange = { all ->
