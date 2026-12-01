@@ -86,10 +86,10 @@ fun AdminNoticesScreen(
     var attachmentType by rememberSaveable { mutableStateOf(AttachmentType.NONE.name) }
     val moderatorCourseId = if (uiState.profile.role == UserRole.MODERATOR) AudienceTarget.moderatorCourseId(uiState.profile) else null
     val canChooseAudience = uiState.profile.role == UserRole.ADMIN ||
-        (uiState.profile.role == UserRole.MODERATOR && uiState.profile.isModeratorApproved && moderatorCourseId != null)
+        (uiState.profile.role == UserRole.MODERATOR && uiState.profile.isModeratorApproved)
     val initialAudienceTarget = if (uiState.profile.role == UserRole.MODERATOR) AudienceTarget.forModerator(uiState.profile)
         else AudienceTarget.initialFor(uiState.profile)
-    val lockedModeratorCampus = if (uiState.profile.role == UserRole.MODERATOR) uiState.profile.collegeName else null
+    val lockedModeratorCampus: String? = null
     var audienceTarget by remember(
         uiState.profile.uid, uiState.profile.role, uiState.profile.moderatorScope,
         uiState.profile.courseId, uiState.profile.collegeName
@@ -252,8 +252,8 @@ fun AdminNoticesScreen(
             attachmentType = attachmentType,
             audienceTarget = audienceTarget,
             canChooseAudience = canChooseAudience,
-            lockedCampus = lockedModeratorCampus,
-            lockedCourseId = moderatorCourseId,
+            lockedCampus = null,
+            lockedCourseId = null,
             onAudienceTargetChange = { audienceTarget = it },
             isUploadingAttachment = isUploadingAttachment,
             attachmentUploadError = attachmentUploadError,
