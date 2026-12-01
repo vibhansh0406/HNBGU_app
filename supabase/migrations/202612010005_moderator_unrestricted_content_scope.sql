@@ -65,6 +65,13 @@ begin
           raise exception 'Entire HNBGU audience cannot be combined with narrower selectors';
         end if;
       else
+        if (v_all_campuses and jsonb_array_length(v_audience -> 'campuses') > 0)
+           or (v_all_courses and jsonb_array_length(v_audience -> 'courseIds') > 0)
+           or (v_all_semesters and jsonb_array_length(v_audience -> 'semesters') > 0)
+           or (v_all_sections and jsonb_array_length(v_audience -> 'sections') > 0) then
+          raise exception 'All audience selectors must not include explicit values';
+        end if;
+
         if not v_all_campuses and exists (
           select 1 from jsonb_array_elements_text(v_audience -> 'campuses') item(value)
           where item.value not in (
