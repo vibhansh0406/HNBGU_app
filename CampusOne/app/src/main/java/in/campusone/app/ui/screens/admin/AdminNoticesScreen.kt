@@ -256,9 +256,8 @@ fun AdminNoticesScreen(
                     createdAtMillis = editingNotice?.createdAtMillis ?: System.currentTimeMillis(),
                     isRead = false
                 )
-                viewModel.saveNotice(notice)
-                // Persist every notice centrally; important notices also trigger FCM.
-                viewModel.saveNoticeRemote(notice)
+                // Use the same validated publishing path as the main Notice Board.
+                viewModel.publishNotice(notice)
                 showDialog = false
             }
         )
