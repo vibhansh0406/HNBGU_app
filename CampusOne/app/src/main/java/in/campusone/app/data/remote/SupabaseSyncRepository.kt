@@ -353,6 +353,9 @@ class SupabaseSyncRepository @Inject constructor(
         val result = supabaseClient.from("notices").upsert(notices)
         if (result.isSuccess) return true
         logFailure("notice upsert", result.error)
+        // Never strip audience from a targeted notice on an older schema.
+        // The migration must be applied before this payload can be published.
+        if (notices.any { "audience" in it }) return false
         // Older deployments have not run the announcements migration yet.
         // Retry with only the columns every version of the table has so an
         // announcement is never silently lost.
