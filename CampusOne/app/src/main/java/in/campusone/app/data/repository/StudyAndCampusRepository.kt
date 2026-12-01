@@ -166,6 +166,37 @@ class StudyAndCampusRepository @Inject constructor(
                     )
                 })
             }
+            val remoteEvents = supabaseSync.downloadEvents(collegeId)
+                .distinctBy { it["id"] }
+                .filter { map ->
+                    val audience = AudienceTarget.fromRemote(map["audience"])
+                    audience?.isValid() != true || audience.matches(profile)
+                }
+            if (remoteEvents.isNotEmpty()) {
+                campusLifeDao.upsertEvents(remoteEvents.map { map ->
+                    val epoch = (map["event_epoch_millis"] as? Number)?.toLong()
+                        ?: System.currentTimeMillis()
+                    CampusEventEntity(
+                        id = map["id"] as? String ?: "event_${System.currentTimeMillis()}",
+                        collegeId = map["college_id"] as? String ?: collegeId,
+                        clubId = map["club_id"] as? String ?: "",
+                        clubName = "Campus Event",
+                        title = map["title"] as? String ?: "",
+                        description = map["description"] as? String ?: "",
+                        venue = map["venue"] as? String ?: "",
+                        eventDateFormatted = java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(epoch)),
+                        eventEpochMillis = epoch,
+                        goingCount = (map["going_count"] as? Number)?.toInt() ?: 0,
+                        interestedCount = (map["interested_count"] as? Number)?.toInt() ?: 0,
+                        notGoingCount = (map["not_going_count"] as? Number)?.toInt() ?: 0,
+                        isApproved = map["is_approved"] as? Boolean ?: true,
+                        isFlagged = map["is_flagged"] as? Boolean ?: false,
+                        reportCount = (map["report_count"] as? Number)?.toInt() ?: 0,
+                        updatedAtMillis = (map["updated_at"] as? Number)?.toLong() ?: epoch,
+                        audienceJson = AudienceTarget.fromRemote(map["audience"])?.toJson()
+                    )
+                })
+            }
             val remoteLostFound = supabaseClient.from("lost_found_items")
                 .select("*")
                 .eq("college_id", collegeId)
