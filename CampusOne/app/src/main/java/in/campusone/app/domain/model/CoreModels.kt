@@ -57,9 +57,9 @@ data class UserProfile(
     val sectionKey: String
         get() = "${collegeId}_${courseId}_sem${semester}_sec${section}"
 
-    /** True only if the user is a MODERATOR AND their appointment is approved. */
+    /** True for every approved Moderator; moderatorScope is optional metadata. */
     val isActiveModerator: Boolean
-        get() = role == UserRole.MODERATOR && isModeratorApproved && moderatorScope.isNotBlank()
+        get() = role == UserRole.MODERATOR && isModeratorApproved
 }
 
 @Serializable
