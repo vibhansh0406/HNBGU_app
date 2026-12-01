@@ -48,6 +48,9 @@ declare
   v_audience jsonb;
   v_is_admin boolean;
   v_target_is_exact boolean;
+  v_target_is_moderator_course boolean := false;
+  v_scope_normalized text;
+  v_profile_course_normalized text;
 begin
   v_is_admin := public.campusone_is_owner()
     or (
@@ -81,20 +84,104 @@ begin
     and v_audience -> 'semesters' = jsonb_build_array(v_profile.semester)
     and v_audience -> 'sections' = jsonb_build_array(upper(v_profile.section));
 
+  -- A moderator may target multiple semesters and/or sections, but only within
+  -- the moderator's own campus and the exact course appointed by an Admin.
+  -- Scope text is normalized against the profile's verified course ID/name.
+  v_scope_normalized := regexp_replace(
+    regexp_replace(lower(btrim(coalesce(v_profile.moderator_scope, ''))), '(honours|honors|hons)', '', 'g'),
+    '[^a-z0-9]', '', 'g'
+  );
+  v_profile_course_normalized := regexp_replace(
+    regexp_replace(lower(btrim(coalesce(v_profile.course_name, ''))), '(honours|honors|hons)', '', 'g'),
+    '[^a-z0-9]', '', 'g'
+  );
+
+  v_target_is_moderator_course :=
+    v_profile.role = 'MODERATOR'
+    and v_profile.is_moderator_approved = true
+    and public.campusone_audience_target_is_valid(v_audience)
+    and coalesce(v_audience ->> 'isEntireUniversity', 'false') = 'false'
+    and coalesce(v_audience ->> 'allCampuses', 'false') = 'false'
+    and coalesce(v_audience ->> 'allCourses', 'false') = 'false'
+    and v_audience -> 'campuses' = jsonb_build_array(v_profile.college_name)
+    and v_audience -> 'courseIds' = jsonb_build_array(v_profile.course_id)
+    and v_scope_normalized <> ''
+    and (
+      v_scope_normalized = regexp_replace(lower(btrim(coalesce(v_profile.course_id, ''))), '[^a-z0-9]', '', 'g')
+      or (v_profile_course_normalized <> '' and v_scope_normalized = v_profile_course_normalized)
+    )
+    and (
+      coalesce(v_audience ->> 'allSemesters', 'false') = 'true'
+      or (
+        jsonb_array_length(v_audience -> 'semesters') > 0
+        and not exists (
+          select 1
+            from jsonb_array_elements_text(v_audience -> 'semesters') as item(value)
+           where item.value !~ '^[1-8]
+
+  return new;
+end;
+$$;
+
+drop trigger if exists notices_audience_scope_guard on public.notices;
+create trigger notices_audience_scope_guard
+  before insert or update on public.notices
+  for each row execute function public.campusone_guard_audience_scope();
+
+drop trigger if exists assignments_audience_scope_guard on public.assignments;
+create trigger assignments_audience_scope_guard
+  before insert or update on public.assignments
+  for each row execute function public.campusone_guard_audience_scope();
+
+drop trigger if exists study_resources_audience_scope_guard on public.study_resources;
+create trigger study_resources_audience_scope_guard
+  before insert or update on public.study_resources
+  for each row execute function public.campusone_guard_audience_scope();
+
+drop trigger if exists campus_events_audience_scope_guard on public.campus_events;
+create trigger campus_events_audience_scope_guard
+  before insert or update on public.campus_events
+  for each row execute function public.campusone_guard_audience_scope();
+
+revoke execute on function public.campusone_audience_target_is_valid(jsonb) from public, anon;
+revoke execute on function public.campusone_guard_audience_scope() from public, anon;
+
+        )
+      )
+    )
+    and (
+      coalesce(v_audience ->> 'allSections', 'false') = 'true'
+      or (
+        jsonb_array_length(v_audience -> 'sections') > 0
+        and not exists (
+          select 1
+            from jsonb_array_elements_text(v_audience -> 'sections') as item(value)
+           where upper(item.value) not in ('A', 'B', 'C')
+        )
+      )
+    );
+
   if tg_table_name = 'campus_events' then
-    if not v_target_is_exact
+    if not (v_target_is_exact or v_target_is_moderator_course)
        or v_row ->> 'college_id' is distinct from v_profile.college_id then
-      raise exception 'Non-admin event publishers can only target their assigned campus, course, semester and section';
+      raise exception 'Publish only to your assigned campus and academic scope';
     end if;
   else
-    if v_row ->> 'section_key' is distinct from public.campusone_own_section_key() then
-      raise exception 'Non-admin publishers can only write to their assigned academic section';
-    end if;
-
-    -- Allow old app versions to keep writing legacy rows into their own exact
-    -- section. A global row with no valid target is never accepted.
-    if public.campusone_audience_target_is_valid(v_audience) and not v_target_is_exact then
-      raise exception 'Non-admin publishers cannot choose a broader audience';
+    if v_target_is_exact then
+      if v_row ->> 'section_key' is distinct from public.campusone_own_section_key() then
+        raise exception 'Exact-section content must use your assigned section key';
+      end if;
+    elsif v_target_is_moderator_course then
+      if v_row ->> 'section_key' not in ('global', public.campusone_own_section_key()) then
+        raise exception 'Moderator course-scope content must use the shared feed key';
+      end if;
+    else
+      -- Allow legacy exact-section rows without an audience payload, but never
+      -- allow a broader/global row unless the Moderator course-scope rule passed.
+      if v_row ->> 'section_key' is distinct from public.campusone_own_section_key()
+         or public.campusone_audience_target_is_valid(v_audience) then
+        raise exception 'Non-admin publishers cannot choose an audience outside their authorized scope';
+      end if;
     end if;
   end if;
 
