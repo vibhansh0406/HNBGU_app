@@ -47,8 +47,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import `in`.campusone.app.R
 import `in`.campusone.app.data.local.entity.CampusEventEntity
 import `in`.campusone.app.data.local.entity.ClubEntity
 import `in`.campusone.app.data.local.entity.DirectoryContactEntity
@@ -251,6 +253,8 @@ private fun CreateEventDialog(
     var venue by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("TECH") }
     var daysFromNow by remember { mutableStateOf("7") }
+    val days = daysFromNow.toIntOrNull()?.takeIf { it > 0 } ?: 7
+    val daysLabel = pluralStringResource(R.plurals.event_in_days, days, days)
 
     C1Dialog(
         title = "Propose Event",
@@ -259,7 +263,7 @@ private fun CreateEventDialog(
         onConfirm = {
             if (clubs.isNotEmpty() && title.isNotBlank() && venue.isNotBlank()) {
                 val club = clubs[clubIndex.coerceIn(0, clubs.lastIndex)]
-                onCreate(club.id, club.name, category.uppercase(), title.trim(), desc.trim(), venue.trim(), "In $daysFromNow day(s)", daysFromNow.toIntOrNull() ?: 7)
+                onCreate(club.id, club.name, category.uppercase(), title.trim(), desc.trim(), venue.trim(), daysLabel, days)
             }
         },
         content = {
@@ -416,7 +420,7 @@ fun LostAndFoundScreen(
                                     Text(item.category, style = MaterialTheme.typography.labelSmall)
                                     if (item.isResolved) {
                                         Spacer(modifier = Modifier.width(C1Spacing.sm))
-                                        Text("RESOLVED", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
+                                        Text("Resolved", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
                                     }
                                 }
                                 Spacer(modifier = Modifier.height(C1Spacing.sm))

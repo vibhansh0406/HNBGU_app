@@ -334,7 +334,7 @@ fun ModeratorPanelScreen(
                     itemContent = { item ->
                         Column {
                             Text(
-                                text = "${if (item.type == "LOST") "🔍" else "📦"}  ${item.itemTitle}",
+                                text = item.itemTitle,
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.Bold
                             )

@@ -72,7 +72,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import `in`.campusone.app.R
 import `in`.campusone.app.domain.model.HnbguAcademicCatalog
 import `in`.campusone.app.domain.model.UserRole
@@ -190,13 +189,16 @@ fun OnboardingScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (step == 0) "INSTITUTIONAL IDENTITY" else "ACADEMIC PREFERENCES",
-                        style = MaterialTheme.typography.labelSmall,
+                        text = stringResource(if (step == 0) R.string.onboarding_your_campus else R.string.onboarding_your_class),
+                        style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.2.sp
+                        fontWeight = FontWeight.SemiBold
                     )
-                    Text("0${step + 1} / 02", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        text = stringResource(R.string.onboarding_step_of, step + 1, 2),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
 
@@ -218,7 +220,6 @@ fun OnboardingScreen(
                     when (currentStep) {
                         0 -> {
                             StepHeading(
-                                eyebrow = "STEP 1 · INSTITUTIONAL IDENTITY",
                                 title = "Verify your campus identity.",
                                 subtitle = "Confirm the account you signed in with, then connect it to your HNBGU campus and programme."
                             )
@@ -247,7 +248,7 @@ fun OnboardingScreen(
                                 supportingText = if (email.isNotBlank() && !emailValid) "Enter a valid email address." else null
                             )
                             Spacer(Modifier.height(C1Spacing.xl))
-                            FieldLabel("SELECT YOUR HNBGU CAMPUS")
+                            FieldLabel(stringResource(R.string.onboarding_select_campus))
                             Spacer(Modifier.height(C1Spacing.sm))
                             campuses.forEach { campus ->
                                 SelectableOptionCard(
@@ -260,7 +261,7 @@ fun OnboardingScreen(
                                 Spacer(Modifier.height(C1Spacing.sm))
                             }
                             Spacer(Modifier.height(C1Spacing.md))
-                            FieldLabel("ENROLLED PROGRAMME")
+                            FieldLabel(stringResource(R.string.onboarding_programme))
                             Spacer(Modifier.height(C1Spacing.sm))
                             Box {
                                 OutlinedButton(
@@ -308,19 +309,18 @@ fun OnboardingScreen(
                         }
                         else -> {
                             StepHeading(
-                                eyebrow = "STEP 2 · ACADEMIC PREFERENCES",
                                 title = "Set up your academic space.",
                                 subtitle = "Choose your current semester and section so your timetable, attendance and notices stay relevant."
                             )
                             Spacer(Modifier.height(C1Spacing.lg))
                             FlagshipCard(containerColor = MaterialTheme.colorScheme.primaryContainer) {
-                                Text("SELECTED PROGRAMME", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                                Text(stringResource(R.string.selected_programme), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.height(C1Spacing.xs))
                                 Text(courses.getOrNull(selectedCourseIndex)?.second ?: "Programme not selected", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
                                 Text(selectedCampus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f))
                             }
                             Spacer(Modifier.height(C1Spacing.xl))
-                            FieldLabel("CURRENT SEMESTER")
+                            FieldLabel(stringResource(R.string.onboarding_semester))
                             Spacer(Modifier.height(C1Spacing.sm))
                             (1..2).forEach { rowIndex ->
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -336,7 +336,7 @@ fun OnboardingScreen(
                                 if (rowIndex == 1) Spacer(Modifier.height(4.dp))
                             }
                             Spacer(Modifier.height(C1Spacing.xl))
-                            FieldLabel("SECTION")
+                            FieldLabel(stringResource(R.string.onboarding_section))
                             Spacer(Modifier.height(C1Spacing.sm))
                             Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                                 listOf("A", "B", "C").forEach { section ->
@@ -355,7 +355,7 @@ fun OnboardingScreen(
                                     text = "Owner account detected. Administrative access is assigned by the server."
                                 )
                             } else {
-                                FieldLabel("CAMPUS ROLE")
+                                FieldLabel(stringResource(R.string.onboarding_role))
                                 Spacer(Modifier.height(C1Spacing.sm))
                                 Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                                     FilterChip(
@@ -409,7 +409,7 @@ fun OnboardingScreen(
                                 shape = C1Radius.md,
                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
                             ) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Previous step")
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
                             }
                         }
                         Button(
@@ -440,7 +440,7 @@ fun OnboardingScreen(
                             )
                         ) {
                             Text(
-                                if (step == 1) "Enter CampusOne" else stringResource(R.string.action_next),
+                                if (step == 1) stringResource(R.string.onboarding_finish) else stringResource(R.string.action_next),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -454,7 +454,7 @@ fun OnboardingScreen(
                     }
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = if (step == 1) "Your campus profile will be saved securely." else "You can review these details before entering.",
+                        text = stringResource(if (step == 1) R.string.onboarding_saved_hint else R.string.onboarding_review_hint),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = C1Spacing.sm)
@@ -467,19 +467,11 @@ fun OnboardingScreen(
 
 @Composable
 private fun StepHeading(
-    eyebrow: String,
     title: String,
     subtitle: String,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-        Text(
-            eyebrow.uppercase(),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.secondary,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.sp
-        )
         Text(
             title,
             style = MaterialTheme.typography.headlineLarge,
@@ -502,8 +494,7 @@ private fun FieldLabel(text: String, modifier: Modifier = Modifier) {
         modifier = modifier.semantics { heading() },
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 0.8.sp
+        fontWeight = FontWeight.Bold
     )
 }
 

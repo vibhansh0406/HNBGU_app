@@ -67,7 +67,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -141,6 +144,9 @@ fun FlagshipAppHeader(
     collapseProgress: () -> Float = { 0f }
 ) {
     val ws = windowSize
+    val campusLabel = if (campusName.isBlank()) stringResource(R.string.campus_default) else campusName
+    val notificationsLabel = stringResource(R.string.notifications_title)
+    val profileLabel = stringResource(R.string.home_open_profile)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -161,7 +167,7 @@ fun FlagshipAppHeader(
         ) {
             androidx.compose.foundation.Image(
                 painter = painterResource(R.drawable.ic_campusone_c_mark),
-                contentDescription = "CampusOne",
+                contentDescription = null,
                 modifier = Modifier.size(23.dp),
                 colorFilter = ColorFilter.tint(Color.White)
             )
@@ -205,7 +211,7 @@ fun FlagshipAppHeader(
                 }
             }
             Text(
-                campusName.ifBlank { "Birla & Chauras Campuses" },
+                campusLabel,
                 style = MaterialTheme.typography.labelSmall,
                 color = FlagshipMuted,
                 maxLines = 1,
@@ -241,7 +247,7 @@ fun FlagshipAppHeader(
                         Text(
                             text = if (unreadCount > 9) "9+" else unreadCount.toString(),
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            color = MaterialTheme.colorScheme.onError,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -249,13 +255,18 @@ fun FlagshipAppHeader(
                 IconButton(onClick = onNotifications, modifier = Modifier.size(C1Height.touch)) {
                     Icon(
                         Icons.Default.Notifications,
-                        contentDescription = "Notifications",
+                        contentDescription = notificationsLabel,
                         tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(23.dp)
                     )
                 }
             }
-            IconButton(onClick = onProfile, modifier = Modifier.size(C1Height.touch)) {
+            IconButton(
+                onClick = onProfile,
+                modifier = Modifier
+                    .size(C1Height.touch)
+                    .semantics { contentDescription = profileLabel }
+            ) {
                 Surface(shape = CircleShape, color = FlagshipBrand, modifier = Modifier.size(32.dp)) {
                     Box(contentAlignment = Alignment.Center) {
                         if (userName.isNotBlank()) {
@@ -268,7 +279,7 @@ fun FlagshipAppHeader(
                         } else {
                             Icon(
                                 Icons.Default.Person,
-                                contentDescription = "Profile",
+                                contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onPrimary,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -288,6 +299,7 @@ fun FlagshipSubHeader(
     actions: (@Composable androidx.compose.foundation.layout.RowScope.() -> Unit)? = null
 ) {
     val ws = windowSize
+    val backLabel = stringResource(R.string.action_back)
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -297,7 +309,7 @@ fun FlagshipSubHeader(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack, modifier = Modifier.size(C1Height.touch)) {
-                Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                Icon(Icons.Default.ArrowBack, contentDescription = backLabel)
             }
             Column(modifier = Modifier.weight(1f).padding(start = 4.dp, end = 8.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
@@ -881,8 +893,8 @@ fun FlagshipNotificationsScreen(
                 if (entries.isNotEmpty()) {
                     item {
                         Row(modifier = Modifier.fillMaxWidth().padding(top = C1Spacing.xs), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(group.uppercase(), style = MaterialTheme.typography.labelSmall, color = FlagshipMuted, fontWeight = FontWeight.Bold)
-                            Text(entries.size.toString() + " alerts", style = MaterialTheme.typography.labelSmall, color = FlagshipMuted)
+                            Text(group, style = MaterialTheme.typography.labelSmall, color = FlagshipMuted, fontWeight = FontWeight.Bold)
+                            Text(pluralStringResource(R.plurals.notifications_count, entries.size, entries.size), style = MaterialTheme.typography.labelSmall, color = FlagshipMuted)
                         }
                     }
                     items(entries.size, key = { entries[it].id }) { index ->
