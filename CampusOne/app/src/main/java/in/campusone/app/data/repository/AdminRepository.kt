@@ -533,7 +533,8 @@ class AdminRepository @Inject constructor(
             category = category,
             targetType = "NOTICE",
             targetId = notice.id,
-            sectionKey = notice.sectionKey
+            sectionKey = notice.sectionKey,
+            audienceTarget = AudienceTarget.fromJson(notice.audienceJson)
         )
         if (!pushed) {
             android.util.Log.w("CampusOneFCM", "Notice saved, but push delivery was not confirmed")
@@ -586,7 +587,8 @@ class AdminRepository @Inject constructor(
             category = "assignment",
             targetType = "ASSIGNMENT",
             targetId = item.id,
-            sectionKey = item.sectionKey
+            sectionKey = item.sectionKey,
+            audienceTarget = audience
         )
         return true to pushed
     }
