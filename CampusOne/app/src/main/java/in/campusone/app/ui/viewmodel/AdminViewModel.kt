@@ -418,8 +418,8 @@ class AdminViewModel @Inject constructor(
     fun saveAssignment(assignment: AssignmentEntity) {
         viewModelScope.launch {
             val audience = AudienceTarget.fromJson(assignment.audienceJson)
-            if (audience?.isValid() != true) {
-                _messages.emit("Choose a complete assignment audience before publishing")
+            if (audience?.canBePublishedBy(_uiState.value.profile) != true) {
+                _messages.emit("Choose an audience within your assigned academic scope")
                 return@launch
             }
             repository.upsertAssignments(listOf(assignment))
@@ -491,8 +491,8 @@ class AdminViewModel @Inject constructor(
     fun saveStudyResource(resource: StudyResourceEntity) {
         viewModelScope.launch {
             val audience = AudienceTarget.fromJson(resource.audienceJson)
-            if (audience?.isValid() != true) {
-                _messages.emit("Choose a complete resource audience before publishing")
+            if (audience?.canBePublishedBy(_uiState.value.profile) != true) {
+                _messages.emit("Choose an audience within your assigned academic scope")
                 return@launch
             }
             repository.upsertStudyResources(listOf(resource))
@@ -543,8 +543,8 @@ class AdminViewModel @Inject constructor(
     fun saveEvent(event: CampusEventEntity) {
         viewModelScope.launch {
             val audience = AudienceTarget.fromJson(event.audienceJson)
-            if (audience?.isValid() != true) {
-                _messages.emit("Choose a complete event audience before publishing")
+            if (audience?.canBePublishedBy(_uiState.value.profile) != true) {
+                _messages.emit("Choose an audience within your assigned academic scope")
                 return@launch
             }
             repository.upsertEvents(listOf(event))
