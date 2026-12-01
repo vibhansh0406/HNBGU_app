@@ -495,8 +495,9 @@ class AdminRepository @Inject constructor(
         section: String,
         academicYear: String,
         fileName: String,
-        rows: List<Map<String, Any>>
-    ) = supabaseSync.publishTimetable(courseCode, courseName, semester, section, academicYear, fileName, rows)
+        rows: List<Map<String, Any>>,
+        audienceTarget: AudienceTarget
+    ) = supabaseSync.publishTimetable(courseCode, courseName, semester, section, academicYear, fileName, rows, audienceTarget)
 
     suspend fun listTimetableImports() = supabaseSync.listTimetableImports()
 
