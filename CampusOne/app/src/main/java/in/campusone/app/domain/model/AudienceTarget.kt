@@ -43,7 +43,7 @@ data class AudienceTarget(
     fun canBePublishedBy(profile: UserProfile): Boolean {
         if (profile.role == UserRole.ADMIN) return isValid()
         if (profile.role != UserRole.MODERATOR) return this == forProfile(profile)
-        if (!profile.isModeratorApproved) return this == forProfile(profile)
+        if (!profile.isModeratorApproved) return false
         if (!isValid()) return false
         // Approved Moderators can publish to any valid HNBGU audience.
         // Their own profile campus/course/semester/section never limits publishing.
