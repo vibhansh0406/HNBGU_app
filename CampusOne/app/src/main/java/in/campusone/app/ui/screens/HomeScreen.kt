@@ -180,21 +180,61 @@ fun HomeScreen(
                     )
                 }
             }
-            if (nextThreeDeadlines.isNotEmpty() || nextUpcomingExam != null) {
-                item {
-                    AtAGlanceSection(
-                        deadlines = nextThreeDeadlines,
-                        exam = nextUpcomingExam,
-                        onOpenMore = onOpenMore
-                    )
+            uiState.dashboardPrefs.visibleSections.forEach { section ->
+                when (section) {
+                    DashboardSection.NEXT_CLASS -> item(key = "hero") {
+                        Box(Modifier.sessionEntrance("home.hero", 1)) {
+                            NextClassHero(uiState = uiState, onOpenTimetable = onOpenTimetable)
+                        }
+                    }
+                    DashboardSection.ATTENDANCE -> item(key = "att") {
+                        Box(Modifier.sessionEntrance("home.att", 2)) {
+                            AttendanceSummaryCard(
+                                insight = uiState.overallInsight,
+                                onClick = onOpenAttendance
+                            )
+                        }
+                    }
+                    DashboardSection.TODAY -> item(key = "today") {
+                        TodaySchedulePreview(uiState = uiState, onOpenTimetable = onOpenTimetable)
+                    }
+                    DashboardSection.NOTICES -> item(key = "notices") {
+                        AnnouncementsSection(
+                            uiState = uiState,
+                            dataRefreshError = dataRefreshError,
+                            onOpenNotice = onOpenNotice,
+                            onOpenNotices = onOpenNotices,
+                            onRetryRefresh = onRetryRefresh
+                        )
+                    }
+                    DashboardSection.EVENTS -> if (campusEvents.any { it.isApproved && it.eventEpochMillis >= System.currentTimeMillis() }) {
+                        item(key = "events") {
+                            CampusBuzzSection(
+                                events = campusEvents,
+                                onOpenEvents = { onOpenMore(MoreSubScreen.EVENTS_CLUBS) }
+                            )
+                        }
+                    }
+                    DashboardSection.DEADLINES -> if (nextThreeDeadlines.isNotEmpty() || nextUpcomingExam != null) {
+                        item(key = "deadlines") {
+                            AtAGlanceSection(
+                                deadlines = nextThreeDeadlines,
+                                exam = nextUpcomingExam,
+                                onOpenMore = onOpenMore
+                            )
+                        }
+                    }
+                    DashboardSection.QUICK_ACTIONS -> item(key = "quick") {
+                        QuickActionsSection(
+                            shortcuts = uiState.dashboardPrefs.shortcuts,
+                            onOpenMore = onOpenMore
+                        )
+                    }
                 }
-            }
-            item {
-                QuickActionsSection(onOpenMore = onOpenMore)
             }
         }
     }
-}
+
 
 @Composable
 private fun HomeHeader(
