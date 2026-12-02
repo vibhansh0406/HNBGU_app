@@ -1,0 +1,32 @@
+name: Publish CampusOne v5 Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download verified v5 build artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/${{ github.repository }}/actions/artifacts/15511291322/zip > build-artifact.zip
+          mkdir extracted
+          unzip -q build-artifact.zip -d extracted
+          APK="$(find extracted -type f -name '*.apk' | head -n 1)"
+          test -n "$APK" || { echo "No APK found in verified artifact"; exit 1; }
+          mkdir release
+          cp "$APK" release/CampusOne-v5.apk
+
+      - name: Create or update v5 release and upload APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view v5 >/dev/null 2>&1 || gh release create v5 --target c3fbdb1ded88c36026e9aa07971ec5dee31adcb4 --title "CampusOne v5" --notes "Verified build from c3fbdb1. Includes moderator publishing fixes and Light theme as default."
+          gh release upload v5 release/CampusOne-v5.apk --clobber
+          gh release edit v5 --title "CampusOne v5" --notes "Verified build from c3fbdb1. Includes moderator publishing fixes and Light theme as default."
