@@ -19,6 +19,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
 import javax.inject.Singleton
+import `in`.campusone.app.data.preferences.DashboardPrefs
 
 private val Context.dataStore by preferencesDataStore(name = "campusone_prefs")
 
@@ -57,6 +58,9 @@ class UserPreferencesRepository @Inject constructor(
         val ASSIGNMENT_REMINDERS_ENABLED = booleanPreferencesKey("assignment_reminders_enabled")
         val EXAM_REMINDERS_ENABLED = booleanPreferencesKey("exam_reminders_enabled")
         val EVENT_REMINDERS_ENABLED = booleanPreferencesKey("event_reminders_enabled")
+    val DASHBOARD_ORDER = stringPreferencesKey("dashboard_order")
+    val DASHBOARD_HIDDEN = stringPreferencesKey("dashboard_hidden")
+    val DASHBOARD_SHORTCUTS = stringPreferencesKey("dashboard_shortcuts")
     }
 
     val isOnboarded: Flow<Boolean> = context.dataStore.data.map { it[Keys.IS_ONBOARDED] ?: false }
@@ -90,6 +94,35 @@ class UserPreferencesRepository @Inject constructor(
     val assignmentRemindersEnabled: Flow<Boolean> = context.dataStore.data.map { it[Keys.ASSIGNMENT_REMINDERS_ENABLED] ?: true }
     val examRemindersEnabled: Flow<Boolean> = context.dataStore.data.map { it[Keys.EXAM_REMINDERS_ENABLED] ?: true }
     val eventRemindersEnabled: Flow<Boolean> = context.dataStore.data.map { it[Keys.EVENT_REMINDERS_ENABLED] ?: true }
+    val dashboardPrefs: Flow<DashboardPrefs> = context.dataStore.data.map { prefs ->
+        DashboardPrefs.decode(
+            order = prefs[Keys.DASHBOARD_ORDER],
+            hidden = prefs[Keys.DASHBOARD_HIDDEN],
+            shortcuts = prefs[Keys.DASHBOARD_SHORTCUTS]
+        )
+    }
+
+    suspend fun setDashboardPrefs(dashboard: DashboardPrefs) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.DASHBOARD_ORDER] = DashboardPrefs.encodeOrder(dashboard.order)
+            prefs[Keys.DASHBOARD_HIDDEN] = DashboardPrefs.encodeHidden(dashboard.hidden)
+            prefs[Keys.DASHBOARD_SHORTCUTS] = DashboardPrefs.encodeShortcuts(dashboard.shortcuts)
+        }
+    }
+
+    suspend fun updateDashboardPrefs(transform: (DashboardPrefs) -> DashboardPrefs) {
+        context.dataStore.edit { prefs ->
+            val current = DashboardPrefs.decode(
+                order = prefs[Keys.DASHBOARD_ORDER],
+                hidden = prefs[Keys.DASHBOARD_HIDDEN],
+                shortcuts = prefs[Keys.DASHBOARD_SHORTCUTS]
+            )
+            val updated = transform(current)
+            prefs[Keys.DASHBOARD_ORDER] = DashboardPrefs.encodeOrder(updated.order)
+            prefs[Keys.DASHBOARD_HIDDEN] = DashboardPrefs.encodeHidden(updated.hidden)
+            prefs[Keys.DASHBOARD_SHORTCUTS] = DashboardPrefs.encodeShortcuts(updated.shortcuts)
+        }
+    }
 
     suspend fun setNotificationsEnabled(enabled: Boolean) {
         context.dataStore.edit { it[Keys.NOTIFICATIONS_ENABLED] = enabled }

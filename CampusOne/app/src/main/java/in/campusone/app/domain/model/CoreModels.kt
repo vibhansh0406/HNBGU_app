@@ -112,6 +112,7 @@ data class NoticeItem(
     val category: String = "GENERAL",
     val priority: String = "NORMAL",
     val isOfficial: Boolean = false,
+    val isPublished: Boolean = false,
     val authorUid: String,
     val authorName: String,
     val authorRole: UserRole,

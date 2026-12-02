@@ -447,4 +447,41 @@
     <plurals name="hub_tile_contacts"><item quantity="one">%1$d contact</item><item quantity="other">%1$d contacts</item></plurals>
     <plurals name="notifications_count"><item quantity="one">%1$d alert</item><item quantity="other">%1$d alerts</item></plurals>
     <plurals name="event_in_days"><item quantity="one">In %1$d day</item><item quantity="other">In %1$d days</item></plurals>
+<string name="home_full_timetable">Full timetable</string>
+    <string name="home_today_empty_body">Your published weekly timetable is still available.</string>
+    <string name="home_campus_buzz">Campus buzz</string>
+    <string name="home_campus_buzz_subtitle">Verified events from your campus</string>
+    <string name="home_explore_all">Explore all</string>
+    <string name="settings_home">Home</string>
+    <string name="settings_home_subtitle">Choose what appears on your dashboard</string>
+    <string name="settings_customise_home">Customise home</string>
+    <string name="settings_customise_home_desc">Reorder sections, hide cards and pick up to four shortcuts.</string>
+    <string name="settings_home_sections">Sections</string>
+    <string name="settings_home_shortcuts">Quick shortcuts (up to %1$d)</string>
+    <string name="settings_move_up">Move up</string>
+    <string name="settings_move_down">Move down</string>
+    <string name="home_section_next_class">Next class</string>
+    <string name="home_section_today">Today’s classes</string>
+    <string name="home_section_attendance">Attendance</string>
+    <string name="home_section_notices">Notices</string>
+    <string name="home_section_deadlines">Deadlines and exams</string>
+    <string name="home_section_events">Campus events</string>
+    <string name="home_section_quick">Quick actions</string>
+    <string name="action_done">Done</string>
+    <string name="settings_change">Change</string>
+    <string name="settings_full_name">Full name</string>
+    <string name="settings_campus">Campus</string>
+    <string name="settings_course">Course</string>
+    <string name="settings_semester">Semester</string>
+    <string name="settings_section">Section</string>
+    <string name="settings_save_changes">Save changes</string>
+    <string name="settings_sign_out">Sign out</string>
+    <string name="settings_sign_out_subtitle">Sign out of this device</string>
+    <string name="settings_sign_out_confirm">Sign out?</string>
+    <string name="settings_sign_out_body">You can sign in again at any time. Your campus data remains linked to your account.</string>
+    <string name="role_admin">Admin</string>
+    <string name="role_moderator">Moderator</string>
+    <string name="role_cr">Class Representative</string>
+    <string name="role_student">Student</string>
+<plurals name="timetable_classes_day"><item quantity="one">%1$d class on your plan</item><item quantity="other">%1$d classes on your plan</item></plurals>
 </resources>
