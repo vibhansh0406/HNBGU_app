@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import `in`.campusone.app.data.local.entity.AttendanceLogEntity
+import `in`.campusone.app.data.preferences.DashboardPrefs
 import `in`.campusone.app.data.preferences.UserPreferencesRepository
 import `in`.campusone.app.data.remote.AuthManager
 import `in`.campusone.app.data.repository.CoreCampusRepository
@@ -53,7 +54,8 @@ data class CoreUiState(
     val todaySchedule: List<EvaluatedSlot> = emptyList(),
     val nextClass: NextClassResult? = null,
     val notices: List<NoticeItem> = emptyList(),
-    val unreadNoticeCount: Int = 0
+    val unreadNoticeCount: Int = 0,
+    val dashboardPrefs: DashboardPrefs = DashboardPrefs()
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -241,6 +243,8 @@ class CoreViewModel @Inject constructor(
             )
         }.combine(_avatarUrl) { state, avatarUrl ->
             state.copy(avatarUrl = avatarUrl)
+        }.combine(prefs.dashboardPrefs) { state, dashboard ->
+            state.copy(dashboardPrefs = dashboard)
         }
     }.stateIn(
         scope = viewModelScope,

@@ -92,6 +92,10 @@ import `in`.campusone.app.ui.theme.C1Radius
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.theme.extendedColors
 import `in`.campusone.app.ui.viewmodel.CoreUiState
+import `in`.campusone.app.data.preferences.DashboardPrefs
+import `in`.campusone.app.data.preferences.DashboardSection
+import `in`.campusone.app.data.preferences.HomeShortcut
+import androidx.compose.ui.res.pluralStringResource
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -123,7 +127,8 @@ fun NoticeBoardScreen(
     focusNoticeId: String? = null,
     onFocusConsumed: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
-    onOpenProfile: () -> Unit = {}
+    onOpenProfile: () -> Unit = {},
+    dashboardPrefs: DashboardPrefs = DashboardPrefs()
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var filterIndex by rememberSaveable { mutableIntStateOf(0) }
