@@ -414,7 +414,7 @@ class CoreCampusRepository @Inject constructor(
                     authorName = entity.authorName,
                     authorRole = entity.authorRole,
                     createdAtMillis = entity.createdAtMillis,
-                    isRead = entity.isRead
+                    isRead = entity.isRead,
                     isPublished = entity.isPublished,
                 )
             }
