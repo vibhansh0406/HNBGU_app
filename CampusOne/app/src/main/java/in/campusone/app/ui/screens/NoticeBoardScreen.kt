@@ -513,6 +513,103 @@ private fun NoticeListCard(notice: NoticeItem, onClick: () -> Unit) {
 }
 
 @OptIn(ExperimentalLayoutApi::class)
+
+private fun isTodayMillis(millis: Long): Boolean {
+    val date = Instant.ofEpochMilli(millis).toLocalDate()
+    return date == LocalDate.now()
+}
+
+private fun isYesterdayMillis(millis: Long): Boolean {
+    val date = Instant.ofEpochMillis(millis).toLocalDate()
+    return date == LocalDate.now().minusDays(1)
+}
+
+private fun noticeGroupHeader(section: String, count: Int): String {
+    return when (section) {
+        "Pinned" -> stringResource(R.string.notice_group_pinned)
+        "Today" -> stringResource(R.string.notice_group_today)
+        "Yesterday" -> stringResource(R.string.notice_group_yesterday)
+        else -> stringResource(R.string.notice_group_earlier)
+    }
+}
+
+/** Groups notices into Pinned/Today/Yesterday/Earlier sections */
+@Composable
+private fun NoticeGroups(
+    pinned: List<NoticeItem>,
+    today: List<NoticeItem>,
+    yesterday: List<NoticeItem>,
+    earlier: List<NoticeItem>,
+    onOpen: (NoticeItem) -> Unit
+) {
+    if (pinned.isNotEmpty()) {
+        item(key = "group_pinned") {
+            C1SectionHeader(
+                title = stringResource(R.string.notice_group_pinned),
+                subtitle = pluralStringResource(R.plurals.notice_group_count, pinned.size, pinned.size),
+                index = "01"
+            )
+        }
+        items(pinned, key = { it.id }) { notice ->
+            NoticeEntryHost(notice = notice, onOpen = onOpen)
+        }
+    }
+    if (today.isNotEmpty()) {
+        item(key = "group_today") {
+            C1SectionHeader(
+                title = stringResource(R.string.notice_group_today),
+                subtitle = pluralStringResource(R.plurals.notice_group_count, today.size, today.size),
+                index = if (pinned.isEmpty()) "01" else "02"
+            )
+        }
+        items(today, key = { it.id }) { notice ->
+            NoticeEntryHost(notice = notice, onOpen = onOpen)
+        }
+    }
+    if (yesterday.isNotEmpty()) {
+        item(key = "group_yesterday") {
+            C1SectionHeader(
+                title = stringResource(R.string.notice_group_yesterday),
+                subtitle = pluralStringResource(R.plurals.notice_group_count, yesterday.size, yesterday.size),
+                index = if (pinned.isEmpty() && today.isEmpty()) "01" else if ((pinned.isEmpty() xor today.isEmpty())) "02" else "03"
+            )
+        }
+        items(yesterday, key = { it.id }) { notice ->
+            NoticeEntryHost(notice = notice, onOpen = onOpen)
+        }
+    }
+    if (earlier.isNotEmpty()) {
+        item(key = "group_earlier") {
+            C1SectionHeader(
+                title = stringResource(R.string.notice_group_earlier),
+                subtitle = pluralStringResource(R.plurals.notice_group_count, earlier.size, earlier.size),
+                index = if (pinned.isEmpty() && today.isEmpty() && yesterday.isEmpty()) "01" else if ((pinned.isEmpty() && today.isEmpty()) || (today.isEmpty() && yesterday.isEmpty()) || (pinned.isEmpty() && yesterday.isEmpty())) "02" else "03"
+            )
+        }
+        items(earlier, key = { it.id }) { notice ->
+            NoticeEntryHost(notice = notice, onOpen = onOpen)
+        }
+    }
+}
+
+private fun filterNotices(notices: List<NoticeItem>, query: String, selectedCategory: String?, filter: NoticeFilter): List<NoticeItem> {
+    return notices.filter { notice ->
+        query.isBlank() ||
+            notice.title.contains(query, ignoreCase = true) ||
+            notice.body.contains(query, ignoreCase = true) ||
+            notice.authorName.contains(query, ignoreCase = true)
+    }.filter { selectedCategory == null || it.category == selectedCategory }
+    .filter { it.isPublished }
+    .filter { when (filter) {
+        NoticeFilter.ALL -> true
+        NoticeFilter.PINNED -> it.isPinned
+        NoticeFilter.UNREAD -> !it.isRead
+        NoticeFilter.OFFICIAL -> it.isOfficial
+    }}
+}
+
+
+
 @Composable
 private fun NoticeDetail(
     notice: NoticeItem,
@@ -879,3 +976,77 @@ private fun noticePriorityLabel(priority: String): String = when (priority) {
     "URGENT" -> stringResource(R.string.notice_priority_urgent)
     else -> stringResource(R.string.notice_priority_normal)
 }
+
+
+
+private fun isTodayMillis(millis: Long): Boolean {
+    val date = Instant.ofEpochMilli(millis).toLocalDate()
+    return date == LocalDate.now()
+}
+
+private fun isYesterdayMillis(millis: Long): Boolean {
+    val date = Instant.ofEpochMilli(millis).toLocalDate()
+    return date == LocalDate.now().minusDays(1)
+}
+
+/** Groups notices into Pinned/Today/Yesterday/Earlier sections */
+@Composable
+private fun NoticeGroups(
+    pinned: List<NoticeItem>,
+    today: List<NoticeItem>,
+    yesterday: List<NoticeItem>,
+    earlier: List<NoticeItem>,
+    onOpen: (NoticeItem) -> Unit
+) {
+    if (pinned.isNotEmpty()) {
+        item(key = "group_pinned") {
+            C1SectionHeader(
+                title = stringResource(R.string.notice_group_pinned),
+                subtitle = pluralStringResource(R.plurals.notice_group_count, pinned.size, pinned.size),
+                index = "01"
+            )
+        }
+        items(pinned, key = { it.id }) { notice ->
+            NoticeEntryHost(notice = notice, onOpen = onOpen)
+        }
+    }
+    if (today.isNotEmpty()) {
+        item(key = "group_today") {
+            C1SectionHeader(
+                title = stringResource(R.string.notice_group_today),
+                subtitle = pluralStringResource(R.plurals.notice_group_count, today.size, today.size),
+                index = if (pinned.isEmpty()) "01" else "02"
+            )
+        }
+        items(today, key = { it.id }) { notice ->
+            NoticeEntryHost(notice = notice, onOpen = onOpen)
+        }
+    }
+    if (yesterday.isNotEmpty()) {
+        item(key = "group_yesterday") {
+            C1SectionHeader(
+                title = stringResource(R.string.notice_group_yesterday),
+                subtitle = pluralStringResource(R.plurals.notice_group_count, yesterday.size, yesterday.size),
+                index = if (pinned.isEmpty() && today.isEmpty()) "01" else if ((pinned.isEmpty() xor today.isEmpty())) "02" else "03"
+            )
+        }
+        items(yesterday, key = { it.id }) { notice ->
+            NoticeEntryHost(notice = notice, onOpen = onOpen)
+        }
+    }
+    if (earlier.isNotEmpty()) {
+        item(key = "group_earlier") {
+            C1SectionHeader(
+                title = stringResource(R.string.notice_group_earlier),
+                subtitle = pluralStringResource(R.plurals.notice_group_count, earlier.size, earlier.size),
+                index = if (pinned.isEmpty() && today.isEmpty() && yesterday.isEmpty()) "01"
+                else if ((pinned.isEmpty() && today.isEmpty()) || (today.isEmpty() && yesterday.isEmpty()) || (pinned.isEmpty() && yesterday.isEmpty())) "02"
+                else "03"
+            )
+        }
+        items(earlier, key = { it.id }) { notice ->
+            NoticeEntryHost(notice = notice, onOpen = onOpen)
+        }
+    }
+}
+

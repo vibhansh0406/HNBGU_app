@@ -198,7 +198,8 @@ class CoreViewModel @Inject constructor(
             repository.observeSubjectAttendanceSummaries(profile.sectionKey),
             repository.observeAllAttendanceLogs(),
             repository.observeTimetable(profile.sectionKey),
-            repository.observeNotices(profile.sectionKey),
+            repository.observeNotices(profile.sectionKey)
+                .map { it.filter { it.isPublished } },
             repository.observeUnreadNoticeCount(profile.sectionKey)
         ) { summaries, logs, slots, notices, unreadCount ->
             val targetPct = profile.targetAttendancePct
