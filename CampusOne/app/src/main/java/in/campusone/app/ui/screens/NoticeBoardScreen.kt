@@ -170,6 +170,13 @@ fun NoticeBoardScreen(
         NoticeFilter.UNREAD -> searched.filter { !it.isRead }
         NoticeFilter.OFFICIAL -> searched.filter { it.isOfficial }
     }
+    val pinnedNotices = displayedNotices.filter { it.isPinned }
+    val unpinnedNotices = displayedNotices.filterNot { it.isPinned }
+    val todayNotices = unpinnedNotices.filter { isTodayMillis(it.createdAtMillis) }
+    val yesterdayNotices = unpinnedNotices.filter { isYesterdayMillis(it.createdAtMillis) }
+    val earlierNotices = unpinnedNotices.filterNot {
+        isTodayMillis(it.createdAtMillis) || isYesterdayMillis(it.createdAtMillis)
+    }
 
     NoticeSharedHost(targetId = selectedNoticeId) { openId ->
         if (openId != null) {
@@ -329,17 +336,16 @@ fun NoticeBoardScreen(
                         )
                     }
                 }
-                items(displayedNotices, key = { it.id }) { notice ->
-                    androidx.compose.foundation.layout.Box(modifier = Modifier) {
-                        NoticeListCard(
-                            notice = notice,
-                            onClick = {
-                                if (!notice.isRead) onMarkNoticeRead(notice.id)
-                                selectedNoticeId = notice.id
-                            }
-                        )
+                noticeGroups(
+                    pinned = pinnedNotices,
+                    today = todayNotices,
+                    yesterday = yesterdayNotices,
+                    earlier = earlierNotices,
+                    onOpen = { notice ->
+                        if (!notice.isRead) onMarkNoticeRead(notice.id)
+                        selectedNoticeId = notice.id
                     }
-                }
+                )
             } else if (uiState.notices.isEmpty()) {
                 // State 4: Successfully loaded, genuinely empty
                 item {
@@ -360,17 +366,15 @@ fun NoticeBoardScreen(
                 }
             } else {
                 // State 6: Successfully loaded with announcements
-                items(displayedNotices, key = { it.id }) { notice ->
-                    androidx.compose.foundation.layout.Box(modifier = Modifier) {
-                        NoticeListCard(
-                            notice = notice,
-                            onClick = {
-                                if (!notice.isRead) onMarkNoticeRead(notice.id)
-                                selectedNoticeId = notice.id
-                            }
-                        )
-                    }
-                }
+                noticeGroups(
+                    pinned = pinnedNotices,
+                    today = todayNotices,
+                    yesterday = yesterdayNotices,
+                    earlier = earlierNotices,
+                    onOpen = { notice ->
+                        if (!notice.isRead) onMarkNoticeRead(notice.id)
+                        selectedNoticeId = notice.id
+                    }                )            }        }    }}
             }
         }
         }
@@ -1048,17 +1052,6 @@ private fun NoticeGroups(
             NoticeEntryHost(notice = notice, onOpen = onOpen)
         }
     }
-}
-
-
-private fun isTodayMillis(millis: Long): Boolean {
-    val date = Instant.ofEpochMilli(millis).toLocalDate()
-    return date == LocalDate.now()
-}
-
-private fun isYesterdayMillis(millis: Long): Boolean {
-    val date = Instant.ofEpochMilli(millis).toLocalDate()
-    return date == LocalDate.now().minusDays(1)
 }
 
 
