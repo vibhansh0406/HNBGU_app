@@ -68,6 +68,8 @@ import `in`.campusone.app.domain.model.NoticeItem
 import `in`.campusone.app.domain.model.TimetableSlot
 import `in`.campusone.app.data.preferences.DashboardSection
 import `in`.campusone.app.data.preferences.HomeShortcut
+import `in`.campusone.app.data.preferences.DashboardSection
+import `in`.campusone.app.data.preferences.HomeShortcut
 import `in`.campusone.app.domain.usecase.AttendanceHealth
 import `in`.campusone.app.domain.usecase.AttendanceInsight
 import `in`.campusone.app.domain.usecase.SlotLiveState

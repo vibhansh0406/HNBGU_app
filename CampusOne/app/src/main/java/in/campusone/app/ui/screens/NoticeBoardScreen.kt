@@ -1050,3 +1050,14 @@ private fun NoticeGroups(
     }
 }
 
+
+private fun isTodayMillis(millis: Long): Boolean {
+    val date = Instant.ofEpochMilli(millis).toLocalDate()
+    return date == LocalDate.now()
+}
+
+private fun isYesterdayMillis(millis: Long): Boolean {
+    val date = Instant.ofEpochMilli(millis).toLocalDate()
+    return date == LocalDate.now().minusDays(1)
+}
+
