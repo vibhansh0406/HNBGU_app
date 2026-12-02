@@ -11,22 +11,30 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - name: Download verified v5 build artifact
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api repos/${{ github.repository }}/actions/artifacts/15511291322/zip > build-artifact.zip
-          mkdir extracted
-          unzip -q build-artifact.zip -d extracted
-          APK="$(find extracted -type f -name '*.apk' | head -n 1)"
-          test -n "$APK" || { echo "No APK found in verified artifact"; exit 1; }
-          mkdir release
-          cp "$APK" release/CampusOne-v5.apk
+      - name: Download verified v5 APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: campusone-pr11-release-apk-c3fbdb1ded88c36026e9aa07971ec5dee31adcb4
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: 46691381687
+          path: release
 
-      - name: Create or update v5 release and upload APK
+      - name: Validate APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find release -type f -name '*.apk' -print -quit)"
+          test -n "$APK" || { echo "::error::Verified APK artifact did not contain an APK"; exit 1; }
+          mv "$APK" release/CampusOne-v5.apk
+          test -s release/CampusOne-v5.apk
+          sha256sum release/CampusOne-v5.apk
+
+      - name: Publish GitHub release and upload APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v5 >/dev/null 2>&1 || gh release create v5 --target c3fbdb1ded88c36026e9aa07971ec5dee31adcb4 --title "CampusOne v5" --notes "Verified build from c3fbdb1. Includes moderator publishing fixes and Light theme as default."
+          set -euo pipefail
+          gh release view v5 >/dev/null 2>&1 || gh release create v5 --target c3fbdb1ded88c36026e9aa07971ec5dee31adcb4 --title "CampusOne v5" --notes "Verified build from commit c3fbdb1. Includes moderator publishing fixes and Light theme as default."
           gh release upload v5 release/CampusOne-v5.apk --clobber
-          gh release edit v5 --title "CampusOne v5" --notes "Verified build from c3fbdb1. Includes moderator publishing fixes and Light theme as default."
+          gh release edit v5 --title "CampusOne v5" --notes "Verified build from commit c3fbdb1. Includes moderator publishing fixes and Light theme as default."
