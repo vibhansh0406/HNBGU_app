@@ -426,4 +426,9 @@
     <string name="role_cr">कक्षा प्रतिनिधि</string>
     <string name="role_student">छात्र</string>
 <plurals name="timetable_classes_day"><item quantity="one">%1$d कक्षा</item><item quantity="other">%1$d कक्षाएँ</item></plurals>
+    <string name="notice_group_pinned">पिन किया</string>
+    <string name="notice_group_today">आज</string>
+    <string name="notice_group_yesterday">कल</string>
+    <string name="notice_group_earlier">पहले</string>
+    <plurals name="notice_group_count"><item quantity="one">%1$d सूचना</item><item quantity="other">%1$d सूचनाएँ</item></plurals>
 </resources>
