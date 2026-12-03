@@ -479,10 +479,6 @@
     <string name="settings_sign_out_subtitle">Sign out of this device</string>
     <string name="settings_sign_out_confirm">Sign out?</string>
     <string name="settings_sign_out_body">You can sign in again at any time. Your campus data remains linked to your account.</string>
-    <string name="role_admin">Admin</string>
-    <string name="role_moderator">Moderator</string>
-    <string name="role_cr">Class Representative</string>
-    <string name="role_student">Student</string>
 <plurals name="timetable_classes_day"><item quantity="one">%1$d class on your plan</item><item quantity="other">%1$d classes on your plan</item></plurals>
     <string name="notice_group_pinned">Pinned</string>
     <string name="notice_group_today">Today</string>

@@ -421,10 +421,6 @@
     <string name="settings_sign_out_subtitle">इस डिवाइस से साइन आउट करें</string>
     <string name="settings_sign_out_confirm">साइन आउट करें?</string>
     <string name="settings_sign_out_body">आप किसी भी समय फिर से साइन इन कर सकते हैं। आपका कैंपस डेटा आपके खाते से जुड़ा रहता है।</string>
-    <string name="role_admin">व्यवस्थापक</string>
-    <string name="role_moderator">मॉडरेटर</string>
-    <string name="role_cr">कक्षा प्रतिनिधि</string>
-    <string name="role_student">छात्र</string>
 <plurals name="timetable_classes_day"><item quantity="one">%1$d कक्षा</item><item quantity="other">%1$d कक्षाएँ</item></plurals>
     <string name="notice_group_pinned">पिन किया</string>
     <string name="notice_group_today">आज</string>
