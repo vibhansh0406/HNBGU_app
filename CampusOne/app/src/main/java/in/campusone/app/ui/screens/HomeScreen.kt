@@ -583,7 +583,10 @@ private data class HomeQuickAction(
 )
 
 @Composable
-private fun QuickActionsSection(onOpenMore: (MoreSubScreen) -> Unit) {
+private fun QuickActionsSection(
+    shortcuts: List<HomeShortcut>,
+    onOpenMore: (MoreSubScreen) -> Unit
+) {
     val ws = windowSize
     // Keep the phone dashboard compact; widen the grid only when space is available.
     val cols = when (ws) {
@@ -592,13 +595,15 @@ private fun QuickActionsSection(onOpenMore: (MoreSubScreen) -> Unit) {
         else -> 4
     }
 
-    val actions = listOf(
-        HomeQuickAction(Icons.AutoMirrored.Filled.Assignment, R.string.qa_assignments, R.string.qa_assignments_desc, MoreSubScreen.ASSIGNMENTS),
-        HomeQuickAction(Icons.AutoMirrored.Filled.EventNote, R.string.qa_exams, R.string.qa_exams_desc, MoreSubScreen.EXAMS_SYLLABUS),
-        HomeQuickAction(Icons.Filled.MenuBook, R.string.qa_notes, R.string.qa_notes_desc, MoreSubScreen.NOTES_PYQ),
-        HomeQuickAction(Icons.Default.Search, R.string.qa_lost_found, R.string.qa_lost_found_desc, MoreSubScreen.LOST_FOUND),
-        HomeQuickAction(Icons.Default.ContactPhone, R.string.qa_directory, R.string.qa_directory_desc, MoreSubScreen.DIRECTORY)
-    )
+    val actions = shortcuts.map { shortcut ->
+        when (shortcut) {
+            HomeShortcut.ASSIGNMENTS -> HomeQuickAction(Icons.AutoMirrored.Filled.Assignment, R.string.qa_assignments, R.string.qa_assignments_desc, MoreSubScreen.ASSIGNMENTS)
+            HomeShortcut.EXAMS -> HomeQuickAction(Icons.AutoMirrored.Filled.EventNote, R.string.qa_exams, R.string.qa_exams_desc, MoreSubScreen.EXAMS_SYLLABUS)
+            HomeShortcut.NOTES -> HomeQuickAction(Icons.Filled.MenuBook, R.string.qa_notes, R.string.qa_notes_desc, MoreSubScreen.NOTES_PYQ)
+            HomeShortcut.LOST_FOUND -> HomeQuickAction(Icons.Default.Search, R.string.qa_lost_found, R.string.qa_lost_found_desc, MoreSubScreen.LOST_FOUND)
+            HomeShortcut.DIRECTORY -> HomeQuickAction(Icons.Default.ContactPhone, R.string.qa_directory, R.string.qa_directory_desc, MoreSubScreen.DIRECTORY)
+        }
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
         C1SectionHeader(
