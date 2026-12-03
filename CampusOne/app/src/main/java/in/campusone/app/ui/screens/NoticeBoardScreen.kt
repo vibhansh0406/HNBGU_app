@@ -100,6 +100,7 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
 
@@ -520,12 +521,12 @@ private fun NoticeListCard(notice: NoticeItem, onClick: () -> Unit) {
 }
 
 private fun isTodayMillis(millis: Long): Boolean {
-    val date = Instant.ofEpochMilli(millis).toLocalDate()
+    val date = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate()
     return date == LocalDate.now()
 }
 
 private fun isYesterdayMillis(millis: Long): Boolean {
-    val date = Instant.ofEpochMilli(millis).toLocalDate()
+    val date = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate()
     return date == LocalDate.now().minusDays(1)
 }
 
