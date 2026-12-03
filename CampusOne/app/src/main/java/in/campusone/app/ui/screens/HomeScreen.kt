@@ -53,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -65,6 +66,8 @@ import `in`.campusone.app.data.local.entity.CampusEventEntity
 import `in`.campusone.app.data.local.entity.ExamEntity
 import `in`.campusone.app.domain.model.NoticeItem
 import `in`.campusone.app.domain.model.TimetableSlot
+import `in`.campusone.app.data.preferences.DashboardSection
+import `in`.campusone.app.data.preferences.HomeShortcut
 import `in`.campusone.app.domain.usecase.AttendanceHealth
 import `in`.campusone.app.domain.usecase.AttendanceInsight
 import `in`.campusone.app.domain.usecase.SlotLiveState
@@ -144,50 +147,57 @@ fun HomeScreen(
                     )
                 }
             }
-            item(key = "hero") {
-                Box(Modifier.sessionEntrance("home.hero", 1).c1ScrollParallax(homeListState, itemIndex = 1).c1Tilt()) {
-                    NextClassHero(uiState = uiState, onOpenTimetable = onOpenTimetable)
+            uiState.dashboardPrefs.visibleSections.forEach { section ->
+                when (section) {
+                    DashboardSection.NEXT_CLASS -> item(key = "hero") {
+                        Box(Modifier.sessionEntrance("home.hero", 1)) {
+                            NextClassHero(uiState = uiState, onOpenTimetable = onOpenTimetable)
+                        }
+                    }
+                    DashboardSection.ATTENDANCE -> item(key = "att") {
+                        Box(Modifier.sessionEntrance("home.att", 2)) {
+                            AttendanceSummaryCard(
+                                insight = uiState.overallInsight,
+                                onClick = onOpenAttendance
+                            )
+                        }
+                    }
+                    DashboardSection.TODAY -> item(key = "today") {
+                        TodaySchedulePreview(uiState = uiState, onOpenTimetable = onOpenTimetable)
+                    }
+                    DashboardSection.NOTICES -> item(key = "notices") {
+                        AnnouncementsSection(
+                            uiState = uiState,
+                            dataRefreshError = dataRefreshError,
+                            onOpenNotice = onOpenNotice,
+                            onOpenNotices = onOpenNotices,
+                            onRetryRefresh = onRetryRefresh
+                        )
+                    }
+                    DashboardSection.EVENTS -> if (campusEvents.any { it.isApproved && it.eventEpochMillis >= System.currentTimeMillis() }) {
+                        item(key = "events") {
+                            CampusBuzzSection(
+                                events = campusEvents,
+                                onOpenEvents = { onOpenMore(MoreSubScreen.EVENTS_CLUBS) }
+                            )
+                        }
+                    }
+                    DashboardSection.DEADLINES -> if (nextThreeDeadlines.isNotEmpty() || nextUpcomingExam != null) {
+                        item(key = "deadlines") {
+                            AtAGlanceSection(
+                                deadlines = nextThreeDeadlines,
+                                exam = nextUpcomingExam,
+                                onOpenMore = onOpenMore
+                            )
+                        }
+                    }
+                    DashboardSection.QUICK_ACTIONS -> item(key = "quick") {
+                        QuickActionsSection(
+                            shortcuts = uiState.dashboardPrefs.shortcuts,
+                            onOpenMore = onOpenMore
+                        )
+                    }
                 }
-            }
-            item(key = "att") {
-                Box(Modifier.sessionEntrance("home.att", 2)) {
-                    AttendanceSummaryCard(
-                        insight = uiState.overallInsight,
-                        onClick = onOpenAttendance
-                    )
-                }
-            }
-            item {
-                TodaySchedulePreview(uiState = uiState, onOpenTimetable = onOpenTimetable)
-            }
-            item {
-                AnnouncementsSection(
-                    uiState = uiState,
-                    dataRefreshError = dataRefreshError,
-                    onOpenNotice = onOpenNotice,
-                    onOpenNotices = onOpenNotices,
-                    onRetryRefresh = onRetryRefresh
-                )
-            }
-            if (campusEvents.any { it.isApproved && it.eventEpochMillis >= System.currentTimeMillis() }) {
-                item {
-                    CampusBuzzSection(
-                        events = campusEvents,
-                        onOpenEvents = { onOpenMore(MoreSubScreen.EVENTS_CLUBS) }
-                    )
-                }
-            }
-            if (nextThreeDeadlines.isNotEmpty() || nextUpcomingExam != null) {
-                item {
-                    AtAGlanceSection(
-                        deadlines = nextThreeDeadlines,
-                        exam = nextUpcomingExam,
-                        onOpenMore = onOpenMore
-                    )
-                }
-            }
-            item {
-                QuickActionsSection(onOpenMore = onOpenMore)
             }
         }
     }
@@ -573,7 +583,10 @@ private data class HomeQuickAction(
 )
 
 @Composable
-private fun QuickActionsSection(onOpenMore: (MoreSubScreen) -> Unit) {
+private fun QuickActionsSection(
+    shortcuts: List<HomeShortcut>,
+    onOpenMore: (MoreSubScreen) -> Unit
+) {
     val ws = windowSize
     // Keep the phone dashboard compact; widen the grid only when space is available.
     val cols = when (ws) {
@@ -582,13 +595,15 @@ private fun QuickActionsSection(onOpenMore: (MoreSubScreen) -> Unit) {
         else -> 4
     }
 
-    val actions = listOf(
-        HomeQuickAction(Icons.AutoMirrored.Filled.Assignment, R.string.qa_assignments, R.string.qa_assignments_desc, MoreSubScreen.ASSIGNMENTS),
-        HomeQuickAction(Icons.AutoMirrored.Filled.EventNote, R.string.qa_exams, R.string.qa_exams_desc, MoreSubScreen.EXAMS_SYLLABUS),
-        HomeQuickAction(Icons.Filled.MenuBook, R.string.qa_notes, R.string.qa_notes_desc, MoreSubScreen.NOTES_PYQ),
-        HomeQuickAction(Icons.Default.Search, R.string.qa_lost_found, R.string.qa_lost_found_desc, MoreSubScreen.LOST_FOUND),
-        HomeQuickAction(Icons.Default.ContactPhone, R.string.qa_directory, R.string.qa_directory_desc, MoreSubScreen.DIRECTORY)
-    )
+    val actions = shortcuts.map { shortcut ->
+        when (shortcut) {
+            HomeShortcut.ASSIGNMENTS -> HomeQuickAction(Icons.AutoMirrored.Filled.Assignment, R.string.qa_assignments, R.string.qa_assignments_desc, MoreSubScreen.ASSIGNMENTS)
+            HomeShortcut.EXAMS -> HomeQuickAction(Icons.AutoMirrored.Filled.EventNote, R.string.qa_exams, R.string.qa_exams_desc, MoreSubScreen.EXAMS_SYLLABUS)
+            HomeShortcut.NOTES -> HomeQuickAction(Icons.Filled.MenuBook, R.string.qa_notes, R.string.qa_notes_desc, MoreSubScreen.NOTES_PYQ)
+            HomeShortcut.LOST_FOUND -> HomeQuickAction(Icons.Default.Search, R.string.qa_lost_found, R.string.qa_lost_found_desc, MoreSubScreen.LOST_FOUND)
+            HomeShortcut.DIRECTORY -> HomeQuickAction(Icons.Default.ContactPhone, R.string.qa_directory, R.string.qa_directory_desc, MoreSubScreen.DIRECTORY)
+        }
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
         C1SectionHeader(

@@ -94,8 +94,15 @@ import `in`.campusone.app.ui.theme.C1Radius
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.theme.extendedColors
 import `in`.campusone.app.ui.viewmodel.CoreUiState
+import `in`.campusone.app.data.preferences.DashboardPrefs
+import `in`.campusone.app.data.preferences.DashboardSection
+import `in`.campusone.app.data.preferences.HomeShortcut
+import androidx.compose.ui.res.pluralStringResource
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
 
@@ -126,7 +133,8 @@ fun NoticeBoardScreen(
     focusNoticeId: String? = null,
     onFocusConsumed: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
-    onOpenProfile: () -> Unit = {}
+    onOpenProfile: () -> Unit = {},
+    dashboardPrefs: DashboardPrefs = DashboardPrefs()
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var filterIndex by rememberSaveable { mutableIntStateOf(0) }
@@ -167,6 +175,13 @@ fun NoticeBoardScreen(
         NoticeFilter.PINNED -> searched.filter { it.isPinned }
         NoticeFilter.UNREAD -> searched.filter { !it.isRead }
         NoticeFilter.OFFICIAL -> searched.filter { it.isOfficial }
+    }
+    val pinnedNotices = displayedNotices.filter { it.isPinned }
+    val unpinnedNotices = displayedNotices.filterNot { it.isPinned }
+    val todayNotices = unpinnedNotices.filter { isTodayMillis(it.createdAtMillis) }
+    val yesterdayNotices = unpinnedNotices.filter { isYesterdayMillis(it.createdAtMillis) }
+    val earlierNotices = unpinnedNotices.filterNot {
+        isTodayMillis(it.createdAtMillis) || isYesterdayMillis(it.createdAtMillis)
     }
 
     NoticeSharedHost(targetId = selectedNoticeId) { openId ->
@@ -327,17 +342,16 @@ fun NoticeBoardScreen(
                         )
                     }
                 }
-                items(displayedNotices, key = { it.id }) { notice ->
-                    androidx.compose.foundation.layout.Box(modifier = Modifier) {
-                        NoticeListCard(
-                            notice = notice,
-                            onClick = {
-                                if (!notice.isRead) onMarkNoticeRead(notice.id)
-                                selectedNoticeId = notice.id
-                            }
-                        )
+                noticeGroups(
+                    pinned = pinnedNotices,
+                    today = todayNotices,
+                    yesterday = yesterdayNotices,
+                    earlier = earlierNotices,
+                    onOpen = { notice ->
+                        if (!notice.isRead) onMarkNoticeRead(notice.id)
+                        selectedNoticeId = notice.id
                     }
-                }
+                )
             } else if (uiState.notices.isEmpty()) {
                 // State 4: Successfully loaded, genuinely empty
                 item {
@@ -358,17 +372,16 @@ fun NoticeBoardScreen(
                 }
             } else {
                 // State 6: Successfully loaded with announcements
-                items(displayedNotices, key = { it.id }) { notice ->
-                    androidx.compose.foundation.layout.Box(modifier = Modifier) {
-                        NoticeListCard(
-                            notice = notice,
-                            onClick = {
-                                if (!notice.isRead) onMarkNoticeRead(notice.id)
-                                selectedNoticeId = notice.id
-                            }
-                        )
+                noticeGroups(
+                    pinned = pinnedNotices,
+                    today = todayNotices,
+                    yesterday = yesterdayNotices,
+                    earlier = earlierNotices,
+                    onOpen = { notice ->
+                        if (!notice.isRead) onMarkNoticeRead(notice.id)
+                        selectedNoticeId = notice.id
                     }
-                }
+                )
             }
         }
         }
@@ -510,6 +523,88 @@ private fun NoticeListCard(notice: NoticeItem, onClick: () -> Unit) {
         }
     }
 }
+
+private fun isTodayMillis(millis: Long): Boolean {
+    val date = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate()
+    return date == LocalDate.now()
+}
+
+private fun isYesterdayMillis(millis: Long): Boolean {
+    val date = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate()
+    return date == LocalDate.now().minusDays(1)
+}
+
+/** Groups notices into Pinned/Today/Yesterday/Earlier sections */
+private fun LazyListScope.noticeGroups(
+    pinned: List<NoticeItem>,
+    today: List<NoticeItem>,
+    yesterday: List<NoticeItem>,
+    earlier: List<NoticeItem>,
+    onOpen: (NoticeItem) -> Unit
+) {
+    if (pinned.isNotEmpty()) {
+        item(key = "group_pinned") {
+            C1SectionHeader(
+                title = stringResource(R.string.notice_group_pinned),
+                subtitle = pluralStringResource(R.plurals.notice_group_count, pinned.size, pinned.size)
+            )
+        }
+        items(pinned, key = { it.id }) { notice ->
+            NoticeListCard(notice = notice, onClick = { onOpen(notice) })
+        }
+    }
+    if (today.isNotEmpty()) {
+        item(key = "group_today") {
+            C1SectionHeader(
+                title = stringResource(R.string.notice_group_today),
+                subtitle = pluralStringResource(R.plurals.notice_group_count, today.size, today.size)
+            )
+        }
+        items(today, key = { it.id }) { notice ->
+            NoticeListCard(notice = notice, onClick = { onOpen(notice) })
+        }
+    }
+    if (yesterday.isNotEmpty()) {
+        item(key = "group_yesterday") {
+            C1SectionHeader(
+                title = stringResource(R.string.notice_group_yesterday),
+                subtitle = pluralStringResource(R.plurals.notice_group_count, yesterday.size, yesterday.size)
+            )
+        }
+        items(yesterday, key = { it.id }) { notice ->
+            NoticeListCard(notice = notice, onClick = { onOpen(notice) })
+        }
+    }
+    if (earlier.isNotEmpty()) {
+        item(key = "group_earlier") {
+            C1SectionHeader(
+                title = stringResource(R.string.notice_group_earlier),
+                subtitle = pluralStringResource(R.plurals.notice_group_count, earlier.size, earlier.size)
+            )
+        }
+        items(earlier, key = { it.id }) { notice ->
+            NoticeListCard(notice = notice, onClick = { onOpen(notice) })
+        }
+    }
+}
+
+private fun filterNotices(notices: List<NoticeItem>, query: String, selectedCategory: String?, filter: NoticeFilter): List<NoticeItem> {
+    return notices.filter { notice ->
+        query.isBlank() ||
+            notice.title.contains(query, ignoreCase = true) ||
+            notice.body.contains(query, ignoreCase = true) ||
+            notice.authorName.contains(query, ignoreCase = true)
+    }.filter { selectedCategory == null || it.category == selectedCategory }
+    .filter { it.isPublished }
+    .filter { when (filter) {
+        NoticeFilter.ALL -> true
+        NoticeFilter.PINNED -> it.isPinned
+        NoticeFilter.UNREAD -> !it.isRead
+        NoticeFilter.OFFICIAL -> it.isOfficial
+    }}
+}
+
+
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

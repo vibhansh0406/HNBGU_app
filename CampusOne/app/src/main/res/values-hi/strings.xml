@@ -389,4 +389,42 @@
     <plurals name="hub_tile_contacts"><item quantity="one">%1$d संपर्क</item><item quantity="other">%1$d संपर्क</item></plurals>
     <plurals name="notifications_count"><item quantity="one">%1$d अलर्ट</item><item quantity="other">%1$d अलर्ट</item></plurals>
     <plurals name="event_in_days"><item quantity="one">%1$d दिन में</item><item quantity="other">%1$d दिनों में</item></plurals>
+<string name="home_full_timetable">पूरी समय-सारणी</string>
+    <string name="home_today_empty_body">आपकी प्रकाशित साप्ताहिक समय-सारणी अभी भी उपलब्ध है।</string>
+    <string name="home_campus_buzz">कैंपस बज़</string>
+    <string name="home_campus_buzz_subtitle">आपके कैंपस के सत्यापित कार्यक्रम</string>
+    <string name="home_explore_all">सभी देखें</string>
+    <string name="settings_home">होम</string>
+    <string name="settings_home_subtitle">चुनें कि आपके डैशबोर्ड पर क्या दिखे</string>
+    <string name="settings_customise_home">होम अनुकूलित करें</string>
+    <string name="settings_customise_home_desc">सेक्शन क्रम में लगाएँ, कार्ड छिपाएँ और चार तक शॉर्टकस चुनें।</string>
+    <string name="settings_home_sections">सेक्शन</string>
+    <string name="settings_home_shortcuts">त्वरित शॉर्टकस (उप至%1$d तक)</string>
+    <string name="settings_move_up">ऊपर ले जाएँ</string>
+    <string name="settings_move_down">नीचे ले जाएँ</string>
+    <string name="home_section_next_class">अगली कक्षा</string>
+    <string name="home_section_today">आज की कक्षाएँ</string>
+    <string name="home_section_attendance">उपस्थिति</string>
+    <string name="home_section_notices">सूचनाएँ</string>
+    <string name="home_section_deadlines">समय-सीमा और परीक्षाएँ</string>
+    <string name="home_section_events">कैंपस कार्यक्रम</string>
+    <string name="home_section_quick">त्वरित क्रियाएँ</string>
+    <string name="action_done">पूर्ण</string>
+    <string name="settings_change">बदलें</string>
+    <string name="settings_full_name">पूरा नाम</string>
+    <string name="settings_campus">कैंपस</string>
+    <string name="settings_course">पाठ्यक्रम</string>
+    <string name="settings_semester">सेमेस्टर</string>
+    <string name="settings_section">सेक्शन</string>
+    <string name="settings_save_changes">परिवर्तन सहेजें</string>
+    <string name="settings_sign_out">साइन आउट करें</string>
+    <string name="settings_sign_out_subtitle">इस डिवाइस से साइन आउट करें</string>
+    <string name="settings_sign_out_confirm">साइन आउट करें?</string>
+    <string name="settings_sign_out_body">आप किसी भी समय फिर से साइन इन कर सकते हैं। आपका कैंपस डेटा आपके खाते से जुड़ा रहता है।</string>
+<plurals name="timetable_classes_day"><item quantity="one">%1$d कक्षा</item><item quantity="other">%1$d कक्षाएँ</item></plurals>
+    <string name="notice_group_pinned">पिन किया</string>
+    <string name="notice_group_today">आज</string>
+    <string name="notice_group_yesterday">कल</string>
+    <string name="notice_group_earlier">पहले</string>
+    <plurals name="notice_group_count"><item quantity="one">%1$d सूचना</item><item quantity="other">%1$d सूचनाएँ</item></plurals>
 </resources>
