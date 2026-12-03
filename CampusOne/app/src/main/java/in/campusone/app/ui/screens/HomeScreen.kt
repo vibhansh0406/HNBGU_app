@@ -68,8 +68,6 @@ import `in`.campusone.app.domain.model.NoticeItem
 import `in`.campusone.app.domain.model.TimetableSlot
 import `in`.campusone.app.data.preferences.DashboardSection
 import `in`.campusone.app.data.preferences.HomeShortcut
-import `in`.campusone.app.data.preferences.DashboardSection
-import `in`.campusone.app.data.preferences.HomeShortcut
 import `in`.campusone.app.domain.usecase.AttendanceHealth
 import `in`.campusone.app.domain.usecase.AttendanceInsight
 import `in`.campusone.app.domain.usecase.SlotLiveState
@@ -149,39 +147,6 @@ fun HomeScreen(
                     )
                 }
             }
-            item(key = "hero") {
-                Box(Modifier.sessionEntrance("home.hero", 1).c1ScrollParallax(homeListState, itemIndex = 1).c1Tilt()) {
-                    NextClassHero(uiState = uiState, onOpenTimetable = onOpenTimetable)
-                }
-            }
-            item(key = "att") {
-                Box(Modifier.sessionEntrance("home.att", 2)) {
-                    AttendanceSummaryCard(
-                        insight = uiState.overallInsight,
-                        onClick = onOpenAttendance
-                    )
-                }
-            }
-            item {
-                TodaySchedulePreview(uiState = uiState, onOpenTimetable = onOpenTimetable)
-            }
-            item {
-                AnnouncementsSection(
-                    uiState = uiState,
-                    dataRefreshError = dataRefreshError,
-                    onOpenNotice = onOpenNotice,
-                    onOpenNotices = onOpenNotices,
-                    onRetryRefresh = onRetryRefresh
-                )
-            }
-            if (campusEvents.any { it.isApproved && it.eventEpochMillis >= System.currentTimeMillis() }) {
-                item {
-                    CampusBuzzSection(
-                        events = campusEvents,
-                        onOpenEvents = { onOpenMore(MoreSubScreen.EVENTS_CLUBS) }
-                    )
-                }
-            }
             uiState.dashboardPrefs.visibleSections.forEach { section ->
                 when (section) {
                     DashboardSection.NEXT_CLASS -> item(key = "hero") {
@@ -236,7 +201,7 @@ fun HomeScreen(
             }
         }
     }
-
+}
 
 @Composable
 private fun HomeHeader(
