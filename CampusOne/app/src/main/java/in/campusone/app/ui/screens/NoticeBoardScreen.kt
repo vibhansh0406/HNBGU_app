@@ -98,6 +98,8 @@ import `in`.campusone.app.data.preferences.HomeShortcut
 import androidx.compose.ui.res.pluralStringResource
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.LocalDate
 import java.util.Date
 import java.util.Locale
 
@@ -528,7 +530,6 @@ private fun isYesterdayMillis(millis: Long): Boolean {
 }
 
 /** Groups notices into Pinned/Today/Yesterday/Earlier sections */
-@Composable
 private fun LazyListScope.noticeGroups(
     pinned: List<NoticeItem>,
     today: List<NoticeItem>,
