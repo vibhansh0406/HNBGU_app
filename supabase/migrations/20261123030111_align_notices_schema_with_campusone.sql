@@ -1,24 +1,9 @@
 -- Align the shared notice table with the Android NoticeEntity contract.
 -- Keep UUID IDs because notice_reads references notices.id.
--- The migration runner re-applies every file; guard the one-time type change
--- so an already-converted bigint column does not fail the run.
-do $migration$
-begin
-  if exists (
-    select 1
-    from information_schema.columns
-    where table_schema = 'public'
-      and table_name = 'notices'
-      and column_name = 'created_at'
-      and data_type <> 'bigint'
-  ) then
-    alter table public.notices alter column created_at drop default;
-    alter table public.notices
-      alter column created_at type bigint
-        using (extract(epoch from created_at) * 1000)::bigint;
-  end if;
-end
-$migration$;
+alter table public.notices alter column created_at drop default;
+alter table public.notices
+  alter column created_at type bigint
+    using (extract(epoch from created_at) * 1000)::bigint;
 alter table public.notices
   alter column created_at set default (extract(epoch from now()) * 1000)::bigint;
 
