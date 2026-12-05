@@ -468,6 +468,8 @@ class CoreViewModel @Inject constructor(
         _focusedNoticeId.value = noticeId
         viewModelScope.launch {
             val sectionKey = prefs.userProfile.first().sectionKey
+            val cached = repository.observeNotices(sectionKey).first()
+            if (cached.any { it.id == noticeId }) return@launch
             val result = repository.ensureSeededForSection(sectionKey, forceRefresh = true)
             _noticesSyncError.value = result.isFailure
             val found = repository.observeNotices(sectionKey).first().any { it.id == noticeId }
