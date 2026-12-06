@@ -70,7 +70,8 @@ jobs:
           if [ -z "$NOTES" ]; then
             NOTES="$(gh release view "$TAG" --repo "$REPO" --json body -q .body 2>/dev/null || true)"
           fi
-          NOTES="$(printf '%s' "$NOTES" | tr -d '\r' | head -c 600)"
+          NOTES="${NOTES//$'\r'/}"
+          NOTES="${NOTES:0:600}"
           URL="https://github.com/$REPO/releases/download/$TAG/CampusOne-$TAG.apk"
           {
             echo "tag=$TAG"
