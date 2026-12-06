@@ -1,0 +1,132 @@
+name: Announce release to app users
+
+# Runs after "Publish CampusOne APK Release" succeeds (tag push vX.Y.Z), or by hand.
+# It tells the app a new version exists by calling public.campusone_announce_release().
+# Automatic runs only move "latest version" (users get a dismissible prompt). To FORCE
+# everyone below a version to update, run this workflow manually and fill
+# min_supported_version_code.
+on:
+  workflow_run:
+    workflows: ["Publish CampusOne APK Release"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag, e.g. v1.0.3"
+        required: true
+      version_code:
+        description: "versionCode of that APK (see the release manifest .txt)"
+        required: true
+      min_supported_version_code:
+        description: "Force-update every install below this versionCode (empty = leave as is)"
+        required: false
+        default: ""
+      notes:
+        description: "Changelog shown in the app (empty = use the GitHub release notes)"
+        required: false
+        default: ""
+      allow_downgrade:
+        description: "Announce an OLDER version (rollback)"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: announce-release
+  cancel-in-progress: false
+
+jobs:
+  announce:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve release details
+        id: rel
+        env:
+          EVENT: ${{ github.event_name }}
+          RUN_TAG: ${{ github.event.workflow_run.head_branch }}
+          RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
+          IN_TAG: ${{ inputs.tag }}
+          IN_CODE: ${{ inputs.version_code }}
+          IN_MIN: ${{ inputs.min_supported_version_code }}
+          IN_NOTES: ${{ inputs.notes }}
+          IN_DOWN: ${{ inputs.allow_downgrade }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            TAG="$IN_TAG"; CODE="$IN_CODE"; MIN="$IN_MIN"; NOTES="$IN_NOTES"; DOWN="$IN_DOWN"
+          else
+            # Same formula as release.yml: VERSION_CODE = 100000 + that run's number.
+            TAG="$RUN_TAG"; CODE=$((100000 + RUN_NUMBER)); MIN=""; NOTES=""; DOWN="false"
+          fi
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Tag '$TAG' must look like v1.2.3"; exit 1; }
+          [[ "$CODE" =~ ^[0-9]+$ ]] || { echo "::error::version_code must be a number"; exit 1; }
+          [[ -z "$MIN" || "$MIN" =~ ^[0-9]+$ ]] || { echo "::error::min_supported_version_code must be a number"; exit 1; }
+          if [ -z "$NOTES" ]; then
+            NOTES="$(gh release view "$TAG" --repo "$REPO" --json body -q .body 2>/dev/null || true)"
+          fi
+          NOTES="$(printf '%s' "$NOTES" | tr -d '\r' | head -c 600)"
+          URL="https://github.com/$REPO/releases/download/$TAG/CampusOne-$TAG.apk"
+          {
+            echo "tag=$TAG"
+            echo "code=$CODE"
+            echo "name=${TAG#v}"
+            echo "min=$MIN"
+            echo "down=$DOWN"
+            echo "url=$URL"
+            echo "notes<<NOTES_EOF"
+            printf '%s\n' "$NOTES"
+            echo "NOTES_EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Check the APK is really downloadable
+        env:
+          URL: ${{ steps.rel.outputs.url }}
+        run: |
+          set -euo pipefail
+          for i in 1 2 3 4 5; do
+            if curl -fsIL -o /dev/null "$URL"; then echo "APK reachable"; exit 0; fi
+            echo "Attempt $i failed, waiting..."; sleep 10
+          done
+          echo "::error::APK not reachable at $URL; not announcing."
+          exit 1
+
+      - name: Require database credential
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "::error::SUPABASE_DB_URL secret is missing (same one supabase-migrate.yml uses)."
+            exit 1
+          fi
+
+      - name: Install psql
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client
+
+      - name: Announce to the app
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          CODE: ${{ steps.rel.outputs.code }}
+          VNAME: ${{ steps.rel.outputs.name }}
+          URL: ${{ steps.rel.outputs.url }}
+          NOTES: ${{ steps.rel.outputs.notes }}
+          MIN: ${{ steps.rel.outputs.min }}
+          DOWN: ${{ steps.rel.outputs.down }}
+        run: |
+          set -euo pipefail
+          # psql quotes :'var' safely, so release notes can never inject SQL.
+          psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 \
+            -v code="$CODE" -v vname="$VNAME" -v url="$URL" \
+            -v notes="$NOTES" -v minc="$MIN" -v down="$DOWN" <<'SQL'
+          select public.campusone_announce_release(
+            :code::integer, :'vname', :'url', :'notes',
+            nullif(:'minc', '')::integer, :down::boolean
+          );
+          SQL
