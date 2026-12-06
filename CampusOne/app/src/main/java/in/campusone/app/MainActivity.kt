@@ -690,6 +690,8 @@ fun CampusOneRoot(
                                 onMarkAllRead = coreViewModel::markAllNoticesRead,
                                 onPostNotice = coreViewModel::postNotice,
                                 onUploadNoticeAttachment = coreViewModel::uploadNoticeAttachment,
+                                onResolveNoticeAttachmentUrl = coreViewModel::resolveNoticeAttachmentUrl,
+                                onDownloadNoticeAttachment = coreViewModel::downloadNoticeAttachment,
                                 dataRefreshError = noticesSyncError,
                                 onRetryRefresh = coreViewModel::refreshNotices,
                                 isRefreshing = noticesRefreshing,
