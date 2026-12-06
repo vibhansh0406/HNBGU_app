@@ -95,6 +95,8 @@
     <string name="post_notice">Post Announcement</string>
     <string name="empty_notices">No announcements yet.</string>
     <string name="empty_notices_hint">Announcements from your CR, faculty and the university will appear here.</string>
+    <string name="notice_no_longer_available">This notice is no longer available.</string>
+    <string name="notice_load_failed">Could not load this notice. Check your connection.</string>
     <string name="mark_all_read">Mark all read</string>
     <string name="new_badge">NEW</string>
     <string name="notices_search_hint">Search notices</string>

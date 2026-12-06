@@ -41,6 +41,11 @@ data class SubjectWithInsight(
     val insight: AttendanceInsight
 )
 
+enum class NoticeNavigationError {
+    NOT_FOUND,
+    LOAD_FAILED
+}
+
 data class CoreUiState(
     val isLoading: Boolean = true,
     val isOnboarded: Boolean = false,
@@ -70,6 +75,12 @@ class CoreViewModel @Inject constructor(
 
     private val _noticesSyncError = MutableStateFlow(false)
     val noticesSyncError: StateFlow<Boolean> = _noticesSyncError.asStateFlow()
+
+    private val _focusedNoticeId = MutableStateFlow<String?>(null)
+    val focusedNoticeId: StateFlow<String?> = _focusedNoticeId.asStateFlow()
+
+    private val _noticeNavigationError = MutableStateFlow<NoticeNavigationError?>(null)
+    val noticeNavigationError: StateFlow<NoticeNavigationError?> = _noticeNavigationError.asStateFlow()
 
     private val _avatarUrl = MutableStateFlow(authManager.currentUserAvatarUrl())
 
@@ -451,6 +462,34 @@ class CoreViewModel @Inject constructor(
             _noticesSyncError.value =
                 repository.ensureSeededForSection(sectionKey, forceRefresh = true).isFailure
         }
+    }
+
+    fun openNoticeFromNotification(noticeId: String) {
+        _focusedNoticeId.value = noticeId
+        viewModelScope.launch {
+            val sectionKey = prefs.userProfile.first().sectionKey
+            val cached = repository.observeNotices(sectionKey).first()
+            if (cached.any { it.id == noticeId }) return@launch
+            val result = repository.ensureSeededForSection(sectionKey, forceRefresh = true)
+            _noticesSyncError.value = result.isFailure
+            val found = repository.observeNotices(sectionKey).first().any { it.id == noticeId }
+            if (found) return@launch
+            if (_focusedNoticeId.value != noticeId) return@launch
+            _focusedNoticeId.value = null
+            _noticeNavigationError.value = if (result.isFailure) {
+                NoticeNavigationError.LOAD_FAILED
+            } else {
+                NoticeNavigationError.NOT_FOUND
+            }
+        }
+    }
+
+    fun clearFocusedNotice() {
+        _focusedNoticeId.value = null
+    }
+
+    fun consumeNoticeNavigationError() {
+        _noticeNavigationError.value = null
     }
 
     fun refreshTimetable() {
