@@ -1,0 +1,50 @@
+name: Verify Supabase migrations bootstrap
+
+# Builds a throw-away local Supabase from supabase/migrations/ and asserts that the objects the app
+# depends on exist and the study-resources bucket is private. It never touches production.
+# Informational (continue-on-error) until the migration chain is made fully idempotent.
+on:
+  pull_request:
+    paths:
+      - "supabase/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bootstrap:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Ensure supabase/config.toml
+        run: test -f supabase/config.toml || supabase init --force
+      - name: Start local stack
+        run: supabase start
+      - name: Apply every migration on an empty database
+        run: supabase db reset
+      - name: Assert required objects
+        run: |
+          set -euo pipefail
+          DB="postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+          q() { psql "$DB" -tA -v ON_ERROR_STOP=1 -c "$1"; }
+          fail=0
+          check() { if [ "$(q "$2")" != "t" ]; then echo "::error::MISSING/WRONG: $1"; fail=1; else echo "ok: $1"; fi; }
+          check "table campusone_content_tombstones"      "select to_regclass('public.campusone_content_tombstones') is not null"
+          check "rpc campusone_list_deleted_content"      "select to_regprocedure('public.campusone_list_deleted_content(text,text)') is not null"
+          check "rpc admin_moderate_content"              "select to_regprocedure('public.admin_moderate_content(text,text,text)') is not null"
+          check "rpc admin_moderate_community"            "select to_regprocedure('public.admin_moderate_community(text,text,text)') is not null"
+          check "rpc campusone_publish_timetable 7 args"  "select to_regprocedure('public.campusone_publish_timetable(text,text,integer,text,text,text,jsonb)') is not null"
+          check "rpc campusone_publish_timetable 8 args"  "select to_regprocedure('public.campusone_publish_timetable(text,text,integer,text,text,text,jsonb,jsonb)') is not null"
+          check "rpc campusone_sync_fingerprint"          "select to_regprocedure('public.campusone_sync_fingerprint(text,text)') is not null"
+          check "rpc deleted content fingerprint"         "select to_regprocedure('public.campusone_deleted_content_fingerprint(text,text)') is not null"
+          check "table community_posts"                   "select to_regclass('public.community_posts') is not null"
+          check "table timetable_imports"                 "select to_regclass('public.timetable_imports') is not null"
+          check "rpc campusone_app_config"                "select to_regprocedure('public.campusone_app_config()') is not null"
+          check "bucket study-resources is PRIVATE"       "select coalesce((select not public from storage.buckets where id='study-resources'), false)"
+          exit $fail
