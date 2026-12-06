@@ -340,7 +340,7 @@ class MainActivity : AppCompatActivity() {
                     .addCategory(Intent.CATEGORY_BROWSABLE)
             )
         } catch (_: android.content.ActivityNotFoundException) {
-            android.widget.Toast.makeText(this, "No browser found to open the update link", android.widget.Toast.LENGTH_LONG).show()
+            android.widget.Toast.makeText(this, getString(R.string.update_no_browser), android.widget.Toast.LENGTH_LONG).show()
         }
     }
 
