@@ -100,31 +100,6 @@ val LightGlassColors = C1GlassColors(
     pillFill = Color(0xE6FFFFFF)
 )
 
-val DarkGlassColors = C1GlassColors(
-    auraPrimary = Color(0x334E9C78),
-    auraSecondary = Color(0x262E6A78),
-    auraWarm = Color(0x1F8A5A2A),
-    cardTop = Color(0xCC1B2B21),
-    cardBottom = Color(0xB3111C16),
-    raisedTop = Color(0xE622352A),
-    raisedBottom = Color(0xC7182720),
-    subtleTop = Color(0x991A2A20),
-    subtleBottom = Color(0x80111C16),
-    navTop = Color(0xF20E1913),
-    navBottom = Color(0xE60B140F),
-    sheetTop = Color(0xFA16241C),
-    sheetBottom = Color(0xF2111D16),
-    fieldFill = Color(0xCC0D1711),
-    borderTop = Color(0x29FFFFFF),
-    borderBottom = Color(0x0DFFFFFF),
-    borderStrong = Color(0x33FFFFFF),
-    sheen = Color(0x14FFFFFF),
-    ripple = Color(0x33A9D6BC),
-    shadow = Color(0x66000000),
-    topBar = Color(0xE60F1A14),
-    pillFill = Color(0xCC1A2A20)
-)
-
 val LocalGlassColors = staticCompositionLocalOf { LightGlassColors }
 
 /** Current glass material tokens. */

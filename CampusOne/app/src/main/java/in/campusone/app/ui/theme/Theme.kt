@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.os.Build
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -75,45 +74,6 @@ private val LightColorScheme = ColorScheme(
     surfaceContainerLowest = Color.White
 )
 
-private val DarkColorScheme = ColorScheme(
-    primary = Color(0xFF9BD3B5),
-    onPrimary = Color(0xFF0C2A1D),
-    primaryContainer = Color(0xFF22452F),
-    onPrimaryContainer = Color(0xFFD6EDE0),
-    secondary = Color(0xFFA9CDD6),
-    onSecondary = Color(0xFF0E2C34),
-    secondaryContainer = Color(0xFF1D3A3F),
-    onSecondaryContainer = Color(0xFFD4E8ED),
-    tertiary = Color(0xFFE7BD8A),
-    onTertiary = Color(0xFF3B2615),
-    tertiaryContainer = Color(0xFF3D2C1A),
-    onTertiaryContainer = Color(0xFFF3DDC2),
-    error = Color(0xFFFF8A7A),
-    onError = Color(0xFF3B0A04),
-    errorContainer = Color(0xFF4A1E18),
-    onErrorContainer = Color(0xFFFFDAD4),
-    background = Color(0xFF0B120F),
-    onBackground = Color(0xFFEDF4EE),
-    surface = Color(0xFF121C16),
-    onSurface = Color(0xFFEDF4EE),
-    surfaceVariant = Color(0xFF1B2A21),
-    onSurfaceVariant = Color(0xFFA8B9AD),
-    inverseSurface = Color(0xFFE3EDE5),
-    inverseOnSurface = Color(0xFF1A2A21),
-    inversePrimary = Color(0xFF1E634B),
-    surfaceTint = Color(0xFF9BD3B5),
-    outline = Color(0xFF4A5D51),
-    outlineVariant = Color(0xFF2A3A30),
-    scrim = Color(0xCC000000),
-    surfaceBright = Color(0xFF24382B),
-    surfaceDim = Color(0xFF0B120F),
-    surfaceContainer = Color(0xFF121C16),
-    surfaceContainerHigh = Color(0xFF1A2A20),
-    surfaceContainerHighest = Color(0xFF22352A),
-    surfaceContainerLow = Color(0xFF0F1913),
-    surfaceContainerLowest = Color(0xFF080E0B)
-)
-
 private fun Context.findActivity(): Activity? {
     var current: Context = this
     while (current is ContextWrapper) {
@@ -124,7 +84,7 @@ private fun Context.findActivity(): Activity? {
 }
 
 @Composable
-private fun CampusOneSystemBars(darkTheme: Boolean) {
+private fun CampusOneSystemBars() {
     val view = LocalView.current
     val window = LocalContext.current.findActivity()?.window
     if (window != null && !view.isInEditMode) {
@@ -132,8 +92,9 @@ private fun CampusOneSystemBars(darkTheme: Boolean) {
             window.statusBarColor = Color.Transparent.toArgb()
             window.navigationBarColor = Color.Transparent.toArgb()
             WindowCompat.getInsetsController(window, view).apply {
-                isAppearanceLightStatusBars = !darkTheme
-                isAppearanceLightNavigationBars = !darkTheme
+                // The app is light-only, so system bar icons are always dark.
+                isAppearanceLightStatusBars = true
+                isAppearanceLightNavigationBars = true
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 window.isNavigationBarContrastEnforced = false
@@ -189,27 +150,22 @@ fun campusTypography(windowSize: C1WindowSize): Typography {
 @Composable
 fun CampusOneTheme(
     windowSize: C1WindowSize = C1WindowSize.COMPACT,
-    darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
     val reducedMotion = rememberReducedMotion()
-    val extended = if (darkTheme) DarkExtendedColors else LightExtendedColors
-    val components = if (darkTheme) DarkComponentColors else LightComponentColors
-    val glass = if (darkTheme) DarkGlassColors else LightGlassColors
     CompositionLocalProvider(
-        LocalExtendedColors provides extended,
-        LocalComponentColors provides components,
-        LocalGlassColors provides glass,
-        LocalDarkTheme provides darkTheme,
+        LocalExtendedColors provides LightExtendedColors,
+        LocalComponentColors provides LightComponentColors,
+        LocalGlassColors provides LightGlassColors,
         LocalReducedMotion provides reducedMotion,
         LocalWindowSize provides windowSize
     ) {
         MaterialTheme(
-            colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme,
+            colorScheme = LightColorScheme,
             typography = campusTypography(windowSize),
             shapes = CampusOneShapes
         ) {
-            CampusOneSystemBars(darkTheme)
+            CampusOneSystemBars()
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -238,13 +194,6 @@ val LocalComponentColors = staticCompositionLocalOf { LightComponentColors }
 /** Convenience accessor for component colors inside composables. */
 val componentColors: C1ComponentColors
     @Composable get() = LocalComponentColors.current
-
-/** True when the dark palette is active. */
-val LocalDarkTheme = staticCompositionLocalOf { false }
-
-/** Current dark-mode state. */
-val isCampusOneDarkTheme: Boolean
-    @Composable get() = LocalDarkTheme.current
 
 /** True when the system asks for reduced motion. */
 val LocalReducedMotion = `in`.campusone.app.ui.motion.LocalReducedMotion

@@ -50,7 +50,7 @@ fun rememberAppCommands(
         C1Command("more_directory", stringResource(R.string.cmd_directory), campus, Icons.Filled.Contacts, "hod phone contact helpline proctor") { onMore(MoreSubScreen.DIRECTORY) },
         C1Command("more_notifications", stringResource(R.string.cmd_notifications), account, Icons.Filled.Notifications, "alerts inbox bell") { onMore(MoreSubScreen.NOTIFICATIONS) },
         C1Command("more_profile", stringResource(R.string.cmd_profile), account, Icons.Filled.Person, "account name course semester section") { onMore(MoreSubScreen.PROFILE) },
-        C1Command("more_settings", stringResource(R.string.cmd_settings), account, Icons.Filled.Settings, "theme dark language hindi reminders") { onMore(MoreSubScreen.SETTINGS) },
+        C1Command("more_settings", stringResource(R.string.cmd_settings), account, Icons.Filled.Settings, "language hindi reminders") { onMore(MoreSubScreen.SETTINGS) },
         C1Command("more_privacy", stringResource(R.string.cmd_privacy), account, Icons.Filled.Lock, "policy data") { onMore(MoreSubScreen.PRIVACY_POLICY) }
     )
 }
