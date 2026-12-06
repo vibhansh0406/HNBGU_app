@@ -94,6 +94,8 @@
     <string name="post_notice">नई सूचना प्रकाशित करें</string>
     <string name="empty_notices">अभी कोई सूचना नहीं है।</string>
     <string name="empty_notices_hint">आपके CR, शिक्षक और विश्वविद्यालय की सूचनाएं यहां दिखाई देंगी।</string>
+    <string name="notice_no_longer_available">यह सूचना अब उपलब्ध नहीं है।</string>
+    <string name="notice_load_failed">यह सूचना लोड नहीं हो सकी। कनेक्शन जांचें।</string>
     <string name="mark_all_read">सभी पढ़ी हुई करें</string>
     <string name="new_badge">नई</string>
     <string name="notices_search_hint">सूचनाएं खोजें</string>
