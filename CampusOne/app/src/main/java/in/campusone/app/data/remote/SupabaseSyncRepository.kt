@@ -26,9 +26,47 @@ class SupabaseSyncRepository @Inject constructor(
     /** Check if Supabase is configured and user is signed in. */
     fun isSyncedEnabled(): Boolean = currentUserId != null
 
+    private val downloadFailures = java.util.concurrent.atomic.AtomicInteger(0)
+
+    /**
+     * Number of failed bulk downloads since process start. Sync code reads it
+     * before and after a run and only records "synced" when it did not move,
+     * because the download helpers below return an empty list on failure.
+     */
+    fun downloadFailureCount(): Int = downloadFailures.get()
+
+    private fun noteDownloadFailure(response: SupabaseResponse) {
+        if (!response.isSuccess) downloadFailures.incrementAndGet()
+    }
+
+    /**
+     * One tiny request that returns an md5 per synced table (see migration
+     * 202612050001_sync_fingerprint.sql). Null when the RPC is unavailable
+     * (not migrated yet, offline): callers then fall back to downloading.
+     */
+    suspend fun fetchSyncFingerprint(sectionKey: String, collegeId: String): Map<String, String>? {
+        if (!isSyncedEnabled()) return null
+        val response = supabaseClient.rpc(
+            "campusone_sync_fingerprint",
+            mapOf("p_section_key" to sectionKey, "p_college_id" to collegeId)
+        )
+        if (!response.isSuccess) {
+            logFailure("sync fingerprint", response.error)
+            return null
+        }
+        val raw = response.data as? Map<*, *> ?: return null
+        val out = HashMap<String, String>()
+        for ((key, value) in raw) {
+            if (key is String && value is String) out[key] = value
+        }
+        return out.takeIf { it.isNotEmpty() }
+    }
+
     companion object {
         /** Upper bound on rows pulled for any admin listing. */
         const val ADMIN_PAGE_LIMIT = 500
+        /** Cap for the notice feed pulled per sync (newest first). */
+        const val NOTICE_DOWNLOAD_LIMIT = 300
         private const val TAG = "CampusOneSync"
         private val LEGACY_NOTICE_COLUMNS = setOf(
             "id", "section_key", "title", "body", "attachment_url",
@@ -398,6 +436,26 @@ class SupabaseSyncRepository @Inject constructor(
         return Result.success(result.data as? List<Map<String, Any>> ?: emptyList())
     }
 
+    /**
+     * Section notices plus global notices in ONE request (was two), newest
+     * first, capped at [NOTICE_DOWNLOAD_LIMIT]. Same failure contract as
+     * [downloadNotices]: a failure is a Result.failure, never an empty list.
+     */
+    suspend fun downloadSectionAndGlobalNotices(sectionKey: String): Result<List<Map<String, Any>>> {
+        if (!isSyncedEnabled()) return Result.success(emptyList())
+        val result = supabaseClient.from("notices")
+            .select("*")
+            .or("section_key.eq.$sectionKey,section_key.eq.global")
+            .order("created_at", ascending = false)
+            .limit(NOTICE_DOWNLOAD_LIMIT)
+            .execute()
+        if (!result.isSuccess) {
+            logFailure("notice download", result.error)
+            return Result.failure(IllegalStateException(safeError(result.error)))
+        }
+        return Result.success(result.data as? List<Map<String, Any>> ?: emptyList())
+    }
+
     suspend fun downloadAttendanceLogs(uid: String): List<Map<String, Any>> {
         if (!isSyncedEnabled()) return emptyList()
         val result = supabaseClient.from("attendance_logs")
@@ -582,6 +640,7 @@ class SupabaseSyncRepository @Inject constructor(
             .or("section_key.eq.$sectionKey,section_key.eq.global")
             .order("due_date_epoch_millis", ascending = true)
             .execute()
+        noteDownloadFailure(result)
         return result.data as? List<Map<String, Any>> ?: emptyList()
     }
 
@@ -602,6 +661,7 @@ class SupabaseSyncRepository @Inject constructor(
             .eq("section_key", sectionKey)
             .order("exam_date_epoch_millis", ascending = true)
             .execute()
+        noteDownloadFailure(result)
         return result.data as? List<Map<String, Any>> ?: emptyList()
     }
 
@@ -622,6 +682,7 @@ class SupabaseSyncRepository @Inject constructor(
             .eq("section_key", sectionKey)
             .order("created_at", ascending = false)
             .execute()
+        noteDownloadFailure(result)
         return result.data as? List<Map<String, Any>> ?: emptyList()
     }
 
@@ -658,6 +719,7 @@ class SupabaseSyncRepository @Inject constructor(
             .select("*")
             .eq("college_id", collegeId)
             .execute()
+        noteDownloadFailure(result)
         return result.data as? List<Map<String, Any>> ?: emptyList()
     }
 
