@@ -305,6 +305,7 @@ class StudyAndCampusRepository @Inject constructor(
                     "RESOURCE" -> studyDao.deleteResourceByCr(id)
                     "CLUB" -> campusLifeDao.deleteClub(id)
                     "EVENT" -> campusLifeDao.deleteEvent(id)
+                    "DIRECTORY_CONTACT" -> campusLifeDao.deleteDirectoryContacts(listOf(id))
                     "LOST_FOUND" -> campusLifeDao.deleteLostFoundById(id)
                     "TIMETABLE_SLOT" -> timetableDao.deleteSlot(id)
                 }
