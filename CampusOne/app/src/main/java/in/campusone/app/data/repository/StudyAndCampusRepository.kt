@@ -35,6 +35,8 @@ import `in`.campusone.app.data.remote.FileStore
 import `in`.campusone.app.data.remote.StorageBuckets
 import `in`.campusone.app.data.remote.SupabaseClient
 import `in`.campusone.app.data.remote.SupabaseSyncRepository
+import `in`.campusone.app.data.sync.SyncPolicy
+import `in`.campusone.app.data.sync.SyncStateStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -56,7 +58,8 @@ class StudyAndCampusRepository @Inject constructor(
     private val supabaseClient: SupabaseClient,
     private val supabaseSync: SupabaseSyncRepository,
     private val authManager: AuthManager,
-    private val fileStore: FileStore
+    private val fileStore: FileStore,
+    private val syncStateStore: SyncStateStore
 ) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
@@ -86,7 +89,11 @@ class StudyAndCampusRepository @Inject constructor(
         else Result.failure(IllegalStateException("Could not send role request"))
     }
 
-    suspend fun ensureStudyAndCampusSeeded(sectionKey: String, collegeId: String = "hnbgu") {
+    suspend fun ensureStudyAndCampusSeeded(
+        sectionKey: String,
+        collegeId: String = "hnbgu",
+        forceRefresh: Boolean = false
+    ) {
         val profile = prefs.userProfile.first()
         // Local bootstrap is allowed for every role; scope checks guard moderator
         // writes only (see SecurityUtils.requireScopeMatch at write call sites).
@@ -101,8 +108,16 @@ class StudyAndCampusRepository @Inject constructor(
         // Curated official HNBGU directory is available offline on every fresh install.
         if (collegeId == "hnbgu") seedOfficialDirectory(collegeId)
 
-        // Sync from Supabase if user is signed in (permanent backend)
-        if (supabaseSync.isSyncedEnabled()) {
+        // Sync from Supabase if user is signed in (permanent backend).
+        // Gated: persisted check interval -> fingerprint RPC -> 24 h safety net.
+        val studyGateKey = authManager.currentUserId()?.let { "study:$it:$sectionKey:$collegeId" }
+        val studyGate = if (supabaseSync.isSyncedEnabled() && studyGateKey != null) {
+            evaluateStudySyncGate(studyGateKey, sectionKey, collegeId, forceRefresh)
+        } else {
+            null
+        }
+        if (studyGate != null && studyGate.shouldDownload) {
+            val failuresBefore = supabaseSync.downloadFailureCount()
             val remoteExams = supabaseSync.downloadExams(sectionKey)
             if (remoteExams.isNotEmpty()) {
                 studyDao.upsertExams(remoteExams.map { map ->
@@ -273,12 +288,53 @@ class StudyAndCampusRepository @Inject constructor(
                     )
                 })
             }
+
+            // Record success only if no download failed (the helpers return an
+            // empty list on failure, which must not look like "nothing changed").
+            if (supabaseSync.downloadFailureCount() == failuresBefore && remoteLostFound.isSuccess) {
+                syncStateStore.markFullSync(studyGate.key, studyGate.fingerprint)
+            }
         }
 
         // No hardcoded demo content: the app starts empty and is populated from
         // Supabase (admin-published data) and user-created records.
         val cutoff = System.currentTimeMillis() - CampusLifeEngine.AUTO_ARCHIVE_WINDOW_MILLIS
         campusLifeDao.autoArchiveOldLostFound(cutoff)
+    }
+
+    private data class StudySyncGate(
+        val key: String,
+        val shouldDownload: Boolean,
+        val fingerprint: String?
+    )
+
+    private suspend fun evaluateStudySyncGate(
+        key: String,
+        sectionKey: String,
+        collegeId: String,
+        forceRefresh: Boolean
+    ): StudySyncGate {
+        val now = System.currentTimeMillis()
+        if (!forceRefresh && SyncPolicy.withinCheckInterval(now, syncStateStore.lastCheckAt(key))) {
+            return StudySyncGate(key, shouldDownload = false, fingerprint = null)
+        }
+        runCatching { authManager.ensureFreshToken() }
+        val fingerprint = SyncPolicy.fingerprintOf(
+            supabaseSync.fetchSyncFingerprint(sectionKey, collegeId),
+            SyncPolicy.STUDY_FINGERPRINT_KEYS
+        )
+        val action = SyncPolicy.decide(
+            now = now,
+            lastFullAt = syncStateStore.lastFullAt(key),
+            storedFingerprint = syncStateStore.fingerprint(key),
+            serverFingerprint = fingerprint,
+            force = forceRefresh
+        )
+        if (action == SyncPolicy.Action.SKIP) {
+            syncStateStore.markChecked(key, now)
+            return StudySyncGate(key, shouldDownload = false, fingerprint = fingerprint)
+        }
+        return StudySyncGate(key, shouldDownload = true, fingerprint = fingerprint)
     }
 
     private suspend fun seedOfficialDirectory(collegeId: String) {

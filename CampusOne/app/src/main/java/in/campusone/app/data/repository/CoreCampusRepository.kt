@@ -11,6 +11,8 @@ import `in`.campusone.app.data.remote.FileStore
 import `in`.campusone.app.data.remote.StorageBuckets
 import `in`.campusone.app.data.remote.SupabaseClient
 import `in`.campusone.app.data.remote.SupabaseSyncRepository
+import `in`.campusone.app.data.sync.SyncPolicy
+import `in`.campusone.app.data.sync.SyncStateStore
 import `in`.campusone.app.data.local.entity.AttendanceLogEntity
 import `in`.campusone.app.data.local.entity.NoticeEntity
 import `in`.campusone.app.data.local.entity.SubjectEntity
@@ -47,7 +49,8 @@ class CoreCampusRepository @Inject constructor(
     private val supabaseClient: SupabaseClient,
     private val supabaseSync: SupabaseSyncRepository,
     private val authManager: AuthManager,
-    private val fileStore: FileStore
+    private val fileStore: FileStore,
+    private val syncStateStore: SyncStateStore
 ) {
 
     companion object {
@@ -167,28 +170,80 @@ class CoreCampusRepository @Inject constructor(
             ) {
                 return@withLock Result.success(Unit)
             }
-            runCatching { seedSectionData(sectionKey) }.also {
+            runCatching { seedSectionData(sectionKey, forceRefresh) }.also {
                 lastSyncAtMillis = System.currentTimeMillis()
                 lastSyncSectionKey = sectionKey
             }
         }
     }
 
-    private suspend fun seedSectionData(sectionKey: String) {
+    /**
+     * Three layers keep this cheap for thousands of devices (see
+     * data/sync/SyncState.kt): a persisted 20 min check interval (no request),
+     * a tiny fingerprint RPC (no download when nothing changed) and a 24 h
+     * full-refresh safety net. [forceRefresh] (pull-to-refresh, profile edit)
+     * bypasses all of them.
+     */
+    private suspend fun seedSectionData(sectionKey: String, forceRefresh: Boolean = false) {
         val profile = prefs.userProfile.first()
         if (profile.sectionKey != sectionKey) return
         if (!supabaseSync.isSyncedEnabled()) return
 
+        val uid = authManager.currentUserId() ?: return
+        val coreKey = "core:$uid:$sectionKey"
+        val timetableKey = "timetable:$uid:$sectionKey"
+        val now = System.currentTimeMillis()
+
+        if (!forceRefresh &&
+            SyncPolicy.withinCheckInterval(now, syncStateStore.lastCheckAt(coreKey))
+        ) return
+
         runCatching { authManager.ensureFreshToken() }
         if (!supabaseSync.isSyncedEnabled()) return
 
+        val serverFingerprint = SyncPolicy.fingerprintOf(
+            supabaseSync.fetchSyncFingerprint(sectionKey, profile.collegeId),
+            SyncPolicy.CORE_FINGERPRINT_KEYS
+        )
+        val noticesAction = SyncPolicy.decide(
+            now = now,
+            lastFullAt = syncStateStore.lastFullAt(coreKey),
+            storedFingerprint = syncStateStore.fingerprint(coreKey),
+            serverFingerprint = serverFingerprint,
+            force = forceRefresh
+        )
+        val timetableDue = forceRefresh || SyncPolicy.isOlderThan(
+            now, syncStateStore.lastFullAt(timetableKey), SyncPolicy.TIMETABLE_MAX_AGE_MILLIS
+        )
+
+        // Timetable is independent — its failure must not block notices.
+        if (timetableDue && syncTimetable(profile, sectionKey)) {
+            syncStateStore.markFullSync(timetableKey, null, now)
+        }
+        if (noticesAction == SyncPolicy.Action.DOWNLOAD) {
+            if (syncNotices(sectionKey)) {
+                syncStateStore.markFullSync(coreKey, serverFingerprint, now)
+            }
+        } else {
+            syncStateStore.markChecked(coreKey, now)
+        }
+
+        restoreAttendanceFromCloud()
+    }
+
+    /** @return true when the download succeeded and local rows were replaced. */
+    private suspend fun syncTimetable(profile: UserProfile, sectionKey: String): Boolean {
         // Download timetable independently — failure should not block notices sync
-        val remoteTimetable: List<Map<String, Any>> = supabaseSync.downloadStudentTimetable(
+        // A failed request must not be mistaken for "not published": keep the
+        // cached timetable and report failure so the caller retries later.
+        val timetableResult = supabaseSync.downloadStudentTimetable(
             courseId = profile.courseId,
             courseName = profile.courseName,
             semester = profile.semester,
             section = profile.section
-        ).getOrDefault(emptyList())
+        )
+        if (timetableResult.isFailure) return false
+        val remoteTimetable: List<Map<String, Any>> = timetableResult.getOrThrow()
 
         val visibleTimetable = remoteTimetable.filter { map ->
             val audience = AudienceTarget.fromRemote(map["audience"])
@@ -231,17 +286,19 @@ class CoreCampusRepository @Inject constructor(
                 )
             }
         if (subjects.isNotEmpty()) attendanceDao.upsertSubjects(subjects)
+        return true
+    }
 
+    /** @return true when the download succeeded and the local feed was replaced. */
+    private suspend fun syncNotices(sectionKey: String): Boolean {
         // Replace the local notice feed only when BOTH cloud snapshots succeeded.
         // A network/RLS failure must never be mistaken for an empty feed, otherwise
         // a device could wipe its cached notices even though nothing was deleted.
-        val sectionNoticesResult = supabaseSync.downloadNotices(sectionKey)
-        val globalNoticesResult = supabaseSync.downloadNotices("global")
-        if (sectionNoticesResult.isSuccess && globalNoticesResult.isSuccess) {
-            val sectionNotices = sectionNoticesResult.getOrThrow()
-            val globalNotices = globalNoticesResult.getOrThrow()
+        val noticesResult = supabaseSync.downloadSectionAndGlobalNotices(sectionKey)
+        if (noticesResult.isFailure) return false
+        run {
             val profile = prefs.userProfile.first()
-            val remoteNotices = (sectionNotices + globalNotices)
+            val remoteNotices = noticesResult.getOrThrow()
                 .distinctBy { it["id"] }
                 .filter { map ->
                     val audience = AudienceTarget.fromRemote(map["audience"])
@@ -281,8 +338,7 @@ class CoreCampusRepository @Inject constructor(
                 )
             })
         }
-
-        restoreAttendanceFromCloud()
+        return true
     }
 
     private suspend fun restoreAttendanceFromCloud() {
