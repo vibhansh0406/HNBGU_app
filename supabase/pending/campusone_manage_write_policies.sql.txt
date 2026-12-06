@@ -1,0 +1,66 @@
+-- NOT APPLIED: conflicts with PR #19 moderator scope; see R5.
+-- Owner decision (2026-12-06): moderators may write like an owner with a few
+-- capabilities less, so PR #16's own-college write policies must not run.
+-- Production policies remain the source of truth.
+
+-- Authenticated writes are restricted to admin/owner, or an assigned moderator
+-- scoped to their own college/section. Deletes continue through the moderation RPC.
+grant insert, update on public.assignments, public.exams, public.syllabus_topics, public.subjects to authenticated;
+grant insert, update on public.clubs, public.campus_events, public.directory_contacts to authenticated;
+
+drop policy if exists campusone_manage_assignments_insert on public.assignments;
+create policy campusone_manage_assignments_insert on public.assignments
+  for insert to authenticated with check (public.campusone_can_manage_section(section_key, 'MANAGE_ASSIGNMENTS'));
+drop policy if exists campusone_manage_assignments_update on public.assignments;
+create policy campusone_manage_assignments_update on public.assignments
+  for update to authenticated using (public.campusone_can_manage_section(section_key, 'MANAGE_ASSIGNMENTS'))
+  with check (public.campusone_can_manage_section(section_key, 'MANAGE_ASSIGNMENTS'));
+
+drop policy if exists campusone_manage_exams_insert on public.exams;
+create policy campusone_manage_exams_insert on public.exams
+  for insert to authenticated with check (public.campusone_can_manage_section(section_key, 'MANAGE_ASSIGNMENTS'));
+drop policy if exists campusone_manage_exams_update on public.exams;
+create policy campusone_manage_exams_update on public.exams
+  for update to authenticated using (public.campusone_can_manage_section(section_key, 'MANAGE_ASSIGNMENTS'))
+  with check (public.campusone_can_manage_section(section_key, 'MANAGE_ASSIGNMENTS'));
+
+drop policy if exists campusone_manage_syllabus_insert on public.syllabus_topics;
+create policy campusone_manage_syllabus_insert on public.syllabus_topics
+  for insert to authenticated with check (public.campusone_can_manage_section(section_key, 'MANAGE_ASSIGNMENTS'));
+drop policy if exists campusone_manage_syllabus_update on public.syllabus_topics;
+create policy campusone_manage_syllabus_update on public.syllabus_topics
+  for update to authenticated using (public.campusone_can_manage_section(section_key, 'MANAGE_ASSIGNMENTS'))
+  with check (public.campusone_can_manage_section(section_key, 'MANAGE_ASSIGNMENTS'));
+
+drop policy if exists campusone_manage_subjects_insert on public.subjects;
+create policy campusone_manage_subjects_insert on public.subjects
+  for insert to authenticated with check (public.campusone_can_manage_section(section_key, 'MANAGE_TIMETABLE'));
+drop policy if exists campusone_manage_subjects_update on public.subjects;
+create policy campusone_manage_subjects_update on public.subjects
+  for update to authenticated using (public.campusone_can_manage_section(section_key, 'MANAGE_TIMETABLE'))
+  with check (public.campusone_can_manage_section(section_key, 'MANAGE_TIMETABLE'));
+
+drop policy if exists campusone_manage_clubs_insert on public.clubs;
+create policy campusone_manage_clubs_insert on public.clubs
+  for insert to authenticated with check (public.campusone_can_manage_college(college_id, 'MANAGE_EVENTS'));
+drop policy if exists campusone_manage_clubs_update on public.clubs;
+create policy campusone_manage_clubs_update on public.clubs
+  for update to authenticated using (public.campusone_can_manage_college(college_id, 'MANAGE_EVENTS'))
+  with check (public.campusone_can_manage_college(college_id, 'MANAGE_EVENTS'));
+
+drop policy if exists campusone_manage_events_insert on public.campus_events;
+create policy campusone_manage_events_insert on public.campus_events
+  for insert to authenticated with check (public.campusone_can_manage_college(college_id, 'MANAGE_EVENTS'));
+drop policy if exists campusone_manage_events_update on public.campus_events;
+create policy campusone_manage_events_update on public.campus_events
+  for update to authenticated using (public.campusone_can_manage_college(college_id, 'MANAGE_EVENTS'))
+  with check (public.campusone_can_manage_college(college_id, 'MANAGE_EVENTS'));
+
+drop policy if exists campusone_manage_directory_insert on public.directory_contacts;
+create policy campusone_manage_directory_insert on public.directory_contacts
+  for insert to authenticated with check (public.campusone_is_owner() or public.campusone_caller_role() = 'ADMIN');
+drop policy if exists campusone_manage_directory_update on public.directory_contacts;
+create policy campusone_manage_directory_update on public.directory_contacts
+  for update to authenticated using (public.campusone_is_owner() or public.campusone_caller_role() = 'ADMIN')
+  with check (public.campusone_is_owner() or public.campusone_caller_role() = 'ADMIN');
+
