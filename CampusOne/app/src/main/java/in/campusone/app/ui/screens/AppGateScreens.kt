@@ -38,6 +38,8 @@ import `in`.campusone.app.data.config.DismissedUpdate
 import `in`.campusone.app.data.config.UpdateKind
 import `in`.campusone.app.data.config.UpdatePolicy
 import `in`.campusone.app.data.config.UpdateStatus
+import `in`.campusone.app.ui.theme.C1Spacing
+import `in`.campusone.app.ui.theme.LocalWindowSize
 import `in`.campusone.app.ui.theme.c1ScreenBackground
 
 /** English / Hindi without touching the resource files (keeps this patch merge-safe). */
@@ -98,7 +100,7 @@ private fun FullScreenMessage(
         Column(
             modifier = Modifier
                 .widthIn(max = 480.dp)
-                .padding(horizontal = 28.dp)
+                .padding(horizontal = C1Spacing.pagePadding(LocalWindowSize.current))
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
@@ -109,14 +111,14 @@ private fun FullScreenMessage(
                 modifier = Modifier.size(56.dp),
                 tint = MaterialTheme.colorScheme.primary
             )
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(C1Spacing.xl))
             Text(
                 text = title,
                 style = MaterialTheme.typography.headlineSmall,
                 textAlign = TextAlign.Center
             )
             if (message.isNotBlank()) {
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(C1Spacing.md))
                 Text(
                     text = message,
                     style = MaterialTheme.typography.bodyMedium,
@@ -125,11 +127,11 @@ private fun FullScreenMessage(
                 )
             }
             if (primaryLabel != null) {
-                Spacer(Modifier.height(28.dp))
+                Spacer(Modifier.height(C1Spacing.xxl))
                 Button(onClick = onPrimary, modifier = Modifier.fillMaxWidth()) { Text(primaryLabel) }
             }
             if (secondaryLabel != null) {
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(C1Spacing.sm))
                 TextButton(onClick = onSecondary) { Text(secondaryLabel) }
             }
         }
@@ -184,7 +186,7 @@ fun OptionalUpdateDialog(
                         text = tr("Version ${status.versionName}", "वर्शन ${status.versionName}"),
                         style = MaterialTheme.typography.titleSmall
                     )
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(C1Spacing.sm))
                 }
                 Text(
                     text = status.notes.trim().ifBlank {
@@ -241,11 +243,11 @@ fun AnnouncementBanner(text: String, modifier: Modifier = Modifier) {
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = C1Spacing.lg, vertical = C1Spacing.sm),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(Icons.Filled.Campaign, contentDescription = null, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.size(10.dp))
+            Spacer(Modifier.size(C1Spacing.sm))
             Text(
                 text = text,
                 style = MaterialTheme.typography.bodySmall,
