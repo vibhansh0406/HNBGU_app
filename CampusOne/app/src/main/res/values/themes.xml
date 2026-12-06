@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.CampusOne" parent="Theme.Material3.DayNight.NoActionBar">
+    <style name="Theme.CampusOne" parent="Theme.Material3.Light.NoActionBar">
         <item name="colorPrimary">#1E634B</item>
         <item name="colorPrimaryContainer">#E4F0E7</item>
         <item name="colorOnPrimaryContainer">#163D2E</item>
@@ -11,7 +11,7 @@
         <item name="android:windowLightNavigationBar">true</item>
         <item name="android:forceDarkAllowed">false</item>
     </style>
-    <style name="Theme.CampusOne.Splash" parent="Theme.Material3.DayNight.NoActionBar">
+    <style name="Theme.CampusOne.Splash" parent="Theme.Material3.Light.NoActionBar">
         <item name="android:windowBackground">@color/campusone_background</item>
         <item name="android:forceDarkAllowed">false</item>
     </style>

@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -52,6 +53,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -104,6 +106,7 @@ private enum class NoticeFilter { ALL, PINNED, UNREAD, OFFICIAL }
 private val noticeCategories = listOf("GENERAL", "ACADEMIC", "EXAM", "EVENT", "URGENT", "PLACEMENT")
 private val noticePriorities = listOf("LOW", "NORMAL", "HIGH", "URGENT")
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NoticeBoardScreen(
     uiState: CoreUiState,
@@ -126,7 +129,9 @@ fun NoticeBoardScreen(
     focusNoticeId: String? = null,
     onFocusConsumed: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
-    onOpenProfile: () -> Unit = {}
+    onOpenProfile: () -> Unit = {},
+    isRefreshing: Boolean = false,
+    onRefresh: () -> Unit = {}
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var filterIndex by rememberSaveable { mutableIntStateOf(0) }
@@ -210,9 +215,14 @@ fun NoticeBoardScreen(
                 collapsedTitle = stringResource(R.string.notices_title),
                 collapseProgress = collapseProgress
             )
+            PullToRefreshBox(
+                isRefreshing = isRefreshing,
+                onRefresh = onRefresh,
+                modifier = Modifier.weight(1f)
+            ) {
             LazyColumn(
                 state = listState,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = C1Spacing.lg,
                 end = C1Spacing.lg,
@@ -371,6 +381,7 @@ fun NoticeBoardScreen(
                 }
             }
         }
+            }
         }
     }
         }
