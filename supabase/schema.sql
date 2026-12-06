@@ -1274,7 +1274,7 @@ create index if not exists lost_found_college_idx on public.lost_found_items (co
 -- uploads reuse the same object automatically.
 -- =========================================================================
 insert into storage.buckets (id, name, public)
-values ('study-resources', 'study-resources', true)
+values ('study-resources', 'study-resources', false)
 on conflict (id) do nothing;
 
 drop policy if exists "campusone_storage_read" on storage.objects;
