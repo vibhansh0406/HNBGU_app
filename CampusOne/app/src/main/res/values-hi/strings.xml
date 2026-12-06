@@ -391,4 +391,5 @@
     <plurals name="hub_tile_contacts"><item quantity="one">%1$d संपर्क</item><item quantity="other">%1$d संपर्क</item></plurals>
     <plurals name="notifications_count"><item quantity="one">%1$d अलर्ट</item><item quantity="other">%1$d अलर्ट</item></plurals>
     <plurals name="event_in_days"><item quantity="one">%1$d दिन में</item><item quantity="other">%1$d दिनों में</item></plurals>
+    <string name="update_no_browser">अपडेट लिंक खोलने के लिए कोई ब्राउज़र नहीं मिला</string>
 </resources>

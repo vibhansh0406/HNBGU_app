@@ -449,4 +449,5 @@
     <plurals name="hub_tile_contacts"><item quantity="one">%1$d contact</item><item quantity="other">%1$d contacts</item></plurals>
     <plurals name="notifications_count"><item quantity="one">%1$d alert</item><item quantity="other">%1$d alerts</item></plurals>
     <plurals name="event_in_days"><item quantity="one">In %1$d day</item><item quantity="other">In %1$d days</item></plurals>
+    <string name="update_no_browser">No browser found to open the update link</string>
 </resources>
