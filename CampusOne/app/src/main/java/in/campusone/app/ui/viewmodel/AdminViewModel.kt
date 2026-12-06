@@ -281,6 +281,20 @@ class AdminViewModel @Inject constructor(
         }
     }
 
+    private suspend fun deleteSharedContent(
+        targetType: String,
+        targetId: String,
+        successMessage: String,
+        localDelete: suspend () -> Unit
+    ) {
+        if (!repository.adminModerateContent(targetType, targetId, "DELETE")) {
+            _messages.emit("Server rejected deletion. Nothing was removed locally; retry.")
+            return
+        }
+        localDelete()
+        _messages.emit(successMessage)
+    }
+
     // =========================================================================
     // SUBJECTS
     // =========================================================================
@@ -293,9 +307,9 @@ class AdminViewModel @Inject constructor(
 
     fun deleteSubject(subjectId: String) {
         viewModelScope.launch {
-            repository.deleteSubject(subjectId)
-            val ok = repository.deleteSubjectRemote(subjectId)
-            _messages.emit(if (ok) "Subject removed" else "Subject removed on this device, but cloud deletion failed. Check connection and retry.")
+            deleteSharedContent("SUBJECT", subjectId, "Subject removed") {
+                repository.deleteSubject(subjectId)
+            }
         }
     }
 
@@ -341,11 +355,19 @@ class AdminViewModel @Inject constructor(
         }
     }
 
+    fun deleteTimetableSlot(slotId: String, sectionKey: String) {
+        viewModelScope.launch {
+            val removed = repository.deleteTimetableSlot(slotId, sectionKey)
+            _messages.emit(
+                if (removed) "Timetable slot deleted"
+                else "Server rejected deletion. Nothing was removed locally; retry."
+            )
+        }
+    }
+
     fun deleteTimetableImport(importId: String) {
         viewModelScope.launch {
-            val outcome = repository.deleteTimetableImport(importId)
-            val ok = repository.deleteTimetableImportRemote(importId)
-            _messages.emit(if (ok) outcome.message else "Import removed on this device, but cloud deletion failed. Check connection and retry.")
+            _messages.emit(repository.deleteTimetableImport(importId).message)
         }
     }
 
@@ -441,9 +463,9 @@ class AdminViewModel @Inject constructor(
 
     fun deleteAssignment(id: String) {
         viewModelScope.launch {
-            repository.deleteAssignment(id)
-            val ok = repository.deleteAssignmentRemote(id)
-            _messages.emit(if (ok) "Assignment deleted" else "Assignment removed on this device, but cloud deletion failed. Check connection and retry.")
+            deleteSharedContent("ASSIGNMENT", id, "Assignment deleted") {
+                repository.deleteAssignment(id)
+            }
         }
     }
 
@@ -466,9 +488,9 @@ class AdminViewModel @Inject constructor(
 
     fun deleteExam(id: String) {
         viewModelScope.launch {
-            repository.deleteExam(id)
-            val ok = repository.deleteExamRemote(id)
-            _messages.emit(if (ok) "Exam deleted" else "Exam removed on this device, but cloud deletion failed. Check connection and retry.")
+            deleteSharedContent("EXAM", id, "Exam deleted") {
+                repository.deleteExam(id)
+            }
         }
     }
 
@@ -484,9 +506,9 @@ class AdminViewModel @Inject constructor(
 
     fun deleteSyllabusTopic(id: String) {
         viewModelScope.launch {
-            repository.deleteSyllabusTopic(id)
-            val ok = repository.deleteSyllabusTopicRemote(id)
-            _messages.emit(if (ok) "Syllabus topic removed" else "Topic removed on this device, but cloud deletion failed. Check connection and retry.")
+            deleteSharedContent("SYLLABUS_TOPIC", id, "Syllabus topic removed") {
+                repository.deleteSyllabusTopic(id)
+            }
         }
     }
 
@@ -511,9 +533,9 @@ class AdminViewModel @Inject constructor(
 
     fun deleteStudyResource(id: String) {
         viewModelScope.launch {
-            repository.deleteStudyResource(id)
-            val ok = repository.deleteStudyResourceRemote(id)
-            _messages.emit(if (ok) "Resource removed" else "Resource removed on this device, but cloud deletion failed. Check connection and retry.")
+            deleteSharedContent("RESOURCE", id, "Resource removed") {
+                repository.deleteStudyResource(id)
+            }
         }
     }
 
@@ -536,9 +558,9 @@ class AdminViewModel @Inject constructor(
 
     fun deleteClub(clubId: String) {
         viewModelScope.launch {
-            repository.deleteClub(clubId)
-            val ok = repository.deleteClubRemote(clubId)
-            _messages.emit(if (ok) "Club deleted" else "Club removed on this device, but cloud deletion failed. Check connection and retry.")
+            deleteSharedContent("CLUB", clubId, "Club deleted") {
+                repository.deleteClub(clubId)
+            }
         }
     }
 
@@ -570,9 +592,9 @@ class AdminViewModel @Inject constructor(
 
     fun deleteEvent(eventId: String) {
         viewModelScope.launch {
-            repository.deleteEvent(eventId)
-            val ok = repository.deleteEventRemote(eventId)
-            _messages.emit(if (ok) "Event deleted" else "Event removed on this device, but cloud deletion failed. Check connection and retry.")
+            deleteSharedContent("EVENT", eventId, "Event deleted") {
+                repository.deleteEvent(eventId)
+            }
         }
     }
 
@@ -624,9 +646,9 @@ class AdminViewModel @Inject constructor(
 
     fun deleteDirectoryContact(id: String) {
         viewModelScope.launch {
-            repository.deleteDirectoryContact(id)
-            val ok = repository.deleteDirectoryContactRemote(id)
-            _messages.emit(if (ok) "Directory contact deleted" else "Contact removed on this device, but cloud deletion failed. Check connection and retry.")
+            deleteSharedContent("DIRECTORY_CONTACT", id, "Directory contact deleted") {
+                repository.deleteDirectoryContact(id)
+            }
         }
     }
 

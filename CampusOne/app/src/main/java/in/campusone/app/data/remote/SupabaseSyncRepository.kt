@@ -737,80 +737,55 @@ class SupabaseSyncRepository @Inject constructor(
             .select("*")
             .eq("college_id", collegeId)
             .execute()
+        noteDownloadFailure(result)
         return result.data as? List<Map<String, Any>> ?: emptyList()
     }
 
     suspend fun deleteLostFound(itemId: String): Boolean =
-        callAdmin(
-            "admin_moderate_content",
-            mapOf(
-                "p_target_type" to "LOST_FOUND",
-                "p_target_id" to itemId,
-                "p_action" to "DELETE"
-            )
+        adminModerateContent("LOST_FOUND", itemId, "DELETE")
+
+    suspend fun deleteAssignmentRemote(id: String): Boolean =
+        adminModerateContent("ASSIGNMENT", id, "DELETE")
+
+    suspend fun deleteExamRemote(id: String): Boolean =
+        adminModerateContent("EXAM", id, "DELETE")
+
+    suspend fun deleteSyllabusTopicRemote(id: String): Boolean =
+        adminModerateContent("SYLLABUS_TOPIC", id, "DELETE")
+
+    suspend fun deleteStudyResourceRemote(id: String): Boolean =
+        adminModerateContent("RESOURCE", id, "DELETE")
+
+    suspend fun deleteClubRemote(id: String): Boolean =
+        adminModerateContent("CLUB", id, "DELETE")
+
+    suspend fun deleteEventRemote(id: String): Boolean =
+        adminModerateContent("EVENT", id, "DELETE")
+
+    suspend fun deleteDirectoryContactRemote(id: String): Boolean =
+        adminModerateContent("DIRECTORY_CONTACT", id, "DELETE")
+
+    suspend fun deleteSubjectRemote(id: String): Boolean =
+        adminModerateContent("SUBJECT", id, "DELETE")
+
+    suspend fun deleteTimetableSlotRemote(id: String): Boolean =
+        adminModerateContent("TIMETABLE_SLOT", id, "DELETE")
+
+    suspend fun downloadDeletedContentTombstones(
+        sectionKey: String,
+        collegeId: String
+    ): List<Map<String, Any>> {
+        if (!isSyncedEnabled()) return emptyList()
+        val result = supabaseClient.rpc(
+            "campusone_list_deleted_content",
+            mapOf("p_section_key" to sectionKey, "p_college_id" to collegeId)
         )
-
-    suspend fun deleteAssignmentRemote(id: String): Boolean {
-        if (!isSyncedEnabled()) return false
-        val result = supabaseClient.from("assignments").eq("id", id).delete()
-        if (!result.isSuccess) logFailure("assignment delete", result.error)
-        return result.isSuccess
-    }
-
-    suspend fun deleteExamRemote(id: String): Boolean {
-        if (!isSyncedEnabled()) return false
-        val result = supabaseClient.from("exams").eq("id", id).delete()
-        if (!result.isSuccess) logFailure("exam delete", result.error)
-        return result.isSuccess
-    }
-
-    suspend fun deleteSyllabusTopicRemote(id: String): Boolean {
-        if (!isSyncedEnabled()) return false
-        val result = supabaseClient.from("syllabus_topics").eq("id", id).delete()
-        if (!result.isSuccess) logFailure("syllabus topic delete", result.error)
-        return result.isSuccess
-    }
-
-    suspend fun deleteStudyResourceRemote(id: String): Boolean {
-        if (!isSyncedEnabled()) return false
-        val result = supabaseClient.from("study_resources").eq("id", id).delete()
-        if (!result.isSuccess) logFailure("study resource delete", result.error)
-        return result.isSuccess
-    }
-
-    suspend fun deleteClubRemote(id: String): Boolean {
-        if (!isSyncedEnabled()) return false
-        val result = supabaseClient.from("clubs").eq("id", id).delete()
-        if (!result.isSuccess) logFailure("club delete", result.error)
-        return result.isSuccess
-    }
-
-    suspend fun deleteEventRemote(id: String): Boolean {
-        if (!isSyncedEnabled()) return false
-        val result = supabaseClient.from("campus_events").eq("id", id).delete()
-        if (!result.isSuccess) logFailure("event delete", result.error)
-        return result.isSuccess
-    }
-
-    suspend fun deleteDirectoryContactRemote(id: String): Boolean {
-        if (!isSyncedEnabled()) return false
-        val result = supabaseClient.from("directory_contacts").eq("id", id).delete()
-        if (!result.isSuccess) logFailure("directory contact delete", result.error)
-        return result.isSuccess
-    }
-
-    suspend fun deleteSubjectRemote(id: String): Boolean {
-        if (!isSyncedEnabled()) return false
-        val result = supabaseClient.from("subjects").eq("id", id).delete()
-        if (!result.isSuccess) logFailure("subject delete", result.error)
-        return result.isSuccess
-    }
-
-    suspend fun deleteTimetableImportRemote(id: String): Boolean {
-        if (!isSyncedEnabled()) return false
-        val result = supabaseClient.from("timetable_imports").eq("id", id).delete()
-        if (!result.isSuccess) logFailure("timetable import delete", result.error)
-        return result.isSuccess
+        noteDownloadFailure(result)
+        if (!result.isSuccess) {
+            logFailure("deleted content sync", result.error)
+            return emptyList()
+        }
+        return result.data as? List<Map<String, Any>> ?: emptyList()
     }
 
     // =========================================================================

@@ -483,8 +483,10 @@ class AdminRepository @Inject constructor(
     suspend fun upsertTimetableSlots(slots: List<TimetableSlotEntity>) =
         timetableDao.upsertSlots(slots)
 
-    suspend fun deleteTimetableSlot(slotId: String, sectionKey: String) {
+    suspend fun deleteTimetableSlot(slotId: String, sectionKey: String): Boolean {
+        if (!supabaseSync.deleteTimetableSlotRemote(slotId)) return false
         timetableDao.deleteSlot(slotId)
+        return true
     }
 
     // Remote timetable operations (admin only)
@@ -776,8 +778,10 @@ class AdminRepository @Inject constructor(
     suspend fun deleteClubRemote(id: String): Boolean = supabaseSync.deleteClubRemote(id)
     suspend fun deleteEventRemote(id: String): Boolean = supabaseSync.deleteEventRemote(id)
     suspend fun deleteDirectoryContactRemote(id: String): Boolean = supabaseSync.deleteDirectoryContactRemote(id)
+    suspend fun adminModerateContent(targetType: String, targetId: String, action: String): Boolean =
+        supabaseSync.adminModerateContent(targetType, targetId, action)
+
     suspend fun deleteSubjectRemote(id: String): Boolean = supabaseSync.deleteSubjectRemote(id)
-    suspend fun deleteTimetableImportRemote(id: String): Boolean = supabaseSync.deleteTimetableImportRemote(id)
 
     // =========================================================================
     // DIRECTORY

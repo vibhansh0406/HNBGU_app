@@ -43,6 +43,21 @@ class CommunityRepository @Inject constructor(
         val remote = supabaseSync.downloadCommunityPosts(profile.collegeId, limit = PAGE_SIZE)
         val liked = supabaseSync.downloadMyCommunityLikes(profile.uid, remote.mapNotNull { it["id"] as? String })
         dao.upsertPosts(remote.map { it.toPostEntity(liked) })
+
+        // Remove posts/comments deleted on another device, including while this device was offline.
+        supabaseSync.downloadDeletedContentTombstones("global", profile.collegeId).forEach { marker ->
+            val id = marker["target_id"] as? String ?: return@forEach
+            when ((marker["target_type"] as? String)?.uppercase()) {
+                "COMMUNITY_POST" -> dao.deletePost(id)
+                "COMMUNITY_COMMENT" -> {
+                    val comment = dao.getComment(id)
+                    dao.deleteComment(id)
+                    comment?.postId?.let { postId ->
+                        dao.setPostCommentCount(postId, dao.getComments(postId).size)
+                    }
+                }
+            }
+        }
     }
 
     suspend fun loadMore(profile: UserProfile, beforeCreatedAt: Long): Result<Boolean> = runCatching {
@@ -122,10 +137,10 @@ class CommunityRepository @Inject constructor(
     }
 
     suspend fun deletePost(postId: String): Result<Unit> = runCatching {
-        dao.deletePost(postId)
-        if (!supabaseSync.deleteCommunityPost(postId)) {
-            throw IllegalStateException("Removed on device. Server delete failed.")
+        check(supabaseSync.deleteCommunityPost(postId)) {
+            "Server rejected post deletion. Nothing was removed locally; retry."
         }
+        dao.deletePost(postId)
     }
 
     suspend fun addComment(postId: String, body: String): Result<Unit> = runCatching {
@@ -157,11 +172,11 @@ class CommunityRepository @Inject constructor(
     }
 
     suspend fun deleteComment(postId: String, commentId: String): Result<Unit> = runCatching {
+        check(supabaseSync.deleteCommunityComment(commentId)) {
+            "Server rejected comment deletion. Nothing was removed locally; retry."
+        }
         dao.deleteComment(commentId)
         dao.setPostCommentCount(postId, dao.getComments(postId).size)
-        if (!supabaseSync.deleteCommunityComment(commentId)) {
-            throw IllegalStateException("Comment removed on device. Server delete failed.")
-        }
     }
 
     suspend fun toggleLike(postId: String, currentlyLiked: Boolean, currentCount: Int): Result<Unit> =
