@@ -28,8 +28,88 @@ object AppModule {
         }
     }
 
+    /**
+     * Version 4 -> 5: community, in-app notifications, and notice categories.
+     * Additive only; attendance, timetable, resources and campus data stay intact.
+     */
+    private val MIGRATION_4_5 = object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `community_posts` (
+                    `id` TEXT NOT NULL,
+                    `collegeId` TEXT NOT NULL,
+                    `authorUid` TEXT NOT NULL,
+                    `authorName` TEXT NOT NULL,
+                    `authorRole` TEXT NOT NULL,
+                    `category` TEXT NOT NULL,
+                    `title` TEXT NOT NULL,
+                    `body` TEXT NOT NULL,
+                    `likeCount` INTEGER NOT NULL,
+                    `commentCount` INTEGER NOT NULL,
+                    `isLiked` INTEGER NOT NULL,
+                    `createdAtMillis` INTEGER NOT NULL,
+                    `updatedAtMillis` INTEGER NOT NULL,
+                    PRIMARY KEY(`id`)
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_community_posts_createdAtMillis` " +
+                    "ON `community_posts` (`createdAtMillis`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_community_posts_category_createdAtMillis` " +
+                    "ON `community_posts` (`category`, `createdAtMillis`)"
+            )
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `community_comments` (
+                    `id` TEXT NOT NULL,
+                    `postId` TEXT NOT NULL,
+                    `authorUid` TEXT NOT NULL,
+                    `authorName` TEXT NOT NULL,
+                    `authorRole` TEXT NOT NULL,
+                    `body` TEXT NOT NULL,
+                    `createdAtMillis` INTEGER NOT NULL,
+                    PRIMARY KEY(`id`)
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_community_comments_postId_createdAtMillis` " +
+                    "ON `community_comments` (`postId`, `createdAtMillis`)"
+            )
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `app_notifications` (
+                    `id` TEXT NOT NULL,
+                    `userId` TEXT NOT NULL,
+                    `type` TEXT NOT NULL,
+                    `title` TEXT NOT NULL,
+                    `body` TEXT NOT NULL,
+                    `targetType` TEXT NOT NULL,
+                    `targetId` TEXT NOT NULL,
+                    `isRead` INTEGER NOT NULL,
+                    `createdAtMillis` INTEGER NOT NULL,
+                    PRIMARY KEY(`id`)
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_app_notifications_userId_isRead_createdAtMillis` " +
+                    "ON `app_notifications` (`userId`, `isRead`, `createdAtMillis`)"
+            )
+            db.execSQL("ALTER TABLE notices ADD COLUMN category TEXT NOT NULL DEFAULT 'GENERAL'")
+            db.execSQL("ALTER TABLE notices ADD COLUMN priority TEXT NOT NULL DEFAULT 'NORMAL'")
+            db.execSQL("ALTER TABLE notices ADD COLUMN isOfficial INTEGER NOT NULL DEFAULT 0")
+        }
+    }
+
     private val MIGRATION_5_6 = object : Migration(5, 6) {
         override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE app_notifications ADD COLUMN attachmentUrl TEXT")
+            db.execSQL("ALTER TABLE app_notifications ADD COLUMN attachmentType TEXT")
             db.execSQL("ALTER TABLE notices ADD COLUMN audienceJson TEXT")
             db.execSQL("ALTER TABLE assignments ADD COLUMN audienceJson TEXT")
             db.execSQL("ALTER TABLE study_resources ADD COLUMN audienceJson TEXT")
@@ -46,13 +126,13 @@ object AppModule {
             CampusOneDatabase::class.java,
             "campusone_offline.db"
         )
-            .addMigrations(MIGRATION_3_4, MIGRATION_5_6)
-            // Versions 1-4 have no path to 5 (pre-launch builds), so only those may
-            // reset the local DB. A BLANKET fallbackToDestructiveMigration() would wipe
-            // every student's attendance/assignments on any future schema bump that
-            // forgets a Migration. From now on a missing Migration fails loudly in
-            // dev/CI instead of silently deleting user data. See AGENT_TASK_APP_UPDATE_SYSTEM.md.
-            .fallbackToDestructiveMigrationFrom(1, 2, 3, 4)
+            .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+            // Versions 1-2 predate schema tracking (pre-launch builds), so only those
+            // may reset the local DB. Every shipped version from 3 onward has an
+            // explicit, data-preserving migration. A BLANKET fallback would wipe
+            // attendance/assignments, and a fallback start version that is also a
+            // Migration start crashes Room's builder, so the two lists must not overlap.
+            .fallbackToDestructiveMigrationFrom(1, 2)
             .fallbackToDestructiveMigrationOnDowngrade()
             .build()
     }
