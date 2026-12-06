@@ -34,7 +34,16 @@ interface CommunityDao {
     suspend fun updatePostContent(postId: String, title: String, body: String, updatedAtMillis: Long)
 
     @Query("DELETE FROM community_posts WHERE id = :postId")
-    suspend fun deletePost(postId: String)
+    suspend fun deletePostRow(postId: String)
+
+    @Query("DELETE FROM community_comments WHERE postId = :postId")
+    suspend fun deleteCommentsForPost(postId: String)
+
+    @Transaction
+    suspend fun deletePost(postId: String) {
+        deleteCommentsForPost(postId)
+        deletePostRow(postId)
+    }
 
     @Query("SELECT * FROM community_comments WHERE postId = :postId ORDER BY createdAtMillis ASC")
     fun observeComments(postId: String): Flow<List<CommunityCommentEntity>>
@@ -51,9 +60,16 @@ interface CommunityDao {
     @Query("DELETE FROM community_comments WHERE id = :commentId")
     suspend fun deleteComment(commentId: String)
 
+    @Query("SELECT * FROM community_comments WHERE id = :commentId LIMIT 1")
+    suspend fun getComment(commentId: String): CommunityCommentEntity?
+
+    @Query("DELETE FROM community_comments WHERE postId = :postId")
+    suspend fun clearCommentsForPost(postId: String)
+
     @Transaction
     suspend fun replaceComments(postId: String, comments: List<CommunityCommentEntity>) {
-        comments.forEach { upsertComment(it) }
+        clearCommentsForPost(postId)
+        if (comments.isNotEmpty()) upsertComments(comments)
         setPostCommentCount(postId, comments.size)
     }
 

@@ -25,6 +25,9 @@ interface AttendanceDao {
     @Query("UPDATE subjects SET isEnrolled = :enrolled WHERE subjectId = :subjectId")
     suspend fun setSubjectEnrollment(subjectId: String, enrolled: Boolean)
 
+    @Query("DELETE FROM subjects WHERE subjectId = :subjectId")
+    suspend fun deleteSubject(subjectId: String)
+
     @Query("SELECT * FROM attendance_logs ORDER BY dateEpochDay DESC, updatedAtMillis DESC")
     fun observeAllLogs(): Flow<List<AttendanceLogEntity>>
 
