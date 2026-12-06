@@ -63,4 +63,3 @@ drop policy if exists campusone_manage_directory_update on public.directory_cont
 create policy campusone_manage_directory_update on public.directory_contacts
   for update to authenticated using (public.campusone_is_owner() or public.campusone_caller_role() = 'ADMIN')
   with check (public.campusone_is_owner() or public.campusone_caller_role() = 'ADMIN');
-
