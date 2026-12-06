@@ -21,7 +21,6 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,7 +35,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
@@ -72,6 +75,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -226,7 +230,15 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // Light-only app: fixed dark-icon system bars from the first frame, whatever the phone's theme.
+        enableEdgeToEdge(
+            statusBarStyle = androidx.activity.SystemBarStyle.light(
+                android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT
+            ),
+            navigationBarStyle = androidx.activity.SystemBarStyle.light(
+                android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT
+            )
+        )
         authManager.initGoogleSignIn()
 
         // Re-register the current device on every restored/renewed Supabase session.
@@ -264,19 +276,12 @@ class MainActivity : AppCompatActivity() {
         // Handle notification tap intent from onCreate (cold start)
         pendingNotificationTarget = handleNotificationIntent(intent)
         setContent {
-            NotificationPermissionRequest()
             val config = androidx.compose.ui.platform.LocalConfiguration.current
             val ws = when {
                 config.screenWidthDp < 600 -> `in`.campusone.app.ui.theme.C1WindowSize.COMPACT
                 config.screenWidthDp < 840 -> `in`.campusone.app.ui.theme.C1WindowSize.MEDIUM
                 config.screenWidthDp < 1200 -> `in`.campusone.app.ui.theme.C1WindowSize.LARGE
                 else -> `in`.campusone.app.ui.theme.C1WindowSize.EXPANDED
-            }
-            val themeMode by userPreferences.themeMode.collectAsStateWithLifecycle(initialValue = "light")
-            val darkTheme = when (themeMode) {
-                "dark" -> true
-                "light" -> false
-                else -> false
             }
             val appConfig by appConfigRepository.config.collectAsStateWithLifecycle()
             val dismissedUpdate by appConfigRepository.dismissedUpdate.collectAsStateWithLifecycle()
@@ -285,10 +290,10 @@ class MainActivity : AppCompatActivity() {
             val updateStatus = androidx.compose.runtime.remember(appConfig, currentVersionCode) {
                 UpdatePolicy.status(currentVersionCode, appConfig)
             }
-            CampusOneTheme(windowSize = ws, darkTheme = darkTheme) {
+            CampusOneTheme(windowSize = ws) {
                 var showSplash by rememberSaveable { mutableStateOf(true) }
                 LaunchedEffect(Unit) {
-                    delay(900)
+                    delay(450)
                     showSplash = false
                 }
                 AnimatedContent(
@@ -375,13 +380,15 @@ private fun NotificationPermissionRequest() {
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { }
+    var asked by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        if (Build.VERSION.SDK_INT >= 33 &&
+        if (!asked && Build.VERSION.SDK_INT >= 33 &&
             androidx.core.content.ContextCompat.checkSelfPermission(
                 context,
                 Manifest.permission.POST_NOTIFICATIONS
             ) != PackageManager.PERMISSION_GRANTED
         ) {
+            asked = true
             launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
@@ -416,6 +423,7 @@ fun CampusOneRoot(
     val noticeNavigationError by coreViewModel.noticeNavigationError.collectAsStateWithLifecycle()
     val noticeUnavailableMessage = stringResource(R.string.notice_no_longer_available)
     val noticeLoadFailedMessage = stringResource(R.string.notice_load_failed)
+    val noticesRefreshing by coreViewModel.noticesRefreshing.collectAsStateWithLifecycle()
     val unreadNotifications by communityViewModel.unreadNotificationCount.collectAsStateWithLifecycle()
 
     // Handle FCM notification tap navigation
@@ -541,6 +549,14 @@ fun CampusOneRoot(
         return
     }
 
+    // Ask for notifications only now: signed in and onboarded, not over the splash/sign-in screen.
+    NotificationPermissionRequest()
+
+    // Edge-to-edge ignores adjustResize on Android 11+, so the keyboard must be handled explicitly.
+    val imeInsets = WindowInsets.ime
+    val imeDensity = androidx.compose.ui.platform.LocalDensity.current
+    val imeVisible by remember { derivedStateOf { imeInsets.getBottom(imeDensity) > 0 } }
+
     val navDestinations = listOf(
         C1NavDestination(Icons.Default.Home, Icons.Outlined.Home, stringResource(R.string.nav_home)),
         C1NavDestination(Icons.Default.CheckCircle, Icons.Outlined.CheckCircle, stringResource(R.string.nav_attendance)),
@@ -572,7 +588,7 @@ fun CampusOneRoot(
                 containerColor = Color.Transparent,
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 bottomBar = {
-                    if (!railMode) {
+                    if (!railMode && !imeVisible) {
                         C1BottomBar(
                             destinations = navDestinations,
                             selectedIndex = currentTab.ordinal,
@@ -581,7 +597,14 @@ fun CampusOneRoot(
                     }
                 }
             ) { innerPadding ->
-                Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        // The nav-bar part of the IME inset is already inside innerPadding.
+                        .consumeWindowInsets(PaddingValues(bottom = innerPadding.calculateBottomPadding()))
+                        .imePadding()
+                ) {
                 if (appConfig.announcementEnabled && appConfig.announcementBanner.isNotBlank()) {
                     AnnouncementBanner(appConfig.announcementBanner)
                 }
@@ -669,6 +692,8 @@ fun CampusOneRoot(
                                 onUploadNoticeAttachment = coreViewModel::uploadNoticeAttachment,
                                 dataRefreshError = noticesSyncError,
                                 onRetryRefresh = coreViewModel::refreshNotices,
+                                isRefreshing = noticesRefreshing,
+                                onRefresh = coreViewModel::refreshNotices,
                                 focusNoticeId = focusedNoticeId,
                                 onFocusConsumed = coreViewModel::clearFocusedNotice,
                                 onOpenNotifications = {

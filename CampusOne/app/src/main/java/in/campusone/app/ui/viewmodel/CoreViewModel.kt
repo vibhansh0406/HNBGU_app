@@ -82,6 +82,9 @@ class CoreViewModel @Inject constructor(
     private val _noticeNavigationError = MutableStateFlow<NoticeNavigationError?>(null)
     val noticeNavigationError: StateFlow<NoticeNavigationError?> = _noticeNavigationError.asStateFlow()
 
+    private val _noticesRefreshing = MutableStateFlow(false)
+    val noticesRefreshing: StateFlow<Boolean> = _noticesRefreshing.asStateFlow()
+
     private val _avatarUrl = MutableStateFlow(authManager.currentUserAvatarUrl())
 
     val introSeen: StateFlow<Boolean?> = prefs.hasSeenIntro
@@ -457,10 +460,16 @@ class CoreViewModel @Inject constructor(
     }
 
     fun refreshNotices() {
+        if (_noticesRefreshing.value) return
         viewModelScope.launch {
-            val sectionKey = prefs.userProfile.first().sectionKey
-            _noticesSyncError.value =
-                repository.ensureSeededForSection(sectionKey, forceRefresh = true).isFailure
+            _noticesRefreshing.value = true
+            try {
+                val sectionKey = prefs.userProfile.first().sectionKey
+                _noticesSyncError.value =
+                    repository.ensureSeededForSection(sectionKey, forceRefresh = true).isFailure
+            } finally {
+                _noticesRefreshing.value = false
+            }
         }
     }
 

@@ -416,27 +416,6 @@ val LightExtendedColors = C1ExtendedColors(
     brandForeground = Color(0xFF1E634B)
 )
 
-val DarkExtendedColors = C1ExtendedColors(
-    success = Color(0xFF8FD3AE),
-    onSuccess = Color(0xFF0E2A1D),
-    successContainer = Color(0xFF1B3B2B),
-    onSuccessContainer = Color(0xFFC9E8D6),
-    warning = Color(0xFFE2B277),
-    onWarning = Color(0xFF3A2410),
-    warningContainer = Color(0xFF3B2C18),
-    onWarningContainer = Color(0xFFF2D9B4),
-    info = Color(0xFF9CCBD4),
-    onInfo = Color(0xFF0F3037),
-    infoContainer = Color(0xFF18343A),
-    onInfoContainer = Color(0xFFCDE9EE),
-    hairline = Color(0xFF263A2E),
-    divider = Color(0xFF2E4638),
-    scrim = Color(0xCC000000),
-    overlay = Color(0xE6000000),
-    surfaceTint = Color(0xFF9BD3B5),
-    brandForeground = Color(0xFF6FCF97)
-)
-
 // ============================================================================
 // COMPONENT COLORS
 // ============================================================================
@@ -485,29 +464,6 @@ val LightComponentColors = C1ComponentColors(
     skeletonBase = Color(0xFFEDF1EA),
     skeletonHighlight = Color(0xFFF6F7F2),
     badgeBackground = Color(0xFF1E634B),
-    badgeContent = Color.White
-)
-
-val DarkComponentColors = C1ComponentColors(
-    cardBackground = Color(0xFF16241C),
-    cardBorder = Color(0x33FFFFFF),
-    cardHover = Color(0xFF1E3025),
-    cardPressed = Color(0xFF22362A),
-    surfaceElevated = Color(0xFF1B2A21),
-    surfaceElevatedBorder = Color(0x3DFFFFFF),
-    inputBackground = Color(0xFF0D1711),
-    inputBorder = Color(0x33FFFFFF),
-    inputBorderFocused = Color(0xFF9BD3B5),
-    inputBorderError = Color(0xFFFF8A7A),
-    chipBackground = Color(0xFF1B2B21),
-    chipBackgroundSelected = Color(0xFF2E6B52),
-    chipContentSelected = Color.White,
-    chipBorder = Color(0x33FFFFFF),
-    chipBorderSelected = Color(0x804E9C78),
-    dividerColor = Color(0xFF263A2E),
-    skeletonBase = Color(0xFF1B2A21),
-    skeletonHighlight = Color(0xFF24382B),
-    badgeBackground = Color(0xFF2E6B52),
     badgeContent = Color.White
 )
 

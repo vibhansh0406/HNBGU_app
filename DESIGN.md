@@ -28,16 +28,6 @@ colors:
   warning-container: "#F5EAD5"
   danger: "#B42318"
   danger-container: "#FBE5E2"
-  dark-background: "#0F1613"
-  dark-surface: "#17251C"
-  dark-card: "#1E3024"
-  dark-selected: "#294633"
-  dark-primary-highlight: "#A9D6BC"
-  dark-secondary-highlight: "#B4D3D9"
-  dark-tertiary-highlight: "#E7BD8A"
-  dark-primary-action: "#1E634B"
-  dark-text-primary: "#F6F7F2"
-  dark-text-secondary: "#B8C9BF"
 typography:
   families:
     display: "Manrope variable (bundled, OFL)"
@@ -59,40 +49,42 @@ spacing: { xs: "4dp", sm: "8dp", md: "12dp", lg: "16dp", xl: "20dp", xxl: "24dp"
 # CampusOne — Evergreen Studio
 
 ## Product character
-CampusOne is a practical student super-app: quick to scan between classes, reliable on mid-range Android devices, and useful even when connectivity is poor. **Evergreen Studio** uses deep evergreen as the primary identity, sage as its dark-theme highlight, muted teal for supporting information, and warm amber for tertiary emphasis. The interface should feel calm, clear and dependable—not like a generic blue dashboard.
+CampusOne is a practical student super-app: quick to scan between classes, reliable on mid-range Android devices, and useful even when connectivity is poor. **Evergreen Studio** uses deep evergreen as the primary identity, sage as a supporting highlight, muted teal for supporting information, and warm amber for tertiary emphasis. The interface should feel calm, clear and dependable—not like a generic blue dashboard.
 
 ## Colour system
-| Role | Light | Dark | Intended use |
-|---|---|---|---|
-| Primary action / evergreen | `#1E634B` | `#1E634B` | Main actions, launcher identity and key brand emphasis |
-| Primary container | `#E4F0E7` | `#294633` | Selected surfaces, chips and low-emphasis brand fills |
-| Secondary / muted teal | `#476C78` | `#476C78` | Supporting actions and secondary emphasis |
-| Tertiary / warm amber | `#B97937` | `#B97937` | Important emphasis, deadlines and featured moments |
-| Info | `#367F8D` | `#91B2BA` | Informational status and neutral updates |
-| Success | `#286B4E` | `#9FC8AA` | Attendance health and completed actions |
-| Warning | `#9C641F` | `#D49A57` | Pending or attention-needed states |
-| Danger | `#B42318` | `#FF8A7A` | Errors and destructive actions |
-| Background | `#F6F7F2` | `#0F1613` | App canvas |
-| Surface | `#FFFFFF` | `#17251C` | Cards, sheets and forms |
-| Card / surface variant | `#EAF0E9` | `#1E3024` | Grouped content and low-emphasis controls |
-| Selected surface | `#E4F0E7` | `#294633` | Selected navigation and active controls |
-| Text / on-surface | `#17231F` | `#F6F7F2` | Primary reading content |
-| Secondary text | `#53665A` | `#B8C9BF` | Supporting copy and metadata |
+CampusOne is light-only. There is no dark palette, no system dark-mode branch, and no in-app theme chooser.
 
-The dark theme uses a neutral green-black canvas with restrained green-charcoal surfaces. Evergreen remains the logo and primary-action fill. The lighter Evergreen/Sage, Teal and Ochre tones are contrast-safe foreground highlights for links, icons and labels only. Do not turn every surface green or substitute sage for the core brand green.
+| Role | Light | Intended use |
+|---|---|---|
+| Primary action / evergreen | `#1E634B` | Main actions, launcher identity and key brand emphasis |
+| Primary container | `#E4F0E7` | Selected surfaces, chips and low-emphasis brand fills |
+| Secondary / muted teal | `#476C78` | Supporting actions and secondary emphasis |
+| Tertiary / warm amber | `#B97937` | Important emphasis, deadlines and featured moments |
+| Info | `#367F8D` | Informational status and neutral updates |
+| Success | `#286B4E` | Attendance health and completed actions |
+| Warning | `#9C641F` | Pending or attention-needed states |
+| Danger | `#B42318` | Errors and destructive actions |
+| Background | `#F6F7F2` | App canvas |
+| Surface | `#FFFFFF` | Cards, sheets and forms |
+| Card / surface variant | `#EAF0E9` | Grouped content and low-emphasis controls |
+| Selected surface | `#E4F0E7` | Selected navigation and active controls |
+| Text / on-surface | `#17231F` | Primary reading content |
+| Secondary text | `#53665A` | Supporting copy and metadata |
 
-Do not use brand accents as arbitrary decoration. Keep most surfaces neutral or green-charcoal. Muted teal and amber are semantic/supporting tones, not competing brand identities. Use `MaterialTheme.colorScheme` and `extendedColors`; do not introduce screen-local hex values for theme roles.
+Keep most surfaces neutral or soft sage. Do not turn every surface green or substitute sage for the core brand green.
+
+Do not use brand accents as arbitrary decoration. Keep most surfaces neutral or soft sage. Muted teal and amber are semantic/supporting tones, not competing brand identities. Use `MaterialTheme.colorScheme` and `extendedColors`; do not introduce screen-local hex values for theme roles.
 
 ## Logo and brand lockup
 - The official app mark is the supplied traced C shape; preserve its geometry and proportions.
 - The launcher icon uses a solid Evergreen background (`#1E634B`) with the original C mark in white (`#FFFFFF`).
 - Use the same white-on-Evergreen tile for the splash, onboarding brand row and in-app header.
-- In-app logo tiles remain fixed to the core brand colours in both themes; surrounding surfaces and text adapt to light/dark mode.
+- In-app logo tiles remain fixed to the core brand colours; surrounding surfaces and text stay on the light palette.
 - Do not recolour the launcher mark blue, place it on a white tile, stretch it, add gradients or apply shadows.
 - Android adaptive icons must keep the C mark as a safe-zone foreground and the Evergreen field as a separate background resource. The monochrome layer must preserve the same C silhouette.
 
 ## Contrast
-Use each semantic foreground/background pair from the theme rather than choosing text colours by eye. Keep primary button text white on Evergreen in both themes. In dark mode use the lighter semantic highlight colours for small foreground text/icons, and warm ivory/muted grey for reading content. Do not place small white text on the amber tertiary tone. Verify actual text and icon contrast whenever a new surface or badge is introduced.
+Use each semantic foreground/background pair from the theme rather than choosing text colours by eye. Keep primary button text white on Evergreen. Do not place small white text on the amber tertiary tone. Verify actual text and icon contrast whenever a new surface or badge is introduced.
 
 ## Typography
 - **Manrope** is the display voice for screen titles, section headings and prominent metrics.
@@ -104,7 +96,7 @@ Use each semantic foreground/background pair from the theme rather than choosing
 - Use the 4dp spacing rhythm: 4 / 8 / 12 / 16 / 20 / 24 / 32dp.
 - Page margins are 16dp on compact phones and scale with the existing window-size classes.
 - Use the existing C1 radii: 8dp / 12dp / 16dp / 20dp / 24dp; pills remain fully rounded.
-- Depth comes from three tiers (`C1Depth`): Flat (hairline), Raised (resting cards), Floating (palette, menus, hero). Light theme uses a soft shadow tinted with `onBackground`, never neutral grey; dark theme uses a 1dp lit top edge because shadows vanish on dark canvases. Tonal surface steps and 1dp borders still do most of the work.
+- Depth comes from three tiers (`C1Depth`): Flat (hairline), Raised (resting cards), Floating (palette, menus, hero). Shadows are soft and tinted with `onBackground`, never neutral grey. Tonal surface steps and 1dp borders still do most of the work.
 - Interactive targets should be at least 48dp high and have clear spacing.
 
 ## Screen inventory (audited repository destinations)
@@ -131,7 +123,7 @@ Primary bottom navigation remains **Home / Attendance / Timetable / Notices / Mo
 Home prioritises the next actionable academic item, then attendance and today's schedule, then notices and shortcuts. Avoid a long stack of equally weighted cards; use section hierarchy and compact summaries.
 
 ## Settings behaviour
-- Theme selection (System / Light / Dark) is persisted in Preferences DataStore and immediately updates the app theme.
+- Theme is fixed to light. There is no theme chooser and no stored theme mode.
 - Language (English / Hindi) uses the existing AppCompat locale mechanism and persists through DataStore.
 - Notification master and category switches are persisted and enforced in the FCM message handler.
 - Local class, assignment, exam and event reminder switches are persisted and enforced by the periodic reminder worker.
@@ -170,7 +162,7 @@ Preserve package `in.campusone.app`, Supabase auth and RLS, role enforcement, ex
 Order: profile strip (one row) → search entry (opens the command palette) → Study tiles → Campus tiles → Account group card → role-gated Administration. Tiles show a short live count via plurals. One tint per group (brand foreground for Study, teal for Campus). No ALL-CAPS labels, no nested cards. Timetable and Attendance are not repeated here; they are bottom tabs.
 
 ## Balanced Futurism (visual direction, locked)
-Premium minimalism first. Light theme is primary; dark is its exact counterpart (same tokens, same layout). Brand identity (Evergreen, Manrope/Inter, C mark) is unchanged. Flat solid background, moderate depth, solid surfaces. Liquid glass is reserved for the floating bottom bar; everything else is solid. Futuristic but not overwhelming; animated but performance-conscious.
+Premium minimalism first. CampusOne ships light-only; the light palette is the only palette. Brand identity (Evergreen, Manrope/Inter, C mark) is unchanged. Flat solid background, moderate depth, solid surfaces. Liquid glass is reserved for the floating bottom bar; everything else is solid. Futuristic but not overwhelming; animated but performance-conscious.
 
 | Layer | Implementation | Where it is allowed |
 |---|---|---|

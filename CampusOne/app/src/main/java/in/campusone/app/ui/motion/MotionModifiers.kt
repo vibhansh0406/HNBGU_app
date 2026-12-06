@@ -53,7 +53,9 @@ fun Modifier.shimmer(shape: Shape = RectangleShape): Modifier = composed {
     val base = componentColors.skeletonBase
     val highlight = componentColors.skeletonHighlight
     val reduced = LocalReducedMotion.current
-    val clock = produceState(0L) {
+    val clock = produceState(0L, reduced) {
+        // Reduced motion draws a static skeleton, so do not wake the frame clock at all.
+        if (reduced) return@produceState
         while (true) {
             withFrameNanos { value = it }
         }
