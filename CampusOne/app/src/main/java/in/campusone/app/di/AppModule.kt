@@ -45,7 +45,16 @@ object AppModule {
             context,
             CampusOneDatabase::class.java,
             "campusone_offline.db"
-        ).addMigrations(MIGRATION_3_4, MIGRATION_5_6).fallbackToDestructiveMigration().build()
+        )
+            .addMigrations(MIGRATION_3_4, MIGRATION_5_6)
+            // Versions 1-4 have no path to 5 (pre-launch builds), so only those may
+            // reset the local DB. A BLANKET fallbackToDestructiveMigration() would wipe
+            // every student's attendance/assignments on any future schema bump that
+            // forgets a Migration. From now on a missing Migration fails loudly in
+            // dev/CI instead of silently deleting user data. See AGENT_TASK_APP_UPDATE_SYSTEM.md.
+            .fallbackToDestructiveMigrationFrom(1, 2, 3, 4)
+            .fallbackToDestructiveMigrationOnDowngrade()
+            .build()
     }
 
     @Provides

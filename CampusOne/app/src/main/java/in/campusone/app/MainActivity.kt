@@ -96,6 +96,9 @@ import com.google.android.gms.auth.api.signin.GoogleSignInAccount
 import com.google.firebase.messaging.FirebaseMessaging
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import `in`.campusone.app.data.config.AppConfig
+import `in`.campusone.app.data.config.AppConfigRepository
+import `in`.campusone.app.data.config.UpdatePolicy
 import `in`.campusone.app.data.preferences.UserPreferencesRepository
 import `in`.campusone.app.data.remote.AuthManager
 import `in`.campusone.app.data.remote.SupabaseSession
@@ -103,7 +106,12 @@ import `in`.campusone.app.data.repository.CoreCampusRepository
 import `in`.campusone.app.data.remote.SupabaseSyncRepository
 import `in`.campusone.app.ui.components.C1BottomBar
 import `in`.campusone.app.ui.components.C1NavDestination
+import `in`.campusone.app.domain.model.UserRole
+import `in`.campusone.app.ui.screens.AnnouncementBanner
+import `in`.campusone.app.ui.screens.AppGate
 import `in`.campusone.app.ui.screens.AttendanceScreen
+import `in`.campusone.app.ui.screens.FeatureUnavailableScreen
+import `in`.campusone.app.ui.screens.MaintenanceScreen
 import `in`.campusone.app.ui.screens.BrandSplash
 import `in`.campusone.app.ui.screens.BrandSignIn
 import `in`.campusone.app.ui.screens.FlagshipAttendanceScreen
@@ -141,6 +149,9 @@ class MainActivity : AppCompatActivity() {
 
     @Inject
     lateinit var userPreferences: UserPreferencesRepository
+
+    @Inject
+    lateinit var appConfigRepository: AppConfigRepository
 
     /** Notification target delivered while the app is running (warm start via onNewIntent). */
     private var pendingNotificationTarget by mutableStateOf<Pair<String, String>?>(null)
@@ -267,6 +278,13 @@ class MainActivity : AppCompatActivity() {
                 "light" -> false
                 else -> false
             }
+            val appConfig by appConfigRepository.config.collectAsStateWithLifecycle()
+            val dismissedUpdate by appConfigRepository.dismissedUpdate.collectAsStateWithLifecycle()
+            // Debug builds carry versionCode 1; never gate them behind release updates.
+            val currentVersionCode = if (BuildConfig.DEBUG) Int.MAX_VALUE else BuildConfig.VERSION_CODE
+            val updateStatus = androidx.compose.runtime.remember(appConfig, currentVersionCode) {
+                UpdatePolicy.status(currentVersionCode, appConfig)
+            }
             CampusOneTheme(windowSize = ws, darkTheme = darkTheme) {
                 var showSplash by rememberSaveable { mutableStateOf(true) }
                 LaunchedEffect(Unit) {
@@ -278,7 +296,14 @@ class MainActivity : AppCompatActivity() {
                     transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(180)) },
                     label = "splashToRoot"
                 ) { splash ->
-                    if (splash) BrandSplash() else CampusOneRoot(
+                    if (splash) BrandSplash() else AppGate(
+                        status = updateStatus,
+                        currentVersionName = BuildConfig.VERSION_NAME,
+                        dismissed = dismissedUpdate,
+                        onOpenUpdate = { url -> openUpdateUrl(url) },
+                        onDismissUpdate = { code -> appConfigRepository.dismissOptionalUpdate(code) },
+                        onRetry = { lifecycleScope.launch { appConfigRepository.refresh(force = true) } }
+                    ) { CampusOneRoot(
                         onGoogleSignIn = onGoogleSignIn,
                         authSession = authManager.session,
                         onSignOut = {
@@ -293,10 +318,30 @@ class MainActivity : AppCompatActivity() {
                             }
                         },
                         isSigningIn = signInInFlight,
-                        pendingNotificationTarget = pendingNotificationTarget
-                    )
+                        pendingNotificationTarget = pendingNotificationTarget,
+                        appConfig = appConfig,
+                        onRetryConfig = { lifecycleScope.launch { appConfigRepository.refresh(force = true) } }
+                    ) }
                 }
             }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        lifecycleScope.launch { appConfigRepository.refresh() }
+    }
+
+    /** Opens the GitHub release link in the browser. No install permission is needed or requested. */
+    private fun openUpdateUrl(url: String) {
+        if (!UpdatePolicy.isSafeUpdateUrl(url)) return
+        try {
+            startActivity(
+                Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                    .addCategory(Intent.CATEGORY_BROWSABLE)
+            )
+        } catch (_: android.content.ActivityNotFoundException) {
+            android.widget.Toast.makeText(this, getString(R.string.update_no_browser), android.widget.Toast.LENGTH_LONG).show()
         }
     }
 
@@ -315,6 +360,8 @@ class MainActivity : AppCompatActivity() {
             val targetType = intent.getStringExtra("target_type") ?: ""
             val targetId = intent.getStringExtra("target_id") ?: ""
             if (targetType.isNotBlank() && targetId.isNotBlank()) {
+                // Consume the tap so rotating the screen does not navigate there again.
+                intent.action = null
                 return targetType to targetId
             }
         }
@@ -349,7 +396,9 @@ fun CampusOneRoot(
     coreViewModel: CoreViewModel = hiltViewModel(),
     studyCampusViewModel: StudyAndCampusViewModel = hiltViewModel(),
     communityViewModel: CommunityViewModel = hiltViewModel(),
-    pendingNotificationTarget: Pair<String, String>? = null
+    pendingNotificationTarget: Pair<String, String>? = null,
+    appConfig: AppConfig = AppConfig(),
+    onRetryConfig: () -> Unit = {}
 ) {
     val authSessionState by authSession.collectAsStateWithLifecycle()
     val coreState by coreViewModel.uiState.collectAsStateWithLifecycle()
@@ -473,7 +522,8 @@ fun CampusOneRoot(
             Box(modifier = Modifier.widthIn(max = 760.dp).fillMaxSize()) {
                 OnboardingScreen(
                     initialEmail = signedInEmail,
-                    isOwner = signedInEmail.equals(CoreCampusRepository.OWNER_EMAIL, ignoreCase = true),
+                    isOwner = CoreCampusRepository.OWNER_EMAIL.isNotBlank() &&
+                        signedInEmail.equals(CoreCampusRepository.OWNER_EMAIL, ignoreCase = true),
                     onCompleteSetup = { name, email, collegeName, courseId, courseName, semester, section, role ->
                         coreViewModel.completeOnboarding(
                             name, email, collegeName, courseId, courseName, semester, section, role
@@ -482,6 +532,12 @@ fun CampusOneRoot(
                 )
             }
         }
+        return
+    }
+
+    val isStaff = coreState.profile.role == UserRole.ADMIN
+    if (appConfig.maintenanceMode && !isStaff) {
+        MaintenanceScreen(message = appConfig.maintenanceMessage, onRetry = onRetryConfig)
         return
     }
 
@@ -525,8 +581,12 @@ fun CampusOneRoot(
                     }
                 }
             ) { innerPadding ->
+                Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+                if (appConfig.announcementEnabled && appConfig.announcementBanner.isNotBlank()) {
+                    AnnouncementBanner(appConfig.announcementBanner)
+                }
                 androidx.compose.foundation.layout.Box(
-                    modifier = Modifier.fillMaxSize().padding(innerPadding),
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
                     contentAlignment = Alignment.TopCenter
                 ) {
                     androidx.compose.foundation.layout.Box(
@@ -571,7 +631,9 @@ fun CampusOneRoot(
                                 onRetryRefresh = coreViewModel::refreshNotices,
                                 unreadNotifications = unreadNotifications
                             )
-                                BottomNavTab.ATTENDANCE -> FlagshipAttendanceScreen(
+                                BottomNavTab.ATTENDANCE -> if (!appConfig.featureAttendance && !isStaff) {
+                                    FeatureUnavailableScreen(stringResource(R.string.nav_attendance))
+                                } else FlagshipAttendanceScreen(
                                 uiState = coreState,
                                 onMarkAttendance = coreViewModel::markAttendance,
                                 onTargetPctChange = coreViewModel::updateTargetPercentage,
@@ -597,7 +659,9 @@ fun CampusOneRoot(
                                     currentTab = BottomNavTab.MORE
                                 }
                                 )
-                                BottomNavTab.NOTICES -> NoticeBoardScreen(
+                                BottomNavTab.NOTICES -> if (!appConfig.featureNotices && !isStaff) {
+                                    FeatureUnavailableScreen(stringResource(R.string.nav_notices))
+                                } else NoticeBoardScreen(
                                 uiState = coreState,
                                 onMarkNoticeRead = coreViewModel::markNoticeRead,
                                 onMarkAllRead = coreViewModel::markAllNoticesRead,
@@ -671,6 +735,7 @@ fun CampusOneRoot(
                     }
                 }
             }
+                }
         }
             }
         }
