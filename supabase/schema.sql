@@ -1284,7 +1284,13 @@ create policy "campusone_storage_read" on storage.objects
 drop policy if exists "campusone_storage_insert" on storage.objects;
 create policy "campusone_storage_insert" on storage.objects
   for insert to authenticated
-  with check (bucket_id = 'study-resources' and name like 'resources/%');
+  with check (
+    bucket_id = 'study-resources'
+    and (
+      name like 'resources/%'
+      or name like ('notices/' || (select auth.uid())::text || '/%')
+    )
+  );
 
 -- Only the uploader (owner_id) or staff may modify/delete an object.
 -- Objects created with the service key (Storage Worker) have no owner => staff only.
