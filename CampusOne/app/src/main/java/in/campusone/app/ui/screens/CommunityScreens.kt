@@ -37,7 +37,6 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.FilterChip
@@ -78,6 +77,7 @@ import `in`.campusone.app.domain.model.UserProfile
 import `in`.campusone.app.domain.model.UserRole
 import `in`.campusone.app.ui.components.C1Avatar
 import `in`.campusone.app.ui.components.C1Button
+import `in`.campusone.app.ui.components.C1Dialog
 import `in`.campusone.app.ui.components.C1SectionHeader
 import `in`.campusone.app.ui.components.C1ButtonIntent
 import `in`.campusone.app.ui.components.C1EmptyState
@@ -779,16 +779,17 @@ private fun PostComposerDialog(
     var body by remember { mutableStateOf(existing?.body ?: "") }
     var category by remember { mutableStateOf(existing?.category ?: CommunityCategory.GENERAL) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = stringResource(
-                    if (existing == null) R.string.community_composer_title else R.string.community_edit_title
-                )
-            )
-        },
-        text = {
+    C1Dialog(
+        title = stringResource(
+            if (existing == null) R.string.community_composer_title else R.string.community_edit_title
+        ),
+        onDismiss = onDismiss,
+        confirmLabel = stringResource(if (existing == null) R.string.community_publish else R.string.community_save),
+        onConfirm = { onSubmit(title, body, category) },
+        confirmEnabled = title.isNotBlank() && body.isNotBlank() && !isSubmitting,
+        dismissLabel = stringResource(R.string.community_cancel),
+        dismissOnClickOutside = false,
+        content = {
             Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
                 C1TextField(
                     value = title,
@@ -813,20 +814,6 @@ private fun PostComposerDialog(
                     }
                 }
             }
-        },
-        confirmButton = {
-            C1Button(
-                text = stringResource(if (existing == null) R.string.community_publish else R.string.community_save),
-                onClick = { onSubmit(title, body, category) },
-                enabled = title.isNotBlank() && body.isNotBlank() && !isSubmitting
-            )
-        },
-        dismissButton = {
-            C1Button(
-                text = stringResource(R.string.community_cancel),
-                onClick = onDismiss,
-                intent = C1ButtonIntent.GHOST
-            )
         }
     )
 }
@@ -834,28 +821,19 @@ private fun PostComposerDialog(
 @Composable
 private fun ReportDialog(onDismiss: () -> Unit, onSubmit: (String) -> Unit) {
     var reason by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.community_report_title)) },
-        text = {
+    C1Dialog(
+        title = stringResource(R.string.community_report_title),
+        onDismiss = onDismiss,
+        confirmLabel = stringResource(R.string.community_report),
+        onConfirm = { onSubmit(reason.ifBlank { "Reported from community" }) },
+        dismissLabel = stringResource(R.string.community_cancel),
+        dismissOnClickOutside = false,
+        content = {
             C1TextField(
                 value = reason,
                 onValueChange = { reason = it },
                 label = stringResource(R.string.community_report_reason),
                 singleLine = false
-            )
-        },
-        confirmButton = {
-            C1Button(
-                text = stringResource(R.string.community_report),
-                onClick = { onSubmit(reason.ifBlank { "Reported from community" }) }
-            )
-        },
-        dismissButton = {
-            C1Button(
-                text = stringResource(R.string.community_cancel),
-                onClick = onDismiss,
-                intent = C1ButtonIntent.GHOST
             )
         }
     )
@@ -869,24 +847,15 @@ private fun ConfirmDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { Text(message) },
-        confirmButton = {
-            C1Button(
-                text = confirmLabel,
-                onClick = onConfirm,
-                intent = C1ButtonIntent.DANGER
-            )
-        },
-        dismissButton = {
-            C1Button(
-                text = stringResource(R.string.community_cancel),
-                onClick = onDismiss,
-                intent = C1ButtonIntent.GHOST
-            )
-        }
+    C1Dialog(
+        title = title,
+        onDismiss = onDismiss,
+        confirmLabel = confirmLabel,
+        onConfirm = onConfirm,
+        confirmIntent = C1ButtonIntent.DANGER,
+        dismissLabel = stringResource(R.string.community_cancel),
+        dismissOnClickOutside = false,
+        content = { Text(message) }
     )
 }
 
