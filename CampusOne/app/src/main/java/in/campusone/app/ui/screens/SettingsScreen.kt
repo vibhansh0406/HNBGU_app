@@ -35,13 +35,11 @@ import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,6 +62,8 @@ import `in`.campusone.app.BuildConfig
 import `in`.campusone.app.domain.model.HnbguAcademicCatalog
 import `in`.campusone.app.domain.model.UserProfile
 import `in`.campusone.app.ui.components.C1Dialog
+import `in`.campusone.app.ui.components.C1Button
+import `in`.campusone.app.ui.components.C1ButtonIntent
 import `in`.campusone.app.ui.components.C1SectionHeader
 import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.C1TextField
@@ -167,7 +167,8 @@ fun SettingsScreen(
                                 )
                             }
                         }
-                        TextButton(
+                        C1Button(
+                            text = "Edit academic profile",
                             onClick = {
                                 editedName = profile.name
                                 editedCampus = profile.collegeName
@@ -176,10 +177,9 @@ fun SettingsScreen(
                                 editedSemester = profile.semester.toString()
                                 editedSection = profile.section
                                 showEditProfile = true
-                            }
-                        ) {
-                            Text("Edit academic profile", color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        }
+                            },
+                            intent = C1ButtonIntent.GHOST
+                        )
                     }
                 }
             }
@@ -412,18 +412,12 @@ private fun ProfileDropdownField(
     Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
         Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Box(modifier = Modifier.fillMaxWidth()) {
-            OutlinedButton(
+            C1Button(
+                text = selectedLabel,
                 onClick = { expanded = true },
+                intent = C1ButtonIntent.OUTLINED,
                 modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(selectedLabel, maxLines = 2)
-                    Text("Change")
-                }
-            }
+            )
             DropdownMenu(
                 expanded = expanded,
                 onDismissRequest = { expanded = false }
