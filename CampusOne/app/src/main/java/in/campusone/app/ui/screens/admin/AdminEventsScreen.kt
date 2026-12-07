@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -17,7 +18,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -40,7 +40,9 @@ import `in`.campusone.app.domain.model.AudienceTarget
 import `in`.campusone.app.domain.model.UserRole
 import `in`.campusone.app.ui.components.AudienceTargetingSelector
 import `in`.campusone.app.ui.components.C1Dialog
+import `in`.campusone.app.ui.components.C1Fab
 import `in`.campusone.app.ui.components.C1TextField
+import `in`.campusone.app.ui.components.rememberIsScrollingUp
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.theme.extendedColors
 import `in`.campusone.app.ui.viewmodel.AdminViewModel
@@ -80,6 +82,7 @@ fun AdminEventsScreen(
         uiState.profile.courseId,
         uiState.profile.collegeName
     ) { mutableStateOf(initialAudienceTarget) }
+    val listState = rememberLazyListState()
 
     Scaffold(
         topBar = {
@@ -94,7 +97,7 @@ fun AdminEventsScreen(
         },
         floatingActionButton = {
             if (canManageEvents) {
-                FloatingActionButton(
+                C1Fab(
                     onClick = {
                         clubName = "CampusOne"
                         category = "TECH"
@@ -104,14 +107,16 @@ fun AdminEventsScreen(
                         eventDate = ""
                         audienceTarget = initialAudienceTarget
                         showDialog = true
-                    }
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = "Add Event")
-                }
+                    },
+                    icon = Icons.Default.Add,
+                    contentDescription = "Add Event",
+                    visible = listState.rememberIsScrollingUp()
+                )
             }
         }
     ) { padding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = C1Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
         ) {
