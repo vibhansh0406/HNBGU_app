@@ -36,16 +36,13 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,6 +59,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import `in`.campusone.app.ui.components.C1Button
+import `in`.campusone.app.ui.components.C1ButtonIntent
 import `in`.campusone.app.ui.components.C1Dialog
 import `in`.campusone.app.data.local.entity.CampusEventEntity
 import `in`.campusone.app.data.local.entity.ClubEntity
@@ -285,7 +284,11 @@ fun FlagshipEventsAndClubsScreen(
             subtitle = "Verified student activities and registered societies",
             actions = {
                 if (canCreate) {
-                    TextButton(onClick = { showCreate = true }) { Text("Create event", color = CampusPageGreen, fontWeight = FontWeight.SemiBold) }
+                    C1Button(
+                        text = "Create event",
+                        onClick = { showCreate = true },
+                        intent = C1ButtonIntent.PRIMARY
+                    )
                 }
             }
         )
@@ -369,7 +372,11 @@ fun FlagshipEventsAndClubsScreen(
                         Text("An approved society is required before an event can be proposed.", color = CampusPageMuted, fontSize = 12.sp)
                     } else {
                         Text("Society: " + approvedClubs[clubIndex.coerceIn(0, approvedClubs.lastIndex)].name, color = CampusPageMuted, fontSize = 12.sp)
-                        TextButton(onClick = { clubIndex = (clubIndex + 1) % approvedClubs.size }) { Text("Choose another society") }
+                        C1Button(
+                            text = "Choose another society",
+                            onClick = { clubIndex = (clubIndex + 1) % approvedClubs.size },
+                            intent = C1ButtonIntent.GHOST
+                        )
                     }
                     OutlinedTextField(title, { title = it }, label = { Text("Event title") }, singleLine = true)
                     OutlinedTextField(categoryInput, { categoryInput = it }, label = { Text("Category (TECH / CULTURAL / SPORTS)") }, singleLine = true)
@@ -411,7 +418,11 @@ private fun FlagshipEventCard(event: CampusEventEntity, onRsvp: (EventRsvpStatus
             FilterChip(selected = event.myRsvpStatus == "GOING", onClick = { onRsvp(if (event.myRsvpStatus == "GOING") EventRsvpStatus.NONE else EventRsvpStatus.GOING) }, label = { Text("Going " + event.goingCount, fontSize = 10.sp) })
             FilterChip(selected = event.myRsvpStatus == "INTERESTED", onClick = { onRsvp(if (event.myRsvpStatus == "INTERESTED") EventRsvpStatus.NONE else EventRsvpStatus.INTERESTED) }, label = { Text("Interested " + event.interestedCount, fontSize = 10.sp) })
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = onReport) { Text("Report", color = CampusPageMuted, fontSize = 11.sp) }
+            C1Button(
+                text = "Report",
+                onClick = onReport,
+                intent = C1ButtonIntent.GHOST
+            )
         }
     }
 }
@@ -436,7 +447,11 @@ private fun FlagshipClubCard(club: ClubEntity, onFollow: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(club.contactEmail, modifier = Modifier.weight(1f), fontSize = 10.sp, color = CampusPageMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (club.contactEmail.isNotBlank()) {
-                TextButton(onClick = onFollow) { Text(if (club.isFollowedByMe) "Joined" else "Join society", color = CampusPageGreen) }
+                C1Button(
+                    text = if (club.isFollowedByMe) "Joined" else "Join society",
+                    onClick = onFollow,
+                    intent = C1ButtonIntent.PRIMARY
+                )
             }
         }
     }
@@ -506,7 +521,12 @@ fun FlagshipLostAndFoundScreen(
                         Text(request.message, fontSize = 11.sp, color = CampusPageMuted)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FlagshipPrimaryButton("Accept & share", onClick = { viewModel.respondToClaimRequest(request, true) }, modifier = Modifier.weight(1f))
-                            OutlinedButton(onClick = { viewModel.respondToClaimRequest(request, false) }, modifier = Modifier.weight(1f)) { Text("Ignore") }
+                            C1Button(
+                                text = "Ignore",
+                                onClick = { viewModel.respondToClaimRequest(request, false) },
+                                intent = C1ButtonIntent.OUTLINED,
+                                modifier = Modifier.weight(1f)
+                            )
                         }
                     }
                 }
@@ -591,7 +611,11 @@ private fun FlagshipLostFoundCard(item: LostFoundEntity, isOwner: Boolean, onCla
                 } else {
                     FlagshipPrimaryButton("Mark resolved", onResolve, modifier = Modifier.weight(1f))
                 }
-                TextButton(onClick = onReport) { Text("Report", color = CampusPageMuted, fontSize = 11.sp) }
+                C1Button(
+                    text = "Report",
+                    onClick = onReport,
+                    intent = C1ButtonIntent.GHOST
+                )
             }
         }
     }
@@ -777,6 +801,10 @@ private fun FlagshipDirectoryContactCard(
             Spacer(Modifier.height(6.dp))
             Text((if (contact.phone.isNotBlank()) contact.phone else "") + (if (contact.phone.isNotBlank() && contact.email.isNotBlank()) " · " else "") + (if (contact.email.isNotBlank()) contact.email else ""), fontSize = 10.sp, color = CampusPageMuted)
         }
-        TextButton(onClick = onCorrection, contentPadding = PaddingValues(0.dp)) { Text("Suggest correction", fontSize = 10.sp, color = CampusPageGreen) }
+        C1Button(
+            text = "Suggest correction",
+            onClick = onCorrection,
+            intent = C1ButtonIntent.PRIMARY
+        )
     }
 }
