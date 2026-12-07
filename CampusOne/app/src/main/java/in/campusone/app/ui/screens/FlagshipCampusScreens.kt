@@ -36,7 +36,6 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -63,6 +62,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import `in`.campusone.app.ui.components.C1Dialog
 import `in`.campusone.app.data.local.entity.CampusEventEntity
 import `in`.campusone.app.data.local.entity.ClubEntity
 import `in`.campusone.app.data.local.entity.DirectoryContactEntity
@@ -340,10 +340,30 @@ fun FlagshipEventsAndClubsScreen(
         var venue by rememberSaveable { mutableStateOf("") }
         var categoryInput by rememberSaveable { mutableStateOf("TECH") }
         var daysInput by rememberSaveable { mutableStateOf("7") }
-        AlertDialog(
-            onDismissRequest = { showCreate = false },
-            title = { Text("Propose campus event") },
-            text = {
+        C1Dialog(
+            title = "Propose campus event",
+            onDismiss = { showCreate = false },
+            confirmLabel = "Submit proposal",
+            onConfirm = {
+                val club = approvedClubs[clubIndex.coerceIn(0, approvedClubs.lastIndex)]
+                val days = daysInput.toInt()
+                viewModel.createClubEvent(
+                    club.id,
+                    club.name,
+                    categoryInput.trim().uppercase(Locale.ROOT),
+                    title.trim(),
+                    description.trim(),
+                    venue.trim(),
+                    if (days == 0) "Today" else "In " + days + " days",
+                    days
+                )
+                showCreate = false
+            },
+            dismissLabel = "Cancel",
+            confirmEnabled = approvedClubs.isNotEmpty() && title.isNotBlank() && venue.isNotBlank() &&
+                (daysInput.toIntOrNull() ?: 0) in 0..365,
+            dismissOnClickOutside = false,
+            content = {
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     if (approvedClubs.isEmpty()) {
                         Text("An approved society is required before an event can be proposed.", color = CampusPageMuted, fontSize = 12.sp)
@@ -357,19 +377,7 @@ fun FlagshipEventsAndClubsScreen(
                     OutlinedTextField(venue, { venue = it }, label = { Text("Venue") }, singleLine = true)
                     OutlinedTextField(daysInput, { daysInput = it.filter(Char::isDigit).take(3) }, label = { Text("Days from now") }, singleLine = true)
                 }
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = approvedClubs.isNotEmpty() && title.isNotBlank() && venue.isNotBlank() && (daysInput.toIntOrNull() ?: 0) in 0..365,
-                    onClick = {
-                        val club = approvedClubs[clubIndex.coerceIn(0, approvedClubs.lastIndex)]
-                        val days = daysInput.toInt()
-                        viewModel.createClubEvent(club.id, club.name, categoryInput.trim().uppercase(Locale.ROOT), title.trim(), description.trim(), venue.trim(), if (days == 0) "Today" else "In " + days + " days", days)
-                        showCreate = false
-                    }
-                ) { Text("Submit proposal") }
-            },
-            dismissButton = { TextButton(onClick = { showCreate = false }) { Text("Cancel") } }
+            }
         )
     }
 }
@@ -525,17 +533,23 @@ fun FlagshipLostAndFoundScreen(
     }
     claimItem?.let { item ->
         var message by remember(item.id) { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { claimItem = null },
-            title = { Text("Verify claim · " + item.itemTitle) },
-            text = {
+        C1Dialog(
+            title = "Verify claim · " + item.itemTitle,
+            onDismiss = { claimItem = null },
+            confirmLabel = "Send request",
+            onConfirm = {
+                viewModel.sendClaimRequest(item, message.trim())
+                claimItem = null
+            },
+            dismissLabel = "Cancel",
+            confirmEnabled = message.isNotBlank(),
+            dismissOnClickOutside = false,
+            content = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Describe a detail that helps the poster verify ownership. Contact information stays private until accepted.", fontSize = 12.sp, color = CampusPageMuted)
                     OutlinedTextField(value = message, onValueChange = { message = it }, label = { Text("Verification message") }, minLines = 3)
                 }
-            },
-            confirmButton = { TextButton(enabled = message.isNotBlank(), onClick = { viewModel.sendClaimRequest(item, message.trim()); claimItem = null }) { Text("Send request") } },
-            dismissButton = { TextButton(onClick = { claimItem = null }) { Text("Cancel") } }
+            }
         )
     }
 }
@@ -594,10 +608,24 @@ private fun FlagshipLostFoundReportDialog(
     var description by rememberSaveable { mutableStateOf("") }
     var location by rememberSaveable { mutableStateOf("") }
     var contact by rememberSaveable { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Report an item") },
-        text = {
+    C1Dialog(
+        title = "Report an item",
+        onDismiss = onDismiss,
+        confirmLabel = "Submit report",
+        onConfirm = {
+            onSubmit(
+                type,
+                category.uppercase(Locale.ROOT),
+                title.trim(),
+                description.trim(),
+                location.trim(),
+                contact.trim()
+            )
+        },
+        dismissLabel = "Cancel",
+        confirmEnabled = title.isNotBlank() && location.isNotBlank() && contact.isNotBlank(),
+        dismissOnClickOutside = false,
+        content = {
             Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     listOf("LOST", "FOUND").forEach { option ->
@@ -610,9 +638,7 @@ private fun FlagshipLostFoundReportDialog(
                 OutlinedTextField(value = location, onValueChange = { location = it }, label = { Text("Last seen / found at") }, singleLine = true)
                 OutlinedTextField(value = contact, onValueChange = { contact = it }, label = { Text("Preferred contact (private)") }, singleLine = true)
             }
-        },
-        confirmButton = { TextButton(enabled = title.isNotBlank() && location.isNotBlank() && contact.isNotBlank(), onClick = { onSubmit(type, category.uppercase(Locale.ROOT), title.trim(), description.trim(), location.trim(), contact.trim()) }) { Text("Submit report") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        }
     )
 }
 
@@ -703,17 +729,23 @@ fun FlagshipCampusDirectoryScreen(
     }
     correction?.let { contact ->
         var value by remember(contact.id) { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { correction = null },
-            title = { Text("Suggest directory correction") },
-            text = {
+        C1Dialog(
+            title = "Suggest directory correction",
+            onDismiss = { correction = null },
+            confirmLabel = "Submit",
+            onConfirm = {
+                viewModel.submitDirectoryCorrection(contact.id, contact.name, value.trim())
+                correction = null
+            },
+            dismissLabel = "Cancel",
+            confirmEnabled = value.isNotBlank(),
+            dismissOnClickOutside = false,
+            content = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("For " + contact.name, fontSize = 12.sp, color = CampusPageMuted)
                     OutlinedTextField(value = value, onValueChange = { value = it }, label = { Text("Proposed update") }, minLines = 3)
                 }
-            },
-            confirmButton = { TextButton(enabled = value.isNotBlank(), onClick = { viewModel.submitDirectoryCorrection(contact.id, contact.name, value.trim()); correction = null }) { Text("Submit") } },
-            dismissButton = { TextButton(onClick = { correction = null }) { Text("Cancel") } }
+            }
         )
     }
 }
