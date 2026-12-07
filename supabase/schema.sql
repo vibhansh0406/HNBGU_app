@@ -502,7 +502,7 @@ set search_path = public
 as $$
   select public.campusone_is_owner()
      or public.campusone_caller_role() in ('ADMIN', 'MODERATOR');
-$;
+$$;
 
 -- Backwards-compatible alias used by legacy RLS policies.
 create or replace function public.is_admin()
@@ -513,7 +513,7 @@ security definer
 set search_path = public
 as $$
   select public.campusone_is_admin();
-$;
+$$;
 
 -- Only the owner may hold SUPER_ADMIN. This is the single choke point for
 -- role escalation: the trigger below calls it on every profile write.
@@ -2146,7 +2146,7 @@ as $$
           and p.role in ('ADMIN', 'CR', 'MODERATOR')
           and p.is_suspended = false
       );
-$;
+$$;
 
 create or replace function public.campusone_is_catalog_admin()
 returns boolean
