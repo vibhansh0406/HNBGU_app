@@ -30,8 +30,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -41,7 +39,6 @@ import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.DropdownMenu
@@ -87,6 +84,7 @@ import `in`.campusone.app.domain.model.UserRole
 import `in`.campusone.app.ui.components.AudienceTargetingSelector
 import `in`.campusone.app.ui.components.C1Banner
 import `in`.campusone.app.ui.components.C1Button
+import `in`.campusone.app.ui.components.C1Dialog
 import `in`.campusone.app.ui.components.C1ButtonIntent
 import `in`.campusone.app.ui.components.C1EmptyState
 import `in`.campusone.app.ui.components.C1ErrorState
@@ -809,14 +807,36 @@ private fun PostNoticeDialog(
         }
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.post_notice)) },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
-            ) {
+    C1Dialog(
+        title = stringResource(R.string.post_notice),
+        onDismiss = onDismiss,
+        confirmLabel = stringResource(R.string.notice_publish),
+        onConfirm = {
+            val attType = when {
+                attachmentUrl.isBlank() -> AttachmentType.NONE
+                uploadedAttachmentType != AttachmentType.NONE.name ->
+                    AttachmentType.valueOf(uploadedAttachmentType)
+                attachmentUrl.endsWith(".pdf", ignoreCase = true) -> AttachmentType.PDF
+                attachmentUrl.endsWith(".png", true) || attachmentUrl.endsWith(".jpg", true) -> AttachmentType.IMAGE
+                else -> AttachmentType.LINK
+            }
+            onSubmit(
+                title,
+                body,
+                attachmentUrl.ifBlank { null },
+                attType,
+                isPinned,
+                category,
+                priority,
+                isOfficial,
+                audienceTarget
+            )
+        },
+        dismissLabel = stringResource(R.string.action_cancel),
+        confirmEnabled = title.isNotBlank() && body.isNotBlank() && !isUploadingAttachment,
+        dismissOnClickOutside = false,
+        content = {
+            Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                 C1TextField(
                     value = title,
                     onValueChange = { title = it },
@@ -919,40 +939,6 @@ private fun PostNoticeDialog(
                     }
                 }
             }
-        },
-        confirmButton = {
-            C1Button(
-                text = stringResource(R.string.notice_publish),
-                onClick = {
-                    val attType = when {
-                        attachmentUrl.isBlank() -> AttachmentType.NONE
-                        uploadedAttachmentType != AttachmentType.NONE.name ->
-                            AttachmentType.valueOf(uploadedAttachmentType)
-                        attachmentUrl.endsWith(".pdf", ignoreCase = true) -> AttachmentType.PDF
-                        attachmentUrl.endsWith(".png", true) || attachmentUrl.endsWith(".jpg", true) -> AttachmentType.IMAGE
-                        else -> AttachmentType.LINK
-                    }
-                    onSubmit(
-                        title,
-                        body,
-                        attachmentUrl.ifBlank { null },
-                        attType,
-                        isPinned,
-                        category,
-                        priority,
-                        isOfficial,
-                        audienceTarget
-                    )
-                },
-                enabled = title.isNotBlank() && body.isNotBlank() && !isUploadingAttachment
-            )
-        },
-        dismissButton = {
-            C1Button(
-                text = stringResource(R.string.action_cancel),
-                onClick = onDismiss,
-                intent = C1ButtonIntent.GHOST
-            )
         }
     )
 }
