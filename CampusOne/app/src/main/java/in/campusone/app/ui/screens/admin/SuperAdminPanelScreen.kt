@@ -39,12 +39,10 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -116,8 +114,8 @@ fun SuperAdminPanelScreen(
                     containerColor = MaterialTheme.colorScheme.primaryContainer
                 ),
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    C1IconButton(onClick = onBack, contentDescription = "Back") {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
                     }
                 }
             )
@@ -316,7 +314,11 @@ private fun AccessDeniedState(padding: PaddingValues, onBack: () -> Unit) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        TextButton(onClick = onBack) { Text("Back") }
+        C1Button(
+            text = "Back",
+            onClick = onBack,
+            intent = C1ButtonIntent.GHOST
+        )
     }
 }
 
@@ -702,9 +704,4 @@ private fun SectionCard(
         iconColor = tint,
         onClick = onClick
     )
-}
-
-@Composable
-private fun TextButton(text: String, onClick: () -> Unit) {
-    androidx.compose.material3.TextButton(onClick = onClick) { Text(text) }
 }
