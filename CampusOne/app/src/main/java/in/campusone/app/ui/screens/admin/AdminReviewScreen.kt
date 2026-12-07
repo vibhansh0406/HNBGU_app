@@ -1,5 +1,6 @@
 package `in`.campusone.app.ui.screens.admin
 import `in`.campusone.app.ui.components.C1Button
+import `in`.campusone.app.ui.components.C1ButtonIntent
 import `in`.campusone.app.ui.components.C1IconButton
 
 import androidx.compose.foundation.layout.Arrangement
