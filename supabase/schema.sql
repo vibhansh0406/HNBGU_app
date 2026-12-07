@@ -499,7 +499,7 @@ language sql
 stable
 security definer
 set search_path = public
-as $
+as $$
   select public.campusone_is_owner()
      or public.campusone_caller_role() in ('ADMIN', 'MODERATOR');
 $;
@@ -511,7 +511,7 @@ language sql
 stable
 security definer
 set search_path = public
-as $
+as $$
   select public.campusone_is_admin();
 $;
 
@@ -2138,7 +2138,7 @@ language sql
 stable
 security definer
 set search_path = public
-as $
+as $$
   select public.campusone_is_owner()
       or exists (
         select 1 from public.profiles p
