@@ -35,11 +35,24 @@ jobs:
           set -euo pipefail
           DB="postgresql://postgres:postgres@127.0.0.1:54322/postgres"
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/schema.sql
-      - name: Apply every migration on top of the baseline
+      - name: Apply recovered and post-baseline migrations
         run: |
           set -euo pipefail
           DB="postgresql://postgres:postgres@127.0.0.1:54322/postgres"
-          for f in supabase/migrations/*.sql; do
+          for f in \
+            supabase/migrations/20261129040533_campusone_global_delete_tombstones_and_write_policies.sql \
+            supabase/migrations/20261129042149_timetable_and_community_delete_tombstones.sql \
+            supabase/migrations/202612010001_universal_audience_targeting.sql \
+            supabase/migrations/202612010002_timetable_audience_targeting.sql \
+            supabase/migrations/202612010003_guard_non_admin_audience_scope.sql \
+            supabase/migrations/202612010004_admin_assign_moderator_scope.sql \
+            supabase/migrations/202612010005_moderator_unrestricted_content_scope.sql \
+            supabase/migrations/202612050001_sync_fingerprint.sql \
+            supabase/migrations/202612050002_fix_notice_feed_rls.sql \
+            supabase/migrations/202612050003_notice_delete_notifications.sql \
+            supabase/migrations/202612060001_app_config_and_release_announce.sql \
+            supabase/migrations/202612070001_storage_insert_least_privilege.sql \
+            supabase/migrations/202612070002_sync_fingerprint_tombstones.sql; do
             echo "Applying $f"
             psql "$DB" -v ON_ERROR_STOP=1 -f "$f"
           done
