@@ -29,9 +29,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -173,20 +175,22 @@ fun C1ActionBar(
  */
 @Composable
 fun LazyListState.rememberIsScrollingUp(): Boolean {
+    var isScrollingUp by remember(this) { mutableStateOf(true) }
     var previousIndex by remember(this) { mutableIntStateOf(firstVisibleItemIndex) }
     var previousOffset by remember(this) { mutableIntStateOf(firstVisibleItemScrollOffset) }
-    return remember(this) {
-        derivedStateOf {
-            if (previousIndex != firstVisibleItemIndex) {
-                previousIndex > firstVisibleItemIndex
-            } else {
-                previousOffset >= firstVisibleItemScrollOffset
-            }.also {
-                previousIndex = firstVisibleItemIndex
-                previousOffset = firstVisibleItemScrollOffset
+    LaunchedEffect(this) {
+        snapshotFlow { firstVisibleItemIndex to firstVisibleItemScrollOffset }
+            .collect { (index, offset) ->
+                isScrollingUp = if (index != previousIndex) {
+                    previousIndex > index
+                } else {
+                    previousOffset >= offset
+                }
+                previousIndex = index
+                previousOffset = offset
             }
-        }
-    }.value
+    }
+    return isScrollingUp
 }
 
 /**
