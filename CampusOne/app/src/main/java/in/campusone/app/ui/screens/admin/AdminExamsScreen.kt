@@ -15,14 +15,12 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,8 +34,7 @@ import androidx.compose.ui.unit.dp
 import `in`.campusone.app.R
 import `in`.campusone.app.data.local.entity.ExamEntity
 import `in`.campusone.app.ui.components.C1AppBar
-import `in`.campusone.app.ui.components.C1Button
-import `in`.campusone.app.ui.components.C1ButtonIntent
+import `in`.campusone.app.ui.components.C1Dialog
 import `in`.campusone.app.ui.components.C1ElevatedCard
 import `in`.campusone.app.ui.components.C1TextField
 import `in`.campusone.app.ui.components.C1Tone
@@ -193,10 +190,15 @@ private fun ExamDialog(
     onDismiss: () -> Unit,
     onSave: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Exam", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) },
-        text = {
+    C1Dialog(
+        title = "Exam",
+        onDismiss = onDismiss,
+        confirmLabel = "Save",
+        onConfirm = onSave,
+        dismissLabel = "Cancel",
+        confirmEnabled = subjectCode.isNotBlank() && subjectName.isNotBlank(),
+        dismissOnClickOutside = false,
+        content = {
             Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                 C1TextField(
                     value = subjectCode,
@@ -241,23 +243,6 @@ private fun ExamDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-        },
-        confirmButton = {
-            C1Button(
-                text = "Save",
-                onClick = onSave,
-                intent = C1ButtonIntent.PRIMARY,
-                enabled = subjectCode.isNotBlank() && subjectName.isNotBlank(),
-                modifier = Modifier.fillMaxWidth()
-            )
-        },
-        dismissButton = {
-            C1Button(
-                text = "Cancel",
-                onClick = onDismiss,
-                intent = C1ButtonIntent.GHOST,
-                modifier = Modifier.fillMaxWidth()
-            )
         }
     )
 }
