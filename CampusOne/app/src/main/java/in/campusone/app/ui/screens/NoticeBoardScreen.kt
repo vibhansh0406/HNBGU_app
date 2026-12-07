@@ -44,7 +44,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -88,9 +87,11 @@ import `in`.campusone.app.ui.components.C1Dialog
 import `in`.campusone.app.ui.components.C1ButtonIntent
 import `in`.campusone.app.ui.components.C1EmptyState
 import `in`.campusone.app.ui.components.C1ErrorState
+import `in`.campusone.app.ui.components.C1Fab
 import `in`.campusone.app.ui.components.C1SectionHeader
 import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.C1LoadingState
+import `in`.campusone.app.ui.components.rememberIsScrollingUp
 import `in`.campusone.app.ui.components.rememberTitleCollapse
 import `in`.campusone.app.ui.components.C1StatusChip
 import `in`.campusone.app.ui.components.C1SegmentedButton
@@ -199,13 +200,12 @@ fun NoticeBoardScreen(
             Scaffold(
                 floatingActionButton = {
             if (canPost) {
-                FloatingActionButton(
+                C1Fab(
                     onClick = { showComposer = true },
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = stringResource(R.string.post_notice))
-                }
+                    icon = Icons.Default.Add,
+                    contentDescription = stringResource(R.string.post_notice),
+                    visible = listState.rememberIsScrollingUp()
+                )
             }
         }
     ) { innerPadding ->
