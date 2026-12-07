@@ -41,9 +41,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -79,7 +77,6 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material.icons.filled.Logout
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -598,10 +595,20 @@ private fun MoreHubBody(
         }
 
         if (showRoleRequest) {
-            AlertDialog(
-                onDismissRequest = { showRoleRequest = false },
-                title = { Text("Request a role") },
-                text = {
+            C1Dialog(
+                title = "Request a role",
+                onDismiss = { showRoleRequest = false },
+                confirmLabel = "Send request",
+                onConfirm = {
+                    viewModel.requestRole(
+                        UserRole.entries.firstOrNull { it.name == requestedRole } ?: UserRole.CR,
+                        roleRequestNote.trim()
+                    )
+                    showRoleRequest = false
+                },
+                dismissLabel = "Cancel",
+                dismissOnClickOutside = false,
+                content = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
                             text = "Your request is sent to the admin. Access is granted only after approval.",
@@ -625,25 +632,6 @@ private fun MoreHubBody(
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
-                },
-                confirmButton = {
-                    C1Button(
-                        text = "Send request",
-                        onClick = {
-                            viewModel.requestRole(
-                                UserRole.entries.firstOrNull { it.name == requestedRole } ?: UserRole.CR,
-                                roleRequestNote.trim()
-                            )
-                            showRoleRequest = false
-                        }
-                    )
-                },
-                dismissButton = {
-                    C1Button(
-                        text = "Cancel",
-                        onClick = { showRoleRequest = false },
-                        intent = C1ButtonIntent.GHOST
-                    )
                 }
             )
         }
@@ -1389,14 +1377,29 @@ private fun UploadStudyResourceDialog(
     val isOverLimit = pickedSizeMb > 10.0f
     val hasFile = selectedUriString.isNotBlank() && pickedSizeMb > 0f
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Upload Notes / PYQ / Assignment") },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+    C1Dialog(
+        title = "Upload Notes / PYQ / Assignment",
+        onDismiss = onDismiss,
+        confirmLabel = "Start Upload",
+        onConfirm = {
+            onUpload(
+                subjectId,
+                subjectName,
+                semester,
+                title,
+                category,
+                examYear,
+                selectedUriString,
+                fileType,
+                showUploaderName,
+                uploadAudience
+            )
+        },
+        confirmEnabled = title.isNotBlank() && hasFile && !isOverLimit && (!isScopedModerator || (selectedSemesters.isNotEmpty() && selectedSections.isNotEmpty() && uploadAudience?.canBePublishedBy(profile) == true)),
+        dismissLabel = "Cancel",
+        dismissOnClickOutside = false,
+        content = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (isScopedModerator) {
                     Text("Publishing scope", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text("Choose the campus, course and student groups that should receive this material.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1564,33 +1567,6 @@ private fun UploadStudyResourceDialog(
                     Text(stringResource(R.string.show_my_name))
                 }
             }
-        },
-        confirmButton = {
-            C1Button(
-                text = "Start Upload",
-                onClick = {
-                    onUpload(
-                        subjectId,
-                        subjectName,
-                        semester,
-                        title,
-                        category,
-                        examYear,
-                        selectedUriString,
-                        fileType,
-                        showUploaderName,
-                        uploadAudience
-                    )
-                },
-                enabled = title.isNotBlank() && hasFile && !isOverLimit && (!isScopedModerator || (selectedSemesters.isNotEmpty() && selectedSections.isNotEmpty() && uploadAudience?.canBePublishedBy(profile) == true))
-            )
-        },
-        dismissButton = {
-            C1Button(
-                text = "Cancel",
-                onClick = onDismiss,
-                intent = C1ButtonIntent.GHOST
-            )
         }
     )
 }
@@ -1654,20 +1630,21 @@ private fun InAppZoomableDocumentViewerDialog(
         loading = false
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Column {
-                Text(resource.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+    C1Dialog(
+        title = resource.title,
+        onDismiss = onDismiss,
+        confirmLabel = stringResource(R.string.download_offline),
+        onConfirm = onDownloadOffline,
+        dismissLabel = "Close",
+        dismissOnClickOutside = false,
+        scrollable = false,
+        content = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = "${resource.subjectId} • ${resource.category} (${resource.examYear}) • Pinch to Zoom (${String.format(Locale.US, "%.1fx", scale)})",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-            }
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1755,20 +1732,6 @@ private fun InAppZoomableDocumentViewerDialog(
                     )
                 }
             }
-        },
-        confirmButton = {
-            C1Button(
-                text = stringResource(R.string.download_offline),
-                onClick = onDownloadOffline,
-                icon = { Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp)) }
-            )
-        },
-        dismissButton = {
-            C1Button(
-                text = "Close",
-                onClick = onDismiss,
-                intent = C1ButtonIntent.GHOST
-            )
         }
     )
 }
@@ -2176,14 +2139,29 @@ private fun AddAssignmentDialog(
         SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault()).format(Date(dueMillis))
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.add_assignment)) },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
-            ) {
+    C1Dialog(
+        title = stringResource(R.string.add_assignment),
+        onDismiss = onDismiss,
+        confirmLabel = if (postToWholeSection) "Publish to section" else "Save assignment",
+        onConfirm = {
+            onSave(
+                subjectTag.substringAfterLast("•").trim(),
+                subjectTag,
+                title,
+                desc,
+                priority,
+                dueOffsetDays,
+                dueFormatted,
+                remind1Day,
+                remind2Hours,
+                postToWholeSection
+            )
+        },
+        confirmEnabled = title.isNotBlank() && subjectTag.isNotBlank(),
+        dismissLabel = stringResource(R.string.action_cancel),
+        dismissOnClickOutside = false,
+        content = {
+            Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                 C1TextField(
                     value = subjectTag,
                     onValueChange = { subjectTag = it },
@@ -2255,34 +2233,6 @@ private fun AddAssignmentDialog(
                     }
                 }
             }
-        },
-        confirmButton = {
-            C1Button(
-                text = if (postToWholeSection) "Publish to section" else "Save assignment",
-                onClick = {
-                    onSave(
-                        subjectTag.substringAfterLast("•").trim(),
-                        subjectTag,
-                        title,
-                        desc,
-                        priority,
-                        dueOffsetDays,
-                        dueFormatted,
-                        remind1Day,
-                        remind2Hours,
-                        postToWholeSection
-                    )
-                },
-                enabled = title.isNotBlank() && subjectTag.isNotBlank(),
-                modifier = Modifier.fillMaxWidth()
-            )
-        },
-        dismissButton = {
-            C1Button(
-                text = stringResource(R.string.action_cancel),
-                onClick = onDismiss,
-                intent = C1ButtonIntent.GHOST
-            )
         }
     )
 }
@@ -2453,10 +2403,17 @@ fun ExamsAndSyllabusScreen(
         var time by rememberSaveable { mutableStateOf("") }
         var venue by rememberSaveable { mutableStateOf("") }
 
-        AlertDialog(
-            onDismissRequest = { showAddExamDialog = false },
-            title = { Text(stringResource(R.string.publish_exam)) },
-            text = {
+        C1Dialog(
+            title = stringResource(R.string.publish_exam),
+            onDismiss = { showAddExamDialog = false },
+            confirmLabel = "Save Exam",
+            onConfirm = {
+                viewModel.addExam(code, name, "End-Semester Exam", dateIso, time, venue, 27)
+                showAddExamDialog = false
+            },
+            dismissLabel = "Cancel",
+            dismissOnClickOutside = false,
+            content = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     C1TextField(value = code, onValueChange = { code = it }, label = "Subject Code")
                     C1TextField(value = name, onValueChange = { name = it }, label = "Subject Name")
@@ -2464,22 +2421,6 @@ fun ExamsAndSyllabusScreen(
                     C1TextField(value = time, onValueChange = { time = it }, label = "Time Slot")
                     C1TextField(value = venue, onValueChange = { venue = it }, label = "Exam Hall / Venue")
                 }
-            },
-            confirmButton = {
-                C1Button(
-                    text = "Save Exam",
-                    onClick = {
-                        viewModel.addExam(code, name, "End-Semester Exam", dateIso, time, venue, 27)
-                        showAddExamDialog = false
-                    }
-                )
-            },
-            dismissButton = {
-                C1Button(
-                    text = "Cancel",
-                    onClick = { showAddExamDialog = false },
-                    intent = C1ButtonIntent.GHOST
-                )
             }
         )
     }
@@ -2490,31 +2431,22 @@ fun ExamsAndSyllabusScreen(
         var unitTitle by rememberSaveable { mutableStateOf("") }
         var topicTitle by rememberSaveable { mutableStateOf("") }
 
-        AlertDialog(
-            onDismissRequest = { showAddTopicDialog = false },
-            title = { Text(stringResource(R.string.publish_syllabus_topic)) },
-            text = {
+        C1Dialog(
+            title = stringResource(R.string.publish_syllabus_topic),
+            onDismiss = { showAddTopicDialog = false },
+            confirmLabel = "Add Topic",
+            onConfirm = {
+                viewModel.addSyllabusTopic(subjId, subjName, uiState.profile.semester, unitTitle, topicTitle)
+                showAddTopicDialog = false
+            },
+            dismissLabel = "Cancel",
+            dismissOnClickOutside = false,
+            content = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     C1TextField(value = subjName, onValueChange = { subjName = it }, label = "Subject Name")
                     C1TextField(value = unitTitle, onValueChange = { unitTitle = it }, label = "Unit Header")
                     C1TextField(value = topicTitle, onValueChange = { topicTitle = it }, label = "Syllabus Topics")
                 }
-            },
-            confirmButton = {
-                C1Button(
-                    text = "Add Topic",
-                    onClick = {
-                        viewModel.addSyllabusTopic(subjId, subjName, uiState.profile.semester, unitTitle, topicTitle)
-                        showAddTopicDialog = false
-                    }
-                )
-            },
-            dismissButton = {
-                C1Button(
-                    text = "Cancel",
-                    onClick = { showAddTopicDialog = false },
-                    intent = C1ButtonIntent.GHOST
-                )
             }
         )
     }
