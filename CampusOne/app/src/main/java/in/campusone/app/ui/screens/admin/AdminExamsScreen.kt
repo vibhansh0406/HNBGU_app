@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -36,8 +37,10 @@ import `in`.campusone.app.data.local.entity.ExamEntity
 import `in`.campusone.app.ui.components.C1AppBar
 import `in`.campusone.app.ui.components.C1Dialog
 import `in`.campusone.app.ui.components.C1ElevatedCard
+import `in`.campusone.app.ui.components.C1Fab
 import `in`.campusone.app.ui.components.C1TextField
 import `in`.campusone.app.ui.components.C1Tone
+import `in`.campusone.app.ui.components.rememberIsScrollingUp
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.theme.extendedColors
 import `in`.campusone.app.ui.viewmodel.AdminViewModel
@@ -61,6 +64,7 @@ fun AdminExamsScreen(
     var examDate by rememberSaveable { mutableStateOf("") }
     var examTime by rememberSaveable { mutableStateOf("") }
     var venue by rememberSaveable { mutableStateOf("") }
+    val listState = rememberLazyListState()
 
     Scaffold(
         topBar = {
@@ -70,21 +74,25 @@ fun AdminExamsScreen(
             )
         },
         floatingActionButton = {
-            androidx.compose.material3.FloatingActionButton(onClick = {
-                editingExam = null
-                subjectCode = ""
-                subjectName = ""
-                examTitle = ""
-                examDate = ""
-                examTime = ""
-                venue = ""
-                showDialog = true
-            }) {
-                Icon(Icons.Default.Add, contentDescription = "Add Exam")
-            }
+            C1Fab(
+                onClick = {
+                    editingExam = null
+                    subjectCode = ""
+                    subjectName = ""
+                    examTitle = ""
+                    examDate = ""
+                    examTime = ""
+                    venue = ""
+                    showDialog = true
+                },
+                icon = Icons.Default.Add,
+                contentDescription = "Add Exam",
+                visible = listState.rememberIsScrollingUp()
+            )
         }
     ) { padding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = C1Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
         ) {
