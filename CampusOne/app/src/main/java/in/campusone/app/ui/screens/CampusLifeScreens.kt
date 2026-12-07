@@ -28,7 +28,6 @@ import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -58,6 +57,7 @@ import `in`.campusone.app.data.local.entity.LostFoundEntity
 import `in`.campusone.app.domain.model.EventRsvpStatus
 import `in`.campusone.app.domain.model.UserRole
 import `in`.campusone.app.ui.components.C1AppBar
+import `in`.campusone.app.ui.components.C1Fab
 import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.components.C1ButtonIntent
 import `in`.campusone.app.ui.components.C1Dialog
@@ -98,9 +98,11 @@ fun EventsAndClubsScreen(
         },
         floatingActionButton = {
             if (selectedTab == 0 && canCreateEvents) {
-                FloatingActionButton(onClick = { showCreateEventDialog = true }) {
-                    Icon(Icons.Default.Add, contentDescription = "Create Event")
-                }
+                C1Fab(
+                    onClick = { showCreateEventDialog = true },
+                    icon = Icons.Default.Add,
+                    contentDescription = "Create Event"
+                )
             }
         }
     ) { innerPadding ->
@@ -339,9 +341,11 @@ fun LostAndFoundScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { showAddDialog = true }) {
-                Icon(Icons.Default.Add, contentDescription = "Report Item")
-            }
+            C1Fab(
+                onClick = { showAddDialog = true },
+                icon = Icons.Default.Add,
+                contentDescription = "Report Item"
+            )
         }
     ) { innerPadding ->
         Column(modifier = Modifier
