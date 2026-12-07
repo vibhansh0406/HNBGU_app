@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -42,8 +43,10 @@ import `in`.campusone.app.ui.components.AudienceTargetingSelector
 import `in`.campusone.app.ui.components.C1AppBar
 import `in`.campusone.app.ui.components.C1Dialog
 import `in`.campusone.app.ui.components.C1ElevatedCard
+import `in`.campusone.app.ui.components.C1Fab
 import `in`.campusone.app.ui.components.C1TextField
 import `in`.campusone.app.ui.components.C1Tone
+import `in`.campusone.app.ui.components.rememberIsScrollingUp
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.viewmodel.AdminViewModel
 import `in`.campusone.app.ui.viewmodel.AdminViewModel.AdminUiState
@@ -72,6 +75,7 @@ fun AdminAssignmentsScreen(
         uiState.profile.uid, uiState.profile.role, uiState.profile.moderatorScope,
         uiState.profile.courseId, uiState.profile.collegeName
     ) { mutableStateOf(initialAudienceTarget) }
+    val listState = rememberLazyListState()
 
     Scaffold(
         topBar = {
@@ -81,21 +85,25 @@ fun AdminAssignmentsScreen(
             )
         },
         floatingActionButton = {
-            androidx.compose.material3.FloatingActionButton(onClick = {
-                editingAssignment = null
-                subjectTag = ""
-                title = ""
-                description = ""
-                priority = "MEDIUM"
-                dueDate = ""
-                audienceTarget = initialAudienceTarget
-                showDialog = true
-            }) {
-                Icon(Icons.Default.Add, contentDescription = "Add Assignment")
-            }
+            C1Fab(
+                onClick = {
+                    editingAssignment = null
+                    subjectTag = ""
+                    title = ""
+                    description = ""
+                    priority = "MEDIUM"
+                    dueDate = ""
+                    audienceTarget = initialAudienceTarget
+                    showDialog = true
+                },
+                icon = Icons.Default.Add,
+                contentDescription = "Add Assignment",
+                visible = listState.rememberIsScrollingUp()
+            )
         }
     ) { padding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = C1Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
         ) {
