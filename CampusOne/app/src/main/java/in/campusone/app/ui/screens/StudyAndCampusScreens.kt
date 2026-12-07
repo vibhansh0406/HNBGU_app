@@ -79,19 +79,15 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
@@ -99,7 +95,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -146,6 +141,7 @@ import `in`.campusone.app.domain.usecase.SemesterGpaRecord
 import `in`.campusone.app.ui.components.C1Avatar
 import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.components.C1ButtonIntent
+import `in`.campusone.app.ui.components.C1IconButton
 import `in`.campusone.app.ui.components.C1CompactStatCard
 import `in`.campusone.app.ui.components.C1Dialog
 import `in`.campusone.app.ui.components.C1Fab
@@ -1065,7 +1061,11 @@ fun NotesAndPyqScreen(
                                         Text(resource.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                         Text("${resource.subjectId} · ${resource.subjectName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text("Saved on this device", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.SemiBold)
-                                        TextButton(onClick = { viewingResource = resource }) { Text("Open resource") }
+                                        C1Button(
+                                            text = "Open resource",
+                                            onClick = { viewingResource = resource },
+                                            intent = C1ButtonIntent.GHOST
+                                        )
                                     }
                                 }
                             }
@@ -1220,18 +1220,15 @@ private fun StudyResourceCard(
                     label = { Text("${res.category} • ${res.examYear} • ${res.fileType} (${sizeKb} KB)") }
                 )
                 Row {
-                    IconButton(onClick = onToggleBookmark) {
+                    C1IconButton(onClick = onToggleBookmark, contentDescription = stringResource(R.string.bookmark_offline)) {
                         Icon(
                             imageVector = if (res.isBookmarkedOffline) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
-                            contentDescription = stringResource(R.string.bookmark_offline),
+                            contentDescription = null,
                             tint = MaterialTheme.colorScheme.secondary
                         )
                     }
-                    IconButton(onClick = onDownloadOffline) {
-                        Icon(
-                            imageVector = Icons.Default.Download,
-                            contentDescription = stringResource(R.string.download_offline)
-                        )
+                    C1IconButton(onClick = onDownloadOffline, contentDescription = stringResource(R.string.download_offline)) {
+                        Icon(Icons.Default.Download, contentDescription = null)
                     }
                 }
             }
@@ -1250,15 +1247,12 @@ private fun StudyResourceCard(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     if (res.uploadStatus == "FAILED" || res.uploadStatus == "PAUSED") {
-                        TextButton(onClick = onRetryUpload) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(Icons.Default.Refresh, contentDescription = null)
-                                Text("Retry")
-                            }
-                        }
+                        C1Button(
+                            text = "Retry",
+                            onClick = onRetryUpload,
+                            intent = C1ButtonIntent.GHOST,
+                            icon = { Icon(Icons.Default.Refresh, contentDescription = null) }
+                        )
                     }
                 }
                 LinearProgressIndicator(
@@ -1308,12 +1302,12 @@ private fun StudyResourceCard(
                 }
                 Row {
                     if (isCrOrModerator) {
-                        IconButton(onClick = onCrHide) {
-                            Icon(Icons.Default.VisibilityOff, contentDescription = "Hide content")
+                        C1IconButton(onClick = onCrHide, contentDescription = "Hide content") {
+                            Icon(Icons.Default.VisibilityOff, contentDescription = null)
                         }
                     }
-                    IconButton(onClick = onReport) {
-                        Icon(Icons.Default.Flag, contentDescription = "Report Abuse")
+                    C1IconButton(onClick = onReport, contentDescription = "Report Abuse") {
+                        Icon(Icons.Default.Flag, contentDescription = null)
                     }
                 }
             }
@@ -1413,18 +1407,12 @@ private fun UploadStudyResourceDialog(
                     Text("Choose the campus, course and student groups that should receive this material.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("Campus", style = MaterialTheme.typography.labelLarge)
                     Box(modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(
+                        C1Button(
+                            text = selectedCampus,
                             onClick = { campusMenuExpanded = true },
+                            intent = C1ButtonIntent.OUTLINED,
                             modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(selectedCampus, maxLines = 2, modifier = Modifier.weight(1f))
-                                Text("Change")
-                            }
-                        }
+                        )
                         DropdownMenu(
                             expanded = campusMenuExpanded,
                             onDismissRequest = { campusMenuExpanded = false }
@@ -1442,18 +1430,12 @@ private fun UploadStudyResourceDialog(
                     }
                     Text("Course / Subject", style = MaterialTheme.typography.labelLarge)
                     Box(modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(
+                        C1Button(
+                            text = selectedCourseName,
                             onClick = { courseMenuExpanded = true },
+                            intent = C1ButtonIntent.OUTLINED,
                             modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(selectedCourseName, maxLines = 2, modifier = Modifier.weight(1f))
-                                Text("Change")
-                            }
-                        }
+                        )
                         DropdownMenu(
                             expanded = courseMenuExpanded,
                             onDismissRequest = { courseMenuExpanded = false }
@@ -2111,11 +2093,8 @@ private fun AssignmentItemCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            IconButton(onClick = onDelete) {
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = stringResource(R.string.delete_assignment)
-                )
+            C1IconButton(onClick = onDelete, contentDescription = stringResource(R.string.delete_assignment)) {
+                Icon(Icons.Default.Delete, contentDescription = null)
             }
         }
     }
