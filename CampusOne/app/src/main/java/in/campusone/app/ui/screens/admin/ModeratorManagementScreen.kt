@@ -24,7 +24,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -43,6 +42,7 @@ import `in`.campusone.app.R
 import `in`.campusone.app.ui.components.C1Dialog
 import `in`.campusone.app.ui.components.C1Fab
 import `in`.campusone.app.ui.components.C1TextField
+import `in`.campusone.app.ui.components.C1IconButton
 import `in`.campusone.app.domain.model.UserProfile
 import `in`.campusone.app.domain.model.UserRole
 import `in`.campusone.app.ui.viewmodel.ModeratorViewModel
@@ -67,8 +67,8 @@ fun ModeratorManagementScreen(
             TopAppBar(
                 title = { Text("Manage Moderators") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    C1IconButton(onClick = onBack, contentDescription = "Back") {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
                     }
                 }
             )
@@ -322,12 +322,12 @@ private fun ModeratorRow(
                             onCheckedChange = onApproveChange
                         )
                         if (mod.role == UserRole.MODERATOR) {
-                            IconButton(onClick = onRevoke) {
-                                Icon(Icons.Default.Delete, contentDescription = "Revoke moderator")
+                            C1IconButton(onClick = onRevoke, contentDescription = "Revoke moderator") {
+                                Icon(Icons.Default.Delete, contentDescription = null)
                             }
                         }
-                        IconButton(onClick = { onEdit?.invoke() }) {
-                            Icon(Icons.Default.Edit, contentDescription = "Edit")
+                        C1IconButton(onClick = { onEdit?.invoke() }, contentDescription = "Edit") {
+                            Icon(Icons.Default.Edit, contentDescription = null)
                         }
                     }
                 }
