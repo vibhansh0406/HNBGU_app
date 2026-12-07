@@ -24,16 +24,13 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -53,7 +50,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import `in`.campusone.app.ui.components.C1Button
+import `in`.campusone.app.ui.components.C1ButtonIntent
 import `in`.campusone.app.ui.components.C1Dialog
+import `in`.campusone.app.ui.components.C1IconButton
 import `in`.campusone.app.domain.usecase.CourseGradeInput
 import `in`.campusone.app.domain.usecase.GradingScaleType
 import `in`.campusone.app.domain.usecase.GpaCalculator
@@ -189,11 +189,12 @@ fun FlagshipGpaCalculatorScreen(
                         Text("Semester " + uiState.profile.semester + " course matrix", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = GpaInk)
                         Text(uiState.gpaCourses.size.toString() + " subjects · " + uiState.gpaCourses.sumOf { it.credits } + " credits entered", fontSize = 11.sp, color = GpaMuted)
                     }
-                    Button(onClick = { showAdd = true }, shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Add subject", fontSize = 11.sp)
-                    }
+                    C1Button(
+                        onClick = { showAdd = true },
+                        text = "Add subject",
+                        intent = C1ButtonIntent.PRIMARY,
+                        icon = { Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                    )
                 }
             }
             if (uiState.gpaCourses.isEmpty()) {
@@ -252,22 +253,23 @@ fun FlagshipGpaCalculatorScreen(
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FlagshipPrimaryButton("Save projection", onClick = viewModel::saveSemesterToHistory, modifier = Modifier.weight(1f))
-                    OutlinedButton(
+                    C1Button(
                         onClick = {
                             for (index in uiState.gpaCourses.indices.reversed()) viewModel.removeGpaCourse(index)
                         },
+                        text = "Reset",
+                        intent = C1ButtonIntent.OUTLINED,
                         modifier = Modifier.height(46.dp),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Text("Reset", fontSize = 11.sp)
-                    }
+                        icon = { Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                    )
                 }
-                OutlinedButton(onClick = { viewModel.exportGpaPdf(context) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
-                    Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(17.dp))
-                    Spacer(Modifier.width(7.dp))
-                    Text("Export academic projection PDF")
-                }
+                C1Button(
+                    onClick = { viewModel.exportGpaPdf(context) },
+                    text = "Export academic projection PDF",
+                    intent = C1ButtonIntent.OUTLINED,
+                    modifier = Modifier.fillMaxWidth(),
+                    icon = { Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(17.dp)) }
+                )
             }
         }
     }
@@ -345,10 +347,12 @@ private fun FlagshipCourseGradeCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text("Anticipated grade", fontSize = 10.sp, color = GpaMuted)
                 Box {
-                    OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp), contentPadding = PaddingValues(horizontal = 9.dp, vertical = 7.dp)) {
-                        Text(gradeLabel, modifier = Modifier.weight(1f), fontSize = 11.sp, color = GpaInk)
-                        Text("⌄", color = GpaGreen)
-                    }
+                    C1Button(
+                        onClick = { expanded = true },
+                        text = gradeLabel,
+                        intent = C1ButtonIntent.OUTLINED,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                     DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                         options.forEach { option ->
                             DropdownMenuItem(text = { Text(option.first) }, onClick = { onGrade(option.second); expanded = false })
@@ -369,7 +373,11 @@ private fun FlagshipCourseGradeCard(
                     shape = RoundedCornerShape(10.dp)
                 )
             }
-            IconButton(onClick = onRemove) { Icon(Icons.Default.DeleteOutline, contentDescription = "Remove subject", tint = extendedColors.warning) }
+            C1IconButton(
+                onClick = onRemove,
+                contentDescription = "Remove subject",
+                content = { Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = extendedColors.warning) }
+            )
         }
         LinearProgressIndicator(
             progress = { (course.gradePoint / scale.maxScalePoint).toFloat().coerceIn(0f, 1f) },
