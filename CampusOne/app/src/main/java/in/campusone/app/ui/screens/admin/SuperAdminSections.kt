@@ -26,7 +26,6 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -66,6 +65,7 @@ import `in`.campusone.app.domain.model.AudienceTarget
 import `in`.campusone.app.domain.model.UserRole
 import `in`.campusone.app.ui.components.C1ButtonIntent
 import `in`.campusone.app.ui.components.C1Dialog
+import `in`.campusone.app.ui.components.C1Fab
 import `in`.campusone.app.ui.components.AudienceTargetingSelector
 import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.C1TextField
@@ -1081,7 +1081,7 @@ fun SuperAdminContentScreen(
         }
     }
 
-    FloatingActionButton(
+    C1Fab(
         onClick = {
             editingNotice = null
             noticeTitle = ""
@@ -1091,10 +1091,10 @@ fun SuperAdminContentScreen(
             noticePinned = false
             noticeOfficial = false
             showNoticeDialog = true
-        }
-    ) {
-        Icon(Icons.Default.Add, contentDescription = "Add notice")
-    }
+        },
+        icon = Icons.Default.Add,
+        contentDescription = "Add notice"
+    )
 
     pendingDelete?.let { item ->
         C1Dialog(
@@ -1937,7 +1937,7 @@ fun SuperAdminAcademicScreen(
         }
     }
 
-    FloatingActionButton(
+    C1Fab(
         onClick = {
             editingSubject = null
             subjectName = ""
@@ -1945,10 +1945,10 @@ fun SuperAdminAcademicScreen(
             credits = 4
             isElective = false
             showSubjectDialog = true
-        }
-    ) {
-        Icon(Icons.Default.Add, contentDescription = "Add subject")
-    }
+        },
+        icon = Icons.Default.Add,
+        contentDescription = "Add subject"
+    )
 
     if (showSubjectDialog) {
         SubjectDialog(
