@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -30,6 +31,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.data.local.entity.ClubEntity
+import `in`.campusone.app.ui.components.C1Fab
+import `in`.campusone.app.ui.components.rememberIsScrollingUp
 import `in`.campusone.app.ui.viewmodel.AdminViewModel
 import `in`.campusone.app.ui.viewmodel.AdminViewModel.AdminUiState
 import `in`.campusone.app.ui.theme.extendedColors
@@ -41,6 +44,8 @@ fun AdminClubsScreen(
     viewModel: AdminViewModel,
     onBack: () -> Unit
 ) {
+    val listState = rememberLazyListState()
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -53,12 +58,16 @@ fun AdminClubsScreen(
             )
         },
         floatingActionButton = {
-            androidx.compose.material3.FloatingActionButton(onClick = { }) {
-                Icon(Icons.Default.Add, contentDescription = "Add Club")
-            }
+            C1Fab(
+                onClick = { },
+                icon = Icons.Default.Add,
+                contentDescription = "Add Club",
+                visible = listState.rememberIsScrollingUp()
+            )
         }
     ) { padding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
