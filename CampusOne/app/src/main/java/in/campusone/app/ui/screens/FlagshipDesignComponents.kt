@@ -35,18 +35,14 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -90,6 +86,8 @@ import `in`.campusone.app.ui.theme.componentColors
 import `in`.campusone.app.ui.theme.extendedColors
 import `in`.campusone.app.ui.theme.windowSize
 import `in`.campusone.app.ui.components.C1Button
+import `in`.campusone.app.ui.components.C1ButtonIntent
+import `in`.campusone.app.ui.components.C1IconButton
 import `in`.campusone.app.ui.components.C1FilterChip
 import `in`.campusone.app.ui.components.C1StatusChip
 import `in`.campusone.app.ui.components.C1Tone
@@ -220,10 +218,10 @@ fun FlagshipAppHeader(
         }
         if (showActions) {
             LocalOpenCommandPalette.current?.let { openPalette ->
-                IconButton(onClick = openPalette, modifier = Modifier.size(C1Height.touch)) {
+                C1IconButton(onClick = openPalette, contentDescription = stringResource(R.string.cmd_open), modifier = Modifier.size(C1Height.touch)) {
                     Icon(
                         Icons.Default.Search,
-                        contentDescription = stringResource(R.string.cmd_open),
+                        contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(23.dp)
                     )
@@ -251,20 +249,20 @@ fun FlagshipAppHeader(
                         )
                     }
                 }
-                IconButton(onClick = onNotifications, modifier = Modifier.size(C1Height.touch)) {
+                C1IconButton(onClick = onNotifications, contentDescription = notificationsLabel, modifier = Modifier.size(C1Height.touch)) {
                     Icon(
                         Icons.Default.Notifications,
-                        contentDescription = notificationsLabel,
+                        contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(23.dp)
                     )
                 }
             }
-            IconButton(
+            C1IconButton(
                 onClick = onProfile,
+                contentDescription = profileLabel,
                 modifier = Modifier
                     .size(C1Height.touch)
-                    .semantics { contentDescription = profileLabel }
             ) {
                 C1Avatar(
                     name = userName,
@@ -296,8 +294,8 @@ fun FlagshipSubHeader(
                 .padding(start = C1Spacing.pagePadding(ws) - 8.dp, end = C1Spacing.pagePadding(ws) - 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBack, modifier = Modifier.size(C1Height.touch)) {
-                Icon(Icons.Default.ArrowBack, contentDescription = backLabel)
+            C1IconButton(onClick = onBack, contentDescription = backLabel, modifier = Modifier.size(C1Height.touch)) {
+                Icon(Icons.Default.ArrowBack, contentDescription = null)
             }
             Column(modifier = Modifier.weight(1f).padding(start = 4.dp, end = 8.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
@@ -392,9 +390,12 @@ fun FlagshipSectionTitle(
             Text(title, style = MaterialTheme.typography.titleMedium, color = FlagshipInk, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (!subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = FlagshipMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        if (action != null && onAction != null) TextButton(onClick = onAction, modifier = Modifier.heightIn(min = C1Height.touch)) {
-            Text(action, color = FlagshipBrand, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-        }
+        if (action != null && onAction != null) C1Button(
+            text = action,
+            onClick = onAction,
+            intent = C1ButtonIntent.PRIMARY,
+            modifier = Modifier.heightIn(min = C1Height.touch)
+        )
     }
 }
 
@@ -712,18 +713,24 @@ fun FlagshipAttendanceScreen(
                             fontWeight = FontWeight.Medium
                         )
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                            TextButton(
+                            C1Button(
+                                text = "Present",
                                 onClick = { haptics.confirm(); onMarkAttendance(summary.subjectId, AttendanceStatus.PRESENT) },
+                                intent = C1ButtonIntent.PRIMARY,
                                 modifier = Modifier.heightIn(min = C1Height.touch)
-                            ) { Text("Present", style = MaterialTheme.typography.labelLarge, color = FlagshipGreen) }
-                            TextButton(
+                            )
+                            C1Button(
+                                text = "Missed",
                                 onClick = { haptics.confirm(); onMarkAttendance(summary.subjectId, AttendanceStatus.ABSENT) },
+                                intent = C1ButtonIntent.GHOST,
                                 modifier = Modifier.heightIn(min = C1Height.touch)
-                            ) { Text("Missed", style = MaterialTheme.typography.labelLarge, color = extendedColors.warning) }
-                            TextButton(
+                            )
+                            C1Button(
+                                text = "Cancelled",
                                 onClick = { onMarkAttendance(summary.subjectId, AttendanceStatus.CANCELLED) },
+                                intent = C1ButtonIntent.GHOST,
                                 modifier = Modifier.heightIn(min = C1Height.touch)
-                            ) { Text("Cancelled", style = MaterialTheme.typography.labelLarge, color = FlagshipMuted) }
+                            )
                         }
                     }
                 }
@@ -732,10 +739,12 @@ fun FlagshipAttendanceScreen(
                 FlagshipCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Attendance history", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = FlagshipInk)
-                        TextButton(
+                        C1Button(
+                            text = if (showHistory) "Hide" else "View all",
                             onClick = { showHistory = !showHistory },
+                            intent = C1ButtonIntent.GHOST,
                             modifier = Modifier.heightIn(min = C1Height.touch)
-                        ) { Text(if (showHistory) "Hide" else "View all", style = MaterialTheme.typography.labelLarge, color = FlagshipBrand) }
+                        )
                     }
                     if (showHistory) {
                         val logs = uiState.recentAttendanceLogs.take(20)
@@ -782,18 +791,20 @@ private fun ProjectionStepper(label: String, value: Int, onMinus: () -> Unit, on
     ) {
         Text(label, style = MaterialTheme.typography.labelSmall, color = FlagshipMuted, minLines = 2, maxLines = 2, textAlign = TextAlign.Center)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(
+            C1IconButton(
                 onClick = { haptics.tick(); onMinus() },
+                contentDescription = "Decrease " + label,
                 modifier = Modifier.size(C1Height.touch).background(MaterialTheme.colorScheme.surface, CircleShape)
             ) {
-                Icon(Icons.Default.Remove, contentDescription = "Decrease " + label, tint = FlagshipBrand, modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.Remove, contentDescription = null, tint = FlagshipBrand, modifier = Modifier.size(18.dp))
             }
             Text(value.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = FlagshipInk, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
-            IconButton(
+            C1IconButton(
                 onClick = { haptics.tick(); onPlus() },
+                contentDescription = "Increase " + label,
                 modifier = Modifier.size(C1Height.touch).background(MaterialTheme.colorScheme.surface, CircleShape)
             ) {
-                Icon(Icons.Default.Add, contentDescription = "Increase " + label, tint = FlagshipBrand, modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.Add, contentDescription = null, tint = FlagshipBrand, modifier = Modifier.size(18.dp))
             }
         }
     }
@@ -845,12 +856,12 @@ fun FlagshipNotificationsScreen(
             subtitle = unread.toString() + " unread · " + uiState.notifications.size + " total",
             actions = {
                 if (unread > 0) {
-                    TextButton(
+                    C1Button(
+                        text = "Mark all read",
                         onClick = viewModel::markAllNotificationsRead,
+                        intent = C1ButtonIntent.PRIMARY,
                         modifier = Modifier.heightIn(min = C1Height.touch)
-                    ) {
-                        Text("Mark all read", style = MaterialTheme.typography.labelLarge, color = FlagshipBrand, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
-                    }
+                    )
                 }
             }
         )
