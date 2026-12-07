@@ -63,7 +63,9 @@ data class StudyAndCampusUiState(
     val contactRequests: List<LostFoundContactRequestEntity> = emptyList(),
     val directoryContacts: List<DirectoryContactEntity> = emptyList(),
     val directorySuggestions: List<DirectorySuggestionEntity> = emptyList(),
-    val campusMapPlaces: List<CampusMapPlaceEntity> = emptyList()
+    val campusMapPlaces: List<CampusMapPlaceEntity> = emptyList(),
+    val isLoading: Boolean = false,
+    val dataRefreshError: Boolean = false
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
