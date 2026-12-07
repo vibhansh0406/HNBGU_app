@@ -10,14 +10,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -26,7 +23,6 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -68,8 +64,8 @@ import `in`.campusone.app.data.repository.RoleRequestRecord
 import `in`.campusone.app.domain.model.AttachmentType
 import `in`.campusone.app.domain.model.AudienceTarget
 import `in`.campusone.app.domain.model.UserRole
-import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.components.C1ButtonIntent
+import `in`.campusone.app.ui.components.C1Dialog
 import `in`.campusone.app.ui.components.AudienceTargetingSelector
 import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.C1TextField
@@ -263,10 +259,19 @@ fun SuperAdminUsersScreen(
     }
 
     confirmSuspend?.let { user ->
-        AlertDialog(
-            onDismissRequest = { confirmSuspend = null },
-            title = { Text(if (user.isSuspended) "Reactivate account?" else "Suspend account?") },
-            text = {
+        C1Dialog(
+            title = if (user.isSuspended) "Reactivate account?" else "Suspend account?",
+            onDismiss = { confirmSuspend = null },
+            confirmLabel = if (user.isSuspended) "Reactivate" else "Suspend",
+            onConfirm = {
+                viewModel.setUserSuspended(user.uid, !user.isSuspended)
+                confirmSuspend = null
+                selected = null
+            },
+            confirmIntent = if (user.isSuspended) C1ButtonIntent.PRIMARY else C1ButtonIntent.DANGER,
+            dismissLabel = "Cancel",
+            dismissOnClickOutside = false,
+            content = {
                 Text(
                     if (user.isSuspended) {
                         "${user.email} will regain access with the STUDENT role."
@@ -275,39 +280,28 @@ fun SuperAdminUsersScreen(
                             "This is recorded in the audit log."
                     }
                 )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.setUserSuspended(user.uid, !user.isSuspended)
-                    confirmSuspend = null
-                    selected = null
-                }) { Text(if (user.isSuspended) "Reactivate" else "Suspend") }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmSuspend = null }) { Text("Cancel") }
             }
         )
     }
 
     confirmRemove?.let { user ->
-        AlertDialog(
-            onDismissRequest = { confirmRemove = null },
-            title = { Text("Remove user?") },
-            text = {
+        C1Dialog(
+            title = "Remove user?",
+            onDismiss = { confirmRemove = null },
+            confirmLabel = "Remove",
+            onConfirm = {
+                viewModel.removeUser(user.uid)
+                confirmRemove = null
+                selected = null
+            },
+            confirmIntent = C1ButtonIntent.DANGER,
+            dismissLabel = "Cancel",
+            dismissOnClickOutside = false,
+            content = {
                 Text(
                     "This deletes the profile row for ${user.email}. " +
                         "Their local device data is untouched. This cannot be undone."
                 )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.removeUser(user.uid)
-                    confirmRemove = null
-                    selected = null
-                }) { Text("Remove") }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmRemove = null }) { Text("Cancel") }
             }
         )
     }
@@ -408,16 +402,16 @@ private fun UserDetailDialog(
 
     LaunchedEffect(user.uid) { onLoadAttendance() }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(user.name.ifBlank { user.email }) },
-        text = {
-            Column(
-                modifier = Modifier
-                    .heightIn(max = 440.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
+    C1Dialog(
+        title = user.name.ifBlank { user.email },
+        onDismiss = onDismiss,
+        confirmLabel = "Save role",
+        onConfirm = { onRoleChange(selectedRole) },
+        confirmEnabled = canManageRoles && !locked && selectedRole != user.role,
+        dismissLabel = "Close",
+        dismissOnClickOutside = false,
+        content = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = user.email,
                     style = MaterialTheme.typography.bodySmall,
@@ -517,15 +511,6 @@ private fun UserDetailDialog(
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onRoleChange(selectedRole) },
-                enabled = canManageRoles && !locked && selectedRole != user.role
-            ) { Text("Save role") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
         }
     )
 }
@@ -1112,19 +1097,18 @@ fun SuperAdminContentScreen(
     }
 
     pendingDelete?.let { item ->
-        AlertDialog(
-            onDismissRequest = { pendingDelete = null },
-            title = { Text("Delete permanently?") },
-            text = { Text("${item.title} will be removed from the database.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.moderateFlagged(item, "DELETE")
-                    pendingDelete = null
-                }) { Text("Delete") }
+        C1Dialog(
+            title = "Delete permanently?",
+            onDismiss = { pendingDelete = null },
+            confirmLabel = "Delete",
+            onConfirm = {
+                viewModel.moderateFlagged(item, "DELETE")
+                pendingDelete = null
             },
-            dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) { Text("Cancel") }
-            }
+            confirmIntent = C1ButtonIntent.DANGER,
+            dismissLabel = "Cancel",
+            dismissOnClickOutside = false,
+            content = { Text("${item.title} will be removed from the database.") }
         )
     }
 
@@ -1486,13 +1470,13 @@ fun SuperAdminModerationScreen(
     }
 
     uiState.reportPreview?.let { preview ->
-        AlertDialog(
-            onDismissRequest = viewModel::clearReportPreview,
-            title = { Text(preview.title) },
-            text = { Text(preview.body) },
-            confirmButton = {
-                TextButton(onClick = viewModel::clearReportPreview) { Text("Close") }
-            }
+        C1Dialog(
+            title = preview.title,
+            onDismiss = viewModel::clearReportPreview,
+            confirmLabel = "Close",
+            onConfirm = viewModel::clearReportPreview,
+            dismissLabel = null,
+            content = { Text(preview.body) }
         )
     }
 }
@@ -1649,23 +1633,22 @@ fun SuperAdminSettingsScreen(
     }
 
     if (confirmMaintenance) {
-        AlertDialog(
-            onDismissRequest = { confirmMaintenance = false },
-            title = { Text("Enable maintenance mode?") },
-            text = {
+        C1Dialog(
+            title = "Enable maintenance mode?",
+            onDismiss = { confirmMaintenance = false },
+            confirmLabel = "Enable",
+            onConfirm = {
+                draft = draft.copy(maintenanceMode = true)
+                confirmMaintenance = false
+            },
+            confirmIntent = C1ButtonIntent.DANGER,
+            dismissLabel = "Cancel",
+            dismissOnClickOutside = false,
+            content = {
                 Text(
                     "Maintenance mode blocks writes for every user, including you. " +
                         "You can turn it off again from this panel."
                 )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    draft = draft.copy(maintenanceMode = true)
-                    confirmMaintenance = false
-                }) { Text("Enable") }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmMaintenance = false }) { Text("Cancel") }
             }
         )
     }
@@ -2116,10 +2099,15 @@ private fun SubjectDialog(
     onDismiss: () -> Unit,
     onSave: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Subject") },
-        text = {
+    C1Dialog(
+        title = "Subject",
+        onDismiss = onDismiss,
+        confirmLabel = "Save",
+        onConfirm = onSave,
+        confirmEnabled = subjectName.isNotBlank() && subjectCode.isNotBlank(),
+        dismissLabel = "Cancel",
+        dismissOnClickOutside = false,
+        content = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 C1TextField(
                     value = subjectName,
@@ -2150,20 +2138,6 @@ private fun SubjectDialog(
                     Text("Elective", style = MaterialTheme.typography.bodyMedium)
                 }
             }
-        },
-        confirmButton = {
-            C1Button(
-                text = "Save",
-                onClick = onSave,
-                enabled = subjectName.isNotBlank() && subjectCode.isNotBlank()
-            )
-        },
-        dismissButton = {
-            C1Button(
-                text = "Cancel",
-                onClick = onDismiss,
-                intent = C1ButtonIntent.GHOST
-            )
         }
     )
 }
@@ -2234,14 +2208,16 @@ private fun NoticeDialog(
     onDismiss: () -> Unit,
     onSave: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (title.isNotBlank()) "Edit Notice" else "Add Notice") },
-        text = {
-            Column(
-                modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+    C1Dialog(
+        title = if (title.isNotBlank()) "Edit Notice" else "Add Notice",
+        onDismiss = onDismiss,
+        confirmLabel = "Publish notice",
+        onConfirm = onSave,
+        confirmEnabled = title.isNotBlank() && body.isNotBlank(),
+        dismissLabel = "Cancel",
+        dismissOnClickOutside = false,
+        content = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 C1TextField(
                     value = title,
                     onValueChange = onTitleChange,
@@ -2287,20 +2263,6 @@ private fun NoticeDialog(
                     Text("Official announcement", style = MaterialTheme.typography.bodyMedium)
                 }
             }
-        },
-        confirmButton = {
-            C1Button(
-                text = "Publish notice",
-                onClick = onSave,
-                enabled = title.isNotBlank() && body.isNotBlank()
-            )
-        },
-        dismissButton = {
-            C1Button(
-                text = "Cancel",
-                onClick = onDismiss,
-                intent = C1ButtonIntent.GHOST
-            )
         }
     )
 }
@@ -2372,14 +2334,16 @@ private fun ResourceDialog(
     onDismiss: () -> Unit,
     onSave: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (title.isNotBlank()) "Edit Resource" else "Add Resource") },
-        text = {
-            Column(
-                modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+    C1Dialog(
+        title = if (title.isNotBlank()) "Edit Resource" else "Add Resource",
+        onDismiss = onDismiss,
+        confirmLabel = "Save resource",
+        onConfirm = onSave,
+        confirmEnabled = title.isNotBlank() && subjectId.isNotBlank() && fileUrl.isNotBlank(),
+        dismissLabel = "Cancel",
+        dismissOnClickOutside = false,
+        content = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 C1TextField(
                     value = title,
                     onValueChange = onTitleChange,
@@ -2435,20 +2399,6 @@ private fun ResourceDialog(
                     )
                 }
             }
-        },
-        confirmButton = {
-            C1Button(
-                text = "Save resource",
-                onClick = onSave,
-                enabled = title.isNotBlank() && subjectId.isNotBlank() && fileUrl.isNotBlank()
-            )
-        },
-        dismissButton = {
-            C1Button(
-                text = "Cancel",
-                onClick = onDismiss,
-                intent = C1ButtonIntent.GHOST
-            )
         }
     )
 }
@@ -2608,14 +2558,16 @@ private fun AssignmentDialog(
     onDismiss: () -> Unit,
     onSave: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (title.isNotBlank()) "Edit Assignment" else "Add Assignment") },
-        text = {
-            Column(
-                modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+    C1Dialog(
+        title = if (title.isNotBlank()) "Edit Assignment" else "Add Assignment",
+        onDismiss = onDismiss,
+        confirmLabel = "Save assignment",
+        onConfirm = onSave,
+        confirmEnabled = title.isNotBlank() && subjectId.isNotBlank(),
+        dismissLabel = "Cancel",
+        dismissOnClickOutside = false,
+        content = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 C1TextField(
                     value = title,
                     onValueChange = onTitleChange,
@@ -2661,20 +2613,6 @@ private fun AssignmentDialog(
                     )
                 }
             }
-        },
-        confirmButton = {
-            C1Button(
-                text = "Save assignment",
-                onClick = onSave,
-                enabled = title.isNotBlank() && subjectId.isNotBlank()
-            )
-        },
-        dismissButton = {
-            C1Button(
-                text = "Cancel",
-                onClick = onDismiss,
-                intent = C1ButtonIntent.GHOST
-            )
         }
     )
 }
@@ -2696,14 +2634,16 @@ private fun ExamDialog(
     onDismiss: () -> Unit,
     onSave: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (title.isNotBlank()) "Edit Exam" else "Add Exam") },
-        text = {
-            Column(
-                modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+    C1Dialog(
+        title = if (title.isNotBlank()) "Edit Exam" else "Add Exam",
+        onDismiss = onDismiss,
+        confirmLabel = "Save exam",
+        onConfirm = onSave,
+        confirmEnabled = title.isNotBlank() && subjectName.isNotBlank(),
+        dismissLabel = "Cancel",
+        dismissOnClickOutside = false,
+        content = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 C1TextField(
                     value = title,
                     onValueChange = onTitleChange,
@@ -2749,20 +2689,6 @@ private fun ExamDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-        },
-        confirmButton = {
-            C1Button(
-                text = "Save exam",
-                onClick = onSave,
-                enabled = title.isNotBlank() && subjectName.isNotBlank()
-            )
-        },
-        dismissButton = {
-            C1Button(
-                text = "Cancel",
-                onClick = onDismiss,
-                intent = C1ButtonIntent.GHOST
-            )
         }
     )
 }
@@ -2778,14 +2704,16 @@ private fun SyllabusDialog(
     onDismiss: () -> Unit,
     onSave: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (topicTitle.isNotBlank()) "Edit Syllabus Topic" else "Add Syllabus Topic") },
-        text = {
-            Column(
-                modifier = Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+    C1Dialog(
+        title = if (topicTitle.isNotBlank()) "Edit Syllabus Topic" else "Add Syllabus Topic",
+        onDismiss = onDismiss,
+        confirmLabel = "Save topic",
+        onConfirm = onSave,
+        confirmEnabled = topicTitle.isNotBlank() && subjectName.isNotBlank(),
+        dismissLabel = "Cancel",
+        dismissOnClickOutside = false,
+        content = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 C1TextField(
                     value = topicTitle,
                     onValueChange = onTopicTitleChange,
@@ -2808,20 +2736,6 @@ private fun SyllabusDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-        },
-        confirmButton = {
-            C1Button(
-                text = "Save topic",
-                onClick = onSave,
-                enabled = topicTitle.isNotBlank() && subjectName.isNotBlank()
-            )
-        },
-        dismissButton = {
-            C1Button(
-                text = "Cancel",
-                onClick = onDismiss,
-                intent = C1ButtonIntent.GHOST
-            )
         }
     )
 }
