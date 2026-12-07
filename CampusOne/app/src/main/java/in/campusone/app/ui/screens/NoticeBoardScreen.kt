@@ -2,10 +2,12 @@ package `in`.campusone.app.ui.screens
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -64,6 +67,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -72,6 +77,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import `in`.campusone.app.R
 import `in`.campusone.app.domain.model.AttachmentType
 import `in`.campusone.app.domain.model.AudienceTarget
@@ -124,6 +131,8 @@ fun NoticeBoardScreen(
         audienceTarget: AudienceTarget
     ) -> Unit,
     onUploadNoticeAttachment: suspend (contentUri: String, mimeType: String) -> Result<String>,
+    onResolveNoticeAttachmentUrl: suspend (url: String) -> Result<String>,
+    onDownloadNoticeAttachment: suspend (url: String) -> Result<ByteArray>,
     dataRefreshError: Boolean = false,
     onRetryRefresh: () -> Unit = {},
     focusNoticeId: String? = null,
@@ -182,7 +191,9 @@ fun NoticeBoardScreen(
                     NoticeDetail(
                         notice = notice,
                         onBack = { selectedNoticeId = null },
-                        onMarkRead = onMarkNoticeRead
+                        onMarkRead = onMarkNoticeRead,
+                        onResolveAttachmentUrl = onResolveNoticeAttachmentUrl,
+                        onDownloadAttachment = onDownloadNoticeAttachment
                     )
                 }
             }
@@ -527,7 +538,9 @@ private fun NoticeListCard(notice: NoticeItem, onClick: () -> Unit) {
 private fun NoticeDetail(
     notice: NoticeItem,
     onBack: () -> Unit,
-    onMarkRead: (String) -> Unit
+    onMarkRead: (String) -> Unit,
+    onResolveAttachmentUrl: suspend (String) -> Result<String>,
+    onDownloadAttachment: suspend (String) -> Result<ByteArray>
 ) {
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -630,11 +643,25 @@ private fun NoticeDetail(
             }
 
             if (!notice.attachmentUrl.isNullOrBlank()) {
+                if (notice.attachmentType == AttachmentType.IMAGE) {
+                    item {
+                        NoticeImagePreview(
+                            url = notice.attachmentUrl,
+                            onDownloadAttachment = onDownloadAttachment
+                        )
+                    }
+                }
+
                 item {
                     C1SurfaceCard(
                         onClick = {
-                            if (!openUrl(context, notice.attachmentUrl)) {
-                                scope.launch { snackbarHostState.showSnackbar(unavailableMessage) }
+                            scope.launch {
+                                val sourceUrl = notice.attachmentUrl
+                                val resolved = if (sourceUrl.isNullOrBlank()) null
+                                    else onResolveAttachmentUrl(sourceUrl).getOrNull()
+                                if (resolved.isNullOrBlank() || !openUrl(context, resolved)) {
+                                    snackbarHostState.showSnackbar(unavailableMessage)
+                                }
                             }
                         },
                         containerColor = MaterialTheme.colorScheme.surface
@@ -671,6 +698,59 @@ private fun NoticeDetail(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun NoticeImagePreview(
+    url: String,
+    onDownloadAttachment: suspend (String) -> Result<ByteArray>
+) {
+    var bitmap by remember(url) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var failed by remember(url) { mutableStateOf(false) }
+
+    LaunchedEffect(url) {
+        val loaded = runCatching {
+            val bytes = onDownloadAttachment(url).getOrThrow()
+            withContext(Dispatchers.Default) {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                    throw IllegalStateException("The attachment is not a readable image")
+                }
+                var sampleSize = 1
+                while (bounds.outWidth / sampleSize > 1600 || bounds.outHeight / sampleSize > 1600) {
+                    sampleSize *= 2
+                }
+                BitmapFactory.decodeByteArray(
+                    bytes,
+                    0,
+                    bytes.size,
+                    BitmapFactory.Options().apply { inSampleSize = sampleSize }
+                ) ?: throw IllegalStateException("The image could not be decoded")
+            }
+        }
+        bitmap = loaded.getOrNull()
+        failed = bitmap == null
+    }
+
+    when {
+        bitmap != null -> Image(
+            bitmap = bitmap!!.asImageBitmap(),
+            contentDescription = stringResource(R.string.notice_image_description),
+            modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp),
+            contentScale = ContentScale.Fit
+        )
+        failed -> Text(
+            text = stringResource(R.string.notice_image_unavailable),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error
+        )
+        else -> Text(
+            text = stringResource(R.string.notice_image_loading),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 

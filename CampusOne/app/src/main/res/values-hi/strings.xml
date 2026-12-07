@@ -107,6 +107,9 @@
     <string name="notice_attachment">अनुलग्नक</string>
     <string name="open_attachment">अनुलग्नक खोलें</string>
     <string name="attachment_unavailable">यह अनुलग्नक खोलने के लिए कोई ऐप नहीं है।</string>
+    <string name="notice_image_loading">छवि लोड हो रही है…</string>
+    <string name="notice_image_unavailable">छवि पूर्वावलोकन उपलब्ध नहीं है। फिर से प्रयास करने के लिए नीचे अनुलग्नक पर टैप करें।</string>
+    <string name="notice_image_description">सूचना अनुलग्नक छवि</string>
     <string name="notices_sync_failed">सूचनाएँ सिंक नहीं हो सकीं। सहेजी गई सूचनाएँ दिखाई जा रही हैं।</string>
     <string name="notice_composer_title">सूचना का शीर्षक</string>
     <string name="notice_composer_body">विवरण / निर्देश</string>

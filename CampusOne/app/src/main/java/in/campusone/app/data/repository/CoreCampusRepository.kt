@@ -513,6 +513,20 @@ class CoreCampusRepository @Inject constructor(
      * Upload a notice attachment into the existing authenticated CampusOne storage bucket.
      * The uploaded URL is saved with the notice row so every user sees the same attachment.
      */
+    suspend fun resolveNoticeAttachmentUrl(url: String): Result<String> =
+        fileStore.createSignedUrl(url)
+
+    suspend fun downloadNoticeAttachment(url: String): Result<ByteArray> =
+        fileStore.createSignedUrl(url).fold(
+            onSuccess = { signedUrl -> fileStore.download(signedUrl) },
+            onFailure = { error ->
+                // Only Storage Worker URLs may be read without a signed link; never
+                // send the bearer token to an arbitrary host.
+                if (fileStore.isWorkerUrl(url)) fileStore.download(url)
+                else Result.failure(error)
+            }
+        )
+
     suspend fun uploadNoticeAttachment(contentUri: String, mimeType: String): Result<String> =
         withContext(Dispatchers.IO) {
             runCatching {
