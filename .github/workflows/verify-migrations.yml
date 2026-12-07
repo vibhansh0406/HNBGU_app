@@ -1,8 +1,7 @@
 name: Verify Supabase migrations bootstrap
 
-# Builds a throw-away local Supabase from supabase/migrations/ and asserts that the objects the app
-# depends on exist and the study-resources bucket is private. It never touches production.
-# Informational (continue-on-error) until the migration chain is made fully idempotent.
+# Loads the historical schema baseline, replays the recovered SQL and its post-baseline
+# dependencies, then asserts the objects the app depends on. It never touches production.
 on:
   pull_request:
     paths:
@@ -15,7 +14,6 @@ permissions:
 jobs:
   bootstrap:
     runs-on: ubuntu-latest
-    continue-on-error: true
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
