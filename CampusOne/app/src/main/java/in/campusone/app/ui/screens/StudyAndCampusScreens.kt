@@ -1967,6 +1967,7 @@ fun AssignmentsScreen(
     }
     }
     }
+}
 
     if (showAddDialog) {
         AddAssignmentDialog(
