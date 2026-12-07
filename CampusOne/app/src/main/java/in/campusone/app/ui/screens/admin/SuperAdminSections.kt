@@ -918,7 +918,7 @@ fun SuperAdminContentScreen(
                         },
                         text = "Add resource",
                         intent = C1ButtonIntent.PRIMARY
-                    }
+                    )
                 }
             }
             item {
@@ -971,8 +971,8 @@ fun SuperAdminContentScreen(
                         },
                         text = "Add assignment",
                         intent = C1ButtonIntent.PRIMARY
-                    }
-                }
+                    )
+            }
             }
             item {
                 if (uiState.assignments.isEmpty()) {
@@ -1022,8 +1022,8 @@ fun SuperAdminContentScreen(
                         },
                         text = "Add exam",
                         intent = C1ButtonIntent.PRIMARY
-                    }
-                }
+                    )
+            }
             }
             item {
                 if (uiState.exams.isEmpty()) {
@@ -1069,8 +1069,8 @@ fun SuperAdminContentScreen(
                         },
                         text = "Add topic",
                         intent = C1ButtonIntent.PRIMARY
-                    }
-                }
+                    )
+            }
             }
             item {
                 if (uiState.syllabusTopics.isEmpty()) {
