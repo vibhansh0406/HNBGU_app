@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -37,9 +38,11 @@ import androidx.compose.ui.unit.dp
 import `in`.campusone.app.R
 import `in`.campusone.app.data.local.entity.SubjectEntity
 import `in`.campusone.app.ui.components.C1Dialog
+import `in`.campusone.app.ui.components.C1Fab
 import `in`.campusone.app.ui.components.C1SectionHeader
 import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.C1TextField
+import `in`.campusone.app.ui.components.rememberIsScrollingUp
 import `in`.campusone.app.ui.viewmodel.AdminViewModel
 import `in`.campusone.app.ui.viewmodel.AdminViewModel.AdminUiState
 
@@ -56,6 +59,7 @@ fun AdminSubjectsScreen(
     var subjectCode by rememberSaveable { mutableStateOf("") }
     var credits by rememberSaveable { mutableIntStateOf(4) }
     var isElective by rememberSaveable { mutableStateOf(false) }
+    val listState = rememberLazyListState()
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -70,19 +74,23 @@ fun AdminSubjectsScreen(
             )
         },
         floatingActionButton = {
-            androidx.compose.material3.FloatingActionButton(onClick = {
-                editingSubject = null
-                subjectName = ""
-                subjectCode = ""
-                credits = 4
-                isElective = false
-                showDialog = true
-            }) {
-                Icon(Icons.Default.Add, contentDescription = "Add Subject")
-            }
+            C1Fab(
+                onClick = {
+                    editingSubject = null
+                    subjectName = ""
+                    subjectCode = ""
+                    credits = 4
+                    isElective = false
+                    showDialog = true
+                },
+                icon = Icons.Default.Add,
+                contentDescription = "Add Subject",
+                visible = listState.rememberIsScrollingUp()
+            )
         }
     ) { padding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 
