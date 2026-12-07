@@ -24,7 +24,6 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -39,7 +38,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -55,6 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import `in`.campusone.app.ui.components.C1Dialog
 import `in`.campusone.app.domain.usecase.CourseGradeInput
 import `in`.campusone.app.domain.usecase.GradingScaleType
 import `in`.campusone.app.domain.usecase.GpaCalculator
@@ -278,27 +277,27 @@ fun FlagshipGpaCalculatorScreen(
         var name by rememberSaveable { mutableStateOf("") }
         var credits by rememberSaveable { mutableStateOf("4") }
         var grade by rememberSaveable { mutableStateOf("8") }
-        AlertDialog(
-            onDismissRequest = { showAdd = false },
-            title = { Text("Add semester subject") },
-            text = {
+        C1Dialog(
+            title = "Add semester subject",
+            onDismiss = { showAdd = false },
+            confirmLabel = "Add subject",
+            onConfirm = {
+                viewModel.addGpaCourse(code.trim(), name.trim(), credits.toInt(), grade.toDouble())
+                showAdd = false
+            },
+            dismissLabel = "Cancel",
+            confirmEnabled = code.isNotBlank() && name.isNotBlank() &&
+                (credits.toIntOrNull() ?: 0) in 1..10 &&
+                (grade.toDoubleOrNull() ?: -1.0) in 0.0..uiState.gpaScaleType.maxScalePoint,
+            dismissOnClickOutside = false,
+            content = {
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     OutlinedTextField(code, { code = it }, label = { Text("Subject code") }, singleLine = true)
                     OutlinedTextField(name, { name = it }, label = { Text("Subject name") }, singleLine = true)
                     OutlinedTextField(credits, { credits = it.filter(Char::isDigit) }, label = { Text("Credits") }, singleLine = true)
                     OutlinedTextField(grade, { grade = it }, label = { Text("Grade point") }, singleLine = true)
                 }
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = code.isNotBlank() && name.isNotBlank() && (credits.toIntOrNull() ?: 0) in 1..10 && (grade.toDoubleOrNull() ?: -1.0) in 0.0..uiState.gpaScaleType.maxScalePoint,
-                    onClick = {
-                        viewModel.addGpaCourse(code.trim(), name.trim(), credits.toInt(), grade.toDouble())
-                        showAdd = false
-                    }
-                ) { Text("Add subject") }
-            },
-            dismissButton = { TextButton(onClick = { showAdd = false }) { Text("Cancel") } }
+            }
         )
     }
 }
