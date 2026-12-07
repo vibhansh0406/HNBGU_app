@@ -51,7 +51,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -248,12 +247,12 @@ fun NoticeBoardScreen(
                         subtitle = "${uiState.profile.courseName} · Sem ${uiState.profile.semester} · Section ${uiState.profile.section}",
                         trailing = if (uiState.unreadNoticeCount > 0) {
                             {
-                                TextButton(onClick = onMarkAllRead) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                                        Icon(Icons.Default.DoneAll, contentDescription = null, modifier = Modifier.size(17.dp))
-                                        Text(stringResource(R.string.mark_all_read))
-                                    }
-                                }
+                                C1Button(
+                                    text = stringResource(R.string.mark_all_read),
+                                    onClick = onMarkAllRead,
+                                    intent = C1ButtonIntent.GHOST,
+                                    icon = { Icon(Icons.Default.DoneAll, contentDescription = null, modifier = Modifier.size(17.dp)) }
+                                )
                             }
                         } else null
                     )
@@ -568,19 +567,12 @@ private fun NoticeDetail(
             verticalArrangement = Arrangement.spacedBy(C1Spacing.lg)
         ) {
             item {
-                TextButton(onClick = onBack) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(stringResource(R.string.action_back))
-                    }
-                }
+                C1Button(
+                    text = stringResource(R.string.action_back),
+                    onClick = onBack,
+                    intent = C1ButtonIntent.GHOST,
+                    icon = { Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                )
             }
 
             item {
