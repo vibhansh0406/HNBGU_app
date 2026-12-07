@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -86,7 +87,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -148,6 +148,7 @@ import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.components.C1ButtonIntent
 import `in`.campusone.app.ui.components.C1CompactStatCard
 import `in`.campusone.app.ui.components.C1Dialog
+import `in`.campusone.app.ui.components.C1Fab
 import `in`.campusone.app.ui.components.C1EmptyState
 import `in`.campusone.app.ui.components.C1FeatureCard
 import `in`.campusone.app.ui.components.C1SectionHeader
@@ -155,6 +156,7 @@ import `in`.campusone.app.ui.components.C1StatTile
 import `in`.campusone.app.ui.components.C1StatusChip
 import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.C1TextField
+import `in`.campusone.app.ui.components.rememberIsScrollingUp
 import `in`.campusone.app.ui.components.C1Tone
 import `in`.campusone.app.ui.components.HubActionCard
 import `in`.campusone.app.ui.components.HubListRow
@@ -961,14 +963,20 @@ fun NotesAndPyqScreen(
             }
         }
 
+    val listState = rememberLazyListState()
+
     Scaffold(
         floatingActionButton = {
-            FloatingActionButton(onClick = { showUploadDialog = true }) {
-                Icon(Icons.Default.Add, contentDescription = "Upload Notes or PYQ")
-            }
+            C1Fab(
+                onClick = { showUploadDialog = true },
+                icon = Icons.Default.Add,
+                contentDescription = "Upload Notes or PYQ",
+                visible = listState.rememberIsScrollingUp()
+            )
         }
     ) { pad ->
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 
@@ -1787,11 +1795,16 @@ fun AssignmentsScreen(
     val nextDeadline = personalTasks.filter { !it.isCompleted && it.dueDateEpochMillis >= now }.minByOrNull { it.dueDateEpochMillis }
     val completionRate = if (personalTasks.isEmpty()) "—" else "${(completedCount * 100) / personalTasks.size}%"
 
+    val listState = rememberLazyListState()
+
     Scaffold(
         floatingActionButton = {
-            FloatingActionButton(onClick = { showAddDialog = true }) {
-                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.add_assignment))
-            }
+            C1Fab(
+                onClick = { showAddDialog = true },
+                icon = Icons.Default.Add,
+                contentDescription = stringResource(R.string.add_assignment),
+                visible = listState.rememberIsScrollingUp()
+            )
         }
     ) { pad ->
         Column(
@@ -1808,6 +1821,7 @@ fun AssignmentsScreen(
             }
 
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(C1Spacing.lg),
                 verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
@@ -2265,13 +2279,18 @@ fun ExamsAndSyllabusScreen(
     val completedTopics = uiState.syllabusTopics.count { it.isCompleted }
     val overallProgress = if (totalTopics > 0) completedTopics.toFloat() / totalTopics.toFloat() else 0f
 
+    val listState = rememberLazyListState()
+
     Scaffold(
         floatingActionButton = {
-            FloatingActionButton(onClick = {
-                if (selectedExamTab == 0) showAddExamDialog = true else showAddTopicDialog = true
-            }) {
-                Icon(Icons.Default.Add, contentDescription = if (selectedExamTab == 0) stringResource(R.string.publish_exam) else stringResource(R.string.publish_syllabus_topic))
-            }
+            C1Fab(
+                onClick = {
+                    if (selectedExamTab == 0) showAddExamDialog = true else showAddTopicDialog = true
+                },
+                icon = Icons.Default.Add,
+                contentDescription = if (selectedExamTab == 0) stringResource(R.string.publish_exam) else stringResource(R.string.publish_syllabus_topic),
+                visible = listState.rememberIsScrollingUp()
+            )
         }
     ) { pad ->
         Column(modifier = Modifier.fillMaxSize().padding(pad)) {
@@ -2280,6 +2299,7 @@ fun ExamsAndSyllabusScreen(
                 Tab(selected = selectedExamTab == 1, onClick = { selectedExamTab = 1 }, text = { Text("Syllabus & BOS") })
             }
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(C1Spacing.lg),
                 verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
