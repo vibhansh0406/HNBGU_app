@@ -15,8 +15,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -25,7 +23,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,8 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.R
 import `in`.campusone.app.data.local.entity.SubjectEntity
-import `in`.campusone.app.ui.components.C1Button
-import `in`.campusone.app.ui.components.C1ButtonIntent
+import `in`.campusone.app.ui.components.C1Dialog
 import `in`.campusone.app.ui.components.C1SectionHeader
 import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.C1TextField
@@ -170,10 +166,15 @@ private fun SubjectDialog(
     onDismiss: () -> Unit,
     onSave: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Subject") },
-        text = {
+    C1Dialog(
+        title = "Subject",
+        onDismiss = onDismiss,
+        confirmLabel = "Save",
+        onConfirm = onSave,
+        dismissLabel = "Cancel",
+        confirmEnabled = subjectName.isNotBlank() && subjectCode.isNotBlank(),
+        dismissOnClickOutside = false,
+        content = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 C1TextField(value = subjectName, onValueChange = onSubjectNameChange, label = "Subject Name", singleLine = true, modifier = Modifier.fillMaxWidth())
                 C1TextField(value = subjectCode, onValueChange = onSubjectCodeChange, label = "Subject Code", singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -183,20 +184,6 @@ private fun SubjectDialog(
                     Text("Elective", style = MaterialTheme.typography.bodyMedium)
                 }
             }
-        },
-        confirmButton = {
-            C1Button(
-                text = "Save",
-                onClick = onSave,
-                enabled = subjectName.isNotBlank() && subjectCode.isNotBlank()
-            )
-        },
-        dismissButton = {
-            C1Button(
-                text = "Cancel",
-                onClick = onDismiss,
-                intent = C1ButtonIntent.GHOST
-            )
         }
     )
 }
