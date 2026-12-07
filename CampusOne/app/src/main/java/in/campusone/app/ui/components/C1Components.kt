@@ -1318,6 +1318,7 @@ fun C1Dialog(
     content: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     confirmLoading: Boolean = false,
+    confirmEnabled: Boolean = true,
     dismissOnClickOutside: Boolean = true,
     icon: ImageVector? = null,
     scrollable: Boolean = true
@@ -1372,7 +1373,7 @@ fun C1Dialog(
                     text = confirmLabel,
                     onClick = onConfirm ?: { },
                     intent = confirmIntent,
-                    enabled = onConfirm != null,
+                    enabled = onConfirm != null && confirmEnabled,
                     loading = confirmLoading
                 )
             }
