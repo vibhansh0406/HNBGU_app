@@ -1,6 +1,10 @@
 package `in`.campusone.app.ui.screens
 
 import `in`.campusone.app.ui.theme.c1ScreenBackground
+import `in`.campusone.app.ui.components.C1Button
+import `in`.campusone.app.ui.components.C1ButtonIntent
+import `in`.campusone.app.ui.components.C1IconButton
+import `in`.campusone.app.ui.components.C1IconPosition
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
