@@ -19,7 +19,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -42,6 +41,7 @@ import `in`.campusone.app.ui.components.AudienceTargetingSelector
 import `in`.campusone.app.ui.components.C1Dialog
 import `in`.campusone.app.ui.components.C1Fab
 import `in`.campusone.app.ui.components.C1TextField
+import `in`.campusone.app.ui.components.C1IconButton
 import `in`.campusone.app.ui.components.rememberIsScrollingUp
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.theme.extendedColors
@@ -89,8 +89,8 @@ fun AdminEventsScreen(
             TopAppBar(
                 title = { Text("Manage Events") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    C1IconButton(onClick = onBack, contentDescription = "Back") {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
                     }
                 }
             )
@@ -150,8 +150,8 @@ fun AdminEventsScreen(
                                     checked = event.isApproved,
                                     onCheckedChange = { viewModel.approveEvent(event.id) }
                                 )
-                                IconButton(onClick = { viewModel.deleteEvent(event.id) }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Delete")
+                                C1IconButton(onClick = { viewModel.deleteEvent(event.id) }, contentDescription = "Delete") {
+                                    Icon(Icons.Default.Delete, contentDescription = null)
                                 }
                             }
                         }
