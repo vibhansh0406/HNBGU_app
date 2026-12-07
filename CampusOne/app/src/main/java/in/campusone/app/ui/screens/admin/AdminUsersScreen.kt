@@ -22,12 +22,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -47,6 +45,7 @@ import `in`.campusone.app.data.repository.UserAttendanceRow
 import `in`.campusone.app.domain.model.UserRole
 import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.components.C1ButtonIntent
+import `in`.campusone.app.ui.components.C1IconButton
 import `in`.campusone.app.ui.components.C1Dialog
 import `in`.campusone.app.ui.viewmodel.AdminViewModel
 import `in`.campusone.app.ui.viewmodel.AdminViewModel.AdminUiState
@@ -81,13 +80,13 @@ fun AdminUsersScreen(
             TopAppBar(
                 title = { Text("Users & Roles") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    C1IconButton(onClick = onBack, contentDescription = "Back") {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
                     }
                 },
                 actions = {
-                    IconButton(onClick = { viewModel.refreshRemoteData() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh")
+                    C1IconButton(onClick = { viewModel.refreshRemoteData() }, contentDescription = "Refresh") {
+                        Icon(Icons.Default.Refresh, contentDescription = null)
                     }
                 }
             )
@@ -253,8 +252,16 @@ private fun RoleRequestCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = onApprove) { Text("Approve") }
-                TextButton(onClick = onReject) { Text("Reject") }
+                C1Button(
+                    text = "Approve",
+                    onClick = onApprove,
+                    intent = C1ButtonIntent.GHOST
+                )
+                C1Button(
+                    text = "Reject",
+                    onClick = onReject,
+                    intent = C1ButtonIntent.GHOST
+                )
             }
         }
     }
