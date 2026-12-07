@@ -20,7 +20,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -46,6 +45,7 @@ import `in`.campusone.app.ui.components.C1ElevatedCard
 import `in`.campusone.app.ui.components.C1Fab
 import `in`.campusone.app.ui.components.C1TextField
 import `in`.campusone.app.ui.components.C1Tone
+import `in`.campusone.app.ui.components.C1IconButton
 import `in`.campusone.app.ui.components.rememberIsScrollingUp
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.viewmodel.AdminViewModel
@@ -139,7 +139,7 @@ fun AdminAssignmentsScreen(
                             Text(text = assignment.description, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                            IconButton(onClick = {
+                            C1IconButton(onClick = {
                                 editingAssignment = assignment
                                 subjectTag = assignment.subjectTag
                                 title = assignment.title
@@ -148,11 +148,11 @@ fun AdminAssignmentsScreen(
                                 dueDate = assignment.dueDateFormatted
                                 audienceTarget = AudienceTarget.fromJson(assignment.audienceJson) ?: initialAudienceTarget
                                 showDialog = true
-                            }) {
-                                Icon(Icons.Default.Edit, contentDescription = "Edit")
+                            }, contentDescription = "Edit") {
+                                Icon(Icons.Default.Edit, contentDescription = null)
                             }
-                            IconButton(onClick = { viewModel.deleteAssignment(assignment.id) }) {
-                                Icon(Icons.Default.Delete, contentDescription = "Delete")
+                            C1IconButton(onClick = { viewModel.deleteAssignment(assignment.id) }, contentDescription = "Delete") {
+                                Icon(Icons.Default.Delete, contentDescription = null)
                             }
                         }
                     }
