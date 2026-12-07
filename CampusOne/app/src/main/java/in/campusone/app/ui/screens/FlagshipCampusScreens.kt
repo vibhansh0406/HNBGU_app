@@ -482,7 +482,11 @@ fun FlagshipLostAndFoundScreen(
             onBack = onBack,
             subtitle = "Campus recovery board",
             actions = {
-                TextButton(onClick = { showAdd = true }) { Text("Report item", fontWeight = FontWeight.SemiBold) }
+                C1Button(
+                    text = "Report item",
+                    onClick = { showAdd = true },
+                    intent = C1ButtonIntent.PRIMARY
+                )
             }
         )
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
