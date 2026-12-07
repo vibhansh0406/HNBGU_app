@@ -98,9 +98,10 @@ fun C1DataTable(
     cell: (@Composable (rowIndex: Int, columnIndex: Int, text: String) -> Unit)? = null
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        val widths = c1ColumnWidths(maxWidth, columns)
+        val availableWidth = maxWidth
+        val widths = c1ColumnWidths(availableWidth, columns)
         val tableWidth = widths.fold(0.dp) { acc, w -> acc + w }
-        val needsScroll = tableWidth > maxWidth
+        val needsScroll = tableWidth > availableWidth
         val scrollState = rememberScrollState()
         val outline = MaterialTheme.colorScheme.outlineVariant
 
@@ -112,7 +113,7 @@ fun C1DataTable(
             Box(modifier = if (needsScroll) Modifier.horizontalScroll(scrollState) else Modifier) {
                 Column(
                     modifier = Modifier
-                        .width(if (needsScroll) tableWidth else maxWidth)
+                        .width(if (needsScroll) tableWidth else availableWidth)
                         .semantics {
                             collectionInfo = CollectionInfo(
                                 rowCount = rows.size + 1,
