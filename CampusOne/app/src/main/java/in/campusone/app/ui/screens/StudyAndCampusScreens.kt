@@ -148,12 +148,17 @@ import `in`.campusone.app.ui.components.C1Fab
 import `in`.campusone.app.ui.components.C1EmptyState
 import `in`.campusone.app.ui.components.C1FeatureCard
 import `in`.campusone.app.ui.components.C1SectionHeader
+import `in`.campusone.app.ui.components.C1ContentState
+import `in`.campusone.app.ui.components.C1StateHost
 import `in`.campusone.app.ui.components.C1StatTile
 import `in`.campusone.app.ui.components.C1StatusChip
 import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.C1TextField
 import `in`.campusone.app.ui.components.rememberIsScrollingUp
 import `in`.campusone.app.ui.components.C1Tone
+import `in`.campusone.app.ui.components.C1SkeletonRows
+import `in`.campusone.app.ui.components.C1ErrorState
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import `in`.campusone.app.ui.components.HubActionCard
 import `in`.campusone.app.ui.components.HubListRow
 import `in`.campusone.app.ui.theme.C1Radius
@@ -1778,36 +1783,82 @@ fun AssignmentsScreen(
     val completionRate = if (personalTasks.isEmpty()) "—" else "${(completedCount * 100) / personalTasks.size}%"
 
     val listState = rememberLazyListState()
+    var refreshTrigger by remember { mutableIntStateOf(0) }
 
-    Scaffold(
-        floatingActionButton = {
-            C1Fab(
-                onClick = { showAddDialog = true },
-                icon = Icons.Default.Add,
-                contentDescription = stringResource(R.string.add_assignment),
-                visible = listState.rememberIsScrollingUp()
-            )
-        }
-    ) { pad ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                
-                .padding(pad)
-        ) {
-            TabRow(selectedTabIndex = selectedTab) {
-                Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text(stringResource(R.string.tab_today)) })
-                Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text(stringResource(R.string.tab_upcoming)) })
-                Tab(selected = selectedTab == 2, onClick = { selectedTab = 2 }, text = { Text(stringResource(R.string.tab_overdue)) })
-                Tab(selected = selectedTab == 3, onClick = { selectedTab = 3 }, text = { Text(stringResource(R.string.tab_completed)) })
-            }
+    val contentState = when {
+        uiState.isLoading -> C1ContentState.Loading
+        uiState.dataRefreshError -> C1ContentState.Error
+        uiState.assignments.isEmpty() -> C1ContentState.Empty
+        else -> C1ContentState.Content
+    }
 
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(C1Spacing.lg),
-                verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
+    C1StateHost(
+        state = contentState,
+        modifier = Modifier.fillMaxSize(),
+        loading = {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(C1Spacing.lg),
+                verticalArrangement = Arrangement.spacedBy(C1Spacing.lg),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                C1SkeletonRows(rows = 6)
+            }
+        },
+        empty = {
+            AssignmentsEmptyState()
+        },
+        error = {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(C1Spacing.lg),
+                verticalArrangement = Arrangement.spacedBy(C1Spacing.lg),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                C1ErrorState(
+                    title = stringResource(R.string.assignments_error_title),
+                    message = stringResource(R.string.assignments_error_hint),
+                    retryLabel = stringResource(R.string.action_retry),
+                    onRetry = {
+                        refreshTrigger = (refreshTrigger + 1) % 1000
+                    }
+                )
+            }
+        },
+        content = {
+            Scaffold(
+                floatingActionButton = {
+                    C1Fab(
+                        onClick = { showAddDialog = true },
+                        icon = Icons.Default.Add,
+                        contentDescription = stringResource(R.string.add_assignment),
+                        visible = listState.rememberIsScrollingUp()
+                    )
+                }
+            ) { pad ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        
+                        .padding(pad)
+                ) {
+                    TabRow(selectedTabIndex = selectedTab) {
+                        Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text(stringResource(R.string.tab_today)) })
+                        Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text(stringResource(R.string.tab_upcoming)) })
+                        Tab(selected = selectedTab == 2, onClick = { selectedTab = 2 }, text = { Text(stringResource(R.string.tab_overdue)) })
+                        Tab(selected = selectedTab == 3, onClick = { selectedTab = 3 }, text = { Text(stringResource(R.string.tab_completed)) })
+                    }
+
+                    PullToRefreshBox(
+                        state = rememberRefreshPullToRefreshBoxState(),
+                        onRefresh = {
+                            refreshTrigger = (refreshTrigger + 1) % 1000
+                        }
+                    ) {
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(C1Spacing.lg),
+                            verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
+                        ) {
                 item {
                     C1TextField(
                         value = assignmentQuery,
@@ -1913,6 +1964,8 @@ fun AssignmentsScreen(
                 }
             }
         }
+    }
+    }
     }
 
     if (showAddDialog) {
