@@ -234,10 +234,10 @@ were not queried, so R1/R2 reconciliation against production remains unverified.
 - `Verify CampusOne Android Release Build` run `47720301915`: **success** (5m15s), including unit
   tests, signed release assembly, signing-identity checks and forbidden-permission audit.
 - `Secret scan` run `47720301962`: **success**.
-- `Verify Supabase migrations bootstrap` run `47720302064`: job is marked success only because the
-  workflow is `continue-on-error`; `supabase db reset` actually failed at
-  `20261122000000_add_onboarding_completed.sql` because `public.profiles` is absent in the empty
-  local chain. The final object assertions were not reached, so R1/R4/R6 SQL is **not** exercised by
-  this run. The chain failure predates the recovered files.
+- `Verify Supabase migrations bootstrap` run `47721243517`: **check red**. `supabase db reset` failed
+  at `20261122000000_add_onboarding_completed.sql` because `public.profiles` is absent in the empty
+  local chain. The job is marked `continue-on-error`, so CI does not block the PR, but the check is
+  still reported as failure. The final object assertions were not reached, so R1/R4/R6 SQL is **not**
+  exercised by this run. The chain failure predates the recovered files.
 - The Room 5->6 test is not compiled by the release build workflow; run
   `./gradlew connectedDebugAndroidTest` (or add `assembleDebugAndroidTest` to CI) to execute it.
