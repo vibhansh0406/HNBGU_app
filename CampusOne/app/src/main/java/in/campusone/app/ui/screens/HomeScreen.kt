@@ -42,7 +42,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -727,12 +726,11 @@ private fun AnnouncementsSection(
                             tone = C1Tone.WARNING,
                             modifier = Modifier.weight(1f)
                         )
-                        TextButton(onClick = onRetryRefresh) {
-                            Text(
-                                text = stringResource(R.string.home_retry),
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                        }
+                        C1Button(
+                            text = stringResource(R.string.home_retry),
+                            onClick = onRetryRefresh,
+                            intent = C1ButtonIntent.TONAL
+                        )
                     }
                 }
                 C1SurfaceCard(
