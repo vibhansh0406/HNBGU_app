@@ -19,7 +19,6 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -42,6 +41,7 @@ import `in`.campusone.app.ui.components.C1Fab
 import `in`.campusone.app.ui.components.C1SectionHeader
 import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.C1TextField
+import `in`.campusone.app.ui.components.C1IconButton
 import `in`.campusone.app.ui.components.rememberIsScrollingUp
 import `in`.campusone.app.ui.viewmodel.AdminViewModel
 import `in`.campusone.app.ui.viewmodel.AdminViewModel.AdminUiState
@@ -67,8 +67,8 @@ fun AdminSubjectsScreen(
             TopAppBar(
                 title = { Text("Manage Subjects", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    C1IconButton(onClick = onBack, contentDescription = "Back") {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
                     }
                 }
             )
@@ -111,18 +111,18 @@ fun AdminSubjectsScreen(
                                 Text(text = "${subject.credits} credits ${if (subject.isElective) "• Elective" else ""}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                IconButton(onClick = {
+                                C1IconButton(onClick = {
                                     editingSubject = subject
                                     subjectName = subject.subjectName
                                     subjectCode = subject.subjectCode
                                     credits = subject.credits
                                     isElective = subject.isElective
                                     showDialog = true
-                                }) {
-                                    Icon(Icons.Default.Edit, contentDescription = "Edit")
+                                }, contentDescription = "Edit") {
+                                    Icon(Icons.Default.Edit, contentDescription = null)
                                 }
-                                IconButton(onClick = { viewModel.deleteSubject(subject.subjectId) }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Delete")
+                                C1IconButton(onClick = { viewModel.deleteSubject(subject.subjectId) }, contentDescription = "Delete") {
+                                    Icon(Icons.Default.Delete, contentDescription = null)
                                 }
                             }
                         }
