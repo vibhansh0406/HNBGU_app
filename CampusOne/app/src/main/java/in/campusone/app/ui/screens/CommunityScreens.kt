@@ -532,8 +532,8 @@ private fun CommunityPostDetail(
                 .padding(horizontal = C1Spacing.lg, vertical = C1Spacing.md),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
+            C1IconButton(onClick = onBack, contentDescription = stringResource(R.string.action_back)) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
             }
                     Text(
                         text = stringResource(R.string.community_tab_discussions),
