@@ -24,8 +24,12 @@ jobs:
           version: latest
       - name: Ensure supabase/config.toml
         run: test -f supabase/config.toml || supabase init --force
-      - name: Start local stack
-        run: supabase start
+      - name: Start local stack without replaying migrations
+        run: |
+          set -euo pipefail
+          mv supabase/migrations /tmp/campusone-migrations
+          trap 'mv /tmp/campusone-migrations supabase/migrations' EXIT
+          supabase start
       - name: Load historical schema baseline
         run: |
           set -euo pipefail
