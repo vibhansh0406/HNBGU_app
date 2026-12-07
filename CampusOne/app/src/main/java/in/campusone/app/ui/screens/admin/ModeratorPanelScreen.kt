@@ -6,8 +6,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,7 +42,6 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -983,14 +980,26 @@ private fun NoticeEditorDialog(
         }
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Notice", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
-            ) {
+    C1Dialog(
+        title = "Notice",
+        onDismiss = onDismiss,
+        confirmLabel = "Save",
+        onConfirm = {
+            val attType = when {
+                attachmentUrl.isBlank() -> `in`.campusone.app.domain.model.AttachmentType.NONE
+                uploadedAttachmentType != "NONE" ->
+                    `in`.campusone.app.domain.model.AttachmentType.valueOf(uploadedAttachmentType)
+                attachmentUrl.endsWith(".pdf", ignoreCase = true) -> `in`.campusone.app.domain.model.AttachmentType.PDF
+                attachmentUrl.endsWith(".png", true) || attachmentUrl.endsWith(".jpg", true) -> `in`.campusone.app.domain.model.AttachmentType.IMAGE
+                else -> `in`.campusone.app.domain.model.AttachmentType.LINK
+            }
+            onSave(title, body, isPinned, category, priority, isOfficial, attachmentUrl.ifBlank { null }, attType, audienceTarget)
+        },
+        confirmEnabled = title.isNotBlank() && body.isNotBlank() && !isUploadingAttachment,
+        dismissLabel = "Cancel",
+        dismissOnClickOutside = false,
+        content = {
+            Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                 androidx.compose.material3.TextField(
                     value = title,
                     onValueChange = { title = it },
@@ -1097,33 +1106,6 @@ private fun NoticeEditorDialog(
                     )
                 }
             }
-        },
-        confirmButton = {
-            C1Button(
-                text = "Save",
-                onClick = {
-                    val attType = when {
-                        attachmentUrl.isBlank() -> `in`.campusone.app.domain.model.AttachmentType.NONE
-                        uploadedAttachmentType != "NONE" ->
-                            `in`.campusone.app.domain.model.AttachmentType.valueOf(uploadedAttachmentType)
-                        attachmentUrl.endsWith(".pdf", ignoreCase = true) -> `in`.campusone.app.domain.model.AttachmentType.PDF
-                        attachmentUrl.endsWith(".png", true) || attachmentUrl.endsWith(".jpg", true) -> `in`.campusone.app.domain.model.AttachmentType.IMAGE
-                        else -> `in`.campusone.app.domain.model.AttachmentType.LINK
-                    }
-                    onSave(title, body, isPinned, category, priority, isOfficial, attachmentUrl.ifBlank { null }, attType, audienceTarget)
-                },
-                intent = C1ButtonIntent.PRIMARY,
-                enabled = title.isNotBlank() && body.isNotBlank() && !isUploadingAttachment,
-                modifier = Modifier.fillMaxWidth()
-            )
-        },
-        dismissButton = {
-            C1Button(
-                text = "Cancel",
-                onClick = onDismiss,
-                intent = C1ButtonIntent.GHOST,
-                modifier = Modifier.fillMaxWidth()
-            )
         }
     )
 }
@@ -1146,14 +1128,16 @@ private fun AssignmentEditorDialog(
     var priority by rememberSaveable { mutableStateOf(assignment?.priority ?: "MEDIUM") }
     var dueDate by rememberSaveable { mutableStateOf(assignment?.dueDateFormatted ?: "") }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Assignment", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) },
-        text = {
-            Column(
-                modifier = Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
-            ) {
+    C1Dialog(
+        title = "Assignment",
+        onDismiss = onDismiss,
+        confirmLabel = "Save",
+        onConfirm = { onSave(subjectTag, title, description, priority, dueDate, audienceTarget) },
+        confirmEnabled = title.isNotBlank() && subjectTag.isNotBlank(),
+        dismissLabel = "Cancel",
+        dismissOnClickOutside = false,
+        content = {
+            Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                 androidx.compose.material3.TextField(
                     value = subjectTag,
                     onValueChange = { subjectTag = it },
@@ -1210,23 +1194,6 @@ private fun AssignmentEditorDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-        },
-        confirmButton = {
-            C1Button(
-                text = "Save",
-                onClick = { onSave(subjectTag, title, description, priority, dueDate, audienceTarget) },
-                intent = C1ButtonIntent.PRIMARY,
-                enabled = title.isNotBlank() && subjectTag.isNotBlank(),
-                modifier = Modifier.fillMaxWidth()
-            )
-        },
-        dismissButton = {
-            C1Button(
-                text = "Cancel",
-                onClick = onDismiss,
-                intent = C1ButtonIntent.GHOST,
-                modifier = Modifier.fillMaxWidth()
-            )
         }
     )
 }
@@ -1249,14 +1216,16 @@ private fun EventEditorDialog(
     var venue by rememberSaveable { mutableStateOf(event?.venue ?: "") }
     var eventDate by rememberSaveable { mutableStateOf(event?.eventDateFormatted ?: "") }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Event", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) },
-        text = {
-            Column(
-                modifier = Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
-            ) {
+    C1Dialog(
+        title = "Event",
+        onDismiss = onDismiss,
+        confirmLabel = "Save",
+        onConfirm = { onSave(clubName, category, title, description, venue, eventDate, audienceTarget) },
+        confirmEnabled = title.isNotBlank() && clubName.isNotBlank(),
+        dismissLabel = "Cancel",
+        dismissOnClickOutside = false,
+        content = {
+            Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                 androidx.compose.material3.TextField(
                     value = clubName,
                     onValueChange = { clubName = it },
@@ -1319,23 +1288,6 @@ private fun EventEditorDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-        },
-        confirmButton = {
-            C1Button(
-                text = "Save",
-                onClick = { onSave(clubName, category, title, description, venue, eventDate, audienceTarget) },
-                intent = C1ButtonIntent.PRIMARY,
-                enabled = title.isNotBlank() && clubName.isNotBlank(),
-                modifier = Modifier.fillMaxWidth()
-            )
-        },
-        dismissButton = {
-            C1Button(
-                text = "Cancel",
-                onClick = onDismiss,
-                intent = C1ButtonIntent.GHOST,
-                modifier = Modifier.fillMaxWidth()
-            )
         }
     )
 }
@@ -1351,10 +1303,15 @@ private fun ClubEditorDialog(
     var description by rememberSaveable { mutableStateOf(club?.description ?: "") }
     var contactEmail by rememberSaveable { mutableStateOf(club?.contactEmail ?: "") }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Club", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) },
-        text = {
+    C1Dialog(
+        title = "Club",
+        onDismiss = onDismiss,
+        confirmLabel = "Save",
+        onConfirm = { onSave(name, category, description, contactEmail) },
+        confirmEnabled = name.isNotBlank(),
+        dismissLabel = "Cancel",
+        dismissOnClickOutside = false,
+        content = {
             Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                 androidx.compose.material3.TextField(
                     value = name,
@@ -1393,23 +1350,6 @@ private fun ClubEditorDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-        },
-        confirmButton = {
-            C1Button(
-                text = "Save",
-                onClick = { onSave(name, category, description, contactEmail) },
-                intent = C1ButtonIntent.PRIMARY,
-                enabled = name.isNotBlank(),
-                modifier = Modifier.fillMaxWidth()
-            )
-        },
-        dismissButton = {
-            C1Button(
-                text = "Cancel",
-                onClick = onDismiss,
-                intent = C1ButtonIntent.GHOST,
-                modifier = Modifier.fillMaxWidth()
-            )
         }
     )
 }
@@ -1428,10 +1368,15 @@ private fun DirectoryEditorDialog(
     var officeLocation by rememberSaveable { mutableStateOf(contact?.officeLocation ?: "Chauras Campus") }
     var officeHours by rememberSaveable { mutableStateOf(contact?.officeHours ?: "") }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Directory Contact", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) },
-        text = {
+    C1Dialog(
+        title = "Directory Contact",
+        onDismiss = onDismiss,
+        confirmLabel = "Save",
+        onConfirm = { onSave(name, designation, department, phone, email, officeLocation, officeHours) },
+        confirmEnabled = name.isNotBlank(),
+        dismissLabel = "Cancel",
+        dismissOnClickOutside = false,
+        content = {
             Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                 androidx.compose.material3.TextField(
                     value = name,
@@ -1483,23 +1428,6 @@ private fun DirectoryEditorDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-        },
-        confirmButton = {
-            C1Button(
-                text = "Save",
-                onClick = { onSave(name, designation, department, phone, email, officeLocation, officeHours) },
-                intent = C1ButtonIntent.PRIMARY,
-                enabled = name.isNotBlank(),
-                modifier = Modifier.fillMaxWidth()
-            )
-        },
-        dismissButton = {
-            C1Button(
-                text = "Cancel",
-                onClick = onDismiss,
-                intent = C1ButtonIntent.GHOST,
-                modifier = Modifier.fillMaxWidth()
-            )
         }
     )
 }
