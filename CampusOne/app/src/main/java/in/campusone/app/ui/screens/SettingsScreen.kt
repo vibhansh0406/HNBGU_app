@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
@@ -35,7 +33,6 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Logout
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedButton
@@ -66,6 +63,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import `in`.campusone.app.BuildConfig
 import `in`.campusone.app.domain.model.HnbguAcademicCatalog
 import `in`.campusone.app.domain.model.UserProfile
+import `in`.campusone.app.ui.components.C1Dialog
 import `in`.campusone.app.ui.components.C1SectionHeader
 import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.C1TextField
@@ -319,14 +317,28 @@ fun SettingsScreen(
     if (showEditProfile) {
         val courseOptions = (HnbguAcademicCatalog.courses + (profile.courseId to profile.courseName))
             .distinctBy { it.first }
-        AlertDialog(
-            onDismissRequest = { showEditProfile = false },
-            title = { Text("Edit academic profile") },
-            text = {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
-                ) {
+        C1Dialog(
+            title = "Edit academic profile",
+            onDismiss = { showEditProfile = false },
+            confirmLabel = "Save changes",
+            onConfirm = {
+                onSaveProfile(
+                    profile.copy(
+                        name = editedName.trim(),
+                        collegeName = editedCampus,
+                        courseId = editedCourseId,
+                        courseName = editedCourseName,
+                        semester = editedSemester.toIntOrNull() ?: profile.semester,
+                        section = editedSection
+                    )
+                )
+                showEditProfile = false
+            },
+            confirmEnabled = editedName.isNotBlank() && editedCourseId.isNotBlank(),
+            dismissLabel = "Cancel",
+            dismissOnClickOutside = false,
+            content = {
+                Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
                     Text(
                         "Your changes are saved to your HNBGU account and restored on your next install.",
                         style = MaterialTheme.typography.bodySmall,
@@ -366,41 +378,23 @@ fun SettingsScreen(
                         onSelected = { editedSection = it }
                     )
                 }
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = editedName.isNotBlank() && editedCourseId.isNotBlank(),
-                    onClick = {
-                        onSaveProfile(
-                            profile.copy(
-                                name = editedName.trim(),
-                                collegeName = editedCampus,
-                                courseId = editedCourseId,
-                                courseName = editedCourseName,
-                                semester = editedSemester.toIntOrNull() ?: profile.semester,
-                                section = editedSection
-                            )
-                        )
-                        showEditProfile = false
-                    }
-                ) { Text("Save changes") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showEditProfile = false }) { Text("Cancel") }
             }
         )
     }
 
     if (showSignOut) {
-        AlertDialog(
-            onDismissRequest = { showSignOut = false },
-            title = { Text("Sign out?") },
-            text = { Text("You can sign in again at any time. Your campus data remains linked to your account.") },
-            confirmButton = {
-                TextButton(onClick = { showSignOut = false; onSignOut() }) { Text("Sign out") }
+        C1Dialog(
+            title = "Sign out?",
+            onDismiss = { showSignOut = false },
+            confirmLabel = "Sign out",
+            onConfirm = {
+                showSignOut = false
+                onSignOut()
             },
-            dismissButton = {
-                TextButton(onClick = { showSignOut = false }) { Text("Cancel") }
+            dismissLabel = "Cancel",
+            dismissOnClickOutside = false,
+            content = {
+                Text("You can sign in again at any time. Your campus data remains linked to your account.")
             }
         )
     }
