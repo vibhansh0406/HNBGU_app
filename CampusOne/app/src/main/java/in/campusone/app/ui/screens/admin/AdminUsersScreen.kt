@@ -10,17 +10,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -31,7 +27,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -49,6 +44,9 @@ import `in`.campusone.app.data.repository.CoreCampusRepository
 import `in`.campusone.app.data.repository.RoleRequestRecord
 import `in`.campusone.app.data.repository.UserAttendanceRow
 import `in`.campusone.app.domain.model.UserRole
+import `in`.campusone.app.ui.components.C1Button
+import `in`.campusone.app.ui.components.C1ButtonIntent
+import `in`.campusone.app.ui.components.C1Dialog
 import `in`.campusone.app.ui.viewmodel.AdminViewModel
 import `in`.campusone.app.ui.viewmodel.AdminViewModel.AdminUiState
 import `in`.campusone.app.ui.theme.extendedColors
@@ -174,23 +172,22 @@ fun AdminUsersScreen(
 
     val removalTarget = removeUid?.let { uid -> uiState.users.firstOrNull { it.uid == uid } }
     if (removalTarget != null) {
-        AlertDialog(
-            onDismissRequest = { removeUid = null },
-            title = { Text("Remove user?") },
-            text = {
+        C1Dialog(
+            title = "Remove user?",
+            onDismiss = { removeUid = null },
+            confirmLabel = "Remove",
+            onConfirm = {
+                viewModel.removeUser(removalTarget.uid)
+                removeUid = null
+            },
+            confirmIntent = C1ButtonIntent.DANGER,
+            dismissLabel = "Cancel",
+            dismissOnClickOutside = false,
+            content = {
                 Text(
                     "This deletes ${removalTarget.name.ifBlank { removalTarget.email }} from the campus database. " +
                         "Their app data stays on their device until they sign out."
                 )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.removeUser(removalTarget.uid)
-                    removeUid = null
-                }) { Text("Remove") }
-            },
-            dismissButton = {
-                TextButton(onClick = { removeUid = null }) { Text("Cancel") }
             }
         )
     }
@@ -322,16 +319,16 @@ private fun UserDialog(
 
     LaunchedEffect(user.uid) { onLoadAttendance() }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(user.name.ifBlank { user.email }) },
-        text = {
-            Column(
-                modifier = Modifier
-                    .heightIn(max = 420.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
+    C1Dialog(
+        title = user.name.ifBlank { user.email },
+        onDismiss = onDismiss,
+        confirmLabel = "Save role",
+        onConfirm = { onSaveRole(selectedRole) },
+        confirmEnabled = !locked && selectedRole != user.role,
+        dismissLabel = "Close",
+        dismissOnClickOutside = false,
+        content = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = user.email,
                     style = MaterialTheme.typography.bodySmall,
@@ -406,18 +403,14 @@ private fun UserDialog(
 
                 if (!locked) {
                     HorizontalDivider()
-                    TextButton(onClick = onRemove) { Text("Remove user") }
+                    C1Button(
+                        text = "Remove user",
+                        onClick = onRemove,
+                        intent = C1ButtonIntent.DANGER,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onSaveRole(selectedRole) },
-                enabled = !locked && selectedRole != user.role
-            ) { Text("Save role") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
         }
     )
 }
