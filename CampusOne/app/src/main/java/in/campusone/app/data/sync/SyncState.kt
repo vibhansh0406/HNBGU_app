@@ -23,7 +23,8 @@ object SyncPolicy {
     /** Keys of the JSON returned by the `campusone_sync_fingerprint` RPC. */
     val CORE_FINGERPRINT_KEYS = listOf("notices")
     val STUDY_FINGERPRINT_KEYS = listOf(
-        "assignments", "exams", "study_resources", "campus_events", "lost_found_items"
+        "assignments", "exams", "study_resources", "campus_events", "lost_found_items",
+        "deleted_content"
     )
 
     enum class Action { SKIP, DOWNLOAD }

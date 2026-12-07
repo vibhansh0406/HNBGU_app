@@ -6,8 +6,10 @@ import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import dagger.hilt.android.qualifiers.ApplicationContext
+import `in`.campusone.app.data.local.dao.AttendanceDao
 import `in`.campusone.app.data.local.dao.CampusLifeDao
 import `in`.campusone.app.data.local.dao.StudyDao
+import `in`.campusone.app.data.local.dao.TimetableDao
 import `in`.campusone.app.data.local.entity.AssignmentEntity
 import `in`.campusone.app.data.local.entity.CampusEventEntity
 import `in`.campusone.app.data.local.entity.CampusMapPlaceEntity
@@ -54,6 +56,8 @@ class StudyAndCampusRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val studyDao: StudyDao,
     private val campusLifeDao: CampusLifeDao,
+    private val attendanceDao: AttendanceDao,
+    private val timetableDao: TimetableDao,
     private val prefs: UserPreferencesRepository,
     private val supabaseClient: SupabaseClient,
     private val supabaseSync: SupabaseSyncRepository,
@@ -287,6 +291,24 @@ class StudyAndCampusRepository @Inject constructor(
                         audienceJson = AudienceTarget.fromRemote(map["audience"])?.toJson()
                     )
                 })
+            }
+
+            // Remove rows deleted on another device, including while this device
+            // was offline. Delete triggers write the tombstone server-side.
+            supabaseSync.downloadDeletedContentTombstones(sectionKey, collegeId).forEach { marker ->
+                val id = marker["target_id"] as? String ?: return@forEach
+                when ((marker["target_type"] as? String)?.uppercase()) {
+                    "ASSIGNMENT" -> studyDao.deleteAssignment(id)
+                    "EXAM" -> studyDao.deleteExam(id)
+                    "SYLLABUS_TOPIC" -> studyDao.deleteSyllabusTopic(id)
+                    "SUBJECT" -> attendanceDao.deleteSubject(id)
+                    "RESOURCE" -> studyDao.deleteResourceByCr(id)
+                    "CLUB" -> campusLifeDao.deleteClub(id)
+                    "EVENT" -> campusLifeDao.deleteEvent(id)
+                    "DIRECTORY_CONTACT" -> campusLifeDao.deleteDirectoryContacts(listOf(id))
+                    "LOST_FOUND" -> campusLifeDao.deleteLostFoundById(id)
+                    "TIMETABLE_SLOT" -> timetableDao.deleteSlot(id)
+                }
             }
 
             // Record success only if no download failed (the helpers return an

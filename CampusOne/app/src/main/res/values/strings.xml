@@ -108,6 +108,9 @@
     <string name="notice_attachment">Attachment</string>
     <string name="open_attachment">Open attachment</string>
     <string name="attachment_unavailable">No app can open this attachment.</string>
+    <string name="notice_image_loading">Loading image…</string>
+    <string name="notice_image_unavailable">Image preview unavailable. Tap the attachment below to try again.</string>
+    <string name="notice_image_description">Notice attachment image</string>
     <string name="notices_sync_failed">Couldn\u2019t sync notices. Showing saved announcements.</string>
     <string name="notice_composer_title">Announcement title</string>
     <string name="notice_composer_body">Details / instructions</string>

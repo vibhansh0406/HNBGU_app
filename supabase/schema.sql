@@ -499,10 +499,10 @@ language sql
 stable
 security definer
 set search_path = public
-as $
+as $$
   select public.campusone_is_owner()
      or public.campusone_caller_role() in ('ADMIN', 'MODERATOR');
-$;
+$$;
 
 -- Backwards-compatible alias used by legacy RLS policies.
 create or replace function public.is_admin()
@@ -511,9 +511,9 @@ language sql
 stable
 security definer
 set search_path = public
-as $
+as $$
   select public.campusone_is_admin();
-$;
+$$;
 
 -- Only the owner may hold SUPER_ADMIN. This is the single choke point for
 -- role escalation: the trigger below calls it on every profile write.
@@ -1274,7 +1274,7 @@ create index if not exists lost_found_college_idx on public.lost_found_items (co
 -- uploads reuse the same object automatically.
 -- =========================================================================
 insert into storage.buckets (id, name, public)
-values ('study-resources', 'study-resources', true)
+values ('study-resources', 'study-resources', false)
 on conflict (id) do nothing;
 
 drop policy if exists "campusone_storage_read" on storage.objects;
@@ -1284,7 +1284,13 @@ create policy "campusone_storage_read" on storage.objects
 drop policy if exists "campusone_storage_insert" on storage.objects;
 create policy "campusone_storage_insert" on storage.objects
   for insert to authenticated
-  with check (bucket_id = 'study-resources' and name like 'resources/%');
+  with check (
+    bucket_id = 'study-resources'
+    and (
+      name like 'resources/%'
+      or name like ('notices/' || (select auth.uid())::text || '/%')
+    )
+  );
 
 -- Only the uploader (owner_id) or staff may modify/delete an object.
 -- Objects created with the service key (Storage Worker) have no owner => staff only.
@@ -2132,7 +2138,7 @@ language sql
 stable
 security definer
 set search_path = public
-as $
+as $$
   select public.campusone_is_owner()
       or exists (
         select 1 from public.profiles p
@@ -2140,7 +2146,7 @@ as $
           and p.role in ('ADMIN', 'CR', 'MODERATOR')
           and p.is_suspended = false
       );
-$;
+$$;
 
 create or replace function public.campusone_is_catalog_admin()
 returns boolean
