@@ -41,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.R
 import `in`.campusone.app.ui.components.C1Dialog
+import `in`.campusone.app.ui.components.C1Fab
 import `in`.campusone.app.ui.components.C1TextField
 import `in`.campusone.app.domain.model.UserProfile
 import `in`.campusone.app.domain.model.UserRole
@@ -74,14 +75,16 @@ fun ModeratorManagementScreen(
         },
         floatingActionButton = {
             if (uiState.isAdmin) {
-                androidx.compose.material3.FloatingActionButton(onClick = {
-                    editingUid = null
-                    editName = ""
-                    editScope = ""
-                    showDialog = true
-                }) {
-                    Icon(Icons.Default.Add, contentDescription = "Add Moderator")
-                }
+                C1Fab(
+                    onClick = {
+                        editingUid = null
+                        editName = ""
+                        editScope = ""
+                        showDialog = true
+                    },
+                    icon = Icons.Default.Add,
+                    contentDescription = "Add Moderator"
+                )
             }
         }
     ) { padding ->
