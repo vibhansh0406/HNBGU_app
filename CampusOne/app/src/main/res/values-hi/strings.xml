@@ -140,6 +140,9 @@
     <string name="shared_by_section">साझा सेक्शन असाइनमेंट</string>
     <string name="assignments_empty_title">यहाँ कोई असाइनमेंट नहीं</string>
     <string name="assignments_empty_hint">जोड़ने के लिए + दबाएँ या दूसरा टैब खोलें।</string>
+    <string name="assignments_error_title">असाइनमेंट लोड नहीं हो सके</string>
+    <string name="assignments_error_hint">अपना कनेक्शन जाँचें और पुनः प्रयास करें।</string>
+    <string name="action_retry">पुनः प्रयास करें</string>
     <string name="assignment_pending">लंबित</string>
     <string name="assignment_urgent">तत्काल</string>
     <string name="assignment_due">देय</string>

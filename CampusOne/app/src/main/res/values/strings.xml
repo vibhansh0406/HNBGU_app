@@ -141,6 +141,9 @@
     <string name="shared_by_section">Shared Section Task</string>
     <string name="assignments_empty_title">No assignments here</string>
     <string name="assignments_empty_hint">Tap + to add one, or switch to another tab.</string>
+    <string name="assignments_error_title">Could not load assignments</string>
+    <string name="assignments_error_hint">Check your connection and try again.</string>
+    <string name="action_retry">Retry</string>
     <string name="assignment_pending">Pending</string>
     <string name="assignment_urgent">Urgent</string>
     <string name="assignment_due">Due</string>
