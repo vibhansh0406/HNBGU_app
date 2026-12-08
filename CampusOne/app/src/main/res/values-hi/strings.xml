@@ -73,6 +73,9 @@
     <string name="now_label">अभी</string>
     <string name="timetable_no_classes_day">इस दिन कोई कक्षा निर्धारित नहीं है।</string>
     <string name="timetable_empty_hint">आपके CR द्वारा जोड़ी गई कक्षाएँ यहाँ दिखाई देंगी।</string>
+    <string name="timetable_empty_title">अभी कोई समय-सारणी नहीं</string>
+    <string name="timetable_error_title">समय-सारणी लोड नहीं हो सकी</string>
+    <string name="timetable_error_hint">अपना कनेक्शन जाँचें और पुनः प्रयास करें।</string>
     <string name="timetable_classes_today">आज %1$d कक्षाएँ</string>
     <string name="timetable_completed">पूर्ण</string>
     <string name="timetable_minutes_left">%1$d मिनट शेष</string>

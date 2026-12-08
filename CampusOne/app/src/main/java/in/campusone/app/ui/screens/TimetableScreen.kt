@@ -50,7 +50,11 @@ import `in`.campusone.app.domain.usecase.EvaluatedSlot
 import `in`.campusone.app.domain.usecase.SlotLiveState
 import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.components.C1ButtonIntent
+import `in`.campusone.app.ui.components.C1ContentState
 import `in`.campusone.app.ui.components.C1EmptyState
+import `in`.campusone.app.ui.components.C1ErrorState
+import `in`.campusone.app.ui.components.C1LoadingState
+import `in`.campusone.app.ui.components.C1StateHost
 import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.C1StatusChip
 import `in`.campusone.app.ui.components.C1Tone
@@ -58,6 +62,7 @@ import `in`.campusone.app.ui.components.rememberTitleCollapse
 import `in`.campusone.app.ui.theme.C1Radius
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.viewmodel.CoreUiState
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -95,6 +100,13 @@ fun TimetableScreen(
     }
     val listState = rememberLazyListState()
     val collapseProgress = rememberTitleCollapse(listState)
+    var refreshTrigger by remember { mutableIntStateOf(0) }
+
+    val contentState = when {
+        uiState.isLoading -> C1ContentState.Loading
+        uiState.allTimetableSlots.isEmpty() && uiState.todaySchedule.isEmpty() -> C1ContentState.Empty
+        else -> C1ContentState.Content
+    }
 
     LaunchedEffect(availableDays.size, availableDays.hashCode()) {
         if (availableDays.isNotEmpty() && selectedDayOfWeek !in availableDays) {
@@ -141,14 +153,64 @@ fun TimetableScreen(
                 }
             }
 
-            LazyColumn(
-                state = listState,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = C1Spacing.lg),
-                contentPadding = PaddingValues(top = C1Spacing.lg, bottom = C1Spacing.xxxl),
-                verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
-            ) {
+            C1StateHost(
+                state = contentState,
+                modifier = Modifier.fillMaxSize(),
+                loading = {
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = C1Spacing.lg),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(C1Spacing.lg)
+                    ) {
+                        C1LoadingState()
+                    }
+                },
+                empty = {
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = C1Spacing.lg),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(C1Spacing.lg)
+                    ) {
+                        C1EmptyState(
+                            icon = Icons.Default.Schedule,
+                            title = stringResource(R.string.timetable_empty_title),
+                            message = stringResource(R.string.timetable_empty_hint),
+                            actionLabel = stringResource(R.string.action_refresh),
+                            onAction = onRefresh
+                        )
+                    }
+                },
+                error = {
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = C1Spacing.lg),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(C1Spacing.lg)
+                    ) {
+                        C1ErrorState(
+                            title = stringResource(R.string.timetable_error_title),
+                            message = stringResource(R.string.timetable_error_hint),
+                            retryLabel = stringResource(R.string.action_retry),
+                            onRetry = {
+                                refreshTrigger = (refreshTrigger + 1) % 1000
+                            }
+                        )
+                    }
+                },
+                content = {
+                    PullToRefreshBox(
+                        isRefreshing = false,
+                        onRefresh = {
+                            refreshTrigger = (refreshTrigger + 1) % 1000
+                        }
+                    ) {
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = C1Spacing.lg),
+                            contentPadding = PaddingValues(top = C1Spacing.lg, bottom = C1Spacing.xxxl),
+                            verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
+                        ) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
                     FlagshipPageTitle(
@@ -249,10 +311,14 @@ fun TimetableScreen(
                                         label = DayOfWeek.of(dayNum)
                                             .getDisplayName(JavaTextStyle.SHORT, locale)
                                     )
-                                }
-                            }
-                        }
-                    }
+                }
+            }
+        )
+    }
+)
+}
+)
+}
 
                     val daySlots: List<TimetableSlot> = uiState.allTimetableSlots.filter { it.dayOfWeek == selectedDayOfWeek }
                     if (availableDays.isEmpty()) {

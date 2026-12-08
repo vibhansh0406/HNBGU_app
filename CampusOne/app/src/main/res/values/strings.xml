@@ -74,6 +74,9 @@
     <string name="now_label">Now</string>
     <string name="timetable_no_classes_day">No classes scheduled on this day.</string>
     <string name="timetable_empty_hint">Classes added by your CR will appear here.</string>
+    <string name="timetable_empty_title">No timetable yet</string>
+    <string name="timetable_error_title">Could not load timetable</string>
+    <string name="timetable_error_hint">Check your connection and try again.</string>
     <string name="timetable_classes_today">%1$d classes today</string>
     <string name="timetable_completed">Completed</string>
     <string name="timetable_minutes_left">%1$d min left</string>
