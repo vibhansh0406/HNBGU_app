@@ -311,14 +311,10 @@ fun TimetableScreen(
                                         label = DayOfWeek.of(dayNum)
                                             .getDisplayName(JavaTextStyle.SHORT, locale)
                                     )
-                }
-            }
-        )
-    }
-)
-}
-)
-}
+                                }
+                            }
+                        }
+                    }
 
                     val daySlots: List<TimetableSlot> = uiState.allTimetableSlots.filter { it.dayOfWeek == selectedDayOfWeek }
                     if (availableDays.isEmpty()) {
@@ -343,9 +339,13 @@ fun TimetableScreen(
                     }
                 }
             }
-        }
+        )
     }
-
+)
+}
+)
+}
+}
 }
 
 @OptIn(ExperimentalLayoutApi::class)
