@@ -339,7 +339,7 @@ private fun CommunityFeed(
                     label = { Text(stringResource(R.string.community_filter_all)) }
                 )
             }
-            items(CommunityCategory.entries) { category ->
+            items(CommunityCategory.entries, key = { category }) {
                 FilterChip(
                     selected = uiState.category == category,
                     onClick = { onCategoryChange(category) },
@@ -783,7 +783,7 @@ private fun PostComposerDialog(
                 )
                 if (existing == null) {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                        items(CommunityCategory.entries) { option ->
+                        items(CommunityCategory.entries, key = { option }) {
                             FilterChip(
                                 selected = category == option,
                                 onClick = { category = option },
@@ -1083,7 +1083,7 @@ fun StudentProfileScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         LazyRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-            items((1..8).toList()) { value ->
+            items((1..8).toList(), key = { value }) {
                 FilterChip(
                     selected = semester == value.toString(),
                     onClick = { semester = value.toString() },
