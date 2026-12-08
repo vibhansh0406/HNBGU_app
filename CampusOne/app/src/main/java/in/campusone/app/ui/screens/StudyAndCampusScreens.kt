@@ -237,7 +237,7 @@ enum class MoreSubScreen {
     SUPER_ADMIN_ACADEMIC
 }
 
-private val requestableRoles = listOf(UserRole.CR)
+internal val requestableRoles = listOf(UserRole.CR)
 
 internal val screenParent: Map<MoreSubScreen, MoreSubScreen> = mapOf(
     MoreSubScreen.ADMIN_MODERATORS to MoreSubScreen.ADMIN_PANEL,
