@@ -156,10 +156,10 @@ fun HomeScreen(
                     )
                 }
             }
-            item {
+            item(key = "today_schedule") {
                 TodaySchedulePreview(uiState = uiState, onOpenTimetable = onOpenTimetable)
             }
-            item {
+            item(key = "announcements") {
                 AnnouncementsSection(
                     uiState = uiState,
                     dataRefreshError = dataRefreshError,
@@ -169,7 +169,7 @@ fun HomeScreen(
                 )
             }
             if (campusEvents.any { it.isApproved && it.eventEpochMillis >= System.currentTimeMillis() }) {
-                item {
+                item(key = "campus_buzz") {
                     CampusBuzzSection(
                         events = campusEvents,
                         onOpenEvents = { onOpenMore(MoreSubScreen.EVENTS_CLUBS) }
@@ -177,7 +177,7 @@ fun HomeScreen(
                 }
             }
             if (nextThreeDeadlines.isNotEmpty() || nextUpcomingExam != null) {
-                item {
+                item(key = "at_a_glance") {
                     AtAGlanceSection(
                         deadlines = nextThreeDeadlines,
                         exam = nextUpcomingExam,
@@ -185,7 +185,7 @@ fun HomeScreen(
                     )
                 }
             }
-            item {
+            item(key = "quick_actions") {
                 QuickActionsSection(onOpenMore = onOpenMore)
             }
         }

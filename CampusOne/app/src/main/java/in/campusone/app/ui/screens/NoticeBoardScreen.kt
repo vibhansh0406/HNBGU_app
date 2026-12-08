@@ -240,7 +240,7 @@ fun NoticeBoardScreen(
             verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
         ) {
             // Header item: title, search, filters
-            item {
+            item(key = "notices_header") {
                 Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
                     FlagshipPageTitle(
                         title = stringResource(R.string.notices_title),
