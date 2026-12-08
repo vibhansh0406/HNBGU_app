@@ -339,10 +339,8 @@ fun TimetableScreen(
                     }
                 }
             }
-        )
+        }
     }
-)
-}
 )
 }
 }
