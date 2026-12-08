@@ -42,6 +42,7 @@ import `in`.campusone.app.domain.model.AttendanceStatus
 import `in`.campusone.app.domain.usecase.AttendanceHealth
 import `in`.campusone.app.domain.usecase.AttendanceInsight
 import `in`.campusone.app.ui.components.AnimatedAttendanceRing
+import `in`.campusone.app.ui.components.C1AnimatedCount
 import `in`.campusone.app.ui.components.C1Banner
 import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.components.C1ButtonIntent
@@ -221,6 +222,13 @@ private fun OverallAttendanceCard(
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(C1Spacing.sm))
+                    C1AnimatedCount(
+                        value = insight.currentPercentage.toInt(),
+                        suffix = "%",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(C1Spacing.sm))
                     Row(
