@@ -1734,7 +1734,7 @@ private fun InAppZoomableDocumentViewerDialog(
 // =========================================================================
 // PHASE 2.2 — ASSIGNMENTS & DEADLINES
 // =========================================================================
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun AssignmentsScreen(
     uiState: StudyAndCampusUiState,
@@ -1746,6 +1746,7 @@ fun AssignmentsScreen(
     var groupBySubject by rememberSaveable { mutableStateOf(false) }
     var assignmentQuery by rememberSaveable { mutableStateOf("") }
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
+    var isRefreshing by remember { mutableStateOf(false) }
 
     val now = System.currentTimeMillis()
     val endOfToday = now + 24 * 3_600_000L
@@ -1848,7 +1849,7 @@ fun AssignmentsScreen(
                     }
 
                     PullToRefreshBox(
-                        state = rememberRefreshPullToRefreshBoxState(),
+                        isRefreshing = isRefreshing,
                         onRefresh = {
                             refreshTrigger = (refreshTrigger + 1) % 1000
                         }
