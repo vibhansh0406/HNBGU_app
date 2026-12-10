@@ -81,6 +81,9 @@ class StudyAndCampusViewModel @Inject constructor(
     private val _statusMessages = MutableSharedFlow<String>()
     val statusMessages = _statusMessages.asSharedFlow()
 
+    private val _successMessages = MutableSharedFlow<String>()
+    val successMessages = _successMessages.asSharedFlow()
+
     private val _gpaScaleType = MutableStateFlow(GradingScaleType.TEN_POINT_INDIAN)
     private val _gpaCourses = MutableStateFlow<List<CourseGradeInput>>(emptyList())
     private val _gpaMultiplier = MutableStateFlow(9.5)
@@ -245,6 +248,7 @@ class StudyAndCampusViewModel @Inject constructor(
             )
             if (result.isSuccess) {
                 _statusMessages.emit("Upload complete & indexed offline!")
+                _successMessages.emit("Resource uploaded")
             } else {
                 _statusMessages.emit(result.exceptionOrNull()?.message ?: "Upload failed")
             }
@@ -322,6 +326,7 @@ class StudyAndCampusViewModel @Inject constructor(
                 authorName = if (postToSection) "${p.name} (${p.role.name})" else "Self"
             )
             _statusMessages.emit("Assignment saved with offline reminders!")
+            _successMessages.emit("Assignment saved")
         }
     }
 
@@ -329,6 +334,7 @@ class StudyAndCampusViewModel @Inject constructor(
         viewModelScope.launch {
             repository.addSharedAssignmentToPersonalList(id)
             _statusMessages.emit("Added shared section assignment to your personal list!")
+            _successMessages.emit("Assignment saved")
         }
     }
 
