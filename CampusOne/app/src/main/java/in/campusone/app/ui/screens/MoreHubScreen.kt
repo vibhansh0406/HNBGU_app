@@ -557,7 +557,7 @@ private fun MoreHubBody(
                     ) {
                         if (isSuperAdmin) {
                             HubListRow(
-                                title = "Super Admin",
+                                title = stringResource(R.string.more_module_super_admin),
                                 subtitle = stringResource(R.string.hub_superadmin_sub),
                                 icon = Icons.Default.Shield,
                                 iconColor = MaterialTheme.colorScheme.error,
@@ -609,9 +609,9 @@ private fun MoreHubBody(
 
         if (showRoleRequest) {
             C1Dialog(
-                title = "Request a role",
+                title = stringResource(R.string.hub_request_role_title),
                 onDismiss = { showRoleRequest = false },
-                confirmLabel = "Send request",
+                confirmLabel = stringResource(R.string.more_request_role_send),
                 onConfirm = {
                     viewModel.requestRole(
                         UserRole.entries.firstOrNull { it.name == requestedRole } ?: UserRole.CR,
@@ -619,12 +619,12 @@ private fun MoreHubBody(
                     )
                     showRoleRequest = false
                 },
-                dismissLabel = "Cancel",
+                dismissLabel = stringResource(R.string.action_cancel),
                 dismissOnClickOutside = false,
                 content = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
-                            text = "Your request is sent to the admin. Access is granted only after approval.",
+                            text = stringResource(R.string.more_request_role_body),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -640,7 +640,7 @@ private fun MoreHubBody(
                         C1TextField(
                             value = roleRequestNote,
                             onValueChange = { roleRequestNote = it },
-                            label = "Note (optional)",
+                            label = stringResource(R.string.more_request_note_label),
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -671,38 +671,38 @@ private fun MoreHubBody(
         }
     } else {
         val moduleTitle = when (activeScreen) {
-            MoreSubScreen.NOTES_PYQ -> "Notes & PYQ Vault"
-            MoreSubScreen.ASSIGNMENTS -> "Assignments"
-            MoreSubScreen.EXAMS_SYLLABUS -> "Exams & Syllabus"
-            MoreSubScreen.SETTINGS -> "Settings"
-            MoreSubScreen.PRIVACY_POLICY -> "Privacy & Security"
-            MoreSubScreen.ADMIN_PANEL -> "Administration"
-            MoreSubScreen.ADMIN_MODERATORS -> "Moderator Access"
-            MoreSubScreen.ADMIN_SUBJECTS -> "Subject Management"
-            MoreSubScreen.ADMIN_TIMETABLE -> "Timetable Operations"
-            MoreSubScreen.ADMIN_NOTICES -> "Notice Operations"
-            MoreSubScreen.ADMIN_ASSIGNMENTS -> "Assignment Operations"
-            MoreSubScreen.ADMIN_EXAMS -> "Examination Operations"
-            MoreSubScreen.ADMIN_CLUBS -> "Society Management"
-            MoreSubScreen.ADMIN_EVENTS -> "Event Operations"
-            MoreSubScreen.ADMIN_LOST_FOUND -> "Lost & Found Operations"
-            MoreSubScreen.ADMIN_DIRECTORY -> "Directory Operations"
-            MoreSubScreen.ADMIN_MODERATION -> "Content Moderation"
-            MoreSubScreen.SUPER_ADMIN -> "Super Admin"
-            MoreSubScreen.SUPER_ADMIN_USERS -> "User Management"
-            MoreSubScreen.SUPER_ADMIN_ROLES -> "Role Management"
-            MoreSubScreen.SUPER_ADMIN_CONTENT -> "Content Governance"
-            MoreSubScreen.SUPER_ADMIN_MODERATION -> "Platform Moderation"
-            MoreSubScreen.SUPER_ADMIN_SETTINGS -> "Platform Settings"
-            MoreSubScreen.SUPER_ADMIN_AUDIT -> "Audit Log"
-            MoreSubScreen.SUPER_ADMIN_ANALYTICS -> "Analytics & Reporting"
-            MoreSubScreen.SUPER_ADMIN_ACADEMIC -> "Academic Structure"
+            MoreSubScreen.NOTES_PYQ -> stringResource(R.string.more_module_notes_pyq)
+            MoreSubScreen.ASSIGNMENTS -> stringResource(R.string.more_module_assignments)
+            MoreSubScreen.EXAMS_SYLLABUS -> stringResource(R.string.more_module_exams)
+            MoreSubScreen.SETTINGS -> stringResource(R.string.hub_settings_title)
+            MoreSubScreen.PRIVACY_POLICY -> stringResource(R.string.more_module_privacy)
+            MoreSubScreen.ADMIN_PANEL -> stringResource(R.string.hub_administration_title)
+            MoreSubScreen.ADMIN_MODERATORS -> stringResource(R.string.more_module_moderators)
+            MoreSubScreen.ADMIN_SUBJECTS -> stringResource(R.string.more_module_subjects)
+            MoreSubScreen.ADMIN_TIMETABLE -> stringResource(R.string.more_module_timetable)
+            MoreSubScreen.ADMIN_NOTICES -> stringResource(R.string.more_module_notices)
+            MoreSubScreen.ADMIN_ASSIGNMENTS -> stringResource(R.string.more_module_assignments_admin)
+            MoreSubScreen.ADMIN_EXAMS -> stringResource(R.string.more_module_exams_admin)
+            MoreSubScreen.ADMIN_CLUBS -> stringResource(R.string.more_module_clubs)
+            MoreSubScreen.ADMIN_EVENTS -> stringResource(R.string.more_module_events_admin)
+            MoreSubScreen.ADMIN_LOST_FOUND -> stringResource(R.string.more_module_lost_found_admin)
+            MoreSubScreen.ADMIN_DIRECTORY -> stringResource(R.string.more_module_directory_admin)
+            MoreSubScreen.ADMIN_MODERATION -> stringResource(R.string.more_module_moderation)
+            MoreSubScreen.SUPER_ADMIN -> stringResource(R.string.more_module_super_admin)
+            MoreSubScreen.SUPER_ADMIN_USERS -> stringResource(R.string.more_module_users)
+            MoreSubScreen.SUPER_ADMIN_ROLES -> stringResource(R.string.more_module_roles)
+            MoreSubScreen.SUPER_ADMIN_CONTENT -> stringResource(R.string.more_module_content)
+            MoreSubScreen.SUPER_ADMIN_MODERATION -> stringResource(R.string.more_module_platform_moderation)
+            MoreSubScreen.SUPER_ADMIN_SETTINGS -> stringResource(R.string.more_module_platform_settings)
+            MoreSubScreen.SUPER_ADMIN_AUDIT -> stringResource(R.string.more_module_audit)
+            MoreSubScreen.SUPER_ADMIN_ANALYTICS -> stringResource(R.string.more_module_analytics)
+            MoreSubScreen.SUPER_ADMIN_ACADEMIC -> stringResource(R.string.more_module_academic)
             else -> activeScreen.name.replace("_", " ")
         }
         val moduleSubtitle = when (activeScreen) {
-            MoreSubScreen.NOTES_PYQ, MoreSubScreen.ASSIGNMENTS, MoreSubScreen.EXAMS_SYLLABUS -> "Academic workspace"
-            MoreSubScreen.SETTINGS, MoreSubScreen.PRIVACY_POLICY -> "Account and preferences"
-            else -> "Authorized campus operations"
+            MoreSubScreen.NOTES_PYQ, MoreSubScreen.ASSIGNMENTS, MoreSubScreen.EXAMS_SYLLABUS -> stringResource(R.string.more_subtitle_academic)
+            MoreSubScreen.SETTINGS, MoreSubScreen.PRIVACY_POLICY -> stringResource(R.string.more_subtitle_account)
+            else -> stringResource(R.string.more_subtitle_admin)
         }
         Scaffold(
             topBar = {

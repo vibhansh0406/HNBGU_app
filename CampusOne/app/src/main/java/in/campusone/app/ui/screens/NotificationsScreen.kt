@@ -3,7 +3,6 @@ package `in`.campusone.app.ui.screens
 import `in`.campusone.app.ui.theme.c1ScreenBackground
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.rememberScrollState
