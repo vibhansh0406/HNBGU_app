@@ -201,20 +201,11 @@ fun AssignmentsScreen(
                         Tab(selected = selectedTab == 3, onClick = { selectedTab = 3 }, text = { Text(stringResource(R.string.tab_completed)) })
                     }
 
-                    PullToRefreshBox(
-                        isRefreshing = uiState.isLoading,
-                        onRefresh = viewModel::refreshStudyAndCampus
-                    ) {
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(C1Spacing.lg),
-                            verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
-                        ) {
-                item {
                     AnimatedVisibility(visible = showAssignmentSaved) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = C1Spacing.lg, vertical = C1Spacing.sm),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)
                         ) {
@@ -230,7 +221,17 @@ fun AssignmentsScreen(
                             )
                         }
                     }
-                }
+
+                    PullToRefreshBox(
+                        isRefreshing = uiState.isLoading,
+                        onRefresh = viewModel::refreshStudyAndCampus
+                    ) {
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(C1Spacing.lg),
+                            verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
+                        ) {
                 item {
                     C1TextField(
                         value = assignmentQuery,
