@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -92,14 +93,17 @@ import `in`.campusone.app.ui.components.C1Fab
 import `in`.campusone.app.ui.components.C1IconButton
 import `in`.campusone.app.ui.components.C1SkeletonRows
 import `in`.campusone.app.ui.components.C1StateHost
+import `in`.campusone.app.ui.components.C1SuccessCheck
 import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.C1TextField
 import `in`.campusone.app.ui.components.rememberIsScrollingUp
+import `in`.campusone.app.ui.motion.rememberC1Haptics
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.theme.extendedColors
 import `in`.campusone.app.ui.viewmodel.StudyAndCampusUiState
 import `in`.campusone.app.ui.viewmodel.StudyAndCampusViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
@@ -150,6 +154,17 @@ fun NotesAndPyqScreen(
         uiState.dataRefreshError -> C1ContentState.Error
         uiState.resources.isEmpty() -> C1ContentState.Empty
         else -> C1ContentState.Content
+    }
+
+    var showUploadSaved by remember { mutableStateOf(false) }
+    val haptics = rememberC1Haptics()
+    LaunchedEffect(Unit) {
+        viewModel.successMessages.collect {
+            haptics.confirm()
+            showUploadSaved = true
+            delay(2400)
+            showUploadSaved = false
+        }
     }
 
     C1StateHost(
@@ -205,6 +220,26 @@ fun NotesAndPyqScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            item {
+                AnimatedVisibility(visible = showUploadSaved) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)
+                    ) {
+                        C1SuccessCheck(
+                            diameter = 28.dp,
+                            contentDescription = stringResource(R.string.success_done)
+                        )
+                        Text(
+                            text = stringResource(R.string.notes_upload_saved),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
