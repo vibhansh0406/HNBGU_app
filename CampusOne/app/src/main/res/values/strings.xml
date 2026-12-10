@@ -368,6 +368,10 @@
     <string name="lostfound_empty_hint">Try a different search or report a lost or found item to get started.</string>
     <string name="directory_empty_title">No contacts found</string>
     <string name="directory_empty_hint">Try another campus, category or search term. Contact information is shown only when available in the verified directory.</string>
+    <string name="campus_empty_title">Nothing here yet</string>
+    <string name="campus_empty_hint">Verified events and approved societies will appear here as they are published.</string>
+    <string name="campus_refresh_error_title">Could not refresh campus data</string>
+    <string name="campus_refresh_error_hint">Saved data stays available offline. Check your connection and try again.</string>
     <string name="hub_role_sub">CR and Moderator access — reviewed by the Admin</string>
     <string name="hub_privacy_sub">Zero ads, zero trackers, offline-first • MIT open source</string>
     <string name="hub_signout_sub">Sign out of Google &amp; Supabase on this device</string>

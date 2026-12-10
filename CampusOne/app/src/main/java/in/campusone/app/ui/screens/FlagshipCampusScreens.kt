@@ -63,8 +63,12 @@ import androidx.compose.ui.unit.sp
 import `in`.campusone.app.R
 import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.components.C1ButtonIntent
+import `in`.campusone.app.ui.components.C1ContentState
 import `in`.campusone.app.ui.components.C1Dialog
 import `in`.campusone.app.ui.components.C1EmptyState
+import `in`.campusone.app.ui.components.C1ErrorState
+import `in`.campusone.app.ui.components.C1LoadingState
+import `in`.campusone.app.ui.components.C1StateHost
 import `in`.campusone.app.data.local.entity.CampusEventEntity
 import `in`.campusone.app.data.local.entity.ClubEntity
 import `in`.campusone.app.data.local.entity.DirectoryContactEntity
@@ -280,6 +284,12 @@ fun FlagshipEventsAndClubsScreen(
         .filter { query.isBlank() || it.name.contains(query, true) || it.description.contains(query, true) }
     val approvedClubs = uiState.clubs.filter { it.isApproved && !it.isFlagged }
     val canCreate = uiState.profile.role == UserRole.CR || uiState.profile.role == UserRole.ADMIN || uiState.profile.role == UserRole.MODERATOR
+    val contentState = when {
+        uiState.isLoading -> C1ContentState.Loading
+        uiState.dataRefreshError -> C1ContentState.Error
+        events.isEmpty() && clubs.isEmpty() -> C1ContentState.Empty
+        else -> C1ContentState.Content
+    }
     Column(modifier = Modifier.fillMaxSize().background(CampusPageCanvas)) {
         FlagshipSubHeader(
             title = "Events & Clubs",
@@ -312,6 +322,27 @@ fun FlagshipEventsAndClubsScreen(
                 }
             }
         }
+        C1StateHost(
+            state = contentState,
+            modifier = Modifier.fillMaxSize(),
+            loading = { C1LoadingState() },
+            empty = {
+                C1EmptyState(
+                    icon = Icons.Default.Event,
+                    title = stringResource(R.string.campus_empty_title),
+                    message = stringResource(R.string.campus_empty_hint),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            error = {
+                C1ErrorState(
+                    title = stringResource(R.string.campus_refresh_error_title),
+                    message = stringResource(R.string.campus_refresh_error_hint),
+                    retryLabel = stringResource(R.string.action_retry),
+                    onRetry = viewModel::refreshStudyAndCampus
+                )
+            },
+            content = {
         LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 15.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
             item { FlagshipSectionTitle("Verified Events", events.size.toString() + " published") }
             if (events.isEmpty()) {
@@ -342,6 +373,8 @@ fun FlagshipEventsAndClubsScreen(
                 FlagshipClubCard(club, onFollow = { viewModel.toggleFollowClub(club.id, !club.isFollowedByMe) })
             }
         }
+        }
+    )
     }
     if (showCreate) {
         var clubIndex by rememberSaveable { mutableIntStateOf(0) }
@@ -483,6 +516,12 @@ fun FlagshipLostAndFoundScreen(
     val pendingClaims = uiState.contactRequests.filter { request ->
         request.status == "PENDING" && uiState.lostFoundItems.any { it.id == request.itemId && it.posterUid == uiState.profile.uid }
     }
+    val contentState = when {
+        uiState.isLoading -> C1ContentState.Loading
+        uiState.dataRefreshError -> C1ContentState.Error
+        uiState.lostFoundItems.isEmpty() -> C1ContentState.Empty
+        else -> C1ContentState.Content
+    }
     Column(modifier = Modifier.fillMaxSize().background(CampusPageCanvas)) {
         FlagshipSubHeader(
             title = "Lost & Found",
@@ -523,6 +562,27 @@ fun FlagshipLostAndFoundScreen(
                 }
             }
         }
+        C1StateHost(
+            state = contentState,
+            modifier = Modifier.fillMaxSize(),
+            loading = { C1LoadingState() },
+            empty = {
+                C1EmptyState(
+                    icon = Icons.Default.Folder,
+                    title = stringResource(R.string.lostfound_empty_title),
+                    message = stringResource(R.string.lostfound_empty_hint),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            error = {
+                C1ErrorState(
+                    title = stringResource(R.string.campus_refresh_error_title),
+                    message = stringResource(R.string.campus_refresh_error_hint),
+                    retryLabel = stringResource(R.string.action_retry),
+                    onRetry = viewModel::refreshStudyAndCampus
+                )
+            },
+            content = {
         LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 15.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (pendingClaims.isNotEmpty()) {
                 item { FlagshipSectionTitle("Claim requests", pendingClaims.size.toString() + " awaiting your response") }
@@ -557,6 +617,8 @@ fun FlagshipLostAndFoundScreen(
                 FlagshipLostFoundCard(item, isOwner = item.posterUid == uiState.profile.uid, onClaim = { claimItem = item }, onResolve = { viewModel.resolveLostFound(item.id) }, onReport = { viewModel.reportLostFound(item.id) })
             }
         }
+        }
+    )
     }
     if (showAdd) {
         FlagshipLostFoundReportDialog(onDismiss = { showAdd = false }) { itemType, category, title, description, location, contact ->
@@ -703,6 +765,12 @@ fun FlagshipCampusDirectoryScreen(
     val emergency = filtered.filter { it.isEmergencyOrImportant }
     val regular = filtered.filterNot { it.isEmergencyOrImportant }
     val grouped = regular.groupBy { it.department }
+    val contentState = when {
+        uiState.isLoading -> C1ContentState.Loading
+        uiState.dataRefreshError -> C1ContentState.Error
+        uiState.directoryContacts.isEmpty() -> C1ContentState.Empty
+        else -> C1ContentState.Content
+    }
 
     Column(modifier = Modifier.fillMaxSize().background(CampusPageCanvas)) {
         FlagshipSubHeader(
@@ -731,6 +799,27 @@ fun FlagshipCampusDirectoryScreen(
                 }
             }
         }
+        C1StateHost(
+            state = contentState,
+            modifier = Modifier.fillMaxSize(),
+            loading = { C1LoadingState() },
+            empty = {
+                C1EmptyState(
+                    icon = Icons.Default.Search,
+                    title = stringResource(R.string.directory_empty_title),
+                    message = stringResource(R.string.directory_empty_hint),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            error = {
+                C1ErrorState(
+                    title = stringResource(R.string.campus_refresh_error_title),
+                    message = stringResource(R.string.campus_refresh_error_hint),
+                    retryLabel = stringResource(R.string.action_retry),
+                    onRetry = viewModel::refreshStudyAndCampus
+                )
+            },
+            content = {
         LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 15.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (emergency.isNotEmpty()) {
                 item { FlagshipSectionTitle("Emergency & Priority Desk", emergency.size.toString() + " priority contacts") }
@@ -765,6 +854,8 @@ fun FlagshipCampusDirectoryScreen(
                 }
             }
         }
+        }
+    )
     }
     correction?.let { contact ->
         var value by remember(contact.id) { mutableStateOf("") }
