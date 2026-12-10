@@ -153,6 +153,13 @@
     <string name="assignments_empty_hint">Tap + to add one, or switch to another tab.</string>
     <string name="assignments_error_title">Could not load assignments</string>
     <string name="assignments_error_hint">Check your connection and try again.</string>
+    <string name="notes_empty_title">No notes or PYQs yet</string>
+    <string name="notes_empty_hint">Upload the first resource for your section, or pick another filter.</string>
+    <string name="notes_empty_action">Upload resource</string>
+    <string name="notes_error_title">Could not refresh resources</string>
+    <string name="notes_error_hint">Saved resources stay available offline. Check your connection and try again.</string>
+    <string name="notes_filter_empty_title">No resources match these filters</string>
+    <string name="notes_filter_empty_hint">Clear the search or pick another semester.</string>
     <string name="action_retry">Retry</string>
     <string name="assignment_pending">Pending</string>
     <string name="assignment_urgent">Urgent</string>

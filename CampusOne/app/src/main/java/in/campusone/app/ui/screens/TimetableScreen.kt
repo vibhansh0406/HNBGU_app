@@ -101,7 +101,6 @@ fun TimetableScreen(
     }
     val listState = rememberLazyListState()
     val collapseProgress = rememberTitleCollapse(listState)
-    var refreshTrigger by remember { mutableIntStateOf(0) }
 
     val contentState = when {
         uiState.isLoading -> C1ContentState.Loading
@@ -191,18 +190,14 @@ fun TimetableScreen(
                             title = stringResource(R.string.timetable_error_title),
                             message = stringResource(R.string.timetable_error_hint),
                             retryLabel = stringResource(R.string.action_retry),
-                            onRetry = {
-                                refreshTrigger = (refreshTrigger + 1) % 1000
-                            }
+                            onRetry = onRefresh
                         )
                     }
                 },
                 content = {
                     PullToRefreshBox(
-                        isRefreshing = false,
-                        onRefresh = {
-                            refreshTrigger = (refreshTrigger + 1) % 1000
-                        }
+                        isRefreshing = uiState.isLoading,
+                        onRefresh = onRefresh
                     ) {
                         LazyColumn(
                             state = listState,
