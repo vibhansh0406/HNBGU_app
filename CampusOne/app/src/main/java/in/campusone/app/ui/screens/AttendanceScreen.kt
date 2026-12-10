@@ -1,7 +1,6 @@
 package `in`.campusone.app.ui.screens
 
 import `in`.campusone.app.ui.theme.c1ScreenBackground
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -31,11 +30,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import `in`.campusone.app.ui.motion.rememberC1Haptics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.R
 import `in`.campusone.app.domain.model.AttendanceStatus
@@ -46,7 +44,10 @@ import `in`.campusone.app.ui.components.C1AnimatedCount
 import `in`.campusone.app.ui.components.C1Banner
 import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.components.C1ButtonIntent
+import `in`.campusone.app.ui.components.C1Column
+import `in`.campusone.app.ui.components.C1ColumnAlign
 import `in`.campusone.app.ui.components.C1CompactStatCard
+import `in`.campusone.app.ui.components.C1DataTable
 import `in`.campusone.app.ui.components.C1EmptyState
 import `in`.campusone.app.ui.components.C1SectionHeader
 import `in`.campusone.app.ui.components.C1StatusChip
@@ -175,12 +176,69 @@ fun AttendanceScreen(
                 }
             }
         } else {
-            items(filteredLogs.take(30), key = { it.id }) { log ->
-                AttendanceLogRow(
-                    subjectName = subjectNames[log.subjectId] ?: log.subjectId,
-                    dateIso = log.dateIso,
-                    isSynced = log.isSynced,
-                    status = log.status
+            item {
+                val logs = remember(filteredLogs) { filteredLogs.take(30) }
+                val formatter = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
+                val displayDates = remember(logs, formatter) {
+                    logs.map { log ->
+                        runCatching { LocalDate.parse(log.dateIso).format(formatter) }
+                            .getOrDefault(log.dateIso)
+                    }
+                }
+                C1DataTable(
+                    columns = listOf(
+                        C1Column(
+                            title = stringResource(R.string.attendance_col_subject),
+                            weight = 1.5f,
+                            minWidth = 120.dp
+                        ),
+                        C1Column(
+                            title = stringResource(R.string.attendance_col_date),
+                            minWidth = 96.dp
+                        ),
+                        C1Column(
+                            title = stringResource(R.string.attendance_col_status),
+                            align = C1ColumnAlign.End,
+                            minWidth = 96.dp
+                        )
+                    ),
+                    rows = logs.mapIndexed { index, log ->
+                        listOf(
+                            subjectNames[log.subjectId] ?: log.subjectId,
+                            displayDates[index],
+                            ""
+                        )
+                    },
+                    cell = { rowIndex, columnIndex, text ->
+                        val log = logs[rowIndex]
+                        when (columnIndex) {
+                            1 -> Column {
+                                Text(
+                                    text = text,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                if (!log.isSynced) {
+                                    Text(
+                                        text = stringResource(R.string.saved_on_device),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            2 -> C1StatusChip(
+                                text = stringResource(statusLabelRes(log.status)),
+                                tone = statusTone(log.status)
+                            )
+                            else -> Text(
+                                text = text,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
                 )
             }
         }
@@ -433,58 +491,6 @@ private fun SubjectAttendanceCard(
                     modifier = Modifier.weight(1f)
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun AttendanceLogRow(
-    subjectName: String,
-    dateIso: String,
-    isSynced: Boolean,
-    status: AttendanceStatus
-) {
-    val formatter = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
-    val displayDate = remember(dateIso) {
-        runCatching { LocalDate.parse(dateIso).format(formatter) }.getOrDefault(dateIso)
-    }
-
-    C1SurfaceCard(
-        modifier = Modifier.fillMaxWidth(),
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = C1Spacing.lg, vertical = C1Spacing.md),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = subjectName,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1
-                )
-                Text(
-                    text = displayDate,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (!isSynced) {
-                    Text(
-                        text = stringResource(R.string.saved_on_device),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.width(C1Spacing.sm))
-            C1StatusChip(
-                text = stringResource(statusLabelRes(status)),
-                tone = statusTone(status)
-            )
         }
     }
 }
