@@ -22,16 +22,21 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.R
@@ -47,9 +52,12 @@ import `in`.campusone.app.ui.components.C1TextField
 import `in`.campusone.app.ui.components.C1Tone
 import `in`.campusone.app.ui.components.C1IconButton
 import `in`.campusone.app.ui.components.rememberIsScrollingUp
+import `in`.campusone.app.ui.components.showUndo
+import `in`.campusone.app.ui.motion.rememberC1Haptics
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.viewmodel.AdminViewModel
 import `in`.campusone.app.ui.viewmodel.AdminViewModel.AdminUiState
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -76,8 +84,14 @@ fun AdminAssignmentsScreen(
         uiState.profile.courseId, uiState.profile.collegeName
     ) { mutableStateOf(initialAudienceTarget) }
     val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val haptics = rememberC1Haptics()
+    val hiddenAssignmentIds = remember { mutableStateListOf<String>() }
+    val context = LocalContext.current
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             C1AppBar(
                 title = "Manage Assignments",
@@ -107,9 +121,9 @@ fun AdminAssignmentsScreen(
             modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = C1Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
         ) {
-            items(uiState.assignments, key = { it.id }) { assignment ->
+            items(uiState.assignments.filterNot { it.id in hiddenAssignmentIds }, key = { it.id }) { assignment ->
                 C1ElevatedCard(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().animateItem(),
                     onClick = {
                         editingAssignment = assignment
                         subjectTag = assignment.subjectTag
@@ -151,7 +165,25 @@ fun AdminAssignmentsScreen(
                             }, contentDescription = "Edit") {
                                 Icon(Icons.Default.Edit, contentDescription = null)
                             }
-                            C1IconButton(onClick = { viewModel.deleteAssignment(assignment.id) }, contentDescription = "Delete") {
+                            C1IconButton(
+                                onClick = {
+                                    hiddenAssignmentIds.add(assignment.id)
+                                    haptics.tick()
+                                    scope.launch {
+                                        val undone = snackbarHostState.showUndo(
+                                            message = context.getString(R.string.admin_assignment_deleted),
+                                            actionLabel = context.getString(R.string.action_undo)
+                                        )
+                                        if (undone) {
+                                            hiddenAssignmentIds.remove(assignment.id)
+                                        } else {
+                                            viewModel.deleteAssignment(assignment.id)
+                                            hiddenAssignmentIds.remove(assignment.id)
+                                        }
+                                    }
+                                },
+                                contentDescription = "Delete"
+                            ) {
                                 Icon(Icons.Default.Delete, contentDescription = null)
                             }
                         }

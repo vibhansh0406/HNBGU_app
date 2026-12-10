@@ -161,6 +161,12 @@
     <string name="notes_filter_empty_title">No resources match these filters</string>
     <string name="notes_filter_empty_hint">Clear the search or pick another semester.</string>
     <string name="action_retry">Retry</string>
+    <string name="action_undo">Undo</string>
+    <string name="success_done">Done</string>
+    <string name="attendance_saved">Attendance saved</string>
+    <string name="subject_saved">Subject saved</string>
+    <string name="timetable_published">Timetable published</string>
+    <string name="admin_assignment_deleted">Assignment removed</string>
     <string name="assignment_pending">Pending</string>
     <string name="assignment_urgent">Urgent</string>
     <string name="assignment_due">Due</string>

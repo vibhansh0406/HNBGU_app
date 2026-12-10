@@ -1,6 +1,7 @@
 package `in`.campusone.app.ui.screens
 
 import `in`.campusone.app.ui.theme.c1ScreenBackground
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -23,8 +24,10 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -51,11 +54,13 @@ import `in`.campusone.app.ui.components.C1DataTable
 import `in`.campusone.app.ui.components.C1EmptyState
 import `in`.campusone.app.ui.components.C1SectionHeader
 import `in`.campusone.app.ui.components.C1StatusChip
+import `in`.campusone.app.ui.components.C1SuccessCheck
 import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.C1Tone
 import `in`.campusone.app.ui.theme.C1Radius
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.theme.extendedColors
+import kotlinx.coroutines.delay
 import `in`.campusone.app.ui.viewmodel.CoreUiState
 import `in`.campusone.app.ui.viewmodel.SubjectWithInsight
 import java.time.LocalDate
@@ -69,6 +74,15 @@ fun AttendanceScreen(
     onTargetPctChange: (Int) -> Unit
 ) {
     val haptics = rememberC1Haptics()
+    var savedTick by remember { mutableIntStateOf(0) }
+    var showSaved by remember { mutableStateOf(false) }
+    LaunchedEffect(savedTick) {
+        if (savedTick > 0) {
+            showSaved = true
+            delay(2200)
+            showSaved = false
+        }
+    }
     var historyWindowDays by rememberSaveable { mutableIntStateOf(7) }
     val subjectNames = uiState.subjectInsights.associate { it.summary.subjectId to it.summary.subjectName }
     val cutoffEpochDay = LocalDate.now().minusDays(historyWindowDays.toLong()).toEpochDay()
@@ -95,6 +109,27 @@ fun AttendanceScreen(
                 tone = C1Tone.INFO,
                 icon = Icons.Default.Info
             )
+        }
+
+        item {
+            AnimatedVisibility(visible = showSaved) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)
+                ) {
+                    C1SuccessCheck(
+                        diameter = 28.dp,
+                        contentDescription = stringResource(R.string.success_done)
+                    )
+                    Text(
+                        text = stringResource(R.string.attendance_saved),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
         }
 
         item {
@@ -129,6 +164,7 @@ fun AttendanceScreen(
                     onMark = { status ->
                         haptics.confirm()
                         onMarkAttendance(item.summary.subjectId, status)
+                        savedTick++
                     }
                 )
             }
