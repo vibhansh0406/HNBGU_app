@@ -67,6 +67,9 @@ class StudyAndCampusRepository @Inject constructor(
 ) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
+    /** Cumulative bulk-download failure counter; compare before/after a refresh to detect failures. */
+    fun syncFailureCount(): Int = supabaseSync.downloadFailureCount()
+
     // Rate-limiting guard (minimum 10 seconds between user-created posts to prevent spam)
     private var lastUserPostMillis: Long = 0L
 

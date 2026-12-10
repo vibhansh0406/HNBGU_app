@@ -152,6 +152,13 @@
     <string name="assignments_empty_hint">जोड़ने के लिए + दबाएँ या दूसरा टैब खोलें।</string>
     <string name="assignments_error_title">असाइनमेंट लोड नहीं हो सके</string>
     <string name="assignments_error_hint">अपना कनेक्शन जाँचें और पुनः प्रयास करें।</string>
+    <string name="notes_empty_title">अभी कोई नोट्स या PYQ नहीं</string>
+    <string name="notes_empty_hint">अपने सेक्शन के लिए पहला संसाधन अपलोड करें या दूसरा फ़िल्टर चुनें।</string>
+    <string name="notes_empty_action">संसाधन अपलोड करें</string>
+    <string name="notes_error_title">संसाधन रीफ़्रेश नहीं हो सके</string>
+    <string name="notes_error_hint">सहेजे गए संसाधन ऑफ़लाइन उपलब्ध रहते हैं। कनेक्शन जाँचें और पुनः प्रयास करें।</string>
+    <string name="notes_filter_empty_title">इन फ़िल्टर से कोई संसाधन नहीं मिला</string>
+    <string name="notes_filter_empty_hint">खोज साफ़ करें या दूसरा सेमेस्टर चुनें।</string>
     <string name="action_retry">पुनः प्रयास करें</string>
     <string name="assignment_pending">लंबित</string>
     <string name="assignment_urgent">तत्काल</string>

@@ -46,6 +46,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -53,6 +54,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -82,10 +84,14 @@ import `in`.campusone.app.domain.model.UserProfile
 import `in`.campusone.app.domain.model.UserRole
 import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.components.C1ButtonIntent
+import `in`.campusone.app.ui.components.C1ContentState
 import `in`.campusone.app.ui.components.C1Dialog
 import `in`.campusone.app.ui.components.C1EmptyState
+import `in`.campusone.app.ui.components.C1ErrorState
 import `in`.campusone.app.ui.components.C1Fab
 import `in`.campusone.app.ui.components.C1IconButton
+import `in`.campusone.app.ui.components.C1SkeletonRows
+import `in`.campusone.app.ui.components.C1StateHost
 import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.C1TextField
 import `in`.campusone.app.ui.components.rememberIsScrollingUp
@@ -101,7 +107,7 @@ import java.util.Locale
 // =========================================================================
 // NOTES & PYQ SHARING
 // =========================================================================
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun NotesAndPyqScreen(
     uiState: StudyAndCampusUiState,
@@ -139,6 +145,43 @@ fun NotesAndPyqScreen(
 
     val listState = rememberLazyListState()
 
+    val contentState = when {
+        uiState.isLoading -> C1ContentState.Loading
+        uiState.dataRefreshError -> C1ContentState.Error
+        uiState.resources.isEmpty() -> C1ContentState.Empty
+        else -> C1ContentState.Content
+    }
+
+    C1StateHost(
+        state = contentState,
+        modifier = Modifier.fillMaxSize(),
+        loading = {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(C1Spacing.lg),
+                verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
+            ) {
+                C1SkeletonRows(rows = 6)
+            }
+        },
+        empty = {
+            C1EmptyState(
+                icon = Icons.Default.Description,
+                title = stringResource(R.string.notes_empty_title),
+                message = stringResource(R.string.notes_empty_hint),
+                actionLabel = stringResource(R.string.notes_empty_action),
+                onAction = { showUploadDialog = true },
+                modifier = Modifier.padding(C1Spacing.lg)
+            )
+        },
+        error = {
+            C1ErrorState(
+                title = stringResource(R.string.notes_error_title),
+                message = stringResource(R.string.notes_error_hint),
+                retryLabel = stringResource(R.string.action_retry),
+                onRetry = viewModel::refreshStudyAndCampus
+            )
+        },
+        content = {
     Scaffold(
         floatingActionButton = {
             C1Fab(
@@ -149,6 +192,10 @@ fun NotesAndPyqScreen(
             )
         }
     ) { pad ->
+        PullToRefreshBox(
+            isRefreshing = uiState.isLoading,
+            onRefresh = viewModel::refreshStudyAndCampus
+        ) {
         LazyColumn(
             state = listState,
             modifier = Modifier
@@ -322,14 +369,17 @@ fun NotesAndPyqScreen(
                 item {
                     C1EmptyState(
                         icon = Icons.Default.Description,
-                        title = stringResource(R.string.assignments_empty_title),
-                        message = stringResource(R.string.assignments_empty_hint),
+                        title = stringResource(R.string.notes_filter_empty_title),
+                        message = stringResource(R.string.notes_filter_empty_hint),
                         modifier = Modifier.fillMaxWidth().padding(C1Spacing.lg)
                     )
                 }
             }
         }
+        }
     }
+        }
+    )
 
     if (showUploadDialog) {
         UploadStudyResourceDialog(

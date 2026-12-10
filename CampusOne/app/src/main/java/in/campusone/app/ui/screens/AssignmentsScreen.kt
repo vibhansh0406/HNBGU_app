@@ -88,7 +88,6 @@ fun AssignmentsScreen(
     var groupBySubject by rememberSaveable { mutableStateOf(false) }
     var assignmentQuery by rememberSaveable { mutableStateOf("") }
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
-    var isRefreshing by remember { mutableStateOf(false) }
 
     val now = System.currentTimeMillis()
     val endOfToday = now + 24 * 3_600_000L
@@ -126,7 +125,6 @@ fun AssignmentsScreen(
     val completionRate = if (personalTasks.isEmpty()) "—" else "${(completedCount * 100) / personalTasks.size}%"
 
     val listState = rememberLazyListState()
-    var refreshTrigger by remember { mutableIntStateOf(0) }
 
     val contentState = when {
         uiState.isLoading -> C1ContentState.Loading
@@ -160,9 +158,7 @@ fun AssignmentsScreen(
                     title = stringResource(R.string.assignments_error_title),
                     message = stringResource(R.string.assignments_error_hint),
                     retryLabel = stringResource(R.string.action_retry),
-                    onRetry = {
-                        refreshTrigger = (refreshTrigger + 1) % 1000
-                    }
+                    onRetry = viewModel::refreshStudyAndCampus
                 )
             }
         },
@@ -191,10 +187,8 @@ fun AssignmentsScreen(
                     }
 
                     PullToRefreshBox(
-                        isRefreshing = isRefreshing,
-                        onRefresh = {
-                            refreshTrigger = (refreshTrigger + 1) % 1000
-                        }
+                        isRefreshing = uiState.isLoading,
+                        onRefresh = viewModel::refreshStudyAndCampus
                     ) {
                         LazyColumn(
                             state = listState,
