@@ -1,5 +1,6 @@
 package `in`.campusone.app.ui.screens.admin
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,6 +31,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -55,13 +57,16 @@ import `in`.campusone.app.ui.components.C1DataTable
 import `in`.campusone.app.ui.components.C1IconButton
 import `in`.campusone.app.ui.components.C1EmptyState
 import `in`.campusone.app.ui.components.C1SurfaceCard
+import `in`.campusone.app.ui.components.C1SuccessCheck
 import `in`.campusone.app.ui.components.C1TextField
+import `in`.campusone.app.ui.motion.rememberC1Haptics
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.theme.extendedColors
 import `in`.campusone.app.ui.viewmodel.AdminViewModel
 import `in`.campusone.app.ui.viewmodel.AdminViewModel.AdminUiState
 import `in`.campusone.app.util.TimetableCsvParser
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -81,6 +86,16 @@ fun AdminTimetableScreen(
     var showHistoryDialog by rememberSaveable { mutableStateOf(false) }
     var historyImports by rememberSaveable { mutableStateOf<List<Map<String, Any>>>(emptyList()) }
     var historyLoading by rememberSaveable { mutableStateOf(false) }
+    var showPublished by remember { mutableStateOf(false) }
+    val haptics = rememberC1Haptics()
+    LaunchedEffect(Unit) {
+        vm.successMessages.collect {
+            haptics.confirm()
+            showPublished = true
+            delay(2600)
+            showPublished = false
+        }
+    }
 
     val profile = uiState.profile
     val courseCode = profile.courseId
@@ -148,6 +163,24 @@ fun AdminTimetableScreen(
             modifier = Modifier.fillMaxSize().padding(innerPadding),
             verticalArrangement = Arrangement.spacedBy(C1Spacing.lg)
         ) {
+            AnimatedVisibility(visible = showPublished) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)
+                ) {
+                    C1SuccessCheck(
+                        diameter = 28.dp,
+                        contentDescription = stringResource(R.string.success_done)
+                    )
+                    Text(
+                        text = stringResource(R.string.timetable_published),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
             // Scope header
             C1SurfaceCard(
                 modifier = Modifier.fillMaxWidth(),

@@ -1,5 +1,6 @@
 package `in`.campusone.app.ui.screens.admin
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +34,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.R
@@ -39,12 +42,15 @@ import `in`.campusone.app.data.local.entity.SubjectEntity
 import `in`.campusone.app.ui.components.C1Dialog
 import `in`.campusone.app.ui.components.C1Fab
 import `in`.campusone.app.ui.components.C1SectionHeader
+import `in`.campusone.app.ui.components.C1SuccessCheck
 import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.C1TextField
 import `in`.campusone.app.ui.components.C1IconButton
 import `in`.campusone.app.ui.components.rememberIsScrollingUp
+import `in`.campusone.app.ui.motion.rememberC1Haptics
 import `in`.campusone.app.ui.viewmodel.AdminViewModel
 import `in`.campusone.app.ui.viewmodel.AdminViewModel.AdminUiState
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -60,6 +66,16 @@ fun AdminSubjectsScreen(
     var credits by rememberSaveable { mutableIntStateOf(4) }
     var isElective by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
+    var showSaved by remember { mutableStateOf(false) }
+    val haptics = rememberC1Haptics()
+    LaunchedEffect(Unit) {
+        viewModel.successMessages.collect {
+            haptics.confirm()
+            showSaved = true
+            delay(2400)
+            showSaved = false
+        }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -98,6 +114,26 @@ fun AdminSubjectsScreen(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            item {
+                AnimatedVisibility(visible = showSaved) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        C1SuccessCheck(
+                            diameter = 28.dp,
+                            contentDescription = stringResource(R.string.success_done)
+                        )
+                        Text(
+                            text = stringResource(R.string.subject_saved),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
             items(uiState.subjects, key = { it.subjectId }) { subject ->
                 C1SurfaceCard(
                     modifier = Modifier.fillMaxWidth(),

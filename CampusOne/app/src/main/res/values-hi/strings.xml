@@ -160,6 +160,12 @@
     <string name="notes_filter_empty_title">इन फ़िल्टर से कोई संसाधन नहीं मिला</string>
     <string name="notes_filter_empty_hint">खोज साफ़ करें या दूसरा सेमेस्टर चुनें।</string>
     <string name="action_retry">पुनः प्रयास करें</string>
+    <string name="action_undo">पूर्ववत करें</string>
+    <string name="success_done">पूर्ण</string>
+    <string name="attendance_saved">उपस्थिति सहेजी गई</string>
+    <string name="subject_saved">विषय सहेजा गया</string>
+    <string name="timetable_published">टाइमटेबल प्रकाशित</string>
+    <string name="admin_assignment_deleted">असाइनमेंट हटाया गया</string>
     <string name="assignment_pending">लंबित</string>
     <string name="assignment_urgent">तत्काल</string>
     <string name="assignment_due">देय</string>
