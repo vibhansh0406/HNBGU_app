@@ -202,6 +202,10 @@
     <string name="in_days">In %1$d days</string>
     <string name="overall_syllabus_progress">Overall Syllabus Completion</string>
     <string name="publish_exam">Publish Section Exam</string>
+    <string name="exams_col_subject">Subject</string>
+    <string name="exams_col_exam">Exam</string>
+    <string name="exams_col_date">Date &amp; venue</string>
+    <string name="exams_col_days_left">Days left</string>
     <string name="publish_syllabus_topic">Add Syllabus Topic</string>
 
     <!-- Phase 3: Campus Life -->

@@ -201,6 +201,10 @@
     <string name="in_days">%1$d दिनों में</string>
     <string name="overall_syllabus_progress">कुल सिलेबस प्रगति</string>
     <string name="publish_exam">सेक्शन परीक्षा जोड़ें</string>
+    <string name="exams_col_subject">विषय</string>
+    <string name="exams_col_exam">परीक्षा</string>
+    <string name="exams_col_date">तिथि और स्थान</string>
+    <string name="exams_col_days_left">शेष दिन</string>
     <string name="publish_syllabus_topic">सिलेबस टॉपिक जोड़ें</string>
 
     <!-- Phase 3: Campus Life -->
