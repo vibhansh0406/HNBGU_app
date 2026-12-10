@@ -91,6 +91,10 @@
     <string name="timetable_room">Room / lab</string>
     <string name="timetable_start">Start (HH:mm)</string>
     <string name="timetable_end">End (HH:mm)</string>
+    <string name="timetable_imports_file">File</string>
+    <string name="timetable_imports_scope">Course · semester · section</string>
+    <string name="timetable_imports_published">Published</string>
+    <string name="action_delete">Delete</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_publish">Publish to section</string>
 

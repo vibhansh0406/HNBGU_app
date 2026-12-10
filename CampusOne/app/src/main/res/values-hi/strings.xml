@@ -90,6 +90,10 @@
     <string name="timetable_room">कक्ष / लैब</string>
     <string name="timetable_start">प्रारंभ (HH:mm)</string>
     <string name="timetable_end">समाप्ति (HH:mm)</string>
+    <string name="timetable_imports_file">फ़ाइल</string>
+    <string name="timetable_imports_scope">कोर्स · सेमेस्टर · सेक्शन</string>
+    <string name="timetable_imports_published">प्रकाशित</string>
+    <string name="action_delete">हटाएँ</string>
     <string name="action_cancel">रद्द करें</string>
     <string name="action_publish">सेक्शन में प्रकाशित करें</string>
 
