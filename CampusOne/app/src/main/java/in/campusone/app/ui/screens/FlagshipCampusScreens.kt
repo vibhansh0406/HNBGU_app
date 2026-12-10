@@ -55,13 +55,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import `in`.campusone.app.R
 import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.components.C1ButtonIntent
 import `in`.campusone.app.ui.components.C1Dialog
+import `in`.campusone.app.ui.components.C1EmptyState
 import `in`.campusone.app.data.local.entity.CampusEventEntity
 import `in`.campusone.app.data.local.entity.ClubEntity
 import `in`.campusone.app.data.local.entity.DirectoryContactEntity
@@ -313,10 +316,12 @@ fun FlagshipEventsAndClubsScreen(
             item { FlagshipSectionTitle("Verified Events", events.size.toString() + " published") }
             if (events.isEmpty()) {
                 item {
-                    FlagshipCard {
-                        Text("No events match this view", fontWeight = FontWeight.SemiBold, color = CampusPageInk)
-                        Text("New verified events will appear here when published by an approved society.", fontSize = 12.sp, color = CampusPageMuted)
-                    }
+                    C1EmptyState(
+                        icon = Icons.Default.Event,
+                        title = stringResource(R.string.events_empty_title),
+                        message = stringResource(R.string.events_empty_hint),
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
             items(events, key = { "event_" + it.id }) { event ->
@@ -325,10 +330,12 @@ fun FlagshipEventsAndClubsScreen(
             item { FlagshipSectionTitle("Institutional Society Directory", clubs.size.toString() + " approved societies") }
             if (clubs.isEmpty()) {
                 item {
-                    FlagshipCard {
-                        Text("No approved societies available", fontWeight = FontWeight.SemiBold, color = CampusPageInk)
-                        Text("Society pages appear after moderator approval.", fontSize = 12.sp, color = CampusPageMuted)
-                    }
+                    C1EmptyState(
+                        icon = Icons.Default.Groups,
+                        title = stringResource(R.string.clubs_empty_title),
+                        message = stringResource(R.string.clubs_empty_hint),
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
             items(clubs, key = { "club_" + it.id }) { club ->
@@ -538,10 +545,12 @@ fun FlagshipLostAndFoundScreen(
             item { FlagshipSectionTitle("Reported items", visible.size.toString() + " open reports") }
             if (visible.isEmpty()) {
                 item {
-                    FlagshipCard {
-                        Text("No matching reports", fontWeight = FontWeight.Bold, color = CampusPageInk)
-                        Text("Try a different search or report a lost/found item to get started.", fontSize = 12.sp, color = CampusPageMuted)
-                    }
+                    C1EmptyState(
+                        icon = Icons.Default.Folder,
+                        title = stringResource(R.string.lostfound_empty_title),
+                        message = stringResource(R.string.lostfound_empty_hint),
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
             items(visible, key = { it.id }) { item ->
@@ -747,10 +756,12 @@ fun FlagshipCampusDirectoryScreen(
             }
             if (filtered.isEmpty()) {
                 item {
-                    FlagshipCard {
-                        Text("No contacts found", fontWeight = FontWeight.Bold, color = CampusPageInk)
-                        Text("Try another campus, category or search term. Contact information is shown only when available in the verified directory.", fontSize = 12.sp, color = CampusPageMuted)
-                    }
+                    C1EmptyState(
+                        icon = Icons.Default.Search,
+                        title = stringResource(R.string.directory_empty_title),
+                        message = stringResource(R.string.directory_empty_hint),
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
         }
@@ -796,8 +807,8 @@ private fun FlagshipDirectoryContactCard(
             }
             if (contact.phone.isNotBlank() || contact.email.isNotBlank()) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (contact.phone.isNotBlank()) Surface(color = CampusPageGreenSoft, shape = CircleShape, modifier = Modifier.clickable(onClick = onCall)) { Icon(Icons.Default.Call, contentDescription = "Call " + contact.name, tint = CampusPageGreen, modifier = Modifier.padding(10.dp).size(18.dp)) }
-                    if (contact.email.isNotBlank()) Surface(color = CampusPageBlue, shape = CircleShape, modifier = Modifier.clickable(onClick = onEmail)) { Icon(Icons.Default.Email, contentDescription = "Email " + contact.name, tint = extendedColors.info, modifier = Modifier.padding(10.dp).size(18.dp)) }
+                    if (contact.phone.isNotBlank()) Surface(color = CampusPageGreenSoft, shape = CircleShape, modifier = Modifier.size(48.dp).clickable(onClick = onCall)) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Call, contentDescription = "Call " + contact.name, tint = CampusPageGreen, modifier = Modifier.size(20.dp)) } }
+                    if (contact.email.isNotBlank()) Surface(color = CampusPageBlue, shape = CircleShape, modifier = Modifier.size(48.dp).clickable(onClick = onEmail)) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Email, contentDescription = "Email " + contact.name, tint = extendedColors.info, modifier = Modifier.size(20.dp)) } }
                 }
             }
         }

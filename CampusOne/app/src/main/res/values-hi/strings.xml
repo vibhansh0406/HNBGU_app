@@ -324,6 +324,14 @@
     <string name="hub_admin_sub">ऐप डेटा, उपयोगकर्ता, सूचनाएँ, टाइमटेबल और अधिक प्रबंधित करें</string>
     <string name="hub_moderator_panel">मॉडरेटर पैनल</string>
     <string name="hub_moderator_panel_sub">सूचनाएँ, असाइनमेंट, परीक्षा, क्लब, इवेंट्स और अधिक जोड़ें या हटाएँ</string>
+    <string name="events_empty_title">इस दृश्य में कोई इवेंट नहीं</string>
+    <string name="events_empty_hint">स्वीकृत सोसाइटी द्वारा प्रकाशित नए सत्यापित इवेंट्स यहाँ दिखेंगे।</string>
+    <string name="clubs_empty_title">कोई स्वीकृत सोसाइटी उपलब्ध नहीं</string>
+    <string name="clubs_empty_hint">मॉडरेटर स्वीकृति के बाद सोसाइटी पेज यहाँ दिखेंगे।</string>
+    <string name="lostfound_empty_title">कोई मिलान नहीं</string>
+    <string name="lostfound_empty_hint">दूसरा खोज शब्द आज़माएँ या खोया या पाया गया आइटम रिपोर्ट करें।</string>
+    <string name="directory_empty_title">कोई संपर्क नहीं मिला</string>
+    <string name="directory_empty_hint">दूसरा कैंपस, श्रेणी या खोज शब्द आज़माएँ। सत्यापित निर्देशिका में उपलब्ध संपर्क ही दिखाए जाते हैं।</string>
     <string name="hub_role_sub">CR, शिक्षक, मॉडरेशनर या क्लब एडमिन पहुँच — एडमिन द्वारा समीक्षित</string>
     <string name="hub_privacy_sub">कोई विज्ञापन नहीं, कोई ट्रैकर नहीं, ऑफ़लाइन-फर्स्ट • MIT ओपन सोर्स</string>
     <string name="hub_signout_sub">इस डिवाइस से Google और Supabase से साइन आउट करें</string>
