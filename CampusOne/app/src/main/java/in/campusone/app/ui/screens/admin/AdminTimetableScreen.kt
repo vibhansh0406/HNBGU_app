@@ -40,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.R
 import `in`.campusone.app.data.local.entity.TimetableSlotEntity
@@ -48,6 +49,9 @@ import `in`.campusone.app.domain.model.UserRole
 import `in`.campusone.app.ui.components.AudienceTargetingSelector
 import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.components.C1ButtonIntent
+import `in`.campusone.app.ui.components.C1Column
+import `in`.campusone.app.ui.components.C1ColumnAlign
+import `in`.campusone.app.ui.components.C1DataTable
 import `in`.campusone.app.ui.components.C1IconButton
 import `in`.campusone.app.ui.components.C1EmptyState
 import `in`.campusone.app.ui.components.C1SurfaceCard
@@ -338,38 +342,45 @@ fun AdminTimetableScreen(
                         message = "Published timetables will appear here."
                     )
                 } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)
-                    ) {
-                        items(historyImports, key = { it["id"] as String }) { imp ->
-                            C1SurfaceCard(
-                                modifier = Modifier.fillMaxWidth(),
-                                containerColor = MaterialTheme.colorScheme.surface
-                            ) {
-                                Column(modifier = Modifier.padding(C1Spacing.md)) {
-                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Column {
-                                            Text(imp["file_name"] as? String ?: "Unknown", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                                            Text(
-                                                "Course: ${imp["course_code"]} · Sem ${imp["semester"]} · Sec ${imp["section"]} · ${imp["row_count"]} rows",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                            Text(
-                                                "Published: ${SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()).format(Date((imp["created_at"] as? Number)?.toLong() ?: 0L))}",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                        C1IconButton(onClick = { deleteImport(imp["id"] as String) }, contentDescription = "Delete") {
-                                            Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-                                        }
-                                    }
+                    val importRows = historyImports.map { imp ->
+                        val published = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault())
+                            .format(Date((imp["created_at"] as? Number)?.toLong() ?: 0L))
+                        listOf(
+                            imp["file_name"] as? String ?: "Unknown",
+                            "${imp["course_code"]} · Sem ${imp["semester"]} · Sec ${imp["section"]} · ${imp["row_count"]} rows",
+                            published
+                        )
+                    }
+                    C1DataTable(
+                        columns = listOf(
+                            C1Column(stringResource(R.string.timetable_imports_file), weight = 1.2f, minWidth = 112.dp),
+                            C1Column(stringResource(R.string.timetable_imports_scope), weight = 1.5f, minWidth = 128.dp),
+                            C1Column(stringResource(R.string.timetable_imports_published), weight = 1.3f, minWidth = 120.dp),
+                            C1Column("", minWidth = 48.dp, align = C1ColumnAlign.End)
+                        ),
+                        rows = importRows,
+                        modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                        cell = { rowIndex, columnIndex, text ->
+                            if (columnIndex == 3) {
+                                val importId = historyImports.getOrNull(rowIndex)?.get("id") as? String
+                                C1IconButton(
+                                    onClick = { importId?.let { deleteImport(it) } },
+                                    contentDescription = stringResource(R.string.action_delete)
+                                ) {
+                                    Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                                 }
+                            } else {
+                                Text(
+                                    text = text,
+                                    style = if (columnIndex == 0) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
+                                    fontWeight = if (columnIndex == 0) FontWeight.Medium else null,
+                                    color = if (columnIndex == 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
-                    }
+                    )
                 }
                 C1Button(text = "Close", onClick = { showHistoryDialog = false }, intent = C1ButtonIntent.GHOST)
             }
