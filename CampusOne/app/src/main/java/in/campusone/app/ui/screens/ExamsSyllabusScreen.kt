@@ -38,8 +38,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.R
+import `in`.campusone.app.ui.components.C1Column
+import `in`.campusone.app.ui.components.C1ColumnAlign
+import `in`.campusone.app.ui.components.C1DataTable
 import `in`.campusone.app.ui.components.C1Dialog
 import `in`.campusone.app.ui.components.C1EmptyState
 import `in`.campusone.app.ui.components.C1Fab
@@ -113,23 +117,47 @@ fun ExamsAndSyllabusScreen(
                             )
                         }
                     } else {
-                        items(uiState.exams, key = { it.id }) { exam ->
-                            val daysLeft = (exam.examDateEpochMillis - now) / 86_400_000L
-                            FlagshipCard {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                                        Text(exam.subjectCode, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold)
-                                        Text(exam.examTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                                        Text(exam.subjectName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Text("${exam.examDateFormatted} · ${exam.roomOrCenter}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                    FlagshipPill(
-                                        text = if (daysLeft < 0) "Past" else if (daysLeft == 0L) "Today" else if (daysLeft == 1L) "1 day left" else "$daysLeft days left",
-                                        background = if (daysLeft in 0L..3L) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                                        foreground = if (daysLeft in 0L..3L) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
+                        item {
+                            val examRows = uiState.exams.map { exam ->
+                                val daysLeft = (exam.examDateEpochMillis - now) / 86_400_000L
+                                listOf(
+                                    exam.subjectCode,
+                                    exam.examTitle,
+                                    "${exam.examDateFormatted}\n${exam.roomOrCenter}",
+                                    if (daysLeft < 0) "Past" else if (daysLeft == 0L) "Today" else if (daysLeft == 1L) "1 day left" else "$daysLeft days left"
+                                )
                             }
+                            C1DataTable(
+                                columns = listOf(
+                                    C1Column(stringResource(R.string.exams_col_subject), weight = 1.1f, minWidth = 104.dp),
+                                    C1Column(stringResource(R.string.exams_col_exam), weight = 1.3f, minWidth = 120.dp),
+                                    C1Column(stringResource(R.string.exams_col_date), weight = 1.3f, minWidth = 120.dp),
+                                    C1Column(stringResource(R.string.exams_col_days_left), weight = 0.9f, minWidth = 88.dp, align = C1ColumnAlign.End)
+                                ),
+                                rows = examRows,
+                                cell = { rowIndex, columnIndex, text ->
+                                    val exam = uiState.exams.getOrNull(rowIndex)
+                                    when (columnIndex) {
+                                        0 -> Column {
+                                            Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            if (!exam?.subjectName.isNullOrBlank()) {
+                                                Text(exam?.subjectName.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            }
+                                        }
+                                        1 -> Text(text, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        2 -> Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        else -> {
+                                            val daysLeft = exam?.let { (it.examDateEpochMillis - now) / 86_400_000L } ?: -1L
+                                            val soon = daysLeft in 0L..3L
+                                            FlagshipPill(
+                                                text = text,
+                                                background = if (soon) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                                                foreground = if (soon) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                            )
                         }
                     }
                 } else {
