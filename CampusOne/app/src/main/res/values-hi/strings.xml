@@ -44,6 +44,9 @@
     <string name="synced_to_cloud">क्लाउड से सिंक</string>
     <string name="attendance_total_lectures">कुल व्याख्यान</string>
     <string name="attendance_subjects">विषयवार उपस्थिति</string>
+    <string name="attendance_col_subject">विषय</string>
+    <string name="attendance_col_date">दिनांक</string>
+    <string name="attendance_col_status">स्थिति</string>
     <string name="attendance_below_target">आपके %1$d%% लक्ष्य से नीचे</string>
     <string name="attendance_cancelled_short">%1$d रद्द</string>
     <string name="attendance_window_summary">%1$d उपस्थित • %2$d अनुपस्थित • %3$d रद्द</string>
