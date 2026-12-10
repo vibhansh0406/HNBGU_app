@@ -10,16 +10,17 @@
 - Raw widgets migrated: no raw `AlertDialog`/`Button`/`TextButton`/`FloatingActionButton` in screens. Remaining ones are `AppGateScreens.kt` (protected), `C1Components.kt`/`C1Layouts.kt` internals.
 - Dead duplicates deleted (zero call sites): `C1TopBar`, `C1ToggleButton`, `C1LoadingSkeleton`, `C1SegmentedButton` + `C1SegmentedButtonColors`, `C1ListItem`, `C1SearchBar`. `C1Skeleton` is kept because `C1SkeletonRows` uses it.
 - Step 7 (study split): `NotesAndPyqScreen.kt`, `AssignmentsScreen.kt`, `ExamsSyllabusScreen.kt`, `PrivacyPolicyScreen.kt` extracted from `StudyAndCampusScreens.kt`; `MoreHubScreen.kt` was extracted earlier. `StudyAndCampusScreens.kt` now only holds `MoreSubScreen`, `screenParent`, `requestableRoles`.
-- Step 3 (partial): attendance history uses `C1DataTable` in `AttendanceScreen.kt` (new `attendance_col_subject/date/status` strings, en + hi). `C1AnimatedCount` on the attendance percentage.
+- Step 3 (partial): attendance history uses `C1DataTable` in `AttendanceScreen.kt` (new `attendance_col_subject/date/status` strings, en + hi). `C1AnimatedCount` on the attendance percentage. Exam schedule uses `C1DataTable` in `ExamsSyllabusScreen.kt` (new `exams_col_*` strings, en + hi). GPA rows are editable forms (grade dropdown, credits input), not tabular — do not force them into `C1DataTable`.
 - Step 4 (partial): `AssignmentsScreen` and `TimetableScreen` use `C1StateHost`; Assignments has `PullToRefreshBox`.
 - Step 6 (partial): lazy lists have keys; most screens collect with `collectAsStateWithLifecycle`.
+- Step 7: `CommunityScreens.kt` split — `NotificationsScreen.kt` and `StudentProfileScreen.kt` extracted; hub file keeps its feature code. Local `ConfirmDialog` wrapper replaced with `C1ConfirmDialog(destructive = true)`.
 
 ## Remaining (in order)
-1. Step 3: `C1DataTable` for GPA rows (`FlagshipGpaScreen.kt`), exam/syllabus lists (`ExamsSyllabusScreen.kt`), admin timetable import history (`AdminTimetableScreen.kt`). Migrate remaining hand-built icon + title + subtitle clickable rows to `C1ListRow`, grouped in one `C1SurfaceCard` with `C1ListDivider`.
+1. Step 3: `C1DataTable` for admin timetable import history (`AdminTimetableScreen.kt`). Migrate remaining hand-built icon + title + subtitle clickable rows to `C1ListRow`, grouped in one `C1SurfaceCard` with `C1ListDivider`.
 2. Step 4: `C1StateHost` (loading/empty/error) for `NotesAndPyqScreen` resources, Events & Clubs, Lost & Found, Directory. Pull-to-refresh needs a real refresh path in the ViewModel; do not add a fake trigger, do not touch sync repositories.
 3. Step 5: `C1SuccessCheck` + `rememberC1Haptics().confirm()` after publish/save/import/attendance-mark; undo snackbar for destructive deletes; shared-axis More sub-screen transitions where missing.
 4. Step 6: accessibility sweep: non-decorative icons still on `contentDescription = null`, Settings/More English-only strings to en + hi, 48dp targets, font scale 1.3x, 320dp.
-5. Step 7: split `CommunityScreens.kt` (1,189 lines) by feature, one file per commit. `CampusLifeScreens.kt` and `FlagshipCampusScreens.kt` may keep their current feature grouping.
+5. Step 7 (done): Community split complete; `CampusLifeScreens.kt` and `FlagshipCampusScreens.kt` keep their feature grouping.
 6. Do not touch: signing/release workflows, Supabase SQL, Room entities/migrations, sync repositories, `AppGate`.
 
 ## Rules that bit us before
