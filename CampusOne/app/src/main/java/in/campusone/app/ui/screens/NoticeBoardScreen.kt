@@ -93,8 +93,6 @@ import `in`.campusone.app.ui.components.C1LoadingState
 import `in`.campusone.app.ui.components.rememberIsScrollingUp
 import `in`.campusone.app.ui.components.rememberTitleCollapse
 import `in`.campusone.app.ui.components.C1StatusChip
-import `in`.campusone.app.ui.components.C1SegmentedButton
-import `in`.campusone.app.ui.components.C1SegmentedButtonColors
 import `in`.campusone.app.ui.components.C1TextField
 import `in`.campusone.app.ui.components.C1Tone
 import `in`.campusone.app.ui.theme.C1Radius
