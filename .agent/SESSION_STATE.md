@@ -42,6 +42,13 @@
 - Phase 4/5 scripts already run: `refactor_more_hub.py`, `animate_items.py`, `copy_cleanup.py`, `attendance_strings.py`
 - **Missing:** Phase 6 Python scripts (`enable_predictive_back.py`, `patch_header_collapse.py`, `refactor_notice_shared.py`) are NOT in attachments.
 
+## Attendance v2 — shipped on `feat/attendance-v2` (untested locally)
+- One record per class: slot key is `t<HHmm>` (duplicates suffixed `_2`), log id stays `subjectId_date_slotId`. Legacy `manual*` logs are matched oldest-first to unmarked classes so history is not lost.
+- `AttendanceCheckIn` (domain, pure) + `AttendanceCheckInTest` cover today's classes, toggling, catch-up and legacy matching.
+- `AttendanceHubScreen` replaces `AttendanceScreen`/`FlagshipAttendanceScreen`: today check-in with Present/Absent/Cancelled (tap again to clear), mark-unmarked-as-present, 7-day catch-up with all-present/holiday, subject history sheet with edit/delete, extra class, 4-week rhythm, what-if planner. All strings `att2_*` in en + hi.
+- Sync: `markAttendanceBatch` writes `isSynced = false`, pushes only when signed in with cloud attendance enabled, marks synced only on server success; deletes queue in DataStore (`pendingAttendanceDeletes`) and flush only with a filter.
+- Not run here: Gradle build, unit tests, device QA. CI must verify `assembleDebug`/`testDebugUnitTest`; manual: font scale 1.3x, 320dp, TalkBack, Hindi.
+
 ## Build environment (read-only here)
 - No Java (`java: command not found`), no Android SDK (`sdk.dir=/path/to/your/android/sdk` placeholder, `ANDROID_HOME` empty).
 - `./gradlew assembleDebug` / `lintDebug` / `assembleRelease` **cannot run** in this session.

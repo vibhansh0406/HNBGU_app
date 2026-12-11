@@ -113,12 +113,11 @@ import `in`.campusone.app.ui.components.C1NavDestination
 import `in`.campusone.app.domain.model.UserRole
 import `in`.campusone.app.ui.screens.AnnouncementBanner
 import `in`.campusone.app.ui.screens.AppGate
-import `in`.campusone.app.ui.screens.AttendanceScreen
 import `in`.campusone.app.ui.screens.FeatureUnavailableScreen
 import `in`.campusone.app.ui.screens.MaintenanceScreen
 import `in`.campusone.app.ui.screens.BrandSplash
 import `in`.campusone.app.ui.screens.BrandSignIn
-import `in`.campusone.app.ui.screens.FlagshipAttendanceScreen
+import `in`.campusone.app.ui.screens.AttendanceHubScreen
 import `in`.campusone.app.ui.screens.HomeScreen
 import `in`.campusone.app.ui.screens.MoreHubScreen
 import `in`.campusone.app.ui.screens.MoreSubScreen
@@ -656,9 +655,13 @@ fun CampusOneRoot(
                             )
                                 BottomNavTab.ATTENDANCE -> if (!appConfig.featureAttendance && !isStaff) {
                                     FeatureUnavailableScreen(stringResource(R.string.nav_attendance))
-                                } else FlagshipAttendanceScreen(
+                                } else AttendanceHubScreen(
                                 uiState = coreState,
-                                onMarkAttendance = coreViewModel::markAttendance,
+                                onSetStatus = coreViewModel::setOccurrenceStatus,
+                                onMarkMany = coreViewModel::markOccurrences,
+                                onAddExtraClass = coreViewModel::addExtraClass,
+                                onUpdateLog = coreViewModel::updateAttendanceLog,
+                                onDeleteLog = coreViewModel::deleteAttendanceLog,
                                 onTargetPctChange = coreViewModel::updateTargetPercentage,
                                 onOpenNotifications = {
                                     pendingMoreScreen = MoreSubScreen.NOTIFICATIONS

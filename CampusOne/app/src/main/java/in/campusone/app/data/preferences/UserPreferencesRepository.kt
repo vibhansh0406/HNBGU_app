@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import `in`.campusone.app.domain.model.UserProfile
@@ -56,6 +57,7 @@ class UserPreferencesRepository @Inject constructor(
         val ASSIGNMENT_REMINDERS_ENABLED = booleanPreferencesKey("assignment_reminders_enabled")
         val EXAM_REMINDERS_ENABLED = booleanPreferencesKey("exam_reminders_enabled")
         val EVENT_REMINDERS_ENABLED = booleanPreferencesKey("event_reminders_enabled")
+        val PENDING_ATTENDANCE_DELETES = stringSetPreferencesKey("pending_attendance_deletes")
     }
 
     val isOnboarded: Flow<Boolean> = context.dataStore.data.map { it[Keys.IS_ONBOARDED] ?: false }
@@ -138,6 +140,30 @@ class UserPreferencesRepository @Inject constructor(
             // The server's onboarding_completed flag is the source of truth.
             // markOnboarded=true (e.g. after local onboarding completion) also sets it.
             prefs[Keys.IS_ONBOARDED] = profile.onboardingCompleted || markOnboarded
+        }
+    }
+
+    /**
+     * Attendance log ids the student cleared on this device whose cloud copy has not
+     * been deleted yet (offline, or sync was off). Flushed by the repository.
+     */
+    suspend fun pendingAttendanceDeletes(): Set<String> =
+        context.dataStore.data.first()[Keys.PENDING_ATTENDANCE_DELETES] ?: emptySet()
+
+    suspend fun addPendingAttendanceDeletes(ids: Collection<String>) {
+        if (ids.isEmpty()) return
+        context.dataStore.edit { prefs ->
+            prefs[Keys.PENDING_ATTENDANCE_DELETES] =
+                (prefs[Keys.PENDING_ATTENDANCE_DELETES] ?: emptySet()) + ids
+        }
+    }
+
+    suspend fun removePendingAttendanceDeletes(ids: Collection<String>) {
+        if (ids.isEmpty()) return
+        context.dataStore.edit { prefs ->
+            val remaining = (prefs[Keys.PENDING_ATTENDANCE_DELETES] ?: emptySet()) - ids.toSet()
+            if (remaining.isEmpty()) prefs.remove(Keys.PENDING_ATTENDANCE_DELETES)
+            else prefs[Keys.PENDING_ATTENDANCE_DELETES] = remaining
         }
     }
 

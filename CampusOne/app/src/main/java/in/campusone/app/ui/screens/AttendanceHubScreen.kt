@@ -1,0 +1,1253 @@
+package `in`.campusone.app.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import `in`.campusone.app.R
+import `in`.campusone.app.domain.model.AttendanceLogItem
+import `in`.campusone.app.domain.model.AttendanceStatus
+import `in`.campusone.app.domain.model.SubjectAttendanceSummary
+import `in`.campusone.app.domain.usecase.AttendanceCalculator
+import `in`.campusone.app.domain.usecase.AttendanceCheckIn
+import `in`.campusone.app.domain.usecase.AttendanceHealth
+import `in`.campusone.app.domain.usecase.AttendanceInsight
+import `in`.campusone.app.domain.usecase.ClassOccurrence
+import `in`.campusone.app.ui.components.AnimatedAttendanceRing
+import `in`.campusone.app.ui.components.C1Banner
+import `in`.campusone.app.ui.components.C1Button
+import `in`.campusone.app.ui.components.C1ButtonIntent
+import `in`.campusone.app.ui.components.C1Dialog
+import `in`.campusone.app.ui.components.C1EmptyState
+import `in`.campusone.app.ui.components.C1FilterChip
+import `in`.campusone.app.ui.components.C1StatusChip
+import `in`.campusone.app.ui.components.C1Tone
+import `in`.campusone.app.ui.components.rememberTitleCollapse
+import `in`.campusone.app.ui.motion.rememberC1Haptics
+import `in`.campusone.app.ui.theme.C1Height
+import `in`.campusone.app.ui.theme.C1Radius
+import `in`.campusone.app.ui.theme.C1Spacing
+import `in`.campusone.app.ui.theme.c1ScreenBackground
+import `in`.campusone.app.ui.theme.extendedColors
+import `in`.campusone.app.ui.theme.windowSize
+import `in`.campusone.app.ui.viewmodel.CoreUiState
+import `in`.campusone.app.ui.viewmodel.SubjectWithInsight
+import kotlinx.coroutines.delay
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import java.util.Locale
+
+private const val HISTORY_PICKER_DAYS = 14
+private const val MIN_TARGET_PCT = 60
+private const val MAX_TARGET_PCT = 90
+private const val TARGET_STEP_PCT = 5
+
+/**
+ * Attendance, organised the way a student actually uses it:
+ *
+ *   overall standing -> today's classes (check-in) -> unmarked past classes
+ *   -> subjects (tap for history and edits) -> insights and what-if planner.
+ *
+ * Every class is its own record, so two lectures of one subject on a day work,
+ * and tapping the selected status again clears it.
+ */
+@Composable
+fun AttendanceHubScreen(
+    uiState: CoreUiState,
+    onSetStatus: (ClassOccurrence, AttendanceStatus?) -> Unit,
+    onMarkMany: (List<ClassOccurrence>, AttendanceStatus) -> Unit,
+    onAddExtraClass: (subjectId: String, date: LocalDate, status: AttendanceStatus) -> Unit,
+    onUpdateLog: (AttendanceLogItem, AttendanceStatus) -> Unit,
+    onDeleteLog: (AttendanceLogItem) -> Unit,
+    onTargetPctChange: (Int) -> Unit,
+    onOpenNotifications: () -> Unit = {},
+    onOpenProfile: () -> Unit = {}
+) {
+    val haptics = rememberC1Haptics()
+    val now by produceState(initialValue = LocalDateTime.now()) {
+        while (true) {
+            delay(60_000L)
+            value = LocalDateTime.now()
+        }
+    }
+    val today = now.toLocalDate()
+    val target = uiState.profile.targetAttendancePct
+    val selectedIds = remember(uiState.profile.selectedSubjectIds) {
+        uiState.profile.selectedSubjectIds.toSet()
+    }
+    val todayClasses = remember(uiState.allTimetableSlots, selectedIds, uiState.attendanceWindowLogs, now) {
+        AttendanceCheckIn.occurrencesOn(
+            date = today,
+            slots = uiState.allTimetableSlots,
+            selectedSubjectIds = selectedIds,
+            logs = uiState.attendanceWindowLogs,
+            now = now
+        )
+    }
+    val catchUp = remember(
+        uiState.allTimetableSlots,
+        selectedIds,
+        uiState.attendanceWindowLogs,
+        uiState.attendanceTrackingSinceEpochDay,
+        now
+    ) {
+        AttendanceCheckIn.catchUp(
+            now = now,
+            slots = uiState.allTimetableSlots,
+            selectedSubjectIds = selectedIds,
+            logs = uiState.attendanceWindowLogs,
+            trackingSince = uiState.attendanceTrackingSinceEpochDay?.let { LocalDate.ofEpochDay(it) }
+        )
+    }
+
+    var catchUpOpen by rememberSaveable { mutableStateOf(false) }
+    var insightsOpen by rememberSaveable { mutableStateOf(false) }
+    var sheetSubjectId by rememberSaveable { mutableStateOf<String?>(null) }
+    var addDialogOpen by rememberSaveable { mutableStateOf(false) }
+    var addDialogSubjectId by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val listState = rememberLazyListState()
+    val collapseProgress = rememberTitleCollapse(listState)
+    val ws = windowSize
+    val subtitle = if (uiState.profile.courseName.isBlank()) {
+        stringResource(R.string.att2_subtitle_semester, uiState.profile.semester)
+    } else {
+        stringResource(R.string.att2_subtitle, uiState.profile.courseName, uiState.profile.semester)
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        FlagshipAppHeader(
+            campusName = uiState.profile.collegeName,
+            userName = uiState.profile.name,
+            avatarUrl = uiState.avatarUrl,
+            onNotifications = onOpenNotifications,
+            onProfile = onOpenProfile,
+            collapsedTitle = stringResource(R.string.attendance_page_title),
+            collapseProgress = collapseProgress
+        )
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize().c1ScreenBackground(),
+            contentPadding = PaddingValues(
+                start = C1Spacing.pagePadding(ws),
+                end = C1Spacing.pagePadding(ws),
+                top = C1Spacing.lg,
+                bottom = C1Spacing.xxxl
+            ),
+            verticalArrangement = Arrangement.spacedBy(C1Spacing.lg)
+        ) {
+            item(key = "title") {
+                FlagshipPageTitle(stringResource(R.string.attendance_page_title), subtitle)
+            }
+
+            item(key = "overview") {
+                OverviewCard(
+                    insight = uiState.overallInsight,
+                    target = target,
+                    onTargetChange = {
+                        haptics.tick()
+                        onTargetPctChange(it)
+                    }
+                )
+            }
+
+            item(key = "today_title") {
+                FlagshipSectionTitle(
+                    title = stringResource(R.string.att2_today_title),
+                    subtitle = shortDate(today)
+                )
+            }
+            item(key = "today") {
+                TodayCard(
+                    classes = todayClasses,
+                    now = now,
+                    onSet = { occurrence, status ->
+                        haptics.confirm()
+                        onSetStatus(occurrence, status)
+                    },
+                    onMarkAllPresent = { pending ->
+                        haptics.confirm()
+                        onMarkMany(pending, AttendanceStatus.PRESENT)
+                    },
+                    onAddClass = {
+                        addDialogSubjectId = null
+                        addDialogOpen = true
+                    }
+                )
+            }
+
+            if (catchUp.isNotEmpty()) {
+                item(key = "catch_up") {
+                    Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                        C1Banner(
+                            text = pluralStringResource(R.plurals.att2_catch_up_title, catchUp.size, catchUp.size),
+                            tone = C1Tone.INFO,
+                            icon = Icons.Default.Info,
+                            actionLabel = stringResource(
+                                if (catchUpOpen) R.string.att2_hide else R.string.att2_review
+                            ),
+                            onAction = { catchUpOpen = !catchUpOpen }
+                        )
+                        if (catchUpOpen) {
+                            catchUp.groupBy { it.date }.forEach { (date, dayClasses) ->
+                                CatchUpDayCard(
+                                    date = date,
+                                    today = today,
+                                    classes = dayClasses,
+                                    now = now,
+                                    onSet = { occurrence, status ->
+                                        haptics.confirm()
+                                        onSetStatus(occurrence, status)
+                                    },
+                                    onMarkAll = { status ->
+                                        haptics.confirm()
+                                        onMarkMany(dayClasses, status)
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            item(key = "subjects_title") {
+                FlagshipSectionTitle(
+                    title = stringResource(R.string.att2_subjects_title),
+                    subtitle = stringResource(R.string.att2_subjects_hint)
+                )
+            }
+            if (uiState.subjectInsights.isEmpty()) {
+                item(key = "subjects_empty") {
+                    FlagshipCard {
+                        C1EmptyState(
+                            icon = Icons.Default.DateRange,
+                            title = stringResource(R.string.att2_subjects_empty_title),
+                            message = stringResource(R.string.att2_subjects_empty_message)
+                        )
+                    }
+                }
+            } else {
+                item(key = "subjects") {
+                    FlagshipCard(contentPadding = PaddingValues(vertical = C1Spacing.xs)) {
+                        uiState.subjectInsights.forEachIndexed { index, subject ->
+                            if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            SubjectRow(subject = subject, onClick = { sheetSubjectId = subject.summary.subjectId })
+                        }
+                    }
+                }
+            }
+
+            item(key = "insights") {
+                InsightsCard(
+                    open = insightsOpen,
+                    onToggle = { insightsOpen = !insightsOpen },
+                    today = today,
+                    logs = uiState.attendanceWindowLogs,
+                    insight = uiState.overallInsight,
+                    target = target
+                )
+            }
+
+            item(key = "footnote") {
+                Text(
+                    text = stringResource(R.string.attendance_disclaimer),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+
+    val sheetSubject = uiState.subjectInsights.firstOrNull { it.summary.subjectId == sheetSubjectId }
+    if (sheetSubject != null) {
+        SubjectHistorySheet(
+            subject = sheetSubject,
+            logs = uiState.attendanceWindowLogs
+                .filter { it.subjectId == sheetSubject.summary.subjectId }
+                .sortedWith(compareByDescending<AttendanceLogItem> { it.dateEpochDay }.thenByDescending { it.slotId }),
+            today = today,
+            onDismiss = { sheetSubjectId = null },
+            onAddClass = {
+                addDialogSubjectId = sheetSubject.summary.subjectId
+                addDialogOpen = true
+            },
+            onUpdateLog = onUpdateLog,
+            onDeleteLog = onDeleteLog
+        )
+    }
+
+    if (addDialogOpen && uiState.subjectInsights.isNotEmpty()) {
+        AddClassDialog(
+            subjects = uiState.subjectInsights.map { it.summary },
+            fixedSubjectId = addDialogSubjectId,
+            today = today,
+            onDismiss = { addDialogOpen = false },
+            onConfirm = { subjectId, date, status ->
+                haptics.confirm()
+                onAddExtraClass(subjectId, date, status)
+                addDialogOpen = false
+            }
+        )
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Overall standing
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun OverviewCard(
+    insight: AttendanceInsight,
+    target: Int,
+    onTargetChange: (Int) -> Unit
+) {
+    val (chipTone, chipLabel) = when (insight.health) {
+        AttendanceHealth.SAFE -> C1Tone.SUCCESS to stringResource(R.string.attendance_safe_zone)
+        AttendanceHealth.ON_EDGE -> C1Tone.WARNING to stringResource(R.string.attendance_on_edge)
+        AttendanceHealth.WARNING -> C1Tone.WARNING to stringResource(R.string.attendance_recovery_needed)
+        AttendanceHealth.CRITICAL -> C1Tone.DANGER to stringResource(R.string.attendance_recovery_needed)
+        AttendanceHealth.NO_DATA -> C1Tone.NEUTRAL to stringResource(R.string.attendance_tracking)
+    }
+    val message = when {
+        insight.health == AttendanceHealth.NO_DATA -> stringResource(R.string.att2_no_data)
+        insight.classesCanMissSafely > 0 -> pluralStringResource(
+            R.plurals.att2_can_miss, insight.classesCanMissSafely, insight.classesCanMissSafely
+        )
+        insight.classesMustAttendToRecover > 0 -> pluralStringResource(
+            R.plurals.att2_recover, insight.classesMustAttendToRecover, insight.classesMustAttendToRecover
+        )
+        else -> stringResource(R.string.att2_on_target)
+    }
+
+    FlagshipCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                Text(
+                    stringResource(R.string.attendance_overall_label),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                C1StatusChip(text = chipLabel, tone = chipTone)
+                Text(message, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                Text(
+                    stringResource(R.string.attendance_classes_attended, insight.attended, insight.totalConducted),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            AnimatedAttendanceRing(
+                percentage = insight.currentPercentage,
+                health = insight.health,
+                size = 92.dp,
+                strokeWidth = 9.dp,
+                modifier = Modifier.padding(start = C1Spacing.md),
+                targetPercentage = target
+            )
+        }
+        HorizontalDivider(
+            modifier = Modifier.padding(vertical = C1Spacing.md),
+            color = MaterialTheme.colorScheme.outlineVariant
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.att2_target_label),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+            StepIconButton(
+                icon = Icons.Default.Remove,
+                description = stringResource(R.string.att2_target_decrease),
+                enabled = target > MIN_TARGET_PCT,
+                onClick = { onTargetChange((target - TARGET_STEP_PCT).coerceAtLeast(MIN_TARGET_PCT)) }
+            )
+            Text(
+                text = stringResource(R.string.att2_target_value, target),
+                modifier = Modifier.padding(horizontal = C1Spacing.sm),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+                textAlign = TextAlign.Center
+            )
+            StepIconButton(
+                icon = Icons.Default.Add,
+                description = stringResource(R.string.att2_target_increase),
+                enabled = target < MAX_TARGET_PCT,
+                onClick = { onTargetChange((target + TARGET_STEP_PCT).coerceAtMost(MAX_TARGET_PCT)) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun StepIconButton(
+    icon: ImageVector,
+    description: String,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier
+            .size(C1Height.touch)
+            .background(MaterialTheme.colorScheme.surfaceContainer, CircleShape)
+    ) {
+        Icon(icon, contentDescription = description, modifier = Modifier.size(18.dp))
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Today and catch-up
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun TodayCard(
+    classes: List<ClassOccurrence>,
+    now: LocalDateTime,
+    onSet: (ClassOccurrence, AttendanceStatus?) -> Unit,
+    onMarkAllPresent: (List<ClassOccurrence>) -> Unit,
+    onAddClass: () -> Unit
+) {
+    FlagshipCard(contentPadding = PaddingValues(vertical = C1Spacing.xs)) {
+        if (classes.isEmpty()) {
+            C1EmptyState(
+                icon = Icons.Default.DateRange,
+                title = stringResource(R.string.att2_today_none_title),
+                message = stringResource(R.string.att2_today_none_message),
+                actionLabel = stringResource(R.string.att2_add_class),
+                onAction = onAddClass
+            )
+            return@FlagshipCard
+        }
+        classes.forEachIndexed { index, occurrence ->
+            if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            ClassCheckInRow(
+                occurrence = occurrence,
+                ongoing = isOngoing(occurrence, now),
+                onSet = { onSet(occurrence, it) }
+            )
+        }
+        val unmarked = classes.filter { it.status == null }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = C1Spacing.lg, vertical = C1Spacing.md),
+            verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
+        ) {
+            if (unmarked.size >= 2) {
+                C1Button(
+                    text = stringResource(R.string.att2_mark_all_present, unmarked.size),
+                    onClick = { onMarkAllPresent(unmarked) },
+                    intent = C1ButtonIntent.TONAL,
+                    fullWidth = true
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(R.string.att2_undo_hint),
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                TextButton(onClick = onAddClass, modifier = Modifier.heightIn(min = C1Height.touch)) {
+                    Text(stringResource(R.string.att2_add_class), maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CatchUpDayCard(
+    date: LocalDate,
+    today: LocalDate,
+    classes: List<ClassOccurrence>,
+    now: LocalDateTime,
+    onSet: (ClassOccurrence, AttendanceStatus?) -> Unit,
+    onMarkAll: (AttendanceStatus) -> Unit
+) {
+    FlagshipCard(contentPadding = PaddingValues(vertical = C1Spacing.xs)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = C1Spacing.lg, end = C1Spacing.xs),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = dayLabel(date, today),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold
+            )
+            TextButton(
+                onClick = { onMarkAll(AttendanceStatus.CANCELLED) },
+                modifier = Modifier.heightIn(min = C1Height.touch)
+            ) { Text(stringResource(R.string.att2_day_holiday), maxLines = 1) }
+            TextButton(
+                onClick = { onMarkAll(AttendanceStatus.PRESENT) },
+                modifier = Modifier.heightIn(min = C1Height.touch)
+            ) { Text(stringResource(R.string.att2_day_all_present), maxLines = 1) }
+        }
+        classes.forEach { occurrence ->
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            ClassCheckInRow(
+                occurrence = occurrence,
+                ongoing = isOngoing(occurrence, now),
+                onSet = { onSet(occurrence, it) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun ClassCheckInRow(
+    occurrence: ClassOccurrence,
+    ongoing: Boolean,
+    onSet: (AttendanceStatus?) -> Unit
+) {
+    val slot = occurrence.slot
+    val timeRange = stringResource(R.string.att2_time_range, slot.startTime, slot.endTime)
+    val meta = listOfNotNull(timeRange, slot.roomNumber.takeIf { it.isNotBlank() }).joinToString(" · ")
+    val stacked = LocalDensity.current.fontScale > 1.15f
+
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = C1Spacing.lg, vertical = C1Spacing.md),
+        verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = slot.subjectName,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = meta,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (ongoing) C1StatusChip(text = stringResource(R.string.att2_now), tone = C1Tone.INFO)
+        }
+        if (stacked) {
+            Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+                AttendanceStatus.values().forEach { status ->
+                    StatusToggle(
+                        status = status,
+                        selected = occurrence.status == status,
+                        onClick = { onSet(AttendanceCheckIn.toggled(occurrence.status, status)) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                StatusToggle(
+                    status = AttendanceStatus.PRESENT,
+                    selected = occurrence.status == AttendanceStatus.PRESENT,
+                    onClick = { onSet(AttendanceCheckIn.toggled(occurrence.status, AttendanceStatus.PRESENT)) },
+                    modifier = Modifier.weight(1f)
+                )
+                StatusToggle(
+                    status = AttendanceStatus.ABSENT,
+                    selected = occurrence.status == AttendanceStatus.ABSENT,
+                    onClick = { onSet(AttendanceCheckIn.toggled(occurrence.status, AttendanceStatus.ABSENT)) },
+                    modifier = Modifier.weight(1.15f)
+                )
+                StatusToggle(
+                    status = AttendanceStatus.CANCELLED,
+                    selected = occurrence.status == AttendanceStatus.CANCELLED,
+                    onClick = { onSet(AttendanceCheckIn.toggled(occurrence.status, AttendanceStatus.CANCELLED)) },
+                    modifier = Modifier.weight(0.9f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusToggle(
+    status: AttendanceStatus,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val (container, content) = statusColors(status, selected)
+    val label = statusLabel(status)
+    Surface(
+        modifier = modifier
+            .heightIn(min = C1Height.touch)
+            .clip(C1Radius.control)
+            .selectable(selected = selected, onClick = onClick, role = Role.RadioButton),
+        shape = C1Radius.control,
+        color = container,
+        border = if (selected) null else BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            if (selected) {
+                Icon(
+                    imageVector = statusIcon(status),
+                    contentDescription = null,
+                    tint = content,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(Modifier.size(2.dp))
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = content,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Subjects and per-subject history
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun SubjectRow(subject: SubjectWithInsight, onClick: () -> Unit) {
+    val summary = subject.summary
+    val insight = subject.insight
+    val healthy = insight.health == AttendanceHealth.SAFE ||
+        insight.health == AttendanceHealth.ON_EDGE ||
+        insight.health == AttendanceHealth.NO_DATA
+    val accent = if (healthy) MaterialTheme.colorScheme.primary else extendedColors.warning
+    val helper = when {
+        summary.totalClasses == 0 -> stringResource(R.string.att2_subject_no_data)
+        insight.classesCanMissSafely > 0 -> pluralStringResource(
+            R.plurals.att2_can_miss, insight.classesCanMissSafely, insight.classesCanMissSafely
+        )
+        insight.classesMustAttendToRecover > 0 -> pluralStringResource(
+            R.plurals.att2_subject_recover, insight.classesMustAttendToRecover, insight.classesMustAttendToRecover
+        )
+        else -> stringResource(R.string.att2_on_target)
+    }
+    val percentText = if (summary.totalClasses == 0) {
+        "—"
+    } else {
+        String.format(Locale.getDefault(), "%.0f%%", insight.currentPercentage)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = C1Spacing.lg, vertical = C1Spacing.md),
+        verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    summary.subjectCode,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1
+                )
+                Text(
+                    summary.subjectName,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = percentText,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = accent
+                )
+                Text(
+                    text = stringResource(R.string.att2_attended_of, summary.attendedCount, summary.totalClasses),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        LinearProgressIndicator(
+            progress = { (insight.currentPercentage / 100.0).toFloat().coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+            color = accent,
+            trackColor = MaterialTheme.colorScheme.surfaceVariant
+        )
+        Text(
+            text = helper,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (healthy) MaterialTheme.colorScheme.onSurfaceVariant else extendedColors.warning,
+            fontWeight = FontWeight.Medium
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SubjectHistorySheet(
+    subject: SubjectWithInsight,
+    logs: List<AttendanceLogItem>,
+    today: LocalDate,
+    onDismiss: () -> Unit,
+    onAddClass: () -> Unit,
+    onUpdateLog: (AttendanceLogItem, AttendanceStatus) -> Unit,
+    onDeleteLog: (AttendanceLogItem) -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val summary = subject.summary
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        LazyColumn(
+            contentPadding = PaddingValues(horizontal = C1Spacing.lg, vertical = C1Spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)
+        ) {
+            item(key = "head") {
+                Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+                    Text(
+                        summary.subjectCode,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        summary.subjectName,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        stringResource(R.string.att2_attended_of, summary.attendedCount, summary.totalClasses),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(C1Spacing.sm))
+                    C1Button(
+                        text = stringResource(R.string.att2_add_class),
+                        onClick = onAddClass,
+                        intent = C1ButtonIntent.TONAL,
+                        fullWidth = true
+                    )
+                    Spacer(Modifier.height(C1Spacing.sm))
+                    Text(
+                        stringResource(R.string.att2_history_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+            if (logs.isEmpty()) {
+                item(key = "empty") {
+                    Text(
+                        stringResource(R.string.att2_history_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = C1Spacing.md)
+                    )
+                }
+            } else {
+                items(logs, key = { it.id }) { log ->
+                    HistoryLogRow(log = log, today = today, onUpdate = onUpdateLog, onDelete = onDeleteLog)
+                }
+            }
+            item(key = "end") { Spacer(Modifier.height(C1Spacing.xl).navigationBarsPadding()) }
+        }
+    }
+}
+
+@Composable
+private fun HistoryLogRow(
+    log: AttendanceLogItem,
+    today: LocalDate,
+    onUpdate: (AttendanceLogItem, AttendanceStatus) -> Unit,
+    onDelete: (AttendanceLogItem) -> Unit
+) {
+    val date = remember(log.dateIso) { runCatching { LocalDate.parse(log.dateIso) }.getOrNull() }
+    val timeLabel = slotTimeLabel(log.slotId) ?: stringResource(R.string.att2_extra_class)
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = C1Height.listRow),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = date?.let { dayLabel(it, today) } ?: log.dateIso,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = timeLabel,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        AttendanceStatus.values().forEach { status ->
+            val selected = log.status == status
+            val (container, content) = statusColors(status, selected)
+            Box(
+                modifier = Modifier
+                    .size(C1Height.touch)
+                    .padding(4.dp)
+                    .clip(CircleShape)
+                    .background(container)
+                    .selectable(
+                        selected = selected,
+                        onClick = { if (selected) onDelete(log) else onUpdate(log, status) },
+                        role = Role.RadioButton
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = statusIcon(status),
+                    contentDescription = statusLabel(status),
+                    tint = content,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddClassDialog(
+    subjects: List<SubjectAttendanceSummary>,
+    fixedSubjectId: String?,
+    today: LocalDate,
+    onDismiss: () -> Unit,
+    onConfirm: (String, LocalDate, AttendanceStatus) -> Unit
+) {
+    var subjectId by rememberSaveable { mutableStateOf(fixedSubjectId ?: subjects.first().subjectId) }
+    var daysAgo by rememberSaveable { mutableIntStateOf(0) }
+    var present by rememberSaveable { mutableStateOf(true) }
+    val subjectName = subjects.firstOrNull { it.subjectId == subjectId }?.subjectName.orEmpty()
+
+    C1Dialog(
+        title = stringResource(R.string.att2_add_title),
+        onDismiss = onDismiss,
+        confirmLabel = stringResource(R.string.att2_add_confirm),
+        onConfirm = {
+            onConfirm(
+                subjectId,
+                today.minusDays(daysAgo.toLong()),
+                if (present) AttendanceStatus.PRESENT else AttendanceStatus.ABSENT
+            )
+        },
+        dismissLabel = stringResource(R.string.action_cancel),
+        content = {
+            Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
+                if (fixedSubjectId == null) {
+                    DialogLabel(stringResource(R.string.att2_add_subject))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                        items(subjects, key = { it.subjectId }) { subject ->
+                            C1FilterChip(
+                                label = subject.subjectName,
+                                selected = subject.subjectId == subjectId,
+                                onClick = { subjectId = subject.subjectId }
+                            )
+                        }
+                    }
+                } else {
+                    Text(subjectName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                }
+                DialogLabel(stringResource(R.string.att2_add_date))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                    items((0 until HISTORY_PICKER_DAYS).toList(), key = { it }) { offset ->
+                        C1FilterChip(
+                            label = dayLabel(today.minusDays(offset.toLong()), today),
+                            selected = offset == daysAgo,
+                            onClick = { daysAgo = offset }
+                        )
+                    }
+                }
+                DialogLabel(stringResource(R.string.att2_add_status))
+                Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                    C1FilterChip(
+                        label = statusLabel(AttendanceStatus.PRESENT),
+                        selected = present,
+                        onClick = { present = true }
+                    )
+                    C1FilterChip(
+                        label = statusLabel(AttendanceStatus.ABSENT),
+                        selected = !present,
+                        onClick = { present = false }
+                    )
+                }
+                Text(
+                    stringResource(R.string.att2_add_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    )
+}
+
+@Composable
+private fun DialogLabel(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        fontWeight = FontWeight.SemiBold
+    )
+}
+
+// ---------------------------------------------------------------------------
+// Insights and planner (quiet, collapsed by default)
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun InsightsCard(
+    open: Boolean,
+    onToggle: () -> Unit,
+    today: LocalDate,
+    logs: List<AttendanceLogItem>,
+    insight: AttendanceInsight,
+    target: Int
+) {
+    FlagshipCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    stringResource(R.string.att2_insights_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    stringResource(R.string.att2_insights_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            TextButton(onClick = onToggle, modifier = Modifier.heightIn(min = C1Height.touch)) {
+                Text(stringResource(if (open) R.string.att2_hide else R.string.att2_show), maxLines = 1)
+            }
+        }
+        if (open) {
+            Spacer(Modifier.height(C1Spacing.md))
+            RhythmGrid(today = today, logs = logs)
+            HorizontalDivider(
+                modifier = Modifier.padding(vertical = C1Spacing.lg),
+                color = MaterialTheme.colorScheme.outlineVariant
+            )
+            WhatIfPlanner(insight = insight, target = target)
+        }
+    }
+}
+
+@Composable
+private fun RhythmGrid(today: LocalDate, logs: List<AttendanceLogItem>) {
+    val byDate = remember(logs) { logs.groupBy { it.dateIso } }
+    val firstMonday = remember(today) { today.with(DayOfWeek.MONDAY).minusWeeks(3) }
+    val weekdayNames = remember {
+        DayOfWeek.values().map { it.getDisplayName(TextStyle.NARROW, Locale.getDefault()) }
+    }
+    Text(
+        stringResource(R.string.att2_rhythm_title),
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.SemiBold
+    )
+    Spacer(Modifier.height(C1Spacing.sm))
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        weekdayNames.forEach {
+            Text(
+                it,
+                modifier = Modifier.weight(1f),
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+    Spacer(Modifier.height(4.dp))
+    for (week in 0 until 4) {
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (day in 0 until 7) {
+                val date = firstMonday.plusDays((week * 7 + day).toLong())
+                val entries = byDate[date.toString()].orEmpty()
+                val future = date.isAfter(today)
+                val hasPresent = entries.any { it.status == AttendanceStatus.PRESENT }
+                val hasAbsent = entries.any { it.status == AttendanceStatus.ABSENT }
+                val (container, content) = when {
+                    future -> Color.Transparent to MaterialTheme.colorScheme.onSurfaceVariant
+                    hasAbsent -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
+                    hasPresent -> extendedColors.successContainer to extendedColors.onSuccessContainer
+                    else -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(36.dp)
+                        .clip(C1Radius.tile)
+                        .background(container),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (entries.isNotEmpty()) {
+                        Text(
+                            date.dayOfMonth.toString(),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = content
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+    }
+    Spacer(Modifier.height(C1Spacing.xs))
+    Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.md), verticalAlignment = Alignment.CenterVertically) {
+        LegendDot(extendedColors.successContainer, stringResource(R.string.mark_present))
+        LegendDot(MaterialTheme.colorScheme.errorContainer, stringResource(R.string.mark_absent))
+        LegendDot(MaterialTheme.colorScheme.surfaceVariant, stringResource(R.string.att2_legend_none))
+    }
+}
+
+@Composable
+private fun LegendDot(color: Color, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(Modifier.size(10.dp).clip(CircleShape).background(color))
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun WhatIfPlanner(insight: AttendanceInsight, target: Int) {
+    var futureMissed by rememberSaveable { mutableIntStateOf(1) }
+    var futureAttended by rememberSaveable { mutableIntStateOf(0) }
+    val projection = remember(insight, futureMissed, futureAttended, target) {
+        AttendanceCalculator.calculate(
+            attended = insight.attended + futureAttended,
+            totalConducted = insight.totalConducted + futureMissed + futureAttended,
+            cancelled = insight.cancelled,
+            targetPercentage = target
+        )
+    }
+    Text(
+        stringResource(R.string.att2_planner_title),
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.SemiBold
+    )
+    Spacer(Modifier.height(C1Spacing.sm))
+    Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
+        PlannerStepper(
+            label = stringResource(R.string.att2_planner_missed),
+            value = futureMissed,
+            onChange = { futureMissed = it.coerceIn(0, 30) },
+            modifier = Modifier.weight(1f)
+        )
+        PlannerStepper(
+            label = stringResource(R.string.att2_planner_attended),
+            value = futureAttended,
+            onChange = { futureAttended = it.coerceIn(0, 30) },
+            modifier = Modifier.weight(1f)
+        )
+    }
+    Spacer(Modifier.height(C1Spacing.md))
+    val above = projection.currentPercentage >= target
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                stringResource(R.string.att2_planner_result),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = if (projection.totalConducted == 0) {
+                    stringResource(R.string.att2_planner_none)
+                } else {
+                    stringResource(R.string.att2_attended_of, projection.attended, projection.totalConducted)
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                String.format(Locale.getDefault(), "%.1f%%", projection.currentPercentage),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.ExtraBold,
+                color = if (above) extendedColors.success else extendedColors.warning
+            )
+            Text(
+                stringResource(if (above) R.string.att2_planner_above else R.string.att2_planner_below),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlannerStepper(
+    label: String,
+    value: Int,
+    onChange: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val haptics = rememberC1Haptics()
+    Column(
+        modifier = modifier
+            .background(MaterialTheme.colorScheme.surfaceContainer, C1Radius.control)
+            .padding(C1Spacing.sm),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            minLines = 2,
+            maxLines = 2,
+            textAlign = TextAlign.Center
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(
+                onClick = { haptics.tick(); onChange(value - 1) },
+                modifier = Modifier.size(C1Height.touch)
+            ) {
+                Icon(
+                    Icons.Default.Remove,
+                    contentDescription = stringResource(R.string.att2_decrease, label),
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Text(
+                value.toString(),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
+            )
+            IconButton(
+                onClick = { haptics.tick(); onChange(value + 1) },
+                modifier = Modifier.size(C1Height.touch)
+            ) {
+                Icon(
+                    Icons.Default.Add,
+                    contentDescription = stringResource(R.string.att2_increase, label),
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Small helpers
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun statusColors(status: AttendanceStatus, selected: Boolean): Pair<Color, Color> {
+    val scheme = MaterialTheme.colorScheme
+    if (!selected) return scheme.surfaceContainer to scheme.onSurfaceVariant
+    return when (status) {
+        AttendanceStatus.PRESENT -> extendedColors.successContainer to extendedColors.onSuccessContainer
+        AttendanceStatus.ABSENT -> scheme.errorContainer to scheme.onErrorContainer
+        AttendanceStatus.CANCELLED -> scheme.surfaceContainerHigh to scheme.onSurface
+    }
+}
+
+@Composable
+private fun statusLabel(status: AttendanceStatus): String = stringResource(
+    when (status) {
+        AttendanceStatus.PRESENT -> R.string.mark_present
+        AttendanceStatus.ABSENT -> R.string.mark_absent
+        AttendanceStatus.CANCELLED -> R.string.mark_cancelled
+    }
+)
+
+private fun statusIcon(status: AttendanceStatus): ImageVector = when (status) {
+    AttendanceStatus.PRESENT -> Icons.Default.Check
+    AttendanceStatus.ABSENT -> Icons.Default.Close
+    AttendanceStatus.CANCELLED -> Icons.Default.Remove
+}
+
+private fun isOngoing(occurrence: ClassOccurrence, now: LocalDateTime): Boolean {
+    if (occurrence.date != now.toLocalDate() || occurrence.hasEnded) return false
+    val start = runCatching { LocalTime.parse(occurrence.slot.startTime.trim()) }.getOrNull() ?: return false
+    return !now.toLocalTime().isBefore(start)
+}
+
+/** "t0900" -> "09:00"; null for extra and legacy logs that carry no class time. */
+private fun slotTimeLabel(slotId: String): String? {
+    val match = Regex("^t(\\d{2})(\\d{2})").find(slotId) ?: return null
+    return match.groupValues[1] + ":" + match.groupValues[2]
+}
+
+private fun shortDate(date: LocalDate): String =
+    date.format(DateTimeFormatter.ofPattern("EEE, d MMM", Locale.getDefault()))
+
+@Composable
+private fun dayLabel(date: LocalDate, today: LocalDate): String = when (date) {
+    today -> stringResource(R.string.att2_today_title)
+    today.minusDays(1) -> stringResource(R.string.att2_yesterday)
+    else -> shortDate(date)
+}
