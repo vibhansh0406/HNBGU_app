@@ -30,8 +30,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -41,13 +39,11 @@ import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -55,7 +51,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -87,16 +82,17 @@ import `in`.campusone.app.domain.model.UserRole
 import `in`.campusone.app.ui.components.AudienceTargetingSelector
 import `in`.campusone.app.ui.components.C1Banner
 import `in`.campusone.app.ui.components.C1Button
+import `in`.campusone.app.ui.components.C1Dialog
 import `in`.campusone.app.ui.components.C1ButtonIntent
 import `in`.campusone.app.ui.components.C1EmptyState
 import `in`.campusone.app.ui.components.C1ErrorState
+import `in`.campusone.app.ui.components.C1Fab
 import `in`.campusone.app.ui.components.C1SectionHeader
 import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.C1LoadingState
+import `in`.campusone.app.ui.components.rememberIsScrollingUp
 import `in`.campusone.app.ui.components.rememberTitleCollapse
 import `in`.campusone.app.ui.components.C1StatusChip
-import `in`.campusone.app.ui.components.C1SegmentedButton
-import `in`.campusone.app.ui.components.C1SegmentedButtonColors
 import `in`.campusone.app.ui.components.C1TextField
 import `in`.campusone.app.ui.components.C1Tone
 import `in`.campusone.app.ui.theme.C1Radius
@@ -201,13 +197,12 @@ fun NoticeBoardScreen(
             Scaffold(
                 floatingActionButton = {
             if (canPost) {
-                FloatingActionButton(
+                C1Fab(
                     onClick = { showComposer = true },
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = stringResource(R.string.post_notice))
-                }
+                    icon = Icons.Default.Add,
+                    contentDescription = stringResource(R.string.post_notice),
+                    visible = listState.rememberIsScrollingUp()
+                )
             }
         }
     ) { innerPadding ->
@@ -243,19 +238,19 @@ fun NoticeBoardScreen(
             verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
         ) {
             // Header item: title, search, filters
-            item {
+            item(key = "notices_header") {
                 Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
                     FlagshipPageTitle(
                         title = stringResource(R.string.notices_title),
                         subtitle = "${uiState.profile.courseName} · Sem ${uiState.profile.semester} · Section ${uiState.profile.section}",
                         trailing = if (uiState.unreadNoticeCount > 0) {
                             {
-                                TextButton(onClick = onMarkAllRead) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                                        Icon(Icons.Default.DoneAll, contentDescription = null, modifier = Modifier.size(17.dp))
-                                        Text(stringResource(R.string.mark_all_read))
-                                    }
-                                }
+                                C1Button(
+                                    text = stringResource(R.string.mark_all_read),
+                                    onClick = onMarkAllRead,
+                                    intent = C1ButtonIntent.GHOST,
+                                    icon = { Icon(Icons.Default.DoneAll, contentDescription = null, modifier = Modifier.size(17.dp)) }
+                                )
                             }
                         } else null
                     )
@@ -570,19 +565,12 @@ private fun NoticeDetail(
             verticalArrangement = Arrangement.spacedBy(C1Spacing.lg)
         ) {
             item {
-                TextButton(onClick = onBack) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(stringResource(R.string.action_back))
-                    }
-                }
+                C1Button(
+                    text = stringResource(R.string.action_back),
+                    onClick = onBack,
+                    intent = C1ButtonIntent.GHOST,
+                    icon = { Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                )
             }
 
             item {
@@ -809,14 +797,36 @@ private fun PostNoticeDialog(
         }
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.post_notice)) },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
-            ) {
+    C1Dialog(
+        title = stringResource(R.string.post_notice),
+        onDismiss = onDismiss,
+        confirmLabel = stringResource(R.string.notice_publish),
+        onConfirm = {
+            val attType = when {
+                attachmentUrl.isBlank() -> AttachmentType.NONE
+                uploadedAttachmentType != AttachmentType.NONE.name ->
+                    AttachmentType.valueOf(uploadedAttachmentType)
+                attachmentUrl.endsWith(".pdf", ignoreCase = true) -> AttachmentType.PDF
+                attachmentUrl.endsWith(".png", true) || attachmentUrl.endsWith(".jpg", true) -> AttachmentType.IMAGE
+                else -> AttachmentType.LINK
+            }
+            onSubmit(
+                title,
+                body,
+                attachmentUrl.ifBlank { null },
+                attType,
+                isPinned,
+                category,
+                priority,
+                isOfficial,
+                audienceTarget
+            )
+        },
+        dismissLabel = stringResource(R.string.action_cancel),
+        confirmEnabled = title.isNotBlank() && body.isNotBlank() && !isUploadingAttachment,
+        dismissOnClickOutside = false,
+        content = {
+            Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                 C1TextField(
                     value = title,
                     onValueChange = { title = it },
@@ -919,40 +929,6 @@ private fun PostNoticeDialog(
                     }
                 }
             }
-        },
-        confirmButton = {
-            C1Button(
-                text = stringResource(R.string.notice_publish),
-                onClick = {
-                    val attType = when {
-                        attachmentUrl.isBlank() -> AttachmentType.NONE
-                        uploadedAttachmentType != AttachmentType.NONE.name ->
-                            AttachmentType.valueOf(uploadedAttachmentType)
-                        attachmentUrl.endsWith(".pdf", ignoreCase = true) -> AttachmentType.PDF
-                        attachmentUrl.endsWith(".png", true) || attachmentUrl.endsWith(".jpg", true) -> AttachmentType.IMAGE
-                        else -> AttachmentType.LINK
-                    }
-                    onSubmit(
-                        title,
-                        body,
-                        attachmentUrl.ifBlank { null },
-                        attType,
-                        isPinned,
-                        category,
-                        priority,
-                        isOfficial,
-                        audienceTarget
-                    )
-                },
-                enabled = title.isNotBlank() && body.isNotBlank() && !isUploadingAttachment
-            )
-        },
-        dismissButton = {
-            C1Button(
-                text = stringResource(R.string.action_cancel),
-                onClick = onDismiss,
-                intent = C1ButtonIntent.GHOST
-            )
         }
     )
 }

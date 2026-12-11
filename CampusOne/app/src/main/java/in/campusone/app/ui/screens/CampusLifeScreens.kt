@@ -28,7 +28,6 @@ import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -36,7 +35,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -58,6 +56,7 @@ import `in`.campusone.app.data.local.entity.LostFoundEntity
 import `in`.campusone.app.domain.model.EventRsvpStatus
 import `in`.campusone.app.domain.model.UserRole
 import `in`.campusone.app.ui.components.C1AppBar
+import `in`.campusone.app.ui.components.C1Fab
 import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.components.C1ButtonIntent
 import `in`.campusone.app.ui.components.C1Dialog
@@ -98,9 +97,11 @@ fun EventsAndClubsScreen(
         },
         floatingActionButton = {
             if (selectedTab == 0 && canCreateEvents) {
-                FloatingActionButton(onClick = { showCreateEventDialog = true }) {
-                    Icon(Icons.Default.Add, contentDescription = "Create Event")
-                }
+                C1Fab(
+                    onClick = { showCreateEventDialog = true },
+                    icon = Icons.Default.Add,
+                    contentDescription = "Create Event"
+                )
             }
         }
     ) { innerPadding ->
@@ -272,7 +273,11 @@ private fun CreateEventDialog(
                     Text("No approved clubs available.", style = MaterialTheme.typography.bodyMedium)
                 } else {
                     Text("Club: ${clubs[clubIndex.coerceIn(0, clubs.lastIndex)].name}", style = MaterialTheme.typography.bodySmall)
-                    TextButton(onClick = { clubIndex = (clubIndex + 1) % clubs.size }) { Text("Switch club") }
+                    C1Button(
+                        text = "Switch club",
+                        onClick = { clubIndex = (clubIndex + 1) % clubs.size },
+                        intent = C1ButtonIntent.GHOST
+                    )
                 }
                 C1TextField(
                     value = title,
@@ -339,9 +344,11 @@ fun LostAndFoundScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { showAddDialog = true }) {
-                Icon(Icons.Default.Add, contentDescription = "Report Item")
-            }
+            C1Fab(
+                onClick = { showAddDialog = true },
+                icon = Icons.Default.Add,
+                contentDescription = "Report Item"
+            )
         }
     ) { innerPadding ->
         Column(modifier = Modifier
@@ -626,19 +633,31 @@ fun CampusDirectoryScreen(
                             )
                         }
                         item {
-                            TextButton(onClick = {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.hnbgu.ac.in/index.php/srinagar-campus")))
-                            }) { Text("Departments") }
+                            C1Button(
+                                text = "Departments",
+                                onClick = {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.hnbgu.ac.in/index.php/srinagar-campus")))
+                                },
+                                intent = C1ButtonIntent.GHOST
+                            )
                         }
                         item {
-                            TextButton(onClick = {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://hnbgu.ac.in/rti-list-of-officers")))
-                            }) { Text("Officers") }
+                            C1Button(
+                                text = "Officers",
+                                onClick = {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://hnbgu.ac.in/rti-list-of-officers")))
+                                },
+                                intent = C1ButtonIntent.GHOST
+                            )
                         }
                         item {
-                            TextButton(onClick = {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://library.hnbgu.ac.in/pages.pl?p=elibrary")))
-                            }) { Text("E-Library") }
+                            C1Button(
+                                text = "E-Library",
+                                onClick = {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://library.hnbgu.ac.in/pages.pl?p=elibrary")))
+                                },
+                                intent = C1ButtonIntent.GHOST
+                            )
                         }
                     }
                 }

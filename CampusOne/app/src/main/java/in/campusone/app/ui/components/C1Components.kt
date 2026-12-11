@@ -9,6 +9,16 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.window.DialogProperties
 import `in`.campusone.app.ui.motion.pressScale
 import `in`.campusone.app.ui.motion.shimmer
 import androidx.compose.foundation.BorderStroke
@@ -263,46 +273,6 @@ fun C1FilterChip(
 }
 
 /**
- * Toggle button with clear selected state.
- */
-@Composable
-fun C1ToggleButton(
-    text: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    icon: (@Composable () -> Unit)? = null
-) {
-    val compColors = componentColors
-    Surface(
-        modifier = modifier
-            .heightIn(min = C1Height.chip),
-        shape = C1Radius.pill,
-        color = if (selected) compColors.chipBackgroundSelected else compColors.chipBackground,
-        border = BorderStroke(
-            C1Border.hairline,
-            if (selected) compColors.chipBorderSelected else compColors.chipBorder
-        ),
-        onClick = onClick
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = C1Spacing.md, vertical = C1Spacing.sm),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)
-        ) {
-            icon?.invoke()
-            Text(
-                text = text,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-/**
  * Toggle button variant with icon only.
  */
 @Composable
@@ -520,7 +490,8 @@ fun C1LoadingState(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(C1Spacing.xxxl),
+            .padding(C1Spacing.xxxl)
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
     ) {
@@ -553,7 +524,8 @@ fun C1ErrorState(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(C1Spacing.xxxl),
+            .padding(C1Spacing.xxxl)
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Assertive },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
     ) {
@@ -713,29 +685,25 @@ fun C1ListRow(
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
-    metadata: String? = null
+    metadata: String? = null,
+    showChevron: Boolean = false,
+    selected: Boolean = false,
+    enabled: Boolean = true,
+    titleMaxLines: Int = 2
 ) {
     val compColors = componentColors
-    val interactionSource = remember { MutableInteractionSource() }
+    val safeClick = rememberDebouncedClick(onClick ?: { })
+    val isSelected = selected
     val base = modifier
         .fillMaxWidth()
         .heightIn(min = C1Height.listRow)
-        .semantics(mergeDescendants = true) {}
-    val row = if (onClick != null) {
-        base.clickable(
-            interactionSource = interactionSource,
-            indication = ripple(),
-            onClick = onClick
-        )
+        .semantics(mergeDescendants = true) { this.selected = isSelected }
+    val containerColor = if (isSelected) {
+        MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
     } else {
-        base
+        compColors.cardBackground
     }
-    Surface(
-        modifier = row,
-        shape = C1Radius.sm,
-        color = compColors.cardBackground,
-        border = BorderStroke(C1Border.hairline, compColors.cardBorder)
-    ) {
+    val rowContent: @Composable () -> Unit = {
         Row(
             modifier = Modifier.padding(vertical = C1Spacing.md, horizontal = C1Spacing.md),
             verticalAlignment = Alignment.CenterVertically,
@@ -748,95 +716,59 @@ fun C1ListRow(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = titleMaxLines,
+                    overflow = TextOverflow.Ellipsis
                 )
                 if (!subtitle.isNullOrBlank()) {
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 metadata?.let {
                     Text(
                         text = it,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
             if (trailing != null) {
                 trailing()
+            } else if (showChevron) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
-}
-
-/**
- * Screen title bar: optional back affordance, title, optional subtitle and actions.
- */
-@Composable
-fun C1TopBar(
-    title: String,
-    modifier: Modifier = Modifier,
-    subtitle: String? = null,
-    onBack: (() -> Unit)? = null,
-    actions: (@Composable androidx.compose.foundation.layout.RowScope.() -> Unit)? = null,
-    centerTitle: Boolean = false
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = C1Spacing.lg, vertical = C1Spacing.md),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = if (centerTitle) Arrangement.Center else Arrangement.spacedBy(C1Spacing.md)
-    ) {
-        if (onBack != null) {
-            val onBackClick = onBack
-            IconButton(onClick = onBackClick, modifier = Modifier.size(C1Height.touch)) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.action_back)
-                )
-            }
-        }
-        if (!centerTitle) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.semantics { heading() }
-                )
-                if (!subtitle.isNullOrBlank()) {
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-        if (actions != null) {
-            actions()
-        }
-        if (centerTitle) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.semantics { heading() }
-                )
-                if (!subtitle.isNullOrBlank()) {
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
+    // Surface(onClick) clips the ripple to the rounded shape and gives the row its button semantics.
+    if (onClick != null) {
+        Surface(
+            onClick = safeClick,
+            enabled = enabled,
+            modifier = base,
+            shape = C1Radius.sm,
+            color = containerColor,
+            border = BorderStroke(C1Border.hairline, compColors.cardBorder),
+            content = rowContent
+        )
+    } else {
+        Surface(
+            modifier = base,
+            shape = C1Radius.sm,
+            color = containerColor,
+            border = BorderStroke(C1Border.hairline, compColors.cardBorder),
+            content = rowContent
+        )
     }
 }
 
@@ -945,20 +877,29 @@ fun C1IconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    contentDescription: String? = null,
     content: @Composable () -> Unit
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    val safeClick = rememberDebouncedClick(onClick)
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed && enabled) C1Motion.pressScale else 1f,
         animationSpec = tween(durationMillis = C1Motion.fastMillis),
         label = "iconButtonPress"
     )
+    val description = contentDescription
+    val labelled = if (description != null) {
+        Modifier.semantics { this.contentDescription = description }
+    } else {
+        Modifier
+    }
     IconButton(
-        onClick = onClick,
+        onClick = safeClick,
         modifier = modifier
             .size(C1Height.touch)
-            .graphicsLayer { scaleX = scale; scaleY = scale },
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .then(labelled),
         enabled = enabled,
         interactionSource = interactionSource
     ) {
@@ -1267,18 +1208,56 @@ fun C1Dialog(
     confirmIntent: C1ButtonIntent = C1ButtonIntent.PRIMARY,
     dismissLabel: String? = "Cancel",
     content: @Composable () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    confirmLoading: Boolean = false,
+    confirmEnabled: Boolean = true,
+    dismissOnClickOutside: Boolean = true,
+    icon: ImageVector? = null,
+    scrollable: Boolean = true
 ) {
+    val iconSlot: (@Composable () -> Unit)? = if (icon != null) {
+        { Icon(imageVector = icon, contentDescription = null) }
+    } else {
+        null
+    }
+    val titleSlot: (@Composable () -> Unit)? = if (title != null) {
+        {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.semantics { heading() }
+            )
+        }
+    } else {
+        null
+    }
+    val busy = confirmLoading
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!busy) onDismiss() },
+        modifier = modifier,
+        icon = iconSlot,
+        title = titleSlot,
         text = {
-            Column {
-                if (title != null) {
-                    Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.height(C1Spacing.xs))
-                }
+            // Long forms stay reachable on small screens and with large font sizes.
+            Column(
+                modifier = if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier
+            ) {
                 content()
             }
+        },
+        // Standard placement: Cancel leads, the action trails. Same order in every dialog.
+        dismissButton = if (dismissLabel != null) {
+            {
+                C1Button(
+                    text = dismissLabel,
+                    onClick = onDismiss,
+                    intent = C1ButtonIntent.GHOST,
+                    enabled = !busy
+                )
+            }
+        } else {
+            null
         },
         confirmButton = {
             if (confirmLabel != null) {
@@ -1286,21 +1265,16 @@ fun C1Dialog(
                     text = confirmLabel,
                     onClick = onConfirm ?: { },
                     intent = confirmIntent,
-                    enabled = onConfirm != null,
-                    modifier = Modifier.fillMaxWidth()
+                    enabled = onConfirm != null && confirmEnabled,
+                    loading = confirmLoading
                 )
             }
         },
-        dismissButton = {
-            if (dismissLabel != null) {
-                C1Button(
-                    text = dismissLabel,
-                    onClick = onDismiss,
-                    intent = C1ButtonIntent.GHOST,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        }
+        shape = C1Radius.lg,
+        properties = DialogProperties(
+            dismissOnBackPress = !busy,
+            dismissOnClickOutside = dismissOnClickOutside && !busy
+        )
     )
 }
 
@@ -1367,7 +1341,8 @@ fun C1Button(
     loading: Boolean = false,
     icon: (@Composable () -> Unit)? = null,
     iconPosition: C1IconPosition = C1IconPosition.START,
-    fullWidth: Boolean = false
+    fullWidth: Boolean = false,
+    debounceMillis: Long = C1_DEFAULT_DEBOUNCE_MILLIS
 ) {
     val colors = when (intent) {
         C1ButtonIntent.PRIMARY -> ButtonDefaults.buttonColors(
@@ -1399,59 +1374,72 @@ fun C1Button(
     }
 
     val interactionSource = remember { MutableInteractionSource() }
+    // Ignore a second tap inside the debounce window: no double posts, double deletes, double sign-outs.
+    val safeClick = rememberDebouncedClick(onClick, debounceMillis)
+    val handleClick: () -> Unit = { if (!loading) safeClick() }
 
     val height = C1ButtonHeight(size)
     val padding = C1ButtonPadding(size)
+
+    val spinnerColor = when (intent) {
+        C1ButtonIntent.PRIMARY -> Color.White
+        C1ButtonIntent.DANGER -> MaterialTheme.colorScheme.onErrorContainer
+        else -> MaterialTheme.colorScheme.primary
+    }
 
     val m = modifier
         .heightIn(min = height)
         .widthIn(min = 88.dp)
         .pressScale(interactionSource)
-    // Use one-line labels and a consistent touch target even in compact button groups.
+        .semantics {
+            if (loading) {
+                stateDescription = "Loading"
+                disabled()
+            }
+        }
     val buttonModifier = if (fullWidth) m.fillMaxWidth() else m
 
+    // The label always stays in the layout. While loading it is hidden and a spinner is drawn on top,
+    // so the button never changes width or height when a request starts or ends.
     val buttonContent = @Composable {
-        if (loading) {
-            Box(
-                modifier = Modifier.size(20.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(16.dp),
-                    strokeWidth = 2.dp,
-                    color = when (intent) {
-                        C1ButtonIntent.PRIMARY -> Color.White
-                        C1ButtonIntent.DANGER -> MaterialTheme.colorScheme.onErrorContainer
-                        else -> MaterialTheme.colorScheme.primary
-                    }
-                )
-            }
-        } else {
-            if (icon != null && iconPosition == C1IconPosition.START) {
-                icon()
-                Spacer(modifier = Modifier.width(C1Spacing.sm))
-            }
-            Text(
-                text = text,
-                style = MaterialTheme.typography.labelLarge,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
+        Box(contentAlignment = Alignment.Center) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
                 modifier = Modifier.graphicsLayer { alpha = if (loading) 0f else 1f }
-            )
-            if (icon != null && iconPosition == C1IconPosition.END) {
-                Spacer(modifier = Modifier.width(C1Spacing.sm))
-                icon()
+            ) {
+                if (icon != null && iconPosition == C1IconPosition.START) {
+                    icon()
+                    Spacer(modifier = Modifier.width(C1Spacing.sm))
+                }
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center
+                )
+                if (icon != null && iconPosition == C1IconPosition.END) {
+                    Spacer(modifier = Modifier.width(C1Spacing.sm))
+                    icon()
+                }
+            }
+            if (loading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = spinnerColor
+                )
             }
         }
     }
 
     when (intent) {
         C1ButtonIntent.OUTLINED -> OutlinedButton(
-            onClick = { if (!loading) onClick() },
+            onClick = handleClick,
             modifier = buttonModifier,
-            enabled = enabled && !loading,
+            enabled = enabled,
             shape = C1Radius.sm,
             colors = colors,
             border = BorderStroke(C1Border.thin, MaterialTheme.colorScheme.outlineVariant),
@@ -1461,9 +1449,9 @@ fun C1Button(
             buttonContent()
         }
         C1ButtonIntent.GHOST -> TextButton(
-            onClick = { if (!loading) onClick() },
+            onClick = handleClick,
             modifier = buttonModifier,
-            enabled = enabled && !loading,
+            enabled = enabled,
             shape = C1Radius.sm,
             colors = colors,
             contentPadding = PaddingValues(horizontal = padding, vertical = C1Spacing.md),
@@ -1472,9 +1460,9 @@ fun C1Button(
             buttonContent()
         }
         else -> Button(
-            onClick = { if (!loading) onClick() },
+            onClick = handleClick,
             modifier = buttonModifier,
-            enabled = enabled && !loading,
+            enabled = enabled,
             shape = C1Radius.sm,
             colors = colors,
             elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
@@ -1484,19 +1472,6 @@ fun C1Button(
             buttonContent()
         }
     }
-}
-
-/**
- * Shimmer loading skeleton with animated gradient.
- */
-@Composable
-fun C1LoadingSkeleton(
-    modifier: Modifier = Modifier,
-    shape: androidx.compose.ui.graphics.Shape = C1Radius.sm,
-    width: Dp = Dp.Unspecified,
-    height: Dp = 16.dp
-) {
-    Box(modifier = modifier.width(width).height(height).shimmer(shape))
 }
 
 /**
@@ -1516,7 +1491,8 @@ fun C1EmptyState(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(C1Spacing.xxxl),
+            .padding(C1Spacing.xxxl)
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(C1Spacing.lg)
     ) {
@@ -1696,207 +1672,6 @@ private fun AvatarInitials(
             style = MaterialTheme.typography.titleMedium.copy(fontSize = fontSize.sp),
             fontWeight = FontWeight.Bold,
             color = contentColor
-        )
-    }
-}
-
-/**
- * Segmented button for tab-like selection with 2-5 options.
- */
-@Composable
-fun C1SegmentedButton(
-    selected: Int,
-    onSelectionChange: (Int) -> Unit,
-    labels: List<String>,
-    modifier: Modifier = Modifier,
-    colors: C1SegmentedButtonColors
-) {
-    require(labels.size >= 2 && labels.size <= 5) { "Segmented button requires 2-5 labels" }
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh, C1Radius.md),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        labels.forEachIndexed { index, label ->
-            val isSelected = selected == index
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .clickable {
-                        onSelectionChange(index)
-                    }
-                    .background(
-                        if (isSelected) colors.selectedBackground else MaterialTheme.colorScheme.surfaceContainerHigh,
-                        C1Radius.md
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
-                    ),
-                    color = if (isSelected) colors.selectedContent else colors.unselectedContent,
-                    textAlign = TextAlign.Center
-                )
-            }
-        }
-    }
-}
-
-@Immutable
-data class C1SegmentedButtonColors(
-    val selectedBackground: Color,
-    val selectedContent: Color,
-    val unselectedContent: Color
-)
-
-/**
- * List item with leading avatar, title, subtitle, and trailing action.
- * Supports click, long press, and swipe-to-dismiss.
- */
-@Composable
-fun C1ListItem(
-    title: String,
-    modifier: Modifier = Modifier,
-    subtitle: String? = null,
-    leading: (@Composable () -> Unit)? = null,
-    trailing: (@Composable () -> Unit)? = null,
-    onClick: (() -> Unit)? = null,
-    metadata: String? = null,
-    enabled: Boolean = true
-) {
-    val compColors = componentColors
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val base = modifier
-        .fillMaxWidth()
-        .heightIn(min = C1Height.listRow)
-        .semantics(mergeDescendants = true) {}
-    val row = if (onClick != null && enabled) {
-        base.clickable(
-            interactionSource = interactionSource,
-            indication = ripple(),
-            onClick = onClick
-        )
-    } else {
-        base
-    }
-    Surface(
-        modifier = row,
-        shape = C1Radius.sm,
-        color = if (pressed) compColors.cardPressed else compColors.cardBackground,
-        border = BorderStroke(C1Border.hairline, compColors.cardBorder)
-    ) {
-        Row(
-            modifier = Modifier.padding(vertical = C1Spacing.md, horizontal = C1Spacing.md),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
-        ) {
-            if (leading != null) {
-                leading()
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.graphicsLayer { alpha = if (enabled) 1f else 0.5f }
-                )
-                if (!subtitle.isNullOrBlank()) {
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.graphicsLayer { alpha = if (enabled) 1f else 0.5f }
-                    )
-                }
-                metadata?.let {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                    )
-                }
-            }
-            if (trailing != null) {
-                trailing()
-            }
-        }
-    }
-}
-
-/**
- * Search bar with clear button.
- */
-@Composable
-fun C1SearchBar(
-    value: String,
-    onValueChange: (String) -> Unit,
-    hint: String = "Search",
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    onClear: (() -> Unit)? = null
-) {
-    val compColors = componentColors
-    val extColors = extendedColors
-    val isFocusedState = remember { mutableStateOf<Boolean>(false) }
-    val focusEffect by animateFloatAsState(
-        targetValue = if (isFocusedState.value) 1f else 0f,
-        animationSpec = tween(durationMillis = C1Motion.fastMillis),
-        label = "searchFocus"
-    )
-
-    Column(
-        modifier = modifier.fillMaxWidth()
-    ) {
-        if (hint.isNotEmpty()) {
-            Text(
-                text = hint,
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                ),
-                modifier = Modifier.padding(bottom = C1Spacing.xs)
-            )
-        }
-        OutlinedTextField(
-            value = value,
-            onValueChange = onValueChange,
-            modifier = modifier.fillMaxWidth(),
-            enabled = enabled,
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-            shape = C1Radius.md,
-            trailingIcon = @Composable {
-                if (value.isNotEmpty() && onClear != null) {
-                    IconButton(onClick = onClear) {
-                        Icon(Icons.Default.Close, contentDescription = "Clear", modifier = Modifier.size(20.dp))
-                    }
-                } else {
-                    Box(Modifier.size(20.dp))
-                }
-            },
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = extendedColors.brandForeground.copy(alpha = 0.5f + focusEffect * 0.5f),
-                unfocusedBorderColor = compColors.inputBorder,
-                errorBorderColor = MaterialTheme.colorScheme.error,
-                cursorColor = extendedColors.brandForeground,
-                focusedContainerColor = compColors.inputBackground,
-                unfocusedContainerColor = compColors.inputBackground,
-                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                disabledBorderColor = extColors.hairline
-            ),
-            textStyle = MaterialTheme.typography.bodyMedium,
-            placeholder = @Composable {
-                Text(
-                    text = hint,
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                    )
-                )
-            }
         )
     }
 }

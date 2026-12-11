@@ -1,4 +1,6 @@
 package `in`.campusone.app.ui.screens.admin
+import `in`.campusone.app.ui.components.C1IconButton
+import `in`.campusone.app.ui.components.C1ListRow
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,7 +27,6 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -72,8 +73,8 @@ fun AdminHubScreen(
             TopAppBar(
                 title = { Text(title) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    C1IconButton(onClick = onBack, contentDescription = "Back") {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
                     }
                 }
             )
@@ -99,27 +100,18 @@ fun AdminHubScreen(
                     items = visibleActions,
                     key = { it.route }
                 ) { action ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(onClick = { onNavigate(action.route) })
-                            .height(C1Height.listRow)
-                    ) {
-                        Icon(
-                            imageVector = actionIcon(action.route),
-                            contentDescription = action.label,
-                            tint = extendedColors.brandForeground,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        androidx.compose.foundation.layout.Spacer(
-                            modifier = Modifier.width(C1Spacing.md)
-                        )
-                        Text(
-                            text = action.label,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
+                    C1ListRow(
+                        title = action.label,
+                        leading = {
+                            Icon(
+                                imageVector = actionIcon(action.route),
+                                contentDescription = action.label,
+                                tint = extendedColors.brandForeground,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        },
+                        onClick = { onNavigate(action.route) }
+                    )
                 }
             }
         }

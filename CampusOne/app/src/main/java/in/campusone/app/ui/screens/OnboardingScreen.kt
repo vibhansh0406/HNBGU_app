@@ -1,6 +1,10 @@
 package `in`.campusone.app.ui.screens
 
 import `in`.campusone.app.ui.theme.c1ScreenBackground
+import `in`.campusone.app.ui.components.C1Button
+import `in`.campusone.app.ui.components.C1ButtonIntent
+import `in`.campusone.app.ui.components.C1IconButton
+import `in`.campusone.app.ui.components.C1IconPosition
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -34,7 +38,6 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Translate
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -44,11 +47,9 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -264,23 +265,13 @@ fun OnboardingScreen(
                             FieldLabel(stringResource(R.string.onboarding_programme))
                             Spacer(Modifier.height(C1Spacing.sm))
                             Box {
-                                OutlinedButton(
+                                C1Button(
                                     onClick = { showCourseMenu = true },
+                                    text = courses.getOrNull(selectedCourseIndex)?.second ?: "Choose your programme",
+                                    intent = C1ButtonIntent.OUTLINED,
                                     modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp),
-                                    shape = C1Radius.md,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                                ) {
-                                    Icon(Icons.Default.School, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
-                                    Spacer(Modifier.width(C1Spacing.sm))
-                                    Text(
-                                        text = courses.getOrNull(selectedCourseIndex)?.second ?: "Choose your programme",
-                                        modifier = Modifier.weight(1f),
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
-                                }
+                                    icon = { Icon(Icons.Default.School, contentDescription = null, tint = MaterialTheme.colorScheme.secondary) }
+                                )
                                 DropdownMenu(
                                     expanded = showCourseMenu,
                                     onDismissRequest = { showCourseMenu = false },
@@ -403,16 +394,15 @@ fun OnboardingScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (step > 0) {
-                            OutlinedButton(
+                            C1IconButton(
                                 onClick = { step -= 1 },
-                                modifier = Modifier.size(54.dp),
-                                shape = C1Radius.md,
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
+                                contentDescription = stringResource(R.string.action_back),
+                                modifier = Modifier.size(54.dp)
                             ) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
                             }
                         }
-                        Button(
+                        C1Button(
                             onClick = {
                                 if (step < 1) {
                                     step += 1
@@ -431,26 +421,19 @@ fun OnboardingScreen(
                                     )
                                 }
                             },
+                            text = if (step == 1) stringResource(R.string.onboarding_finish) else stringResource(R.string.action_next),
+                            intent = C1ButtonIntent.PRIMARY,
                             enabled = canContinue,
                             modifier = Modifier.weight(1f).height(54.dp),
-                            shape = C1Radius.md,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary
-                            )
-                        ) {
-                            Text(
-                                if (step == 1) stringResource(R.string.onboarding_finish) else stringResource(R.string.action_next),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Spacer(Modifier.width(C1Spacing.sm))
-                            Icon(
-                                if (step == 1) Icons.Default.Check else Icons.AutoMirrored.Filled.ArrowForward,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
+                            icon = {
+                                Icon(
+                                    if (step == 1) Icons.Default.Check else Icons.AutoMirrored.Filled.ArrowForward,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            iconPosition = C1IconPosition.END
+                        )
                     }
                     Spacer(Modifier.height(2.dp))
                     Text(

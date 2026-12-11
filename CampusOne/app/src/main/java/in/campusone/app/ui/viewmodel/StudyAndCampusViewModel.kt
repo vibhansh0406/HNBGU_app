@@ -28,6 +28,7 @@ import `in`.campusone.app.domain.usecase.GradingScaleType
 import `in`.campusone.app.domain.usecase.TargetCgpaRequirement
 import `in`.campusone.app.util.StudyFileAndPdfHelper
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -63,8 +64,12 @@ data class StudyAndCampusUiState(
     val contactRequests: List<LostFoundContactRequestEntity> = emptyList(),
     val directoryContacts: List<DirectoryContactEntity> = emptyList(),
     val directorySuggestions: List<DirectorySuggestionEntity> = emptyList(),
-    val campusMapPlaces: List<CampusMapPlaceEntity> = emptyList()
+    val campusMapPlaces: List<CampusMapPlaceEntity> = emptyList(),
+    val isLoading: Boolean = false,
+    val dataRefreshError: Boolean = false
 )
+
+private enum class StudyRefreshState { IDLE, LOADING, ERROR }
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -76,11 +81,15 @@ class StudyAndCampusViewModel @Inject constructor(
     private val _statusMessages = MutableSharedFlow<String>()
     val statusMessages = _statusMessages.asSharedFlow()
 
+    private val _successMessages = MutableSharedFlow<String>()
+    val successMessages = _successMessages.asSharedFlow()
+
     private val _gpaScaleType = MutableStateFlow(GradingScaleType.TEN_POINT_INDIAN)
     private val _gpaCourses = MutableStateFlow<List<CourseGradeInput>>(emptyList())
     private val _gpaMultiplier = MutableStateFlow(9.5)
     private val _targetCgpa = MutableStateFlow(8.75)
     private val _upcomingCredits = MutableStateFlow(20)
+    private val _studyRefreshState = MutableStateFlow(StudyRefreshState.IDLE)
 
     val uiState: StateFlow<StudyAndCampusUiState> = prefs.userProfile.flatMapLatest { profile ->
         viewModelScope.launch {
@@ -124,7 +133,7 @@ class StudyAndCampusViewModel @Inject constructor(
             Quintuple(scale, courses, mult, targetCgpa, upCredits)
         }
 
-        combine(studyFlows, campusFlows1, campusFlows2, gpaInputFlows) { studyPart, campus1, campus2, gpaInputs ->
+        combine(studyFlows, campusFlows1, campusFlows2, gpaInputFlows, _studyRefreshState) { studyPart, campus1, campus2, gpaInputs, refreshState ->
             val scale = gpaInputs.a
             val courses = gpaInputs.b
             val mult = gpaInputs.c
@@ -177,7 +186,9 @@ class StudyAndCampusViewModel @Inject constructor(
                 contactRequests = campus1.e,
                 directoryContacts = campus2.first,
                 directorySuggestions = campus2.second,
-                campusMapPlaces = campus2.third
+                campusMapPlaces = campus2.third,
+                isLoading = refreshState == StudyRefreshState.LOADING,
+                dataRefreshError = refreshState == StudyRefreshState.ERROR
             )
         }
     }.stateIn(
@@ -189,6 +200,23 @@ class StudyAndCampusViewModel @Inject constructor(
     // =========================================================================
     // Phase 2 Actions (Notes/PYQ, Assignments, Exams/Syllabus, GPA/PDF)
     // =========================================================================
+    fun refreshStudyAndCampus() {
+        val profile = uiState.value.profile
+        viewModelScope.launch {
+            _studyRefreshState.value = StudyRefreshState.LOADING
+            val failuresBefore = repository.syncFailureCount()
+            val failed = try {
+                repository.ensureStudyAndCampusSeeded(profile.sectionKey, profile.collegeId, forceRefresh = true)
+                repository.syncFailureCount() > failuresBefore
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                true
+            }
+            _studyRefreshState.value = if (failed) StudyRefreshState.ERROR else StudyRefreshState.IDLE
+        }
+    }
+
     fun uploadResource(
         subjectId: String,
         subjectName: String,
@@ -220,6 +248,7 @@ class StudyAndCampusViewModel @Inject constructor(
             )
             if (result.isSuccess) {
                 _statusMessages.emit("Upload complete & indexed offline!")
+                _successMessages.emit("Resource uploaded")
             } else {
                 _statusMessages.emit(result.exceptionOrNull()?.message ?: "Upload failed")
             }
@@ -297,6 +326,7 @@ class StudyAndCampusViewModel @Inject constructor(
                 authorName = if (postToSection) "${p.name} (${p.role.name})" else "Self"
             )
             _statusMessages.emit("Assignment saved with offline reminders!")
+            _successMessages.emit("Assignment saved")
         }
     }
 
@@ -304,6 +334,7 @@ class StudyAndCampusViewModel @Inject constructor(
         viewModelScope.launch {
             repository.addSharedAssignmentToPersonalList(id)
             _statusMessages.emit("Added shared section assignment to your personal list!")
+            _successMessages.emit("Assignment saved")
         }
     }
 
@@ -338,6 +369,7 @@ class StudyAndCampusViewModel @Inject constructor(
                 publishedByCr = isStaffPublisher
             )
             _statusMessages.emit("Exam added with countdown & reminder!")
+            _successMessages.emit("Exam added")
         }
     }
 
@@ -421,6 +453,7 @@ class StudyAndCampusViewModel @Inject constructor(
                 sgpa = s.gpaResult.sgpa
             )
             _statusMessages.emit("Semester ${s.profile.semester} SGPA (${s.gpaResult.formattedSgpa}) saved to local history!")
+            _successMessages.emit("Semester saved")
         }
     }
 

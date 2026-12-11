@@ -37,21 +37,17 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -78,8 +74,11 @@ import `in`.campusone.app.domain.model.UserProfile
 import `in`.campusone.app.domain.model.UserRole
 import `in`.campusone.app.ui.components.C1Avatar
 import `in`.campusone.app.ui.components.C1Button
+import `in`.campusone.app.ui.components.C1Dialog
 import `in`.campusone.app.ui.components.C1SectionHeader
 import `in`.campusone.app.ui.components.C1ButtonIntent
+import `in`.campusone.app.ui.components.C1ConfirmDialog
+import `in`.campusone.app.ui.components.C1IconButton
 import `in`.campusone.app.ui.components.C1EmptyState
 import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.C1LoadingState
@@ -199,10 +198,11 @@ fun CommunityHubScreen(
     }
 
     deletePostTarget?.let { post ->
-        ConfirmDialog(
+        C1ConfirmDialog(
             title = stringResource(R.string.community_delete_post_title),
             message = stringResource(R.string.community_delete_post_confirm),
             confirmLabel = stringResource(R.string.community_delete),
+            destructive = true,
             onDismiss = { deletePostTarget = null },
             onConfirm = {
                 viewModel.deletePost(post.id)
@@ -212,10 +212,11 @@ fun CommunityHubScreen(
     }
 
     deleteCommentTarget?.let { comment ->
-        ConfirmDialog(
+        C1ConfirmDialog(
             title = stringResource(R.string.community_delete_comment_title),
             message = stringResource(R.string.community_delete_comment_confirm),
             confirmLabel = stringResource(R.string.community_delete),
+            destructive = true,
             onDismiss = { deleteCommentTarget = null },
             onConfirm = {
                 viewModel.deleteComment(comment.postId, comment.id)
@@ -256,8 +257,8 @@ private fun CommunityFeed(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                C1IconButton(onClick = onBack, contentDescription = stringResource(R.string.action_back)) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
                 }
                 Column {
                     Text(
@@ -275,14 +276,11 @@ private fun CommunityFeed(
                 }
             }
             Row {
-                IconButton(onClick = onOpenNotifications) {
-                    Icon(
-                        Icons.Default.Notifications,
-                        contentDescription = stringResource(R.string.notifications_title)
-                    )
+                C1IconButton(onClick = onOpenNotifications, contentDescription = stringResource(R.string.notifications_title)) {
+                    Icon(Icons.Default.Notifications, contentDescription = null)
                 }
-                IconButton(onClick = onOpenProfile) {
-                    Icon(Icons.Default.Person, contentDescription = stringResource(R.string.profile_title))
+                C1IconButton(onClick = onOpenProfile, contentDescription = stringResource(R.string.profile_title)) {
+                    Icon(Icons.Default.Person, contentDescription = null)
                 }
             }
         }
@@ -344,7 +342,7 @@ private fun CommunityFeed(
                     label = { Text(stringResource(R.string.community_filter_all)) }
                 )
             }
-            items(CommunityCategory.entries) { category ->
+            items(CommunityCategory.entries, key = { it }) { category ->
                 FilterChip(
                     selected = uiState.category == category,
                     onClick = { onCategoryChange(category) },
@@ -476,41 +474,35 @@ private fun CommunityPostCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(C1Spacing.lg)
             ) {
-                TextButton(onClick = onToggleLike) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)
-                    ) {
+                C1Button(
+                    text = post.likeCount.toString(),
+                    onClick = onToggleLike,
+                    intent = C1ButtonIntent.GHOST,
+                    icon = {
                         Icon(
                             imageVector = if (post.isLiked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
                             tint = if (post.isLiked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Text(post.likeCount.toString())
                     }
-                }
-                TextButton(onClick = onClick) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)
-                    ) {
+                )
+                C1Button(
+                    text = post.commentCount.toString(),
+                    onClick = onClick,
+                    intent = C1ButtonIntent.GHOST,
+                    icon = {
                         Icon(
                             imageVector = Icons.Default.ChatBubbleOutline,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
-                        Text(post.commentCount.toString())
                     }
-                }
+                )
                 Spacer(modifier = Modifier.weight(1f))
                 if (!isOwn) {
-                    IconButton(onClick = onReport) {
-                        Icon(
-                            Icons.Default.Flag,
-                            contentDescription = stringResource(R.string.community_report),
-                            modifier = Modifier.size(18.dp)
-                        )
+                    C1IconButton(onClick = onReport, contentDescription = stringResource(R.string.community_report)) {
+                        Icon(Icons.Default.Flag, contentDescription = null, modifier = Modifier.size(18.dp))
                     }
                 }
             }
@@ -543,8 +535,8 @@ private fun CommunityPostDetail(
                 .padding(horizontal = C1Spacing.lg, vertical = C1Spacing.md),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
+            C1IconButton(onClick = onBack, contentDescription = stringResource(R.string.action_back)) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
             }
                     Text(
                         text = stringResource(R.string.community_tab_discussions),
@@ -594,18 +586,15 @@ private fun CommunityPostDetail(
                                 icon = { Icon(if (post.isLiked) Icons.Default.Favorite else Icons.Default.FavoriteBorder, contentDescription = null, modifier = Modifier.size(16.dp)) }
                             )
                             if (post.authorUid == currentUid) {
-                                IconButton(onClick = { onEditPost(post) }) {
-                                    Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.community_edit))
+                                C1IconButton(onClick = { onEditPost(post) }, contentDescription = stringResource(R.string.community_edit)) {
+                                    Icon(Icons.Default.Edit, contentDescription = null)
                                 }
-                                IconButton(onClick = { onDeletePost(post) }) {
-                                    Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.community_delete))
+                                C1IconButton(onClick = { onDeletePost(post) }, contentDescription = stringResource(R.string.community_delete)) {
+                                    Icon(Icons.Default.Delete, contentDescription = null)
                                 }
                             } else {
-                                IconButton(onClick = { onReportPost(post) }) {
-                                    Icon(
-                                        Icons.Default.Flag,
-                                        contentDescription = stringResource(R.string.community_report)
-                                    )
+                                C1IconButton(onClick = { onReportPost(post) }, contentDescription = stringResource(R.string.community_report)) {
+                                    Icon(Icons.Default.Flag, contentDescription = null)
                                 }
                             }
                         }
@@ -649,15 +638,16 @@ private fun CommunityPostDetail(
                 label = stringResource(R.string.community_comment_hint),
                 modifier = Modifier.weight(1f)
             )
-            IconButton(
+            C1IconButton(
                 onClick = {
                     if (commentText.isNotBlank()) {
                         onAddComment(post.id, commentText)
                         commentText = ""
                     }
-                }
+                },
+                contentDescription = stringResource(R.string.community_send)
             ) {
-                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.community_send))
+                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null)
             }
         }
     }
@@ -682,20 +672,12 @@ private fun CommentRow(
                 AuthorRow(comment.authorName, comment.authorRole, comment.createdAtMillis, isOwn)
                 Spacer(modifier = Modifier.weight(1f))
                 if (isOwn) {
-                    IconButton(onClick = onDelete) {
-                        Icon(
-                            Icons.Default.Delete,
-                            contentDescription = stringResource(R.string.community_delete),
-                            modifier = Modifier.size(18.dp)
-                        )
+                    C1IconButton(onClick = onDelete, contentDescription = stringResource(R.string.community_delete)) {
+                        Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
                     }
                 } else {
-                    IconButton(onClick = onReport) {
-                        Icon(
-                            Icons.Default.Flag,
-                            contentDescription = stringResource(R.string.community_report),
-                            modifier = Modifier.size(18.dp)
-                        )
+                    C1IconButton(onClick = onReport, contentDescription = stringResource(R.string.community_report)) {
+                        Icon(Icons.Default.Flag, contentDescription = null, modifier = Modifier.size(18.dp))
                     }
                 }
             }
@@ -779,16 +761,17 @@ private fun PostComposerDialog(
     var body by remember { mutableStateOf(existing?.body ?: "") }
     var category by remember { mutableStateOf(existing?.category ?: CommunityCategory.GENERAL) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = stringResource(
-                    if (existing == null) R.string.community_composer_title else R.string.community_edit_title
-                )
-            )
-        },
-        text = {
+    C1Dialog(
+        title = stringResource(
+            if (existing == null) R.string.community_composer_title else R.string.community_edit_title
+        ),
+        onDismiss = onDismiss,
+        confirmLabel = stringResource(if (existing == null) R.string.community_publish else R.string.community_save),
+        onConfirm = { onSubmit(title, body, category) },
+        confirmEnabled = title.isNotBlank() && body.isNotBlank() && !isSubmitting,
+        dismissLabel = stringResource(R.string.community_cancel),
+        dismissOnClickOutside = false,
+        content = {
             Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
                 C1TextField(
                     value = title,
@@ -803,7 +786,7 @@ private fun PostComposerDialog(
                 )
                 if (existing == null) {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                        items(CommunityCategory.entries) { option ->
+                        items(CommunityCategory.entries, key = { it }) { option ->
                             FilterChip(
                                 selected = category == option,
                                 onClick = { category = option },
@@ -813,20 +796,6 @@ private fun PostComposerDialog(
                     }
                 }
             }
-        },
-        confirmButton = {
-            C1Button(
-                text = stringResource(if (existing == null) R.string.community_publish else R.string.community_save),
-                onClick = { onSubmit(title, body, category) },
-                enabled = title.isNotBlank() && body.isNotBlank() && !isSubmitting
-            )
-        },
-        dismissButton = {
-            C1Button(
-                text = stringResource(R.string.community_cancel),
-                onClick = onDismiss,
-                intent = C1ButtonIntent.GHOST
-            )
         }
     )
 }
@@ -834,410 +803,20 @@ private fun PostComposerDialog(
 @Composable
 private fun ReportDialog(onDismiss: () -> Unit, onSubmit: (String) -> Unit) {
     var reason by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.community_report_title)) },
-        text = {
+    C1Dialog(
+        title = stringResource(R.string.community_report_title),
+        onDismiss = onDismiss,
+        confirmLabel = stringResource(R.string.community_report),
+        onConfirm = { onSubmit(reason.ifBlank { "Reported from community" }) },
+        dismissLabel = stringResource(R.string.community_cancel),
+        dismissOnClickOutside = false,
+        content = {
             C1TextField(
                 value = reason,
                 onValueChange = { reason = it },
                 label = stringResource(R.string.community_report_reason),
                 singleLine = false
             )
-        },
-        confirmButton = {
-            C1Button(
-                text = stringResource(R.string.community_report),
-                onClick = { onSubmit(reason.ifBlank { "Reported from community" }) }
-            )
-        },
-        dismissButton = {
-            C1Button(
-                text = stringResource(R.string.community_cancel),
-                onClick = onDismiss,
-                intent = C1ButtonIntent.GHOST
-            )
         }
     )
-}
-
-@Composable
-private fun ConfirmDialog(
-    title: String,
-    message: String,
-    confirmLabel: String,
-    onDismiss: () -> Unit,
-    onConfirm: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { Text(message) },
-        confirmButton = {
-            C1Button(
-                text = confirmLabel,
-                onClick = onConfirm,
-                intent = C1ButtonIntent.DANGER
-            )
-        },
-        dismissButton = {
-            C1Button(
-                text = stringResource(R.string.community_cancel),
-                onClick = onDismiss,
-                intent = C1ButtonIntent.GHOST
-            )
-        }
-    )
-}
-
-@Composable
-fun NotificationsScreen(
-    viewModel: CommunityViewModel,
-    onBack: () -> Unit,
-    onNavigate: (targetType: String, targetId: String) -> Unit
-) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val snackbarHostState = remember { SnackbarHostState() }
-    LaunchedEffect(Unit) {
-        viewModel.messages.collect { snackbarHostState.showSnackbar(it) }
-    }
-    LaunchedEffect(Unit) { viewModel.refreshNotifications() }
-
-    Box(modifier = Modifier
-        .fillMaxSize()
-        
-    ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = C1Spacing.lg, vertical = C1Spacing.md),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                    }
-                    Column {
-                    Text(
-                        text = stringResource(R.string.notifications_title),
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                        Text(
-                            text = stringResource(R.string.notifications_subtitle),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                if (uiState.notifications.any { !it.isRead }) {
-                    TextButton(onClick = viewModel::markAllNotificationsRead) {
-                        Text(stringResource(R.string.notifications_mark_all))
-                    }
-                }
-            }
-            if (uiState.notifications.isEmpty()) {
-                C1EmptyState(
-                    icon = Icons.Default.Notifications,
-                    title = stringResource(R.string.notifications_empty_title),
-                    message = stringResource(R.string.notifications_empty_message)
-                )
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                        start = C1Spacing.lg,
-                        end = C1Spacing.lg,
-                        bottom = C1Spacing.xxxl
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
-                ) {
-                    items(uiState.notifications, key = { it.id }) { notification ->
-                        NotificationRow(
-                            notification = notification,
-                            onClick = {
-                                viewModel.markNotificationRead(notification.id)
-                                onNavigate(notification.targetType, notification.targetId)
-                            }
-                        )
-                    }
-                }
-            }
-        }
-        SnackbarHost(
-            hostState = snackbarHostState,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(C1Spacing.lg)
-        )
-    }
-}
-
-@Composable
-private fun NotificationRow(notification: AppNotification, onClick: () -> Unit) {
-    C1SurfaceCard(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        containerColor = if (notification.isRead) {
-            MaterialTheme.colorScheme.surface
-        } else {
-            MaterialTheme.colorScheme.secondaryContainer
-        }
-    ) {
-        Column(
-            modifier = Modifier.padding(C1Spacing.md),
-            verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = notification.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f)
-                )
-                if (!notification.isRead) {
-                    C1StatusChip(text = stringResource(R.string.notifications_unread), tone = C1Tone.INFO)
-                }
-            }
-            if (notification.body.isNotBlank()) {
-                Text(
-                    text = notification.body,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            if (!notification.attachmentUrl.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(C1Spacing.xs))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Attachment,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        text = notification.attachmentType ?: "Attachment",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.secondary
-                    )
-                }
-            }
-            Text(
-                text = formatTimestamp(notification.createdAtMillis),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
-fun StudentProfileScreen(
-    uiState: CoreUiState,
-    avatarUrl: String? = null,
-    onBack: () -> Unit,
-    onSaveProfile: (UserProfile) -> Unit
-) {
-    val profile = uiState.profile
-    var name by remember(profile.uid) { mutableStateOf(profile.name) }
-    var campus by remember(profile.uid) { mutableStateOf(profile.collegeName) }
-    var courseId by remember(profile.uid) { mutableStateOf(profile.courseId) }
-    var courseName by remember(profile.uid) { mutableStateOf(profile.courseName) }
-    var semester by remember(profile.uid) { mutableStateOf(profile.semester.toString()) }
-    var section by remember(profile.uid) { mutableStateOf(profile.section) }
-
-    val courseOptions = (HnbguAcademicCatalog.courses + (profile.courseId to profile.courseName))
-        .distinctBy { it.first }
-    val hasChanges = name.trim() != profile.name ||
-        campus != profile.collegeName ||
-        courseId != profile.courseId ||
-        semester.toIntOrNull() != profile.semester ||
-        section != profile.section
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            
-            .verticalScroll(rememberScrollState())
-            .widthIn(max = 720.dp)
-            .padding(horizontal = C1Spacing.pagePadding(windowSize), vertical = C1Spacing.lg),
-        verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
-    ) {
-        FlagshipSubHeader(
-            title = stringResource(R.string.profile_title),
-            onBack = onBack,
-            subtitle = "Keep your academic details correct across devices"
-        )
-        C1SurfaceCard(containerColor = MaterialTheme.colorScheme.surface) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(C1Spacing.lg),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
-            ) {
-                C1Avatar(
-                    name = profile.name,
-                    size = 56.dp,
-                    imageUrl = avatarUrl,
-                    fontSize = 24
-                )
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                    Text(profile.name.ifBlank { "CampusOne student" }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(profile.email, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    C1StatusChip(
-                        text = profile.role.name.lowercase().replaceFirstChar { it.uppercase() },
-                        tone = if (profile.role == UserRole.STUDENT) C1Tone.NEUTRAL else C1Tone.SUCCESS
-                    )
-                }
-            }
-        }
-
-        C1SectionHeader(
-            title = "Academic profile",
-            subtitle = "Correct these details any time. Saved changes sync to your Google-linked account."
-        )
-        C1TextField(
-            value = name,
-            onValueChange = { name = it },
-            label = stringResource(R.string.profile_name),
-            modifier = Modifier.fillMaxWidth()
-        )
-        StudentProfileDropdownField(
-            label = "Campus",
-            selectedValue = campus,
-            options = HnbguAcademicCatalog.campuses.map { it to it },
-            onSelected = { campus = it }
-        )
-        StudentProfileDropdownField(
-            label = "Course",
-            selectedValue = courseId,
-            options = courseOptions,
-            onSelected = { id ->
-                courseId = id
-                courseName = courseOptions.firstOrNull { it.first == id }?.second.orEmpty()
-            }
-        )
-        Text(
-            "Semester",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-            items((1..8).toList()) { value ->
-                FilterChip(
-                    selected = semester == value.toString(),
-                    onClick = { semester = value.toString() },
-                    label = { Text("Sem $value") }
-                )
-            }
-        }
-        StudentProfileDropdownField(
-            label = "Section",
-            selectedValue = section,
-            options = listOf("A" to "Section A", "B" to "Section B", "C" to "Section C"),
-            onSelected = { section = it }
-        )
-        C1Button(
-            text = "Save profile changes",
-            onClick = {
-                onSaveProfile(
-                    profile.copy(
-                        name = name.trim(),
-                        collegeName = campus,
-                        courseId = courseId,
-                        courseName = courseName,
-                        semester = semester.toIntOrNull() ?: profile.semester,
-                        section = section
-                    )
-                )
-            },
-            enabled = hasChanges && name.isNotBlank() && courseId.isNotBlank(),
-            modifier = Modifier.fillMaxWidth()
-        )
-        C1SurfaceCard(containerColor = MaterialTheme.colorScheme.secondaryContainer) {
-            Text(
-                text = "Your email and access role are managed by your signed-in account. This form only updates your name and academic details.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                modifier = Modifier.padding(C1Spacing.md)
-            )
-        }
-    }
-}
-
-@Composable
-private fun StudentProfileDropdownField(
-    label: String,
-    selectedValue: String,
-    options: List<Pair<String, String>>,
-    onSelected: (String) -> Unit
-) {
-    var expanded by remember { mutableStateOf(false) }
-    val selectedLabel = options.firstOrNull { it.first == selectedValue }?.second ?: selectedValue
-    Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Box(modifier = Modifier.fillMaxWidth()) {
-            OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(selectedLabel, maxLines = 2)
-                    Text("Change")
-                }
-            }
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                options.forEach { (value, optionLabel) ->
-                    DropdownMenuItem(
-                        text = { Text(optionLabel) },
-                        onClick = {
-                            onSelected(value)
-                            expanded = false
-                        }
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ProfileDetailRow(label: String, value: String) {
-    C1SurfaceCard(
-        modifier = Modifier.fillMaxWidth(),
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = C1Spacing.lg, vertical = C1Spacing.md),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = value,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium
-            )
-        }
-    }
-}
-
-private fun formatTimestamp(millis: Long): String {
-    if (millis <= 0L) return ""
-    return SimpleDateFormat("dd MMM, HH:mm", Locale.getDefault()).format(Date(millis))
 }

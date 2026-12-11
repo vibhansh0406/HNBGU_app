@@ -1,5 +1,6 @@
 package `in`.campusone.app.ui.screens.admin
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,43 +10,48 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.R
 import `in`.campusone.app.data.local.entity.SubjectEntity
-import `in`.campusone.app.ui.components.C1Button
-import `in`.campusone.app.ui.components.C1ButtonIntent
+import `in`.campusone.app.ui.components.C1Dialog
+import `in`.campusone.app.ui.components.C1Fab
 import `in`.campusone.app.ui.components.C1SectionHeader
+import `in`.campusone.app.ui.components.C1SuccessCheck
 import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.C1TextField
+import `in`.campusone.app.ui.components.C1IconButton
+import `in`.campusone.app.ui.components.rememberIsScrollingUp
+import `in`.campusone.app.ui.motion.rememberC1Haptics
 import `in`.campusone.app.ui.viewmodel.AdminViewModel
 import `in`.campusone.app.ui.viewmodel.AdminViewModel.AdminUiState
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -60,6 +66,17 @@ fun AdminSubjectsScreen(
     var subjectCode by rememberSaveable { mutableStateOf("") }
     var credits by rememberSaveable { mutableIntStateOf(4) }
     var isElective by rememberSaveable { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+    var showSaved by remember { mutableStateOf(false) }
+    val haptics = rememberC1Haptics()
+    LaunchedEffect(Unit) {
+        viewModel.successMessages.collect {
+            haptics.confirm()
+            showSaved = true
+            delay(2400)
+            showSaved = false
+        }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -67,26 +84,30 @@ fun AdminSubjectsScreen(
             TopAppBar(
                 title = { Text("Manage Subjects", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    C1IconButton(onClick = onBack, contentDescription = "Back") {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
                     }
                 }
             )
         },
         floatingActionButton = {
-            androidx.compose.material3.FloatingActionButton(onClick = {
-                editingSubject = null
-                subjectName = ""
-                subjectCode = ""
-                credits = 4
-                isElective = false
-                showDialog = true
-            }) {
-                Icon(Icons.Default.Add, contentDescription = "Add Subject")
-            }
+            C1Fab(
+                onClick = {
+                    editingSubject = null
+                    subjectName = ""
+                    subjectCode = ""
+                    credits = 4
+                    isElective = false
+                    showDialog = true
+                },
+                icon = Icons.Default.Add,
+                contentDescription = "Add Subject",
+                visible = listState.rememberIsScrollingUp()
+            )
         }
     ) { padding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 
@@ -94,6 +115,26 @@ fun AdminSubjectsScreen(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            item {
+                AnimatedVisibility(visible = showSaved) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        C1SuccessCheck(
+                            diameter = 28.dp,
+                            contentDescription = stringResource(R.string.success_done)
+                        )
+                        Text(
+                            text = stringResource(R.string.subject_saved),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
             items(uiState.subjects, key = { it.subjectId }) { subject ->
                 C1SurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
@@ -107,18 +148,18 @@ fun AdminSubjectsScreen(
                                 Text(text = "${subject.credits} credits ${if (subject.isElective) "• Elective" else ""}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                IconButton(onClick = {
+                                C1IconButton(onClick = {
                                     editingSubject = subject
                                     subjectName = subject.subjectName
                                     subjectCode = subject.subjectCode
                                     credits = subject.credits
                                     isElective = subject.isElective
                                     showDialog = true
-                                }) {
-                                    Icon(Icons.Default.Edit, contentDescription = "Edit")
+                                }, contentDescription = "Edit") {
+                                    Icon(Icons.Default.Edit, contentDescription = null)
                                 }
-                                IconButton(onClick = { viewModel.deleteSubject(subject.subjectId) }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Delete")
+                                C1IconButton(onClick = { viewModel.deleteSubject(subject.subjectId) }, contentDescription = "Delete") {
+                                    Icon(Icons.Default.Delete, contentDescription = null)
                                 }
                             }
                         }
@@ -170,10 +211,15 @@ private fun SubjectDialog(
     onDismiss: () -> Unit,
     onSave: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Subject") },
-        text = {
+    C1Dialog(
+        title = "Subject",
+        onDismiss = onDismiss,
+        confirmLabel = "Save",
+        onConfirm = onSave,
+        dismissLabel = "Cancel",
+        confirmEnabled = subjectName.isNotBlank() && subjectCode.isNotBlank(),
+        dismissOnClickOutside = false,
+        content = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 C1TextField(value = subjectName, onValueChange = onSubjectNameChange, label = "Subject Name", singleLine = true, modifier = Modifier.fillMaxWidth())
                 C1TextField(value = subjectCode, onValueChange = onSubjectCodeChange, label = "Subject Code", singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -183,20 +229,6 @@ private fun SubjectDialog(
                     Text("Elective", style = MaterialTheme.typography.bodyMedium)
                 }
             }
-        },
-        confirmButton = {
-            C1Button(
-                text = "Save",
-                onClick = onSave,
-                enabled = subjectName.isNotBlank() && subjectCode.isNotBlank()
-            )
-        },
-        dismissButton = {
-            C1Button(
-                text = "Cancel",
-                onClick = onDismiss,
-                intent = C1ButtonIntent.GHOST
-            )
         }
     )
 }

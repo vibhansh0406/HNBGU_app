@@ -36,17 +36,13 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,10 +55,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import `in`.campusone.app.R
+import `in`.campusone.app.ui.components.C1Button
+import `in`.campusone.app.ui.components.C1ButtonIntent
+import `in`.campusone.app.ui.components.C1ContentState
+import `in`.campusone.app.ui.components.C1Dialog
+import `in`.campusone.app.ui.components.C1EmptyState
+import `in`.campusone.app.ui.components.C1ErrorState
+import `in`.campusone.app.ui.components.C1LoadingState
+import `in`.campusone.app.ui.components.C1StateHost
 import `in`.campusone.app.data.local.entity.CampusEventEntity
 import `in`.campusone.app.data.local.entity.ClubEntity
 import `in`.campusone.app.data.local.entity.DirectoryContactEntity
@@ -278,6 +284,12 @@ fun FlagshipEventsAndClubsScreen(
         .filter { query.isBlank() || it.name.contains(query, true) || it.description.contains(query, true) }
     val approvedClubs = uiState.clubs.filter { it.isApproved && !it.isFlagged }
     val canCreate = uiState.profile.role == UserRole.CR || uiState.profile.role == UserRole.ADMIN || uiState.profile.role == UserRole.MODERATOR
+    val contentState = when {
+        uiState.isLoading -> C1ContentState.Loading
+        uiState.dataRefreshError -> C1ContentState.Error
+        events.isEmpty() && clubs.isEmpty() -> C1ContentState.Empty
+        else -> C1ContentState.Content
+    }
     Column(modifier = Modifier.fillMaxSize().background(CampusPageCanvas)) {
         FlagshipSubHeader(
             title = "Events & Clubs",
@@ -285,7 +297,11 @@ fun FlagshipEventsAndClubsScreen(
             subtitle = "Verified student activities and registered societies",
             actions = {
                 if (canCreate) {
-                    TextButton(onClick = { showCreate = true }) { Text("Create event", color = CampusPageGreen, fontWeight = FontWeight.SemiBold) }
+                    C1Button(
+                        text = "Create event",
+                        onClick = { showCreate = true },
+                        intent = C1ButtonIntent.PRIMARY
+                    )
                 }
             }
         )
@@ -306,14 +322,37 @@ fun FlagshipEventsAndClubsScreen(
                 }
             }
         }
+        C1StateHost(
+            state = contentState,
+            modifier = Modifier.fillMaxSize(),
+            loading = { C1LoadingState() },
+            empty = {
+                C1EmptyState(
+                    icon = Icons.Default.Event,
+                    title = stringResource(R.string.campus_empty_title),
+                    message = stringResource(R.string.campus_empty_hint),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            error = {
+                C1ErrorState(
+                    title = stringResource(R.string.campus_refresh_error_title),
+                    message = stringResource(R.string.campus_refresh_error_hint),
+                    retryLabel = stringResource(R.string.action_retry),
+                    onRetry = viewModel::refreshStudyAndCampus
+                )
+            },
+            content = {
         LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 15.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
             item { FlagshipSectionTitle("Verified Events", events.size.toString() + " published") }
             if (events.isEmpty()) {
                 item {
-                    FlagshipCard {
-                        Text("No events match this view", fontWeight = FontWeight.SemiBold, color = CampusPageInk)
-                        Text("New verified events will appear here when published by an approved society.", fontSize = 12.sp, color = CampusPageMuted)
-                    }
+                    C1EmptyState(
+                        icon = Icons.Default.Event,
+                        title = stringResource(R.string.events_empty_title),
+                        message = stringResource(R.string.events_empty_hint),
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
             items(events, key = { "event_" + it.id }) { event ->
@@ -322,16 +361,20 @@ fun FlagshipEventsAndClubsScreen(
             item { FlagshipSectionTitle("Institutional Society Directory", clubs.size.toString() + " approved societies") }
             if (clubs.isEmpty()) {
                 item {
-                    FlagshipCard {
-                        Text("No approved societies available", fontWeight = FontWeight.SemiBold, color = CampusPageInk)
-                        Text("Society pages appear after moderator approval.", fontSize = 12.sp, color = CampusPageMuted)
-                    }
+                    C1EmptyState(
+                        icon = Icons.Default.Groups,
+                        title = stringResource(R.string.clubs_empty_title),
+                        message = stringResource(R.string.clubs_empty_hint),
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
             items(clubs, key = { "club_" + it.id }) { club ->
                 FlagshipClubCard(club, onFollow = { viewModel.toggleFollowClub(club.id, !club.isFollowedByMe) })
             }
         }
+        }
+    )
     }
     if (showCreate) {
         var clubIndex by rememberSaveable { mutableIntStateOf(0) }
@@ -340,16 +383,40 @@ fun FlagshipEventsAndClubsScreen(
         var venue by rememberSaveable { mutableStateOf("") }
         var categoryInput by rememberSaveable { mutableStateOf("TECH") }
         var daysInput by rememberSaveable { mutableStateOf("7") }
-        AlertDialog(
-            onDismissRequest = { showCreate = false },
-            title = { Text("Propose campus event") },
-            text = {
+        C1Dialog(
+            title = "Propose campus event",
+            onDismiss = { showCreate = false },
+            confirmLabel = "Submit proposal",
+            onConfirm = {
+                val club = approvedClubs[clubIndex.coerceIn(0, approvedClubs.lastIndex)]
+                val days = daysInput.toInt()
+                viewModel.createClubEvent(
+                    club.id,
+                    club.name,
+                    categoryInput.trim().uppercase(Locale.ROOT),
+                    title.trim(),
+                    description.trim(),
+                    venue.trim(),
+                    if (days == 0) "Today" else "In " + days + " days",
+                    days
+                )
+                showCreate = false
+            },
+            dismissLabel = "Cancel",
+            confirmEnabled = approvedClubs.isNotEmpty() && title.isNotBlank() && venue.isNotBlank() &&
+                (daysInput.toIntOrNull() ?: 0) in 0..365,
+            dismissOnClickOutside = false,
+            content = {
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     if (approvedClubs.isEmpty()) {
                         Text("An approved society is required before an event can be proposed.", color = CampusPageMuted, fontSize = 12.sp)
                     } else {
                         Text("Society: " + approvedClubs[clubIndex.coerceIn(0, approvedClubs.lastIndex)].name, color = CampusPageMuted, fontSize = 12.sp)
-                        TextButton(onClick = { clubIndex = (clubIndex + 1) % approvedClubs.size }) { Text("Choose another society") }
+                        C1Button(
+                            text = "Choose another society",
+                            onClick = { clubIndex = (clubIndex + 1) % approvedClubs.size },
+                            intent = C1ButtonIntent.GHOST
+                        )
                     }
                     OutlinedTextField(title, { title = it }, label = { Text("Event title") }, singleLine = true)
                     OutlinedTextField(categoryInput, { categoryInput = it }, label = { Text("Category (TECH / CULTURAL / SPORTS)") }, singleLine = true)
@@ -357,19 +424,7 @@ fun FlagshipEventsAndClubsScreen(
                     OutlinedTextField(venue, { venue = it }, label = { Text("Venue") }, singleLine = true)
                     OutlinedTextField(daysInput, { daysInput = it.filter(Char::isDigit).take(3) }, label = { Text("Days from now") }, singleLine = true)
                 }
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = approvedClubs.isNotEmpty() && title.isNotBlank() && venue.isNotBlank() && (daysInput.toIntOrNull() ?: 0) in 0..365,
-                    onClick = {
-                        val club = approvedClubs[clubIndex.coerceIn(0, approvedClubs.lastIndex)]
-                        val days = daysInput.toInt()
-                        viewModel.createClubEvent(club.id, club.name, categoryInput.trim().uppercase(Locale.ROOT), title.trim(), description.trim(), venue.trim(), if (days == 0) "Today" else "In " + days + " days", days)
-                        showCreate = false
-                    }
-                ) { Text("Submit proposal") }
-            },
-            dismissButton = { TextButton(onClick = { showCreate = false }) { Text("Cancel") } }
+            }
         )
     }
 }
@@ -403,7 +458,11 @@ private fun FlagshipEventCard(event: CampusEventEntity, onRsvp: (EventRsvpStatus
             FilterChip(selected = event.myRsvpStatus == "GOING", onClick = { onRsvp(if (event.myRsvpStatus == "GOING") EventRsvpStatus.NONE else EventRsvpStatus.GOING) }, label = { Text("Going " + event.goingCount, fontSize = 10.sp) })
             FilterChip(selected = event.myRsvpStatus == "INTERESTED", onClick = { onRsvp(if (event.myRsvpStatus == "INTERESTED") EventRsvpStatus.NONE else EventRsvpStatus.INTERESTED) }, label = { Text("Interested " + event.interestedCount, fontSize = 10.sp) })
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = onReport) { Text("Report", color = CampusPageMuted, fontSize = 11.sp) }
+            C1Button(
+                text = "Report",
+                onClick = onReport,
+                intent = C1ButtonIntent.GHOST
+            )
         }
     }
 }
@@ -428,7 +487,11 @@ private fun FlagshipClubCard(club: ClubEntity, onFollow: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(club.contactEmail, modifier = Modifier.weight(1f), fontSize = 10.sp, color = CampusPageMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (club.contactEmail.isNotBlank()) {
-                TextButton(onClick = onFollow) { Text(if (club.isFollowedByMe) "Joined" else "Join society", color = CampusPageGreen) }
+                C1Button(
+                    text = if (club.isFollowedByMe) "Joined" else "Join society",
+                    onClick = onFollow,
+                    intent = C1ButtonIntent.PRIMARY
+                )
             }
         }
     }
@@ -453,13 +516,23 @@ fun FlagshipLostAndFoundScreen(
     val pendingClaims = uiState.contactRequests.filter { request ->
         request.status == "PENDING" && uiState.lostFoundItems.any { it.id == request.itemId && it.posterUid == uiState.profile.uid }
     }
+    val contentState = when {
+        uiState.isLoading -> C1ContentState.Loading
+        uiState.dataRefreshError -> C1ContentState.Error
+        uiState.lostFoundItems.isEmpty() -> C1ContentState.Empty
+        else -> C1ContentState.Content
+    }
     Column(modifier = Modifier.fillMaxSize().background(CampusPageCanvas)) {
         FlagshipSubHeader(
             title = "Lost & Found",
             onBack = onBack,
             subtitle = "Campus recovery board",
             actions = {
-                TextButton(onClick = { showAdd = true }) { Text("Report item", fontWeight = FontWeight.SemiBold) }
+                C1Button(
+                    text = "Report item",
+                    onClick = { showAdd = true },
+                    intent = C1ButtonIntent.PRIMARY
+                )
             }
         )
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -489,6 +562,27 @@ fun FlagshipLostAndFoundScreen(
                 }
             }
         }
+        C1StateHost(
+            state = contentState,
+            modifier = Modifier.fillMaxSize(),
+            loading = { C1LoadingState() },
+            empty = {
+                C1EmptyState(
+                    icon = Icons.Default.Folder,
+                    title = stringResource(R.string.lostfound_empty_title),
+                    message = stringResource(R.string.lostfound_empty_hint),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            error = {
+                C1ErrorState(
+                    title = stringResource(R.string.campus_refresh_error_title),
+                    message = stringResource(R.string.campus_refresh_error_hint),
+                    retryLabel = stringResource(R.string.action_retry),
+                    onRetry = viewModel::refreshStudyAndCampus
+                )
+            },
+            content = {
         LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 15.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (pendingClaims.isNotEmpty()) {
                 item { FlagshipSectionTitle("Claim requests", pendingClaims.size.toString() + " awaiting your response") }
@@ -498,7 +592,12 @@ fun FlagshipLostAndFoundScreen(
                         Text(request.message, fontSize = 11.sp, color = CampusPageMuted)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FlagshipPrimaryButton("Accept & share", onClick = { viewModel.respondToClaimRequest(request, true) }, modifier = Modifier.weight(1f))
-                            OutlinedButton(onClick = { viewModel.respondToClaimRequest(request, false) }, modifier = Modifier.weight(1f)) { Text("Ignore") }
+                            C1Button(
+                                text = "Ignore",
+                                onClick = { viewModel.respondToClaimRequest(request, false) },
+                                intent = C1ButtonIntent.OUTLINED,
+                                modifier = Modifier.weight(1f)
+                            )
                         }
                     }
                 }
@@ -506,16 +605,20 @@ fun FlagshipLostAndFoundScreen(
             item { FlagshipSectionTitle("Reported items", visible.size.toString() + " open reports") }
             if (visible.isEmpty()) {
                 item {
-                    FlagshipCard {
-                        Text("No matching reports", fontWeight = FontWeight.Bold, color = CampusPageInk)
-                        Text("Try a different search or report a lost/found item to get started.", fontSize = 12.sp, color = CampusPageMuted)
-                    }
+                    C1EmptyState(
+                        icon = Icons.Default.Folder,
+                        title = stringResource(R.string.lostfound_empty_title),
+                        message = stringResource(R.string.lostfound_empty_hint),
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
             items(visible, key = { it.id }) { item ->
                 FlagshipLostFoundCard(item, isOwner = item.posterUid == uiState.profile.uid, onClaim = { claimItem = item }, onResolve = { viewModel.resolveLostFound(item.id) }, onReport = { viewModel.reportLostFound(item.id) })
             }
         }
+        }
+    )
     }
     if (showAdd) {
         FlagshipLostFoundReportDialog(onDismiss = { showAdd = false }) { itemType, category, title, description, location, contact ->
@@ -525,17 +628,23 @@ fun FlagshipLostAndFoundScreen(
     }
     claimItem?.let { item ->
         var message by remember(item.id) { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { claimItem = null },
-            title = { Text("Verify claim · " + item.itemTitle) },
-            text = {
+        C1Dialog(
+            title = "Verify claim · " + item.itemTitle,
+            onDismiss = { claimItem = null },
+            confirmLabel = "Send request",
+            onConfirm = {
+                viewModel.sendClaimRequest(item, message.trim())
+                claimItem = null
+            },
+            dismissLabel = "Cancel",
+            confirmEnabled = message.isNotBlank(),
+            dismissOnClickOutside = false,
+            content = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Describe a detail that helps the poster verify ownership. Contact information stays private until accepted.", fontSize = 12.sp, color = CampusPageMuted)
                     OutlinedTextField(value = message, onValueChange = { message = it }, label = { Text("Verification message") }, minLines = 3)
                 }
-            },
-            confirmButton = { TextButton(enabled = message.isNotBlank(), onClick = { viewModel.sendClaimRequest(item, message.trim()); claimItem = null }) { Text("Send request") } },
-            dismissButton = { TextButton(onClick = { claimItem = null }) { Text("Cancel") } }
+            }
         )
     }
 }
@@ -577,7 +686,11 @@ private fun FlagshipLostFoundCard(item: LostFoundEntity, isOwner: Boolean, onCla
                 } else {
                     FlagshipPrimaryButton("Mark resolved", onResolve, modifier = Modifier.weight(1f))
                 }
-                TextButton(onClick = onReport) { Text("Report", color = CampusPageMuted, fontSize = 11.sp) }
+                C1Button(
+                    text = "Report",
+                    onClick = onReport,
+                    intent = C1ButtonIntent.GHOST
+                )
             }
         }
     }
@@ -594,10 +707,24 @@ private fun FlagshipLostFoundReportDialog(
     var description by rememberSaveable { mutableStateOf("") }
     var location by rememberSaveable { mutableStateOf("") }
     var contact by rememberSaveable { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Report an item") },
-        text = {
+    C1Dialog(
+        title = "Report an item",
+        onDismiss = onDismiss,
+        confirmLabel = "Submit report",
+        onConfirm = {
+            onSubmit(
+                type,
+                category.uppercase(Locale.ROOT),
+                title.trim(),
+                description.trim(),
+                location.trim(),
+                contact.trim()
+            )
+        },
+        dismissLabel = "Cancel",
+        confirmEnabled = title.isNotBlank() && location.isNotBlank() && contact.isNotBlank(),
+        dismissOnClickOutside = false,
+        content = {
             Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     listOf("LOST", "FOUND").forEach { option ->
@@ -610,9 +737,7 @@ private fun FlagshipLostFoundReportDialog(
                 OutlinedTextField(value = location, onValueChange = { location = it }, label = { Text("Last seen / found at") }, singleLine = true)
                 OutlinedTextField(value = contact, onValueChange = { contact = it }, label = { Text("Preferred contact (private)") }, singleLine = true)
             }
-        },
-        confirmButton = { TextButton(enabled = title.isNotBlank() && location.isNotBlank() && contact.isNotBlank(), onClick = { onSubmit(type, category.uppercase(Locale.ROOT), title.trim(), description.trim(), location.trim(), contact.trim()) }) { Text("Submit report") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        }
     )
 }
 
@@ -640,6 +765,12 @@ fun FlagshipCampusDirectoryScreen(
     val emergency = filtered.filter { it.isEmergencyOrImportant }
     val regular = filtered.filterNot { it.isEmergencyOrImportant }
     val grouped = regular.groupBy { it.department }
+    val contentState = when {
+        uiState.isLoading -> C1ContentState.Loading
+        uiState.dataRefreshError -> C1ContentState.Error
+        uiState.directoryContacts.isEmpty() -> C1ContentState.Empty
+        else -> C1ContentState.Content
+    }
 
     Column(modifier = Modifier.fillMaxSize().background(CampusPageCanvas)) {
         FlagshipSubHeader(
@@ -668,6 +799,27 @@ fun FlagshipCampusDirectoryScreen(
                 }
             }
         }
+        C1StateHost(
+            state = contentState,
+            modifier = Modifier.fillMaxSize(),
+            loading = { C1LoadingState() },
+            empty = {
+                C1EmptyState(
+                    icon = Icons.Default.Search,
+                    title = stringResource(R.string.directory_empty_title),
+                    message = stringResource(R.string.directory_empty_hint),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            error = {
+                C1ErrorState(
+                    title = stringResource(R.string.campus_refresh_error_title),
+                    message = stringResource(R.string.campus_refresh_error_hint),
+                    retryLabel = stringResource(R.string.action_retry),
+                    onRetry = viewModel::refreshStudyAndCampus
+                )
+            },
+            content = {
         LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 15.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (emergency.isNotEmpty()) {
                 item { FlagshipSectionTitle("Emergency & Priority Desk", emergency.size.toString() + " priority contacts") }
@@ -693,27 +845,37 @@ fun FlagshipCampusDirectoryScreen(
             }
             if (filtered.isEmpty()) {
                 item {
-                    FlagshipCard {
-                        Text("No contacts found", fontWeight = FontWeight.Bold, color = CampusPageInk)
-                        Text("Try another campus, category or search term. Contact information is shown only when available in the verified directory.", fontSize = 12.sp, color = CampusPageMuted)
-                    }
+                    C1EmptyState(
+                        icon = Icons.Default.Search,
+                        title = stringResource(R.string.directory_empty_title),
+                        message = stringResource(R.string.directory_empty_hint),
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
         }
+        }
+    )
     }
     correction?.let { contact ->
         var value by remember(contact.id) { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { correction = null },
-            title = { Text("Suggest directory correction") },
-            text = {
+        C1Dialog(
+            title = "Suggest directory correction",
+            onDismiss = { correction = null },
+            confirmLabel = "Submit",
+            onConfirm = {
+                viewModel.submitDirectoryCorrection(contact.id, contact.name, value.trim())
+                correction = null
+            },
+            dismissLabel = "Cancel",
+            confirmEnabled = value.isNotBlank(),
+            dismissOnClickOutside = false,
+            content = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("For " + contact.name, fontSize = 12.sp, color = CampusPageMuted)
                     OutlinedTextField(value = value, onValueChange = { value = it }, label = { Text("Proposed update") }, minLines = 3)
                 }
-            },
-            confirmButton = { TextButton(enabled = value.isNotBlank(), onClick = { viewModel.submitDirectoryCorrection(contact.id, contact.name, value.trim()); correction = null }) { Text("Submit") } },
-            dismissButton = { TextButton(onClick = { correction = null }) { Text("Cancel") } }
+            }
         )
     }
 }
@@ -736,8 +898,8 @@ private fun FlagshipDirectoryContactCard(
             }
             if (contact.phone.isNotBlank() || contact.email.isNotBlank()) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (contact.phone.isNotBlank()) Surface(color = CampusPageGreenSoft, shape = CircleShape, modifier = Modifier.clickable(onClick = onCall)) { Icon(Icons.Default.Call, contentDescription = "Call " + contact.name, tint = CampusPageGreen, modifier = Modifier.padding(10.dp).size(18.dp)) }
-                    if (contact.email.isNotBlank()) Surface(color = CampusPageBlue, shape = CircleShape, modifier = Modifier.clickable(onClick = onEmail)) { Icon(Icons.Default.Email, contentDescription = "Email " + contact.name, tint = extendedColors.info, modifier = Modifier.padding(10.dp).size(18.dp)) }
+                    if (contact.phone.isNotBlank()) Surface(color = CampusPageGreenSoft, shape = CircleShape, modifier = Modifier.size(48.dp).clickable(onClick = onCall)) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Call, contentDescription = "Call " + contact.name, tint = CampusPageGreen, modifier = Modifier.size(20.dp)) } }
+                    if (contact.email.isNotBlank()) Surface(color = CampusPageBlue, shape = CircleShape, modifier = Modifier.size(48.dp).clickable(onClick = onEmail)) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Email, contentDescription = "Email " + contact.name, tint = extendedColors.info, modifier = Modifier.size(20.dp)) } }
                 }
             }
         }
@@ -745,6 +907,10 @@ private fun FlagshipDirectoryContactCard(
             Spacer(Modifier.height(6.dp))
             Text((if (contact.phone.isNotBlank()) contact.phone else "") + (if (contact.phone.isNotBlank() && contact.email.isNotBlank()) " · " else "") + (if (contact.email.isNotBlank()) contact.email else ""), fontSize = 10.sp, color = CampusPageMuted)
         }
-        TextButton(onClick = onCorrection, contentPadding = PaddingValues(0.dp)) { Text("Suggest correction", fontSize = 10.sp, color = CampusPageGreen) }
+        C1Button(
+            text = "Suggest correction",
+            onClick = onCorrection,
+            intent = C1ButtonIntent.PRIMARY
+        )
     }
 }

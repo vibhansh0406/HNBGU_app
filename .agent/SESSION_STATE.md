@@ -1,64 +1,27 @@
 # CampusOne UI/UX upgrade — session resume state
 
 ## Where we are
-- **Branch:** `security/hardening-2026-11` (current HEAD)
-- **Last commit:** `fb02249 Fix MotionModifiers addRect overload and MainActivity signInInFlight reference`
-- **Phases 0–5:** DONE and committed (ancestors of HEAD): `cf13ba7` (Phase 0-4), `c55f558`, `d497193`, `1a0adae`, `9be44c0` (Phase 5), plus build-fix commits `6b9d930`, `864526d`, `7c53a68`, `7da00e1`, `fb02249`.
-- **Phase 6:** NOT started. Nothing from Phase 6 exists in the repo yet.
+- Branch: `ui/system-v2` (draft PR #27, base `main`). Never push `main`, never merge.
+- Last commits: `20c432c` real study refresh state, `8cffa52` campus screens `C1StateHost`, `2a2a1f6` Settings/More i18n, `3bf45de` success confirmations + assignment undo. CI (`verify` = `gradle assembleRelease`) is green on all of them.
+- Gradle cannot run in the agent sandbox. CI is the build check; run `gh pr checks 27`.
 
-## What is already applied (do not redo)
-- Phase 0: `Motion.kt`, `MotionModifiers.kt`, `ScreenTransitions.kt`, `C1Fonts.kt`, `AttendanceRing.kt` (overwritten), `C1BottomBar.kt`, `RidgeBackdrop.kt`, `HomeHero.kt`, `BrandScreens.kt`; font blocks removed from `C1DesignSystem.kt`; `LocalReducedMotion` added to `Theme.kt`.
-- Phase 1: `MainActivity.kt` — bottom bar with `C1BottomBar`/`C1NavDestination` (GridView icon), `fadeThrough` tab transition, splash↔root `AnimatedContent` crossfade (delay 900), `BrandSignIn`/`BrandSplash`, `signInInFlight` flag moved to Activity (button re-enables on cancel), `isSigningIn` param on `CampusOneRoot`. Old `SignInScreen`/`SplashScreen` deleted.
-- Phase 2: `HomeScreen.kt` — `NextClassHero`, `sessionEntrance` on header/hero/attendance, stable keys on other items, tile entrance removed, bell badge param + clip fix, `targetPercentage` on ring. `MainActivity` passes `unreadNotifications`.
-- Phase 3: `C1Components.kt` — card semantics `mergeDescendants` only when clickable, `C1Springs.press()` press animation, button spinner contrast, skeletons → `shimmer`. `FlagshipCard` wraps `C1SurfaceCard`.
-- Phase 4: More hub refactored → `MoreHubBody(activeScreen, navigateTo, ...)` internal, 64 `navigateTo(X)` calls, `MoreHubHost.kt` generated (public `MoreHubScreen` with original signature). `MainActivity` unchanged.
-- Phase 5: `animate_items.py` (54 lists → `animateItem()`), `copy_cleanup.py` (sentence-case), `attendance_strings.py` (39 hard-coded strings → `attf_*` en+hi), stepper haptics.
+## Done on this branch (do not redo)
+- UI system v2 foundation: `C1Button` (spinner keeps size, tap debounce), `C1Dialog`/`C1ConfirmDialog`, `C1ActionBar`, `C1ButtonRow`, `C1DataTable`, `C1StateHost`, `C1Fab`, `C1ListRow`, `C1SuccessCheck`, `C1AnimatedCount`.
+- Raw widgets migrated: no raw `AlertDialog`/`Button`/`TextButton`/`FloatingActionButton` in screens. Remaining ones are `AppGateScreens.kt` (protected), `C1Components.kt`/`C1Layouts.kt` internals.
+- Dead duplicates deleted (zero call sites): `C1TopBar`, `C1ToggleButton`, `C1LoadingSkeleton`, `C1SegmentedButton` + `C1SegmentedButtonColors`, `C1ListItem`, `C1SearchBar`. `C1Skeleton` is kept because `C1SkeletonRows` uses it.
+- Step 7 (study split): `NotesAndPyqScreen.kt`, `AssignmentsScreen.kt`, `ExamsSyllabusScreen.kt`, `PrivacyPolicyScreen.kt` extracted from `StudyAndCampusScreens.kt`; `MoreHubScreen.kt` was extracted earlier. `StudyAndCampusScreens.kt` now only holds `MoreSubScreen`, `screenParent`, `requestableRoles`.
+- Step 3 (partial): attendance history uses `C1DataTable` in `AttendanceScreen.kt` (new `attendance_col_subject/date/status` strings, en + hi). `C1AnimatedCount` on the attendance percentage. Exam schedule uses `C1DataTable` in `ExamsSyllabusScreen.kt` (new `exams_col_*` strings, en + hi). Admin timetable import history uses `C1DataTable` in `AdminTimetableScreen.kt` (new `timetable_imports_*`, `action_delete` strings, en + hi). GPA rows are editable forms (grade dropdown, credits input), not tabular — do not force them into `C1DataTable`.
+- Step 4: `StudyAndCampusUiState.isLoading` / `dataRefreshError` are now real (`StudyRefreshState` enum + `_studyRefreshState` flow combined into `uiState`; `refreshStudyAndCampus()` runs `ensureStudyAndCampusSeeded(forceRefresh = true)` and compares `repository.syncFailureCount()` before/after, rethrowing `CancellationException`). Wired into `AssignmentsScreen`, `TimetableScreen` retry, `NotesAndPyqScreen` (`C1StateHost` + PTR + skeletons), and `FlagshipCampusScreens` Events/Clubs, Lost & Found, Directory (`C1StateHost`, `campus_empty_*` / `campus_refresh_error_*` strings). Known limitation: Timetable uses `CoreUiState`; `refreshTimetable()` emits failure messages but does not expose a refresh flag, so its PTR spinner is not driven during refresh.
+- Step 5 (done): success confirmation rows (`C1SuccessCheck` + `rememberC1Haptics().confirm()`) after attendance mark (`AttendanceScreen`), subject save (`AdminSubjectsScreen`), timetable publish/import (`AdminTimetableScreen`), notes upload (`NotesAndPyqScreen`), assignment save (`AssignmentsScreen`). `AdminViewModel.successMessages` and `StudyAndCampusViewModel.successMessages` carry the success signal; `_statusMessages` stays as the global snackbar for detail text, and `AdminViewModel.messages` is now consumed by the `MoreHubScreen` snackbar host so failures are visible. Undo delete in `AdminAssignmentsScreen`: hide id via `hiddenAssignmentIds`, `animateItem()`, `showUndo` (`C1Feedback.kt`, first use), commit `viewModel.deleteAssignment` only when undo not pressed — safe because remote delete is deferred until the VM call. Community deletes stay remote-first (no undo); Lost & Found resolve does not remove from list. MoreHub keeps `AnimatedContent` + `sharedAxisX`. Follow-up done: exam save (`ExamsSyllabusScreen`) and semester save (`FlagshipGpaScreen`) show `C1SuccessCheck` rows; `exam_saved`/`gpa_saved` added en + hi.
+- Step 6 (partial, follows Step 5): lazy lists have keys; most screens collect with `collectAsStateWithLifecycle`; directory call/email tap targets are 48dp; all icon-only actions use `C1IconButton`, which enforces `C1Height.touch` (48dp) and takes a content description. Settings screen and More hub titles/role-request dialog fully localized (en + hi). Manual-only checks remain: 1.3x font scale and 320dp width on a device (no emulator in sandbox).
+- Step 7: `CommunityScreens.kt` split — `NotificationsScreen.kt` and `StudentProfileScreen.kt` extracted; hub file keeps its feature code. Local `ConfirmDialog` wrapper replaced with `C1ConfirmDialog(destructive = true)`.
 
-## What remains — Phase 6 (in order, one commit each)
+## Remaining (in order)
+1. Step 6: manual device checks only — font scale 1.3x, 320dp phone, TalkBack pass, Hindi walkthrough. Cannot run locally; do on a device before undrafting PR #27.
+2. Step 3 cleanup (optional): old `CampusLifeScreens.kt` list functions are unreachable from `MoreHubScreen`; leave until a dedicated cleanup PR.
+3. Do not touch: signing/release workflows, Supabase SQL, Room entities/migrations, sync repositories, `AppGate`.
 
-### 6.1 Predictive back — DONE (commit 68c1b4c `ui: phase 6.1 predictive back`)
-### 6.2 Title collapse — DONE (commit 6e90b13 `ui: phase 6.2 title collapse`)
-### 6.3 Notices container transform — DONE (commit 42b1432 `ui: phase 6.3 notice shared transition`)
-
-## Phase 6 COMPLETE — all three steps committed on branch `feat/ui-phase-6`, plus 1 refine commit
-
-### Commits
-- `68c1b4c` — ui: phase 6.1 predictive back
-- `6e90b13` — ui: phase 6.2 title collapse
-- `42b1432` — ui: phase 6.3 notice shared transition
-- `c347e80` — ui: phase 6 refine - fix missing import and import order
-
-### Refinements made
-- Added missing `import androidx.compose.animation.rememberSharedContentState` in `NoticeSharedTransition.kt`
-- Fixed import order in `NoticeBoardScreen.kt` (`C1LoadingState` before `rememberTitleCollapse`)
-- All files pass brace-balance check (except MainActivity.kt which was already unbalanced per ktscan.py due to backtick package name — pre-existing, not caused by my changes)
-
-## Source files available (attachments, NOT yet in repo)
-- `.andcode-attachments/PredictiveBack.kt` (6.1)
-- `.andcode-attachments/TitleCollapse.kt` (6.2)
-- `.andcode-attachments/NoticeSharedTransition.kt` (6.3) — `NoticeSharedTransition-1.kt` is a duplicate
-- `.andcode-attachments/MoreHubHost.generated.kt` (Phase 4 reference, already applied)
-- `.andcode-attachments/StudyAndCampusScreens.diff` (Phase 4 reference)
-- Phase 4/5 scripts already run: `refactor_more_hub.py`, `animate_items.py`, `copy_cleanup.py`, `attendance_strings.py`
-- **Missing:** Phase 6 Python scripts (`enable_predictive_back.py`, `patch_header_collapse.py`, `refactor_notice_shared.py`) are NOT in attachments.
-
-## Build environment (read-only here)
-- No Java (`java: command not found`), no Android SDK (`sdk.dir=/path/to/your/android/sdk` placeholder, `ANDROID_HOME` empty).
-- `./gradlew assembleDebug` / `lintDebug` / `assembleRelease` **cannot run** in this session.
-- First build expected to need small import/API fixes (per guide). Fix locally, keep design as written.
-
-## Definition of done (from AGENT_GUIDE_P0-3.md §4 + AGENT_GUIDE_P4-6.md Final QA)
-- `assembleDebug` + `lintDebug` pass, no new lint errors; `assembleRelease` (R8) passes.
-- Cold start: ridges rise, mark springs, crossfade into sign-in/Home; no colour flash.
-- Cancel Google picker: button usable again.
-- Home: header/hero/attendance enter once per session; instant on tab return.
-- Ring fills from 0 on first view, target notch shows, no overshoot.
-- Bottom bar: single pill travels, haptic tick, badge pops, TalkBack "Tab, selected".
-- More hub: forward/back transitions; notification deep links land right; admin guard holds.
-- Light/dark, Hindi locale, font scale 1.3x, 360dp: no clipping/overlap; no English on attendance screen.
-- Animator duration scale off: no loops.
-- TalkBack: buttons in non-clickable cards separately focusable.
-- `DESIGN.md` Motion section added (guide §5).
-
-## Next physical action
-Start Phase 6.1: copy `PredictiveBack.kt` into `ui/motion/`, then apply the host wrap (hand-apply since `enable_predictive_back.py` is missing), commit, and report that the build could not be compiled locally (no SDK/Java).
+## Rules that bit us before
+- One concern per commit, whole files only, and check `gh pr checks 27` after every push.
+- Keep public composable names and existing parameters; new parameters only as optional with defaults.
+- Every new user-facing string goes to `values/strings.xml` AND `values-hi/strings.xml`.

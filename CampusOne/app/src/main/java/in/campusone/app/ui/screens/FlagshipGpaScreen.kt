@@ -1,6 +1,7 @@
 package `in`.campusone.app.ui.screens
 
 import `in`.campusone.app.ui.theme.c1ScreenBackground
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,23 +25,19 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -51,17 +48,27 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import `in`.campusone.app.R
+import `in`.campusone.app.ui.components.C1Button
+import `in`.campusone.app.ui.components.C1ButtonIntent
+import `in`.campusone.app.ui.components.C1Dialog
+import `in`.campusone.app.ui.components.C1IconButton
+import `in`.campusone.app.ui.components.C1SuccessCheck
+import `in`.campusone.app.ui.motion.rememberC1Haptics
 import `in`.campusone.app.domain.usecase.CourseGradeInput
 import `in`.campusone.app.domain.usecase.GradingScaleType
 import `in`.campusone.app.domain.usecase.GpaCalculator
 import `in`.campusone.app.ui.viewmodel.StudyAndCampusUiState
+import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.theme.extendedColors
 import `in`.campusone.app.ui.viewmodel.StudyAndCampusViewModel
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 private val GpaGreen: Color
     @Composable get() = extendedColors.brandForeground
@@ -94,6 +101,16 @@ fun FlagshipGpaCalculatorScreen(
     val baselineCgpa = if (pastCredits > 0) pastPoints / pastCredits.toDouble() else null
     val current = uiState.gpaResult
     val maximum = uiState.gpaScaleType.maxScalePoint.toFloat()
+    var showSemesterSaved by remember { mutableStateOf(false) }
+    val haptics = rememberC1Haptics()
+    LaunchedEffect(Unit) {
+        viewModel.successMessages.collect {
+            haptics.confirm()
+            showSemesterSaved = true
+            delay(2400)
+            showSemesterSaved = false
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize().background(GpaCanvas)) {
         FlagshipSubHeader(
@@ -107,6 +124,28 @@ fun FlagshipGpaCalculatorScreen(
             contentPadding = PaddingValues(horizontal = 15.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            item {
+                AnimatedVisibility(visible = showSemesterSaved) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = C1Spacing.xs),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)
+                    ) {
+                        C1SuccessCheck(
+                            diameter = 28.dp,
+                            contentDescription = stringResource(R.string.success_done)
+                        )
+                        Text(
+                            text = stringResource(R.string.gpa_saved),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
             item {
                 FlagshipCard(containerColor = MaterialTheme.colorScheme.primaryContainer) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -190,11 +229,12 @@ fun FlagshipGpaCalculatorScreen(
                         Text("Semester " + uiState.profile.semester + " course matrix", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = GpaInk)
                         Text(uiState.gpaCourses.size.toString() + " subjects · " + uiState.gpaCourses.sumOf { it.credits } + " credits entered", fontSize = 11.sp, color = GpaMuted)
                     }
-                    Button(onClick = { showAdd = true }, shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Add subject", fontSize = 11.sp)
-                    }
+                    C1Button(
+                        onClick = { showAdd = true },
+                        text = "Add subject",
+                        intent = C1ButtonIntent.PRIMARY,
+                        icon = { Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                    )
                 }
             }
             if (uiState.gpaCourses.isEmpty()) {
@@ -253,22 +293,23 @@ fun FlagshipGpaCalculatorScreen(
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FlagshipPrimaryButton("Save projection", onClick = viewModel::saveSemesterToHistory, modifier = Modifier.weight(1f))
-                    OutlinedButton(
+                    C1Button(
                         onClick = {
                             for (index in uiState.gpaCourses.indices.reversed()) viewModel.removeGpaCourse(index)
                         },
+                        text = "Reset",
+                        intent = C1ButtonIntent.OUTLINED,
                         modifier = Modifier.height(46.dp),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Text("Reset", fontSize = 11.sp)
-                    }
+                        icon = { Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                    )
                 }
-                OutlinedButton(onClick = { viewModel.exportGpaPdf(context) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
-                    Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(17.dp))
-                    Spacer(Modifier.width(7.dp))
-                    Text("Export academic projection PDF")
-                }
+                C1Button(
+                    onClick = { viewModel.exportGpaPdf(context) },
+                    text = "Export academic projection PDF",
+                    intent = C1ButtonIntent.OUTLINED,
+                    modifier = Modifier.fillMaxWidth(),
+                    icon = { Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(17.dp)) }
+                )
             }
         }
     }
@@ -278,27 +319,27 @@ fun FlagshipGpaCalculatorScreen(
         var name by rememberSaveable { mutableStateOf("") }
         var credits by rememberSaveable { mutableStateOf("4") }
         var grade by rememberSaveable { mutableStateOf("8") }
-        AlertDialog(
-            onDismissRequest = { showAdd = false },
-            title = { Text("Add semester subject") },
-            text = {
+        C1Dialog(
+            title = "Add semester subject",
+            onDismiss = { showAdd = false },
+            confirmLabel = "Add subject",
+            onConfirm = {
+                viewModel.addGpaCourse(code.trim(), name.trim(), credits.toInt(), grade.toDouble())
+                showAdd = false
+            },
+            dismissLabel = "Cancel",
+            confirmEnabled = code.isNotBlank() && name.isNotBlank() &&
+                (credits.toIntOrNull() ?: 0) in 1..10 &&
+                (grade.toDoubleOrNull() ?: -1.0) in 0.0..uiState.gpaScaleType.maxScalePoint,
+            dismissOnClickOutside = false,
+            content = {
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     OutlinedTextField(code, { code = it }, label = { Text("Subject code") }, singleLine = true)
                     OutlinedTextField(name, { name = it }, label = { Text("Subject name") }, singleLine = true)
                     OutlinedTextField(credits, { credits = it.filter(Char::isDigit) }, label = { Text("Credits") }, singleLine = true)
                     OutlinedTextField(grade, { grade = it }, label = { Text("Grade point") }, singleLine = true)
                 }
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = code.isNotBlank() && name.isNotBlank() && (credits.toIntOrNull() ?: 0) in 1..10 && (grade.toDoubleOrNull() ?: -1.0) in 0.0..uiState.gpaScaleType.maxScalePoint,
-                    onClick = {
-                        viewModel.addGpaCourse(code.trim(), name.trim(), credits.toInt(), grade.toDouble())
-                        showAdd = false
-                    }
-                ) { Text("Add subject") }
-            },
-            dismissButton = { TextButton(onClick = { showAdd = false }) { Text("Cancel") } }
+            }
         )
     }
 }
@@ -346,10 +387,12 @@ private fun FlagshipCourseGradeCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text("Anticipated grade", fontSize = 10.sp, color = GpaMuted)
                 Box {
-                    OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp), contentPadding = PaddingValues(horizontal = 9.dp, vertical = 7.dp)) {
-                        Text(gradeLabel, modifier = Modifier.weight(1f), fontSize = 11.sp, color = GpaInk)
-                        Text("⌄", color = GpaGreen)
-                    }
+                    C1Button(
+                        onClick = { expanded = true },
+                        text = gradeLabel,
+                        intent = C1ButtonIntent.OUTLINED,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                     DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                         options.forEach { option ->
                             DropdownMenuItem(text = { Text(option.first) }, onClick = { onGrade(option.second); expanded = false })
@@ -370,7 +413,11 @@ private fun FlagshipCourseGradeCard(
                     shape = RoundedCornerShape(10.dp)
                 )
             }
-            IconButton(onClick = onRemove) { Icon(Icons.Default.DeleteOutline, contentDescription = "Remove subject", tint = extendedColors.warning) }
+            C1IconButton(
+                onClick = onRemove,
+                contentDescription = "Remove subject",
+                content = { Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = extendedColors.warning) }
+            )
         }
         LinearProgressIndicator(
             progress = { (course.gradePoint / scale.maxScalePoint).toFloat().coerceIn(0f, 1f) },

@@ -42,7 +42,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -157,10 +156,10 @@ fun HomeScreen(
                     )
                 }
             }
-            item {
+            item(key = "today_schedule") {
                 TodaySchedulePreview(uiState = uiState, onOpenTimetable = onOpenTimetable)
             }
-            item {
+            item(key = "announcements") {
                 AnnouncementsSection(
                     uiState = uiState,
                     dataRefreshError = dataRefreshError,
@@ -170,7 +169,7 @@ fun HomeScreen(
                 )
             }
             if (campusEvents.any { it.isApproved && it.eventEpochMillis >= System.currentTimeMillis() }) {
-                item {
+                item(key = "campus_buzz") {
                     CampusBuzzSection(
                         events = campusEvents,
                         onOpenEvents = { onOpenMore(MoreSubScreen.EVENTS_CLUBS) }
@@ -178,7 +177,7 @@ fun HomeScreen(
                 }
             }
             if (nextThreeDeadlines.isNotEmpty() || nextUpcomingExam != null) {
-                item {
+                item(key = "at_a_glance") {
                     AtAGlanceSection(
                         deadlines = nextThreeDeadlines,
                         exam = nextUpcomingExam,
@@ -186,7 +185,7 @@ fun HomeScreen(
                     )
                 }
             }
-            item {
+            item(key = "quick_actions") {
                 QuickActionsSection(onOpenMore = onOpenMore)
             }
         }
@@ -727,12 +726,11 @@ private fun AnnouncementsSection(
                             tone = C1Tone.WARNING,
                             modifier = Modifier.weight(1f)
                         )
-                        TextButton(onClick = onRetryRefresh) {
-                            Text(
-                                text = stringResource(R.string.home_retry),
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                        }
+                        C1Button(
+                            text = stringResource(R.string.home_retry),
+                            onClick = onRetryRefresh,
+                            intent = C1ButtonIntent.TONAL
+                        )
                     }
                 }
                 C1SurfaceCard(
