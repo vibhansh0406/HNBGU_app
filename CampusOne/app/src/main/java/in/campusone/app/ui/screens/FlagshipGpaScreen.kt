@@ -1,6 +1,7 @@
 package `in`.campusone.app.ui.screens
 
 import `in`.campusone.app.ui.theme.c1ScreenBackground
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,6 +37,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -46,21 +48,27 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import `in`.campusone.app.R
 import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.components.C1ButtonIntent
 import `in`.campusone.app.ui.components.C1Dialog
 import `in`.campusone.app.ui.components.C1IconButton
+import `in`.campusone.app.ui.components.C1SuccessCheck
+import `in`.campusone.app.ui.motion.rememberC1Haptics
 import `in`.campusone.app.domain.usecase.CourseGradeInput
 import `in`.campusone.app.domain.usecase.GradingScaleType
 import `in`.campusone.app.domain.usecase.GpaCalculator
 import `in`.campusone.app.ui.viewmodel.StudyAndCampusUiState
+import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.theme.extendedColors
 import `in`.campusone.app.ui.viewmodel.StudyAndCampusViewModel
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 private val GpaGreen: Color
     @Composable get() = extendedColors.brandForeground
@@ -93,6 +101,16 @@ fun FlagshipGpaCalculatorScreen(
     val baselineCgpa = if (pastCredits > 0) pastPoints / pastCredits.toDouble() else null
     val current = uiState.gpaResult
     val maximum = uiState.gpaScaleType.maxScalePoint.toFloat()
+    var showSemesterSaved by remember { mutableStateOf(false) }
+    val haptics = rememberC1Haptics()
+    LaunchedEffect(Unit) {
+        viewModel.successMessages.collect {
+            haptics.confirm()
+            showSemesterSaved = true
+            delay(2400)
+            showSemesterSaved = false
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize().background(GpaCanvas)) {
         FlagshipSubHeader(
@@ -106,6 +124,28 @@ fun FlagshipGpaCalculatorScreen(
             contentPadding = PaddingValues(horizontal = 15.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            item {
+                AnimatedVisibility(visible = showSemesterSaved) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = C1Spacing.xs),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)
+                    ) {
+                        C1SuccessCheck(
+                            diameter = 28.dp,
+                            contentDescription = stringResource(R.string.success_done)
+                        )
+                        Text(
+                            text = stringResource(R.string.gpa_saved),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
             item {
                 FlagshipCard(containerColor = MaterialTheme.colorScheme.primaryContainer) {
                     Row(verticalAlignment = Alignment.CenterVertically) {

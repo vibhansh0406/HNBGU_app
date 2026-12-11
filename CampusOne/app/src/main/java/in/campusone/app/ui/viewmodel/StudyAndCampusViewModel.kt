@@ -369,6 +369,7 @@ class StudyAndCampusViewModel @Inject constructor(
                 publishedByCr = isStaffPublisher
             )
             _statusMessages.emit("Exam added with countdown & reminder!")
+            _successMessages.emit("Exam added")
         }
     }
 
@@ -452,6 +453,7 @@ class StudyAndCampusViewModel @Inject constructor(
                 sgpa = s.gpaResult.sgpa
             )
             _statusMessages.emit("Semester ${s.profile.semester} SGPA (${s.gpaResult.formattedSgpa}) saved to local history!")
+            _successMessages.emit("Semester saved")
         }
     }
 
