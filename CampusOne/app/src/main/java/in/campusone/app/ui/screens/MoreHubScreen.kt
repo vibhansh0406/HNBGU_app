@@ -73,6 +73,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
@@ -304,6 +306,10 @@ private fun MoreHubBody(
     val communityState by communityViewModel.uiState.collectAsStateWithLifecycle()
     val coreState by coreViewModel.uiState.collectAsStateWithLifecycle()
     val isSuperAdmin = adminState.identity.isOwner
+    val adminFeedbackHost = remember { SnackbarHostState() }
+    LaunchedEffect(adminViewModel) {
+        adminViewModel.messages.collect { adminFeedbackHost.showSnackbar(it) }
+    }
 
     androidx.compose.runtime.LaunchedEffect(activeScreen, adminState.identity.isOwner, uiState.profile.role) {
         if (!adminState.identity.isOwner && activeScreen.name.startsWith("SUPER_ADMIN")) {
@@ -713,7 +719,8 @@ private fun MoreHubBody(
                         subtitle = moduleSubtitle
                     )
                 }
-            }
+            },
+            snackbarHost = { SnackbarHost(adminFeedbackHost) }
         ) { innerPadding ->
             Column(
                 modifier = Modifier

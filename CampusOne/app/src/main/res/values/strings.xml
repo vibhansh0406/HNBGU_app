@@ -165,6 +165,8 @@
     <string name="success_done">Done</string>
     <string name="notes_upload_saved">Resource added to the vault</string>
     <string name="assignment_saved">Assignment saved</string>
+    <string name="exam_saved">Exam added</string>
+    <string name="gpa_saved">Semester saved</string>
     <string name="attendance_saved">Attendance saved</string>
     <string name="subject_saved">Subject saved</string>
     <string name="timetable_published">Timetable published</string>

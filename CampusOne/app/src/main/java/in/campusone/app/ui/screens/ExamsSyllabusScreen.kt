@@ -1,5 +1,6 @@
 package `in`.campusone.app.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -29,9 +30,11 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,11 +50,14 @@ import `in`.campusone.app.ui.components.C1DataTable
 import `in`.campusone.app.ui.components.C1Dialog
 import `in`.campusone.app.ui.components.C1EmptyState
 import `in`.campusone.app.ui.components.C1Fab
+import `in`.campusone.app.ui.components.C1SuccessCheck
 import `in`.campusone.app.ui.components.C1TextField
 import `in`.campusone.app.ui.components.rememberIsScrollingUp
+import `in`.campusone.app.ui.motion.rememberC1Haptics
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.viewmodel.StudyAndCampusUiState
 import `in`.campusone.app.ui.viewmodel.StudyAndCampusViewModel
+import kotlinx.coroutines.delay
 
 // =========================================================================
 // EXAM CALENDAR & SYLLABUS TRACKER
@@ -70,6 +76,16 @@ fun ExamsAndSyllabusScreen(
     val overallProgress = if (totalTopics > 0) completedTopics.toFloat() / totalTopics.toFloat() else 0f
 
     val listState = rememberLazyListState()
+    var showExamSaved by remember { mutableStateOf(false) }
+    val haptics = rememberC1Haptics()
+    LaunchedEffect(Unit) {
+        viewModel.successMessages.collect {
+            haptics.confirm()
+            showExamSaved = true
+            delay(2400)
+            showExamSaved = false
+        }
+    }
 
     Scaffold(
         floatingActionButton = {
@@ -87,6 +103,26 @@ fun ExamsAndSyllabusScreen(
             TabRow(selectedTabIndex = selectedExamTab) {
                 Tab(selected = selectedExamTab == 0, onClick = { selectedExamTab = 0 }, text = { Text("Exams & Notices") })
                 Tab(selected = selectedExamTab == 1, onClick = { selectedExamTab = 1 }, text = { Text("Syllabus & BOS") })
+            }
+            AnimatedVisibility(visible = showExamSaved) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = C1Spacing.lg, vertical = C1Spacing.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)
+                ) {
+                    C1SuccessCheck(
+                        diameter = 28.dp,
+                        contentDescription = stringResource(R.string.success_done)
+                    )
+                    Text(
+                        text = stringResource(R.string.exam_saved),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
             LazyColumn(
                 state = listState,

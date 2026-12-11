@@ -164,6 +164,8 @@
     <string name="success_done">पूर्ण</string>
     <string name="notes_upload_saved">संसाधन वॉल्ट में जोड़ा गया</string>
     <string name="assignment_saved">असाइनमेंट सहेजा गया</string>
+    <string name="exam_saved">परीक्षा जोड़ी गई</string>
+    <string name="gpa_saved">सेमेस्टर सहेजा गया</string>
     <string name="attendance_saved">उपस्थिति सहेजी गई</string>
     <string name="subject_saved">विषय सहेजा गया</string>
     <string name="timetable_published">टाइमटेबल प्रकाशित</string>
