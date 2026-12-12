@@ -400,6 +400,21 @@ class CoreViewModel @Inject constructor(
         }
     }
 
+    /** Records an extra class when the student has no timetable subjects yet. */
+    fun addExtraClassForNewSubject(subjectName: String, date: LocalDate, status: AttendanceStatus) {
+        val name = subjectName.trim()
+        if (name.isBlank()) return
+        viewModelScope.launch {
+            val subjectId = repository.addManualSubject(name)
+            repository.markAttendance(
+                subjectId = subjectId,
+                date = date,
+                slotId = AttendanceCheckIn.extraSlotKey(System.currentTimeMillis()),
+                status = status
+            )
+        }
+    }
+
     /** Changes the status of an existing log from the subject history. */
     fun updateAttendanceLog(log: AttendanceLogItem, status: AttendanceStatus) {
         val date = runCatching { LocalDate.parse(log.dateIso) }.getOrNull() ?: return
