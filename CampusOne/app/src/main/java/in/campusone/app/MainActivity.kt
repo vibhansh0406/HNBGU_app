@@ -35,7 +35,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.ime
@@ -600,8 +599,7 @@ fun CampusOneRoot(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
-                        // The nav-bar part of the IME inset is already inside innerPadding.
-                        .consumeWindowInsets(PaddingValues(bottom = innerPadding.calculateBottomPadding()))
+                        .consumeWindowInsets(innerPadding)
                         .imePadding()
                 ) {
                 if (appConfig.announcementEnabled && appConfig.announcementBanner.isNotBlank()) {
