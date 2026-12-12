@@ -106,7 +106,8 @@ class TimetableEngineTest {
 
         val next = TimetableEngine.findNextOrOngoingClass(broken, now)
         assertNotNull(next)
-        assertEquals("CS302", next!!.slot.subjectId)
+        assertEquals("CS301", next!!.slot.subjectId)
+        assertTrue(next.isOngoing)
     }
 
     @Test
