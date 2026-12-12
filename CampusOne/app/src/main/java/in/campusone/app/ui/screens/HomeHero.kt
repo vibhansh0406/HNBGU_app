@@ -254,17 +254,15 @@ private fun DayStrip(
 ) {
     val spans = remember(schedule) {
         schedule.mapNotNull { ev ->
-            runCatching {
-                val s = TimetableEngine.parseTime(ev.slot.startTime)
-                val e = TimetableEngine.parseTime(ev.slot.endTime)
-                Span(
-                    start = s.hour * 60f + s.minute,
-                    end = e.hour * 60f + e.minute,
-                    state = ev.state,
-                    startLabel = ev.slot.startTime,
-                    endLabel = ev.slot.endTime
-                )
-            }.getOrNull()
+            val s = TimetableEngine.parseTimeOrNull(ev.slot.startTime)
+            val e = TimetableEngine.parseTimeOrNull(ev.slot.endTime)
+            if (s == null || e == null) null else Span(
+                start = s.hour * 60f + s.minute,
+                end = e.hour * 60f + e.minute,
+                state = ev.state,
+                startLabel = ev.slot.startTime,
+                endLabel = ev.slot.endTime
+            )
         }
     }
     if (spans.isEmpty()) return

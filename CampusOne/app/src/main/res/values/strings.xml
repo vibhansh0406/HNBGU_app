@@ -498,6 +498,7 @@
     <string name="att2_add_hint">Counts as one extra class for this subject.</string>
     <string name="att2_add_subject_hint">No timetable yet. This creates a subject for this semester.</string>
     <string name="att2_class_added">Class added</string>
+    <string name="att2_target_unreachable">100% is not possible this semester now. Keep attending.</string>
     <string name="att2_insights_title">Insights and planner</string>
     <string name="att2_insights_subtitle">Last 4 weeks and what-if</string>
     <string name="att2_rhythm_title">Last 4 weeks</string>

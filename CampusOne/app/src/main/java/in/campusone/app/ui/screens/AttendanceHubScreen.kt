@@ -397,6 +397,8 @@ private fun OverviewCard(
         insight.classesCanMissSafely > 0 -> pluralStringResource(
             R.plurals.att2_can_miss, insight.classesCanMissSafely, insight.classesCanMissSafely
         )
+        insight.classesMustAttendToRecover == Int.MAX_VALUE ->
+            stringResource(R.string.att2_target_unreachable)
         insight.classesMustAttendToRecover > 0 -> pluralStringResource(
             R.plurals.att2_recover, insight.classesMustAttendToRecover, insight.classesMustAttendToRecover
         )
@@ -712,6 +714,8 @@ private fun SubjectRow(subject: SubjectWithInsight, onClick: () -> Unit) {
         insight.classesCanMissSafely > 0 -> pluralStringResource(
             R.plurals.att2_can_miss, insight.classesCanMissSafely, insight.classesCanMissSafely
         )
+        insight.classesMustAttendToRecover == Int.MAX_VALUE ->
+            stringResource(R.string.att2_target_unreachable)
         insight.classesMustAttendToRecover > 0 -> pluralStringResource(
             R.plurals.att2_subject_recover, insight.classesMustAttendToRecover, insight.classesMustAttendToRecover
         )
@@ -906,7 +910,7 @@ private fun AddClassDialog(
     onDismiss: () -> Unit,
     onConfirm: (subjectId: String?, newSubjectName: String, date: LocalDate, status: AttendanceStatus) -> Unit
 ) {
-    var subjectId by rememberSaveable { mutableStateOf(fixedSubjectId) }
+    var subjectId by rememberSaveable { mutableStateOf(fixedSubjectId ?: subjects.firstOrNull()?.subjectId) }
     var newSubjectName by rememberSaveable { mutableStateOf("") }
     var daysAgo by rememberSaveable { mutableIntStateOf(0) }
     var present by rememberSaveable { mutableStateOf(true) }

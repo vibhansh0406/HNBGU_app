@@ -440,6 +440,7 @@
     <string name="att2_add_hint">इस विषय की एक अतिरिक्त कक्षा के रूप में गिनी जाएगी।</string>
     <string name="att2_add_subject_hint">टाइमटेबल अभी नहीं है। यह इस सेमेस्टर के लिए विषय बनाएगा।</string>
     <string name="att2_class_added">कक्षा जोड़ी गई</string>
+    <string name="att2_target_unreachable">इस सेमेस्टर में अब 100% संभव नहीं है। कक्षाएँ जारी रखें।</string>
     <string name="att2_insights_title">विश्लेषण और योजना</string>
     <string name="att2_insights_subtitle">पिछले 4 सप्ताह और अगर-तो</string>
     <string name="att2_rhythm_title">पिछले 4 सप्ताह</string>

@@ -163,10 +163,10 @@ class CampusSyncAndReminderWorker @AssistedInject constructor(
         val archiveCutoff = nowMillis - CampusLifeEngine.AUTO_ARCHIVE_WINDOW_MILLIS
         campusLifeDao.autoArchiveOldLostFound(archiveCutoff)
 
-        // 5. Perform Firestore Delta Sync if network is available
-        runCatching {
-            repository.performDeltaSync()
-        }
+        // 5. Perform full sync (timetable + notices + attendance delta) if network is available
+        val timetableChanged = runCatching {
+            repository.performFullSync()
+        }.getOrDefault(false)
 
         return Result.success()
     }
