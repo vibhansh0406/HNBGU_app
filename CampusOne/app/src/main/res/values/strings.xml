@@ -453,4 +453,62 @@
     <plurals name="notifications_count"><item quantity="one">%1$d alert</item><item quantity="other">%1$d alerts</item></plurals>
     <plurals name="event_in_days"><item quantity="one">In %1$d day</item><item quantity="other">In %1$d days</item></plurals>
     <string name="update_no_browser">No browser found to open the update link</string>
+
+    <!-- Attendance v2: check-in flow -->
+    <string name="att2_subtitle">%1$s · Semester %2$d</string>
+    <string name="att2_subtitle_semester">Semester %1$d</string>
+    <string name="att2_no_data">Mark your first class to see where you stand.</string>
+    <string name="att2_on_target">Right on target.</string>
+    <plurals name="att2_can_miss"><item quantity="one">You can miss %1$d more class</item><item quantity="other">You can miss %1$d more classes</item></plurals>
+    <plurals name="att2_recover"><item quantity="one">Attend the next %1$d class to get back on target</item><item quantity="other">Attend the next %1$d classes in a row to get back on target</item></plurals>
+    <plurals name="att2_subject_recover"><item quantity="one">Attend %1$d more class to recover</item><item quantity="other">Attend %1$d more classes to recover</item></plurals>
+    <plurals name="att2_catch_up_title"><item quantity="one">%1$d class from the last 7 days isn\'t marked</item><item quantity="other">%1$d classes from the last 7 days aren\'t marked</item></plurals>
+    <string name="att2_target_label">Target attendance</string>
+    <string name="att2_target_value">%1$d%%</string>
+    <string name="att2_target_decrease">Lower target</string>
+    <string name="att2_target_increase">Raise target</string>
+    <string name="att2_today_title">Today</string>
+    <string name="att2_yesterday">Yesterday</string>
+    <string name="att2_today_none_title">No classes today</string>
+    <string name="att2_today_none_message">Add one if a class took place that isn\'t on your timetable.</string>
+    <string name="att2_add_class">Add a class</string>
+    <string name="att2_mark_all_present">Mark %1$d unmarked as present</string>
+    <string name="att2_undo_hint">Tap a selected status again to clear it.</string>
+    <string name="att2_now">Now</string>
+    <string name="att2_time_range">%1$s–%2$s</string>
+    <string name="att2_review">Review</string>
+    <string name="att2_hide">Hide</string>
+    <string name="att2_show">Show</string>
+    <string name="att2_day_holiday">Holiday</string>
+    <string name="att2_day_all_present">All present</string>
+    <string name="att2_subjects_title">Subjects</string>
+    <string name="att2_subjects_hint">Tap a subject for its history</string>
+    <string name="att2_subjects_empty_title">No subjects yet</string>
+    <string name="att2_subjects_empty_message">Subjects appear here once your timetable is available.</string>
+    <string name="att2_attended_of">%1$d of %2$d attended</string>
+    <string name="att2_subject_no_data">No classes recorded yet</string>
+    <string name="att2_history_title">Last 4 weeks</string>
+    <string name="att2_history_empty">Nothing recorded in the last 4 weeks.</string>
+    <string name="att2_extra_class">Extra class</string>
+    <string name="att2_add_title">Add a class</string>
+    <string name="att2_add_confirm">Add</string>
+    <string name="att2_add_subject">Subject</string>
+    <string name="att2_add_date">Date</string>
+    <string name="att2_add_status">Status</string>
+    <string name="att2_add_hint">Counts as one extra class for this subject.</string>
+    <string name="att2_add_subject_hint">No timetable yet. This creates a subject for this semester.</string>
+    <string name="att2_class_added">Class added</string>
+    <string name="att2_insights_title">Insights and planner</string>
+    <string name="att2_insights_subtitle">Last 4 weeks and what-if</string>
+    <string name="att2_rhythm_title">Last 4 weeks</string>
+    <string name="att2_legend_none">No record</string>
+    <string name="att2_planner_title">What if</string>
+    <string name="att2_planner_missed">Classes I miss</string>
+    <string name="att2_planner_attended">Classes I attend</string>
+    <string name="att2_planner_result">Projected standing</string>
+    <string name="att2_planner_none">No classes recorded</string>
+    <string name="att2_planner_above">Above target</string>
+    <string name="att2_planner_below">Below target</string>
+    <string name="att2_decrease">Decrease %1$s</string>
+    <string name="att2_increase">Increase %1$s</string>
 </resources>

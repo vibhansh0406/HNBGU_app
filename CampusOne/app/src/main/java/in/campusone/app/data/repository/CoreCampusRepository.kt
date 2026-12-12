@@ -26,6 +26,8 @@ import `in`.campusone.app.domain.model.SubjectAttendanceSummary
 import `in`.campusone.app.domain.model.TimetableSlot
 import `in`.campusone.app.domain.model.UserProfile
 import `in`.campusone.app.domain.model.UserRole
+import `in`.campusone.app.domain.usecase.AttendanceCheckIn
+import `in`.campusone.app.domain.usecase.AttendanceMark
 import `in`.campusone.app.util.TimestampUtils
 import `in`.campusone.app.util.security.SecurityUtils
 import kotlinx.coroutines.Dispatchers
@@ -348,8 +350,10 @@ class CoreCampusRepository @Inject constructor(
         if (attendanceDao.getAttendanceLogsSnapshot().isNotEmpty()) return
         val remoteLogs = supabaseSync.downloadAttendanceLogs(uid)
         if (remoteLogs.isEmpty()) return
+        val queuedDeletes = prefs.pendingAttendanceDeletes()
         val entities = remoteLogs.mapNotNull { map ->
             val id = map["id"] as? String ?: return@mapNotNull null
+            if (id in queuedDeletes) return@mapNotNull null
             val subjectId = map["subject_id"] as? String ?: return@mapNotNull null
             val dateIso = map["date_iso"] as? String ?: return@mapNotNull null
             val epochDay = runCatching { LocalDate.parse(dateIso).toEpochDay() }.getOrNull()
@@ -421,34 +425,112 @@ class CoreCampusRepository @Inject constructor(
         status: AttendanceStatus,
         note: String = ""
     ) {
-        val dateIso = date.toString()
-        val deterministicId = "${subjectId}_${dateIso}_${slotId}"
-        val entity = AttendanceLogEntity(
-            id = deterministicId,
-            subjectId = subjectId,
-            dateEpochDay = date.toEpochDay(),
-            dateIso = dateIso,
-            slotId = slotId,
-            status = status,
-            note = note,
-            isSynced = false,
-            updatedAtMillis = System.currentTimeMillis()
+        markAttendanceBatch(listOf(AttendanceMark(subjectId, date, slotId, status)), note)
+    }
+
+    /** Creates a local subject for a class that is not in the published timetable. */
+    suspend fun addManualSubject(name: String): String {
+        val profile = prefs.userProfile.first()
+        val id = "extra_${System.currentTimeMillis()}"
+        attendanceDao.upsertSubjects(
+            listOf(
+                SubjectEntity(
+                    subjectId = id,
+                    sectionKey = profile.sectionKey,
+                    subjectName = name.trim(),
+                    subjectCode = "EXTRA",
+                    teacherName = "",
+                    isElective = false,
+                    isEnrolled = true,
+                    credits = 4
+                )
+            )
         )
-        attendanceDao.upsertAttendanceLog(entity)
+        return id
+    }
+
+    /**
+     * Writes several attendance marks locally in one transaction-sized batch and
+     * pushes them to the cloud with a single request.
+     */
+    suspend fun markAttendanceBatch(marks: List<AttendanceMark>, note: String = "") {
+        if (marks.isEmpty()) return
+        val now = System.currentTimeMillis()
+        val entities = marks.map { mark ->
+            AttendanceLogEntity(
+                id = AttendanceCheckIn.logId(mark.subjectId, mark.date, mark.slotId),
+                subjectId = mark.subjectId,
+                dateEpochDay = mark.date.toEpochDay(),
+                dateIso = mark.date.toString(),
+                slotId = mark.slotId,
+                status = mark.status,
+                note = note,
+                isSynced = false,
+                updatedAtMillis = now
+            )
+        }
+        attendanceDao.upsertAttendanceLogs(entities)
+        // A re-marked class must not be removed from the cloud by an older queued delete.
+        runCatching { prefs.removePendingAttendanceDeletes(entities.map { it.id }) }
+        pushAttendanceLogs(entities)
+    }
+
+    /**
+     * Clears attendance logs on this device and queues their cloud copies for deletion.
+     * The queue survives offline periods and is flushed on the next sync.
+     */
+    suspend fun deleteAttendanceLogs(ids: List<String>) {
+        val unique = ids.distinct()
+        if (unique.isEmpty()) return
+        unique.forEach { attendanceDao.deleteAttendanceLog(it) }
         runCatching {
-            val profile = prefs.userProfile.first()
-            if (!profile.syncAttendanceToCloud || !supabaseSync.isSyncedEnabled()) return@runCatching
-            val uid = authManager.currentUserId() ?: return@runCatching
-            supabaseClient.from("attendance_logs").upsert(listOf(mapOf<String, Any>(
-                "id" to entity.id,
-                "user_id" to uid,
-                "subject_id" to entity.subjectId,
-                "date_iso" to entity.dateIso,
-                "status" to entity.status.name,
-                "note" to entity.note,
-                "updated_at" to entity.updatedAtMillis
-            )))
-            attendanceDao.markLogsSynced(listOf(entity.id))
+            if (prefs.userProfile.first().syncAttendanceToCloud) {
+                prefs.addPendingAttendanceDeletes(unique)
+            }
+        }
+        flushPendingAttendanceDeletes()
+    }
+
+    /** Deletes queued cloud rows. Stays queued while offline or when cloud sync is off. */
+    suspend fun flushPendingAttendanceDeletes() {
+        runCatching {
+            val pending = prefs.pendingAttendanceDeletes().toList()
+            if (pending.isEmpty()) return@runCatching
+            if (cloudAttendanceUserId() == null) return@runCatching
+            pending.chunked(50).forEach { chunk ->
+                // Never call delete() without a filter: it would target every row the user owns.
+                val response = supabaseClient.from("attendance_logs").inArray("id", chunk).delete()
+                if (response.isSuccess) prefs.removePendingAttendanceDeletes(chunk)
+            }
+        }
+    }
+
+    /** Signed-in user id when this student has attendance cloud sync switched on, else null. */
+    private suspend fun cloudAttendanceUserId(): String? {
+        val profile = prefs.userProfile.first()
+        if (!profile.syncAttendanceToCloud || !supabaseSync.isSyncedEnabled()) return null
+        return authManager.currentUserId()
+    }
+
+    /** Uploads logs and marks them synced only when the server accepted them. */
+    private suspend fun pushAttendanceLogs(entities: List<AttendanceLogEntity>) {
+        if (entities.isEmpty()) return
+        runCatching {
+            val uid = cloudAttendanceUserId() ?: return@runCatching
+            val response = supabaseClient.from("attendance_logs").upsert(
+                entities.map { log ->
+                    mapOf<String, Any>(
+                        "id" to log.id,
+                        "user_id" to uid,
+                        "subject_id" to log.subjectId,
+                        "date_iso" to log.dateIso,
+                        "status" to log.status.name,
+                        "note" to log.note,
+                        "updated_at" to log.updatedAtMillis
+                    )
+                }
+            )
+            if (response.isSuccess) attendanceDao.markLogsSynced(entities.map { it.id })
         }
     }
 
@@ -675,26 +757,10 @@ class CoreCampusRepository @Inject constructor(
 
         // Push unsynced personal attendance logs to Supabase
         if (profile.syncAttendanceToCloud && profile.uid.isNotBlank() && supabaseSync.isSyncedEnabled()) {
+            // Deletes first, so a cleared class is not uploaded again from an older snapshot.
+            flushPendingAttendanceDeletes()
             val unsynced = attendanceDao.getUnsyncedLogs()
-            if (unsynced.isNotEmpty()) {
-                val uid = authManager.currentUserId()
-                if (uid != null) {
-                    supabaseClient.from("attendance_logs").upsert(
-                        unsynced.map { log ->
-                            mapOf(
-                                "id" to log.id,
-                                "user_id" to uid,
-                                "subject_id" to log.subjectId,
-                                "date_iso" to log.dateIso,
-                                "status" to log.status.name,
-                                "note" to log.note,
-                                "updated_at" to log.updatedAtMillis
-                            )
-                        }
-                    )
-                    attendanceDao.markLogsSynced(unsynced.map { it.id })
-                }
-            }
+            unsynced.chunked(100).forEach { batch -> pushAttendanceLogs(batch) }
         }
     }
 }
