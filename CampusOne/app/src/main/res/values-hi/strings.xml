@@ -395,4 +395,62 @@
     <plurals name="notifications_count"><item quantity="one">%1$d अलर्ट</item><item quantity="other">%1$d अलर्ट</item></plurals>
     <plurals name="event_in_days"><item quantity="one">%1$d दिन में</item><item quantity="other">%1$d दिनों में</item></plurals>
     <string name="update_no_browser">अपडेट लिंक खोलने के लिए कोई ब्राउज़र नहीं मिला</string>
+
+    <!-- Attendance v2: check-in flow -->
+    <string name="att2_subtitle">%1$s · सेमेस्टर %2$d</string>
+    <string name="att2_subtitle_semester">सेमेस्टर %1$d</string>
+    <string name="att2_no_data">अपनी पहली कक्षा दर्ज करें, फिर आपकी स्थिति दिखेगी।</string>
+    <string name="att2_on_target">बिल्कुल लक्ष्य पर।</string>
+    <plurals name="att2_can_miss"><item quantity="one">आप %1$d कक्षा और छोड़ सकते हैं</item><item quantity="other">आप %1$d कक्षाएं और छोड़ सकते हैं</item></plurals>
+    <plurals name="att2_recover"><item quantity="one">लक्ष्य पर लौटने के लिए अगली %1$d कक्षा में उपस्थित रहें</item><item quantity="other">लक्ष्य पर लौटने के लिए लगातार अगली %1$d कक्षाओं में उपस्थित रहें</item></plurals>
+    <plurals name="att2_subject_recover"><item quantity="one">सुधार के लिए %1$d और कक्षा में उपस्थित रहें</item><item quantity="other">सुधार के लिए %1$d और कक्षाओं में उपस्थित रहें</item></plurals>
+    <plurals name="att2_catch_up_title"><item quantity="one">पिछले 7 दिनों की %1$d कक्षा दर्ज नहीं है</item><item quantity="other">पिछले 7 दिनों की %1$d कक्षाएं दर्ज नहीं हैं</item></plurals>
+    <string name="att2_target_label">लक्षित उपस्थिति</string>
+    <string name="att2_target_value">%1$d%%</string>
+    <string name="att2_target_decrease">लक्ष्य घटाएं</string>
+    <string name="att2_target_increase">लक्ष्य बढ़ाएं</string>
+    <string name="att2_today_title">आज</string>
+    <string name="att2_yesterday">कल</string>
+    <string name="att2_today_none_title">आज कोई कक्षा नहीं</string>
+    <string name="att2_today_none_message">अगर कोई कक्षा हुई जो टाइमटेबल में नहीं है, तो उसे जोड़ें।</string>
+    <string name="att2_add_class">कक्षा जोड़ें</string>
+    <string name="att2_mark_all_present">%1$d अचिह्नित को उपस्थित करें</string>
+    <string name="att2_undo_hint">चुनी हुई स्थिति दोबारा दबाने पर वह हट जाती है।</string>
+    <string name="att2_now">अभी</string>
+    <string name="att2_time_range">%1$s–%2$s</string>
+    <string name="att2_review">देखें</string>
+    <string name="att2_hide">छिपाएं</string>
+    <string name="att2_show">दिखाएं</string>
+    <string name="att2_day_holiday">छुट्टी</string>
+    <string name="att2_day_all_present">सभी उपस्थित</string>
+    <string name="att2_subjects_title">विषय</string>
+    <string name="att2_subjects_hint">इतिहास देखने के लिए विषय पर टैप करें</string>
+    <string name="att2_subjects_empty_title">अभी कोई विषय नहीं</string>
+    <string name="att2_subjects_empty_message">टाइमटेबल उपलब्ध होते ही विषय यहाँ दिखेंगे।</string>
+    <string name="att2_attended_of">%2$d में से %1$d उपस्थित</string>
+    <string name="att2_subject_no_data">अभी कोई कक्षा दर्ज नहीं</string>
+    <string name="att2_history_title">पिछले 4 सप्ताह</string>
+    <string name="att2_history_empty">पिछले 4 सप्ताह में कुछ दर्ज नहीं है।</string>
+    <string name="att2_extra_class">अतिरिक्त कक्षा</string>
+    <string name="att2_add_title">कक्षा जोड़ें</string>
+    <string name="att2_add_confirm">जोड़ें</string>
+    <string name="att2_add_subject">विषय</string>
+    <string name="att2_add_date">तारीख</string>
+    <string name="att2_add_status">स्थिति</string>
+    <string name="att2_add_hint">इस विषय की एक अतिरिक्त कक्षा के रूप में गिनी जाएगी।</string>
+    <string name="att2_add_subject_hint">टाइमटेबल अभी नहीं है। यह इस सेमेस्टर के लिए विषय बनाएगा।</string>
+    <string name="att2_class_added">कक्षा जोड़ी गई</string>
+    <string name="att2_insights_title">विश्लेषण और योजना</string>
+    <string name="att2_insights_subtitle">पिछले 4 सप्ताह और अगर-तो</string>
+    <string name="att2_rhythm_title">पिछले 4 सप्ताह</string>
+    <string name="att2_legend_none">कोई रिकॉर्ड नहीं</string>
+    <string name="att2_planner_title">अगर ऐसा हुआ तो</string>
+    <string name="att2_planner_missed">छोड़ी जाने वाली कक्षाएं</string>
+    <string name="att2_planner_attended">उपस्थित रहने वाली कक्षाएं</string>
+    <string name="att2_planner_result">अनुमानित स्थिति</string>
+    <string name="att2_planner_none">कोई कक्षा दर्ज नहीं</string>
+    <string name="att2_planner_above">लक्ष्य से ऊपर</string>
+    <string name="att2_planner_below">लक्ष्य से नीचे</string>
+    <string name="att2_decrease">%1$s घटाएं</string>
+    <string name="att2_increase">%1$s बढ़ाएं</string>
 </resources>
