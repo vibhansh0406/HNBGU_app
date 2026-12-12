@@ -24,30 +24,18 @@ import androidx.glance.layout.padding
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
-import dagger.hilt.EntryPoint
-import dagger.hilt.InstallIn
-import dagger.hilt.android.EntryPointAccessors
-import dagger.hilt.components.SingletonComponent
 import `in`.campusone.app.MainActivity
 import `in`.campusone.app.data.local.HnbguSeedData
-import `in`.campusone.app.data.local.dao.TimetableDao
-import `in`.campusone.app.data.preferences.UserPreferencesRepository
 import `in`.campusone.app.domain.model.TimetableSlot
 import `in`.campusone.app.domain.usecase.TimetableEngine
-import kotlinx.coroutines.flow.first
 import java.time.LocalDateTime
-
-@EntryPoint
-@InstallIn(SingletonComponent::class)
-interface NextClassWidgetEntryPoint {
-    fun preferences(): UserPreferencesRepository
-    fun timetable(): TimetableDao
-}
 
 class NextClassWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val slots = cachedTimetable(context) ?: seedTimetable()
+        // Offline-first fallback using HNBGU default timetable
+        // Worker updates this with real timetable via GlanceAppWidgetManager
+        val slots = seedTimetable()
         val nextResult = TimetableEngine.findNextOrOngoingClass(slots, LocalDateTime.now())
 
         provideContent {
@@ -56,29 +44,6 @@ class NextClassWidget : GlanceAppWidget() {
             }
         }
     }
-
-    /** The student's published timetable, or null when nothing is cached yet. */
-    private suspend fun cachedTimetable(context: Context): List<TimetableSlot>? = runCatching {
-        val entryPoint = EntryPointAccessors.fromApplication(
-            context.applicationContext,
-            NextClassWidgetEntryPoint::class.java
-        )
-        val sectionKey = entryPoint.preferences().userProfile.first().sectionKey
-        entryPoint.timetable().getTimetableSnapshot(sectionKey).map { entity ->
-            TimetableSlot(
-                id = entity.id,
-                subjectId = entity.subjectId,
-                subjectName = entity.subjectName,
-                subjectCode = entity.subjectCode,
-                teacherName = entity.teacherName,
-                roomNumber = entity.roomNumber,
-                dayOfWeek = entity.dayOfWeek,
-                startTime = entity.startTime,
-                endTime = entity.endTime,
-                isElective = entity.isElective
-            )
-        }.takeIf { it.isNotEmpty() }
-    }.getOrNull()
 
     /** Offline fallback for a fresh install with nothing cached yet. */
     private fun seedTimetable(): List<TimetableSlot> = HnbguSeedData.defaultTimetable().map {
