@@ -143,17 +143,20 @@ object AttendanceCheckIn {
     }
 
     private fun startOf(slot: TimetableSlot): LocalTime =
-        runCatching { TimetableEngine.parseTime(slot.startTime) }.getOrDefault(LocalTime.MIN)
+        TimetableEngine.parseTimeOrNull(slot.startTime) ?: LocalTime.MIN
 
     private fun endOf(slot: TimetableSlot): LocalTime =
-        runCatching { TimetableEngine.parseTime(slot.endTime) }.getOrDefault(LocalTime.MAX)
+        TimetableEngine.parseTimeOrNull(slot.endTime) ?: LocalTime.MAX
 
     private fun hasEnded(date: LocalDate, slot: TimetableSlot, now: LocalDateTime): Boolean {
         val today = now.toLocalDate()
         return when {
             date.isBefore(today) -> true
             date.isAfter(today) -> false
-            else -> !now.toLocalTime().isBefore(endOf(slot))
+            else -> {
+                val end = TimetableEngine.parseTimeOrNull(slot.endTime) ?: return true
+                !now.toLocalTime().isBefore(end)
+            }
         }
     }
 }

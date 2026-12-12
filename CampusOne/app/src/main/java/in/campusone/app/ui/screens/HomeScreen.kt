@@ -995,11 +995,15 @@ fun SmartCalculatorBanner(insight: AttendanceInsight) {
                 insight.targetPercentage
             ) to extended.warning
         AttendanceHealth.WARNING, AttendanceHealth.CRITICAL ->
-            stringResource(
-                R.string.bunk_recover,
-                insight.classesMustAttendToRecover,
-                insight.targetPercentage
-            ) to MaterialTheme.colorScheme.error
+            if (insight.classesMustAttendToRecover == Int.MAX_VALUE) {
+                stringResource(R.string.att2_target_unreachable) to MaterialTheme.colorScheme.error
+            } else {
+                stringResource(
+                    R.string.bunk_recover,
+                    insight.classesMustAttendToRecover,
+                    insight.targetPercentage
+                ) to MaterialTheme.colorScheme.error
+            }
     }
     Text(
         text = text,

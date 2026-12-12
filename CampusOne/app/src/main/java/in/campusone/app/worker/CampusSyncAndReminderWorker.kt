@@ -23,6 +23,7 @@ import `in`.campusone.app.domain.model.TimetableSlot
 import `in`.campusone.app.domain.usecase.CampusLifeEngine
 import `in`.campusone.app.domain.usecase.ReminderSchedulerLogic
 import `in`.campusone.app.domain.usecase.TimetableEngine
+import androidx.glance.appwidget.GlanceAppWidgetManager
 import kotlinx.coroutines.flow.first
 import java.time.LocalDateTime
 import java.util.concurrent.TimeUnit
@@ -163,12 +164,24 @@ class CampusSyncAndReminderWorker @AssistedInject constructor(
         val archiveCutoff = nowMillis - CampusLifeEngine.AUTO_ARCHIVE_WINDOW_MILLIS
         campusLifeDao.autoArchiveOldLostFound(archiveCutoff)
 
-        // 5. Perform Firestore Delta Sync if network is available
-        runCatching {
-            repository.performDeltaSync()
+        // 5. Perform full sync (timetable + notices + attendance delta) if network is available
+        val timetableChanged = runCatching {
+            repository.performFullSync()
+        }.getOrDefault(false)
+
+        // 6. Update widget if timetable changed
+        if (timetableChanged) {
+            runCatching { updateNextClassWidget() }
         }
 
         return Result.success()
+    }
+
+    private fun updateNextClassWidget() {
+        val manager = androidx.glance.appwidget.GlanceAppWidgetManager(appContext)
+        val widgetClass = NextClassWidget::class.java
+        val ids = manager.getGlanceIds(widgetClass)
+        manager.update(widgetClass, ids)
     }
 
     private fun sendNotification(
