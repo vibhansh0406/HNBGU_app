@@ -734,16 +734,15 @@ private fun NoticeImagePreview(
         failed = bitmap == null
     }
 
+    val localBitmap = bitmap
+
     when {
-        bitmap != null -> {
-            val bmp = bitmap
-            Image(
-                bitmap = bmp.asImageBitmap(),
-                contentDescription = stringResource(R.string.notice_image_description),
-                modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp),
-                contentScale = ContentScale.Fit
-            )
-        }
+        localBitmap != null -> Image(
+            bitmap = localBitmap.asImageBitmap(),
+            contentDescription = stringResource(R.string.notice_image_description),
+            modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp),
+            contentScale = ContentScale.Fit
+        )
         failed -> Text(
             text = stringResource(R.string.notice_image_unavailable),
             style = MaterialTheme.typography.bodySmall,
