@@ -59,7 +59,7 @@ fun AdminHubScreen(
             (allowedRoutes == null || action.route in allowedRoutes) &&
                 (action.route != "USERS" || state.identity.isOwner) &&
                 (action.permission == null ||
-                    state.identity.can(action.permission!!) ||
+                    action.permission?.let { state.identity.can(it) } == true ||
                     // The approved Moderator role includes notice publishing. Keep
                     // its entry point visible while the server identity is refreshing;
                     // Supabase RLS remains the final authorization check.
