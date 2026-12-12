@@ -748,6 +748,56 @@ class CoreCampusRepository @Inject constructor(
     }
 
     /**
+     * Full sync invoked by WorkManager when network is connected.
+     * Syncs timetable, notices, and attendance delta. Returns true if timetable changed.
+     */
+    suspend fun performFullSync(): Boolean {
+        val profile = prefs.userProfile.first()
+        val sectionKey = profile.sectionKey
+
+        // Sync timetable (every 6 hours)
+        val timetableDue = SyncPolicy.isOlderThan(
+            System.currentTimeMillis(),
+            syncStateStore.lastFullAt("timetable"),
+            SyncPolicy.TIMETABLE_MAX_AGE_MILLIS
+        )
+        var timetableChanged = false
+        if (timetableDue) {
+            timetableChanged = syncTimetable(profile, sectionKey)
+            if (timetableChanged) {
+                syncStateStore.markFullSync("timetable", null, System.currentTimeMillis())
+            }
+        }
+
+        // Sync notices
+        val coreKey = "core_${profile.uid}"
+        val fingerprint = runCatching { supabaseSync.fetchSyncFingerprint(sectionKey, profile.collegeId) }.getOrNull()
+        val noticesAction = SyncPolicy.decide(
+            now = System.currentTimeMillis(),
+            lastFullAt = syncStateStore.lastFullAt(coreKey),
+            storedFingerprint = syncStateStore.fingerprint(coreKey),
+            serverFingerprint = fingerprint?.let { SyncPolicy.fingerprintOf(it, SyncPolicy.CORE_FINGERPRINT_KEYS) },
+            force = false
+        )
+        if (noticesAction == SyncPolicy.Action.DOWNLOAD) {
+            if (syncNotices(sectionKey)) {
+                val fp = runCatching { supabaseSync.fetchSyncFingerprint(sectionKey, profile.collegeId) }.getOrNull()
+                    ?.let { SyncPolicy.fingerprintOf(it, SyncPolicy.CORE_FINGERPRINT_KEYS) }
+                syncStateStore.markFullSync(coreKey, fp, System.currentTimeMillis())
+            }
+        }
+
+        // Push unsynced personal attendance logs to Supabase
+        if (profile.syncAttendanceToCloud && profile.uid.isNotBlank() && supabaseSync.isSyncedEnabled()) {
+            flushPendingAttendanceDeletes()
+            val unsynced = attendanceDao.getUnsyncedLogs()
+            unsynced.chunked(100).forEach { batch -> pushAttendanceLogs(batch) }
+        }
+
+        return timetableChanged
+    }
+
+    /**
      * Background delta sync invoked by WorkManager when network is connected.
      * Syncs unsynced attendance logs to Supabase.
      */
