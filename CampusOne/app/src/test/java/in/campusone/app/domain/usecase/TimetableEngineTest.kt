@@ -84,4 +84,41 @@ class TimetableEngineTest {
         assertTrue(next.isToday)
         assertEquals("CS302", next.slot.subjectId)
     }
+
+    @Test
+    fun `a published slot with an unreadable time cannot crash the schedule`() {
+        val now = LocalDateTime.of(2026, 10, 26, 9, 30)
+        val broken = mondaySlots + TimetableSlot(
+            id = "mon_bad",
+            subjectId = "CS999",
+            subjectName = "Broken row",
+            subjectCode = "CS999",
+            teacherName = "",
+            roomNumber = "",
+            dayOfWeek = 1,
+            startTime = "9 AM",
+            endTime = ""
+        )
+
+        val evaluated = TimetableEngine.evaluateTodaySchedule(broken, now)
+        assertEquals(3, evaluated.size)
+        assertFalse(evaluated.any { it.slot.subjectId == "CS999" })
+
+        val next = TimetableEngine.findNextOrOngoingClass(broken, now)
+        assertNotNull(next)
+        assertEquals("CS302", next!!.slot.subjectId)
+    }
+
+    @Test
+    fun `a single digit hour is read instead of dropped`() {
+        val now = LocalDateTime.of(2026, 10, 26, 8, 50)
+        val unpadded = listOf(
+            mondaySlots.first().copy(startTime = "9:00", endTime = "10:00")
+        )
+
+        val evaluated = TimetableEngine.evaluateTodaySchedule(unpadded, now)
+        assertEquals(1, evaluated.size)
+        assertEquals(SlotLiveState.UP_NEXT, evaluated[0].state)
+        assertEquals(10L, evaluated[0].minutesUntilStart)
+    }
 }
