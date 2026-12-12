@@ -495,12 +495,12 @@ fun C1Banner(
                 modifier = Modifier.weight(1f)
             )
             actionLabel?.let { label ->
-                TextButton(onClick = onAction!!) {
+                TextButton(onClick = onAction ?: {}) {
                     Text(label, style = MaterialTheme.typography.labelLarge, color = fg)
                 }
             }
             if (dismissible) {
-                IconButton(onClick = onDismiss!!) {
+                IconButton(onClick = onDismiss ?: {}) {
                     Icon(Icons.Default.Close, contentDescription = "Dismiss", tint = fg, modifier = Modifier.size(18.dp))
                 }
             }
@@ -1102,7 +1102,7 @@ fun C1HeroCard(
             actionLabel?.let { label ->
                 C1Button(
                     text = label,
-                    onClick = onAction!!,
+                    onClick = onAction ?: {},
                     intent = C1ButtonIntent.OUTLINED,
                     modifier = Modifier.fillMaxWidth()
                 )
