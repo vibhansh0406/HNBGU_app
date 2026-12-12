@@ -61,6 +61,7 @@ class CoreCampusRepository @Inject constructor(
     }
 
     private val syncMutex = Mutex()
+    private val attendanceMutex = Mutex()
     private var lastSyncAtMillis = 0L
     private var lastSyncSectionKey = ""
 
@@ -455,24 +456,26 @@ class CoreCampusRepository @Inject constructor(
      */
     suspend fun markAttendanceBatch(marks: List<AttendanceMark>, note: String = "") {
         if (marks.isEmpty()) return
-        val now = System.currentTimeMillis()
-        val entities = marks.map { mark ->
-            AttendanceLogEntity(
-                id = AttendanceCheckIn.logId(mark.subjectId, mark.date, mark.slotId),
-                subjectId = mark.subjectId,
-                dateEpochDay = mark.date.toEpochDay(),
-                dateIso = mark.date.toString(),
-                slotId = mark.slotId,
-                status = mark.status,
-                note = note,
-                isSynced = false,
-                updatedAtMillis = now
-            )
+        attendanceMutex.withLock {
+            val now = System.currentTimeMillis()
+            val entities = marks.map { mark ->
+                AttendanceLogEntity(
+                    id = AttendanceCheckIn.logId(mark.subjectId, mark.date, mark.slotId),
+                    subjectId = mark.subjectId,
+                    dateEpochDay = mark.date.toEpochDay(),
+                    dateIso = mark.date.toString(),
+                    slotId = mark.slotId,
+                    status = mark.status,
+                    note = note,
+                    isSynced = false,
+                    updatedAtMillis = now
+                )
+            }
+            attendanceDao.upsertAttendanceLogs(entities)
+            // A re-marked class must not be removed from the cloud by an older queued delete.
+            runCatching { prefs.removePendingAttendanceDeletes(entities.map { it.id }) }
+            pushAttendanceLogs(entities)
         }
-        attendanceDao.upsertAttendanceLogs(entities)
-        // A re-marked class must not be removed from the cloud by an older queued delete.
-        runCatching { prefs.removePendingAttendanceDeletes(entities.map { it.id }) }
-        pushAttendanceLogs(entities)
     }
 
     /**
@@ -482,25 +485,29 @@ class CoreCampusRepository @Inject constructor(
     suspend fun deleteAttendanceLogs(ids: List<String>) {
         val unique = ids.distinct()
         if (unique.isEmpty()) return
-        unique.forEach { attendanceDao.deleteAttendanceLog(it) }
-        runCatching {
-            if (prefs.userProfile.first().syncAttendanceToCloud) {
-                prefs.addPendingAttendanceDeletes(unique)
+        attendanceMutex.withLock {
+            unique.forEach { attendanceDao.deleteAttendanceLog(it) }
+            runCatching {
+                if (prefs.userProfile.first().syncAttendanceToCloud) {
+                    prefs.addPendingAttendanceDeletes(unique)
+                }
             }
+            flushPendingAttendanceDeletes()
         }
-        flushPendingAttendanceDeletes()
     }
 
     /** Deletes queued cloud rows. Stays queued while offline or when cloud sync is off. */
     suspend fun flushPendingAttendanceDeletes() {
-        runCatching {
-            val pending = prefs.pendingAttendanceDeletes().toList()
-            if (pending.isEmpty()) return@runCatching
-            if (cloudAttendanceUserId() == null) return@runCatching
-            pending.chunked(50).forEach { chunk ->
-                // Never call delete() without a filter: it would target every row the user owns.
-                val response = supabaseClient.from("attendance_logs").inArray("id", chunk).delete()
-                if (response.isSuccess) prefs.removePendingAttendanceDeletes(chunk)
+        attendanceMutex.withLock {
+            runCatching {
+                val pending = prefs.pendingAttendanceDeletes().toList()
+                if (pending.isEmpty()) return@runCatching
+                if (cloudAttendanceUserId() == null) return@runCatching
+                pending.chunked(50).forEach { chunk ->
+                    // Never call delete() without a filter: it would target every row the user owns.
+                    val response = supabaseClient.from("attendance_logs").inArray("id", chunk).delete()
+                    if (response.isSuccess) prefs.removePendingAttendanceDeletes(chunk)
+                }
             }
         }
     }
@@ -789,9 +796,11 @@ class CoreCampusRepository @Inject constructor(
 
         // Push unsynced personal attendance logs to Supabase
         if (profile.syncAttendanceToCloud && profile.uid.isNotBlank() && supabaseSync.isSyncedEnabled()) {
-            flushPendingAttendanceDeletes()
-            val unsynced = attendanceDao.getUnsyncedLogs()
-            unsynced.chunked(100).forEach { batch -> pushAttendanceLogs(batch) }
+            attendanceMutex.withLock {
+                flushPendingAttendanceDeletes()
+                val unsynced = attendanceDao.getUnsyncedLogs()
+                unsynced.chunked(100).forEach { batch -> pushAttendanceLogs(batch) }
+            }
         }
 
         return timetableChanged
@@ -807,10 +816,12 @@ class CoreCampusRepository @Inject constructor(
 
         // Push unsynced personal attendance logs to Supabase
         if (profile.syncAttendanceToCloud && profile.uid.isNotBlank() && supabaseSync.isSyncedEnabled()) {
-            // Deletes first, so a cleared class is not uploaded again from an older snapshot.
-            flushPendingAttendanceDeletes()
-            val unsynced = attendanceDao.getUnsyncedLogs()
-            unsynced.chunked(100).forEach { batch -> pushAttendanceLogs(batch) }
+            attendanceMutex.withLock {
+                // Deletes first, so a cleared class is not uploaded again from an older snapshot.
+                flushPendingAttendanceDeletes()
+                val unsynced = attendanceDao.getUnsyncedLogs()
+                unsynced.chunked(100).forEach { batch -> pushAttendanceLogs(batch) }
+            }
         }
     }
 }

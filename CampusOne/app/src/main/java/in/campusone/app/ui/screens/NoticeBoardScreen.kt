@@ -736,7 +736,7 @@ private fun NoticeImagePreview(
 
     when {
         bitmap != null -> Image(
-            bitmap = bitmap!!.asImageBitmap(),
+            bitmap = bitmap.asImageBitmap(),
             contentDescription = stringResource(R.string.notice_image_description),
             modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp),
             contentScale = ContentScale.Fit
