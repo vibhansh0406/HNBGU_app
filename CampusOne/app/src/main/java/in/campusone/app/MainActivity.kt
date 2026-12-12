@@ -660,6 +660,7 @@ fun CampusOneRoot(
                                 onSetStatus = coreViewModel::setOccurrenceStatus,
                                 onMarkMany = coreViewModel::markOccurrences,
                                 onAddExtraClass = coreViewModel::addExtraClass,
+                                onAddExtraClassForNewSubject = coreViewModel::addExtraClassForNewSubject,
                                 onUpdateLog = coreViewModel::updateAttendanceLog,
                                 onDeleteLog = coreViewModel::deleteAttendanceLog,
                                 onTargetPctChange = coreViewModel::updateTargetPercentage,

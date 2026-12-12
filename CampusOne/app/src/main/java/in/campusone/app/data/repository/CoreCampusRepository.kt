@@ -428,6 +428,27 @@ class CoreCampusRepository @Inject constructor(
         markAttendanceBatch(listOf(AttendanceMark(subjectId, date, slotId, status)), note)
     }
 
+    /** Creates a local subject for a class that is not in the published timetable. */
+    suspend fun addManualSubject(name: String): String {
+        val profile = prefs.userProfile.first()
+        val id = "extra_${System.currentTimeMillis()}"
+        attendanceDao.upsertSubjects(
+            listOf(
+                SubjectEntity(
+                    subjectId = id,
+                    sectionKey = profile.sectionKey,
+                    subjectName = name.trim(),
+                    subjectCode = "EXTRA",
+                    teacherName = "",
+                    isElective = false,
+                    isEnrolled = true,
+                    credits = 4
+                )
+            )
+        )
+        return id
+    }
+
     /**
      * Writes several attendance marks locally in one transaction-sized batch and
      * pushes them to the cloud with a single request.

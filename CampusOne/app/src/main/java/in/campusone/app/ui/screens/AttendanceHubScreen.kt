@@ -41,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -78,6 +79,7 @@ import `in`.campusone.app.ui.components.C1Dialog
 import `in`.campusone.app.ui.components.C1EmptyState
 import `in`.campusone.app.ui.components.C1FilterChip
 import `in`.campusone.app.ui.components.C1StatusChip
+import `in`.campusone.app.ui.components.C1TextField
 import `in`.campusone.app.ui.components.C1Tone
 import `in`.campusone.app.ui.components.rememberTitleCollapse
 import `in`.campusone.app.ui.motion.rememberC1Haptics
@@ -122,7 +124,8 @@ fun AttendanceHubScreen(
     onDeleteLog: (AttendanceLogItem) -> Unit,
     onTargetPctChange: (Int) -> Unit,
     onOpenNotifications: () -> Unit = {},
-    onOpenProfile: () -> Unit = {}
+    onOpenProfile: () -> Unit = {},
+    onAddExtraClassForNewSubject: (subjectName: String, date: LocalDate, status: AttendanceStatus) -> Unit = { _, _, _ -> }
 ) {
     val haptics = rememberC1Haptics()
     val now by produceState(initialValue = LocalDateTime.now()) {
@@ -166,6 +169,13 @@ fun AttendanceHubScreen(
     var sheetSubjectId by rememberSaveable { mutableStateOf<String?>(null) }
     var addDialogOpen by rememberSaveable { mutableStateOf(false) }
     var addDialogSubjectId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showClassAdded by remember { mutableStateOf(false) }
+    LaunchedEffect(showClassAdded) {
+        if (showClassAdded) {
+            delay(2400)
+            showClassAdded = false
+        }
+    }
 
     val listState = rememberLazyListState()
     val collapseProgress = rememberTitleCollapse(listState)
@@ -186,6 +196,13 @@ fun AttendanceHubScreen(
             collapsedTitle = stringResource(R.string.attendance_page_title),
             collapseProgress = collapseProgress
         )
+        if (showClassAdded) {
+            C1Banner(
+                text = stringResource(R.string.att2_class_added),
+                tone = C1Tone.SUCCESS,
+                modifier = Modifier.padding(horizontal = C1Spacing.pagePadding(ws), vertical = C1Spacing.sm)
+            )
+        }
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().c1ScreenBackground(),
@@ -330,6 +347,7 @@ fun AttendanceHubScreen(
             onDismiss = { sheetSubjectId = null },
             onAddClass = {
                 addDialogSubjectId = sheetSubject.summary.subjectId
+                sheetSubjectId = null
                 addDialogOpen = true
             },
             onUpdateLog = onUpdateLog,
@@ -337,15 +355,20 @@ fun AttendanceHubScreen(
         )
     }
 
-    if (addDialogOpen && uiState.subjectInsights.isNotEmpty()) {
+    if (addDialogOpen) {
         AddClassDialog(
             subjects = uiState.subjectInsights.map { it.summary },
             fixedSubjectId = addDialogSubjectId,
             today = today,
             onDismiss = { addDialogOpen = false },
-            onConfirm = { subjectId, date, status ->
+            onConfirm = { subjectId, newSubjectName, date, status ->
                 haptics.confirm()
-                onAddExtraClass(subjectId, date, status)
+                if (subjectId != null) {
+                    onAddExtraClass(subjectId, date, status)
+                } else {
+                    onAddExtraClassForNewSubject(newSubjectName, date, status)
+                }
+                showClassAdded = true
                 addDialogOpen = false
             }
         )
@@ -881,9 +904,10 @@ private fun AddClassDialog(
     fixedSubjectId: String?,
     today: LocalDate,
     onDismiss: () -> Unit,
-    onConfirm: (String, LocalDate, AttendanceStatus) -> Unit
+    onConfirm: (subjectId: String?, newSubjectName: String, date: LocalDate, status: AttendanceStatus) -> Unit
 ) {
-    var subjectId by rememberSaveable { mutableStateOf(fixedSubjectId ?: subjects.first().subjectId) }
+    var subjectId by rememberSaveable { mutableStateOf(fixedSubjectId) }
+    var newSubjectName by rememberSaveable { mutableStateOf("") }
     var daysAgo by rememberSaveable { mutableIntStateOf(0) }
     var present by rememberSaveable { mutableStateOf(true) }
     val subjectName = subjects.firstOrNull { it.subjectId == subjectId }?.subjectName.orEmpty()
@@ -893,28 +917,43 @@ private fun AddClassDialog(
         onDismiss = onDismiss,
         confirmLabel = stringResource(R.string.att2_add_confirm),
         onConfirm = {
-            onConfirm(
-                subjectId,
-                today.minusDays(daysAgo.toLong()),
-                if (present) AttendanceStatus.PRESENT else AttendanceStatus.ABSENT
-            )
+            if (subjectId != null || newSubjectName.isNotBlank()) {
+                onConfirm(
+                    subjectId,
+                    newSubjectName,
+                    today.minusDays(daysAgo.toLong()),
+                    if (present) AttendanceStatus.PRESENT else AttendanceStatus.ABSENT
+                )
+            }
         },
         dismissLabel = stringResource(R.string.action_cancel),
         content = {
             Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
-                if (fixedSubjectId == null) {
-                    DialogLabel(stringResource(R.string.att2_add_subject))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                        items(subjects, key = { it.subjectId }) { subject ->
-                            C1FilterChip(
-                                label = subject.subjectName,
-                                selected = subject.subjectId == subjectId,
-                                onClick = { subjectId = subject.subjectId }
-                            )
+                when {
+                    subjects.isEmpty() -> {
+                        DialogLabel(stringResource(R.string.att2_add_subject))
+                        C1TextField(
+                            value = newSubjectName,
+                            onValueChange = { newSubjectName = it },
+                            label = stringResource(R.string.att2_add_subject),
+                            supportingText = stringResource(R.string.att2_add_subject_hint)
+                        )
+                    }
+                    fixedSubjectId == null -> {
+                        DialogLabel(stringResource(R.string.att2_add_subject))
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                            items(subjects, key = { it.subjectId }) { subject ->
+                                C1FilterChip(
+                                    label = subject.subjectName,
+                                    selected = subject.subjectId == subjectId,
+                                    onClick = { subjectId = subject.subjectId }
+                                )
+                            }
                         }
                     }
-                } else {
-                    Text(subjectName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    else -> {
+                        Text(subjectName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    }
                 }
                 DialogLabel(stringResource(R.string.att2_add_date))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
