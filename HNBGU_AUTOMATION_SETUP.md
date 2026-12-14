@@ -37,6 +37,12 @@ Both migrations have already been applied to the active CampusOne Supabase proje
 
 The scheduled workflow and manual publish step are deliberately gated by `CAMPUSONE_HNBGU_INGESTION_ENABLED`. Before it is set to `true`, PRs still run parser tests, but the workflow does not publish notices. This prevents older installed APKs from receiving attachments they cannot open.
 
+## APK version-code ranges
+
+- CI preview APKs use version codes `200000 + GitHub Actions run number`.
+- Official tagged APK releases use `300000 + GitHub Actions release run number`; the release announcement workflow writes that same value to Supabase.
+- This keeps preview APKs upgradeable by a later official tagged release and prevents a CI test build from being mistaken for a published version.
+
 ## Storage separation
 
 - Official HNBGU PDFs use the private `hnbgu-official-documents` bucket. Authenticated CampusOne users have read access; the scheduled service-role job uploads files.
