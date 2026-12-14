@@ -33,7 +33,8 @@ jobs:
         working-directory: scripts
         run: python -m unittest -v test_hnbgu_monitor.py
       - name: Fetch and publish official HNBGU notices
-        if: github.event_name != 'pull_request'
+        # Enable only after the new APK (which understands the private official-documents bucket) is rolled out.
+        if: github.event_name != 'pull_request' && vars.CAMPUSONE_HNBGU_INGESTION_ENABLED == 'true'
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
