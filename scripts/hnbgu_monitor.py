@@ -306,5 +306,23 @@ def run() -> int:
     return 1 if errors else 0
 
 
+def validate_sources() -> int:
+    """Fetch all configured official listing pages without writing to Supabase."""
+    discovered = 0
+    failures = 0
+    for source_page in SOURCES:
+        try:
+            items = parse_source_page(source_page)
+            discovered += len(items)
+            print(f"VALID {source_page}: {len(items)} notice rows")
+        except Exception as exc:
+            failures += 1
+            print(f"ERROR validating {source_page}: {exc}")
+    print(f"Source validation: discovered={discovered}, failed_pages={failures}")
+    return 1 if failures or discovered == 0 else 0
+
+
 if __name__ == "__main__":
+    if "--validate-sources" in sys.argv[1:]:
+        sys.exit(validate_sources())
     sys.exit(run())
