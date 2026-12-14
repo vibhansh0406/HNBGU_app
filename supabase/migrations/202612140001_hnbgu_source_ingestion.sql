@@ -28,6 +28,29 @@ alter table public.notices
   add column if not exists source_hash text not null default '',
   add column if not exists notify_students boolean not null default true;
 
+-- Store university documents separately from student/moderator study resources.
+-- Authenticated CampusOne users can read; only trusted server-side ingestion can write.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'hnbgu-official-documents',
+  'hnbgu-official-documents',
+  false,
+  26214400,
+  array['application/pdf']::text[]
+)
+on conflict (id) do update
+set name = excluded.name,
+    public = false,
+    file_size_limit = excluded.file_size_limit,
+    allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists campusone_hnbgu_official_read_authenticated on storage.objects;
+create policy campusone_hnbgu_official_read_authenticated
+  on storage.objects
+  for select
+  to authenticated
+  using (bucket_id = 'hnbgu-official-documents');
+
 create unique index if not exists notices_source_key_unique
   on public.notices (source_key);
 
