@@ -88,6 +88,17 @@ jobs:
           echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > app/google-services.json
           test -s app/google-services.json
 
+      - name: Set up Python for ingestion tests
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Test HNBGU ingestion parser and publish payload
+        working-directory: ..
+        run: |
+          python -m pip install --disable-pip-version-check requests beautifulsoup4
+          python -m unittest -v scripts/test_hnbgu_monitor.py
+
       - name: Build signed release APK
         run: gradle assembleRelease
 
