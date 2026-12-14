@@ -38,7 +38,7 @@ jobs:
             exit 1
           fi
           VERSION_NAME="${GITHUB_REF_NAME#v}"
-          VERSION_CODE=$((100000 + GITHUB_RUN_NUMBER))
+          VERSION_CODE=$((300000 + GITHUB_RUN_NUMBER))
           {
             echo "VERSION_NAME=$VERSION_NAME"
             echo "VERSION_CODE=$VERSION_CODE"
@@ -167,11 +167,16 @@ jobs:
             "android.permission.RECEIVE_SMS"
             "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
             "android.permission.BIND_ACCESSIBILITY_SERVICE"
-            "android.permission.REQUEST_INSTALL_PACKAGES"
             "android.permission.QUERY_ALL_PACKAGES"
             "android.permission.MANAGE_EXTERNAL_STORAGE"
             "android.permission.SYSTEM_ALERT_WINDOW"
           )
+          # REQUEST_INSTALL_PACKAGES is intentionally allowed for the GitHub-distributed APK updater.
+          # Android still requires per-source user permission and a confirmation for each install.
+          grep -Fq "android.permission.REQUEST_INSTALL_PACKAGES" <<< "$MANIFEST_DUMP" || {
+            echo "::error::In-app APK installer permission is missing."
+            exit 1
+          }
           for permission in "${FORBIDDEN[@]}"; do
             if printf '%s\n' "$MANIFEST_DUMP" | grep -Fq "$permission"; then
               echo "::error::Forbidden install-sensitive permission found: $permission"

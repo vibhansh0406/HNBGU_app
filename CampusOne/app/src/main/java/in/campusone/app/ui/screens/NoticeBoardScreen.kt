@@ -546,8 +546,10 @@ private fun NoticeDetail(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val unavailableMessage = stringResource(R.string.attachment_unavailable)
+    var pdfBytes by remember(notice.id) { mutableStateOf<ByteArray?>(null) }
+    var pdfLoading by remember(notice.id) { mutableStateOf(false) }
 
-    BackHandler(onBack = onBack)
+    BackHandler(enabled = pdfBytes == null, onBack = onBack)
 
     LaunchedEffect(notice.id) {
         if (!notice.isRead) onMarkRead(notice.id)
@@ -657,10 +659,30 @@ private fun NoticeDetail(
                         onClick = {
                             scope.launch {
                                 val sourceUrl = notice.attachmentUrl
-                                val resolved = if (sourceUrl.isNullOrBlank()) null
-                                    else onResolveAttachmentUrl(sourceUrl).getOrNull()
-                                if (resolved.isNullOrBlank() || !openUrl(context, resolved)) {
-                                    snackbarHostState.showSnackbar(unavailableMessage)
+                                if (notice.attachmentType == AttachmentType.PDF) {
+                                    val resolved = if (sourceUrl.isNullOrBlank()) null
+                                        else onResolveAttachmentUrl(sourceUrl).getOrNull()
+                                    if (resolved.isNullOrBlank()) {
+                                        if (sourceUrl.isNullOrBlank() || !openUrl(context, sourceUrl)) {
+                                            snackbarHostState.showSnackbar(unavailableMessage)
+                                        }
+                                    } else {
+                                        pdfLoading = true
+                                        val result = onDownloadAttachment(resolved)
+                                        pdfBytes = result.getOrNull()
+                                        if (pdfBytes == null) {
+                                            snackbarHostState.showSnackbar(
+                                                result.exceptionOrNull()?.message ?: unavailableMessage
+                                            )
+                                        }
+                                        pdfLoading = false
+                                    }
+                                } else {
+                                    val resolved = if (sourceUrl.isNullOrBlank()) null
+                                        else onResolveAttachmentUrl(sourceUrl).getOrNull()
+                                    if (resolved.isNullOrBlank() || !openUrl(context, resolved)) {
+                                        snackbarHostState.showSnackbar(unavailableMessage)
+                                    }
                                 }
                             }
                         },
@@ -689,7 +711,7 @@ private fun NoticeDetail(
                                 )
                             }
                             Text(
-                                text = stringResource(R.string.open_attachment),
+                                text = if (pdfLoading) stringResource(R.string.notice_loading_pdf) else if (notice.attachmentType == AttachmentType.PDF) stringResource(R.string.notice_view_pdf) else stringResource(R.string.open_attachment),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.secondary
                             )
@@ -698,6 +720,14 @@ private fun NoticeDetail(
                 }
             }
         }
+    }
+
+    pdfBytes?.let { bytes ->
+        NoticePdfViewerDialog(
+            bytes = bytes,
+            title = notice.title,
+            onDismiss = { pdfBytes = null }
+        )
     }
 }
 

@@ -512,4 +512,6 @@
     <string name="att2_planner_below">Below target</string>
     <string name="att2_decrease">Decrease %1$s</string>
     <string name="att2_increase">Increase %1$s</string>
+    <string name="notice_view_pdf">View PDF</string>
+    <string name="notice_loading_pdf">Loading PDF…</string>
 </resources>
