@@ -75,7 +75,7 @@ def classify(title: str) -> tuple[str, bool]:
         important = any(k in text for k in ("date sheet", "exam date", "admit card", "last date", "date extension", "result"))
         return "EXAM", important
     if any(k in text for k in ("admission", "counselling", "counseling", "merit list", "hostel", "registration")):
-        return "ACADEMIC", any(k in text for k in ("last date", "date extension", "merit list", "admission"))
+        return "ACADEMIC", any(k in text for k in ("last date", "date extension", "merit list"))
     if any(k in text for k in ("syllabus", "academic calendar", "internal", "semester", "course")):
         return "ACADEMIC", False
     if any(k in text for k in ("placement", "internship", "job", "recruitment")):
