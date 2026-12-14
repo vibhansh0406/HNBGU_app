@@ -304,8 +304,11 @@ def run() -> int:
                         # Keep the notice visible even when its PDF landing page is temporarily down.
                         print(f"WARNING resolving document for {item['title']}: {exc}")
 
-                if linked:
-                    identity = canonical_url(linked)
+                # Use the stable listing-page link as identity even when resolving its
+                # PDF temporarily fails. Switching from a fallback key to the resolved
+                # PDF URL on a later run would otherwise create a duplicate notice.
+                if item["source_link"]:
+                    identity = canonical_url(item["source_link"])
                 else:
                     identity = "\n".join((canonical_url(item["source_page_url"]), item["title"].casefold(), item["source_last_updated"]))
                 source_key = hashlib.sha256(identity.encode("utf-8")).hexdigest()
