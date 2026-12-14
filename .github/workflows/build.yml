@@ -99,6 +99,13 @@ jobs:
           python -m pip install --disable-pip-version-check requests beautifulsoup4
           python scripts/test_hnbgu_monitor.py -v
 
+      - name: Assign monotonic CI preview version
+        run: |
+          VERSION_CODE=$((200000 + GITHUB_RUN_NUMBER))
+          VERSION_NAME="1.0.0-ci.${GITHUB_RUN_NUMBER}"
+          echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+
       - name: Build signed release APK
         run: gradle assembleRelease
 
@@ -122,7 +129,9 @@ jobs:
             echo "::error::Unexpected APK package: $PACKAGE"
             exit 1
           }
-          printf '%s\n' "$BADGING" | grep -Fq "sdkVersion:'26'"
+          printf '%s\\n' "$BADGING" | grep -Fq "versionCode='$VERSION_CODE'"
+          printf '%s\\n' "$BADGING" | grep -Fq "versionName='$VERSION_NAME'"
+          printf '%s\\n' "$BADGING" | grep -Fq "sdkVersion:'26'"
           printf '%s\n' "$BADGING" | grep -Fq "targetSdkVersion:'35'"
           printf '%s\n' "$BADGING" | grep -Eq "^application:.*label='CampusOne'.*icon='"
           if printf '%s\n' "$BADGING" | grep -q '^application-debuggable'; then
