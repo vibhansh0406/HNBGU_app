@@ -56,12 +56,17 @@ private class NoticePdfDocument(
     private val renderer: PdfRenderer
 ) : AutoCloseable {
     private val rendererLock = Any()
+    @Volatile private var closed = false
+    // Read once while the renderer is known to be open. UI recomposition must
+    // never call PdfRenderer.pageCount after disposal.
+    private val cachedPageCount = renderer.pageCount
 
     val pageCount: Int
-        get() = synchronized(rendererLock) { renderer.pageCount }
+        get() = cachedPageCount
 
     fun renderPage(index: Int): Pair<Bitmap, Int> = synchronized(rendererLock) {
-        val count = renderer.pageCount
+        check(!closed) { "PDF document is no longer available" }
+        val count = cachedPageCount
         if (count <= 0) throw IllegalStateException("This PDF contains no pages")
         val safeIndex = index.coerceIn(0, count - 1)
         val output = renderer.openPage(safeIndex).use { page ->
@@ -79,6 +84,8 @@ private class NoticePdfDocument(
 
     override fun close() {
         synchronized(rendererLock) {
+            if (closed) return
+            closed = true
             runCatching { renderer.close() }
             runCatching { descriptor.close() }
             runCatching { file.delete() }
