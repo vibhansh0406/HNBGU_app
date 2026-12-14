@@ -27,11 +27,11 @@ Apply `supabase/migrations/202612140001_hnbgu_source_ingestion.sql` to the exist
 
 1. Apply the migration.
 2. Add the two GitHub Actions secrets.
-3. Run **HNBGU Official Notice Monitor** manually.
-4. Inspect the Actions log for discovered, upserted, skipped, and failed items.
-5. Confirm the notice rows have `source_origin = 'HNBGU_AUTO'`, `is_official = true`, and a source URL.
+3. Release and roll out the compatible CampusOne APK first. Older APKs do not recognize the new private official-document bucket.\n4. Add repository Actions variable `CAMPUSONE_HNBGU_INGESTION_ENABLED=true` only after the new APK is available to users. The schedule and manual dispatch will not publish while this variable is absent/false.\n5. Run **HNBGU Official Notice Monitor** manually.
+6. Inspect the Actions log for discovered, upserted, skipped, and failed items.
+7. Confirm the notice rows have `source_origin = 'HNBGU_AUTO'`, `is_official = true`, and a source URL.
 6. Confirm PDFs are stored in the private `hnbgu-official-documents` bucket and are readable only by authenticated CampusOne users through the in-app attachment flow.
-7. Check that only high-impact exam/admission notices create inbox notifications.
+9. Check that only high-impact exam/admission notices create inbox notifications.
 
 ## Storage separation\n\n- Official HNBGU documents use the private `hnbgu-official-documents` bucket. Authenticated CampusOne users have read access; the scheduled service-role job uploads files.\n- The existing `study-resources` bucket is not reused for scraped official files, so the official ingestion pipeline does not widen that bucket's current access rules.\n\n## Safety and operating limits
 
