@@ -36,7 +36,7 @@ Apply `supabase/migrations/202612140001_hnbgu_source_ingestion.sql` to the exist
 ## Safety and operating limits
 
 - Requests are restricted to HTTPS on `hnbgu.ac.in` and `www.hnbgu.ac.in`.
-- The monitor pauses between writes and caps each PDF at 40 MiB.
+- The monitor pauses between writes and caps each standard PDF upload at 6 MiB; larger files are skipped until resumable uploads are added.
 - It does not bypass logins, CAPTCHAs, or access controls.
 - It does not infer course/semester targeting from ambiguous titles. Automatic notices currently enter the shared HNBGU feed; audience-specific targeting requires explicit evidence or moderator review.
 - It stores PDFs unchanged. OCR, AI summaries, and fine-grained academic mapping are separate later stages.
