@@ -389,7 +389,11 @@ class MainActivity : AppCompatActivity() {
                 android.content.pm.PackageInstaller.EXTRA_STATUS,
                 android.content.pm.PackageInstaller.STATUS_FAILURE
             )
-            android.util.Log.i("CampusOneUpdater", "PackageInstaller status: $status")
+            val statusMessage = intent.getStringExtra(
+                android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE
+            ).orEmpty()
+            apkUpdateManager.handleInstallStatus(status, statusMessage)
+            android.util.Log.i("CampusOneUpdater", "PackageInstaller status: $status $statusMessage")
         }
     }
 
