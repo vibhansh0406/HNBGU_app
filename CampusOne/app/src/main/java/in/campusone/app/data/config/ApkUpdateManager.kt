@@ -182,6 +182,17 @@ class ApkUpdateManager(context: Context) {
         }
     }
 
+    fun handleInstallStatus(status: Int, statusMessage: String = "") {
+        when (status) {
+            PackageInstaller.STATUS_PENDING_USER_ACTION -> Unit
+            PackageInstaller.STATUS_SUCCESS -> _state.value = ApkUpdateState()
+            else -> _state.value = _state.value.copy(
+                phase = ApkUpdatePhase.ERROR,
+                message = statusMessage.ifBlank { "Android could not complete the installation (status $status)." }
+            )
+        }
+    }
+
     fun cancelDownload() {
         if (downloadId > 0L) runCatching { downloadManager.remove(downloadId) }
         downloadId = -1L
