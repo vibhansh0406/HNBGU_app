@@ -94,7 +94,7 @@ jobs:
           python-version: "3.12"
 
       - name: Test HNBGU ingestion parser and publish payload
-        working-directory: ..
+        working-directory: CampusOne/..
         run: |
           python -m pip install --disable-pip-version-check requests beautifulsoup4
           python scripts/test_hnbgu_monitor.py -v
