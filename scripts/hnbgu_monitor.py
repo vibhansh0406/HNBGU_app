@@ -307,19 +307,22 @@ def run() -> int:
 
 
 def validate_sources() -> int:
-    """Fetch all configured official listing pages without writing to Supabase."""
+    """Fetch official listings without writing to Supabase and report PDF-link coverage."""
     discovered = 0
+    linked = 0
     failures = 0
     for source_page in SOURCES:
         try:
             items = parse_source_page(source_page)
+            page_links = sum(1 for item in items if item["source_link"])
             discovered += len(items)
-            print(f"VALID {source_page}: {len(items)} notice rows")
+            linked += page_links
+            print(f"VALID {source_page}: rows={len(items)}, document_links={page_links}")
         except Exception as exc:
             failures += 1
             print(f"ERROR validating {source_page}: {exc}")
-    print(f"Source validation: discovered={discovered}, failed_pages={failures}")
-    return 1 if failures or discovered == 0 else 0
+    print(f"Source validation: discovered={discovered}, document_links={linked}, failed_pages={failures}")
+    return 1 if failures or discovered == 0 or linked == 0 else 0
 
 
 if __name__ == "__main__":
