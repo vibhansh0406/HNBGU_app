@@ -5,7 +5,7 @@
 - A GitHub Actions monitor runs every 20 minutes and can also be started manually.
 - It checks the official HNBGU What's New, Notification/Circulars, latest archive page, and Appointment pages.
 - It preserves the original title, source page, source link, and university-provided last-updated date.
-- Direct PDFs are copied unchanged into the existing private `study-resources` bucket using a content-addressed object path.
+- Direct PDFs are copied unchanged into a dedicated private `hnbgu-official-documents` bucket using a content-addressed object path. The existing `study-resources` bucket remains reserved for the current moderator/student upload flow.
 - Notices are upserted idempotently by a stable source key. The monitor never deletes a university notice when it disappears from a listing.
 - High-impact exam/admission deadlines can create the existing in-app notification inbox item. General administrative updates do not notify every student.
 - Existing moderator/admin uploads continue to use the Android app's current upload pipeline.
@@ -30,13 +30,13 @@ Apply `supabase/migrations/202612140001_hnbgu_source_ingestion.sql` to the exist
 3. Run **HNBGU Official Notice Monitor** manually.
 4. Inspect the Actions log for discovered, upserted, skipped, and failed items.
 5. Confirm the notice rows have `source_origin = 'HNBGU_AUTO'`, `is_official = true`, and a source URL.
-6. Confirm PDF objects are private and accessible only through the authenticated CampusOne attachment flow.
+6. Confirm PDFs are stored in the private `hnbgu-official-documents` bucket and are readable only by authenticated CampusOne users through the in-app attachment flow.
 7. Check that only high-impact exam/admission notices create inbox notifications.
 
-## Safety and operating limits
+## Storage separation\n\n- Official HNBGU documents use the private `hnbgu-official-documents` bucket. Authenticated CampusOne users have read access; the scheduled service-role job uploads files.\n- The existing `study-resources` bucket is not reused for scraped official files, so the official ingestion pipeline does not widen that bucket's current access rules.\n\n## Safety and operating limits
 
 - Requests are restricted to HTTPS on `hnbgu.ac.in` and `www.hnbgu.ac.in`.
-- The monitor pauses between writes and caps each standard PDF upload at 6 MiB; larger files are skipped until resumable uploads are added.
+- The monitor pauses between writes and caps each PDF at 24 MiB, below the dedicated bucket's 25 MiB limit; larger files are skipped until resumable uploads are added.
 - It does not bypass logins, CAPTCHAs, or access controls.
 - It does not infer course/semester targeting from ambiguous titles. Automatic notices currently enter the shared HNBGU feed; audience-specific targeting requires explicit evidence or moderator review.
 - It stores PDFs unchanged. OCR, AI summaries, and fine-grained academic mapping are separate later stages.
