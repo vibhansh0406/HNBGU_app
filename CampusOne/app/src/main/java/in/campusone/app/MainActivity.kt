@@ -99,6 +99,8 @@ import com.google.android.gms.auth.api.signin.GoogleSignInAccount
 import com.google.firebase.messaging.FirebaseMessaging
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import `in`.campusone.app.data.config.ApkUpdateManager
+import `in`.campusone.app.data.config.ApkUpdatePhase
 import `in`.campusone.app.data.config.AppConfig
 import `in`.campusone.app.data.config.AppConfigRepository
 import `in`.campusone.app.data.config.UpdatePolicy
@@ -154,6 +156,8 @@ class MainActivity : AppCompatActivity() {
 
     @Inject
     lateinit var appConfigRepository: AppConfigRepository
+
+    private val apkUpdateManager by lazy(LazyThreadSafetyMode.NONE) { ApkUpdateManager(applicationContext) }
 
     /** Notification target delivered while the app is running (warm start via onNewIntent). */
     private var pendingNotificationTarget by mutableStateOf<Pair<String, String>?>(null)
@@ -283,6 +287,14 @@ class MainActivity : AppCompatActivity() {
             }
             val appConfig by appConfigRepository.config.collectAsStateWithLifecycle()
             val dismissedUpdate by appConfigRepository.dismissedUpdate.collectAsStateWithLifecycle()
+            val updateDownloadState by apkUpdateManager.state.collectAsStateWithLifecycle()
+            LaunchedEffect(Unit) { apkUpdateManager.resume() }
+            LaunchedEffect(updateDownloadState.phase) {
+                while (updateDownloadState.phase == ApkUpdatePhase.DOWNLOADING) {
+                    delay(650)
+                    apkUpdateManager.refreshProgress()
+                }
+            }
             // Debug builds carry versionCode 1; never gate them behind release updates.
             val currentVersionCode = if (BuildConfig.DEBUG) Int.MAX_VALUE else BuildConfig.VERSION_CODE
             val updateStatus = androidx.compose.runtime.remember(appConfig, currentVersionCode) {
@@ -303,7 +315,10 @@ class MainActivity : AppCompatActivity() {
                         status = updateStatus,
                         currentVersionName = BuildConfig.VERSION_NAME,
                         dismissed = dismissedUpdate,
-                        onOpenUpdate = { url -> openUpdateUrl(url) },
+                        downloadState = updateDownloadState,
+                        onStartUpdate = { apkUpdateManager.startDownload(updateStatus.url, updateStatus.versionCode) },
+                        onInstallUpdate = { apkUpdateManager.install() },
+                        onCancelDownload = { apkUpdateManager.cancelDownload() },
                         onDismissUpdate = { code -> appConfigRepository.dismissOptionalUpdate(code) },
                         onRetry = { lifecycleScope.launch { appConfigRepository.refresh(force = true) } }
                     ) { CampusOneRoot(
@@ -335,18 +350,6 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch { appConfigRepository.refresh() }
     }
 
-    /** Opens the GitHub release link in the browser. No install permission is needed or requested. */
-    private fun openUpdateUrl(url: String) {
-        if (!UpdatePolicy.isSafeUpdateUrl(url)) return
-        try {
-            startActivity(
-                Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))
-                    .addCategory(Intent.CATEGORY_BROWSABLE)
-            )
-        } catch (_: android.content.ActivityNotFoundException) {
-            android.widget.Toast.makeText(this, getString(R.string.update_no_browser), android.widget.Toast.LENGTH_LONG).show()
-        }
-    }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
