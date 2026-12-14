@@ -114,6 +114,9 @@ fun NoticePdfViewerDialog(
         val current = document ?: return@LaunchedEffect
         val rendered = withContext(Dispatchers.IO) {
             runCatching {
+                if (current.renderer.pageCount <= 0) {
+                    throw IllegalStateException("This PDF contains no pages")
+                }
                 val safeIndex = pageIndex.coerceIn(0, current.renderer.pageCount - 1)
                 current.renderer.openPage(safeIndex).use { page ->
                     val scale = minOf(2.0f, 2200f / maxOf(page.width, page.height).toFloat())
@@ -155,7 +158,7 @@ fun NoticePdfViewerDialog(
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 2
                     )
-                    IconButton(onClick = { saveLauncher.launch(title.take(70).ifBlank { "HNBGU_notice" } + ".pdf") }) {
+                    IconButton(onClick = { saveLauncher.launch(title.replace(Regex("[^A-Za-z0-9 _-]"), "_").take(70).trim().ifBlank { "HNBGU_notice" } + ".pdf") }) {
                         Icon(Icons.Default.Download, contentDescription = "Download PDF")
                     }
                 }
