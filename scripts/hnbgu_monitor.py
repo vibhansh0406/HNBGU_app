@@ -1,0 +1,299 @@
+#!/usr/bin/env python3
+"""Polite, idempotent monitor for HNBGU public notice pages.
+
+No AI-generated claims are published: source titles/dates are preserved, PDFs
+are stored unchanged, and each item links back to its official source.
+"""
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+import sys
+import time
+from datetime import datetime, timezone
+from urllib.parse import urljoin, urlparse, urlunparse
+
+import requests
+from bs4 import BeautifulSoup
+
+BASE_HOSTS = {"hnbgu.ac.in", "www.hnbgu.ac.in"}
+SOURCES = (
+    "https://hnbgu.ac.in/allwhatsnew",
+    "https://www.hnbgu.ac.in/notification-circulars",
+    "https://hnbgu.ac.in/whatsnew-archive?page=0",
+    "https://www.hnbgu.ac.in/appointment",
+)
+OWNER_UID = "b2b52ade-0fcc-4e1d-9c39-ca284789c960"
+BUCKET = "study-resources"
+MAX_PDF_BYTES = 40 * 1024 * 1024
+MAX_ITEMS_PER_SOURCE = 40
+USER_AGENT = "CampusOneAcademicMonitor/1.0 (+https://github.com/vibhansh0406/HNBGU_app)"
+SESSION = requests.Session()
+SESSION.headers.update({"User-Agent": USER_AGENT, "Accept": "text/html,application/pdf;q=0.9,*/*;q=0.8"})
+
+
+def allowed_url(url: str) -> bool:
+    parsed = urlparse(url)
+    return parsed.scheme == "https" and (parsed.hostname or "").lower() in BASE_HOSTS
+
+
+def canonical_url(url: str) -> str:
+    parsed = urlparse(url)
+    host = (parsed.hostname or "").lower()
+    if host == "www.hnbgu.ac.in":
+        host = "hnbgu.ac.in"
+    path = re.sub(r"/+", "/", parsed.path or "/")
+    return urlunparse(("https", host, path, "", parsed.query, ""))
+
+
+def fetch(url: str, timeout: int = 35) -> requests.Response:
+    if not allowed_url(url):
+        raise ValueError(f"Refusing non-HNBGU URL: {url}")
+    response = SESSION.get(url, timeout=timeout, allow_redirects=True, stream=True)
+    if not allowed_url(response.url):
+        response.close()
+        raise ValueError("HNBGU URL redirected outside the official domain")
+    response.raise_for_status()
+    return response
+
+
+def parse_date(value: str) -> tuple[str, int]:
+    value = " ".join(value.split())
+    for fmt in ("%d/%m/%Y", "%d-%m-%Y", "%d.%m.%Y", "%d %B %Y", "%d %b %Y"):
+        try:
+            parsed = datetime.strptime(value, fmt).replace(tzinfo=timezone.utc)
+            return value, int(parsed.timestamp() * 1000)
+        except ValueError:
+            pass
+    return value, int(datetime.now(timezone.utc).timestamp() * 1000)
+
+
+def classify(title: str) -> tuple[str, bool]:
+    text = title.lower()
+    if any(k in text for k in ("exam", "examination", "date sheet", "admit card", "back paper", "result", "answer key")):
+        important = any(k in text for k in ("date sheet", "exam date", "admit card", "last date", "date extension", "result"))
+        return "EXAM", important
+    if any(k in text for k in ("admission", "counselling", "counseling", "merit list", "hostel", "registration")):
+        return "ACADEMIC", any(k in text for k in ("last date", "date extension", "merit list", "admission"))
+    if any(k in text for k in ("syllabus", "academic calendar", "internal", "semester", "course")):
+        return "ACADEMIC", False
+    if any(k in text for k in ("placement", "internship", "job", "recruitment")):
+        return "PLACEMENT", False
+    return "GENERAL", False
+
+
+def find_pdf_link(row, page_url: str) -> str:
+    anchors = row.find_all("a", href=True)
+    ranked = []
+    for anchor in anchors:
+        candidate = urljoin(page_url, anchor["href"].strip())
+        if not allowed_url(candidate):
+            continue
+        label = " ".join(anchor.get_text(" ", strip=True).lower().split())
+        is_pdf = ".pdf" in urlparse(candidate).path.lower()
+        score = (100 if is_pdf else 0) + (20 if label in {"file", "click here", "download", "view"} else 0)
+        if score:
+            ranked.append((score, candidate))
+    return max(ranked, default=(0, ""))[1]
+
+
+def pdf_from_landing_page(url: str) -> str:
+    if ".pdf" in urlparse(url).path.lower():
+        return url
+    response = fetch(url)
+    try:
+        if "text/html" not in response.headers.get("Content-Type", "").lower():
+            return url if "pdf" in response.headers.get("Content-Type", "").lower() else ""
+        soup = BeautifulSoup(response.text, "html.parser")
+        for anchor in soup.select("a[href]"):
+            candidate = urljoin(response.url, anchor["href"])
+            if allowed_url(candidate) and ".pdf" in urlparse(candidate).path.lower():
+                return candidate
+        return ""
+    finally:
+        response.close()
+
+
+def parse_source_page(url: str) -> list[dict]:
+    response = fetch(url)
+    try:
+        soup = BeautifulSoup(response.text, "html.parser")
+        items = []
+        for row in soup.select("table tr"):
+            cells = row.find_all(["td", "th"], recursive=False)
+            if len(cells) < 2:
+                continue
+            title = " ".join(cells[0].get_text(" ", strip=True).split())
+            if not title or title.lower() in {"title", "sr. no.", "sr.no."}:
+                continue
+            linked = find_pdf_link(row, response.url)
+            if not linked:
+                continue
+            updated = " ".join(cells[-1].get_text(" ", strip=True).split())
+            items.append({
+                "title": title[:500],
+                "source_page_url": response.url,
+                "source_link": linked,
+                "source_last_updated": updated,
+            })
+            if len(items) >= MAX_ITEMS_PER_SOURCE:
+                break
+        return items
+    finally:
+        response.close()
+
+
+def supabase_headers(service_key: str) -> dict:
+    return {
+        "apikey": service_key,
+        "Authorization": f"Bearer {service_key}",
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+    }
+
+
+def existing_sources(api_url: str, service_key: str) -> dict[str, str]:
+    response = requests.get(
+        f"{api_url}/rest/v1/notices",
+        headers=supabase_headers(service_key),
+        params={"source_origin": "eq.HNBGU_AUTO", "select": "source_key,source_last_updated"},
+        timeout=30,
+    )
+    response.raise_for_status()
+    return {row["source_key"]: row.get("source_last_updated", "") for row in response.json() if row.get("source_key")}
+
+
+def download_pdf(url: str) -> bytes | None:
+    response = fetch(url, timeout=60)
+    try:
+        content_type = response.headers.get("Content-Type", "").lower()
+        if "pdf" not in content_type and ".pdf" not in urlparse(url).path.lower():
+            return None
+        chunks, total = [], 0
+        for chunk in response.iter_content(64 * 1024):
+            if not chunk:
+                continue
+            total += len(chunk)
+            if total > MAX_PDF_BYTES:
+                print(f"SKIP oversized PDF ({total} bytes): {url}")
+                return None
+            chunks.append(chunk)
+        data = b"".join(chunks)
+        return data if data.startswith(b"%PDF") else None
+    finally:
+        response.close()
+
+
+def upload_pdf(api_url: str, service_key: str, data: bytes) -> str:
+    digest = hashlib.sha256(data).hexdigest()
+    path = f"official/{digest}.pdf"
+    response = requests.post(
+        f"{api_url}/storage/v1/object/{BUCKET}/{path}",
+        headers={
+            "apikey": service_key,
+            "Authorization": f"Bearer {service_key}",
+            "Content-Type": "application/pdf",
+            "x-upsert": "true",
+        },
+        data=data,
+        timeout=120,
+    )
+    response.raise_for_status()
+    return f"{api_url}/storage/v1/object/authenticated/{BUCKET}/{path}", digest
+
+
+def publish_notice(api_url: str, service_key: str, item: dict, source_key: str,
+                   attachment_url: str, source_hash: str, created_at: int,
+                   category: str, notify: bool) -> None:
+    body = (
+        "Published by the HNBGU official website.\n"
+        f"Last updated: {item['source_last_updated'] or 'Not specified'}.\n"
+        f"Official source: {item['source_page_url']}"
+    )
+    payload = {
+        "id": f"hnbgu_{source_key[:32]}",
+        "section_key": "global",
+        "title": item["title"],
+        "body": body,
+        "attachment_url": attachment_url,
+        "attachment_type": "PDF" if attachment_url else "NONE",
+        "is_pinned": False,
+        "priority": "NORMAL",
+        "is_official": True,
+        "author_uid": OWNER_UID,
+        "author_name": "HNBGU Official Source",
+        "author_role": "ADMIN",
+        "is_read": False,
+        "audience": {},
+        "created_at": created_at,
+        "source_origin": "HNBGU_AUTO",
+        "source_key": source_key,
+        "source_url": item["source_link"],
+        "source_page_url": item["source_page_url"],
+        "source_last_updated": item["source_last_updated"],
+        "source_hash": source_hash,
+        "notify_students": notify,
+    }
+    response = requests.post(
+        f"{api_url}/rest/v1/notices",
+        params={"on_conflict": "source_key"},
+        headers={**supabase_headers(service_key), "Prefer": "resolution=merge-duplicates,return=minimal"},
+        json=payload,
+        timeout=45,
+    )
+    response.raise_for_status()
+
+
+def run() -> int:
+    api_url = os.environ.get("SUPABASE_URL", "").rstrip("/")
+    service_key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
+    if not api_url or not service_key:
+        raise RuntimeError("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY GitHub secrets are required")
+
+    known = existing_sources(api_url, service_key)
+    processed, skipped, errors = 0, 0, 0
+    for source_page in SOURCES:
+        try:
+            items = parse_source_page(source_page)
+            print(f"{source_page}: discovered {len(items)} rows")
+        except Exception as exc:
+            errors += 1
+            print(f"ERROR reading {source_page}: {exc}")
+            continue
+
+        for item in items:
+            try:
+                linked = pdf_from_landing_page(item["source_link"])
+                canonical = canonical_url(linked or item["source_link"])
+                source_key = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+                if source_key in known and known[source_key] == item["source_last_updated"]:
+                    skipped += 1
+                    continue
+
+                attachment_url, content_hash = "", ""
+                if linked and ".pdf" in urlparse(linked).path.lower():
+                    data = download_pdf(linked)
+                    if data:
+                        attachment_url, content_hash = upload_pdf(api_url, service_key, data)
+
+                category, notify = classify(item["title"])
+                _, created_at = parse_date(item["source_last_updated"])
+                publish_notice(
+                    api_url, service_key, item, source_key, attachment_url,
+                    content_hash, created_at, category, notify
+                )
+                known[source_key] = item["source_last_updated"]
+                processed += 1
+                print(f"UPSERTED [{category}] {item['title']}")
+                time.sleep(1.0)
+            except Exception as exc:
+                errors += 1
+                print(f"ERROR processing {item.get('title', 'unknown')}: {exc}")
+
+    print(f"Finished: published/updated={processed}, unchanged={skipped}, errors={errors}")
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(run())
