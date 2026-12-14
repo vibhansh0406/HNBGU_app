@@ -139,8 +139,12 @@ fun NoticePdfViewerDialog(
         loading = false
     }
 
-    DisposableEffect(document) {
-        onDispose { document?.close() }
+    // Capture the document instance for this effect. Reading the delegated
+    // state inside onDispose would read the *new* document when the key changes,
+    // causing the initial null-key effect to close the freshly opened renderer.
+    val documentForDisposal = document
+    DisposableEffect(documentForDisposal) {
+        onDispose { documentForDisposal?.close() }
     }
 
     LaunchedEffect(document, pageIndex) {
