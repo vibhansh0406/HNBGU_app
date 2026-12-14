@@ -19,14 +19,12 @@ from bs4 import BeautifulSoup
 
 BASE_HOSTS = {"hnbgu.ac.in", "www.hnbgu.ac.in"}
 SOURCES = (
-    "https://hnbgu.ac.in/allwhatsnew",
-    "https://www.hnbgu.ac.in/notification-circulars",
-    "https://hnbgu.ac.in/whatsnew-archive?page=0",
-    "https://www.hnbgu.ac.in/appointment",
+    "https://www.hnbgu.ac.in/allwhatsnew",
+    *(f"https://www.hnbgu.ac.in/notification-circulars?page={page}" for page in range(3)),
+    *(f"https://www.hnbgu.ac.in/appointment?page={page}" for page in range(3)),
 )
-OWNER_UID = "b2b52ade-0fcc-4e1d-9c39-ca284789c960"
 BUCKET = "study-resources"
-MAX_PDF_BYTES = 6 * 1024 * 1024
+MAX_PDF_BYTES = 24 * 1024 * 1024
 MAX_ITEMS_PER_SOURCE = 40
 USER_AGENT = "CampusOneAcademicMonitor/1.0 (+https://github.com/vibhansh0406/HNBGU_app)"
 SESSION = requests.Session()
@@ -129,8 +127,6 @@ def parse_source_page(url: str) -> list[dict]:
             if not title or title.lower() in {"title", "sr. no.", "sr.no."}:
                 continue
             linked = find_pdf_link(row, response.url)
-            if not linked:
-                continue
             updated = " ".join(cells[-1].get_text(" ", strip=True).split())
             items.append({
                 "title": title[:500],
@@ -140,6 +136,8 @@ def parse_source_page(url: str) -> list[dict]:
             })
             if len(items) >= MAX_ITEMS_PER_SOURCE:
                 break
+        if not soup.select("table tr"):
+            raise RuntimeError(f"No notice table found at {url}; page layout may have changed")
         return items
     finally:
         response.close()
@@ -213,16 +211,16 @@ def publish_notice(api_url: str, service_key: str, item: dict, source_key: str,
         f"Official source: {item['source_page_url']}"
     )
     payload = {
-        "id": f"hnbgu_{source_key[:32]}",
         "section_key": "global",
         "title": item["title"],
         "body": body,
+        "category": category,
         "attachment_url": attachment_url,
         "attachment_type": "PDF" if attachment_url else "NONE",
         "is_pinned": False,
         "priority": "NORMAL",
         "is_official": True,
-        "author_uid": OWNER_UID,
+        "author_uid": "hnbgu-official-source",
         "author_name": "HNBGU Official Source",
         "author_role": "ADMIN",
         "is_read": False,
@@ -230,7 +228,7 @@ def publish_notice(api_url: str, service_key: str, item: dict, source_key: str,
         "created_at": created_at,
         "source_origin": "HNBGU_AUTO",
         "source_key": source_key,
-        "source_url": item["source_link"],
+        "source_url": item["source_link"] or item["source_page_url"],
         "source_page_url": item["source_page_url"],
         "source_last_updated": item["source_last_updated"],
         "source_hash": source_hash,
@@ -265,9 +263,12 @@ def run() -> int:
 
         for item in items:
             try:
-                linked = pdf_from_landing_page(item["source_link"])
-                canonical = canonical_url(linked or item["source_link"])
-                source_key = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+                linked = pdf_from_landing_page(item["source_link"]) if item["source_link"] else ""
+                if linked:
+                    identity = canonical_url(linked)
+                else:
+                    identity = "\n".join((canonical_url(item["source_page_url"]), item["title"].casefold(), item["source_last_updated"]))
+                source_key = hashlib.sha256(identity.encode("utf-8")).hexdigest()
                 if source_key in known and known[source_key] == item["source_last_updated"]:
                     skipped += 1
                     continue
