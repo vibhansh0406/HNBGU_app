@@ -97,7 +97,7 @@ jobs:
         working-directory: ..
         run: |
           python -m pip install --disable-pip-version-check requests beautifulsoup4
-          python -m unittest -v scripts/test_hnbgu_monitor.py
+          python -m unittest discover -s scripts -p 'test_*.py' -v
 
       - name: Build signed release APK
         run: gradle assembleRelease
