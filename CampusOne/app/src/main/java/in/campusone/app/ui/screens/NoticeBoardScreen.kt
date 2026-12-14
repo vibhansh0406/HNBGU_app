@@ -668,9 +668,13 @@ private fun NoticeDetail(
                                     }
                                     pdfBytes = result.getOrNull()
                                     if (pdfBytes == null) {
-                                        snackbarHostState.showSnackbar(
-                                            result.exceptionOrNull()?.message ?: unavailableMessage
-                                        )
+                                        val resolved = if (sourceUrl.isNullOrBlank()) null
+                                            else onResolveAttachmentUrl(sourceUrl).getOrNull()
+                                        if (resolved.isNullOrBlank() || !openUrl(context, resolved)) {
+                                            snackbarHostState.showSnackbar(
+                                                result.exceptionOrNull()?.message ?: unavailableMessage
+                                            )
+                                        }
                                     }
                                     pdfLoading = false
                                 } else {
@@ -707,7 +711,7 @@ private fun NoticeDetail(
                                 )
                             }
                             Text(
-                                text = if (pdfLoading) "Loading PDF…" else if (notice.attachmentType == AttachmentType.PDF) "View PDF" else stringResource(R.string.open_attachment),
+                                text = if (pdfLoading) stringResource(R.string.notice_loading_pdf) else if (notice.attachmentType == AttachmentType.PDF) stringResource(R.string.notice_view_pdf) else stringResource(R.string.open_attachment),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.secondary
                             )
