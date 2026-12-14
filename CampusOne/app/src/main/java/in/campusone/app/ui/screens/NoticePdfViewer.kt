@@ -53,12 +53,36 @@ import java.security.MessageDigest
 private class NoticePdfDocument(
     val file: File,
     val descriptor: ParcelFileDescriptor,
-    val renderer: PdfRenderer
+    private val renderer: PdfRenderer
 ) : AutoCloseable {
+    private val rendererLock = Any()
+
+    val pageCount: Int
+        get() = synchronized(rendererLock) { renderer.pageCount }
+
+    fun renderPage(index: Int): Pair<Bitmap, Int> = synchronized(rendererLock) {
+        val count = renderer.pageCount
+        if (count <= 0) throw IllegalStateException("This PDF contains no pages")
+        val safeIndex = index.coerceIn(0, count - 1)
+        val output = renderer.openPage(safeIndex).use { page ->
+            val scale = minOf(2.0f, 2200f / maxOf(page.width, page.height).toFloat())
+            Bitmap.createBitmap(
+                (page.width * scale).toInt().coerceAtLeast(1),
+                (page.height * scale).toInt().coerceAtLeast(1),
+                Bitmap.Config.ARGB_8888
+            ).also { bitmap ->
+                page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+            }
+        }
+        output to count
+    }
+
     override fun close() {
-        runCatching { renderer.close() }
-        runCatching { descriptor.close() }
-        runCatching { file.delete() }
+        synchronized(rendererLock) {
+            runCatching { renderer.close() }
+            runCatching { descriptor.close() }
+            runCatching { file.delete() }
+        }
     }
 }
 
@@ -74,6 +98,7 @@ fun NoticePdfViewerDialog(
     var bitmap by remember(bytes) { mutableStateOf<Bitmap?>(null) }
     var error by remember(bytes) { mutableStateOf<String?>(null) }
     var loading by remember(bytes) { mutableStateOf(true) }
+    var pageCount by remember(bytes) { mutableIntStateOf(0) }
 
     val saveLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/pdf")
@@ -102,6 +127,7 @@ fun NoticePdfViewerDialog(
             }
         }
         document = opened.getOrNull()
+        pageCount = opened.getOrNull()?.let { runCatching { it.pageCount }.getOrDefault(0) } ?: 0
         error = opened.exceptionOrNull()?.message
         loading = false
     }
@@ -113,22 +139,7 @@ fun NoticePdfViewerDialog(
     LaunchedEffect(document, pageIndex) {
         val current = document ?: return@LaunchedEffect
         val rendered = withContext(Dispatchers.IO) {
-            runCatching {
-                if (current.renderer.pageCount <= 0) {
-                    throw IllegalStateException("This PDF contains no pages")
-                }
-                val safeIndex = pageIndex.coerceIn(0, current.renderer.pageCount - 1)
-                current.renderer.openPage(safeIndex).use { page ->
-                    val scale = minOf(2.0f, 2200f / maxOf(page.width, page.height).toFloat())
-                    val output = Bitmap.createBitmap(
-                        (page.width * scale).toInt().coerceAtLeast(1),
-                        (page.height * scale).toInt().coerceAtLeast(1),
-                        Bitmap.Config.ARGB_8888
-                    )
-                    page.render(output, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                    output
-                }
-            }
+            runCatching { current.renderPage(pageIndex).first }
         }
         bitmap = rendered.getOrNull()
         if (rendered.isFailure) error = rendered.exceptionOrNull()?.message
@@ -181,7 +192,6 @@ fun NoticePdfViewerDialog(
                     }
                 }
 
-                val pageCount = document?.renderer?.pageCount ?: 0
                 if (pageCount > 0) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(12.dp),
