@@ -1,9 +1,17 @@
 import unittest
 
-from hnbgu_monitor import allowed_url, build_notice_payload, canonical_url, classify, parse_date
+from hnbgu_monitor import allowed_url, build_notice_payload, canonical_url, classify, parse_date, SESSION
 
 
 class HnbguMonitorTests(unittest.TestCase):
+    def test_http_session_retries_transient_failures(self):
+        retry = SESSION.get_adapter("https://").max_retries
+        self.assertGreaterEqual(retry.total, 4)
+        self.assertIn(429, retry.status_forcelist)
+        self.assertIn(503, retry.status_forcelist)
+        self.assertIn("GET", retry.allowed_methods)
+        self.assertIn("POST", retry.allowed_methods)
+
     def test_only_official_https_hosts_are_allowed(self):
         self.assertTrue(allowed_url("https://hnbgu.ac.in/allwhatsnew"))
         self.assertTrue(allowed_url("https://www.hnbgu.ac.in/notification-circulars"))
