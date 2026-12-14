@@ -1,6 +1,11 @@
 name: HNBGU Official Notice Monitor
 
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/**'
+      - '.github/workflows/hnbgu-monitor.yml'
   workflow_dispatch:
   schedule:
     - cron: "*/20 * * * *"
@@ -28,6 +33,7 @@ jobs:
         working-directory: scripts
         run: python -m unittest -v test_hnbgu_monitor.py
       - name: Fetch and publish official HNBGU notices
+        if: github.event_name != 'pull_request'
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
