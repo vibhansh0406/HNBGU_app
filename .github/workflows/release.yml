@@ -38,7 +38,7 @@ jobs:
             exit 1
           fi
           VERSION_NAME="${GITHUB_REF_NAME#v}"
-          VERSION_CODE=$((100000 + GITHUB_RUN_NUMBER))
+          VERSION_CODE=$((300000 + GITHUB_RUN_NUMBER))
           {
             echo "VERSION_NAME=$VERSION_NAME"
             echo "VERSION_CODE=$VERSION_CODE"
