@@ -32,6 +32,10 @@ jobs:
       - name: Test monitor logic
         working-directory: scripts
         run: python -m unittest -v test_hnbgu_monitor.py
+      - name: Validate live official HNBGU listing pages (read-only)
+        if: github.event_name == 'pull_request'
+        working-directory: scripts
+        run: python hnbgu_monitor.py --validate-sources
       - name: Fetch and publish official HNBGU notices
         # Enable only after the new APK (which understands the private official-documents bucket) is rolled out.
         if: github.event_name != 'pull_request' && vars.CAMPUSONE_HNBGU_INGESTION_ENABLED == 'true'
