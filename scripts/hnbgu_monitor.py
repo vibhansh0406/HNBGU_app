@@ -283,7 +283,7 @@ def run() -> int:
                     continue
 
                 attachment_url, content_hash = "", ""
-                if linked and ".pdf" in urlparse(linked).path.lower():
+                if linked:
                     data = download_pdf(linked)
                     if data:
                         attachment_url, content_hash = upload_pdf(api_url, service_key, data)
