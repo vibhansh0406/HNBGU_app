@@ -454,4 +454,6 @@
     <string name="att2_planner_below">लक्ष्य से नीचे</string>
     <string name="att2_decrease">%1$s घटाएं</string>
     <string name="att2_increase">%1$s बढ़ाएं</string>
+    <string name="notice_view_pdf">PDF देखें</string>
+    <string name="notice_loading_pdf">PDF लोड हो रहा है…</string>
 </resources>
