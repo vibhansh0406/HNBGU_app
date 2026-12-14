@@ -15,6 +15,8 @@ from datetime import datetime, timezone
 from urllib.parse import urljoin, urlparse, urlunparse
 
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 from bs4 import BeautifulSoup
 
 BASE_HOSTS = {"hnbgu.ac.in", "www.hnbgu.ac.in"}
@@ -29,6 +31,18 @@ MAX_ITEMS_PER_SOURCE = 40
 USER_AGENT = "CampusOneAcademicMonitor/1.0 (+https://github.com/vibhansh0406/HNBGU_app)"
 SESSION = requests.Session()
 SESSION.headers.update({"User-Agent": USER_AGENT, "Accept": "text/html,application/pdf;q=0.9,*/*;q=0.8"})
+# Retry transient upstream and Supabase failures. POSTs here are safe to retry:
+# notices use source_key upserts and PDF objects use content-addressed paths + x-upsert.
+RETRY_POLICY = Retry(
+    total=4, connect=4, read=4, status=4,
+    backoff_factor=1.0, respect_retry_after_header=True,
+    status_forcelist=(408, 425, 429, 500, 502, 503, 504),
+    allowed_methods=frozenset({"GET", "POST"}),
+    raise_on_status=False,
+)
+ADAPTER = HTTPAdapter(max_retries=RETRY_POLICY, pool_connections=10, pool_maxsize=10)
+SESSION.mount("https://", ADAPTER)
+SESSION.mount("http://", ADAPTER)
 
 
 def allowed_url(url: str) -> bool:
@@ -153,14 +167,20 @@ def supabase_headers(service_key: str) -> dict:
 
 
 def existing_sources(api_url: str, service_key: str) -> dict[str, str]:
-    response = requests.get(
+    response = SESSION.get(
         f"{api_url}/rest/v1/notices",
         headers=supabase_headers(service_key),
-        params={"source_origin": "eq.HNBGU_AUTO", "select": "source_key,source_last_updated"},
+        params={"source_origin": "eq.HNBGU_AUTO", "select": "source_key,source_last_updated,attachment_url"},
         timeout=30,
     )
     response.raise_for_status()
-    return {row["source_key"]: row.get("source_last_updated", "") for row in response.json() if row.get("source_key")}
+    return {
+        row["source_key"]: {
+            "last_updated": row.get("source_last_updated", ""),
+            "attachment_url": row.get("attachment_url", ""),
+        }
+        for row in response.json() if row.get("source_key")
+    }
 
 
 def download_pdf(url: str) -> bytes | None:
@@ -187,7 +207,7 @@ def download_pdf(url: str) -> bytes | None:
 def upload_pdf(api_url: str, service_key: str, data: bytes) -> str:
     digest = hashlib.sha256(data).hexdigest()
     path = f"official/{digest}.pdf"
-    response = requests.post(
+    response = SESSION.post(
         f"{api_url}/storage/v1/object/{BUCKET}/{path}",
         headers={
             "apikey": service_key,
@@ -243,7 +263,7 @@ def publish_notice(api_url: str, service_key: str, item: dict, source_key: str,
     payload = build_notice_payload(
         item, source_key, attachment_url, source_hash, created_at, category, notify
     )
-    response = requests.post(
+    response = SESSION.post(
         f"{api_url}/rest/v1/notices",
         params={"on_conflict": "source_key"},
         headers={**supabase_headers(service_key), "Prefer": "resolution=merge-duplicates,return=minimal"},
@@ -261,32 +281,55 @@ def run() -> int:
 
     known = existing_sources(api_url, service_key)
     processed, skipped, errors = 0, 0, 0
+    pages_ok, pages_failed, discovered = 0, 0, 0
     for source_page in SOURCES:
         try:
             items = parse_source_page(source_page)
+            pages_ok += 1
+            discovered += len(items)
             print(f"{source_page}: discovered {len(items)} rows")
         except Exception as exc:
+            pages_failed += 1
             errors += 1
-            print(f"ERROR reading {source_page}: {exc}")
+            print(f"ERROR reading {source_page} after retries: {exc}")
             continue
 
         for item in items:
             try:
-                linked = pdf_from_landing_page(item["source_link"]) if item["source_link"] else ""
-                if linked:
-                    identity = canonical_url(linked)
+                linked = ""
+                if item["source_link"]:
+                    try:
+                        linked = pdf_from_landing_page(item["source_link"])
+                    except Exception as exc:
+                        # Keep the notice visible even when its PDF landing page is temporarily down.
+                        print(f"WARNING resolving document for {item['title']}: {exc}")
+
+                # Use the stable listing-page link as identity even when resolving its
+                # PDF temporarily fails. Switching from a fallback key to the resolved
+                # PDF URL on a later run would otherwise create a duplicate notice.
+                if item["source_link"]:
+                    identity = canonical_url(item["source_link"])
                 else:
                     identity = "\n".join((canonical_url(item["source_page_url"]), item["title"].casefold(), item["source_last_updated"]))
                 source_key = hashlib.sha256(identity.encode("utf-8")).hexdigest()
-                if source_key in known and known[source_key] == item["source_last_updated"]:
+                previous = known.get(source_key, {})
+                same_version = previous.get("last_updated") == item["source_last_updated"]
+                # If a notice has a document link but its previous upload failed, retry it next run.
+                needs_document_retry = bool(linked and not previous.get("attachment_url"))
+                if same_version and not needs_document_retry:
                     skipped += 1
                     continue
 
-                attachment_url, content_hash = "", ""
-                if linked:
-                    data = download_pdf(linked)
-                    if data:
-                        attachment_url, content_hash = upload_pdf(api_url, service_key, data)
+                attachment_url = previous.get("attachment_url", "") if same_version else ""
+                content_hash = ""
+                if linked and not attachment_url:
+                    try:
+                        data = download_pdf(linked)
+                        if data:
+                            attachment_url, content_hash = upload_pdf(api_url, service_key, data)
+                    except Exception as exc:
+                        errors += 1
+                        print(f"WARNING PDF fetch/upload failed for {item['title']}; notice will publish without attachment and retry next run: {exc}")
 
                 category, notify = classify(item["title"])
                 _, created_at = parse_date(item["source_last_updated"])
@@ -294,16 +337,25 @@ def run() -> int:
                     api_url, service_key, item, source_key, attachment_url,
                     content_hash, created_at, category, notify
                 )
-                known[source_key] = item["source_last_updated"]
+                known[source_key] = {
+                    "last_updated": item["source_last_updated"],
+                    "attachment_url": attachment_url,
+                }
                 processed += 1
                 print(f"UPSERTED [{category}] {item['title']}")
-                time.sleep(1.0)
+                time.sleep(0.5)
             except Exception as exc:
                 errors += 1
                 print(f"ERROR processing {item.get('title', 'unknown')}: {exc}")
 
-    print(f"Finished: published/updated={processed}, unchanged={skipped}, errors={errors}")
-    return 1 if errors else 0
+    print(
+        f"Finished: pages_ok={pages_ok}, pages_failed={pages_failed}, "
+        f"discovered={discovered}, published/updated={processed}, "
+        f"unchanged={skipped}, errors={errors}"
+    )
+    # Partial source outages are reported as a failed run, but successful pages
+    # are still processed. The next scheduled run automatically tries again.
+    return 1 if errors or pages_ok == 0 else 0
 
 
 def validate_sources() -> int:
