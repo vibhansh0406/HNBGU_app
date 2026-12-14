@@ -129,9 +129,9 @@ jobs:
             echo "::error::Unexpected APK package: $PACKAGE"
             exit 1
           }
-          printf '%s\\n' "$BADGING" | grep -Fq "versionCode='$VERSION_CODE'"
-          printf '%s\\n' "$BADGING" | grep -Fq "versionName='$VERSION_NAME'"
-          printf '%s\\n' "$BADGING" | grep -Fq "sdkVersion:'26'"
+          printf '%s\n' "$BADGING" | grep -Fq "versionCode='$VERSION_CODE'"
+          printf '%s\n' "$BADGING" | grep -Fq "versionName='$VERSION_NAME'"
+          printf '%s\n' "$BADGING" | grep -Fq "sdkVersion:'26'"
           printf '%s\n' "$BADGING" | grep -Fq "targetSdkVersion:'35'"
           printf '%s\n' "$BADGING" | grep -Eq "^application:.*label='CampusOne'.*icon='"
           if printf '%s\n' "$BADGING" | grep -q '^application-debuggable'; then
