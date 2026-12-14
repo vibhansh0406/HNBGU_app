@@ -124,7 +124,8 @@ def parse_source_page(url: str) -> list[dict]:
             cells = row.find_all(["td", "th"], recursive=False)
             if len(cells) < 2:
                 continue
-            title = " ".join(cells[0].get_text(" ", strip=True).split())
+            title_index = 1 if len(cells) > 2 and cells[0].get_text(" ", strip=True).strip().isdigit() else 0
+            title = " ".join(cells[title_index].get_text(" ", strip=True).split())
             if not title or title.lower() in {"title", "sr. no.", "sr.no."}:
                 continue
             linked = find_pdf_link(row, response.url)
