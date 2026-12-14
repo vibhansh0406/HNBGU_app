@@ -254,10 +254,11 @@ private fun UpdateProgressContent(state: ApkUpdateState) {
         ApkUpdatePhase.IDLE -> Unit
         ApkUpdatePhase.DOWNLOADING -> {
             Spacer(Modifier.height(C1Spacing.md))
-            if (state.progress != null) {
-                LinearProgressIndicator(progress = state.progress, modifier = Modifier.fillMaxWidth())
+            val progress = state.progress
+            if (progress != null) {
+                LinearProgressIndicator(progress = progress, modifier = Modifier.fillMaxWidth())
                 Text(
-                    "${(state.progress * 100).toInt()}%  •  " +
+                    "${(progress * 100).toInt()}%  •  " +
                         "${state.downloadedBytes / (1024 * 1024)} / ${state.totalBytes / (1024 * 1024)} MB",
                     style = MaterialTheme.typography.labelMedium
                 )
