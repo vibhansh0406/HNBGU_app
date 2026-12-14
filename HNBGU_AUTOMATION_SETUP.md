@@ -21,9 +21,9 @@ The service-role key is used only by the GitHub-hosted monitor. Never put it in 
 
 ## Database rollout
 
-The migration is `supabase/migrations/202612140001_hnbgu_source_ingestion.sql`. It adds source/provenance fields, idempotency, notification gating, a private official-PDF bucket with authenticated read access, and a trusted service-role path through the existing audience guard.
+The migrations are `supabase/migrations/202612140001_hnbgu_source_ingestion.sql` and `supabase/migrations/202612150001_fix_content_tombstone_uuid_cast.sql`. They add source/provenance fields, idempotency, notification gating, a private official-PDF bucket with authenticated read access, a trusted service-role path through the existing audience guard, and the UUID-to-text cast required by the pre-existing tombstone cleanup trigger.
 
-The migration has already been applied to the active CampusOne Supabase project and verified: the new bucket is private, PDF-only, and capped at 25 MiB. Do not rerun the historical `supabase/schema.sql`; it is a baseline and contains legacy destructive statements.
+Both migrations have already been applied to the active CampusOne Supabase project. The new bucket is private, PDF-only, and capped at 25 MiB. A service-role notice insert/delete smoke test passed against the live database. Do not rerun the historical `supabase/schema.sql`; it is a baseline and contains legacy destructive statements.
 
 ## First-run and activation
 
