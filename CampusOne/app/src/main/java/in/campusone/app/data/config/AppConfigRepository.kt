@@ -115,6 +115,6 @@ class AppConfigRepository @Inject constructor(
         const val KEY_JSON = "config_json"
         const val KEY_DISMISSED_CODE = "dismissed_update_code"
         const val KEY_DISMISSED_AT = "dismissed_update_at"
-        const val MIN_REFRESH_INTERVAL_MILLIS = 30 * 60_000L
+        const val MIN_REFRESH_INTERVAL_MILLIS = 60_000L
     }
 }
