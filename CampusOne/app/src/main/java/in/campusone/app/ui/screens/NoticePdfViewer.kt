@@ -1,0 +1,206 @@
+package `in`.campusone.app.ui.screens
+
+import android.graphics.Bitmap
+import android.graphics.pdf.PdfRenderer
+import android.net.Uri
+import android.os.ParcelFileDescriptor
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.security.MessageDigest
+
+private class NoticePdfDocument(
+    val file: File,
+    val descriptor: ParcelFileDescriptor,
+    val renderer: PdfRenderer
+) : AutoCloseable {
+    override fun close() {
+        runCatching { renderer.close() }
+        runCatching { descriptor.close() }
+        runCatching { file.delete() }
+    }
+}
+
+@Composable
+fun NoticePdfViewerDialog(
+    bytes: ByteArray,
+    title: String,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    var document by remember(bytes) { mutableStateOf<NoticePdfDocument?>(null) }
+    var pageIndex by rememberSaveable(bytes.size) { mutableIntStateOf(0) }
+    var bitmap by remember(bytes) { mutableStateOf<Bitmap?>(null) }
+    var error by remember(bytes) { mutableStateOf<String?>(null) }
+    var loading by remember(bytes) { mutableStateOf(true) }
+
+    val saveLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri: Uri? ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                    ?: error("Unable to open the selected destination")
+            }
+        }
+    }
+
+    LaunchedEffect(bytes) {
+        loading = true
+        error = null
+        val opened = withContext(Dispatchers.IO) {
+            runCatching {
+                val digest = MessageDigest.getInstance("SHA-256")
+                    .digest(bytes)
+                    .take(8)
+                    .joinToString("") { "%02x".format(it) }
+                val file = File(context.cacheDir, "notice_$digest.pdf")
+                file.writeBytes(bytes)
+                val descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+                NoticePdfDocument(file, descriptor, PdfRenderer(descriptor))
+            }
+        }
+        document = opened.getOrNull()
+        error = opened.exceptionOrNull()?.message
+        loading = false
+    }
+
+    DisposableEffect(document) {
+        onDispose { document?.close() }
+    }
+
+    LaunchedEffect(document, pageIndex) {
+        val current = document ?: return@LaunchedEffect
+        val rendered = withContext(Dispatchers.IO) {
+            runCatching {
+                val safeIndex = pageIndex.coerceIn(0, current.renderer.pageCount - 1)
+                current.renderer.openPage(safeIndex).use { page ->
+                    val scale = minOf(2.0f, 2200f / maxOf(page.width, page.height).toFloat())
+                    val output = Bitmap.createBitmap(
+                        (page.width * scale).toInt().coerceAtLeast(1),
+                        (page.height * scale).toInt().coerceAtLeast(1),
+                        Bitmap.Config.ARGB_8888
+                    )
+                    page.render(output, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    output
+                }
+            }
+        }
+        bitmap = rendered.getOrNull()
+        if (rendered.isFailure) error = rendered.exceptionOrNull()?.message
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Close PDF")
+                    }
+                    Text(
+                        text = title,
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2
+                    )
+                    IconButton(onClick = { saveLauncher.launch(title.take(70).ifBlank { "HNBGU_notice" } + ".pdf") }) {
+                        Icon(Icons.Default.Download, contentDescription = "Download PDF")
+                    }
+                }
+
+                Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    when {
+                        loading -> CircularProgressIndicator()
+                        error != null -> Text(
+                            text = "Could not open PDF: $error",
+                            modifier = Modifier.padding(24.dp),
+                            color = MaterialTheme.colorScheme.error
+                        )
+                        bitmap != null -> Image(
+                            bitmap = bitmap!!.asImageBitmap(),
+                            contentDescription = "PDF page ${pageIndex + 1}",
+                            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(8.dp),
+                            contentScale = ContentScale.Fit
+                        )
+                        else -> Text("This PDF has no readable pages.")
+                    }
+                }
+
+                val pageCount = document?.renderer?.pageCount ?: 0
+                if (pageCount > 0) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Page ${pageIndex + 1} of $pageCount", style = MaterialTheme.typography.labelLarge)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "Previous",
+                                modifier = Modifier.padding(horizontal = 8.dp),
+                                color = if (pageIndex > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            IconButton(onClick = { pageIndex = (pageIndex - 1).coerceAtLeast(0) }, enabled = pageIndex > 0) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Previous page")
+                            }
+                            IconButton(onClick = { pageIndex = (pageIndex + 1).coerceAtMost(pageCount - 1) }, enabled = pageIndex < pageCount - 1) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Next page", modifier = Modifier.size(20.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
