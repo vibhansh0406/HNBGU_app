@@ -26,7 +26,7 @@ SOURCES = (
 )
 OWNER_UID = "b2b52ade-0fcc-4e1d-9c39-ca284789c960"
 BUCKET = "study-resources"
-MAX_PDF_BYTES = 40 * 1024 * 1024
+MAX_PDF_BYTES = 6 * 1024 * 1024
 MAX_ITEMS_PER_SOURCE = 40
 USER_AGENT = "CampusOneAcademicMonitor/1.0 (+https://github.com/vibhansh0406/HNBGU_app)"
 SESSION = requests.Session()
