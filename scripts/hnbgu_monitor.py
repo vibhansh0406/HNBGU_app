@@ -307,7 +307,7 @@ def run() -> int:
                 if linked:
                     identity = canonical_url(linked)
                 else:
-                    identity = "\\n".join((canonical_url(item["source_page_url"]), item["title"].casefold(), item["source_last_updated"]))
+                    identity = "\n".join((canonical_url(item["source_page_url"]), item["title"].casefold(), item["source_last_updated"]))
                 source_key = hashlib.sha256(identity.encode("utf-8")).hexdigest()
                 previous = known.get(source_key, {})
                 same_version = previous.get("last_updated") == item["source_last_updated"]
