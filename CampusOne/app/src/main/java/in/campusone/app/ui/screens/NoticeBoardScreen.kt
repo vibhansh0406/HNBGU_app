@@ -660,23 +660,23 @@ private fun NoticeDetail(
                             scope.launch {
                                 val sourceUrl = notice.attachmentUrl
                                 if (notice.attachmentType == AttachmentType.PDF) {
-                                    pdfLoading = true
-                                    val result = if (sourceUrl.isNullOrBlank()) {
-                                        Result.failure(IllegalStateException(unavailableMessage))
+                                    val resolved = if (sourceUrl.isNullOrBlank()) null
+                                        else onResolveAttachmentUrl(sourceUrl).getOrNull()
+                                    if (resolved.isNullOrBlank()) {
+                                        if (sourceUrl.isNullOrBlank() || !openUrl(context, sourceUrl)) {
+                                            snackbarHostState.showSnackbar(unavailableMessage)
+                                        }
                                     } else {
-                                        onDownloadAttachment(sourceUrl)
-                                    }
-                                    pdfBytes = result.getOrNull()
-                                    if (pdfBytes == null) {
-                                        val resolved = if (sourceUrl.isNullOrBlank()) null
-                                            else onResolveAttachmentUrl(sourceUrl).getOrNull()
-                                        if (resolved.isNullOrBlank() || !openUrl(context, resolved)) {
+                                        pdfLoading = true
+                                        val result = onDownloadAttachment(resolved)
+                                        pdfBytes = result.getOrNull()
+                                        if (pdfBytes == null) {
                                             snackbarHostState.showSnackbar(
                                                 result.exceptionOrNull()?.message ?: unavailableMessage
                                             )
                                         }
+                                        pdfLoading = false
                                     }
-                                    pdfLoading = false
                                 } else {
                                     val resolved = if (sourceUrl.isNullOrBlank()) null
                                         else onResolveAttachmentUrl(sourceUrl).getOrNull()
