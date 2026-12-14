@@ -12,8 +12,7 @@ alter table public.notices
   add column if not exists notify_students boolean not null default true;
 
 create unique index if not exists notices_source_key_unique
-  on public.notices (source_key)
-  where source_key is not null;
+  on public.notices (source_key);
 
 create index if not exists notices_source_origin_created_idx
   on public.notices (source_origin, created_at desc);
