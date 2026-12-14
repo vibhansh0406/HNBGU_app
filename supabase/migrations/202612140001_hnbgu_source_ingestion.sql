@@ -1,4 +1,21 @@
 -- CampusOne official-source ingestion metadata.
+
+-- Allow the trusted server-side service role to pass the content audience guard.
+-- The service-role key must remain in GitHub Actions secrets and must never ship in the APK.
+create or replace function public.campusone_is_owner()
+returns boolean
+language sql
+stable
+set search_path to ''
+as $function$
+  select auth.role() = 'service_role'
+    or auth.uid() = 'b2b52ade-0fcc-4e1d-9c39-ca284789c960'::uuid;
+$function$;
+
+comment on function public.campusone_is_owner() is
+  'True for the app owner or trusted server-side service_role requests; never expose service_role credentials to clients.';
+
+
 -- The monitor runs outside the Android client and uses a Supabase service-role
 -- secret held by GitHub Actions. Never ship that secret in the APK.
 
