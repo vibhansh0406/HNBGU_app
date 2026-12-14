@@ -19,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -80,7 +81,7 @@ fun NoticePdfViewerDialog(
         if (uri != null) {
             runCatching {
                 context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
-                    ?: error("Unable to open the selected destination")
+                    ?: throw IllegalStateException("Unable to open the selected destination")
             }
         }
     }
@@ -195,7 +196,7 @@ fun NoticePdfViewerDialog(
                                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Previous page")
                             }
                             IconButton(onClick = { pageIndex = (pageIndex + 1).coerceAtMost(pageCount - 1) }, enabled = pageIndex < pageCount - 1) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Next page", modifier = Modifier.size(20.dp))
+                                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Next page", modifier = Modifier.size(20.dp))
                             }
                         }
                     }
