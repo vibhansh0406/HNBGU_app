@@ -62,7 +62,7 @@ jobs:
             TAG="$IN_TAG"; CODE="$IN_CODE"; MIN="$IN_MIN"; NOTES="$IN_NOTES"; DOWN="$IN_DOWN"
           else
             # Same formula as release.yml: VERSION_CODE = 100000 + that run's number.
-            TAG="$RUN_TAG"; CODE=$((100000 + RUN_NUMBER)); MIN=""; NOTES=""; DOWN="false"
+            TAG="$RUN_TAG"; CODE=$((300000 + RUN_NUMBER)); MIN=""; NOTES=""; DOWN="false"
           fi
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Tag '$TAG' must look like v1.2.3"; exit 1; }
           [[ "$CODE" =~ ^[0-9]+$ ]] || { echo "::error::version_code must be a number"; exit 1; }
