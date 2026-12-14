@@ -202,15 +202,16 @@ def upload_pdf(api_url: str, service_key: str, data: bytes) -> str:
     return f"{api_url}/storage/v1/object/authenticated/{BUCKET}/{path}", digest
 
 
-def publish_notice(api_url: str, service_key: str, item: dict, source_key: str,
-                   attachment_url: str, source_hash: str, created_at: int,
-                   category: str, notify: bool) -> None:
+def build_notice_payload(item: dict, source_key: str, attachment_url: str,
+                         source_hash: str, created_at: int,
+                         category: str, notify: bool) -> dict:
     body = (
-        "Published by the HNBGU official website.\n"
-        f"Last updated: {item['source_last_updated'] or 'Not specified'}.\n"
+        "Published by the HNBGU official website.\\n"
+        f"Last updated: {item['source_last_updated'] or 'Not specified'}.\\n"
         f"Official source: {item['source_page_url']}"
     )
-    payload = {
+    return {
+        # Do not send an id: public.notices.id is UUID with a database default.
         "section_key": "global",
         "title": item["title"],
         "body": body,
@@ -218,7 +219,7 @@ def publish_notice(api_url: str, service_key: str, item: dict, source_key: str,
         "attachment_url": attachment_url,
         "attachment_type": "PDF" if attachment_url else "NONE",
         "is_pinned": False,
-        "priority": "NORMAL",
+        "priority": "HIGH" if notify else "NORMAL",
         "is_official": True,
         "author_uid": "hnbgu-official-source",
         "author_name": "HNBGU Official Source",
@@ -234,6 +235,14 @@ def publish_notice(api_url: str, service_key: str, item: dict, source_key: str,
         "source_hash": source_hash,
         "notify_students": notify,
     }
+
+
+def publish_notice(api_url: str, service_key: str, item: dict, source_key: str,
+                   attachment_url: str, source_hash: str, created_at: int,
+                   category: str, notify: bool) -> None:
+    payload = build_notice_payload(
+        item, source_key, attachment_url, source_hash, created_at, category, notify
+    )
     response = requests.post(
         f"{api_url}/rest/v1/notices",
         params={"on_conflict": "source_key"},
