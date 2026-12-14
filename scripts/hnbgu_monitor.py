@@ -23,7 +23,7 @@ SOURCES = (
     *(f"https://www.hnbgu.ac.in/notification-circulars?page={page}" for page in range(3)),
     *(f"https://www.hnbgu.ac.in/appointment?page={page}" for page in range(3)),
 )
-BUCKET = "study-resources"
+BUCKET = "hnbgu-official-documents"
 MAX_PDF_BYTES = 24 * 1024 * 1024
 MAX_ITEMS_PER_SOURCE = 40
 USER_AGENT = "CampusOneAcademicMonitor/1.0 (+https://github.com/vibhansh0406/HNBGU_app)"
