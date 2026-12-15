@@ -117,8 +117,10 @@ def discover_source_pages() -> list[str]:
     """
     discovered: list[str] = []
     visited_sitemaps: set[str] = set()
+    discovery_failures = 0
 
     def inspect_seed(seed: str, depth: int = 0) -> None:
+        nonlocal discovery_failures
         if seed in visited_sitemaps or depth > 2:
             return
         visited_sitemaps.add(seed)
@@ -146,6 +148,7 @@ def discover_source_pages() -> list[str]:
                 if is_relevant_source(candidate, label):
                     discovered.append(candidate)
         except Exception as exc:
+            discovery_failures += 1
             print(f"WARNING source discovery failed for {seed}: {exc}")
         finally:
             if response is not None:
@@ -179,7 +182,11 @@ def discover_source_pages() -> list[str]:
             if response is not None:
                 response.close()
 
-    return list(dict.fromkeys(discovered))[:80]
+    if discovery_failures >= len(DISCOVERY_SEEDS) and not discovered:
+        raise RuntimeError("All HNBGU sitemap/homepage discovery seeds failed")
+    result = list(dict.fromkeys(discovered))[:80]
+    print(f"Dynamic HNBGU discovery: {len(result)} additional source pages; seed_failures={discovery_failures}")
+    return result
 
 
 def parse_date(value: str) -> tuple[str, int]:
@@ -726,7 +733,8 @@ def run() -> int:
     try:
         source_pages.extend(discover_source_pages())
     except Exception as exc:
-        print(f"WARNING dynamic source discovery failed: {exc}")
+        errors += 1
+        print(f"ERROR dynamic source discovery failed: {exc}")
     source_pages = list(dict.fromkeys(source_pages))
     print(f"Monitoring {len(source_pages)} official HNBGU source pages")
 
@@ -882,9 +890,16 @@ def validate_sources() -> int:
     discovered = 0
     linked = 0
     failures = 0
-    for source_page in SOURCES:
+    source_pages = list(SOURCES)
+    try:
+        source_pages.extend(discover_source_pages())
+    except Exception as exc:
+        failures += 1
+        print(f"ERROR validating dynamic discovery: {exc}")
+    source_pages = list(dict.fromkeys(source_pages))
+    for source_page in source_pages:
         try:
-            items = parse_source_page(source_page)
+            items = parse_source_page(source_page, allow_anchor_fallback=source_page not in SOURCES)
             page_links = sum(1 for item in items if item["source_link"])
             discovered += len(items)
             linked += page_links
