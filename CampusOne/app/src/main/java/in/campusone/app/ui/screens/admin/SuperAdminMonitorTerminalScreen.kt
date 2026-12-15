@@ -251,6 +251,24 @@ fun SuperAdminMonitorTerminalScreen(
         }
 
         item {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Academic items awaiting review", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    "Ambiguous AI proposals are not published to students. Open the original HNBGU source, verify it manually, then dismiss proposals that should not be published.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        if (state.academicReviewQueue.isEmpty()) {
+            item { Text("No pending academic review items.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        } else {
+            items(state.academicReviewQueue, key = { it.text("id") }) { proposal ->
+                AcademicReviewCard(proposal) { viewModel.dismissAcademicReview(proposal.text("id")) }
+            }
+        }
+
+        item {
             Text(
                 "Schedule target: every 20 minutes. GitHub Actions may start late; this screen reads persisted run records, not a permanent 24/7 process.",
                 style = MaterialTheme.typography.labelSmall,
@@ -414,6 +432,28 @@ private fun DocumentTraceCard(item: Map<String, Any>) {
             if (extracted.isNotBlank() && extracted != "[]") TraceField("Validated event rows", extracted.take(2200))
             if (item.text("result_reason").isNotBlank()) TraceField("Decision", item.text("result_reason"))
             if (item.text("error").isNotBlank()) TraceField("Error", item.text("error"), isError = true)
+        }
+    }
+}
+
+@Composable
+private fun AcademicReviewCard(item: Map<String, Any>, onDismiss: () -> Unit) {
+    val uriHandler = LocalUriHandler.current
+    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(item.text("proposed_category"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            Text(item.text("reason"), style = MaterialTheme.typography.bodyMedium)
+            TraceField("Confidence", item.text("confidence"))
+            TraceField("Original source", item.text("source_url"))
+            TraceField("Extracted proposal", item["extracted_payload"]?.toString().orEmpty().take(1800))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (item.text("source_url").startsWith("https://")) {
+                    TextButton(onClick = { runCatching { uriHandler.openUri(item.text("source_url")) } }) {
+                        Text("Open source")
+                    }
+                }
+                TextButton(onClick = onDismiss) { Text("Dismiss proposal") }
+            }
         }
     }
 }
