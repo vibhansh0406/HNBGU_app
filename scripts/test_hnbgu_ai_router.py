@@ -204,7 +204,7 @@ class AIRouterTests(unittest.TestCase):
             "HNBGU_CLOUDFLARE_MODELS": "@cf/meta/llama-3.1-8b-instruct",
         })
         session = FakeSession([
-            FakeResponse(200, {"choices": [{"message": {"content": "{\\"ok\\":true}"}}]}),
+            FakeResponse(200, {"choices": [{"message": {"content": "cloudflare response"}}]}),
         ])
         result = chat_completion([{"role": "user", "content": "test"}], session=session)
         self.assertEqual(result["_campusone_ai_provider"], "cloudflare")
