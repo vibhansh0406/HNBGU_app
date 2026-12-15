@@ -590,8 +590,10 @@ def build_notice_payload(item: dict, source_key: str, attachment_url: str,
         "title": item["title"],
         "body": body,
         "category": category,
-        "attachment_url": attachment_url,
-        "attachment_type": "PDF" if attachment_url else "NONE",
+        # When no PDF copy is available, keep the newly discovered official
+        # HTML/result page as a normal external link inside the app.
+        "attachment_url": attachment_url or item.get("source_link", ""),
+        "attachment_type": "PDF" if attachment_url else ("LINK" if item.get("source_link") else "NONE"),
         "is_pinned": False,
         "priority": "HIGH" if is_important else "NORMAL",
         "is_official": True,
