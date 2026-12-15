@@ -30,6 +30,30 @@ class AcademicDocumentTests(unittest.TestCase):
         self.assertEqual(by_name["B.Com."]["audience"]["courseIds"], ["bcom"])
         self.assertTrue(all(event["event_type"] == "EXAM" for event in events))
 
+    def test_bsc_subject_label_narrows_generic_bsc_column(self):
+        events = parse_tables_to_events(
+            [[["Date", "B.Sc-III Sem"],
+              ["15/12/2026", "Botany Plant Physiology"]]],
+            "Final Date Sheet Odd Semester 2026",
+            "bsc-subject-document",
+            "https://www.hnbgu.ac.in/file.pdf",
+            "https://www.hnbgu.ac.in/main-examination",
+            "e" * 64,
+        )
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["audience"]["courseIds"], ["bsc_bot"])
+
+    def test_postgraduate_botany_is_not_routed_to_bsc_botany(self):
+        events = parse_tables_to_events(
+            [[["Date", "Paper"], ["15/12/2026", "M.Sc. Botany Paper I"]]],
+            "M.Sc. Botany Semester II Examination Date Sheet",
+            "msc-document",
+            "https://www.hnbgu.ac.in/file.pdf",
+            "https://www.hnbgu.ac.in/main-examination",
+            "f" * 64,
+        )
+        self.assertEqual(events, [])
+
     def test_holiday_is_university_wide(self):
         events = parse_tables_to_events(
             [[["Date", "Occasion"], ["25/12/2026", "Christmas Day"]]],
