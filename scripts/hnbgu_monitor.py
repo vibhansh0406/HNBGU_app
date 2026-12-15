@@ -28,9 +28,8 @@ DISCOVERY_SEEDS = (
 SOURCE_KEYWORDS = (
     "whatsnew", "notification", "circular", "appointment", "examination",
     "exam", "admission", "academic-calendar", "academic_calendar", "prospectus",
-    "merit", "counselling", "download", "sports", "news", "event", "library",
-    "hostel", "student-welfare", "student-corner", "uccps", "placement",
-    "scholarship", "result", "fee-structure", "courses-at-a-glance",
+    "merit", "counselling", "download", "sports", "news", "event", "placement",
+    "recruitment", "scholarship", "result",
 )
 SOURCES = (
     "https://www.hnbgu.ac.in/allwhatsnew",
@@ -339,6 +338,9 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
     title_text = " ".join((title or "").lower().split())
     evidence = " ".join((title_text, (pdf_text or "")[:12000].lower()))
     category, title_important = classify(title_text)
+    context_category, _ = classify(evidence)
+    if category == "GENERAL" and context_category != "GENERAL":
+        category = context_category
     important_terms = (
         "revised date sheet", "revised datesheet", "date sheet", "datesheet",
         "admit card", "result declared", "result notification", "back paper",
@@ -394,7 +396,7 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
         ]
 
     generic_bsc = not postgraduate and bool(re.search(
-        r"\b(b\.?\s*sc\.?|bachelor(?:'s)?\s+of\s+science|bsc)\b",
+        r"\b(b\.?\s*sc\.?|bachelor(?:'s)?\s+of\s+science|bsc)(?:\s|$)",
         title_text,
         flags=re.IGNORECASE,
     ))
@@ -739,7 +741,7 @@ def run() -> int:
                 pdf_text = extract_pdf_text(data) if data else ""
                 classification = classify_content(
                     item["title"],
-                    pdf_text + " " + item["source_page_url"],
+                    pdf_text + " " + item["source_page_url"] + " " + item["source_link"],
                 )
                 _, created_at = parse_date(item["source_last_updated"])
                 publish_notice(
