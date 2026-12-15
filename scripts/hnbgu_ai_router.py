@@ -202,6 +202,10 @@ def chat_completion(
             attempt_log.append({"provider": provider.name, "model": "", "status": "SKIPPED_NO_KEY"})
             continue
 
+        if provider.account_env and not os.getenv(provider.account_env, "").strip():
+            attempt_log.append({"provider": provider.name, "model": "", "status": "SKIPPED_MISSING_ACCOUNT_ID"})
+            continue
+
         models = _candidate_models(provider, api_key, http)
         if not models:
             failures.append(f"{provider.name}: no usable models in provider catalogue")
