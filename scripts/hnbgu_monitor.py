@@ -667,8 +667,13 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
         scope = "Entire HNBGU"
     # Do not narrow a multi-programme professional notice to one UG cohort
     # merely because its PDF happens to mention that course first.
+    semester_only_scope = bool(
+        semester_values and not matched_courses and not generic_bsc
+        and not postgraduate and not generic_professional
+    )
     audience_review_required = bool(
-        (postgraduate or generic_professional) and not matched_courses
+        ((postgraduate or generic_professional) and not matched_courses)
+        or semester_only_scope
     )
     if audience_review_required:
         important = False
@@ -676,6 +681,8 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
         scope = (
             "Audience review required · Professional programmes"
             if generic_professional else
+            f"Audience review required · {semester_label}; course not identified"
+            if semester_only_scope else
             "Audience review required · Entire HNBGU"
         )
     priority = "HIGH" if important else "NORMAL"
@@ -683,8 +690,10 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
         routing_reason = "Title/PDF evidence matched the verified course catalogue patterns."
     elif generic_bsc:
         routing_reason = "A generic B.Sc. signal was found; routed to the verified B.Sc. course set."
+    elif semester_only_scope:
+        routing_reason = "Semester scope was identified without a verified course; held for private audience review instead of broadcasting across all courses."
     elif semester_values and not postgraduate:
-        routing_reason = "Semester scope was explicitly identified, but no verified course was identified; routed to all courses in that semester scope."
+        routing_reason = "Semester scope was explicitly identified."
     elif postgraduate:
         routing_reason = "Postgraduate/clinical programme is outside the verified course catalogue; audience requires manual review."
     else:
