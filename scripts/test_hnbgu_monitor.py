@@ -404,6 +404,33 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertIn("course not identified", result["scope"])
         self.assertIn("held for private audience review", result["routing_reason"])
 
+    def test_staff_recruitment_and_governance_notices_never_target_student_courses(self):
+        librarian = classify_content(
+            "Public Notice- Screening Results for the posts of Librarian and Internal Audit Officer (Deputation)- Group A Non-Teaching",
+            "BSc Computer Science Semester 1 examination schedule.",
+        )
+        research = classify_content(
+            "Advertisement of purely temporary positions in the project entitled Environmental Impacts",
+            "BSc Economics Semester 2 course and student references.",
+        )
+        self.assertTrue(librarian["audience_review_required"])
+        self.assertTrue(research["audience_review_required"])
+        self.assertFalse(librarian["notify"])
+        self.assertFalse(research["notify"])
+        self.assertNotIn("bsc_cs", librarian["audience"].get("courseIds", []))
+        self.assertNotIn("bsc_econ", research["audience"].get("courseIds", []))
+        self.assertIn("Staff/governance", librarian["scope"])
+        self.assertIn("Staff/governance", research["scope"])
+
+    def test_convocation_remains_a_general_university_notice(self):
+        result = classify_content(
+            "Notification No. 395 Important Instructions regarding 13th Convocation",
+            "BSc CS Semester 1 examination timetable.",
+        )
+        self.assertFalse(result["audience_review_required"])
+        self.assertEqual(result["category"], "GENERAL")
+        self.assertEqual(result["audience"], {"isEntireUniversity": True})
+
     def test_commencement_of_academic_session_is_academic_category(self):
         result = classify_content(
             "Notice regarding commencement of Academic Session B.Ed.M.Ed IV sem Session 2025-27"
