@@ -175,6 +175,19 @@ def is_listing_source_page(url: str, label: str = "") -> bool:
     return is_relevant_source(url, label)
 
 
+
+CALENDAR_EVENT_KEYWORDS = (
+    "academic calendar", "university calendar", "holiday list", "holiday notice",
+    "academic schedule", "semester schedule", "campus event calendar",
+    "commencement schedule", "academic events calendar",
+)
+
+
+def is_calendar_event_candidate(title: str, source_url: str = "") -> bool:
+    """Only invoke calendar extraction for documents whose primary purpose is a calendar."""
+    evidence = " ".join((title or "", source_url or "")).casefold().replace("_", " ")
+    return any(keyword in evidence for keyword in CALENDAR_EVENT_KEYWORDS)
+
 def is_academic_document_candidate(title: str, source_url: str = "") -> bool:
     """Restrict calendar extraction to documents likely to contain academic dates."""
     evidence = " ".join((title or "", source_url or "")).lower().replace("_", " ")
@@ -1541,7 +1554,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                 # Earlier monitor versions stored empty audience JSON. Reprocess those
                 # records once so existing notices are routed to the right cohorts.
                 needs_reclassification = bool(previous) and not previous.get("audience")
-                academic_candidate = is_academic_document_candidate(item["title"], linked)
+                academic_candidate = is_calendar_event_candidate(item["title"], linked)
                 scan_entry = scanned_documents.get(source_key, {}) if scanned_documents is not None else {}
                 same_academic_source_version = (
                     academic_candidate
