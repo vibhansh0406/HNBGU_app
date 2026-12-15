@@ -210,6 +210,41 @@ def source_item_key(item: dict) -> str:
         ))
     return hashlib.sha256(identity.encode("utf-8")).hexdigest()
 
+
+def should_suppress_notice_feed(
+    *,
+    structured_candidate: bool,
+    ai_status: str,
+    review_error: bool,
+    proposed_count: int,
+    review_count: int,
+    published_count: int,
+    dry_run: bool,
+    title: str,
+) -> bool:
+    """Suppress a duplicate notice only when structured content really routes.
+
+    Review-only documents and mixed valid/review proposals are not published
+    atomically, so their general notice must remain visible.
+    """
+    title_is_dedicated = bool(re.search(
+        r"\b(assignment|assignments|project work|submission deadline|last date (of|for) submission|deadline|date sheet|datesheet|examination schedule|exam time table|scheme of examination|syllabus|curriculum|course structure|course curriculum|unit[- ]wise|course outline)\b",
+        title or "",
+        re.I,
+    ))
+    structured_publishable = (
+        dry_run and proposed_count > 0 and review_count == 0
+    ) or (
+        not dry_run and published_count > 0
+    )
+    return bool(
+        structured_candidate
+        and ai_status == "VALIDATED"
+        and not review_error
+        and structured_publishable
+        and title_is_dedicated
+    )
+
 def extract_sitemap_locations(soup: BeautifulSoup, base_url: str) -> list[str]:
     """Read XML sitemap loc values, keeping only official HNBGU HTTPS URLs."""
     locations = []
@@ -1521,21 +1556,15 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                 structured_published_count = sum(structured_result.get(k, 0) for k in ("assignments", "exams", "syllabus_topics"))
                 structured_proposed_count = sum(len(structured_content.get(k, [])) for k in ("assignments", "exams", "syllabus_topics"))
                 structured_review_count = len(structured_content.get("review", []))
-                # Suppress a duplicate notice only when the source title itself clearly
-                # identifies a dedicated academic destination and AI completed validation.
-                route_only_document = (
-                    structured_candidate
-                    and structured_trace.get("status") == "VALIDATED"
-                    and not structured_result.get("review_error")
-                    and (
-                        (dry_run and (structured_proposed_count > 0 or structured_review_count > 0))
-                        or structured_published_count > 0
-                        or structured_review_count > 0
-                    )
-                    and bool(re.search(
-                        r"\b(assignment|assignments|project work|submission deadline|last date (of|for) submission|deadline|date sheet|datesheet|examination schedule|exam time table|scheme of examination|syllabus|curriculum|course structure|course curriculum|unit[- ]wise|course outline)\b",
-                        item.get("title", ""), re.I,
-                    ))
+                route_only_document = should_suppress_notice_feed(
+                    structured_candidate=structured_candidate,
+                    ai_status=structured_trace.get("status", ""),
+                    review_error=bool(structured_result.get("review_error")),
+                    proposed_count=structured_proposed_count,
+                    review_count=structured_review_count,
+                    published_count=structured_published_count,
+                    dry_run=dry_run,
+                    title=item.get("title", ""),
                 )
                 if not route_only_document:
                     if not dry_run:
