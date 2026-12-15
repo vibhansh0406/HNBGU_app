@@ -549,10 +549,13 @@ def is_student_academic_document_candidate(title: str, pdf_text: str = "") -> bo
     title_candidate = bool(re.search(
         r"\b(assignment|assignments|project work|submission deadline|"
         r"last date (?:of|for) submission|date sheet|datesheet|"
-        r"examination schedule|exam time table|scheme of examination|"
+        r"examination schedule|exam time table|exam form|examination form|"
+        r"form submission|date extension of examination|exam center|"
+        r"examination cent(?:er|re)|scheme of examination|"
         r"syllabus|curriculum|course structure|course curriculum|"
-        r"unit[- ]wise|course outline|internal assessment|"
-        r"student assessment|semester examination|odd semester|even semester)\b",
+        r"unit[- ]wise|course outline|internal assessment|internal theory|"
+        r"internal[- ]external|student assessment|semester examination|"
+        r"odd semester|even semester)\b",
         title_text,
         re.IGNORECASE,
     ))
@@ -570,9 +573,11 @@ def is_student_academic_document_candidate(title: str, pdf_text: str = "") -> bo
     pdf_candidate = bool(re.search(
         r"\b(assignment|assignments|project work|submission deadline|"
         r"last date (?:of|for) submission|date sheet|datesheet|"
-        r"examination schedule|exam time table|scheme of examination|"
-        r"syllabus|curriculum|course structure|course curriculum|"
-        r"unit[- ]wise|course outline)\b",
+        r"examination schedule|exam time table|exam form|examination form|"
+        r"form submission|exam center|examination cent(?:er|re)|"
+        r"scheme of examination|syllabus|curriculum|course structure|"
+        r"course curriculum|unit[- ]wise|course outline|internal theory|"
+        r"internal[- ]external)\b",
         (pdf_text or "")[:5000],
         re.IGNORECASE,
     ))
