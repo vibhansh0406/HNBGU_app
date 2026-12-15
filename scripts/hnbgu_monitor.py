@@ -1005,6 +1005,9 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
     except Exception as exc:
         errors += 1
         print(f"ERROR dynamic source discovery failed: {exc}")
+        monitor_event(api_url, service_key, run_id, "discovery",
+                      f"Dynamic sitemap/navigation discovery failed: {str(exc)[:500]}",
+                      level="ERROR")
     source_pages = list(dict.fromkeys(source_pages))
     metrics["sources_total"] = len(source_pages)
     print(f"Monitoring {len(source_pages)} official HNBGU source pages")
@@ -1206,6 +1209,11 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     })
                 ai_trace: dict = {"status": "NOT_INVOKED", "reason": "No academic PDF extraction was needed for this item."}
                 extracted_events: list[dict] = []
+                if data and scanned_documents is None:
+                    ai_trace = {
+                        "status": "SKIPPED_SCAN_INDEX_UNAVAILABLE",
+                        "reason": "Supabase academic_document_scans could not be read; automatic event extraction was skipped to avoid duplicate writes.",
+                    }
                 if scanned_documents is not None and data:
                     try:
                         official_source_url = item["source_link"] or item["source_page_url"]
@@ -1337,6 +1345,12 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                 monitor_event(api_url, service_key, run_id, "item",
                               f"Item processing failed: {item.get('title', 'unknown')}: {str(exc)[:450]}",
                               level="ERROR", details={"source_key": source_key, "source_url": item.get("source_link", "")})
+            finally:
+                # Persist batches during the run so an open terminal can inspect
+                # documents before the complete source crawl finishes.
+                if len(item_rows) >= 10:
+                    save_monitor_items(api_url, service_key, item_rows)
+                    item_rows.clear()
 
     # Group all new records from this scan by exact audience. Urgent exam/result/
     # deadline changes get one immediate alert per audience; routine updates get
