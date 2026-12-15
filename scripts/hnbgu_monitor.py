@@ -953,7 +953,7 @@ def run() -> int:
                             source_url=official_source_url,
                             source_page_url=item["source_page_url"],
                         )
-                        if not extracted_events and os.environ.get("GROQ_API_KEY", "").strip():
+                        if not extracted_events and any(os.environ.get(key, "").strip() for key in ("GROQ_API_KEY", "OPENROUTER_API_KEY", "CEREBRAS_API_KEY", "TOGETHER_API_KEY", "FIREWORKS_API_KEY", "MISTRAL_API_KEY")):
                             try:
                                 extracted_events = extract_events_with_ai(
                                     pdf_bytes=data,
