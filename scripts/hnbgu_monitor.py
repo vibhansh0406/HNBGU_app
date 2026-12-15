@@ -184,7 +184,10 @@ def find_pdf_link(row, page_url: str) -> str:
         if not href or href.startswith(("javascript:", "mailto:", "tel:", "#")):
             continue
         candidate = urljoin(page_url, href)
-        if not allowed_url(candidate):
+        # External result portals may be linked from official HNBGU pages.
+        # Preserve HTTPS destinations, but never crawl or download them.
+        parsed_candidate = urlparse(candidate)
+        if parsed_candidate.scheme != "https" or not parsed_candidate.hostname:
             continue
         label = " ".join(anchor.get_text(" ", strip=True).lower().split())
         path = urlparse(candidate).path.lower()
@@ -255,7 +258,8 @@ def parse_source_page(url: str, allow_anchor_fallback: bool = False) -> list[dic
         # than a table. Keep their actual destination URL so newly generated paths work.
         for anchor in soup.select("main a[href], article a[href], .view-content a[href], ul a[href], table a[href]"):
             candidate = urljoin(response.url, anchor["href"].strip())
-            if not allowed_url(candidate):
+            parsed_candidate = urlparse(candidate)
+            if parsed_candidate.scheme != "https" or not parsed_candidate.hostname:
                 continue
             label = " ".join(anchor.get_text(" ", strip=True).split())
             parent = anchor.find_parent(["tr", "li", "article"])
@@ -510,7 +514,10 @@ def find_pdf_link(row, page_url: str) -> str:
         if not href or href.startswith(("javascript:", "mailto:", "tel:", "#")):
             continue
         candidate = urljoin(page_url, href)
-        if not allowed_url(candidate):
+        # External result portals may be linked from official HNBGU pages.
+        # Preserve HTTPS destinations, but never crawl or download them.
+        parsed_candidate = urlparse(candidate)
+        if parsed_candidate.scheme != "https" or not parsed_candidate.hostname:
             continue
         label = " ".join(anchor.get_text(" ", strip=True).lower().split())
         path = urlparse(candidate).path.lower()
@@ -580,7 +587,8 @@ def parse_source_page(url: str, allow_anchor_fallback: bool = False) -> list[dic
         # Newly added HNBGU sections may publish linked lists/cards instead of tables.
         for anchor in soup.select("main a[href], article a[href], .view-content a[href], ul a[href], table a[href]"):
             candidate = urljoin(response.url, anchor["href"].strip())
-            if not allowed_url(candidate):
+            parsed_candidate = urlparse(candidate)
+            if parsed_candidate.scheme != "https" or not parsed_candidate.hostname:
                 continue
             label = " ".join(anchor.get_text(" ", strip=True).split())
             parent = anchor.find_parent(["tr", "li", "article"])
