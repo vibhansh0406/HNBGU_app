@@ -31,11 +31,11 @@ DISCOVERY_SEEDS = (
     "https://www.hnbgu.ac.in/",
 )
 SOURCE_KEYWORDS = (
-    "whatsnew", "notification", "circular", "appointment", "examination",
-    "exam", "admission", "academic-calendar", "academic_calendar", "prospectus",
-    "merit", "counselling", "download", "sports", "news", "event", "placement",
+    "whatsnew", "notice", "notices", "notification", "circular", "appointment",
+    "examination", "exam", "admission", "academic-calendar", "academic_calendar",
+    "prospectus", "merit", "counselling", "sports", "news", "event", "placement",
     "recruitment", "scholarship", "result", "holiday", "calendar", "date-sheet",
-    "datesheet", "time-table", "timetable", "syllabus", "department", "faculty",
+    "datesheet", "time-table", "timetable", "syllabus",
 )
 SOURCES = (
     "https://www.hnbgu.ac.in/allwhatsnew",
@@ -48,7 +48,8 @@ SOURCES = (
 )
 BUCKET = "hnbgu-official-documents"
 MAX_PDF_BYTES = 24 * 1024 * 1024
-MAX_ITEMS_PER_SOURCE = 40
+MAX_ITEMS_PER_SOURCE = 30
+MAX_DYNAMIC_SOURCE_PAGES = 25
 USER_AGENT = "CampusOneAcademicMonitor/1.0 (+https://github.com/vibhansh0406/HNBGU_app)"
 SESSION = requests.Session()
 SESSION.headers.update({"User-Agent": USER_AGENT, "Accept": "text/html,application/pdf;q=0.9,*/*;q=0.8"})
@@ -95,8 +96,45 @@ def fetch(url: str, timeout: int = 35) -> requests.Response:
 
 
 def is_relevant_source(url: str, label: str = "") -> bool:
-    candidate = (url + " " + label).lower().replace(" ", "-")
+    """Accept real university information listings, not generic profile pages."""
+    parsed = urlparse(url)
+    path = (parsed.path or "").lower().replace("_", "-")
+    label_text = " ".join((label or "").lower().split())
+    if path.endswith((".pdf", ".doc", ".docx", ".xls", ".xlsx", ".png", ".jpg", ".jpeg")):
+        return False
+
+    # These sitemap entries are informational landing pages, not content feeds.
+    # Keep them only when their visible navigation label explicitly identifies a
+    # notice/result/calendar listing.
+    non_listing_markers = (
+        "about-department", "/about/", "/faculty/", "/people/", "/staff/",
+        "/profile/", "/contact", "/course-description",
+    )
+    has_listing_label = any(term in label_text for term in (
+        "notice", "circular", "notification", "result", "examination",
+        "academic calendar", "date sheet", "timetable", "syllabus",
+    ))
+    if any(marker in path for marker in non_listing_markers) and not has_listing_label:
+        return False
+
+    candidate = (path + " " + label_text).replace(" ", "-")
     return any(keyword in candidate for keyword in SOURCE_KEYWORDS)
+
+
+ACADEMIC_DOCUMENT_KEYWORDS = (
+    "date sheet", "datesheet", "date-sheet", "time table", "timetable",
+    "exam schedule", "examination schedule", "examination date",
+    "academic calendar", "holiday list", "holiday notice", "semester examination",
+    "end semester", "practical examination", "exam form", "examination form",
+    "admit card", "syllabus", "academic schedule", "semester schedule",
+    "back paper examination", "internal assessment",
+)
+
+
+def is_academic_document_candidate(title: str, source_url: str = "") -> bool:
+    """Restrict calendar extraction to documents likely to contain academic dates."""
+    evidence = " ".join((title or "", source_url or "")).lower().replace("_", " ")
+    return any(keyword in evidence for keyword in ACADEMIC_DOCUMENT_KEYWORDS)
 
 
 def extract_sitemap_locations(soup: BeautifulSoup, base_url: str) -> list[str]:
@@ -162,7 +200,7 @@ def discover_source_pages() -> list[str]:
 
     # Add pagination links from source pages discovered in the sitemap/navigation.
     pages = list(dict.fromkeys(discovered))
-    for page_url in pages[:40]:
+    for page_url in pages[:MAX_DYNAMIC_SOURCE_PAGES]:
         response = None
         try:
             response = fetch(page_url, timeout=25)
@@ -187,7 +225,7 @@ def discover_source_pages() -> list[str]:
 
     if discovery_failures >= len(DISCOVERY_SEEDS) and not discovered:
         raise RuntimeError("All HNBGU sitemap/homepage discovery seeds failed")
-    result = list(dict.fromkeys(discovered))[:80]
+    result = list(dict.fromkeys(discovered))[:MAX_DYNAMIC_SOURCE_PAGES]
     print(f"Dynamic HNBGU discovery: {len(result)} additional source pages; seed_failures={discovery_failures}")
     return result
 
@@ -609,7 +647,31 @@ def monitor_update_run(api_url: str, service_key: str, run_id: str | None,
         print(f"WARNING monitor telemetry update failed: {exc}")
 
 
+def mark_stale_monitor_runs(api_url: str, service_key: str, stale_after_minutes: int = 35) -> None:
+    """Close runs whose runner disappeared without its final telemetry update."""
+    now = monitor_now_ms()
+    cutoff = now - stale_after_minutes * 60 * 1000
+    try:
+        response = SESSION.patch(
+            f"{api_url}/rest/v1/hnbgu_monitor_runs",
+            params={"status": "eq.RUNNING", "heartbeat_at": f"lt.{cutoff}"},
+            headers={**supabase_headers(service_key), "Prefer": "return=minimal"},
+            json={
+                "status": "FAILED",
+                "finished_at": now,
+                "summary": "Runner stopped before final telemetry; marked stale by the next invocation.",
+                "last_error": "The workflow ended or was cancelled before the monitor could finalize its run.",
+                "heartbeat_at": now,
+            },
+            timeout=20,
+        )
+        response.raise_for_status()
+    except Exception as exc:
+        print(f"WARNING stale monitor-run reconciliation failed: {exc}")
+
+
 def start_monitor_run(api_url: str, service_key: str) -> str | None:
+    mark_stale_monitor_runs(api_url, service_key)
     run_id = str(uuid.uuid4())
     workflow_run_id = os.environ.get("GITHUB_RUN_ID", "")
     server_url = os.environ.get("GITHUB_SERVER_URL", "https://github.com").rstrip("/")
@@ -1081,15 +1143,29 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                 # Earlier monitor versions stored empty audience JSON. Reprocess those
                 # records once so existing notices are routed to the right cohorts.
                 needs_reclassification = bool(previous) and not previous.get("audience")
-                needs_academic_scan = scanned_documents is not None and bool(linked) and (
-                    source_key not in scanned_documents or scanned_documents.get(source_key) != previous.get("source_hash")
+                academic_candidate = is_academic_document_candidate(item["title"], linked)
+                needs_academic_scan = (
+                    scanned_documents is not None
+                    and bool(linked)
+                    and academic_candidate
+                    and (
+                        source_key not in scanned_documents
+                        or scanned_documents.get(source_key) != previous.get("source_hash")
+                    )
                 )
 
-                # Unknown-date landing pages are re-fingerprinted from their linked PDF,
-                # when present, so a changed file behind a stable URL is not missed.
+                # Fingerprint new undated documents once. Previously ingested
+                # undated, non-academic links are not downloaded on every cycle.
+                needs_unknown_date_fingerprint = not has_published_date and not previous
                 attachment_url = previous.get("attachment_url", "") if same_version else ""
                 data = None
-                if linked and (not same_version or needs_document_retry or not has_published_date or needs_reclassification or needs_academic_scan):
+                if linked and (
+                    not same_version
+                    or needs_document_retry
+                    or needs_unknown_date_fingerprint
+                    or needs_reclassification
+                    or needs_academic_scan
+                ):
                     try:
                         data = download_pdf(linked)
                         if data:
@@ -1113,7 +1189,13 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                         canonical_url(item["source_link"]) if item["source_link"] else "",
                     )).encode("utf-8")
                 ).hexdigest()
-                current_source_hash = hashlib.sha256(data).hexdigest() if data else item_fingerprint
+                current_source_hash = (
+                    hashlib.sha256(data).hexdigest()
+                    if data else (
+                        previous.get("source_hash", item_fingerprint)
+                        if previous and not has_published_date else item_fingerprint
+                    )
+                )
 
                 if has_published_date and same_version and not needs_document_retry and not needs_reclassification and not needs_academic_scan:
                     skipped += 1
@@ -1211,12 +1293,12 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     })
                 ai_trace: dict = {"status": "NOT_INVOKED", "reason": "No academic PDF extraction was needed for this item."}
                 extracted_events: list[dict] = []
-                if data and scanned_documents is None:
+                if data and academic_candidate and scanned_documents is None:
                     ai_trace = {
                         "status": "SKIPPED_SCAN_INDEX_UNAVAILABLE",
                         "reason": "Supabase academic_document_scans could not be read; automatic event extraction was skipped to avoid duplicate writes.",
                     }
-                if scanned_documents is not None and data:
+                if scanned_documents is not None and data and academic_candidate:
                     try:
                         official_source_url = item["source_link"] or item["source_page_url"]
                         extracted_events = extract_academic_events(
