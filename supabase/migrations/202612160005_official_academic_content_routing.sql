@@ -77,6 +77,12 @@ begin
   delete from public.exams where source_document_key = p_source_document_key;
   delete from public.syllabus_topics where source_document_key = p_source_document_key;
 
+  update public.academic_content_review_queue
+     set status = 'REJECTED',
+         reason = 'Superseded by a newer validated version of the official source.',
+         updated_at = (extract(epoch from now())*1000)::bigint
+   where source_document_key = p_source_document_key and status = 'PENDING';
+
   if jsonb_typeof(coalesce(p_assignments,'[]'::jsonb)) <> 'array'
      or jsonb_typeof(coalesce(p_exams,'[]'::jsonb)) <> 'array'
      or jsonb_typeof(coalesce(p_syllabus_topics,'[]'::jsonb)) <> 'array' then
