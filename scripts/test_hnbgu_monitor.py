@@ -444,6 +444,11 @@ class HnbguMonitorTests(unittest.TestCase):
             "Project work and submission deadline information",
         ))
 
+    def test_back_paper_exam_documents_are_structured_academic_candidates(self):
+        self.assertTrue(is_student_academic_document_candidate(
+            "Special Back-Paper Examination for One Paper and Qualifying Papers"
+        ))
+
     def test_student_academic_document_titles_are_candidates(self):
         self.assertTrue(is_student_academic_document_candidate(
             "Final Date Sheet of Odd Semester Professional Courses Examination 2026"
