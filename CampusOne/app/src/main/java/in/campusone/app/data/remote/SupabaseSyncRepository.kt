@@ -714,8 +714,21 @@ class SupabaseSyncRepository @Inject constructor(
         if (!isSyncedEnabled()) return emptyList()
         val result = supabaseClient.from("exams")
             .select("*")
-            .eq("section_key", sectionKey)
+            .or("section_key.eq.$sectionKey,section_key.eq.global")
             .order("exam_date_epoch_millis", ascending = true)
+            .execute()
+        noteDownloadFailure(result)
+        return result.data as? List<Map<String, Any>> ?: emptyList()
+    }
+
+
+    suspend fun downloadSyllabusTopics(sectionKey: String): List<Map<String, Any>> {
+        if (!isSyncedEnabled()) return emptyList()
+        val result = supabaseClient.from("syllabus_topics")
+            .select("*")
+            .or("section_key.eq.$sectionKey,section_key.eq.global")
+            .order("subject_name", ascending = true)
+            .order("unit_number", ascending = true)
             .execute()
         noteDownloadFailure(result)
         return result.data as? List<Map<String, Any>> ?: emptyList()
