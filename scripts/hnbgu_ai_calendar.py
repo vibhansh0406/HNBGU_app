@@ -13,7 +13,7 @@ import re
 from datetime import date
 from typing import Any
 
-from hnbgu_ai_router import chat_completion, has_configured_provider_key
+from hnbgu_ai_router import AIProviderError, chat_completion, has_configured_provider_key
 
 from hnbgu_academic_documents import (
     audience_for,
@@ -207,21 +207,30 @@ def extract_events_with_ai(
         f"{source_text}\n"
         "SOURCE TEXT END"
     )
-    payload = chat_completion(
-        messages=[
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_prompt},
-        ],
-        temperature=0.1,
-        max_tokens=3500,
-        response_format={"type": "json_object"},
-        timeout=60,
-    )
+    try:
+        payload = chat_completion(
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+            temperature=0.1,
+            max_tokens=3500,
+            response_format={"type": "json_object"},
+            timeout=60,
+        )
+    except AIProviderError as exc:
+        trace.update({
+            "status": "FAILED",
+            "reason": str(exc)[:700],
+            "attempts": getattr(exc, "attempts", []),
+        })
+        raise
     content = payload["choices"][0]["message"]["content"]
     trace.update({
         "status": "RESPONDED",
         "provider": payload.get("_campusone_ai_provider", ""),
         "model": payload.get("_campusone_ai_model", ""),
+        "attempts": payload.get("_campusone_ai_attempts", []),
         "response": str(content)[:6000],
     })
     parsed = json.loads(content)
