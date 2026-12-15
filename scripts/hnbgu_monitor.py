@@ -246,6 +246,44 @@ def should_suppress_notice_feed(
         and title_is_dedicated
     )
 
+
+def build_structured_failure_review(
+    source_key: str,
+    source_url: str,
+    source_hash: str,
+    title: str,
+    reason: str,
+    pdf_text: str = "",
+) -> dict:
+    """Create one idempotent private-review entry when AI routing is unavailable."""
+    review_id = hashlib.sha256(
+        f"{source_key}|{source_hash}|ai-extraction-failed".encode("utf-8")
+    ).hexdigest()[:32]
+    return {
+        "id": f"hnbgu_review_{review_id}",
+        "source_document_key": source_key,
+        "source_url": source_url,
+        "source_hash": source_hash,
+        "proposed_category": "UNCLASSIFIED",
+        "confidence": 0,
+        "reason": (
+            "Automatic academic extraction failed. Manual course, semester and "
+            "content-category verification is required before student-facing routing. "
+            + (reason or "AI extraction unavailable.")
+        )[:500],
+        "extracted_payload": {
+            "document_title": title[:500],
+            "extraction_status": "FAILED",
+            "failure_reason": (reason or "AI extraction unavailable.")[:700],
+            "pdf_text_preview": (pdf_text or "")[:8000],
+        },
+    }
+
+
+def should_hold_document_for_review(*, structured_candidate: bool, ai_status: str) -> bool:
+    """Fail closed for academic PDFs when structured extraction did not complete."""
+    return bool(structured_candidate and ai_status == "FAILED")
+
 def extract_sitemap_locations(soup: BeautifulSoup, base_url: str) -> list[str]:
     """Read XML sitemap loc values, keeping only official HNBGU HTTPS URLs."""
     locations = []
@@ -1578,12 +1616,41 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                                 "source_version": item_fingerprint,
                             }
                     except Exception as route_exc:
-                        structured_trace.update({"status": "FAILED", "reason": str(route_exc)[:700]})
-                        errors += 1
-                        print(f"WARNING structured academic routing failed for {item['title']}: {route_exc}")
+                        failure_reason = str(route_exc)[:700]
+                        structured_trace.update({"status": "FAILED", "reason": failure_reason})
+                        structured_content = {
+                            "assignments": [], "exams": [], "syllabus_topics": [],
+                            "review": [build_structured_failure_review(
+                                source_key=source_key,
+                                source_url=item["source_link"] or item["source_page_url"],
+                                source_hash=source_hash,
+                                title=item["title"],
+                                reason=failure_reason,
+                                pdf_text=pdf_text,
+                            )],
+                        }
+                        if dry_run:
+                            structured_result = {
+                                "assignments": 0, "exams": 0, "syllabus_topics": 0,
+                                "review": 1,
+                            }
+                        else:
+                            structured_result = publish_structured_academic_content(
+                                api_url, service_key, source_key, structured_content,
+                                replace_records=False,
+                            )
+                            if structured_result.get("review_error"):
+                                errors += 1
+                        print(
+                            f"WARNING structured academic routing failed for {item['title']}; "
+                            "document held for private review: " + failure_reason
+                        )
                         monitor_event(api_url, service_key, run_id, "academic-routing",
-                                      f"Structured routing failed: {str(route_exc)[:450]}", level="WARNING",
-                                      details={"title": item["title"]})
+                                      f"Structured routing unavailable; document held for private review: {failure_reason[:350]}",
+                                      level="WARNING",
+                                      details={"title": item["title"], "review_records": 1,
+                                               "review_persisted": not dry_run and not bool(structured_result.get("review_error")),
+                                               "dry_run": dry_run})
                 classification = classify_content(
                     item["title"],
                     pdf_text + " " + item["source_page_url"] + " " + item["source_link"],
@@ -1607,7 +1674,17 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     dry_run=dry_run,
                     title=item.get("title", ""),
                 )
-                if not route_only_document:
+                hold_for_review = should_hold_document_for_review(
+                    structured_candidate=structured_candidate,
+                    ai_status=structured_trace.get("status", ""),
+                )
+                if hold_for_review:
+                    monitor_event(api_url, service_key, run_id, "notice-routing",
+                                  "Student-facing notice suppressed; academic document requires private manual review.",
+                                  level="WARNING",
+                                  details={"source_key": source_key, "review_records": structured_result.get("review", 0),
+                                           "reason": structured_trace.get("reason", "")[:400]})
+                elif not route_only_document:
                     if not dry_run:
                         publish_notice(
                             api_url, service_key, item, source_key, attachment_url,
@@ -1624,7 +1701,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                                   details={"source_key": source_key, "proposed_records": structured_proposed_count,
                                            "published_records": structured_published_count,
                                            "destination_counts": structured_result})
-                if recent_for_push and not route_only_document:
+                if recent_for_push and not route_only_document and not hold_for_review:
                     bucket_kind = "urgent" if classification["notify"] else "digest"
                     audience_json = __import__("json").dumps(
                         classification["audience"], sort_keys=True, separators=(",", ":")
@@ -1721,7 +1798,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                                       f"Calendar extraction failed: {str(exc)[:500]}",
                                       level="WARNING", details={"title": item["title"]})
                 decision = "UPDATED" if previous else "NEW"
-                if not route_only_document:
+                if not route_only_document and not hold_for_review:
                     if decision == "NEW":
                         metrics["notices_new"] += 1
                     else:
@@ -1730,10 +1807,10 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     "last_updated": item["source_last_updated"],
                     "attachment_url": attachment_url,
                     "source_hash": source_hash,
-                    "audience": classification["audience"],
+                    "audience": {} if hold_for_review else classification["audience"],
                     "category": classification["category"],
                     "priority": classification["priority"],
-                    "notify_students": publish_classification["notify"],
+                    "notify_students": False if hold_for_review else publish_classification["notify"],
                 }
                 item_rows.append({
                     **item_record,
@@ -1742,12 +1819,17 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     "decision": decision,
                     "category": classification["category"],
                     "importance": "IMPORTANT" if classification["important"] else "MODERATE",
-                    "notify_students": bool(publish_classification["notify"]),
-                    "audience": classification["audience"],
-                    "audience_scope": classification["scope"],
-                    "routing_reason": classification.get("routing_reason", ""),
+                    "notify_students": bool(publish_classification["notify"]) and not hold_for_review,
+                    "audience": {} if hold_for_review else classification["audience"],
+                    "audience_scope": "Private review required" if hold_for_review else classification["scope"],
+                    "routing_reason": (
+                        "AI academic extraction failed; held for private manual review with no student-facing routing."
+                        if hold_for_review else classification.get("routing_reason", "")
+                    ),
                     "importance_reason": classification.get("importance_reason", ""),
                     "notify_reason": (
+                        "Push suppressed: academic extraction failed and document is held for private review."
+                        if hold_for_review else
                         classification.get("notify_reason", "") +
                         (" Eligible for the urgent notification route." if classification["notify"] else " Routine digest route only.")
                         if recent_for_push else
@@ -1779,6 +1861,10 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     "structured_content_counts": {k: len(structured_content.get(k, [])) for k in structured_content},
                     "structured_publish_counts": structured_result,
                     "result_reason": (
+                        "Diagnostic only: would hold this document for private review; no student-facing content was changed."
+                        if dry_run and hold_for_review else
+                        "Academic extraction failed; document held for private manual review, with no student-facing notice or push."
+                        if hold_for_review else
                         "Diagnostic only: would route structured academic content; no student-facing content was changed."
                         if dry_run and route_only_document else
                         "Diagnostic only: would publish notice; no content was changed."
@@ -1800,10 +1886,19 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     f"[{classification['scope']}] {item['title']}"
                 )
                 monitor_event(api_url, service_key, run_id, "classify",
-                              f"{decision}: {item['title']} → {classification['category']} / {classification['scope']}",
+                              (
+                                  f"{decision}: {item['title']} → PRIVATE REVIEW"
+                                  if hold_for_review else
+                                  f"{decision}: {item['title']} → {classification['category']} / {classification['scope']}"
+                              ),
                               details={"source_key": source_key, "decision": decision,
-                                       "importance": level, "notify": publish_classification["notify"],
-                                       "routing_reason": classification.get("routing_reason", "")})
+                                       "importance": level,
+                                       "notify": False if hold_for_review else publish_classification["notify"],
+                                       "review_required": hold_for_review,
+                                       "routing_reason": (
+                                           "AI extraction failed; private manual review required."
+                                           if hold_for_review else classification.get("routing_reason", "")
+                                       )})
                 time.sleep(0.2)
             except Exception as exc:
                 errors += 1
