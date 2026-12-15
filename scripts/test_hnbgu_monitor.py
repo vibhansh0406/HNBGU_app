@@ -174,6 +174,17 @@ class HnbguMonitorTests(unittest.TestCase):
             "",
         )
 
+    def test_truncated_ellipsis_document_url_is_not_selected(self):
+        row = BeautifulSoup(
+            '<tr><td>Extension of temporary affiliation 2027-28</td>'
+            '<td><a href="/sites/default/files/Office-Order-%E2%80%A6.pdf">Download PDF</a></td></tr>',
+            "html.parser",
+        ).tr
+        self.assertEqual(
+            find_pdf_link(row, "https://www.hnbgu.ac.in/notification-circulars"),
+            "",
+        )
+
     def test_matching_date_sheet_pdf_is_selected(self):
         row = BeautifulSoup(
             '<tr><td>Final Date Sheet B.Sc. Life Science</td>'
