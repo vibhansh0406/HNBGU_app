@@ -295,6 +295,31 @@ class SupabaseSyncRepository @Inject constructor(
         return result.data as? List<Map<String, Any>> ?: emptyList()
     }
 
+    /** Owner-only queue for ambiguous official academic extraction proposals. */
+    suspend fun downloadAcademicReviewQueue(limit: Int = 100): List<Map<String, Any>> {
+        if (!isSyncedEnabled()) return emptyList()
+        val result = supabaseClient.rpc(
+            "campusone_list_academic_review_queue",
+            mapOf("p_limit" to limit.coerceIn(1, 200))
+        )
+        if (!result.isSuccess) throw IllegalStateException(result.error ?: "Academic review queue query failed")
+        return result.data as? List<Map<String, Any>> ?: emptyList()
+    }
+
+    /** Dismiss an uncertain proposal. Approval is deliberately not exposed: it must be revalidated against the source PDF. */
+    suspend fun dismissAcademicReview(id: String): Boolean {
+        if (!isSyncedEnabled() || id.isBlank()) return false
+        val result = supabaseClient.rpc(
+            "campusone_dismiss_academic_review",
+            mapOf("p_id" to id)
+        )
+        if (!result.isSuccess) {
+            logFailure("academic review dismissal", result.error)
+            return false
+        }
+        return result.data == true
+    }
+
     suspend fun downloadContentReports(): List<Map<String, Any>> {
         if (!isSyncedEnabled()) return emptyList()
         val result = supabaseClient.from("content_reports")
