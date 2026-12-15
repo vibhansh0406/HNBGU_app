@@ -28,6 +28,59 @@ create policy notices_hold_visibility on public.notices
     )
   );
 
+-- Enforce the newer AudienceTarget JSON contract inside Postgres as well as
+-- in the Android repository. Without this restrictive policy, a scoped global
+-- notice could be downloaded by every student and only hidden client-side.
+-- Legacy audience JSON (courses/semesters/years/sections/sessions) continues
+-- to be governed by the existing notices_select_scoped policy.
+drop policy if exists notices_audience_target_visibility on public.notices;
+create policy notices_audience_target_visibility on public.notices
+  as restrictive
+  for select
+  to authenticated
+  using (
+    exists (
+      select 1
+        from public.profiles p
+       where p.id = auth.uid()
+         and (
+           p.role <> 'STUDENT'
+           or not (
+             notices.audience ?| array[
+               'isEntireUniversity', 'allCampuses', 'campuses',
+               'allCourses', 'courseIds', 'allSemesters', 'semesters',
+               'allSections', 'sections'
+             ]
+           )
+           or coalesce((notices.audience ->> 'isEntireUniversity')::boolean, false)
+           or (
+             (
+               coalesce((notices.audience ->> 'allCampuses')::boolean, false)
+               or (coalesce(notices.audience -> 'campuses', '[]'::jsonb) ? p.college_name)
+             )
+             and (
+               coalesce((notices.audience ->> 'allCourses')::boolean, false)
+               or (coalesce(notices.audience -> 'courseIds', '[]'::jsonb) ? p.course_id)
+             )
+             and (
+               coalesce((notices.audience ->> 'allSemesters')::boolean, false)
+               or exists (
+                 select 1
+                   from jsonb_array_elements_text(
+                     coalesce(notices.audience -> 'semesters', '[]'::jsonb)
+                   ) as semester_value(value)
+                  where semester_value.value = p.semester::text
+               )
+             )
+             and (
+               coalesce((notices.audience ->> 'allSections')::boolean, false)
+               or (coalesce(notices.audience -> 'sections', '[]'::jsonb) ? upper(p.section))
+             )
+           )
+         )
+    )
+  );
+
 create or replace function public.admin_moderate_content(
   p_target_type text,
   p_target_id text,
