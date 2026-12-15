@@ -404,6 +404,57 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
             course_id for course_id, pattern in COURSE_PATTERNS.items()
             if re.search(pattern, first_pages, flags=re.IGNORECASE)
         ]
+
+    generic_bsc = not postgraduate and bool(re.search(
+        r"\\b(b\\.?\\s*sc\\.?|bsc|bachelor(?:'s)?\\s+of\\s+science)(?:\\s|$)",
+        title_text,
+        flags=re.IGNORECASE,
+    ))
+    if matched_courses:
+        audience = {
+            "isEntireUniversity": False,
+            "allCampuses": True,
+            "campuses": [],
+            "allCourses": False,
+            "courseIds": list(dict.fromkeys(matched_courses)),
+            "allSemesters": semester is None,
+            "semesters": [] if semester is None else [semester],
+            "allSections": True,
+            "sections": [],
+        }
+        scope = ", ".join(matched_courses)
+        if semester is not None:
+            scope += f" · Semester {semester}"
+    elif generic_bsc:
+        audience = {
+            "isEntireUniversity": False,
+            "allCampuses": True,
+            "campuses": [],
+            "allCourses": False,
+            "courseIds": list(BSC_COURSE_IDS),
+            "allSemesters": semester is None,
+            "semesters": [] if semester is None else [semester],
+            "allSections": True,
+            "sections": [],
+        }
+        scope = "All B.Sc. programmes" + (f" · Semester {semester}" if semester is not None else "")
+    elif semester is not None:
+        audience = {
+            "isEntireUniversity": False,
+            "allCampuses": True,
+            "campuses": [],
+            "allCourses": True,
+            "courseIds": [],
+            "allSemesters": False,
+            "semesters": [semester],
+            "allSections": True,
+            "sections": [],
+        }
+        scope = f"All courses · Semester {semester}"
+    else:
+        audience = {"isEntireUniversity": True}
+        scope = "Entire HNBGU"
+
     priority = "HIGH" if important else "NORMAL"
     return {
         "category": category,
