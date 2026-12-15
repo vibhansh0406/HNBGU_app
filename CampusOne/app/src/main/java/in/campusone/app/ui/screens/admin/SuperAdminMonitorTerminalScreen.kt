@@ -1,6 +1,8 @@
 package `in`.campusone.app.ui.screens.admin
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -64,11 +66,11 @@ fun SuperAdminMonitorTerminalScreen(
         }
     }
 
-    LaunchedEffect(Unit) {
-        viewModel.refreshMonitorTerminal()
+    LaunchedEffect(selectedRunId) {
+        viewModel.refreshMonitorTerminal(selectedRunId.takeIf { it.isNotBlank() })
         while (isActive) {
             delay(15_000)
-            viewModel.refreshMonitorTerminal(selectedRunId.ifBlank { null })
+            viewModel.refreshMonitorTerminal(selectedRunId.takeIf { it.isNotBlank() })
         }
     }
 
@@ -203,7 +205,10 @@ fun SuperAdminMonitorTerminalScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     listOf("ALL", "NEW", "UPDATED", "UNCHANGED", "ERROR").forEach { filter ->
                         FilterChip(
                             selected = itemFilter == filter,
