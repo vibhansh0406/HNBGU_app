@@ -559,7 +559,7 @@ def existing_sources(api_url: str, service_key: str) -> dict[str, dict[str, str]
         headers=supabase_headers(service_key),
         params={
             "source_origin": "eq.HNBGU_AUTO",
-            "select": "source_key,source_last_updated,attachment_url,source_hash",
+            "select": "source_key,source_last_updated,attachment_url,source_hash,audience",
         },
         timeout=30,
     )
@@ -569,6 +569,7 @@ def existing_sources(api_url: str, service_key: str) -> dict[str, dict[str, str]
             "last_updated": row.get("source_last_updated", ""),
             "attachment_url": row.get("attachment_url", ""),
             "source_hash": row.get("source_hash", ""),
+            "audience": row.get("audience") or {},
         }
         for row in response.json() if row.get("source_key")
     }
@@ -741,12 +742,15 @@ def run() -> int:
                 has_published_date = bool(item["source_last_updated"].strip())
                 same_version = previous.get("last_updated") == item["source_last_updated"]
                 needs_document_retry = bool(linked and not previous.get("attachment_url"))
+                # Earlier monitor versions stored empty audience JSON. Reprocess those
+                # records once so existing notices are routed to the right cohorts.
+                needs_reclassification = bool(previous) and not previous.get("audience")
 
                 # Unknown-date landing pages are re-fingerprinted from their linked PDF,
                 # when present, so a changed file behind a stable URL is not missed.
                 attachment_url = previous.get("attachment_url", "") if same_version else ""
                 data = None
-                if linked and (not same_version or needs_document_retry or not has_published_date):
+                if linked and (not same_version or needs_document_retry or not has_published_date or needs_reclassification):
                     try:
                         data = download_pdf(linked)
                     except Exception as exc:
@@ -762,10 +766,10 @@ def run() -> int:
                 ).hexdigest()
                 current_source_hash = hashlib.sha256(data).hexdigest() if data else item_fingerprint
 
-                if has_published_date and same_version and not needs_document_retry:
+                if has_published_date and same_version and not needs_document_retry and not needs_reclassification:
                     skipped += 1
                     continue
-                if not has_published_date and previous.get("source_hash") == current_source_hash and not needs_document_retry:
+                if not has_published_date and previous.get("source_hash") == current_source_hash and not needs_document_retry and not needs_reclassification:
                     skipped += 1
                     continue
 
@@ -797,6 +801,7 @@ def run() -> int:
                     "last_updated": item["source_last_updated"],
                     "attachment_url": attachment_url,
                     "source_hash": source_hash,
+                    "audience": classification["audience"],
                 }
                 processed += 1
                 level = "IMPORTANT" if classification["important"] else "MODERATE"
