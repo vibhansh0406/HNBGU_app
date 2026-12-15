@@ -7,7 +7,7 @@ from hnbgu_content_router import validate_academic_content
 from hnbgu_monitor import (
     allowed_url, build_notice_payload, canonical_url, classify, classify_content, PDF_SESSION,
     extract_sitemap_locations, find_pdf_link, is_academic_document_candidate,
-    is_academic_scan_reusable, hide_existing_notice, is_calendar_event_candidate, is_listing_source_page, is_relevant_source, is_recent_source_item, source_item_key, should_hold_document_for_review, should_suppress_notice_feed, build_live_progress_payload, build_structured_failure_review, is_student_academic_document_candidate,
+    is_academic_scan_reusable, hide_existing_notice, is_navigation_only_label, is_calendar_event_candidate, is_listing_source_page, is_relevant_source, is_recent_source_item, source_item_key, should_hold_document_for_review, should_suppress_notice_feed, build_live_progress_payload, build_structured_failure_review, is_student_academic_document_candidate,
     parse_date, parse_source_page, publish_structured_academic_content, source_version_fingerprint, SESSION, run,
 )
 
@@ -403,6 +403,19 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertFalse(result["important"])
         self.assertIn("course not identified", result["scope"])
         self.assertIn("held for private audience review", result["routing_reason"])
+
+    def test_navigation_language_links_are_not_notice_items(self):
+        self.assertTrue(is_navigation_only_label("English"))
+        self.assertTrue(is_navigation_only_label("हिन्दी"))
+        self.assertFalse(is_navigation_only_label("English Medium Examination Notice"))
+
+    def test_convocation_committee_and_affiliation_fee_orders_require_staff_review(self):
+        committee = classify_content("Office Order No. 338 Reconstitution of 13th Convocation Committee")
+        affiliation = classify_content("Office Order for Affiliation Processing Fees")
+        self.assertTrue(committee["audience_review_required"])
+        self.assertTrue(affiliation["audience_review_required"])
+        self.assertFalse(committee["notify"])
+        self.assertFalse(affiliation["notify"])
 
     def test_staff_recruitment_and_governance_notices_never_target_student_courses(self):
         librarian = classify_content(
