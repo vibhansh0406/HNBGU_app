@@ -227,7 +227,9 @@ def parse_tables_to_events(tables, document_title, source_document_key, source_u
                     if has_unmapped_postgraduate_programme and not course_ids and not holiday_document:
                         continue
                     if holiday_document and kind != "EXAM":
-                        kind, course_ids, course_name = "HOLIDAY", [], "HNBGU"
+                        kind = "HOLIDAY"
+                        holiday_scope = scope or document_scope
+                        course_ids, course_name = holiday_scope if holiday_scope else ([], "HNBGU")
                     if kind == "EXAM" and not scope and document_scope:
                         course_ids, course_name = document_scope
                     if kind == "EXAM" and not course_ids:
@@ -262,7 +264,9 @@ def parse_tables_to_events(tables, document_title, source_document_key, source_u
                 if has_unmapped_postgraduate_programme and not course_ids and not holiday_document:
                     continue
                 if holiday_document and kind != "EXAM":
-                    kind, course_ids, course_name = "HOLIDAY", [], "HNBGU"
+                    kind = "HOLIDAY"
+                    holiday_scope = scope or document_scope
+                    course_ids, course_name = holiday_scope if holiday_scope else ([], "HNBGU")
                 if kind == "EXAM" and not course_ids:
                     continue
                 labels = [cell for i, cell in enumerate(row) if i != col and cell and not dates_in_text(cell) and cell not in {"-", "—", "–"}]
