@@ -23,6 +23,7 @@ from urllib3.util.retry import Retry
 from bs4 import BeautifulSoup
 from hnbgu_academic_documents import extract_academic_events, extract_pdf_text_with_ocr
 from hnbgu_ai_calendar import extract_events_with_ai
+from hnbgu_content_router import extract_academic_content
 
 BASE_DOMAIN = "hnbgu.ac.in"
 DISCOVERY_SEEDS = (
@@ -1009,6 +1010,39 @@ def publish_academic_events(
     return int(response.json() or 0)
 
 
+
+def publish_structured_academic_content(api_url: str, service_key: str, content: dict) -> dict:
+    """Publish validated assignments/exams/syllabus topics idempotently and queue uncertain rows."""
+    assignments = content.get("assignments", [])
+    exams = content.get("exams", [])
+    topics = content.get("syllabus_topics", [])
+    published = {"assignments": 0, "exams": 0, "syllabus_topics": 0, "review": 0}
+    if assignments or exams or topics:
+        response = SESSION.post(
+            f"{api_url}/rest/v1/rpc/campusone_publish_academic_content",
+            headers=supabase_headers(service_key),
+            json={"p_assignments": assignments, "p_exams": exams, "p_syllabus_topics": topics},
+            timeout=90,
+        )
+        response.raise_for_status()
+        result = response.json() or {}
+        published.update({key: int(result.get(key, 0) or 0) for key in ("assignments", "exams", "syllabus_topics")})
+    review_rows = content.get("review", [])
+    for offset in range(0, len(review_rows), 25):
+        batch = review_rows[offset:offset + 25]
+        if not batch:
+            continue
+        response = SESSION.post(
+            f"{api_url}/rest/v1/academic_content_review_queue",
+            params={"on_conflict": "id"},
+            headers={**supabase_headers(service_key), "Prefer": "resolution=merge-duplicates,return=minimal"},
+            json=batch, timeout=45,
+        )
+        response.raise_for_status()
+        published["review"] += len(batch)
+    return published
+
+
 def record_academic_scan(api_url: str, service_key: str, source_key: str,
                          source_hash: str, source_url: str, event_count: int, status: str) -> None:
     payload = {
@@ -1391,6 +1425,39 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                                           level="ERROR", details={"title": item["title"], "document_url": linked})
                 source_hash = content_hash or current_source_hash
                 pdf_text = extract_pdf_text(data) if data else ""
+                structured_content: dict = {"assignments": [], "exams": [], "syllabus_topics": [], "review": []}
+                structured_trace: dict = {"status": "NOT_INVOKED", "reason": "Document did not match an academic structured-content candidate."}
+                structured_result = {"assignments": 0, "exams": 0, "syllabus_topics": 0, "review": 0}
+                structured_candidate = bool(data and re.search(
+                    r"\b(assignment|assignments|project work|submission deadline|last date of submission|date sheet|datesheet|examination schedule|syllabus|course curriculum|unit[- ]wise|course outline)\b",
+                    (item.get("title", "") + " " + pdf_text[:5000]), re.I,
+                ))
+                if structured_candidate:
+                    try:
+                        structured_content = extract_academic_content(
+                            pdf_bytes=data, document_title=item["title"],
+                            source_document_key=source_key,
+                            source_url=item["source_link"] or item["source_page_url"],
+                            source_hash=source_hash, trace=structured_trace,
+                        )
+                        if not dry_run and any(structured_content.get(k) for k in ("assignments", "exams", "syllabus_topics", "review")):
+                            structured_result = publish_structured_academic_content(api_url, service_key, structured_content)
+                        elif dry_run:
+                            structured_result = {k: len(structured_content.get(k, [])) for k in structured_result}
+                        monitor_event(api_url, service_key, run_id, "academic-routing",
+                                      "Academic document classified and validated.",
+                                      details={"title": item["title"], "ai_status": structured_trace.get("status"),
+                                               "provider": structured_trace.get("provider", ""),
+                                               "model": structured_trace.get("model", ""),
+                                               "proposed": {k: len(structured_content.get(k, [])) for k in structured_content},
+                                               "published": structured_result})
+                    except Exception as route_exc:
+                        structured_trace.update({"status": "FAILED", "reason": str(route_exc)[:700]})
+                        errors += 1
+                        print(f"WARNING structured academic routing failed for {item['title']}: {route_exc}")
+                        monitor_event(api_url, service_key, run_id, "academic-routing",
+                                      f"Structured routing failed: {str(route_exc)[:450]}", level="WARNING",
+                                      details={"title": item["title"]})
                 classification = classify_content(
                     item["title"],
                     pdf_text + " " + item["source_page_url"] + " " + item["source_link"],
@@ -1401,22 +1468,29 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                 publish_classification = dict(classification)
                 publish_classification["notify"] = bool(classification["notify"] and recent_for_push)
                 _, created_at = parse_date(item["source_last_updated"])
-                if not dry_run:
-                    publish_notice(
-                        api_url,
-                        service_key,
-                        item,
-                        source_key,
-                        attachment_url,
-                        source_hash,
-                        created_at,
-                        publish_classification,
-                    )
+                structured_published_count = sum(structured_result.get(k, 0) for k in ("assignments", "exams", "syllabus_topics"))
+                structured_proposed_count = sum(len(structured_content.get(k, [])) for k in ("assignments", "exams", "syllabus_topics"))
+                route_only_document = structured_candidate and structured_proposed_count > 0 and bool(re.search(
+                    r"\b(assignment|assignments|project work|date sheet|datesheet|examination schedule|syllabus|course curriculum|unit[- ]wise|course outline)\b",
+                    item.get("title", ""), re.I,
+                ))
+                if not route_only_document:
+                    if not dry_run:
+                        publish_notice(
+                            api_url, service_key, item, source_key, attachment_url,
+                            source_hash, created_at, publish_classification,
+                        )
+                    else:
+                        monitor_event(api_url, service_key, run_id, "notice",
+                                      f"Diagnostic: would publish/update {item['title']}.",
+                                      details={"source_key": source_key, "category": classification["category"],
+                                               "audience": classification["audience"], "scope": classification["scope"]})
                 else:
-                    monitor_event(api_url, service_key, run_id, "notice",
-                                  f"Diagnostic: would publish/update {item['title']}.",
-                                  details={"source_key": source_key, "category": classification["category"],
-                                           "audience": classification["audience"], "scope": classification["scope"]})
+                    monitor_event(api_url, service_key, run_id, "notice-routing",
+                                  "Notice feed suppressed because validated structured academic content was routed to its dedicated section.",
+                                  details={"source_key": source_key, "proposed_records": structured_proposed_count,
+                                           "published_records": structured_published_count,
+                                           "destination_counts": structured_result})
                 if recent_for_push:
                     bucket_kind = "urgent" if classification["notify"] else "digest"
                     audience_json = __import__("json").dumps(
@@ -1548,6 +1622,13 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     "ai_response": ai_trace.get("response", ""),
                     "ai_attempts": ai_trace.get("attempts", []),
                     "extracted_events": extracted_events,
+                    "structured_ai_status": structured_trace.get("status", "NOT_INVOKED"),
+                    "structured_ai_provider": structured_trace.get("provider", ""),
+                    "structured_ai_model": structured_trace.get("model", ""),
+                    "structured_ai_attempts": structured_trace.get("attempts", []),
+                    "structured_ai_response": structured_trace.get("response", ""),
+                    "structured_content_counts": {k: len(structured_content.get(k, [])) for k in structured_content},
+                    "structured_publish_counts": structured_result,
                     "result_reason": (
                         "Diagnostic only: would publish; no content was changed."
                         if dry_run else "Notice upsert completed."
