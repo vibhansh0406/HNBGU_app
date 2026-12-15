@@ -42,6 +42,9 @@ import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.AlertDialog
@@ -108,6 +111,10 @@ fun ModeratorPanelScreen(
     val canManageEvents = uiState.can(AdminPermission.MANAGE_EVENTS)
     val canManageClubs = uiState.can(AdminPermission.MANAGE_EVENTS)
     val canModerateReports = uiState.can(AdminPermission.MODERATE_REPORTS)
+    val canModerateContent = uiState.identity.isSuperAdmin ||
+        (uiState.profile.role == UserRole.MODERATOR &&
+            uiState.profile.isModeratorApproved &&
+            canModerateReports)
     val isModeratorPublisher = uiState.profile.role == UserRole.MODERATOR
     val canChoosePublisherAudience = uiState.profile.role == UserRole.ADMIN ||
         (isModeratorPublisher && uiState.profile.isModeratorApproved)
@@ -202,8 +209,42 @@ fun ModeratorPanelScreen(
                         noticeAudience = AudienceTarget.fromJson(it.audienceJson) ?: initialPublisherAudience
                         openNoticeDialog = true
                     },
-                    onDelete = { viewModel.deleteNoticeRemote(it) },
-                    onSync = { viewModel.saveNoticeRemote(it, shouldNotify = false) },
+                    onDelete = if (canModerateContent) {
+                        { id -> viewModel.moderateSharedContent("NOTICE", id, "DELETE") }
+                    } else null,
+                    onSync = if (canModerateContent) {
+                        { notice -> viewModel.saveNoticeRemote(notice, shouldNotify = false) }
+                    } else null,
+                    extraActions = { notice ->
+                        if (canModerateContent) {
+                            C1IconButton(
+                                onClick = {
+                                    viewModel.moderateSharedContent(
+                                        "NOTICE", notice.id, if (notice.isHidden) "RESTORE" else "HIDE"
+                                    )
+                                },
+                                content = {
+                                    Icon(
+                                        if (notice.isHidden) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                                        contentDescription = if (notice.isHidden) "Release notice" else "Hold notice"
+                                    )
+                                }
+                            )
+                            C1IconButton(
+                                onClick = {
+                                    viewModel.moderateSharedContent(
+                                        "NOTICE", notice.id, if (notice.isPinned) "UNPIN" else "PIN"
+                                    )
+                                },
+                                content = {
+                                    Icon(
+                                        Icons.Default.PushPin,
+                                        contentDescription = if (notice.isPinned) "Unpin notice" else "Pin notice"
+                                    )
+                                }
+                            )
+                        }
+                    },
                     itemContent = { notice ->
                         Column {
                             Text(
@@ -236,6 +277,77 @@ fun ModeratorPanelScreen(
                                         color = MaterialTheme.colorScheme.secondary
                                     )
                                 }
+                            }
+                        }
+                    }
+                )
+            }
+
+            // Study resources / Notes & PYQs
+            item {
+                ModeratorContentCard(
+                    title = "Study resources",
+                    subtitle = "${uiState.studyResources.size} resources · newest first",
+                    icon = Icons.Default.Attachment,
+                    addEnabled = false,
+                    onAdd = { },
+                    emptyText = "No study resources available in this section.",
+                    items = uiState.studyResources,
+                    idExtractor = { it.id },
+                    onItemClick = { },
+                    onDelete = if (canModerateContent) {
+                        { id -> viewModel.moderateSharedContent("RESOURCE", id, "DELETE") }
+                    } else null,
+                    onSync = null,
+                    extraActions = { resource ->
+                        if (canModerateContent) {
+                            C1IconButton(
+                                onClick = {
+                                    viewModel.moderateSharedContent(
+                                        "RESOURCE", resource.id, if (resource.isHidden) "RESTORE" else "HIDE"
+                                    )
+                                },
+                                content = {
+                                    Icon(
+                                        if (resource.isHidden) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                                        contentDescription = if (resource.isHidden) "Release resource" else "Hold resource"
+                                    )
+                                }
+                            )
+                            C1IconButton(
+                                onClick = {
+                                    viewModel.moderateSharedContent(
+                                        "RESOURCE", resource.id, if (resource.isPinned) "UNPIN" else "PIN"
+                                    )
+                                },
+                                content = {
+                                    Icon(
+                                        Icons.Default.PushPin,
+                                        contentDescription = if (resource.isPinned) "Unpin resource" else "Pin resource"
+                                    )
+                                }
+                            )
+                        }
+                    },
+                    itemContent = { resource ->
+                        Column {
+                            Text(
+                                text = resource.title,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "${resource.subjectName} · ${resource.category} · Sem ${resource.semester}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2
+                            )
+                            if (resource.isHidden) {
+                                Text(
+                                    text = "On hold",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.error
+                                )
                             }
                         }
                     }
