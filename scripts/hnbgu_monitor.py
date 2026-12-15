@@ -52,6 +52,7 @@ BUCKET = "hnbgu-official-documents"
 MAX_PDF_BYTES = 24 * 1024 * 1024
 MAX_ITEMS_PER_SOURCE = 20
 MAX_DYNAMIC_SOURCE_PAGES = 16
+SOURCE_FETCH_WORKERS = 4
 ARCHIVE_WINDOW_DAYS = 180
 _HEARTBEAT_LAST_WRITE = 0.0
 USER_AGENT = "CampusOneAcademicMonitor/1.0 (+https://github.com/vibhansh0406/HNBGU_app)"
@@ -1255,7 +1256,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
 
     # Listing pages are independent read-only requests. Fetch them concurrently
     # so 20-minute monitor cycles do not spend most of their time waiting on slow pages.
-    with ThreadPoolExecutor(max_workers=4) as executor:
+    with ThreadPoolExecutor(max_workers=SOURCE_FETCH_WORKERS) as executor:
         page_futures = {page: executor.submit(fetch_listing_page, page) for page in source_pages}
 
     for source_page in source_pages:
