@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import `in`.campusone.app.data.local.entity.AcademicCalendarEventEntity
 import `in`.campusone.app.data.local.entity.AttendanceLogEntity
 import `in`.campusone.app.data.local.entity.NoticeEntity
 import `in`.campusone.app.data.local.entity.SubjectEntity
@@ -77,6 +78,24 @@ interface TimetableDao {
     suspend fun replaceSectionTimetable(sectionKey: String, newSlots: List<TimetableSlotEntity>) {
         clearSectionTimetable(sectionKey)
         upsertSlots(newSlots)
+    }
+}
+
+@Dao
+interface AcademicCalendarDao {
+    @Query("SELECT * FROM academic_calendar_events WHERE sectionKey = :sectionKey ORDER BY eventDateIso ASC, title ASC")
+    fun observeEvents(sectionKey: String): Flow<List<AcademicCalendarEventEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertEvents(events: List<AcademicCalendarEventEntity>)
+
+    @Query("DELETE FROM academic_calendar_events WHERE sectionKey = :sectionKey")
+    suspend fun clearSectionEvents(sectionKey: String)
+
+    @Transaction
+    suspend fun replaceSectionEvents(sectionKey: String, events: List<AcademicCalendarEventEntity>) {
+        clearSectionEvents(sectionKey)
+        upsertEvents(events)
     }
 }
 

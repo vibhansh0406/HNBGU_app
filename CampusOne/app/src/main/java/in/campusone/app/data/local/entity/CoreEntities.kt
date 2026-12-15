@@ -60,6 +60,29 @@ data class TimetableSlotEntity(
 )
 
 @Entity(
+    tableName = "academic_calendar_events",
+    indices = [Index(value = ["sectionKey", "eventDateIso", "eventType"])]
+)
+data class AcademicCalendarEventEntity(
+    @PrimaryKey val id: String,
+    val sectionKey: String,
+    val sourceDocumentKey: String,
+    val title: String,
+    val description: String,
+    val eventDateIso: String,
+    val eventType: String,
+    val courseCode: String,
+    val courseName: String,
+    val semester: Int?,
+    val audienceJson: String?,
+    val sourceUrl: String,
+    val sourcePageUrl: String,
+    val confidence: Double,
+    val isOfficial: Boolean,
+    val updatedAtMillis: Long
+)
+
+@Entity(
     tableName = "notices",
     indices = [Index(value = ["sectionKey", "isPinned", "createdAtMillis"])]
 )

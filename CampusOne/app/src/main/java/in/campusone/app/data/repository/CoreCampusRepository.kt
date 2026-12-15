@@ -3,6 +3,7 @@ package `in`.campusone.app.data.repository
 import android.content.Context
 import android.net.Uri
 import dagger.hilt.android.qualifiers.ApplicationContext
+import `in`.campusone.app.data.local.dao.AcademicCalendarDao
 import `in`.campusone.app.data.local.dao.AttendanceDao
 import `in`.campusone.app.data.local.dao.NoticeDao
 import `in`.campusone.app.data.local.dao.TimetableDao
@@ -13,6 +14,7 @@ import `in`.campusone.app.data.remote.SupabaseClient
 import `in`.campusone.app.data.remote.SupabaseSyncRepository
 import `in`.campusone.app.data.sync.SyncPolicy
 import `in`.campusone.app.data.sync.SyncStateStore
+import `in`.campusone.app.data.local.entity.AcademicCalendarEventEntity
 import `in`.campusone.app.data.local.entity.AttendanceLogEntity
 import `in`.campusone.app.data.local.entity.NoticeEntity
 import `in`.campusone.app.data.local.entity.SubjectEntity
@@ -46,6 +48,7 @@ class CoreCampusRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val attendanceDao: AttendanceDao,
     private val timetableDao: TimetableDao,
+    private val academicCalendarDao: AcademicCalendarDao,
     private val noticeDao: NoticeDao,
     private val prefs: UserPreferencesRepository,
     private val supabaseClient: SupabaseClient,
@@ -223,6 +226,14 @@ class CoreCampusRepository @Inject constructor(
         if (timetableDue && syncTimetable(profile, sectionKey)) {
             syncStateStore.markFullSync(timetableKey, null, now)
         }
+
+        val calendarKey = "academic-calendar:$uid:$sectionKey"
+        val calendarDue = forceRefresh || SyncPolicy.isOlderThan(
+            now, syncStateStore.lastFullAt(calendarKey), SyncPolicy.TIMETABLE_MAX_AGE_MILLIS
+        )
+        if (calendarDue && syncAcademicCalendar(profile)) {
+            syncStateStore.markFullSync(calendarKey, null, now)
+        }
         if (noticesAction == SyncPolicy.Action.DOWNLOAD) {
             if (syncNotices(sectionKey)) {
                 syncStateStore.markFullSync(coreKey, serverFingerprint, now)
@@ -289,6 +300,41 @@ class CoreCampusRepository @Inject constructor(
                 )
             }
         if (subjects.isNotEmpty()) attendanceDao.upsertSubjects(subjects)
+        return true
+    }
+
+    fun observeAcademicCalendarEvents(sectionKey: String): Flow<List<AcademicCalendarEventEntity>> =
+        academicCalendarDao.observeEvents(sectionKey)
+
+    /** Failed downloads leave the last known official calendar intact. */
+    private suspend fun syncAcademicCalendar(profile: UserProfile): Boolean {
+        val result = supabaseSync.downloadAcademicCalendarEvents()
+        if (result.isFailure) return false
+        val now = System.currentTimeMillis()
+        val events = result.getOrThrow().mapNotNull { map ->
+            val eventDate = map["event_date"] as? String ?: return@mapNotNull null
+            val audience = AudienceTarget.fromRemote(map["audience"])
+            if (audience?.isValid() == true && !audience.matches(profile)) return@mapNotNull null
+            AcademicCalendarEventEntity(
+                id = map["source_key"] as? String ?: map["id"] as? String ?: return@mapNotNull null,
+                sectionKey = profile.sectionKey,
+                sourceDocumentKey = map["source_document_key"] as? String ?: "",
+                title = map["title"] as? String ?: return@mapNotNull null,
+                description = map["description"] as? String ?: "",
+                eventDateIso = eventDate,
+                eventType = map["event_type"] as? String ?: "ACADEMIC_ACTIVITY",
+                courseCode = map["course_code"] as? String ?: "",
+                courseName = map["course_name"] as? String ?: "",
+                semester = (map["semester"] as? Number)?.toInt(),
+                audienceJson = AudienceTarget.fromRemote(map["audience"])?.toJson(),
+                sourceUrl = map["source_url"] as? String ?: "",
+                sourcePageUrl = map["source_page_url"] as? String ?: "",
+                confidence = (map["confidence"] as? Number)?.toDouble() ?: 0.8,
+                isOfficial = map["is_official"] as? Boolean ?: true,
+                updatedAtMillis = (map["updated_at"] as? Number)?.toLong() ?: now
+            )
+        }
+        academicCalendarDao.replaceSectionEvents(profile.sectionKey, events)
         return true
     }
 

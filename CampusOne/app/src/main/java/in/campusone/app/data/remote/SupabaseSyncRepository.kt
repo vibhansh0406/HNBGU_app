@@ -469,6 +469,23 @@ class SupabaseSyncRepository @Inject constructor(
     // TIMETABLE SYNC
     // =========================================================================
     /**
+     * Fetch date-specific official examinations, holidays and academic events.
+     * Server RLS scopes the rows before they reach this client.
+     */
+    suspend fun downloadAcademicCalendarEvents(): Result<List<Map<String, Any>>> {
+        if (!isSyncedEnabled()) return Result.success(emptyList())
+        val result = supabaseClient.from("academic_calendar_events")
+            .select("*")
+            .order("event_date", ascending = true)
+            .execute()
+        if (!result.isSuccess) {
+            logFailure("academic calendar download", result.error)
+            return Result.failure(IllegalStateException(safeError(result.error)))
+        }
+        return Result.success(result.data as? List<Map<String, Any>> ?: emptyList())
+    }
+
+    /**
      * Returns the published timetable for exactly one student scope. A Result is
      * used so callers can distinguish "no timetable published" (success, empty)
      * from a network/server failure (failure) and keep cached rows on failure.

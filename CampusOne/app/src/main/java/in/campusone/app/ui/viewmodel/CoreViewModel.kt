@@ -3,6 +3,7 @@ package `in`.campusone.app.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import `in`.campusone.app.data.local.entity.AcademicCalendarEventEntity
 import `in`.campusone.app.data.local.entity.AttendanceLogEntity
 import `in`.campusone.app.data.preferences.UserPreferencesRepository
 import `in`.campusone.app.data.remote.AuthManager
@@ -67,7 +68,8 @@ data class CoreUiState(
     val todaySchedule: List<EvaluatedSlot> = emptyList(),
     val nextClass: NextClassResult? = null,
     val notices: List<NoticeItem> = emptyList(),
-    val unreadNoticeCount: Int = 0
+    val unreadNoticeCount: Int = 0,
+    val academicCalendarEvents: List<AcademicCalendarEventEntity> = emptyList()
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -215,13 +217,22 @@ class CoreViewModel @Inject constructor(
         viewModelScope.launch {
             _noticesSyncError.value = repository.ensureSeededForSection(profile.sectionKey).isFailure
         }
+        val contentStreams = combine(
+            repository.observeTimetable(profile.sectionKey),
+            repository.observeNotices(profile.sectionKey),
+            repository.observeAcademicCalendarEvents(profile.sectionKey)
+        ) { slots, notices, calendarEvents ->
+            Triple(slots, notices, calendarEvents)
+        }
         combine(
             repository.observeSubjectAttendanceSummaries(profile.sectionKey),
             repository.observeAllAttendanceLogs(),
-            repository.observeTimetable(profile.sectionKey),
-            repository.observeNotices(profile.sectionKey),
-            repository.observeUnreadNoticeCount(profile.sectionKey)
-        ) { summaries, logs, slots, notices, unreadCount ->
+            repository.observeUnreadNoticeCount(profile.sectionKey),
+            contentStreams
+        ) { summaries, logs, unreadCount, content ->
+            val slots = content.first
+            val notices = content.second
+            val calendarEvents = content.third
             val targetPct = profile.targetAttendancePct
             val subjectInsights = summaries.map { summary ->
                 SubjectWithInsight(
@@ -268,7 +279,8 @@ class CoreViewModel @Inject constructor(
                 todaySchedule = todayEval,
                 nextClass = nextClass,
                 notices = notices,
-                unreadNoticeCount = unreadCount
+                unreadNoticeCount = unreadCount,
+                academicCalendarEvents = calendarEvents
             )
         }.combine(_avatarUrl) { state, avatarUrl ->
             state.copy(avatarUrl = avatarUrl)
