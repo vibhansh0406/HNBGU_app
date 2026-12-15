@@ -8,10 +8,12 @@ from __future__ import annotations
 
 import hashlib
 import io
+import json
 import os
 import re
 import sys
 import time
+import uuid
 from datetime import datetime, timezone
 from urllib.parse import urljoin, urlparse, urlunparse
 
@@ -414,6 +416,29 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
         notify = False
         scope = "Audience review required · Entire HNBGU"
     priority = "HIGH" if important else "NORMAL"
+    if matched_courses:
+        routing_reason = "Title/PDF evidence matched the verified course catalogue patterns."
+    elif generic_bsc:
+        routing_reason = "A generic B.Sc. signal was found; routed to the verified B.Sc. course set."
+    elif semester is not None and not postgraduate:
+        routing_reason = "Semester was identified, but no verified course was identified; routed to all courses in that semester."
+    elif postgraduate:
+        routing_reason = "Postgraduate programme is outside the verified UG catalogue; audience requires manual review."
+    else:
+        routing_reason = "No verified course or semester scope was identified; retained as university-wide."
+    matched_important = next((term for term in important_terms if term in evidence), "")
+    importance_reason = (
+        f"Matched high-priority evidence: {matched_important}"
+        if matched_important else
+        ("Title-level classifier marked this as important." if title_important else "No configured high-priority evidence matched.")
+    )
+    matched_notify = next((term for term in notify_terms if term in evidence), "")
+    notify_reason = (
+        f"Push keyword matched: {matched_notify}"
+        if matched_notify else "No urgent exam/result/deadline push keyword matched."
+    )
+    if postgraduate and not matched_courses:
+        notify_reason = "Push suppressed: postgraduate audience is not mapped to a verified course ID."
     return {
         "category": category,
         "important": important,
@@ -421,6 +446,9 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
         "priority": priority,
         "audience": audience,
         "scope": scope,
+        "routing_reason": routing_reason,
+        "importance_reason": importance_reason,
+        "notify_reason": notify_reason,
     }
 
 
@@ -538,13 +566,125 @@ def supabase_headers(service_key: str) -> dict:
     }
 
 
+def monitor_now_ms() -> int:
+    return int(datetime.now(timezone.utc).timestamp() * 1000)
+
+
+def monitor_event(api_url: str, service_key: str, run_id: str | None,
+                  stage: str, message: str, level: str = "INFO",
+                  details: dict | None = None) -> None:
+    """Best-effort telemetry: observability failures must not stop content ingestion."""
+    if not run_id:
+        return
+    payload = {
+        "run_id": run_id, "level": level, "stage": stage,
+        "message": str(message)[:1000], "details": details or {},
+        "created_at": monitor_now_ms(),
+    }
+    try:
+        response = SESSION.post(
+            f"{api_url}/rest/v1/hnbgu_monitor_run_events",
+            headers={**supabase_headers(service_key), "Prefer": "return=minimal"},
+            json=payload, timeout=20,
+        )
+        response.raise_for_status()
+    except Exception as exc:
+        print(f"WARNING monitor telemetry event failed ({stage}): {exc}")
+
+
+def monitor_update_run(api_url: str, service_key: str, run_id: str | None,
+                       payload: dict) -> None:
+    if not run_id:
+        return
+    try:
+        response = SESSION.patch(
+            f"{api_url}/rest/v1/hnbgu_monitor_runs",
+            params={"id": f"eq.{run_id}"},
+            headers={**supabase_headers(service_key), "Prefer": "return=minimal"},
+            json={**payload, "heartbeat_at": monitor_now_ms()},
+            timeout=20,
+        )
+        response.raise_for_status()
+    except Exception as exc:
+        print(f"WARNING monitor telemetry update failed: {exc}")
+
+
+def start_monitor_run(api_url: str, service_key: str) -> str | None:
+    run_id = str(uuid.uuid4())
+    workflow_run_id = os.environ.get("GITHUB_RUN_ID", "")
+    server_url = os.environ.get("GITHUB_SERVER_URL", "https://github.com").rstrip("/")
+    repository = os.environ.get("GITHUB_REPOSITORY", "")
+    workflow_url = (
+        f"{server_url}/{repository}/actions/runs/{workflow_run_id}"
+        if workflow_run_id and repository else ""
+    )
+    providers = [
+        name for name, key in (
+            ("groq", "GROQ_API_KEY"),
+            ("openrouter", "OPENROUTER_API_KEY"),
+            ("sambanova", "SAMBANOVA_API_KEY"),
+        ) if os.environ.get(key, "").strip()
+    ]
+    now = monitor_now_ms()
+    payload = {
+        "id": run_id, "status": "RUNNING",
+        "trigger_type": os.environ.get("GITHUB_EVENT_NAME", "manual"),
+        "workflow_run_id": workflow_run_id,
+        "workflow_run_number": int(os.environ.get("GITHUB_RUN_NUMBER", "0") or 0),
+        "workflow_name": os.environ.get("GITHUB_WORKFLOW", "HNBGU Official Notice Monitor"),
+        "workflow_url": workflow_url,
+        "commit_sha": os.environ.get("GITHUB_SHA", ""),
+        "started_at": now, "heartbeat_at": now,
+        "ai_providers_configured": providers,
+        "ai_models_used": [],
+    }
+    try:
+        response = SESSION.post(
+            f"{api_url}/rest/v1/hnbgu_monitor_runs",
+            headers={**supabase_headers(service_key), "Prefer": "return=minimal"},
+            json=payload, timeout=30,
+        )
+        response.raise_for_status()
+        # Keep the run table bounded; child traces are removed by ON DELETE CASCADE.
+        cutoff = now - 45 * 24 * 60 * 60 * 1000
+        SESSION.delete(
+            f"{api_url}/rest/v1/hnbgu_monitor_runs",
+            params={"started_at": f"lt.{cutoff}"},
+            headers=supabase_headers(service_key), timeout=30,
+        ).raise_for_status()
+        monitor_event(api_url, service_key, run_id, "runner",
+                      "Runner started; connecting to official HNBGU sources.",
+                      details={"trigger": payload["trigger_type"], "dry_run": "--dry-run" in sys.argv[1:]})
+        return run_id
+    except Exception as exc:
+        print(f"WARNING monitor run telemetry unavailable: {exc}")
+        return None
+
+
+def save_monitor_items(api_url: str, service_key: str, rows: list[dict]) -> None:
+    """Write detailed item traces in small batches after the source pass completes."""
+    if not rows:
+        return
+    for offset in range(0, len(rows), 25):
+        batch = rows[offset:offset + 25]
+        try:
+            response = SESSION.post(
+                f"{api_url}/rest/v1/hnbgu_monitor_run_items",
+                headers={**supabase_headers(service_key), "Prefer": "return=minimal"},
+                json=batch, timeout=45,
+            )
+            response.raise_for_status()
+        except Exception as exc:
+            print(f"WARNING could not persist monitor item batch: {exc}")
+
+
 def existing_sources(api_url: str, service_key: str) -> dict[str, dict[str, str]]:
     response = SESSION.get(
         f"{api_url}/rest/v1/notices",
         headers=supabase_headers(service_key),
         params={
             "source_origin": "eq.HNBGU_AUTO",
-            "select": "source_key,source_last_updated,attachment_url,source_hash,audience",
+            "select": "source_key,title,category,priority,notify_students,source_last_updated,source_url,source_page_url,attachment_url,source_hash,audience",
         },
         timeout=30,
     )
@@ -555,6 +695,12 @@ def existing_sources(api_url: str, service_key: str) -> dict[str, dict[str, str]
             "attachment_url": row.get("attachment_url", ""),
             "source_hash": row.get("source_hash", ""),
             "audience": row.get("audience") or {},
+            "title": row.get("title", ""),
+            "category": row.get("category", ""),
+            "priority": row.get("priority", ""),
+            "notify_students": row.get("notify_students", False),
+            "source_url": row.get("source_url", ""),
+            "source_page_url": row.get("source_page_url", ""),
         }
         for row in response.json() if row.get("source_key")
     }
@@ -803,7 +949,31 @@ def run() -> int:
     service_key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
     if not api_url or not service_key:
         raise RuntimeError("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY GitHub secrets are required")
+    if not api_url.startswith("https://"):
+        raise RuntimeError("SUPABASE_URL must be an HTTPS Supabase project URL")
 
+    dry_run = "--dry-run" in sys.argv[1:]
+    run_id = start_monitor_run(api_url, service_key)
+    monitor_event(api_url, service_key, run_id, "mode",
+                  "Diagnostic mode: no notices, document storage, calendar rows or push notifications will be written."
+                  if dry_run else "Production ingestion mode enabled.",
+                  details={"dry_run": dry_run})
+    try:
+        return _run_monitor(api_url, service_key, run_id, dry_run=dry_run)
+    except Exception as exc:
+        monitor_event(api_url, service_key, run_id, "runner",
+                      f"Run aborted: {type(exc).__name__}: {str(exc)[:700]}",
+                      level="ERROR")
+        monitor_update_run(api_url, service_key, run_id, {
+            "status": "FAILED", "finished_at": monitor_now_ms(),
+            "last_error": f"{type(exc).__name__}: {str(exc)[:1500]}",
+            "summary": "Runner aborted before completion.",
+        })
+        raise
+
+
+def _run_monitor(api_url: str, service_key: str, run_id: str | None,
+                 dry_run: bool = False) -> int:
     known = existing_sources(api_url, service_key)
     try:
         scanned_documents = existing_academic_scans(api_url, service_key)
@@ -814,6 +984,18 @@ def run() -> int:
     digest_buckets: dict[tuple[str, str], dict] = {}
     processed, skipped, errors = 0, 0, 0
     pages_ok, pages_failed, discovered = 0, 0, 0
+    item_rows: list[dict] = []
+    metrics = {
+        "sources_total": 0, "pages_ok": 0, "pages_failed": 0,
+        "records_discovered": 0, "notices_new": 0, "notices_updated": 0,
+        "notices_unchanged": 0, "pdfs_downloaded": 0, "pdfs_failed": 0,
+        "academic_scans": 0, "academic_events": 0,
+        "notifications_queued": 0, "notifications_sent": 0,
+        "notifications_failed": 0, "errors_count": 0,
+    }
+    monitor_event(api_url, service_key, run_id, "database",
+                  f"Loaded {len(known)} existing official notice identities for deduplication.",
+                  details={"known_notice_count": len(known), "dry_run": dry_run})
 
     # Fixed high-value listings remain guaranteed; new sections discovered in
     # the HNBGU sitemap/homepage are added without editing a static URL list.
@@ -824,7 +1006,12 @@ def run() -> int:
         errors += 1
         print(f"ERROR dynamic source discovery failed: {exc}")
     source_pages = list(dict.fromkeys(source_pages))
+    metrics["sources_total"] = len(source_pages)
     print(f"Monitoring {len(source_pages)} official HNBGU source pages")
+    monitor_event(api_url, service_key, run_id, "discovery",
+                  f"Discovered {len(source_pages)} fixed and dynamic HNBGU source pages.",
+                  details={"sources": source_pages[:100]})
+    monitor_update_run(api_url, service_key, run_id, {"sources_total": len(source_pages)})
 
     for source_page in source_pages:
         try:
@@ -832,14 +1019,35 @@ def run() -> int:
             items = parse_source_page(source_page, allow_anchor_fallback=not is_fixed_source)
             pages_ok += 1
             discovered += len(items)
+            metrics["pages_ok"] = pages_ok
+            metrics["records_discovered"] = discovered
             print(f"{source_page}: discovered {len(items)} records")
+            monitor_event(api_url, service_key, run_id, "fetch",
+                          f"Fetched listing page: {len(items)} records found.",
+                          details={"source_page": source_page, "records_found": len(items)})
+            monitor_update_run(api_url, service_key, run_id, {
+                "pages_ok": pages_ok, "records_discovered": discovered,
+            })
         except Exception as exc:
             pages_failed += 1
             errors += 1
+            metrics["pages_failed"] = pages_failed
+            metrics["errors_count"] = errors
             print(f"ERROR reading {source_page} after retries: {exc}")
+            monitor_event(api_url, service_key, run_id, "fetch",
+                          f"Could not read source page: {str(exc)[:500]}",
+                          level="ERROR", details={"source_page": source_page})
             continue
 
         for item in items:
+            source_key = ""
+            item_record = {
+                "run_id": run_id, "title": item.get("title", ""),
+                "source_page_url": item.get("source_page_url", ""),
+                "source_url": item.get("source_link", ""),
+                "published_at_text": item.get("source_last_updated", ""),
+                "decision": "SKIPPED", "created_at": monitor_now_ms(),
+            }
             try:
                 linked = ""
                 if item["source_link"]:
@@ -879,9 +1087,19 @@ def run() -> int:
                 if linked and (not same_version or needs_document_retry or not has_published_date or needs_reclassification or needs_academic_scan):
                     try:
                         data = download_pdf(linked)
+                        if data:
+                            metrics["pdfs_downloaded"] += 1
+                            monitor_event(api_url, service_key, run_id, "pdf",
+                                          f"Downloaded PDF ({len(data)} bytes): {item['title']}",
+                                          details={"title": item["title"], "document_url": linked,
+                                                   "bytes": len(data)})
                     except Exception as exc:
                         errors += 1
+                        metrics["pdfs_failed"] += 1
                         print(f"WARNING PDF fetch failed for {item['title']}: {exc}")
+                        monitor_event(api_url, service_key, run_id, "pdf",
+                                      f"PDF download failed for {item['title']}: {str(exc)[:400]}",
+                                      level="WARNING", details={"document_url": linked})
 
                 item_fingerprint = hashlib.sha256(
                     "\n".join((
@@ -894,18 +1112,55 @@ def run() -> int:
 
                 if has_published_date and same_version and not needs_document_retry and not needs_reclassification and not needs_academic_scan:
                     skipped += 1
+                    metrics["notices_unchanged"] += 1
+                    unchanged_classification = classify_content(item["title"])
+                    item_rows.append({
+                        **item_record, "source_key": source_key, "decision": "UNCHANGED",
+                        "category": previous.get("category", unchanged_classification["category"]),
+                        "importance": previous.get("priority", "NORMAL"),
+                        "notify_students": bool(previous.get("notify_students", False)),
+                        "audience": previous.get("audience") or unchanged_classification["audience"],
+                        "audience_scope": unchanged_classification["scope"],
+                        "routing_reason": "Existing published record is unchanged; stored audience retained.",
+                        "importance_reason": "Classification was not rerun because source version is unchanged.",
+                        "notify_reason": "No new notification is generated for an unchanged source.",
+                        "source_hash": previous.get("source_hash", ""),
+                        "result_reason": "Date/version unchanged; skipped to prevent duplicate writes.",
+                    })
                     continue
                 if not has_published_date and previous.get("source_hash") == current_source_hash and not needs_document_retry and not needs_reclassification and not needs_academic_scan:
                     skipped += 1
+                    metrics["notices_unchanged"] += 1
+                    unchanged_classification = classify_content(item["title"])
+                    item_rows.append({
+                        **item_record, "source_key": source_key, "decision": "UNCHANGED",
+                        "category": previous.get("category", unchanged_classification["category"]),
+                        "importance": previous.get("priority", "NORMAL"),
+                        "notify_students": bool(previous.get("notify_students", False)),
+                        "audience": previous.get("audience") or unchanged_classification["audience"],
+                        "audience_scope": unchanged_classification["scope"],
+                        "routing_reason": "Content hash is unchanged; stored audience retained.",
+                        "importance_reason": "Classification was not rerun because source hash is unchanged.",
+                        "notify_reason": "No new notification is generated for an unchanged source.",
+                        "source_hash": previous.get("source_hash", ""),
+                        "result_reason": "Content fingerprint unchanged; skipped to prevent duplicates.",
+                    })
                     continue
 
                 content_hash = ""
                 if data:
-                    try:
-                        attachment_url, content_hash = upload_pdf(api_url, service_key, data)
-                    except Exception as exc:
-                        errors += 1
-                        print(f"WARNING PDF upload failed for {item['title']}; record retained without attachment: {exc}")
+                    if dry_run:
+                        content_hash = hashlib.sha256(data).hexdigest()
+                    else:
+                        try:
+                            attachment_url, content_hash = upload_pdf(api_url, service_key, data)
+                        except Exception as exc:
+                            errors += 1
+                            metrics["pdfs_failed"] += 1
+                            print(f"WARNING PDF upload failed for {item['title']}; record retained without attachment: {exc}")
+                            monitor_event(api_url, service_key, run_id, "storage",
+                                          f"Private PDF upload failed: {str(exc)[:400]}",
+                                          level="ERROR", details={"title": item["title"], "document_url": linked})
                 source_hash = content_hash or current_source_hash
                 pdf_text = extract_pdf_text(data) if data else ""
                 classification = classify_content(
@@ -918,16 +1173,22 @@ def run() -> int:
                 publish_classification = dict(classification)
                 publish_classification["notify"] = bool(classification["notify"] and recent_for_push)
                 _, created_at = parse_date(item["source_last_updated"])
-                publish_notice(
-                    api_url,
-                    service_key,
-                    item,
-                    source_key,
-                    attachment_url,
-                    source_hash,
-                    created_at,
-                    publish_classification,
-                )
+                if not dry_run:
+                    publish_notice(
+                        api_url,
+                        service_key,
+                        item,
+                        source_key,
+                        attachment_url,
+                        source_hash,
+                        created_at,
+                        publish_classification,
+                    )
+                else:
+                    monitor_event(api_url, service_key, run_id, "notice",
+                                  f"Diagnostic: would publish/update {item['title']}.",
+                                  details={"source_key": source_key, "category": classification["category"],
+                                           "audience": classification["audience"], "scope": classification["scope"]})
                 if recent_for_push:
                     bucket_kind = "urgent" if classification["notify"] else "digest"
                     audience_json = __import__("json").dumps(
@@ -943,6 +1204,8 @@ def run() -> int:
                         "category": classification["category"],
                         "source_url": item["source_link"] or item["source_page_url"],
                     })
+                ai_trace: dict = {"status": "NOT_INVOKED", "reason": "No academic PDF extraction was needed for this item."}
+                extracted_events: list[dict] = []
                 if scanned_documents is not None and data:
                     try:
                         official_source_url = item["source_link"] or item["source_page_url"]
@@ -953,7 +1216,13 @@ def run() -> int:
                             source_url=official_source_url,
                             source_page_url=item["source_page_url"],
                         )
-                        if not extracted_events and any(os.environ.get(key, "").strip() for key in ("GROQ_API_KEY", "OPENROUTER_API_KEY", "GEMINI_API_KEY", "SAMBANOVA_API_KEY")):
+                        if extracted_events:
+                            ai_trace = {
+                                "status": "NOT_NEEDED_DETERMINISTIC_FOUND",
+                                "reason": "The deterministic PDF/table parser already extracted validated academic events.",
+                            }
+                        else:
+                            ai_trace = {"status": "NOT_INVOKED", "reason": "Deterministic parser found no calendar event; checking AI fallback."}
                             try:
                                 extracted_events = extract_events_with_ai(
                                     pdf_bytes=data,
@@ -962,45 +1231,115 @@ def run() -> int:
                                     source_url=official_source_url,
                                     source_page_url=item["source_page_url"],
                                     source_hash=source_hash,
+                                    trace=ai_trace,
                                 )
-                                if extracted_events:
-                                    print(f"AI_CALENDAR_FALLBACK [{len(extracted_events)} validated events] {item['title']}")
                             except Exception as ai_exc:
+                                ai_trace.update({"status": "FAILED", "reason": str(ai_exc)[:700]})
                                 print(f"WARNING AI calendar fallback failed for {item['title']}: {ai_exc}")
-                        inserted = publish_academic_events(
-                            api_url, service_key, source_key, extracted_events
-                        )
-                        record_academic_scan(
-                            api_url, service_key, source_key, source_hash,
-                            official_source_url, inserted, "PARSED" if inserted else "NO_MATCH",
-                        )
-                        scanned_documents[source_key] = source_hash
+                        if ai_trace.get("provider") and ai_trace.get("model"):
+                            pair = {"provider": ai_trace["provider"], "model": ai_trace["model"]}
+                            used = metrics.setdefault("_ai_models_used", [])
+                            if pair not in used:
+                                used.append(pair)
+                        if not dry_run:
+                            inserted = publish_academic_events(
+                                api_url, service_key, source_key, extracted_events
+                            )
+                            record_academic_scan(
+                                api_url, service_key, source_key, source_hash,
+                                official_source_url, inserted, "PARSED" if inserted else "NO_MATCH",
+                            )
+                            scanned_documents[source_key] = source_hash
+                        else:
+                            inserted = len(extracted_events)
                         academic_scans += 1
                         academic_events += inserted
+                        metrics["academic_scans"] = academic_scans
+                        metrics["academic_events"] = academic_events
                         print(f"ACADEMIC_SCAN [{inserted} events] {item['title']}")
+                        monitor_event(api_url, service_key, run_id, "calendar",
+                                      f"Calendar extraction produced {len(extracted_events)} validated events.",
+                                      details={"title": item["title"], "ai_status": ai_trace.get("status"),
+                                               "provider": ai_trace.get("provider", ""),
+                                               "model": ai_trace.get("model", "")})
                     except Exception as exc:
+                        ai_trace.update({"status": "FAILED", "reason": str(exc)[:700]})
+                        errors += 1
                         print(f"WARNING academic table extraction failed for {item['title']}: {exc}")
+                        monitor_event(api_url, service_key, run_id, "calendar",
+                                      f"Calendar extraction failed: {str(exc)[:500]}",
+                                      level="WARNING", details={"title": item["title"]})
+                decision = "UPDATED" if previous else "NEW"
+                if decision == "NEW":
+                    metrics["notices_new"] += 1
+                else:
+                    metrics["notices_updated"] += 1
                 known[source_key] = {
                     "last_updated": item["source_last_updated"],
                     "attachment_url": attachment_url,
                     "source_hash": source_hash,
                     "audience": classification["audience"],
+                    "category": classification["category"],
+                    "priority": classification["priority"],
+                    "notify_students": publish_classification["notify"],
                 }
+                item_rows.append({
+                    **item_record,
+                    "source_key": source_key,
+                    "document_url": linked,
+                    "decision": decision,
+                    "category": classification["category"],
+                    "importance": "IMPORTANT" if classification["important"] else "MODERATE",
+                    "notify_students": bool(publish_classification["notify"]),
+                    "audience": classification["audience"],
+                    "audience_scope": classification["scope"],
+                    "routing_reason": classification.get("routing_reason", ""),
+                    "importance_reason": classification.get("importance_reason", ""),
+                    "notify_reason": (
+                        classification.get("notify_reason", "") if recent_for_push
+                        else classification.get("notify_reason", "") + " Push suppressed because the source date is not within the verified 48-hour window."
+                    ),
+                    "source_hash": source_hash,
+                    "pdf_bytes": len(data) if data else 0,
+                    "pdf_text_preview": pdf_text[:1200],
+                    "ai_status": ai_trace.get("status", "NOT_INVOKED"),
+                    "ai_provider": ai_trace.get("provider", ""),
+                    "ai_model": ai_trace.get("model", ""),
+                    "ai_response": ai_trace.get("response", ""),
+                    "extracted_events": extracted_events,
+                    "result_reason": (
+                        "Diagnostic only: would publish; no content was changed."
+                        if dry_run else "Notice upsert completed."
+                    ),
+                })
                 processed += 1
                 level = "IMPORTANT" if classification["important"] else "MODERATE"
                 print(
-                    f"UPSERTED [{classification['category']}/{level}] "
+                    f"{'DRY_RUN' if dry_run else 'UPSERTED'} [{classification['category']}/{level}] "
                     f"[{classification['scope']}] {item['title']}"
                 )
-                time.sleep(0.5)
+                monitor_event(api_url, service_key, run_id, "classify",
+                              f"{decision}: {item['title']} → {classification['category']} / {classification['scope']}",
+                              details={"source_key": source_key, "decision": decision,
+                                       "importance": level, "notify": publish_classification["notify"],
+                                       "routing_reason": classification.get("routing_reason", "")})
+                time.sleep(0.2)
             except Exception as exc:
                 errors += 1
+                metrics["errors_count"] = errors
+                item_rows.append({
+                    **item_record, "source_key": source_key, "decision": "ERROR",
+                    "result_reason": "Item processing failed before a publish decision completed.",
+                    "error": str(exc)[:1500],
+                })
                 print(f"ERROR processing {item.get('title', 'unknown')}: {exc}")
+                monitor_event(api_url, service_key, run_id, "item",
+                              f"Item processing failed: {item.get('title', 'unknown')}: {str(exc)[:450]}",
+                              level="ERROR", details={"source_key": source_key, "source_url": item.get("source_link", "")})
 
     # Group all new records from this scan by exact audience. Urgent exam/result/
     # deadline changes get one immediate alert per audience; routine updates get
     # one digest, never one push per notice. Queue keys make retries idempotent.
-    import json
     for (kind, audience_json), bucket in digest_buckets.items():
         items_for_audience = bucket["items"]
         source_keys = sorted(item["source_key"] for item in items_for_audience)
@@ -1030,26 +1369,72 @@ def run() -> int:
             "persist_inbox": persist_inbox,
             "dedupe_key": digest_key,
         }
+        if dry_run:
+            metrics["notifications_queued"] += 1
+            monitor_event(api_url, service_key, run_id, "notification",
+                          f"Diagnostic: would queue {kind} digest for {len(items_for_audience)} items.",
+                          details={"audience": bucket["audience"], "title": title, "item_count": len(items_for_audience)})
+        else:
+            try:
+                enqueue_notification(api_url, service_key, f"hnbgu_{kind}_{digest_key}", payload)
+                metrics["notifications_queued"] += 1
+            except Exception as exc:
+                errors += 1
+                metrics["errors_count"] = errors
+                print(f"ERROR queueing {kind} notification digest: {exc}")
+                monitor_event(api_url, service_key, run_id, "notification",
+                              f"Could not queue {kind} digest: {str(exc)[:400]}",
+                              level="ERROR")
+
+    if dry_run:
+        metrics["notifications_sent"] = 0
+        metrics["notifications_failed"] = 0
+        monitor_event(api_url, service_key, run_id, "notification",
+                      "Diagnostic mode: existing pending push queue was not dispatched.")
+    else:
         try:
-            enqueue_notification(api_url, service_key, f"hnbgu_{kind}_{digest_key}", payload)
+            push_sent, push_failed = dispatch_pending_notifications(api_url, service_key)
+            metrics["notifications_sent"] = push_sent
+            metrics["notifications_failed"] = push_failed
+            print(f"Push delivery: queued_sent={push_sent}, pending_or_failed={push_failed}")
         except Exception as exc:
             errors += 1
-            print(f"ERROR queueing {kind} notification digest: {exc}")
+            metrics["errors_count"] = errors
+            print(f"ERROR dispatching notification outbox: {exc}")
+            monitor_event(api_url, service_key, run_id, "notification",
+                          f"Push dispatcher failed: {str(exc)[:450]}",
+                          level="ERROR")
 
-    try:
-        push_sent, push_failed = dispatch_pending_notifications(api_url, service_key)
-        print(f"Push delivery: queued_sent={push_sent}, pending_or_failed={push_failed}")
-    except Exception as exc:
-        errors += 1
-        print(f"ERROR dispatching notification outbox: {exc}")
-
-    print(
-        f"Finished: pages_ok={pages_ok}, pages_failed={pages_failed}, "
-        f"discovered={discovered}, published/updated={processed}, "
-        f"unchanged={skipped}, academic_scans={academic_scans}, "
-        f"academic_events={academic_events}, errors={errors}"
+    metrics.update({
+        "pages_ok": pages_ok, "pages_failed": pages_failed,
+        "records_discovered": discovered, "notices_unchanged": metrics["notices_unchanged"],
+        "academic_scans": academic_scans, "academic_events": academic_events,
+        "errors_count": errors,
+    })
+    metrics["pages_failed"] = pages_failed
+    metrics["pages_ok"] = pages_ok
+    metrics["ai_models_used"] = metrics.pop("_ai_models_used", [])
+    save_monitor_items(api_url, service_key, item_rows)
+    status = "FAILED" if pages_ok == 0 else ("PARTIAL" if errors or pages_failed else "SUCCESS")
+    summary = (
+        f"{'DRY RUN · ' if dry_run else ''}{pages_ok} source pages read; {discovered} records found; "
+        f"{metrics['notices_new']} new; {metrics['notices_updated']} updated; "
+        f"{metrics['notices_unchanged']} unchanged; {metrics['academic_events']} calendar events."
     )
-    # A partial source outage is visible as a failed run; the next scheduled run retries.
+    monitor_update_run(api_url, service_key, run_id, {
+        **metrics, "status": status, "finished_at": monitor_now_ms(),
+        "summary": summary, "last_error": f"{errors} processing errors" if errors else "",
+    })
+    monitor_event(api_url, service_key, run_id, "runner", summary,
+                  level="ERROR" if status == "FAILED" else ("WARNING" if status == "PARTIAL" else "INFO"),
+                  details={"metrics": metrics, "item_traces": len(item_rows), "status": status})
+    print(
+        f"Finished: status={status}, pages_ok={pages_ok}, pages_failed={pages_failed}, "
+        f"discovered={discovered}, new={metrics['notices_new']}, updated={metrics['notices_updated']}, "
+        f"unchanged={metrics['notices_unchanged']}, academic_scans={academic_scans}, "
+        f"academic_events={academic_events}, errors={errors}, dry_run={dry_run}"
+    )
+    # A partial source outage is visible as a non-zero GitHub Actions result; the next run retries.
     return 1 if errors or pages_ok == 0 else 0
 
 
