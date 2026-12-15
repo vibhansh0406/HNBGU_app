@@ -7,7 +7,7 @@ from hnbgu_content_router import validate_academic_content
 from hnbgu_monitor import (
     allowed_url, build_notice_payload, canonical_url, classify, classify_content, PDF_SESSION,
     extract_sitemap_locations, find_pdf_link, is_academic_document_candidate,
-    is_academic_scan_reusable, is_calendar_event_candidate, is_listing_source_page, is_relevant_source, is_recent_source_item, source_item_key, should_hold_document_for_review, should_suppress_notice_feed, build_live_progress_payload, build_structured_failure_review, is_student_academic_document_candidate,
+    is_academic_scan_reusable, hide_existing_notice, is_calendar_event_candidate, is_listing_source_page, is_relevant_source, is_recent_source_item, source_item_key, should_hold_document_for_review, should_suppress_notice_feed, build_live_progress_payload, build_structured_failure_review, is_student_academic_document_candidate,
     parse_date, parse_source_page, publish_structured_academic_content, source_version_fingerprint, SESSION, run,
 )
 
@@ -486,6 +486,19 @@ class HnbguMonitorTests(unittest.TestCase):
         }
         self.assertTrue(is_academic_scan_reusable(cached_failure, "source-v2", now_ms=now))
         self.assertFalse(is_academic_scan_reusable(expired_failure, "source-v2", now_ms=now))
+
+    def test_hide_existing_notice_marks_old_notice_hidden_and_suppresses_push(self):
+        class FakeResponse:
+            def raise_for_status(self):
+                return None
+
+        with patch("hnbgu_monitor.SESSION.patch", return_value=FakeResponse()) as request:
+            hide_existing_notice("https://supabase.example", "service-role", "source-key-123")
+        args, kwargs = request.call_args
+        self.assertEqual(args[0], "https://supabase.example/rest/v1/notices")
+        self.assertEqual(kwargs["params"], {"source_key": "eq.source-key-123"})
+        self.assertTrue(kwargs["json"]["is_hidden"])
+        self.assertFalse(kwargs["json"]["notify_students"])
 
     def test_academic_scan_cache_reuses_success_and_retries_failure_after_interval(self):
         now = 2_000_000
