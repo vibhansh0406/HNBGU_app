@@ -41,7 +41,6 @@ import androidx.compose.material.icons.filled.Attachment
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
@@ -510,36 +509,31 @@ private fun NoticeListCard(
                     )
                 }
                 if (canModerateContent && onModerateContent != null) {
-                    Box {
-                        androidx.compose.material3.IconButton(onClick = { showContentActions = true }) {
-                            Icon(Icons.Default.MoreVert, contentDescription = "Manage notice")
-                        }
-                        DropdownMenu(
-                            expanded = showContentActions,
-                            onDismissRequest = { showContentActions = false }
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("Hold notice") },
-                                onClick = {
-                                    showContentActions = false
-                                    onModerateContent("HIDE")
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text(if (notice.isPinned) "Unpin notice" else "Pin notice") },
-                                onClick = {
-                                    showContentActions = false
-                                    onModerateContent(if (notice.isPinned) "UNPIN" else "PIN")
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Delete notice") },
-                                onClick = {
-                                    showContentActions = false
-                                    confirmDelete = true
-                                }
-                            )
-                        }
+                    DropdownMenu(
+                        expanded = showContentActions,
+                        onDismissRequest = { showContentActions = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(if (notice.isHidden) "Restore notice" else "Hold notice") },
+                            onClick = {
+                                showContentActions = false
+                                onModerateContent(if (notice.isHidden) "RESTORE" else "HIDE")
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(if (notice.isPinned) "Unpin notice" else "Pin notice") },
+                            onClick = {
+                                showContentActions = false
+                                onModerateContent(if (notice.isPinned) "UNPIN" else "PIN")
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Delete notice") },
+                            onClick = {
+                                showContentActions = false
+                                confirmDelete = true
+                            }
+                        )
                     }
                 }
             }
