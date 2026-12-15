@@ -260,6 +260,32 @@ def should_suppress_notice_feed(
     )
 
 
+
+def build_live_progress_payload(
+    metrics: dict,
+    *,
+    pages_ok: int,
+    pages_failed: int,
+    records_discovered: int,
+    academic_scans: int,
+    academic_events: int,
+    errors_count: int,
+) -> dict:
+    """Expose cumulative counters while the crawl is still running."""
+    return {
+        "pages_ok": pages_ok,
+        "pages_failed": pages_failed,
+        "records_discovered": records_discovered,
+        "notices_new": metrics.get("notices_new", 0),
+        "notices_updated": metrics.get("notices_updated", 0),
+        "notices_unchanged": metrics.get("notices_unchanged", 0),
+        "pdfs_downloaded": metrics.get("pdfs_downloaded", 0),
+        "pdfs_failed": metrics.get("pdfs_failed", 0),
+        "academic_scans": academic_scans,
+        "academic_events": academic_events,
+        "errors_count": errors_count,
+    }
+
 def build_structured_failure_review(
     source_key: str,
     source_url: str,
@@ -2061,6 +2087,18 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                 if len(item_rows) >= 10:
                     save_monitor_items(api_url, service_key, item_rows)
                     item_rows.clear()
+                    monitor_update_run(
+                        api_url, service_key, run_id,
+                        build_live_progress_payload(
+                            metrics,
+                            pages_ok=pages_ok,
+                            pages_failed=pages_failed,
+                            records_discovered=discovered,
+                            academic_scans=academic_scans,
+                            academic_events=academic_events,
+                            errors_count=errors,
+                        ),
+                    )
 
     # Group all new records from this scan by exact audience. Urgent exam/result/
     # deadline changes get one immediate alert per audience; routine updates get
