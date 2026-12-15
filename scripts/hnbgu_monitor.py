@@ -444,43 +444,57 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
 
 
 def find_pdf_link(row, page_url: str) -> str:
-    anchors = row.find_all("a", href=True)
+    """Return the best official linked document/page, not only URLs ending in .pdf."""
     ranked = []
-    for anchor in anchors:
-        candidate = urljoin(page_url, anchor["href"].strip())
+    for anchor in row.find_all("a", href=True):
+        href = anchor["href"].strip()
+        if not href or href.startswith(("javascript:", "mailto:", "tel:", "#")):
+            continue
+        candidate = urljoin(page_url, href)
         if not allowed_url(candidate):
             continue
         label = " ".join(anchor.get_text(" ", strip=True).lower().split())
-        is_pdf = ".pdf" in urlparse(candidate).path.lower()
-        score = (100 if is_pdf else 0) + (20 if label in {"file", "click here", "download", "view"} else 0)
-        if score:
-            ranked.append((score, candidate))
+        path = urlparse(candidate).path.lower()
+        is_pdf = ".pdf" in path
+        action_label = any(word in label for word in ("download", "view", "file", "click here", "read more", "details"))
+        relevance = any(word in (label + " " + path) for word in (
+            "notice", "result", "exam", "admission", "merit", "holiday", "calendar",
+            "prospectus", "circular", "appointment", "sports", "scholarship", "placement"
+        ))
+        score = (100 if is_pdf else 0) + (25 if action_label else 0) + (15 if relevance else 0) + (5 if label else 0)
+        ranked.append((score, candidate))
     return max(ranked, default=(0, ""))[1]
 
 
 def pdf_from_landing_page(url: str) -> str:
+    if not allowed_url(url):
+        return ""
     if ".pdf" in urlparse(url).path.lower():
-        return url
+        return canonical_url(url)
     response = fetch(url)
     try:
-        if "text/html" not in response.headers.get("Content-Type", "").lower():
-            return url if "pdf" in response.headers.get("Content-Type", "").lower() else ""
+        content_type = response.headers.get("Content-Type", "").lower()
+        if "pdf" in content_type:
+            return canonical_url(response.url)
+        if "text/html" not in content_type:
+            return ""
         soup = BeautifulSoup(response.text, "html.parser")
         for anchor in soup.select("a[href]"):
             candidate = urljoin(response.url, anchor["href"])
             if allowed_url(candidate) and ".pdf" in urlparse(candidate).path.lower():
-                return candidate
+                return canonical_url(candidate)
         return ""
     finally:
         response.close()
 
 
-def parse_source_page(url: str) -> list[dict]:
+def parse_source_page(url: str, allow_anchor_fallback: bool = False) -> list[dict]:
     response = fetch(url)
     try:
         soup = BeautifulSoup(response.text, "html.parser")
         items = []
-        for row in soup.select("table tr"):
+        rows = soup.select("table tr")
+        for row in rows:
             cells = row.find_all(["td", "th"], recursive=False)
             if len(cells) < 2:
                 continue
@@ -492,15 +506,40 @@ def parse_source_page(url: str) -> list[dict]:
             updated = " ".join(cells[-1].get_text(" ", strip=True).split())
             items.append({
                 "title": title[:500],
-                "source_page_url": response.url,
-                "source_link": linked,
+                "source_page_url": canonical_url(response.url),
+                "source_link": canonical_url(linked) if linked else "",
                 "source_last_updated": updated,
             })
             if len(items) >= MAX_ITEMS_PER_SOURCE:
                 break
-        if not soup.select("table tr"):
-            raise RuntimeError(f"No notice table found at {url}; page layout may have changed")
-        return items
+
+        if items or not allow_anchor_fallback:
+            if not rows and not allow_anchor_fallback:
+                raise RuntimeError(f"No notice table found at {url}; page layout may have changed")
+            return items
+
+        # Newly added HNBGU sections may publish linked lists/cards instead of tables.
+        for anchor in soup.select("main a[href], article a[href], .view-content a[href], ul a[href], table a[href]"):
+            candidate = urljoin(response.url, anchor["href"].strip())
+            if not allowed_url(candidate):
+                continue
+            label = " ".join(anchor.get_text(" ", strip=True).split())
+            parent = anchor.find_parent(["tr", "li", "article"])
+            context = " ".join(parent.get_text(" ", strip=True).split()) if parent else label
+            title = (context or label).strip()[:500]
+            if not title or not is_relevant_source(candidate, label + " " + title):
+                continue
+            if candidate.rstrip("/") == canonical_url(response.url).rstrip("/"):
+                continue
+            items.append({
+                "title": title,
+                "source_page_url": canonical_url(response.url),
+                "source_link": canonical_url(candidate),
+                "source_last_updated": "",
+            })
+            if len(items) >= MAX_ITEMS_PER_SOURCE:
+                break
+        return list({item["source_link"] or item["title"]: item for item in items}.values())
     finally:
         response.close()
 
