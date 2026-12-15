@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.Attachment
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
@@ -77,6 +78,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import `in`.campusone.app.data.repository.AdminPermission
+import `in`.campusone.app.ui.viewmodel.AdminViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import `in`.campusone.app.R
@@ -165,6 +170,13 @@ fun NoticeBoardScreen(
             onFocusConsumed()
         }
     }
+
+    val moderationViewModel: AdminViewModel = hiltViewModel()
+    val moderationState by moderationViewModel.uiState.collectAsStateWithLifecycle()
+    val canModerateContent = moderationState.identity.isSuperAdmin ||
+        (moderationState.profile.role == UserRole.MODERATOR &&
+            moderationState.profile.isModeratorApproved &&
+            moderationState.identity.can(AdminPermission.MODERATE_REPORTS))
 
     val canPost = uiState.profile.role == UserRole.CR ||
         uiState.profile.role == UserRole.ADMIN ||
@@ -355,6 +367,10 @@ fun NoticeBoardScreen(
                             onClick = {
                                 if (!notice.isRead) onMarkNoticeRead(notice.id)
                                 selectedNoticeId = notice.id
+                            },
+                            canModerateContent = canModerateContent,
+                            onModerateContent = { action ->
+                                moderationViewModel.moderateSharedContent("NOTICE", notice.id, action)
                             }
                         )
                     }
@@ -428,7 +444,14 @@ private fun NoticeEmptyState(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun NoticeListCard(notice: NoticeItem, onClick: () -> Unit) {
+private fun NoticeListCard(
+    notice: NoticeItem,
+    onClick: () -> Unit,
+    canModerateContent: Boolean = false,
+    onModerateContent: ((String) -> Unit)? = null
+) {
+    var showContentActions by remember(notice.id) { mutableStateOf(false) }
+    var confirmDelete by remember(notice.id) { mutableStateOf(false) }
     C1SurfaceCard(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
@@ -472,6 +495,39 @@ private fun NoticeListCard(notice: NoticeItem, onClick: () -> Unit) {
                         text = stringResource(R.string.new_badge),
                         tone = C1Tone.INFO
                     )
+                }
+                if (canModerateContent && onModerateContent != null) {
+                    Box {
+                        androidx.compose.material3.IconButton(onClick = { showContentActions = true }) {
+                            Icon(Icons.Default.MoreVert, contentDescription = "Manage notice")
+                        }
+                        DropdownMenu(
+                            expanded = showContentActions,
+                            onDismissRequest = { showContentActions = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Hold notice") },
+                                onClick = {
+                                    showContentActions = false
+                                    onModerateContent("HIDE")
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(if (notice.isPinned) "Unpin notice" else "Pin notice") },
+                                onClick = {
+                                    showContentActions = false
+                                    onModerateContent(if (notice.isPinned) "UNPIN" else "PIN")
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Delete notice") },
+                                onClick = {
+                                    showContentActions = false
+                                    confirmDelete = true
+                                }
+                            )
+                        }
+                    }
                 }
             }
 
@@ -530,6 +586,22 @@ private fun NoticeListCard(notice: NoticeItem, onClick: () -> Unit) {
                 }
             }
         }
+    }
+    if (confirmDelete && onModerateContent != null) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Delete notice?") },
+            text = { Text("This removes the notice for its entire audience.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDelete = false
+                    onModerateContent("DELETE")
+                }) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) { Text("Cancel") }
+            }
+        )
     }
 }
 
