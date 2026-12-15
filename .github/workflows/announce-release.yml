@@ -7,7 +7,7 @@ name: Announce release to app users
 # min_supported_version_code.
 on:
   workflow_run:
-    workflows: ["Publish CampusOne APK Release"]
+    workflows: ["Publish CampusOne APK Release", "Publish CampusOne v1.1.5"]
     types: [completed]
   workflow_dispatch:
     inputs:
