@@ -1448,6 +1448,21 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                                                "model": structured_trace.get("model", ""),
                                                "proposed": {k: len(structured_content.get(k, [])) for k in structured_content},
                                                "published": structured_result})
+                        if structured_trace.get("status") == "VALIDATED" and not structured_result.get("review_error") and scanned_documents is not None:
+                            structured_count = sum(len(structured_content.get(k, [])) for k in ("assignments", "exams", "syllabus_topics"))
+                            review_count = len(structured_content.get("review", []))
+                            if not dry_run:
+                                record_academic_scan(
+                                    api_url, service_key, source_key, source_hash,
+                                    item["source_link"] or item["source_page_url"],
+                                    structured_count + review_count,
+                                    "PARSED" if structured_count + review_count else "NO_MATCH",
+                                    source_version=item_fingerprint,
+                                )
+                            scanned_documents[source_key] = {
+                                "source_hash": source_hash,
+                                "source_version": item_fingerprint,
+                            }
                     except Exception as route_exc:
                         structured_trace.update({"status": "FAILED", "reason": str(route_exc)[:700]})
                         errors += 1
@@ -1565,14 +1580,21 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                             record_academic_scan(
                                 api_url, service_key, source_key, source_hash,
                                 official_source_url, inserted, "PARSED" if inserted else "NO_MATCH",
+                                source_version=item_fingerprint,
                             )
-                            scanned_documents[source_key] = source_hash
+                            scanned_documents[source_key] = {
+                                "source_hash": source_hash,
+                                "source_version": item_fingerprint,
+                            }
                         else:
                             inserted = len(extracted_events)
                             # Diagnostics do not mutate the database, but the
                             # current process still remembers scans to avoid
                             # downloading the same source twice in duplicate feeds.
-                            scanned_documents[source_key] = source_hash
+                            scanned_documents[source_key] = {
+                                "source_hash": source_hash,
+                                "source_version": item_fingerprint,
+                            }
                         academic_scans += 1
                         academic_events += inserted
                         metrics["academic_scans"] = academic_scans
