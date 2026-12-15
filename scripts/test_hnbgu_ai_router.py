@@ -258,6 +258,24 @@ class AIRouterTests(unittest.TestCase):
                          ["openrouter/free", "vendor/free-model:free"])
         self.assertEqual(result["_campusone_ai_provider"], "openrouter")
 
+    def test_groq_429_tries_one_alternate_model_before_provider_cooldown(self):
+        os.environ.update({
+            "HNBGU_AI_PROVIDER_ORDER": "groq,openrouter",
+            "GROQ_API_KEY": "test-groq",
+            "OPENROUTER_API_KEY": "test-openrouter",
+            "HNBGU_GROQ_MODELS": "groq-model-a,groq-model-b",
+            "HNBGU_OPENROUTER_MODELS": "openrouter-model",
+        })
+        session = FakeSession([
+            FakeResponse(429, text="model rate limit"),
+            FakeResponse(200, {"choices": [{"message": {"content": "{}"}}]}),
+        ])
+        result = chat_completion([{"role": "user", "content": "test"}], session=session)
+        self.assertEqual(result["_campusone_ai_provider"], "groq")
+        self.assertEqual([model for _, model in session.posted_models],
+                         ["groq-model-a", "groq-model-b"])
+        self.assertNotIn("groq", _PROVIDER_COOLDOWNS)
+
     def test_openrouter_free_alias_429_falls_through_to_direct_free_model(self):
         os.environ.update({
             "HNBGU_AI_PROVIDER_ORDER": "openrouter",
