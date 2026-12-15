@@ -1,6 +1,12 @@
 import unittest
 
-from hnbgu_monitor import allowed_url, build_notice_payload, canonical_url, classify, parse_date, SESSION
+from unittest.mock import patch
+
+from bs4 import BeautifulSoup
+from hnbgu_monitor import (
+    allowed_url, build_notice_payload, canonical_url, classify, classify_content,
+    find_pdf_link, parse_date, parse_source_page, SESSION,
+)
 
 
 class HnbguMonitorTests(unittest.TestCase):
@@ -29,6 +35,68 @@ class HnbguMonitorTests(unittest.TestCase):
 
     def test_general_admin_order_does_not_notify(self):
         self.assertEqual(classify("Office Order for Affiliation Processing Fees"), ("GENERAL", False))
+
+    def test_official_hnbgu_subdomains_are_allowed_but_external_hosts_are_not(self):
+        self.assertTrue(allowed_url("https://online.hnbgu.ac.in/result"))
+        self.assertTrue(allowed_url("https://library.hnbgu.ac.in/catalogue"))
+        self.assertFalse(allowed_url("https://hnbgu.ac.in.example.com/result"))
+        self.assertFalse(allowed_url("https://example.com/hnbgu.ac.in/result"))
+
+    def test_non_pdf_official_destination_is_preserved(self):
+        row = BeautifulSoup(
+            '<tr><td>Result</td><td><a href="/result/2026/semester-one">Result details</a></td></tr>',
+            "html.parser",
+        ).tr
+        link = find_pdf_link(row, "https://www.hnbgu.ac.in/notification-circulars")
+        self.assertEqual(
+            link,
+            "https://www.hnbgu.ac.in/result/2026/semester-one",
+        )
+
+    def test_bsc_life_science_notice_targets_only_that_programme(self):
+        result = classify_content("B.Sc. Life Science Revised Date Sheet")
+        self.assertEqual(result["category"], "EXAM")
+        self.assertTrue(result["important"])
+        self.assertTrue(result["notify"])
+        self.assertEqual(result["audience"]["courseIds"], ["bsc_life"])
+        self.assertFalse(result["audience"]["isEntireUniversity"])
+
+    def test_generic_bsc_notice_targets_all_bsc_programmes(self):
+        result = classify_content("B.Sc. Semester 2 Examination Schedule")
+        self.assertEqual(set(result["audience"]["courseIds"]), {
+            "bsc_cs", "bsc_life", "bsc_phy", "bsc_chem", "bsc_math",
+            "bsc_bot", "bsc_zoo", "bsc_micro", "bsc_biochem", "bsc_biotech",
+            "bsc_geology", "bsc_stats", "bsc_geog", "bsc_anthro", "bsc_econ",
+            "bsc_defence", "bsc_yogic", "bsc_forestry", "bsc_horti",
+        })
+        self.assertEqual(result["audience"]["semesters"], [2])
+        self.assertFalse(result["audience"]["allSemesters"])
+
+    def test_postgraduate_botany_notice_is_not_misrouted_to_bsc_botany(self):
+        result = classify_content("M.Sc. Botany Admission Notice")
+        self.assertNotIn("bsc_bot", result["audience"].get("courseIds", []))
+        self.assertTrue(result["audience"]["isEntireUniversity"])
+
+    def test_moderate_general_notice_does_not_send_push(self):
+        result = classify_content("Office Order for Affiliation Processing Fees")
+        self.assertEqual(result["category"], "GENERAL")
+        self.assertFalse(result["important"])
+        self.assertFalse(result["notify"])
+
+    def test_anchor_only_page_can_be_parsed_with_dynamic_link(self):
+        class FakeResponse:
+            url = "https://www.hnbgu.ac.in/department-updates"
+            text = (
+                '<html><main><ul><li><a href="/result/2026/bsc-life">'
+                'B.Sc. Life Science Result 2026</a></li></ul></main></html>'
+            )
+            def close(self):
+                pass
+
+        with patch("hnbgu_monitor.fetch", return_value=FakeResponse()):
+            items = parse_source_page(FakeResponse.url, allow_anchor_fallback=True)
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]["source_link"], "https://www.hnbgu.ac.in/result/2026/bsc-life")
 
     def test_date_parser_uses_milliseconds(self):
         value, millis = parse_date("14/12/2026")
