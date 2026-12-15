@@ -673,18 +673,18 @@ def existing_academic_scans(api_url: str, service_key: str) -> dict[str, str] | 
     return {row["source_key"]: row.get("source_hash", "") for row in response.json() if row.get("source_key")}
 
 
-def publish_academic_events(api_url: str, service_key: str, events: list[dict]) -> int:
-    if not events:
-        return 0
+def publish_academic_events(
+    api_url: str, service_key: str, source_document_key: str, events: list[dict]
+) -> int:
+    """Atomically replace every event extracted from one official source PDF."""
     response = SESSION.post(
-        f"{api_url}/rest/v1/academic_calendar_events",
-        params={"on_conflict": "source_key"},
-        headers={**supabase_headers(service_key), "Prefer": "resolution=merge-duplicates,return=minimal"},
-        json=events,
+        f"{api_url}/rest/v1/rpc/campusone_replace_academic_document_events",
+        headers=supabase_headers(service_key),
+        json={"p_source_document_key": source_document_key, "p_events": events},
         timeout=60,
     )
     response.raise_for_status()
-    return len(events)
+    return int(response.json() or 0)
 
 
 def record_academic_scan(api_url: str, service_key: str, source_key: str,
@@ -837,7 +837,9 @@ def run() -> int:
                             source_url=official_source_url,
                             source_page_url=item["source_page_url"],
                         )
-                        inserted = publish_academic_events(api_url, service_key, extracted_events)
+                        inserted = publish_academic_events(
+                            api_url, service_key, source_key, extracted_events
+                        )
                         record_academic_scan(
                             api_url, service_key, source_key, source_hash,
                             official_source_url, inserted, "PARSED" if inserted else "NO_MATCH",
