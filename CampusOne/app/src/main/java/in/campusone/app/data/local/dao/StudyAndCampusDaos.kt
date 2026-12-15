@@ -21,8 +21,13 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface StudyDao {
+    // Student library is always newest-first. Pinned resources keep their chronological position.
     @Query("SELECT * FROM study_resources WHERE sectionKey = :sectionKey AND isHidden = 0 ORDER BY createdAtMillis DESC LIMIT :limit")
     fun observeVisibleResources(sectionKey: String, limit: Int = 50): Flow<List<StudyResourceEntity>>
+
+    // Moderation workspace includes held content and preserves the same newest-first order.
+    @Query("SELECT * FROM study_resources WHERE sectionKey = :sectionKey ORDER BY createdAtMillis DESC")
+    fun observeResourcesForModeration(sectionKey: String): Flow<List<StudyResourceEntity>>
 
     @Query("SELECT * FROM study_resources WHERE sectionKey = :sectionKey AND (isFlagged = 1 OR isHidden = 1) ORDER BY reportCount DESC, updatedAtMillis DESC")
     fun observeModerationQueueForCr(sectionKey: String): Flow<List<StudyResourceEntity>>
@@ -67,6 +72,9 @@ interface StudyDao {
 
     @Query("UPDATE study_resources SET isHidden = :hidden, isFlagged = 0, updatedAtMillis = :now WHERE id = :id")
     suspend fun setResourceHiddenByCr(id: String, hidden: Boolean, now: Long = System.currentTimeMillis())
+
+    @Query("UPDATE study_resources SET isPinned = :pinned, updatedAtMillis = :now WHERE id = :id")
+    suspend fun setResourcePinnedByModerator(id: String, pinned: Boolean, now: Long = System.currentTimeMillis())
 
     @Query("DELETE FROM study_resources WHERE id = :id")
     suspend fun deleteResourceByCr(id: String)
