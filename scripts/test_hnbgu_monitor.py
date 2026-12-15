@@ -8,7 +8,7 @@ from hnbgu_monitor import (
     allowed_url, build_notice_payload, canonical_url, classify, classify_content, PDF_SESSION,
     extract_sitemap_locations, find_pdf_link, is_academic_document_candidate,
     is_listing_source_page, is_relevant_source, is_recent_source_item,
-    parse_date, parse_source_page, SESSION, run,
+    parse_date, parse_source_page, publish_structured_academic_content, SESSION, run,
 )
 
 
@@ -342,6 +342,25 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertTrue(is_academic_document_candidate("Assignment notice", "https://www.hnbgu.ac.in/notice.pdf"))
         self.assertTrue(is_academic_document_candidate("B.Sc. Syllabus", "https://www.hnbgu.ac.in/syllabus.pdf"))
         self.assertTrue(is_academic_document_candidate("Scheme of Examination", "https://www.hnbgu.ac.in/exam.pdf"))
+
+    @patch("hnbgu_monitor.SESSION.post")
+    def test_review_items_do_not_replace_previously_published_academic_records(self, post):
+        post.return_value.raise_for_status.return_value = None
+        content = {
+            "assignments": [{"id": "valid-row"}],
+            "exams": [],
+            "syllabus_topics": [],
+            "review": [{"id": "review-row", "source_document_key": "source-1"}],
+        }
+        result = publish_structured_academic_content(
+            "https://project.supabase.co", "service-role-test", "source-1",
+            content, replace_records=False,
+        )
+        self.assertEqual(result["assignments"], 0)
+        self.assertEqual(result["review"], 1)
+        post.assert_called_once()
+        self.assertIn("/academic_content_review_queue", post.call_args.args[0])
+        self.assertNotIn("/rpc/campusone_publish_academic_content", post.call_args.args[0])
 
     def test_structured_assignment_requires_source_date_and_exact_course_semester(self):
         source = "B.Sc. Life Science Semester II Cell Biology practical record submission deadline 20 December 2026."
