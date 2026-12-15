@@ -66,8 +66,13 @@ def _csv(value: str) -> list[str]:
 
 
 def _provider_order() -> list[str]:
-    configured = _csv(os.getenv("HNBGU_AI_PROVIDER_ORDER") or "groq,openrouter,sambanova,cloudflare")
-    return [name.lower() for name in configured if name.lower() in PROVIDERS]
+    configured = _csv(os.getenv("HNBGU_AI_PROVIDER_ORDER") or "groq,openrouter,sambanova")
+    ordered = [name.lower() for name in configured if name.lower() in PROVIDERS]
+    # Keep Cloudflare as the final independent fallback even when an older
+    # repository variable predates its addition.
+    if "cloudflare" not in ordered:
+        ordered.append("cloudflare")
+    return ordered
 
 
 def _models_for(provider: Provider) -> list[str]:
