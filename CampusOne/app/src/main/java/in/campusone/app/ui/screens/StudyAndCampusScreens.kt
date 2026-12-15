@@ -21,7 +21,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -66,6 +68,7 @@ import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material.icons.filled.Refresh
@@ -144,6 +147,8 @@ import `in`.campusone.app.domain.model.AudienceTarget
 import `in`.campusone.app.domain.model.HnbguAcademicCatalog
 import `in`.campusone.app.domain.model.UserProfile
 import `in`.campusone.app.domain.model.UserRole
+import `in`.campusone.app.data.repository.AdminPermission
+import `in`.campusone.app.ui.viewmodel.AdminViewModel
 import `in`.campusone.app.domain.usecase.GradingScaleType
 import `in`.campusone.app.domain.usecase.SemesterGpaRecord
 import `in`.campusone.app.ui.components.C1Avatar
@@ -194,6 +199,7 @@ import `in`.campusone.app.ui.screens.admin.SuperAdminRolesScreen
 import `in`.campusone.app.ui.screens.admin.SuperAdminSection
 import `in`.campusone.app.ui.screens.admin.SuperAdminSettingsScreen
 import `in`.campusone.app.ui.screens.admin.SuperAdminUsersScreen
+import `in`.campusone.app.ui.screens.admin.SuperAdminMonitorTerminalScreen
 import `in`.campusone.app.ui.viewmodel.ModeratorViewModel
 import java.io.File
 import java.text.SimpleDateFormat
@@ -234,7 +240,8 @@ enum class MoreSubScreen {
     SUPER_ADMIN_SETTINGS,
     SUPER_ADMIN_AUDIT,
     SUPER_ADMIN_ANALYTICS,
-    SUPER_ADMIN_ACADEMIC
+    SUPER_ADMIN_ACADEMIC,
+    SUPER_ADMIN_MONITOR
 }
 
 private val requestableRoles = listOf(UserRole.CR)
@@ -259,7 +266,8 @@ private val screenParent: Map<MoreSubScreen, MoreSubScreen> = mapOf(
     MoreSubScreen.SUPER_ADMIN_SETTINGS to MoreSubScreen.SUPER_ADMIN,
     MoreSubScreen.SUPER_ADMIN_AUDIT to MoreSubScreen.SUPER_ADMIN,
     MoreSubScreen.SUPER_ADMIN_ANALYTICS to MoreSubScreen.SUPER_ADMIN,
-    MoreSubScreen.SUPER_ADMIN_ACADEMIC to MoreSubScreen.SUPER_ADMIN
+    MoreSubScreen.SUPER_ADMIN_ACADEMIC to MoreSubScreen.SUPER_ADMIN,
+    MoreSubScreen.SUPER_ADMIN_MONITOR to MoreSubScreen.SUPER_ADMIN
 )
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -288,8 +296,9 @@ private fun MoreHubBody(
     var roleRequestNote by rememberSaveable { mutableStateOf("") }
     var showLogoutConfirm by rememberSaveable { mutableStateOf(false) }
 
-    // Owner/Admin uses only the Super Admin portal. Moderators use the normal Admin Portal.
-    val isAdminOrStaff = uiState.profile.role == `in`.campusone.app.domain.model.UserRole.MODERATOR
+    // Super Admin uses the owner portal; Admins and approved Moderators use the normal Admin Portal.
+    val isAdminOrStaff = uiState.profile.role == UserRole.ADMIN ||
+        (uiState.profile.role == UserRole.MODERATOR && uiState.profile.isModeratorApproved)
     val adminState by adminViewModel.uiState.collectAsStateWithLifecycle()
     val communityState by communityViewModel.uiState.collectAsStateWithLifecycle()
     val coreState by coreViewModel.uiState.collectAsStateWithLifecycle()
@@ -300,7 +309,9 @@ private fun MoreHubBody(
             onNavigate(MoreSubScreen.HUB)
         }
         if (activeScreen.name.startsWith("ADMIN_") &&
-            (adminState.identity.isOwner || uiState.profile.role != UserRole.MODERATOR)) {
+            (adminState.identity.isOwner ||
+                (uiState.profile.role != UserRole.ADMIN &&
+                    !(uiState.profile.role == UserRole.MODERATOR && uiState.profile.isModeratorApproved)))) {
             onNavigate(MoreSubScreen.HUB)
         }
     }
@@ -696,6 +707,7 @@ private fun MoreHubBody(
             MoreSubScreen.SUPER_ADMIN_AUDIT -> "Audit Log"
             MoreSubScreen.SUPER_ADMIN_ANALYTICS -> "Analytics & Reporting"
             MoreSubScreen.SUPER_ADMIN_ACADEMIC -> "Academic Structure"
+            MoreSubScreen.SUPER_ADMIN_MONITOR -> "HNBGU Monitor Terminal"
             else -> activeScreen.name.replace("_", " ")
         }
         val moduleSubtitle = when (activeScreen) {
@@ -725,7 +737,12 @@ private fun MoreHubBody(
                     MoreSubScreen.COMMUNITY,
                     MoreSubScreen.NOTIFICATIONS,
                     MoreSubScreen.PROFILE -> Unit
-                    MoreSubScreen.NOTES_PYQ -> NotesAndPyqScreen(uiState, viewModel)
+                    MoreSubScreen.NOTES_PYQ -> NotesAndPyqScreen(
+                        uiState = uiState,
+                        viewModel = viewModel,
+                        adminViewModel = adminViewModel,
+                        moderationState = adminState
+                    )
                     MoreSubScreen.ASSIGNMENTS -> AssignmentsScreen(
                         uiState,
                         viewModel,
@@ -814,6 +831,7 @@ MoreSubScreen.ADMIN_PANEL -> AdminHubScreen(
                                 SuperAdminSection.AUDIT -> MoreSubScreen.SUPER_ADMIN_AUDIT
                                 SuperAdminSection.ANALYTICS -> MoreSubScreen.SUPER_ADMIN_ANALYTICS
                                 SuperAdminSection.ACADEMIC -> MoreSubScreen.SUPER_ADMIN_ACADEMIC
+                                SuperAdminSection.MONITOR -> MoreSubScreen.SUPER_ADMIN_MONITOR
                                 SuperAdminSection.OVERVIEW -> MoreSubScreen.SUPER_ADMIN
                             })
                         }
@@ -841,6 +859,11 @@ MoreSubScreen.ADMIN_PANEL -> AdminHubScreen(
                     )
                     MoreSubScreen.SUPER_ADMIN_ACADEMIC -> SuperAdminAcademicScreen(
                         adminState, adminViewModel, onBack = { onNavigate(MoreSubScreen.SUPER_ADMIN) }
+                    )
+                    MoreSubScreen.SUPER_ADMIN_MONITOR -> SuperAdminMonitorTerminalScreen(
+                        state = adminState,
+                        viewModel = adminViewModel,
+                        onBack = { onNavigate(MoreSubScreen.SUPER_ADMIN) }
                     )
                     MoreSubScreen.HUB -> Unit
                 }
@@ -941,17 +964,24 @@ private fun FeatureHubCard(
 @Composable
 fun NotesAndPyqScreen(
     uiState: StudyAndCampusUiState,
-    viewModel: StudyAndCampusViewModel
+    viewModel: StudyAndCampusViewModel,
+    adminViewModel: AdminViewModel,
+    moderationState: AdminViewModel.AdminUiState
 ) {
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedCategory by rememberSaveable { mutableStateOf("ALL") } // ALL, NOTES, PYQ, ASSIGNMENT, OTHER
-    var selectedSemesterFilter by rememberSaveable { mutableIntStateOf(uiState.profile.semester.coerceIn(1, 8)) } // current semester by default
-    var sortByUpvotes by rememberSaveable { mutableStateOf(true) } // true = Most Upvoted, false = Newest
+    var selectedSemesterFilter by rememberSaveable { mutableIntStateOf(uiState.profile.semester.coerceIn(1, 8)) }
     var bookmarkedOnly by rememberSaveable { mutableStateOf(false) }
     var showUploadDialog by rememberSaveable { mutableStateOf(false) }
     var viewingResource by remember { mutableStateOf<StudyResourceEntity?>(null) }
+    var deletingResource by remember { mutableStateOf<StudyResourceEntity?>(null) }
 
-    val isCrOrModerator = uiState.profile.role == UserRole.CR || uiState.profile.role == UserRole.MODERATOR || uiState.profile.role == UserRole.ADMIN
+    val canModerateContent = moderationState.identity.isSuperAdmin ||
+        (moderationState.profile.role == UserRole.ADMIN &&
+            moderationState.identity.can(AdminPermission.MODERATE_REPORTS)) ||
+        (moderationState.profile.role == UserRole.MODERATOR &&
+            moderationState.profile.isModeratorApproved &&
+            moderationState.identity.can(AdminPermission.MODERATE_REPORTS))
     val savedOffline = uiState.resources.filter { it.isBookmarkedOffline }
 
     val filtered = uiState.resources
@@ -965,13 +995,7 @@ fun NotesAndPyqScreen(
                     res.subjectId.contains(searchQuery, ignoreCase = true) ||
                     res.examYear.toString().contains(searchQuery))
         }
-        .let { list ->
-            if (sortByUpvotes) {
-                list.sortedWith(compareByDescending<StudyResourceEntity> { it.upvotes }.thenByDescending { it.createdAtMillis })
-            } else {
-                list.sortedByDescending { it.createdAtMillis }
-            }
-        }
+        .sortedByDescending { it.createdAtMillis }
 
     Scaffold(
         floatingActionButton = {
@@ -1025,21 +1049,18 @@ fun NotesAndPyqScreen(
                     }
                 }
 
-                // Sort & Offline Bookmark Filter Row
+                // Resource feeds always remain chronological. Offline bookmark is an independent filter.
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    FilterChip(
-                        selected = sortByUpvotes,
-                        onClick = { sortByUpvotes = true },
-                        label = { Text(stringResource(R.string.sort_upvoted)) }
+                    Text(
+                        text = "Newest first",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    FilterChip(
-                        selected = !sortByUpvotes,
-                        onClick = { sortByUpvotes = false },
-                        label = { Text(stringResource(R.string.sort_newest)) }
-                    )
+                    Spacer(Modifier.weight(1f))
                     FilterChip(
                         selected = bookmarkedOnly,
                         onClick = { bookmarkedOnly = !bookmarkedOnly },
@@ -1079,7 +1100,7 @@ fun NotesAndPyqScreen(
             }
 
             // CR / Teacher Moderation Queue
-            if (isCrOrModerator && uiState.moderationQueue.isNotEmpty()) {
+            if (canModerateContent && uiState.moderationQueue.isNotEmpty()) {
                 item {
                     C1SurfaceCard(
                         modifier = Modifier.fillMaxWidth(),
@@ -1087,7 +1108,7 @@ fun NotesAndPyqScreen(
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Text(
-                                text = "CR / Faculty Moderation Queue (${uiState.moderationQueue.size})",
+                                text = "Content review queue (${uiState.moderationQueue.size})",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onErrorContainer
@@ -1108,19 +1129,27 @@ fun NotesAndPyqScreen(
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         C1Button(
                                             text = if (flagged.isHidden) "Unhide" else "Hide",
-                                            onClick = { viewModel.crHideResource(flagged.id, !flagged.isHidden) },
+                                            onClick = {
+                                                adminViewModel.moderateSharedContent(
+                                                    "RESOURCE", flagged.id, if (flagged.isHidden) "RESTORE" else "HIDE"
+                                                )
+                                            },
                                             intent = C1ButtonIntent.OUTLINED,
                                             icon = { Icon(if (flagged.isHidden) Icons.Default.Visibility else Icons.Default.VisibilityOff, contentDescription = null, modifier = Modifier.size(16.dp)) }
                                         )
                                         C1Button(
                                             text = "Remove",
-                                            onClick = { viewModel.crDeleteResource(flagged.id) },
+                                            onClick = {
+                                                deletingResource = flagged
+                                            },
                                             intent = C1ButtonIntent.DANGER,
                                             icon = { Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp)) }
                                         )
                                         C1Button(
                                             text = "Keep",
-                                            onClick = { viewModel.crDismissReport(flagged.id) },
+                                            onClick = {
+                                                adminViewModel.moderateSharedContent("RESOURCE", flagged.id, "DISMISS")
+                                            },
                                             intent = C1ButtonIntent.GHOST
                                         )
                                     }
@@ -1134,13 +1163,16 @@ fun NotesAndPyqScreen(
             items(filtered, key = { it.id }) { res ->
                 StudyResourceCard(
                     res = res,
-                    isCrOrModerator = isCrOrModerator,
+                    canModerateContent = canModerateContent,
                     onOpenViewer = { viewingResource = res },
                     onUpvote = { viewModel.upvoteResource(res.id) },
                     onToggleBookmark = { viewModel.toggleBookmark(res.id, !res.isBookmarkedOffline) },
                     onDownloadOffline = { viewModel.downloadResourceOffline(res) },
                     onReport = { viewModel.reportResource(res.id) },
-                    onCrHide = { viewModel.crHideResource(res.id, true) },
+                    onModerateContent = { action ->
+                        if (action == "DELETE") deletingResource = res
+                        else adminViewModel.moderateSharedContent("RESOURCE", res.id, action)
+                    },
                     onRetryUpload = { viewModel.retryUpload(res.id) }
                 )
             }
@@ -1155,6 +1187,23 @@ fun NotesAndPyqScreen(
                 }
             }
         }
+    }
+
+    deletingResource?.let { resource ->
+        AlertDialog(
+            onDismissRequest = { deletingResource = null },
+            title = { Text("Delete resource?") },
+            text = { Text("This removes the resource for its entire audience.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    adminViewModel.moderateSharedContent("RESOURCE", resource.id, "DELETE")
+                    deletingResource = null
+                }) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingResource = null }) { Text("Cancel") }
+            }
+        )
     }
 
     if (showUploadDialog) {
@@ -1190,18 +1239,20 @@ fun NotesAndPyqScreen(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun StudyResourceCard(
     res: StudyResourceEntity,
-    isCrOrModerator: Boolean,
+    canModerateContent: Boolean,
     onOpenViewer: () -> Unit,
     onUpvote: () -> Unit,
     onToggleBookmark: () -> Unit,
     onDownloadOffline: () -> Unit,
     onReport: () -> Unit,
-    onCrHide: () -> Unit,
+    onModerateContent: (String) -> Unit,
     onRetryUpload: () -> Unit
 ) {
+    var showModerationMenu by remember(res.id) { mutableStateOf(false) }
     val displayedUploader = if (res.showUploaderName) {
         res.uploaderName
     } else {
@@ -1210,7 +1261,13 @@ private fun StudyResourceCard(
     val sizeKb = (res.fileSizeBytes / 1024L).coerceAtLeast(1L)
 
     C1SurfaceCard(
-        modifier = Modifier.fillMaxWidth(),
+        onClick = null,
+        modifier = Modifier.fillMaxWidth().combinedClickable(
+            onClick = onOpenViewer,
+            onLongClick = {
+                if (canModerateContent) showModerationMenu = true
+            }
+        ),
         containerColor = MaterialTheme.colorScheme.surface
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -1236,6 +1293,34 @@ private fun StudyResourceCard(
                             imageVector = Icons.Default.Download,
                             contentDescription = stringResource(R.string.download_offline)
                         )
+                    }
+                    if (canModerateContent) {
+                        DropdownMenu(
+                            expanded = showModerationMenu,
+                            onDismissRequest = { showModerationMenu = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(if (res.isHidden) "Restore resource" else "Hold resource") },
+                                onClick = {
+                                    showModerationMenu = false
+                                    onModerateContent(if (res.isHidden) "RESTORE" else "HIDE")
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(if (res.isPinned) "Unpin resource" else "Pin resource") },
+                                onClick = {
+                                    showModerationMenu = false
+                                    onModerateContent(if (res.isPinned) "UNPIN" else "PIN")
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Delete resource") },
+                                onClick = {
+                                    showModerationMenu = false
+                                    onModerateContent("DELETE")
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -1272,11 +1357,17 @@ private fun StudyResourceCard(
                 Spacer(modifier = Modifier.height(8.dp))
             }
 
-            Text(
-                text = res.title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = res.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                if (res.isPinned) {
+                    Icon(Icons.Default.PushPin, contentDescription = "Pinned resource", tint = MaterialTheme.colorScheme.secondary)
+                }
+            }
             Text(
                 text = "Sem ${res.semester} • ${res.subjectId} (${res.subjectName}) • By $displayedUploader",
                 style = MaterialTheme.typography.bodyMedium,
@@ -1311,11 +1402,6 @@ private fun StudyResourceCard(
                     )
                 }
                 Row {
-                    if (isCrOrModerator) {
-                        IconButton(onClick = onCrHide) {
-                            Icon(Icons.Default.VisibilityOff, contentDescription = "Hide content")
-                        }
-                    }
                     IconButton(onClick = onReport) {
                         Icon(Icons.Default.Flag, contentDescription = "Report Abuse")
                     }

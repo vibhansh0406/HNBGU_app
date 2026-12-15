@@ -4,12 +4,14 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
+import `in`.campusone.app.data.local.dao.AcademicCalendarDao
 import `in`.campusone.app.data.local.dao.AttendanceDao
 import `in`.campusone.app.data.local.dao.CampusLifeDao
 import `in`.campusone.app.data.local.dao.CommunityDao
 import `in`.campusone.app.data.local.dao.NoticeDao
 import `in`.campusone.app.data.local.dao.StudyDao
 import `in`.campusone.app.data.local.dao.TimetableDao
+import `in`.campusone.app.data.local.entity.AcademicCalendarEventEntity
 import `in`.campusone.app.data.local.entity.AppNotificationEntity
 import `in`.campusone.app.data.local.entity.AssignmentEntity
 import `in`.campusone.app.data.local.entity.AttendanceLogEntity
@@ -63,6 +65,7 @@ class RoomConverters {
     entities = [
         SubjectEntity::class,
         AttendanceLogEntity::class,
+        AcademicCalendarEventEntity::class,
         TimetableSlotEntity::class,
         NoticeEntity::class,
         StudyResourceEntity::class,
@@ -81,12 +84,13 @@ class RoomConverters {
         CommunityCommentEntity::class,
         AppNotificationEntity::class
     ],
-    version = 6,
+    version = 8,
     exportSchema = true
 )
 @TypeConverters(RoomConverters::class)
 abstract class CampusOneDatabase : RoomDatabase() {
     abstract fun attendanceDao(): AttendanceDao
+    abstract fun academicCalendarDao(): AcademicCalendarDao
     abstract fun timetableDao(): TimetableDao
     abstract fun noticeDao(): NoticeDao
     abstract fun studyDao(): StudyDao

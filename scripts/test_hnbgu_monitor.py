@@ -1,9 +1,28 @@
 import unittest
 
-from hnbgu_monitor import allowed_url, build_notice_payload, canonical_url, classify, parse_date, SESSION
+from unittest.mock import patch
+
+from bs4 import BeautifulSoup
+from hnbgu_content_router import validate_academic_content
+from hnbgu_monitor import (
+    allowed_url, build_notice_payload, canonical_url, classify, classify_content, PDF_SESSION,
+    extract_sitemap_locations, find_pdf_link, is_academic_document_candidate,
+    is_listing_source_page, is_relevant_source, is_recent_source_item,
+    parse_date, parse_source_page, publish_structured_academic_content, source_version_fingerprint, SESSION, run,
+)
 
 
 class HnbguMonitorTests(unittest.TestCase):
+    def test_academic_source_version_fingerprint_is_stable_and_changes_with_listing_version(self):
+        base = {
+            "title": "B.Sc. Life Science Assignment",
+            "source_last_updated": "15-12-2026",
+            "source_link": "https://www.hnbgu.ac.in/sites/default/files/assignment.pdf",
+        }
+        self.assertEqual(source_version_fingerprint(base), source_version_fingerprint(dict(base)))
+        changed = {**base, "source_last_updated": "16-12-2026"}
+        self.assertNotEqual(source_version_fingerprint(base), source_version_fingerprint(changed))
+
     def test_http_session_retries_transient_failures(self):
         retry = SESSION.get_adapter("https://").max_retries
         self.assertGreaterEqual(retry.total, 4)
@@ -24,11 +43,287 @@ class HnbguMonitorTests(unittest.TestCase):
             "https://hnbgu.ac.in/sites/default/files/a.pdf",
         )
 
+    def test_generic_department_about_pages_are_not_monitor_sources(self):
+        self.assertFalse(is_relevant_source(
+            "https://hnbgu.ac.in/school/agriculturescience/forestry/srinagar/about-department"
+        ))
+
+    def test_monitor_events_refresh_a_throttled_run_heartbeat(self):
+        import hnbgu_monitor
+        from unittest.mock import patch
+        hnbgu_monitor._HEARTBEAT_LAST_WRITE = 0.0
+        with patch.object(hnbgu_monitor.SESSION, "post") as post, patch.object(
+            hnbgu_monitor, "monitor_update_run"
+        ) as update, patch.object(hnbgu_monitor.time, "monotonic", return_value=1000.0):
+            post.return_value.raise_for_status.return_value = None
+            hnbgu_monitor.monitor_event(
+                "https://project.supabase.co", "service-key", "run-uuid",
+                "fetch", "Heartbeat test",
+            )
+        update.assert_called_once_with(
+            "https://project.supabase.co", "service-key", "run-uuid", {}
+        )
+
+    def test_archive_window_excludes_old_rows_but_keeps_recent_and_undated(self):
+        from hnbgu_monitor import is_archived_source_item
+        now_ms = 1797336000000  # 2026-12-15 UTC
+        self.assertTrue(is_archived_source_item(
+            {"source_last_updated": "15/12/2025"}, now_ms=now_ms
+        ))
+        self.assertFalse(is_archived_source_item(
+            {"source_last_updated": "01/12/2026"}, now_ms=now_ms
+        ))
+        self.assertFalse(is_archived_source_item(
+            {"source_last_updated": ""}, now_ms=now_ms
+        ))
+        self.assertFalse(is_archived_source_item(
+            {"source_last_updated": "date unavailable"}, now_ms=now_ms
+        ))
+
+    def test_unlinked_navigation_rows_are_filtered_out(self):
+        from hnbgu_monitor import is_relevant_notice_row
+        self.assertFalse(is_relevant_notice_row("हिन्दी"))
+        self.assertFalse(is_relevant_notice_row("University Sports Board"))
+        self.assertFalse(is_relevant_notice_row("UCCPS"))
+        self.assertTrue(is_relevant_notice_row("Revised Date Sheet for B.Sc. Life Science"))
+        self.assertTrue(is_relevant_notice_row("B.Ed. First Semester Merit List"))
+
+    def test_general_career_placement_service_is_not_a_notice_feed(self):
+        self.assertFalse(is_relevant_source(
+            "https://hnbgu.ac.in/university-career-counselling-placement-service"
+        ))
+
+    def test_explicit_placement_notice_page_is_still_discoverable(self):
+        self.assertTrue(is_relevant_source(
+            "https://hnbgu.ac.in/notice/placement-drive",
+            "Placement Drive Notification",
+        ))
+
+    def test_pdf_links_are_content_targets_not_listing_pages(self):
+        pdf = "https://hnbgu.ac.in/sites/default/files/date-sheet.pdf"
+        self.assertTrue(is_relevant_source(pdf, "B.Sc. Life Science Date Sheet"))
+        self.assertFalse(is_listing_source_page(pdf, "B.Sc. Life Science Date Sheet"))
+
+    def test_department_notice_listing_remains_discoverable(self):
+        self.assertTrue(is_relevant_source(
+            "https://hnbgu.ac.in/school/zoology/notice-and-circulars",
+            "Department Notices and Circulars",
+        ))
+
+    def test_academic_scan_only_targets_calendar_and_exam_documents(self):
+        self.assertTrue(is_academic_document_candidate("B.Sc. Life Science Revised Date Sheet"))
+        self.assertTrue(is_academic_document_candidate("Office Order: Holiday List 2027"))
+        self.assertFalse(is_academic_document_candidate("List of affiliated colleges 2024-25"))
+        self.assertFalse(is_academic_document_candidate("Guest faculty recruitment"))
+
     def test_exam_deadline_is_notified(self):
         self.assertEqual(classify("Revised Date Sheet for Professional Courses"), ("EXAM", True))
 
     def test_general_admin_order_does_not_notify(self):
         self.assertEqual(classify("Office Order for Affiliation Processing Fees"), ("GENERAL", False))
+
+    def test_official_hnbgu_subdomains_are_allowed_but_external_hosts_are_not(self):
+        self.assertTrue(allowed_url("https://online.hnbgu.ac.in/result"))
+        self.assertTrue(allowed_url("https://library.hnbgu.ac.in/catalogue"))
+        self.assertFalse(allowed_url("https://hnbgu.ac.in.example.com/result"))
+        self.assertFalse(allowed_url("https://example.com/hnbgu.ac.in/result"))
+
+    def test_xml_sitemap_discovers_new_official_result_sections(self):
+        xml = """
+        <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+          <url><loc>https://www.hnbgu.ac.in/result/2026/bsc-life</loc></url>
+          <url><loc>https://online.hnbgu.ac.in/result/2026/list</loc></url>
+          <url><loc>https://example.com/result/2026/list</loc></url>
+        </urlset>
+        """
+        soup = BeautifulSoup(xml, "html.parser")
+        found = extract_sitemap_locations(soup, "https://www.hnbgu.ac.in/sitemap.xml")
+        self.assertEqual(found, [
+            "https://hnbgu.ac.in/result/2026/bsc-life",
+            "https://online.hnbgu.ac.in/result/2026/list",
+        ])
+
+    def test_unrelated_pdf_filename_is_not_attached_to_table_row(self):
+        row = BeautifulSoup(
+            '<tr><td>हिन्दी</td><td><a href="/sites/default/files/List-of-affiliated-college-2024-25.pdf">Download</a></td></tr>',
+            "html.parser",
+        ).tr
+        self.assertEqual(
+            find_pdf_link(row, "https://www.hnbgu.ac.in/notification-circulars"),
+            "",
+        )
+
+    def test_matching_date_sheet_pdf_is_selected(self):
+        row = BeautifulSoup(
+            '<tr><td>Final Date Sheet B.Sc. Life Science</td>'
+            '<td><a href="/sites/default/files/Final-Date-Sheet-BSc-Life-Science.pdf">Download PDF</a></td></tr>',
+            "html.parser",
+        ).tr
+        self.assertTrue(find_pdf_link(row, "https://www.hnbgu.ac.in/main-examination").endswith(".pdf"))
+
+    def test_pdf_session_has_bounded_retry_budget(self):
+        retry = PDF_SESSION.get_adapter("https://").max_retries
+        self.assertLessEqual(retry.total, 1)
+        self.assertEqual(retry.read, 0)
+
+    def test_non_pdf_official_destination_is_preserved(self):
+        row = BeautifulSoup(
+            '<tr><td>Result</td><td><a href="/result/2026/semester-one">Result details</a></td></tr>',
+            "html.parser",
+        ).tr
+        link = find_pdf_link(row, "https://www.hnbgu.ac.in/notification-circulars")
+        self.assertEqual(
+            link,
+            "https://www.hnbgu.ac.in/result/2026/semester-one",
+        )
+
+    def test_bsc_life_science_notice_targets_only_that_programme(self):
+        result = classify_content("B.Sc. Life Science Revised Date Sheet")
+        self.assertEqual(result["category"], "EXAM")
+        self.assertTrue(result["important"])
+        self.assertTrue(result["notify"])
+        self.assertEqual(result["audience"]["courseIds"], ["bsc_life"])
+        self.assertFalse(result["audience"]["isEntireUniversity"])
+
+    def test_classifier_explains_importance_and_audience_routing(self):
+        result = classify_content("B.Sc. Life Science Revised Date Sheet")
+        self.assertIn("verified course catalogue", result["routing_reason"])
+        self.assertIn("date sheet", result["importance_reason"].lower())
+        self.assertIn("date sheet", result["notify_reason"].lower())
+
+    def test_manual_diagnostic_mode_passes_dry_run_without_touching_publish_pipeline(self):
+        from unittest.mock import patch
+        with patch.dict("os.environ", {
+            "SUPABASE_URL": "https://campusone.supabase.co",
+            "SUPABASE_SERVICE_ROLE_KEY": "test-service-role"
+        }):
+            with patch("hnbgu_monitor.sys.argv", ["hnbgu_monitor.py", "--dry-run"]):
+                with patch("hnbgu_monitor.start_monitor_run", return_value="run-id"):
+                    with patch("hnbgu_monitor.monitor_event"):
+                        with patch("hnbgu_monitor.monitor_update_run"):
+                            with patch("hnbgu_monitor._run_monitor", return_value=0) as execute:
+                                self.assertEqual(run(), 0)
+                                execute.assert_called_once_with(
+                                    "https://campusone.supabase.co",
+                                    "test-service-role",
+                                    "run-id",
+                                    dry_run=True
+                                )
+
+    def test_generic_bsc_notice_targets_all_bsc_programmes(self):
+        result = classify_content("B.Sc. Semester 2 Examination Schedule")
+        self.assertEqual(set(result["audience"]["courseIds"]), {
+            "bsc_cs", "bsc_life", "bsc_phy", "bsc_chem", "bsc_math",
+            "bsc_bot", "bsc_zoo", "bsc_micro", "bsc_biochem", "bsc_biotech",
+            "bsc_geology", "bsc_stats", "bsc_geog", "bsc_anthro", "bsc_econ",
+            "bsc_defence", "bsc_yogic", "bsc_forestry", "bsc_horti",
+        })
+        self.assertEqual(result["audience"]["semesters"], [2])
+        self.assertFalse(result["audience"]["allSemesters"])
+
+    def test_postgraduate_botany_notice_is_not_misrouted_to_bsc_botany(self):
+        result = classify_content("M.Sc. Botany Admission Notice")
+        self.assertNotIn("bsc_bot", result["audience"].get("courseIds", []))
+        self.assertTrue(result["audience"]["isEntireUniversity"])
+
+    def test_unsupported_postgraduate_notice_is_not_broadcast_to_same_semester_ug_courses(self):
+        result = classify_content("M.Sc. Botany Semester 2 Result Declared")
+        self.assertTrue(result["audience"]["isEntireUniversity"])
+        self.assertFalse(result["notify"])
+        self.assertFalse(result["important"])
+        self.assertIn("Audience review required", result["scope"])
+        self.assertNotIn("bsc_bot", result["audience"].get("courseIds", []))
+
+    def test_btech_computer_science_is_not_routed_to_bsc_cs(self):
+        result = classify_content("B.Tech. Computer Science and Engineering Semester 3 Date Sheet")
+        self.assertIn("btech_cse", result["audience"]["courseIds"])
+        self.assertNotIn("bsc_cs", result["audience"]["courseIds"])
+
+    def test_bsc_honours_botany_is_routed_to_bsc_botany(self):
+        result = classify_content("B.Sc. (Hons) Botany Semester 2 Examination")
+        self.assertEqual(result["audience"]["courseIds"], ["bsc_bot"])
+
+    def test_academic_document_events_are_replaced_via_atomic_rpc_even_when_empty(self):
+        from hnbgu_monitor import publish_academic_events
+
+        class FakeResponse:
+            def raise_for_status(self):
+                return None
+            def json(self):
+                return 0
+
+        with patch("hnbgu_monitor.SESSION.post", return_value=FakeResponse()) as post:
+            count = publish_academic_events("https://supabase.example", "service-key", "doc-key", [])
+        self.assertEqual(count, 0)
+        args, kwargs = post.call_args
+        self.assertEqual(
+            args[0],
+            "https://supabase.example/rest/v1/rpc/campusone_replace_academic_document_events",
+        )
+        self.assertEqual(kwargs["json"], {"p_source_document_key": "doc-key", "p_events": []})
+
+    def test_moderate_general_notice_does_not_send_push(self):
+        result = classify_content("Office Order for Affiliation Processing Fees")
+        self.assertEqual(result["category"], "GENERAL")
+        self.assertFalse(result["important"])
+        self.assertFalse(result["notify"])
+
+    def test_external_https_result_portal_link_is_preserved_not_crawled(self):
+        row = BeautifulSoup(
+            '<tr><td>B.Sc. Life Science Result 2026</td>'
+            '<td><a href="https://results.example.edu/hnbgu/bsc-life">View Result</a></td></tr>',
+            "html.parser",
+        ).tr
+        destination = find_pdf_link(row, "https://www.hnbgu.ac.in/examination")
+        self.assertEqual(
+            destination,
+            "https://results.example.edu/hnbgu/bsc-life",
+        )
+
+    def test_external_result_link_uses_link_attachment_type(self):
+        item = {
+            "title": "B.Sc. Life Science Result 2026",
+            "source_link": "https://results.example.edu/hnbgu/bsc-life",
+            "source_page_url": "https://hnbgu.ac.in/examination",
+            "source_last_updated": "15/12/2026",
+        }
+        payload = build_notice_payload(
+            item, "d" * 64, "", "e" * 64, 1_797_264_000_000,
+            "EXAM", True,
+            audience={"isEntireUniversity": False, "allCampuses": True, "campuses": [],
+                      "allCourses": False, "courseIds": ["bsc_life"],
+                      "allSemesters": True, "semesters": [],
+                      "allSections": True, "sections": []},
+            important=True,
+            scope="bsc_life",
+        )
+        self.assertEqual(payload["attachment_type"], "LINK")
+        self.assertEqual(payload["attachment_url"], item["source_link"])
+        self.assertEqual(payload["source_url"], item["source_link"])
+
+    def test_anchor_only_page_can_be_parsed_with_dynamic_link(self):
+        class FakeResponse:
+            url = "https://www.hnbgu.ac.in/department-updates"
+            text = (
+                '<html><main><ul><li><a href="/result/2026/bsc-life">'
+                'B.Sc. Life Science Result 2026</a></li></ul></main></html>'
+            )
+            def close(self):
+                pass
+
+        with patch("hnbgu_monitor.fetch", return_value=FakeResponse()):
+            items = parse_source_page(FakeResponse.url, allow_anchor_fallback=True)
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]["source_link"], "https://hnbgu.ac.in/result/2026/bsc-life")
+
+    def test_only_verifiably_recent_source_dates_can_trigger_push(self):
+        from datetime import datetime, timezone
+        now = datetime(2026, 12, 15, 12, 0, tzinfo=timezone.utc)
+        self.assertTrue(is_recent_source_item("15/12/2026", now))
+        self.assertTrue(is_recent_source_item("14/12/2026", now))
+        self.assertFalse(is_recent_source_item("10/12/2026", now))
+        self.assertFalse(is_recent_source_item("", now))
+        self.assertFalse(is_recent_source_item("Updated recently", now))
 
     def test_date_parser_uses_milliseconds(self):
         value, millis = parse_date("14/12/2026")
@@ -52,6 +347,69 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertEqual(payload["source_origin"], "HNBGU_AUTO")
         self.assertEqual(payload["source_key"], "a" * 64)
         self.assertEqual(payload["priority"], "HIGH")
+
+    def test_assignment_and_syllabus_documents_are_marked_for_reprocessing(self):
+        self.assertTrue(is_academic_document_candidate("Assignment notice", "https://www.hnbgu.ac.in/notice.pdf"))
+        self.assertTrue(is_academic_document_candidate("B.Sc. Syllabus", "https://www.hnbgu.ac.in/syllabus.pdf"))
+        self.assertTrue(is_academic_document_candidate("Scheme of Examination", "https://www.hnbgu.ac.in/exam.pdf"))
+
+    @patch("hnbgu_monitor.SESSION.post")
+    def test_review_items_do_not_replace_previously_published_academic_records(self, post):
+        post.return_value.raise_for_status.return_value = None
+        content = {
+            "assignments": [{"id": "valid-row"}],
+            "exams": [],
+            "syllabus_topics": [],
+            "review": [{"id": "review-row", "source_document_key": "source-1"}],
+        }
+        result = publish_structured_academic_content(
+            "https://project.supabase.co", "service-role-test", "source-1",
+            content, replace_records=False,
+        )
+        self.assertEqual(result["assignments"], 0)
+        self.assertEqual(result["review"], 1)
+        post.assert_called_once()
+        self.assertIn("/academic_content_review_queue", post.call_args.args[0])
+        self.assertNotIn("/rpc/campusone_publish_academic_content", post.call_args.args[0])
+
+    def test_structured_assignment_requires_source_date_and_exact_course_semester(self):
+        source = "B.Sc. Life Science Semester II Cell Biology practical record submission deadline 20 December 2026."
+        raw = {"assignments": [{
+            "title": "Cell Biology practical record",
+            "description": "Submit the practical record.",
+            "due_date": "2026-12-20",
+            "course": "B.Sc. Life Science",
+            "semester": 2,
+            "subject": "Cell Biology",
+            "confidence": 0.96,
+        }]}
+        result = validate_academic_content(raw, source, "B.Sc. Life Science Semester II Assignment",
+                                           "source-test-1", "https://www.hnbgu.ac.in/a.pdf", "hash")
+        self.assertEqual(len(result["assignments"]), 1)
+        self.assertEqual(result["assignments"][0]["audience"]["semesters"], [2])
+
+    def test_structured_content_rejects_invented_dates_and_broad_bsc(self):
+        source = "B.Sc. Life Science Semester II Cell Biology practical record submission deadline 20 December 2026."
+        raw = {"assignments": [{
+            "title": "Cell Biology practical record", "description": "Submit the practical record.",
+            "due_date": "2026-12-25", "course": "B.Sc.", "semester": 2,
+            "subject": "Cell Biology", "confidence": 0.99,
+        }]}
+        result = validate_academic_content(raw, source, "B.Sc. Semester II Assignment",
+                                           "source-test-2", "https://www.hnbgu.ac.in/a.pdf", "hash")
+        self.assertEqual(result["assignments"], [])
+        self.assertEqual(len(result["review"]), 1)
+
+    def test_syllabus_topics_require_source_evidence_and_unit_number(self):
+        source = "B.Sc. Life Science Semester II Cell Biology Unit 1 Cell Structure and Function."
+        raw = {"syllabus_topics": [{
+            "subject": "Cell Biology", "unit_number": 1,
+            "topic_title": "Cell Structure and Function", "course": "B.Sc. Life Science",
+            "semester": 2, "confidence": 0.97,
+        }]}
+        result = validate_academic_content(raw, source, "B.Sc. Life Science Semester II Syllabus",
+                                           "source-test-3", "https://www.hnbgu.ac.in/s.pdf", "hash")
+        self.assertEqual(len(result["syllabus_topics"]), 1)
 
     def test_notice_without_pdf_keeps_source_page_and_no_attachment(self):
         item = {

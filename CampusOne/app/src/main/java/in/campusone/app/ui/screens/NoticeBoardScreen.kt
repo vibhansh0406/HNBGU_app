@@ -10,6 +10,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -77,6 +79,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import `in`.campusone.app.data.repository.AdminPermission
+import `in`.campusone.app.ui.viewmodel.AdminViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import `in`.campusone.app.R
@@ -165,6 +171,15 @@ fun NoticeBoardScreen(
             onFocusConsumed()
         }
     }
+
+    val moderationViewModel: AdminViewModel = hiltViewModel()
+    val moderationState by moderationViewModel.uiState.collectAsStateWithLifecycle()
+    val canModerateContent = moderationState.identity.isSuperAdmin ||
+        (moderationState.profile.role == UserRole.ADMIN &&
+            moderationState.identity.can(AdminPermission.MODERATE_REPORTS)) ||
+        (moderationState.profile.role == UserRole.MODERATOR &&
+            moderationState.profile.isModeratorApproved &&
+            moderationState.identity.can(AdminPermission.MODERATE_REPORTS))
 
     val canPost = uiState.profile.role == UserRole.CR ||
         uiState.profile.role == UserRole.ADMIN ||
@@ -355,6 +370,10 @@ fun NoticeBoardScreen(
                             onClick = {
                                 if (!notice.isRead) onMarkNoticeRead(notice.id)
                                 selectedNoticeId = notice.id
+                            },
+                            canModerateContent = canModerateContent,
+                            onModerateContent = { action ->
+                                moderationViewModel.moderateSharedContent("NOTICE", notice.id, action)
                             }
                         )
                     }
@@ -386,6 +405,10 @@ fun NoticeBoardScreen(
                             onClick = {
                                 if (!notice.isRead) onMarkNoticeRead(notice.id)
                                 selectedNoticeId = notice.id
+                            },
+                            canModerateContent = canModerateContent,
+                            onModerateContent = { action ->
+                                moderationViewModel.moderateSharedContent("NOTICE", notice.id, action)
                             }
                         )
                     }
@@ -426,12 +449,24 @@ private fun NoticeEmptyState(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
-private fun NoticeListCard(notice: NoticeItem, onClick: () -> Unit) {
+private fun NoticeListCard(
+    notice: NoticeItem,
+    onClick: () -> Unit,
+    canModerateContent: Boolean = false,
+    onModerateContent: ((String) -> Unit)? = null
+) {
+    var showContentActions by remember(notice.id) { mutableStateOf(false) }
+    var confirmDelete by remember(notice.id) { mutableStateOf(false) }
     C1SurfaceCard(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
+        onClick = null,
+        modifier = Modifier.fillMaxWidth().combinedClickable(
+            onClick = onClick,
+            onLongClick = {
+                if (canModerateContent && onModerateContent != null) showContentActions = true
+            }
+        ),
         containerColor = MaterialTheme.colorScheme.surface,
         borderColor = if (!notice.isRead) {
             MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
@@ -472,6 +507,34 @@ private fun NoticeListCard(notice: NoticeItem, onClick: () -> Unit) {
                         text = stringResource(R.string.new_badge),
                         tone = C1Tone.INFO
                     )
+                }
+                if (canModerateContent && onModerateContent != null) {
+                    DropdownMenu(
+                        expanded = showContentActions,
+                        onDismissRequest = { showContentActions = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(if (notice.isHidden) "Restore notice" else "Hold notice") },
+                            onClick = {
+                                showContentActions = false
+                                onModerateContent(if (notice.isHidden) "RESTORE" else "HIDE")
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(if (notice.isPinned) "Unpin notice" else "Pin notice") },
+                            onClick = {
+                                showContentActions = false
+                                onModerateContent(if (notice.isPinned) "UNPIN" else "PIN")
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Delete notice") },
+                            onClick = {
+                                showContentActions = false
+                                confirmDelete = true
+                            }
+                        )
+                    }
                 }
             }
 
@@ -530,6 +593,22 @@ private fun NoticeListCard(notice: NoticeItem, onClick: () -> Unit) {
                 }
             }
         }
+    }
+    if (confirmDelete && onModerateContent != null) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Delete notice?") },
+            text = { Text("This removes the notice for its entire audience.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDelete = false
+                    onModerateContent("DELETE")
+                }) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) { Text("Cancel") }
+            }
+        )
     }
 }
 
@@ -680,7 +759,11 @@ private fun NoticeDetail(
                                 } else {
                                     val resolved = if (sourceUrl.isNullOrBlank()) null
                                         else onResolveAttachmentUrl(sourceUrl).getOrNull()
-                                    if (resolved.isNullOrBlank() || !openUrl(context, resolved)) {
+                                    // Official university pages and result portals are not
+                                    // CampusOne Storage objects. Open the original HTTPS link
+                                    // when signing is not applicable.
+                                    val targetUrl = resolved ?: if (notice.attachmentType == AttachmentType.LINK) sourceUrl else null
+                                    if (targetUrl.isNullOrBlank() || !openUrl(context, targetUrl)) {
                                         snackbarHostState.showSnackbar(unavailableMessage)
                                     }
                                 }

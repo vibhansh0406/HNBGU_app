@@ -222,30 +222,40 @@ serve(async (req) => {
 
     // Verify the user's JWT and require Admin/Moderator notification privileges
     const token = authHeader.replace("Bearer ", "");
-    const { data: { user }, error: authError } = await supabase.auth.getUser(token);
+    // Trusted GitHub Actions ingestion may invoke this function with the
+    // service-role JWT. The secret is never shipped to Android or exposed to users.
+    const isTrustedServer = token === supabaseServiceKey;
+    const authResult = isTrustedServer
+      ? { data: { user: null }, error: null }
+      : await supabase.auth.getUser(token);
+    const user = authResult.data.user;
+    const authError = authResult.error;
 
-    if (authError || !user) {
+    if (!isTrustedServer && (authError || !user)) {
       return new Response(JSON.stringify({ ok: false, error: "Invalid or expired token" }), {
         status: 401,
         headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
       });
     }
 
-    // Only Admin and Moderator roles may use the college-wide push sender.
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role, college_id, college_name, course_id, course_name, semester, section, academic_session, verified_role, is_moderator_approved, moderator_scope, is_suspended")
-      .eq("id", user.id)
-      .single();
+    // Only Admin/approved Moderator/CR or the trusted ingestion worker may send.
+    const profileResult = isTrustedServer
+      ? { data: null }
+      : await supabase
+          .from("profiles")
+          .select("role, college_id, college_name, course_id, course_name, semester, section, verified_role, is_moderator_approved, moderator_scope, is_suspended")
+          .eq("id", user!.id)
+          .single();
+    const profile = profileResult.data;
 
     const isActiveProfile = profile != null && profile.is_suspended !== true;
     const isApprovedModerator = isActiveProfile && profile?.role === "MODERATOR" &&
       profile?.is_moderator_approved === true;
-    const canSendCollegeNotifications = isActiveProfile && (
+    const canSendCollegeNotifications = isTrustedServer || (isActiveProfile && (
       profile?.role === "SUPER_ADMIN" ||
       (profile?.role === "ADMIN" && profile?.verified_role === true) ||
       isApprovedModerator
-    );
+    ));
     const isSectionCr = isActiveProfile && profile?.role === "CR" && profile?.verified_role === true;
     if (!canSendCollegeNotifications && !isSectionCr) {
       return new Response(JSON.stringify({ ok: false, error: "Admin or Moderator access required" }), {
@@ -345,12 +355,13 @@ serve(async (req) => {
       const studentRows = await fetchAllRows<{
         id: string; college_name: string | null; course_id: string | null;
         semester: number | null; section: string | null;
-      }>((from, to) => supabase.from("profiles")
-        .select("id, college_name, course_id, semester, section")
-        .eq("role", "STUDENT")
-        .eq("college_id", profile?.college_id ?? "")
-        .order("id", { ascending: true })
-        .range(from, to));
+      }>((from, to) => {
+        let query = supabase.from("profiles")
+          .select("id, college_name, course_id, semester, section")
+          .eq("role", "STUDENT");
+        if (!isTrustedServer) query = query.eq("college_id", profile?.college_id ?? "");
+        return query.order("id", { ascending: true }).range(from, to);
+      });
 
       targetUserIds = studentRows.filter((student) => {
         const campusMatch = allCampuses || campuses.includes(String(student.college_name ?? ""));
@@ -454,6 +465,41 @@ serve(async (req) => {
         headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
       });
     }
+    }
+
+    // Optional durable inbox entry for a grouped digest. The stable key makes
+    // repeated worker attempts idempotent and never creates one inbox row per notice.
+    if (body.persist_inbox === true) {
+      if (!isTrustedServer) {
+        return new Response(JSON.stringify({ ok: false, error: "Only the trusted ingestion worker may persist automated digests." }), {
+          status: 403, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
+        });
+      }
+      const dedupeKey = String(body.dedupe_key || "");
+      if (!/^[a-f0-9]{24,64}$/i.test(dedupeKey)) {
+        return new Response(JSON.stringify({ ok: false, error: "A valid digest dedupe_key is required." }), {
+          status: 400, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
+        });
+      }
+      const createdAt = Date.now();
+      const inboxRows = targetUserIds.map((userId) => ({
+        id: "hnbgu_digest_" + dedupeKey + "_" + userId,
+        user_id: userId,
+        type: "ANNOUNCEMENT",
+        title,
+        body: notificationBody,
+        target_type: target_type || "NOTICE",
+        target_id: target_id || "",
+        is_read: false,
+        created_at: createdAt,
+      }));
+      for (let offset = 0; offset < inboxRows.length; offset += 500) {
+        const { error } = await supabase.from("notifications").upsert(
+          inboxRows.slice(offset, offset + 500),
+          { onConflict: "id", ignoreDuplicates: true },
+        );
+        if (error) throw new Error("Could not persist notification digest: " + error.message);
+      }
     }
 
     // Fetch tokens in bounded user batches and page each query. This avoids
