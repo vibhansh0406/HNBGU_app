@@ -214,7 +214,7 @@ def chat_completion(
             attempt_log.append({"provider": provider.name, "model": "", "status": "NO_MODELS"})
             continue
 
-        for model in models:
+        for model_index, model in enumerate(models):
             attempted += 1
             attempt = {"provider": provider.name, "model": model, "status": "ATTEMPTING"}
             attempt_log.append(attempt)
@@ -320,14 +320,18 @@ def chat_completion(
                 # only burns free-tier quota and delays the remaining providers.
                 if response.status_code in (401, 402, 403, 429):
                     # OpenRouter's free router alias can be rate-limited while
-                    # individual :free model IDs remain usable. Try those models
-                    # before cooling down the whole provider.
+                    # individual :free model IDs remain usable.
                     if (
                         provider.name == "openrouter"
                         and model == "openrouter/free"
                         and response.status_code == 429
                     ):
                         failures.append("openrouter/free router alias rate-limited; trying direct free model IDs")
+                        continue
+                    # Free-tier throttling can be model-specific. Try one alternate
+                    # model on Groq/OpenRouter before cooling down the provider.
+                    if response.status_code == 429 and provider.name in ("groq", "openrouter") and model_index == 0:
+                        failures.append(f"{provider.name}/{model}: HTTP 429; trying one alternate model")
                         continue
                     _PROVIDER_COOLDOWNS[provider.name] = f"HTTP_{response.status_code}"
                     break
