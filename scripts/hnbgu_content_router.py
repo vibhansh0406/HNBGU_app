@@ -62,6 +62,9 @@ def _validated_scope(item: dict, title: str, source: str):
         return None
     if semester is None and len(source_semesters) == 1:
         semester = next(iter(source_semesters))
+    # Never publish cohort-specific work or curriculum without a verified semester.
+    if semester is None:
+        return None
     return scope, semester
 
 
