@@ -143,6 +143,8 @@ ACADEMIC_DOCUMENT_KEYWORDS = (
     "end semester", "practical examination", "exam form", "examination form",
     "admit card", "academic schedule", "semester schedule",
     "back paper examination", "internal assessment",
+    "assignment", "project work", "submission deadline", "syllabus",
+    "course curriculum", "course outline", "unit wise", "unit-wise",
 )
 
 NOTICE_ROW_KEYWORDS = (
