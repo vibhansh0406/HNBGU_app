@@ -80,7 +80,7 @@ returns integer
 language plpgsql
 security definer
 set search_path = public
-as $
+as $campusone$
 declare
   v_inserted integer := 0;
 begin
@@ -126,7 +126,7 @@ begin
   get diagnostics v_inserted = row_count;
   return v_inserted;
 end;
-$;
+$campusone$;
 
 revoke all on function public.campusone_replace_academic_document_events(text, jsonb) from public, anon, authenticated;
 grant execute on function public.campusone_replace_academic_document_events(text, jsonb) to service_role;
