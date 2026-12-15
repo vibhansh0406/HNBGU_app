@@ -1306,6 +1306,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     "ai_provider": ai_trace.get("provider", ""),
                     "ai_model": ai_trace.get("model", ""),
                     "ai_response": ai_trace.get("response", ""),
+                    "ai_attempts": ai_trace.get("attempts", []),
                     "extracted_events": extracted_events,
                     "result_reason": (
                         "Diagnostic only: would publish; no content was changed."
