@@ -440,6 +440,17 @@ class HnbguMonitorTests(unittest.TestCase):
             "Regarding Submission of internal theory & internal-external"
         ))
 
+    def test_generic_notice_title_can_be_academic_when_pdf_has_strong_context(self):
+        self.assertTrue(is_student_academic_document_candidate(
+            "Notification No. 421",
+            "Assignment submission deadline for BSc Semester II students. "
+            "Submit the internal assignment by the date mentioned below.",
+        ))
+        self.assertFalse(is_student_academic_document_candidate(
+            "Notification No. 421",
+            "This notice mentions a course, students and an examination in passing.",
+        ))
+
     def test_staff_recruitment_exam_and_convocation_are_not_student_academic_candidates(self):
         self.assertFalse(is_student_academic_document_candidate(
             "Notice-Screening Result and Schedule of Examination for promotion under LDCE of Assistant Registrar-2026",
