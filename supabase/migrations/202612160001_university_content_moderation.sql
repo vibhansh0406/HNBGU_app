@@ -250,3 +250,119 @@ end;
 $$;
 
 notify pgrst, 'reload schema';
+
+
+-- Keep inbox delivery aligned with the new AudienceTarget contract used by
+-- Android. The previous trigger only understood legacy keys (courses/years),
+-- so new courseIds/campuses targets could notify students who cannot see the
+-- corresponding notice in their Notice Board.
+create or replace function public.campusone_notice_notify()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $function$
+declare
+  v_now bigint := (extract(epoch from now()) * 1000)::bigint;
+  v_author_id uuid;
+  v_college_id text;
+  v_uses_new_audience boolean;
+begin
+  v_author_id := case
+    when new.author_uid ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+      then new.author_uid::uuid
+    else new.posted_by
+  end;
+
+  select p.college_id
+    into v_college_id
+    from public.profiles p
+   where p.id = v_author_id;
+
+  if v_college_id is null then
+    raise exception 'Notice author must have a valid college profile';
+  end if;
+
+  v_uses_new_audience := coalesce(new.audience, '{}'::jsonb) ?| array[
+    'isEntireUniversity', 'allCampuses', 'campuses',
+    'allCourses', 'courseIds', 'allSemesters', 'semesters',
+    'allSections', 'sections'
+  ];
+
+  insert into public.notifications (
+    id, user_id, type, title, body, target_type, target_id, is_read, created_at
+  )
+  select
+    'notice_' || new.id::text || '_' || p.id::text,
+    p.id,
+    case when coalesce(new.is_official, false) then 'ANNOUNCEMENT' else 'NOTICE' end,
+    coalesce(new.title, ''),
+    left(coalesce(new.body, ''), 200),
+    'NOTICE',
+    new.id::text,
+    false,
+    v_now
+  from public.profiles p
+  where p.role = 'STUDENT'
+    and p.college_id = v_college_id
+    and p.id <> v_author_id
+    and (
+      coalesce(new.section_key, 'global') = 'global'
+      or coalesce(new.section_key, '') =
+        p.college_id || '_' || p.course_id || '_sem' || p.semester || '_sec' || p.section
+    )
+    and (
+      case when v_uses_new_audience then
+        coalesce((new.audience ->> 'isEntireUniversity')::boolean, false)
+        or (
+          (
+            coalesce((new.audience ->> 'allCampuses')::boolean, false)
+            or (coalesce(new.audience -> 'campuses', '[]'::jsonb) ? p.college_name)
+          )
+          and (
+            coalesce((new.audience ->> 'allCourses')::boolean, false)
+            or (coalesce(new.audience -> 'courseIds', '[]'::jsonb) ? p.course_id)
+          )
+          and (
+            coalesce((new.audience ->> 'allSemesters')::boolean, false)
+            or exists (
+              select 1
+                from jsonb_array_elements_text(coalesce(new.audience -> 'semesters', '[]'::jsonb)) s(value)
+               where s.value = p.semester::text
+            )
+          )
+          and (
+            coalesce((new.audience ->> 'allSections')::boolean, false)
+            or (coalesce(new.audience -> 'sections', '[]'::jsonb) ? upper(p.section))
+          )
+        )
+      else
+        (coalesce(jsonb_array_length(new.audience -> 'courses'), 0) = 0
+          or (new.audience -> 'courses') ? p.course_id)
+        and (coalesce(jsonb_array_length(new.audience -> 'semesters'), 0) = 0
+          or (new.audience -> 'semesters') ? p.semester::text)
+        and (coalesce(jsonb_array_length(new.audience -> 'years'), 0) = 0
+          or (new.audience -> 'years') ? (((p.semester + 1) / 2)::text))
+        and (coalesce(jsonb_array_length(new.audience -> 'sections'), 0) = 0
+          or (new.audience -> 'sections') ? upper(p.section))
+        and (coalesce(jsonb_array_length(new.audience -> 'subjects'), 0) = 0
+          or exists (
+            select 1
+              from public.subjects s
+             where s.id in (select jsonb_array_elements_text(new.audience -> 'subjects'))
+               and s.section_key = p.college_id || '_' || p.course_id || '_sem' || p.semester || '_sec' || p.section
+          ))
+        and (coalesce(jsonb_array_length(new.audience -> 'sessions'), 0) = 0
+          or (
+            nullif(p.academic_session, '') is not null
+            and (new.audience -> 'sessions') ? p.academic_session
+          ))
+      end
+    )
+  on conflict (id) do nothing;
+
+  return null;
+end;
+$function$;
+
+notify pgrst, 'reload schema';
