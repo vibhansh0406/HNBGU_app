@@ -37,6 +37,22 @@ class HnbguMonitorTests(unittest.TestCase):
             "https://hnbgu.ac.in/school/agriculturescience/forestry/srinagar/about-department"
         ))
 
+    def test_monitor_events_refresh_a_throttled_run_heartbeat(self):
+        import hnbgu_monitor
+        from unittest.mock import patch
+        hnbgu_monitor._HEARTBEAT_LAST_WRITE = 0.0
+        with patch.object(hnbgu_monitor.SESSION, "post") as post, patch.object(
+            hnbgu_monitor, "monitor_update_run"
+        ) as update, patch.object(hnbgu_monitor.time, "monotonic", return_value=1000.0):
+            post.return_value.raise_for_status.return_value = None
+            hnbgu_monitor.monitor_event(
+                "https://project.supabase.co", "service-key", "run-uuid",
+                "fetch", "Heartbeat test",
+            )
+        update.assert_called_once_with(
+            "https://project.supabase.co", "service-key", "run-uuid", {}
+        )
+
     def test_archive_window_excludes_old_rows_but_keeps_recent_and_undated(self):
         from hnbgu_monitor import is_archived_source_item
         now_ms = 1797336000000  # 2026-12-15 UTC
