@@ -37,7 +37,7 @@ jobs:
           if [ "${{ github.event_name }}" = "workflow_call" ]; then
             RELEASE_TAG="$INPUT_RELEASE_TAG"
           else
-            RELEASE_TAG="$RELEASE_TAG"
+            RELEASE_TAG="$GITHUB_REF_NAME"
           fi
           if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\\.[0-9]+\\.[0-9]+$ ]]; then
             echo "::error::Release tag must use vMAJOR.MINOR.PATCH."
@@ -60,7 +60,7 @@ jobs:
             echo "::error::Release tag must use vMAJOR.MINOR.PATCH (for example v1.0.1)."
             exit 1
           fi
-          VERSION_NAME="${GITHUB_REF_NAME#v}"
+          VERSION_NAME="${RELEASE_TAG#v}"
           VERSION_CODE=$((300000 + GITHUB_RUN_NUMBER))
           {
             echo "VERSION_NAME=$VERSION_NAME"
