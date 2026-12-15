@@ -66,6 +66,23 @@ class AcademicContentValidationTests(unittest.TestCase):
         self.assertEqual(result["assignments"], [])
         self.assertEqual(len(result["review"]), 1)
 
+    def test_generic_bsc_scope_is_not_broadcast(self):
+        raw = {"assignments": [{
+            "title": "Cell Biology practical record",
+            "description": "Submit the practical record.",
+            "due_date": "2026-12-20",
+            "course": "B.Sc.",
+            "semester": 2,
+            "subject": "Cell Biology",
+            "confidence": 0.99,
+        }]}
+        result = validate_academic_content(
+            raw, self.source, "B.Sc. Semester II Assignment",
+            "source-doc-broad", "https://www.hnbgu.ac.in/notice.pdf", "hash-broad",
+        )
+        self.assertEqual(result["assignments"], [])
+        self.assertEqual(len(result["review"]), 1)
+
     def test_syllabus_topics_require_unit_and_source_evidence(self):
         raw = {"syllabus_topics": [{
             "subject": "Cell Biology",
