@@ -61,7 +61,7 @@ create or replace function public.campusone_publish_academic_content(
 ) returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_assignments integer := 0;
@@ -212,7 +212,7 @@ create or replace function public.campusone_list_academic_review_queue(p_limit i
 returns setof public.academic_content_review_queue
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 begin
   if not public.campusone_is_owner() then
@@ -231,7 +231,7 @@ create or replace function public.campusone_dismiss_academic_review(p_id text)
 returns boolean
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 begin
   if not public.campusone_is_owner() then
