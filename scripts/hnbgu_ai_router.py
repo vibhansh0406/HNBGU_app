@@ -146,8 +146,10 @@ def _candidate_models(provider: Provider, api_key: str, session: requests.Sessio
     configured = _models_for(provider)
     live = _discover_models(provider, api_key, session)
     if live is None:
-        # Catalogue endpoints are not always available; keep known-good IDs usable.
-        return configured
+        # Catalogue endpoints are not always available; keep configured IDs usable,
+        # but still skip models already confirmed retired by an earlier 404.
+        retired = _RETIRED_MODELS.setdefault(provider.name, set())
+        return [model for model in configured if model not in retired][:8]
     if provider.name == "openrouter":
         # Only free IDs and the free router alias may ever be attempted.
         free_ids = {model for model in live if model.endswith(":free")}
