@@ -8,7 +8,7 @@ on:
       - 'scripts/**'
       - '.github/workflows/hnbgu-monitor.yml'
   pull_request:
-    branches: [main]
+    branches: [main, feat/university-intelligence-content-moderation]
     paths:
       - 'scripts/**'
       - '.github/workflows/hnbgu-monitor.yml'
