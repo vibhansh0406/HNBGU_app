@@ -312,9 +312,9 @@ class SupabaseSyncRepository @Inject constructor(
     suspend fun dismissAcademicReview(id: String): Boolean {
         if (!isSyncedEnabled() || id.isBlank()) return false
         val result = supabaseClient.from("academic_content_review_queue")
-            .update(mapOf("status" to "REJECTED", "updated_at" to System.currentTimeMillis()))
             .eq("id", id)
             .eq("status", "PENDING")
+            .update(mapOf("status" to "REJECTED", "updated_at" to System.currentTimeMillis()))
             .execute()
         if (!result.isSuccess) {
             logFailure("academic review dismissal", result.error)
