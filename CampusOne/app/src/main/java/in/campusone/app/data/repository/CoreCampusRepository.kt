@@ -624,6 +624,7 @@ class CoreCampusRepository @Inject constructor(
                     category = entity.category,
                     priority = entity.priority,
                     isOfficial = entity.isOfficial,
+                    isHidden = entity.isHidden,
                     authorUid = entity.authorUid,
                     authorName = entity.authorName,
                     authorRole = entity.authorRole,
