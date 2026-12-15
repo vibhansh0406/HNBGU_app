@@ -1049,13 +1049,21 @@ private fun <T> ModeratorContentCard(
             title = { Text("Delete $title?") },
             text = { Text("This permanently removes the item for its audience.") },
             confirmButton = {
-                TextButton(onClick = {
-                    pendingDeleteId = null
-                    onDelete?.invoke(id)
-                }) { Text("Delete") }
+                C1Button(
+                    text = "Delete",
+                    onClick = {
+                        pendingDeleteId = null
+                        onDelete?.invoke(id)
+                    },
+                    intent = C1ButtonIntent.DANGER
+                )
             },
             dismissButton = {
-                TextButton(onClick = { pendingDeleteId = null }) { Text("Cancel") }
+                C1Button(
+                    text = "Cancel",
+                    onClick = { pendingDeleteId = null },
+                    intent = C1ButtonIntent.GHOST
+                )
             }
         )
     }
