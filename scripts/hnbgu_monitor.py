@@ -143,8 +143,9 @@ ACADEMIC_DOCUMENT_KEYWORDS = (
     "end semester", "practical examination", "exam form", "examination form",
     "admit card", "academic schedule", "semester schedule",
     "back paper examination", "internal assessment",
-    "assignment", "project work", "submission deadline", "syllabus",
-    "course curriculum", "course outline", "unit wise", "unit-wise",
+    "assignment", "project work", "submission deadline", "last date for submission",
+    "syllabus", "curriculum", "course structure", "scheme of examination",
+    "exam time table", "course curriculum", "course outline", "unit wise", "unit-wise",
 )
 
 NOTICE_ROW_KEYWORDS = (
@@ -1431,7 +1432,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                 structured_trace: dict = {"status": "NOT_INVOKED", "reason": "Document did not match an academic structured-content candidate."}
                 structured_result = {"assignments": 0, "exams": 0, "syllabus_topics": 0, "review": 0}
                 structured_candidate = bool(data and re.search(
-                    r"\b(assignment|assignments|project work|submission deadline|last date of submission|date sheet|datesheet|examination schedule|syllabus|course curriculum|unit[- ]wise|course outline)\b",
+                    r"\b(assignment|assignments|project work|submission deadline|last date (of|for) submission|date sheet|datesheet|examination schedule|exam time table|scheme of examination|syllabus|curriculum|course structure|course curriculum|unit[- ]wise|course outline)\b",
                     (item.get("title", "") + " " + pdf_text[:5000]), re.I,
                 ))
                 if structured_candidate:
@@ -1473,7 +1474,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                 structured_published_count = sum(structured_result.get(k, 0) for k in ("assignments", "exams", "syllabus_topics"))
                 structured_proposed_count = sum(len(structured_content.get(k, [])) for k in ("assignments", "exams", "syllabus_topics"))
                 route_only_document = structured_candidate and structured_proposed_count > 0 and (dry_run or structured_published_count > 0) and bool(re.search(
-                    r"\b(assignment|assignments|project work|date sheet|datesheet|examination schedule|syllabus|course curriculum|unit[- ]wise|course outline)\b",
+                    r"\b(assignment|assignments|project work|date sheet|datesheet|examination schedule|exam time table|scheme of examination|syllabus|curriculum|course structure|course curriculum|unit[- ]wise|course outline)\b",
                     item.get("title", ""), re.I,
                 ))
                 if not route_only_document:
