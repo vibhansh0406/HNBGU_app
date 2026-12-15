@@ -110,11 +110,10 @@ class AIRouterTests(unittest.TestCase):
                 {"id": "llama-3.3-70b-versatile"},
             ]},
         )
-        # Groq's two live models fail; SambaNova catalogue is unavailable in this
-        # fake session, so the configured SambaNova model is the final fallback.
+        # Groq's live models fail; the same live catalogue is exposed to SambaNova.
         result = chat_completion([{"role": "user", "content": "test"}], session=session)
         self.assertEqual(result["_campusone_ai_provider"], "sambanova")
-        self.assertEqual(session.posted_models[-1][1], "Meta-Llama-3.3-70B-Instruct")
+        self.assertEqual(session.posted_models[-1][1], "llama-4-scout-17b-instruct")
 
     def test_openrouter_dynamic_discovery_never_uses_paid_models(self):
         os.environ.update({
