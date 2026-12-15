@@ -100,4 +100,5 @@ jobs:
           check "assignment source idempotency index" "select to_regclass('public.assignments_source_item_key_uidx') is not null"
           check "exam and syllabus audience scopes" "select exists(select 1 from information_schema.columns where table_schema='public' and table_name='exams' and column_name='audience') and exists(select 1 from information_schema.columns where table_schema='public' and table_name='syllabus_topics' and column_name='audience')"
           check "structured monitor AI telemetry" "select exists(select 1 from information_schema.columns where table_schema='public' and table_name='hnbgu_monitor_run_items' and column_name='structured_ai_attempts')"
+          check "academic document source version index" "select exists(select 1 from information_schema.columns where table_schema='public' and table_name='academic_document_scans' and column_name='source_version')"
           exit $fail
