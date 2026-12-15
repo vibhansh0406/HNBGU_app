@@ -62,14 +62,23 @@ jobs:
           if [ "$EVENT" = "workflow_dispatch" ]; then
             TAG="$IN_TAG"; CODE="$IN_CODE"; MIN="$IN_MIN"; NOTES="$IN_NOTES"; DOWN="$IN_DOWN"
           else
-            # Same formula as release.yml: VERSION_CODE = 300000 + that run's number.
             if [ "$RUN_NAME" = "Publish CampusOne v1.1.5" ]; then
-              TAG="v1.1.5"
+              # The one-time v1.1.5 workflow used run number 2.
+              TAG="v1.1.5"; CODE=300002
             else
               TAG="$RUN_TAG"
+              VERSION_NAME="${TAG#v}"
+              IFS='.' read -r MAJOR MINOR PATCH <<< "$VERSION_NAME"
+              MAJOR_NUM=$((10#$MAJOR))
+              MINOR_NUM=$((10#$MINOR))
+              PATCH_NUM=$((10#$PATCH))
+              if (( MAJOR_NUM > 2099 || MINOR_NUM > 999 || PATCH_NUM > 999 )); then
+                echo "::error::Version segments exceed the supported Android versionCode range."
+                exit 1
+              fi
+              CODE=$((MAJOR_NUM * 1000000 + MINOR_NUM * 1000 + PATCH_NUM))
             fi
-            # Same formula as release.yml: VERSION_CODE = 300000 + that run\x27s number.
-            CODE=$((300000 + RUN_NUMBER)); MIN=""; NOTES=""; DOWN="false"
+            MIN=""; NOTES=""; DOWN="false"
           fi
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Tag '$TAG' must look like v1.2.3"; exit 1; }
           [[ "$CODE" =~ ^[0-9]+$ ]] || { echo "::error::version_code must be a number"; exit 1; }
