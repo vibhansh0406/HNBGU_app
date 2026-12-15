@@ -9,7 +9,7 @@ alter table public.assignments
   add column if not exists extraction_confidence numeric(4,3);
 
 alter table public.exams
-  add column if not exists audience jsonb not null default '{"isEntireUniversity":false,"allCampuses":true,"campuses":[],"allCourses":true,"courseIds":[],"allSemesters":true,"semesters":[],"allSections":true,"sections":[]}'::jsonb,
+  add column if not exists audience jsonb not null default '{"isEntireUniversity":false,"allCampuses":false,"campuses":[],"allCourses":false,"courseIds":[],"allSemesters":false,"semesters":[],"allSections":false,"sections":[]}'::jsonb,
   add column if not exists source_document_key text,
   add column if not exists source_item_key text,
   add column if not exists source_url text not null default '',
@@ -18,7 +18,7 @@ alter table public.exams
   add column if not exists extraction_confidence numeric(4,3);
 
 alter table public.syllabus_topics
-  add column if not exists audience jsonb not null default '{"isEntireUniversity":false,"allCampuses":true,"campuses":[],"allCourses":true,"courseIds":[],"allSemesters":true,"semesters":[],"allSections":true,"sections":[]}'::jsonb,
+  add column if not exists audience jsonb not null default '{"isEntireUniversity":false,"allCampuses":false,"campuses":[],"allCourses":false,"courseIds":[],"allSemesters":false,"semesters":[],"allSections":false,"sections":[]}'::jsonb,
   add column if not exists source_document_key text,
   add column if not exists source_item_key text,
   add column if not exists source_url text not null default '',
