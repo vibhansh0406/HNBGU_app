@@ -29,10 +29,12 @@ Optional GitHub Actions variables:
 - `HNBGU_AI_PROVIDER_ORDER`: e.g. `groq,openrouter`. Cloudflare is appended as a final fallback when its credentials are configured.
 - `HNBGU_GROQ_MODELS`, `HNBGU_OPENROUTER_MODELS`,
   `HNBGU_CLOUDFLARE_MODELS`: comma-separated model IDs.
-- Cloudflare defaults to `@cf/google/gemma-4-26b-a4b-it`, then
-  `@cf/meta/llama-3.1-8b-instruct-fast` and `@cf/openai/gpt-oss-20b`.
-  The deprecated non-fast Llama 3.1 ID is not used. Cloudflare model catalogue
-  discovery is disabled; configured IDs are attempted directly.
+- Cloudflare defaults to `@cf/meta/llama-3.1-8b-instruct-fast` first,
+  followed by `@cf/google/gemma-4-26b-a4b-it` and `@cf/openai/gpt-oss-20b`.
+  Live diagnostic traffic confirmed the fast route responds where Gemma 4 can
+  time out on a large date sheet. The deprecated non-fast Llama 3.1 ID is not
+  used. Cloudflare model catalogue discovery is disabled; configured IDs are
+  attempted directly.
 
 For every scheduled monitor run, the router queries each provider's live model
 catalogue where supported. Newly listed general-purpose chat/instruct models are

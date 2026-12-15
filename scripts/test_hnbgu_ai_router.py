@@ -264,10 +264,10 @@ class AIRouterTests(unittest.TestCase):
         )
         self.assertEqual(session.posted_models, [
             ("https://api.cloudflare.com/client/v4/accounts/test-account/ai/v1/chat/completions",
-             "@cf/google/gemma-4-26b-a4b-it")
+             "@cf/meta/llama-3.1-8b-instruct-fast")
         ])
         self.assertEqual(result["_campusone_ai_provider"], "cloudflare")
-        self.assertEqual(result["_campusone_ai_model"], "@cf/google/gemma-4-26b-a4b-it")
+        self.assertEqual(result["_campusone_ai_model"], "@cf/meta/llama-3.1-8b-instruct-fast")
 
 
 

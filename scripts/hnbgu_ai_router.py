@@ -39,8 +39,10 @@ PROVIDERS: dict[str, Provider] = {
         "DeepSeek-V3.1", "gpt-oss-120b",
     )),
     "cloudflare": Provider("cloudflare", "CLOUDFLARE_API_TOKEN", "https://api.cloudflare.com/client/v4/accounts", (
-        "@cf/google/gemma-4-26b-a4b-it",
+        # Live diagnostic confirmed the fast 8B route responds while Gemma 4
+        # can exceed the request timeout for multi-page date sheets.
         "@cf/meta/llama-3.1-8b-instruct-fast",
+        "@cf/google/gemma-4-26b-a4b-it",
         "@cf/openai/gpt-oss-20b",
     ), account_env="CLOUDFLARE_ACCOUNT_ID", catalogue_supported=False),
 }
