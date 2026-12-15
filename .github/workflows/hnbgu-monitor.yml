@@ -32,7 +32,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && 'hnbgu-monitor-validation' || 'hnbgu-official-monitor' }}
+  group: ${{ github.event_name == 'pull_request' && format('hnbgu-monitor-validation-{0}', github.event.pull_request.head.sha) || 'hnbgu-official-monitor' }}
   cancel-in-progress: false
 
 jobs:
