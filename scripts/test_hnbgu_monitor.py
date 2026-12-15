@@ -367,6 +367,18 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertIn("btech_cse", result["audience"]["courseIds"])
         self.assertNotIn("bsc_cs", result["audience"]["courseIds"])
 
+    def test_professional_courses_notice_does_not_narrow_to_first_pdf_course(self):
+        result = classify_content(
+            "Revised Date Sheet for Professional Courses – 2026",
+            "BBA examinations are listed in the first part. BCA and MBA are also included.",
+        )
+        self.assertEqual(result["audience"], {"isEntireUniversity": True})
+        self.assertTrue(result["audience_review_required"])
+        self.assertFalse(result["notify"])
+        self.assertFalse(result["important"])
+        self.assertIn("Professional programmes", result["scope"])
+        self.assertNotIn("bba", result["audience"].get("courseIds", []))
+
     def test_bds_mds_notice_cannot_fall_back_to_bsc_microbiology_from_pdf_text(self):
         result = classify_content(
             "Examination schedule BDS and MDS 2025-26",
