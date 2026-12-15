@@ -356,11 +356,8 @@ begin
              where s.id in (select jsonb_array_elements_text(new.audience -> 'subjects'))
                and s.section_key = p.college_id || '_' || p.course_id || '_sem' || p.semester || '_sec' || p.section
           ))
-        and (coalesce(jsonb_array_length(new.audience -> 'sessions'), 0) = 0
-          or (
-            nullif(p.academic_session, '') is not null
-            and (new.audience -> 'sessions') ? p.academic_session
-          ))
+        -- profiles has no academic_session column; legacy session audience
+        -- targeting cannot be evaluated against the canonical profile schema.
       end
     )
   on conflict (id) do nothing;
