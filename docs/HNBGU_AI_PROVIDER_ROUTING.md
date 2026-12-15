@@ -13,7 +13,6 @@ Add any combination of these GitHub Actions secrets. Never commit API keys.
 | --- | --- | --- |
 | `GROQ_API_KEY` | Groq | Multiple configured/live models tried in order |
 | `OPENROUTER_API_KEY` | OpenRouter | Uses `openrouter/free` and only free model variants |
-| `GEMINI_API_KEY` | Google AI Studio | Gemini free-tier API |
 | `SAMBANOVA_API_KEY` | SambaNova Cloud | Free-tier quota is limited |
 
 Together AI, Fireworks AI, Cerebras and Mistral are intentionally not included in
@@ -27,9 +26,9 @@ Without a key, a provider is skipped. Existing Groq key continues to work.
 
 Optional GitHub Actions variables:
 
-- `HNBGU_AI_PROVIDER_ORDER`: e.g. `groq,openrouter,gemini,sambanova`.
+- `HNBGU_AI_PROVIDER_ORDER`: e.g. `groq,openrouter,sambanova`.
 - `HNBGU_GROQ_MODELS`, `HNBGU_OPENROUTER_MODELS`,
-  `HNBGU_GEMINI_MODELS`, `HNBGU_SAMBANOVA_MODELS`: comma-separated model IDs.
+  `HNBGU_SAMBANOVA_MODELS`: comma-separated model IDs.
 
 For each provider, the router tries multiple models in order. It checks the
 provider's model catalogue where supported, skips configured model IDs that have
