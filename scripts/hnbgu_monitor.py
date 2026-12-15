@@ -996,7 +996,13 @@ def existing_academic_scans(api_url: str, service_key: str) -> dict[str, str] | 
         print("INFO academic document pipeline is waiting for its Supabase migration")
         return None
     response.raise_for_status()
-    return {row["source_key"]: row.get("source_hash", "") for row in response.json() if row.get("source_key")}
+    return {
+        row["source_key"]: {
+            "source_hash": row.get("source_hash", ""),
+            "source_version": row.get("source_version", ""),
+        }
+        for row in response.json() if row.get("source_key")
+    }
 
 
 def publish_academic_events(
@@ -1055,10 +1061,11 @@ def publish_structured_academic_content(api_url: str, service_key: str, source_d
 
 
 def record_academic_scan(api_url: str, service_key: str, source_key: str,
-                         source_hash: str, source_url: str, event_count: int, status: str) -> None:
+                         source_hash: str, source_url: str, event_count: int, status: str,
+                         source_version: str = "") -> None:
     payload = {
         "source_key": source_key, "source_hash": source_hash, "source_url": source_url,
-        "event_count": event_count, "status": status,
+        "source_version": source_version, "event_count": event_count, "status": status,
         "scanned_at": int(datetime.now(timezone.utc).timestamp() * 1000),
     }
     response = SESSION.post(
@@ -1277,76 +1284,36 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                         ))
                     )
                     source_key = hashlib.sha256(identity.encode("utf-8")).hexdigest()
-                    item_rows.append({
-                        **item_record,
-                        "source_key": source_key,
-                        "decision": "SKIPPED",
-                        "result_reason": (
-                            f"Archived source older than {ARCHIVE_WINDOW_DAYS} days; "
-                            "kept out of the live student feed."
-                        ),
-                    })
-                    archived_skipped += 1
-                    skipped += 1
-                    monitor_event(
-                        api_url, service_key, run_id, "archive",
-                        f"Skipped archived source: {item['title']}",
-                        details={
-                            "source_key": source_key,
-                            "published_at": item["source_last_updated"],
-                            "archive_window_days": ARCHIVE_WINDOW_DAYS,
-                        },
-                    )
-                    if len(item_rows) >= 10:
-                        save_monitor_items(api_url, service_key, item_rows)
-                        item_rows.clear()
-                    continue
-
-                linked = ""
-                if item["source_link"]:
-                    try:
-                        linked = pdf_from_landing_page(item["source_link"])
-                    except Exception as exc:
-                        # Keep the record and its newly discovered official URL visible.
-                        print(f"WARNING resolving document for {item['title']}: {exc}")
-
-                # A stable source URL is the identity. A changed title/date/PDF becomes
-                # an update to this row; a newly generated URL naturally becomes new content.
-                identity = (
-                    canonical_url(item["source_link"])
-                    if item["source_link"]
-                    else "\n".join((
-                        canonical_url(item["source_page_url"]),
-                        item["title"].casefold(),
-                        item["source_last_updated"],
-                    ))
-                )
-                source_key = hashlib.sha256(identity.encode("utf-8")).hexdigest()
                 previous = known.get(source_key, {})
                 has_published_date = bool(item["source_last_updated"].strip())
                 same_version = previous.get("last_updated") == item["source_last_updated"]
-                needs_document_retry = bool(linked and not previous.get("attachment_url"))
+                needs_document_retry = bool(linked and previous and not previous.get("attachment_url"))
                 # Earlier monitor versions stored empty audience JSON. Reprocess those
                 # records once so existing notices are routed to the right cohorts.
                 needs_reclassification = bool(previous) and not previous.get("audience")
                 academic_candidate = is_academic_document_candidate(item["title"], linked)
+                scan_entry = scanned_documents.get(source_key, {}) if scanned_documents is not None else {}
+                same_academic_source_version = (
+                    academic_candidate
+                    and bool(scan_entry)
+                    and scan_entry.get("source_version") == item_fingerprint
+                )
                 needs_academic_scan = (
                     scanned_documents is not None
                     and bool(linked)
                     and academic_candidate
-                    and (
-                        source_key not in scanned_documents
-                        or scanned_documents.get(source_key) != previous.get("source_hash")
-                    )
+                    and not same_academic_source_version
                 )
 
-                # Fingerprint new undated documents once. Previously ingested
-                # undated, non-academic links are not downloaded on every cycle.
-                needs_unknown_date_fingerprint = not has_published_date and not previous
+                # Fingerprint new undated documents once. Academic-only sources use
+                # their persistent scan version instead of downloading every cycle.
+                needs_unknown_date_fingerprint = (
+                    not has_published_date and not previous and not same_academic_source_version
+                )
                 attachment_url = previous.get("attachment_url", "") if same_version else ""
                 data = None
                 if linked and (
-                    not same_version
+                    (not same_version and not same_academic_source_version)
                     or needs_document_retry
                     or needs_unknown_date_fingerprint
                     or needs_reclassification
@@ -1382,6 +1349,18 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                         if previous and not has_published_date else item_fingerprint
                     )
                 )
+
+                if same_academic_source_version and not previous and data is None:
+                    skipped += 1
+                    item_rows.append({
+                        **item_record, "source_key": source_key, "decision": "UNCHANGED",
+                        "category": "ACADEMIC", "importance": "ROUTINE",
+                        "notify_students": False, "audience": {},
+                        "source_hash": scan_entry.get("source_hash", ""),
+                        "ai_status": "SKIPPED_SAME_SOURCE_VERSION",
+                        "result_reason": "Academic source version already processed; skipped to prevent repeated PDF downloads and AI extraction.",
+                    })
+                    continue
 
                 if has_published_date and same_version and not needs_document_retry and not needs_reclassification and not needs_academic_scan:
                     skipped += 1
