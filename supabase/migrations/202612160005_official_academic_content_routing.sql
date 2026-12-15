@@ -53,6 +53,7 @@ revoke all on public.academic_content_review_queue from anon, authenticated;
 grant all on public.academic_content_review_queue to service_role;
 
 create or replace function public.campusone_publish_academic_content(
+  p_source_document_key text,
   p_assignments jsonb default '[]'::jsonb,
   p_exams jsonb default '[]'::jsonb,
   p_syllabus_topics jsonb default '[]'::jsonb
@@ -66,6 +67,16 @@ declare
   v_exams integer := 0;
   v_topics integer := 0;
 begin
+  if p_source_document_key is null or length(trim(p_source_document_key)) = 0 then
+    raise exception 'Source document key is required';
+  end if;
+
+  -- Replace the structured records for this source as one transaction. This
+  -- removes stale assignments/exams/topics when an official PDF is revised.
+  delete from public.assignments where source_document_key = p_source_document_key;
+  delete from public.exams where source_document_key = p_source_document_key;
+  delete from public.syllabus_topics where source_document_key = p_source_document_key;
+
   if jsonb_typeof(coalesce(p_assignments,'[]'::jsonb)) <> 'array'
      or jsonb_typeof(coalesce(p_exams,'[]'::jsonb)) <> 'array'
      or jsonb_typeof(coalesce(p_syllabus_topics,'[]'::jsonb)) <> 'array' then
@@ -186,5 +197,5 @@ begin
   return jsonb_build_object('assignments',v_assignments,'exams',v_exams,'syllabus_topics',v_topics);
 end;
 $$;
-revoke all on function public.campusone_publish_academic_content(jsonb,jsonb,jsonb) from public, anon, authenticated;
+revoke all on function public.campusone_publish_academic_content(text,jsonb,jsonb,jsonb) from public, anon, authenticated;
 grant execute on function public.campusone_publish_academic_content(jsonb,jsonb,jsonb) to service_role;
