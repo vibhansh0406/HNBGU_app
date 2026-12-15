@@ -120,7 +120,7 @@ def _rank_live_models(models: set[str], provider_name: str) -> list[str]:
 
     def rank(model: str) -> tuple[int, tuple[int, ...], str]:
         lowered = model.lower()
-        numbers = tuple(int(part) for part in re.findall(r"\\d+", lowered))
+        numbers = tuple(int(part) for part in re.findall(r"\d+", lowered))
         # Instruct/chat and general-purpose model families outrank utility models.
         capability = 0 if any(marker in lowered for marker in text_markers) else 1
         return capability, tuple(-n for n in numbers), lowered
