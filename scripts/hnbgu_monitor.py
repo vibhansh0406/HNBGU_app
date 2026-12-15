@@ -537,7 +537,18 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
     evidence = " ".join((title_text, (pdf_text or "")[:12000].lower()))
     category, title_important = classify(title_text)
     context_category, _ = classify(evidence)
-    if category == "GENERAL" and context_category != "GENERAL":
+    # A PDF can contain unrelated course/exam tables or references. Only let
+    # document text refine a generic title when the title itself identifies an
+    # academic document type; convocation, recruitment and governance notices
+    # must not inherit EXAM/ASSIGNMENT labels from incidental PDF text.
+    academic_title_context = bool(re.search(
+        r"\b(date\s*sheet|datesheet|timetable|time\s*table|exam(?:ination)?|"
+        r"assignment|course\s*work|syllabus|admission|entrance|result|"
+        r"academic\s+calendar|semester|question\s+paper)\b",
+        title_text,
+        flags=re.IGNORECASE,
+    ))
+    if category == "GENERAL" and context_category != "GENERAL" and academic_title_context:
         category = context_category
     important_terms = (
         "revised date sheet", "revised datesheet", "date sheet", "datesheet",
@@ -546,7 +557,7 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
         "extension of date", "merit list", "counselling schedule", "counseling schedule",
         "holiday list", "university closed",
     )
-    important = title_important or any(term in evidence for term in important_terms)
+    important = title_important or any(term in title_text for term in important_terms)
     # Only genuinely time-sensitive exam/result/application changes send a push.
     notify_terms = (
         "date sheet", "datesheet", "admit card", "result", "back paper",
@@ -554,14 +565,16 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
         "date extended", "extension of date", "merit list", "counselling schedule",
         "counseling schedule",
     )
-    notify = any(term in evidence for term in notify_terms)
+    # Push decisions must be supported by the source title, not a stray
+    # deadline/result phrase elsewhere in a multi-page PDF.
+    notify = any(term in title_text for term in notify_terms)
     if category == "GENERAL" and "holiday" in evidence:
         category = "ACADEMIC"
 
     # Prefer the title. Use PDF evidence only when it identifies one semester
     # (or explicitly says Odd/Even Semester); do not cross-combine mixed tables.
     semester_values = semester_scope_from_text(title_text)
-    if not semester_values and pdf_text:
+    if not semester_values and pdf_text and academic_title_context:
         pdf_semesters = semester_scope_from_text((pdf_text or "")[:6000])
         if len(pdf_semesters) == 1 or pdf_semesters in ([1, 3, 5, 7], [2, 4, 6, 8]):
             semester_values = pdf_semesters
@@ -609,7 +622,10 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
 
     # If the title is broad (for example, "Date sheet for programmes"), use the
     # opening PDF pages only when the title itself did not identify a course.
-    if not matched_courses and pdf_text and not postgraduate and not generic_professional and not explicit_non_bsc_degree:
+    if (
+        not matched_courses and pdf_text and academic_title_context
+        and not postgraduate and not generic_professional and not explicit_non_bsc_degree
+    ):
         first_pages = (pdf_text or "")[:6000].lower()
         matched_courses = [
             course_id for course_id, pattern in COURSE_PATTERNS.items()
