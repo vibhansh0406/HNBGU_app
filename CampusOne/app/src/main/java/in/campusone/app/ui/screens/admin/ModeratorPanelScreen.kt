@@ -113,6 +113,7 @@ fun ModeratorPanelScreen(
     val canManageClubs = uiState.can(AdminPermission.MANAGE_EVENTS)
     val canModerateReports = uiState.can(AdminPermission.MODERATE_REPORTS)
     val canModerateContent = uiState.identity.isSuperAdmin ||
+        (uiState.profile.role == UserRole.ADMIN && canModerateReports) ||
         (uiState.profile.role == UserRole.MODERATOR &&
             uiState.profile.isModeratorApproved &&
             canModerateReports)
@@ -139,7 +140,7 @@ fun ModeratorPanelScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Moderator Panel") },
+                title = { Text(if (uiState.profile.role == UserRole.ADMIN) "Admin Portal" else "Moderator Panel") },
                 colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.secondaryContainer
                 ),
