@@ -2,7 +2,7 @@ import os
 import unittest
 from unittest.mock import patch
 
-from hnbgu_ai_router import chat_completion, has_configured_provider_key, PROVIDERS
+from hnbgu_ai_router import AIProviderError, chat_completion, has_configured_provider_key, PROVIDERS
 
 
 class FakeResponse:
