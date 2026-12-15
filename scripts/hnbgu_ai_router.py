@@ -173,6 +173,32 @@ def chat_completion(
                     return result
 
                 body = response.text[:1200]
+                # Some OpenAI-compatible endpoints/models do not implement JSON
+                # response_format. Retry that same model once; the extraction
+                # prompt still requires strict JSON and the caller validates it.
+                if (
+                    response.status_code == 400
+                    and response_format
+                    and any(token in body.lower() for token in ("response_format", "json_object", "json mode"))
+                ):
+                    retry_payload = dict(payload)
+                    retry_payload.pop("response_format", None)
+                    try:
+                        retry = http.post(
+                            f"{provider.base_url}/chat/completions",
+                            headers=_headers(provider, api_key),
+                            json=retry_payload,
+                            timeout=timeout,
+                        )
+                        if retry.status_code == 200:
+                            result = retry.json()
+                            result["_campusone_ai_provider"] = provider.name
+                            result["_campusone_ai_model"] = model
+                            return result
+                        body = retry.text[:1200]
+                        response = retry
+                    except requests.RequestException:
+                        pass
                 failures.append(f"{provider.name}/{model}: HTTP {response.status_code}")
                 # Invalid credentials/account permissions won't improve by trying
                 # every model on this same provider; move to the next provider.
