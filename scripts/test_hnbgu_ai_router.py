@@ -60,6 +60,52 @@ class AIRouterTests(unittest.TestCase):
         self.assertEqual(result["_campusone_ai_model"], "working-model")
         self.assertEqual([row["status"] for row in result["_campusone_ai_attempts"]], ["HTTP_404", "SUCCESS"])
 
+    def test_empty_200_response_fails_over_to_next_provider(self):
+        os.environ.update({
+            "HNBGU_AI_PROVIDER_ORDER": "groq,openrouter",
+            "GROQ_API_KEY": "test-groq",
+            "OPENROUTER_API_KEY": "test-openrouter",
+            "HNBGU_GROQ_MODELS": "groq-model",
+            "HNBGU_OPENROUTER_MODELS": "router-model",
+        })
+        session = FakeSession([
+            FakeResponse(200, {"choices": [{"message": {"content": None}}]}),
+            FakeResponse(200, {"choices": [{"message": {"content": '{"events":[]}'}}]}),
+        ])
+        result = chat_completion(
+            [{"role": "user", "content": "test"}],
+            response_format={"type": "json_object"},
+            session=session,
+        )
+        self.assertEqual(result["_campusone_ai_provider"], "openrouter")
+        self.assertEqual(
+            [row["status"] for row in result["_campusone_ai_attempts"]],
+            ["EMPTY_CONTENT", "SUCCESS"],
+        )
+
+    def test_invalid_json_200_response_fails_over_to_next_provider(self):
+        os.environ.update({
+            "HNBGU_AI_PROVIDER_ORDER": "groq,openrouter",
+            "GROQ_API_KEY": "test-groq",
+            "OPENROUTER_API_KEY": "test-openrouter",
+            "HNBGU_GROQ_MODELS": "groq-model",
+            "HNBGU_OPENROUTER_MODELS": "router-model",
+        })
+        session = FakeSession([
+            FakeResponse(200, {"choices": [{"message": {"content": "not-json"}}]}),
+            FakeResponse(200, {"choices": [{"message": {"content": '{"events":[]}'}}]}),
+        ])
+        result = chat_completion(
+            [{"role": "user", "content": "test"}],
+            response_format={"type": "json_object"},
+            session=session,
+        )
+        self.assertEqual(result["_campusone_ai_provider"], "openrouter")
+        self.assertEqual(
+            [row["status"] for row in result["_campusone_ai_attempts"]],
+            ["INVALID_JSON_CONTENT", "SUCCESS"],
+        )
+
     def test_provider_failover_after_rate_limit(self):
         os.environ.update({
             "HNBGU_AI_PROVIDER_ORDER": "groq,openrouter",

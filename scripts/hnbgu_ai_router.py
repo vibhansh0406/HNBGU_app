@@ -7,6 +7,7 @@ and model lifecycle errors. Provider credentials are optional.
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 from dataclasses import dataclass
@@ -211,7 +212,31 @@ def chat_completion(
                     timeout=timeout,
                 )
                 if response.status_code == 200:
-                    result = response.json()
+                    try:
+                        result = response.json()
+                    except ValueError:
+                        attempt["status"] = "INVALID_JSON_RESPONSE"
+                        attempt["http_status"] = 200
+                        failures.append(f"{provider.name}/{model}: invalid response JSON")
+                        continue
+                    choices = result.get("choices") if isinstance(result, dict) else None
+                    message = choices[0].get("message") if isinstance(choices, list) and choices and isinstance(choices[0], dict) else None
+                    content = message.get("content") if isinstance(message, dict) else None
+                    if not isinstance(content, str) or not content.strip():
+                        attempt["status"] = "EMPTY_CONTENT"
+                        attempt["http_status"] = 200
+                        failures.append(f"{provider.name}/{model}: empty chat content")
+                        continue
+                    if response_format and response_format.get("type") == "json_object":
+                        try:
+                            decoded = json.loads(content)
+                            if not isinstance(decoded, dict):
+                                raise ValueError("JSON root is not an object")
+                        except (TypeError, ValueError):
+                            attempt["status"] = "INVALID_JSON_CONTENT"
+                            attempt["http_status"] = 200
+                            failures.append(f"{provider.name}/{model}: invalid JSON content")
+                            continue
                     result["_campusone_ai_provider"] = provider.name
                     result["_campusone_ai_model"] = model
                     attempt["status"] = "SUCCESS"
@@ -238,7 +263,23 @@ def chat_completion(
                             timeout=timeout,
                         )
                         if retry.status_code == 200:
-                            result = retry.json()
+                            try:
+                                result = retry.json()
+                            except ValueError:
+                                result = {}
+                            choices = result.get("choices") if isinstance(result, dict) else None
+                            message = choices[0].get("message") if isinstance(choices, list) and choices and isinstance(choices[0], dict) else None
+                            content = message.get("content") if isinstance(message, dict) else None
+                            try:
+                                decoded = json.loads(content) if isinstance(content, str) else None
+                                valid_json = isinstance(decoded, dict)
+                            except (TypeError, ValueError):
+                                valid_json = False
+                            if not valid_json:
+                                attempt["status"] = "INVALID_JSON_CONTENT_JSON_MODE_RETRY"
+                                attempt["http_status"] = 200
+                                failures.append(f"{provider.name}/{model}: invalid JSON content after JSON-mode retry")
+                                continue
                             result["_campusone_ai_provider"] = provider.name
                             result["_campusone_ai_model"] = model
                             attempt["status"] = "SUCCESS_JSON_MODE_RETRY"
