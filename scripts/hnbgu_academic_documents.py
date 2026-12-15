@@ -97,12 +97,28 @@ def course_scope(value: str) -> tuple[list[str], str] | None:
 
 
 def semester_from_text(value: str) -> int | None:
-    match = re.search(r"\b(?:semester|sem\.?)\s*(1[0-2]|[1-9]|i{1,3}|iv|v|vi|vii|viii)\b", value, re.I)
-    if not match:
-        return None
-    raw = match.group(1).lower()
     roman = {"i": 1, "ii": 2, "iii": 3, "iv": 4, "v": 5, "vi": 6, "vii": 7, "viii": 8}
-    return int(raw) if raw.isdigit() else roman.get(raw)
+    ordinals = {
+        "first": 1, "1st": 1, "second": 2, "2nd": 2, "third": 3, "3rd": 3,
+        "fourth": 4, "4th": 4, "fifth": 5, "5th": 5, "sixth": 6, "6th": 6,
+        "seventh": 7, "7th": 7, "eighth": 8, "8th": 8,
+    }
+    # Both "Semester III" and university PDF labels such as "BA-III Sem"
+    # are common. Support the value before or after the word Sem/Semester.
+    patterns = (
+        r"\\b(?:semester|sem\\.?)\\s*(1[0-2]|[1-9]|i{1,3}|iv|v|vi|vii|viii|first|second|third|fourth|fifth|sixth|seventh|eighth|1st|2nd|3rd|4th|5th|6th|7th|8th)\\b",
+        r"\\b(1[0-2]|[1-9]|i{1,3}|iv|v|vi|vii|viii|first|second|third|fourth|fifth|sixth|seventh|eighth|1st|2nd|3rd|4th|5th|6th|7th|8th)\\s*(?:semester|sem\\.?)\\b",
+    )
+    for pattern in patterns:
+        match = re.search(pattern, value, re.I)
+        if match:
+            raw = match.group(1).lower()
+            if raw.isdigit():
+                return int(raw)
+            if raw in roman:
+                return roman[raw]
+            return ordinals.get(raw)
+    return None
 
 
 def audience_for(course_ids: list[str] | None, semester: int | None) -> dict:

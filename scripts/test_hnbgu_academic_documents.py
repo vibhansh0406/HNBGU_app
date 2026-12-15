@@ -12,6 +12,9 @@ class AcademicDocumentTests(unittest.TestCase):
     def test_roman_semesters(self):
         self.assertEqual(semester_from_text("B.A. Semester III"), 3)
         self.assertEqual(semester_from_text("Odd Sem. 5"), 5)
+        self.assertEqual(semester_from_text("BA-III Sem & ITEP III Sem"), 3)
+        self.assertEqual(semester_from_text("B.Sc Fifth Semester"), 5)
+        self.assertEqual(semester_from_text("B.Com - V Sem"), 5)
 
     def test_ba_bsc_bcom_columns_are_separated(self):
         events = parse_tables_to_events(
