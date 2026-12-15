@@ -5,7 +5,7 @@ from unittest.mock import patch
 from bs4 import BeautifulSoup
 from hnbgu_monitor import (
     allowed_url, build_notice_payload, canonical_url, classify, classify_content,
-    find_pdf_link, parse_date, parse_source_page, SESSION,
+    extract_sitemap_locations, find_pdf_link, parse_date, parse_source_page, SESSION,
 )
 
 
@@ -41,6 +41,21 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertTrue(allowed_url("https://library.hnbgu.ac.in/catalogue"))
         self.assertFalse(allowed_url("https://hnbgu.ac.in.example.com/result"))
         self.assertFalse(allowed_url("https://example.com/hnbgu.ac.in/result"))
+
+    def test_xml_sitemap_discovers_new_official_result_sections(self):
+        xml = """
+        <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+          <url><loc>https://www.hnbgu.ac.in/result/2026/bsc-life</loc></url>
+          <url><loc>https://online.hnbgu.ac.in/result/2026/list</loc></url>
+          <url><loc>https://example.com/result/2026/list</loc></url>
+        </urlset>
+        """
+        soup = BeautifulSoup(xml, "html.parser")
+        found = extract_sitemap_locations(soup, "https://www.hnbgu.ac.in/sitemap.xml")
+        self.assertEqual(found, [
+            "https://hnbgu.ac.in/result/2026/bsc-life",
+            "https://online.hnbgu.ac.in/result/2026/list",
+        ])
 
     def test_non_pdf_official_destination_is_preserved(self):
         row = BeautifulSoup(
