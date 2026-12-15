@@ -14,6 +14,17 @@ BSC_COURSES = [
     "bsc_yogic", "bsc_forestry", "bsc_horti",
 ]
 COURSE_RULES = (
+    # Engineering/professional course patterns must precede generic subject names;
+    # otherwise "B.Tech Computer Science" could be mistaken for B.Sc. CS.
+    (re.compile(r"\b(b\.?\s*tech\.?\s*(?:computer\s*science|cse)|computer\s*science\s*engineering)\b", re.I), ["btech_cse"], "B.Tech. Computer Science"),
+    (re.compile(r"\b(b\.?\s*tech\.?\s*ece|electronics\s*(and|&)\s*communication)\b", re.I), ["btech_ece"], "B.Tech. ECE"),
+    (re.compile(r"\b(b\.?\s*tech\.?\s*it|information\s*technology)\b", re.I), ["btech_it"], "B.Tech. Information Technology"),
+    (re.compile(r"\b(b\.?\s*tech\.?\s*me|mechanical\s*engineering)\b", re.I), ["btech_me"], "B.Tech. Mechanical Engineering"),
+    (re.compile(r"\b(b\.?\s*tech\.?\s*ie|instrumentation\s*engineering)\b", re.I), ["btech_ie"], "B.Tech. Instrumentation Engineering"),
+    (re.compile(r"\b(b\.?\s*pharm(?:acy)?|pharmacy)\b", re.I), ["bpharm"], "B.Pharm."),
+    (re.compile(r"\b(b\.?\s*h\.?\s*m\.?|hotel\s*management)\b", re.I), ["bhm"], "BHM"),
+    (re.compile(r"\b(b\.?\s*p\.?\s*ed\.?|physical\s*education)\b", re.I), ["bped"], "B.P.Ed."),
+    (re.compile(r"\b(b\.?\s*lib\.?|library\s*science)\b", re.I), ["blib"], "B.Lib."),
     (re.compile(r"\b(b\.?\s*sc\.?\s*life\s*sciences?|life\s*sciences?)\b", re.I), ["bsc_life"], "B.Sc. Life Sciences"),
     (re.compile(r"\b(b\.?\s*sc\.?\s*(computer\s*science|cs)|computer\s*science)\b", re.I), ["bsc_cs"], "B.Sc. Computer Science"),
     (re.compile(r"\b(b\.?\s*sc\.?\s*physics|physics)\b", re.I), ["bsc_phy"], "B.Sc. Physics"),
@@ -35,8 +46,6 @@ COURSE_RULES = (
     (re.compile(r"\b(horticulture)\b", re.I), ["bsc_horti"], "B.Sc. Horticulture"),
     (re.compile(r"\b(b\.?\s*com\.?|bachelor\s*of\s*commerce)\b", re.I), ["bcom"], "B.Com."),
     (re.compile(r"\b(b\.?\s*b\.?\s*a\.?|business\s*administration)\b", re.I), ["bba"], "BBA"),
-    (re.compile(r"\b(b\.?\s*tech\.?\s*(computer\s*science|cse)|computer\s*science\s*engineering)\b", re.I), ["btech_cse"], "B.Tech. Computer Science"),
-    (re.compile(r"\b(b\.?\s*tech\.?\s*ece|electronics\s*(and|&)\s*communication)\b", re.I), ["btech_ece"], "B.Tech. ECE"),
     (re.compile(r"\b(b\.?\s*ed\.?|bachelor\s*of\s*education)\b", re.I), ["bed"], "B.Ed."),
     (re.compile(r"\b(b\.?\s*a\.?\s*jmc|journalism|mass\s*communication)\b", re.I), ["ba_jmc"], "B.A. Journalism and Mass Communication"),
     (re.compile(r"\b(b\.?\s*a\.?\s*(honours|hons)|bachelor\s*of\s*arts|\bB\.?\s*A\.?\b)", re.I), ["ba_hons"], "B.A."),
