@@ -297,6 +297,17 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertIn("btech_cse", result["audience"]["courseIds"])
         self.assertNotIn("bsc_cs", result["audience"]["courseIds"])
 
+    def test_bds_mds_notice_cannot_fall_back_to_bsc_microbiology_from_pdf_text(self):
+        result = classify_content(
+            "Examination schedule BDS and MDS 2025-26",
+            "Department of Microbiology examination schedule and subject list",
+        )
+        self.assertTrue(result["audience"]["isEntireUniversity"])
+        self.assertFalse(result["notify"])
+        self.assertFalse(result["important"])
+        self.assertIn("Audience review required", result["scope"])
+        self.assertNotIn("bsc_micro", result["audience"].get("courseIds", []))
+
     def test_bsc_honours_botany_is_routed_to_bsc_botany(self):
         result = classify_content("B.Sc. (Hons) Botany Semester 2 Examination")
         self.assertEqual(result["audience"]["courseIds"], ["bsc_bot"])
