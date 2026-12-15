@@ -30,12 +30,14 @@ class AcademicDocumentTests(unittest.TestCase):
             "open": staticmethod(lambda _: FakePdf())
         })()
         with patch.dict("sys.modules", {"pdfplumber": fake_pdfplumber}):
-            with patch("hnbgu_academic_documents._ocr_pdf_pages", return_value=(
-                "B.Sc. Botany Semester III Date Sheet 15/12/2026"
-            )) as ocr:
+            with patch("hnbgu_academic_documents._ocr_pdf_pages", return_value={
+                0: "B.Sc. Botany Semester III Date Sheet 15/12/2026"
+            }) as ocr:
                 text = extract_pdf_text_with_ocr(b"%PDF-test", max_pages=8, max_ocr_pages=2)
         self.assertIn("15/12/2026", text)
-        ocr.assert_called_once_with(b"%PDF-test", max_pages=2)
+        ocr.assert_called_once_with(
+            b"%PDF-test", max_pages=2, page_indices=[0, 1]
+        )
 
     def test_native_pdf_text_skips_ocr(self):
         from unittest.mock import patch
