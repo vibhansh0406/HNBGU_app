@@ -44,6 +44,7 @@ import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SuperAdminMonitorTerminalScreen(
     state: AdminViewModel.AdminUiState,
