@@ -77,6 +77,15 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertNotIn("bsc_bot", result["audience"].get("courseIds", []))
         self.assertTrue(result["audience"]["isEntireUniversity"])
 
+    def test_btech_computer_science_is_not_routed_to_bsc_cs(self):
+        result = classify_content("B.Tech. Computer Science and Engineering Semester 3 Date Sheet")
+        self.assertIn("btech_cse", result["audience"]["courseIds"])
+        self.assertNotIn("bsc_cs", result["audience"]["courseIds"])
+
+    def test_bsc_honours_botany_is_routed_to_bsc_botany(self):
+        result = classify_content("B.Sc. (Hons) Botany Semester 2 Examination")
+        self.assertEqual(result["audience"]["courseIds"], ["bsc_bot"])
+
     def test_moderate_general_notice_does_not_send_push(self):
         result = classify_content("Office Order for Affiliation Processing Fees")
         self.assertEqual(result["category"], "GENERAL")
