@@ -101,6 +101,7 @@ class AdminViewModel @Inject constructor(
         val monitorRuns: List<Map<String, Any>> = emptyList(),
         val monitorEvents: List<Map<String, Any>> = emptyList(),
         val monitorItems: List<Map<String, Any>> = emptyList(),
+        val academicReviewQueue: List<Map<String, Any>> = emptyList(),
         val monitorSelectedRunId: String = "",
         val monitorLoading: Boolean = false,
         val monitorError: String? = null,
@@ -135,6 +136,7 @@ class AdminViewModel @Inject constructor(
                             monitorRuns = emptyList(),
                             monitorEvents = emptyList(),
                             monitorItems = emptyList(),
+                            academicReviewQueue = emptyList(),
                             monitorSelectedRunId = "",
                             monitorLoading = false,
                             monitorError = null
@@ -748,11 +750,13 @@ class AdminViewModel @Inject constructor(
                     ?: runs.firstOrNull()?.get("id")?.toString().orEmpty()
                 val events = if (selectedId.isNotBlank()) repository.loadHnbguMonitorEvents(selectedId) else emptyList()
                 val items = if (selectedId.isNotBlank()) repository.loadHnbguMonitorItems(selectedId) else emptyList()
+                val reviewQueue = repository.loadAcademicReviewQueue()
                 _uiState.update {
                     it.copy(
                         monitorRuns = runs,
                         monitorEvents = events,
                         monitorItems = items,
+                        academicReviewQueue = reviewQueue,
                         monitorSelectedRunId = selectedId,
                         monitorLoading = false,
                         monitorError = null,
@@ -769,6 +773,25 @@ class AdminViewModel @Inject constructor(
             } finally {
                 monitorRefreshInFlight = false
             }
+        }
+    }
+
+    fun dismissAcademicReview(id: String) {
+        if (!_uiState.value.identity.isOwner) return
+        viewModelScope.launch {
+            runCatching { repository.dismissAcademicReview(id) }
+                .onSuccess { dismissed ->
+                    if (dismissed) {
+                        _uiState.update { state ->
+                            state.copy(academicReviewQueue = state.academicReviewQueue.filterNot { it["id"]?.toString() == id })
+                        }
+                    } else {
+                        _uiState.update { it.copy(monitorError = "Could not dismiss this review item.") }
+                    }
+                }
+                .onFailure { error ->
+                    _uiState.update { it.copy(monitorError = error.message ?: "Academic review action failed.") }
+                }
         }
     }
 
