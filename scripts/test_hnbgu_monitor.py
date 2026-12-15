@@ -7,7 +7,7 @@ from hnbgu_content_router import validate_academic_content
 from hnbgu_monitor import (
     allowed_url, build_notice_payload, canonical_url, classify, classify_content, PDF_SESSION,
     extract_sitemap_locations, find_pdf_link, is_academic_document_candidate,
-    is_listing_source_page, is_relevant_source, is_recent_source_item,
+    is_listing_source_page, is_relevant_source, is_recent_source_item, source_item_key,
     parse_date, parse_source_page, publish_structured_academic_content, source_version_fingerprint, SESSION, run,
 )
 
@@ -22,6 +22,27 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertEqual(source_version_fingerprint(base), source_version_fingerprint(dict(base)))
         changed = {**base, "source_last_updated": "16-12-2026"}
         self.assertNotEqual(source_version_fingerprint(base), source_version_fingerprint(changed))
+
+    def test_source_item_key_handles_linked_unlinked_and_missing_optional_fields(self):
+        linked = {
+            "title": "Revised date sheet",
+            "source_page_url": "https://www.hnbgu.ac.in/allwhatsnew",
+            "source_link": "https://www.hnbgu.ac.in/files/date-sheet.pdf",
+            "source_last_updated": "15/12/2026",
+        }
+        self.assertEqual(source_item_key(linked), source_item_key(dict(linked)))
+
+        unlinked = {
+            "title": "University notice",
+            "source_page_url": "https://www.hnbgu.ac.in/allwhatsnew",
+            "source_link": "",
+            "source_last_updated": "15/12/2026",
+        }
+        self.assertEqual(source_item_key(unlinked), source_item_key(dict(unlinked)))
+        self.assertNotEqual(source_item_key(linked), source_item_key(unlinked))
+
+        sparse = {"title": "University notice"}
+        self.assertEqual(source_item_key(sparse), source_item_key(dict(sparse)))
 
     def test_http_session_retries_transient_failures(self):
         retry = SESSION.get_adapter("https://").max_retries
