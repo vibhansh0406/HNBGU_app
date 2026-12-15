@@ -358,20 +358,43 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
     if category == "GENERAL" and "holiday" in evidence:
         category = "ACADEMIC"
 
+    semester_evidence = title_text + " " + (pdf_text or "")[:6000].lower()
+    semester_match = re.search(
+        r"\\b(?:semester|sem\\.?)\\s*(1|2|3|4|5|6|7|8|i{1,3}|iv|v|vi|vii|viii)\\b",
+        semester_evidence,
+        flags=re.IGNORECASE,
+    )
+    semester_map = {"i": 1, "ii": 2, "iii": 3, "iv": 4, "v": 5, "vi": 6, "vii": 7, "viii": 8}
+    semester = None
+    if semester_match:
+        raw = semester_match.group(1).lower()
+        semester = int(raw) if raw.isdigit() else semester_map.get(raw)
+
+    # Avoid routing postgraduate notices to undergraduate B.Sc. cohorts simply
+    # because the subject name overlaps (for example, M.Sc. Botany).
+    postgraduate = bool(re.search(
+        r"\\b(m\\.?\\s*sc\\.?|master(?:'s)?\\s+of\\s+science|postgraduate|post-graduate|\\bpg\\b)",
+        title_text,
+        flags=re.IGNORECASE,
+    ))
     matched_courses = [
         course_id for course_id, pattern in COURSE_PATTERNS.items()
         if re.search(pattern, title_text, flags=re.IGNORECASE)
     ]
-    # If the title is broad (for example, "Date sheet for all programmes"),
-    # use the opening pages of the attached PDF to identify its actual course list.
-    if not matched_courses and pdf_text:
+    if postgraduate:
+        matched_courses = [course_id for course_id in matched_courses if not course_id.startswith("bsc_")]
+
+    # If the title is broad (for example, "Date sheet for programmes"), use the
+    # opening PDF pages only when the title itself did not identify a course.
+    if not matched_courses and pdf_text and not postgraduate:
         first_pages = (pdf_text or "")[:6000].lower()
         matched_courses = [
             course_id for course_id, pattern in COURSE_PATTERNS.items()
             if re.search(pattern, first_pages, flags=re.IGNORECASE)
         ]
-    generic_bsc = bool(re.search(
-        r"\b(b\.?\s*sc\.?|bachelor(?:'s)?\s+of\s+science|bsc)\b",
+
+    generic_bsc = not postgraduate and bool(re.search(
+        r"\\b(b\\.?\\s*sc\\.?|bachelor(?:'s)?\\s+of\\s+science|bsc)\\b",
         title_text,
         flags=re.IGNORECASE,
     ))
@@ -380,42 +403,33 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
             "isEntireUniversity": False,
             "allCampuses": True, "campuses": [],
             "allCourses": False, "courseIds": list(dict.fromkeys(matched_courses)),
-            "allSemesters": True, "semesters": [],
+            "allSemesters": semester is None, "semesters": [] if semester is None else [semester],
             "allSections": True, "sections": [],
         }
         scope = ", ".join(matched_courses)
+        if semester:
+            scope += f" · Semester {semester}"
     elif generic_bsc:
         audience = {
             "isEntireUniversity": False,
             "allCampuses": True, "campuses": [],
             "allCourses": False, "courseIds": list(BSC_COURSE_IDS),
-            "allSemesters": True, "semesters": [],
+            "allSemesters": semester is None, "semesters": [] if semester is None else [semester],
             "allSections": True, "sections": [],
         }
-        scope = "All B.Sc. programmes"
+        scope = "All B.Sc. programmes" + (f" · Semester {semester}" if semester else "")
+    elif semester:
+        audience = {
+            "isEntireUniversity": False,
+            "allCampuses": True, "campuses": [],
+            "allCourses": True, "courseIds": [],
+            "allSemesters": False, "semesters": [semester],
+            "allSections": True, "sections": [],
+        }
+        scope = f"All courses · Semester {semester}"
     else:
-        semester_match = re.search(
-            r"\b(?:semester|sem\.?)\s*(1|2|3|4|5|6|7|8|i{1,3}|iv|v|vi|vii|viii)\b",
-            title_text,
-            flags=re.IGNORECASE,
-        )
-        semester_map = {"i": 1, "ii": 2, "iii": 3, "iv": 4, "v": 5, "vi": 6, "vii": 7, "viii": 8}
-        semester = None
-        if semester_match:
-            raw = semester_match.group(1).lower()
-            semester = int(raw) if raw.isdigit() else semester_map.get(raw)
         audience = {"isEntireUniversity": True}
-        if semester:
-            audience = {
-                "isEntireUniversity": False,
-                "allCampuses": True, "campuses": [],
-                "allCourses": True, "courseIds": [],
-                "allSemesters": False, "semesters": [semester],
-                "allSections": True, "sections": [],
-            }
-            scope = f"All courses · Semester {semester}"
-        else:
-            scope = "Entire HNBGU"
+        scope = "Entire HNBGU"
     priority = "HIGH" if important else "NORMAL"
     return {
         "category": category,
