@@ -30,9 +30,6 @@ PROVIDERS: dict[str, Provider] = {
     "openrouter": Provider("openrouter", "OPENROUTER_API_KEY", "https://openrouter.ai/api/v1", (
         "openrouter/free",
     )),
-    "gemini": Provider("gemini", "GEMINI_API_KEY", "https://generativelanguage.googleapis.com/v1beta/openai", (
-        "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash",
-    )),
     "sambanova": Provider("sambanova", "SAMBANOVA_API_KEY", "https://api.sambanova.ai/v1", (
         "Meta-Llama-3.3-70B-Instruct", "Meta-Llama-3.1-8B-Instruct",
         "DeepSeek-V3.1", "gpt-oss-120b",
@@ -60,7 +57,7 @@ def _csv(value: str) -> list[str]:
 
 
 def _provider_order() -> list[str]:
-    configured = _csv(os.getenv("HNBGU_AI_PROVIDER_ORDER") or "groq,openrouter,gemini,sambanova")
+    configured = _csv(os.getenv("HNBGU_AI_PROVIDER_ORDER") or "groq,openrouter,sambanova")
     return [name.lower() for name in configured if name.lower() in PROVIDERS]
 
 
@@ -71,9 +68,6 @@ def _models_for(provider: Provider) -> list[str]:
 
 def _headers(provider: Provider, api_key: str) -> dict[str, str]:
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
-    if provider.name == "gemini":
-        headers["x-goog-api-key"] = api_key
-        headers.pop("Authorization", None)
     if provider.name == "openrouter":
         headers["HTTP-Referer"] = "https://github.com/vibhansh0406/HNBGU_app"
         headers["X-Title"] = "CampusOne HNBGU Academic Extractor"
@@ -236,6 +230,6 @@ def chat_completion(
     if attempted == 0:
         raise AIProviderError(
             "No AI provider key is configured. Add at least one of GROQ_API_KEY, "
-            "OPENROUTER_API_KEY, GEMINI_API_KEY or SAMBANOVA_API_KEY."
+            "OPENROUTER_API_KEY or SAMBANOVA_API_KEY."
         )
     raise AIProviderError("All configured AI routes failed: " + "; ".join(failures[-12:]))
