@@ -4,6 +4,8 @@ from unittest.mock import patch
 
 from bs4 import BeautifulSoup
 from hnbgu_content_router import validate_academic_content
+from hnbgu_monitor import normalize_monitor_item_row, save_monitor_items
+
 from hnbgu_monitor import (
     allowed_url, build_notice_payload, canonical_url, classify, classify_content, PDF_SESSION,
     extract_sitemap_locations, find_pdf_link, is_academic_document_candidate,
@@ -790,6 +792,64 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertEqual(payload["attachment_type"], "NONE")
         self.assertEqual(payload["attachment_url"], "")
         self.assertFalse(payload["notify_students"])
+
+
+    def test_monitor_item_rows_are_normalized_to_identical_database_columns(self):
+        rows = [
+            {"run_id": "run-uuid", "title": "New notice", "decision": "NEW",
+             "ai_attempts": [{"provider": "groq", "status": "SUCCESS"}],
+             "unexpected_runtime_key": "must not reach PostgREST"},
+            {"run_id": "run-uuid", "title": "Skipped notice", "decision": "SKIPPED",
+             "pdf_bytes": 123},
+        ]
+        normalized = [normalize_monitor_item_row(row) for row in rows]
+        self.assertEqual(set(normalized[0]), set(normalized[1]))
+        self.assertNotIn("unexpected_runtime_key", normalized[0])
+        self.assertEqual(normalized[1]["ai_attempts"], [])
+        self.assertEqual(normalized[1]["structured_ai_attempts"], [])
+        self.assertEqual(normalized[1]["audience"], {})
+        self.assertFalse(normalized[1]["notify_students"])
+
+    def test_monitor_item_batch_persists_uniform_rows(self):
+        rows = [
+            {"run_id": "run-uuid", "title": "A", "decision": "NEW"},
+            {"run_id": "run-uuid", "title": "B", "decision": "UNCHANGED", "source_hash": "abc"},
+        ]
+        with patch("hnbgu_monitor.SESSION.post") as post:
+            post.return_value.raise_for_status.return_value = None
+            failed = save_monitor_items("https://project.supabase.co", "service-role", rows)
+        self.assertEqual(failed, 0)
+        self.assertEqual(post.call_count, 1)
+        payload = post.call_args.kwargs["json"]
+        self.assertEqual(len(payload), 2)
+        self.assertEqual(set(payload[0]), set(payload[1]))
+        self.assertEqual(payload[0]["title"], "A")
+        self.assertEqual(payload[1]["source_hash"], "abc")
+
+    def test_monitor_item_batch_pgrst102_falls_back_to_single_row_inserts(self):
+        class FailedBatch:
+            text = '{"code":"PGRST102","message":"All object keys must match"}'
+            def raise_for_status(self):
+                raise RuntimeError("400 Bad Request")
+
+        class SuccessfulInsert:
+            text = ""
+            def raise_for_status(self):
+                return None
+
+        with patch("hnbgu_monitor.SESSION.post", side_effect=[
+            FailedBatch(), SuccessfulInsert(), SuccessfulInsert()
+        ]) as post:
+            failed = save_monitor_items(
+                "https://project.supabase.co", "service-role",
+                [{"run_id": "run-uuid", "title": "A"}, {"run_id": "run-uuid", "title": "B"}],
+            )
+        self.assertEqual(failed, 0)
+        self.assertEqual(post.call_count, 3)
+        self.assertEqual(len(post.call_args_list[0].kwargs["json"]), 2)
+        self.assertEqual(len(post.call_args_list[1].kwargs["json"]), 1)
+        self.assertEqual(len(post.call_args_list[2].kwargs["json"]), 1)
+
 
 
 if __name__ == "__main__":

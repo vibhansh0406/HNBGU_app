@@ -1187,25 +1187,97 @@ def start_monitor_run(api_url: str, service_key: str) -> str | None:
         return None
 
 
-def save_monitor_items(api_url: str, service_key: str, rows: list[dict]) -> None:
-    """Write detailed item traces in small batches after the source pass completes."""
+MONITOR_RUN_ITEM_DEFAULTS = {
+    # Keep this allow-list aligned with the SQL table and its telemetry migrations.
+    # Every row sent in one PostgREST array must have exactly the same object keys.
+    "run_id": "",
+    "source_key": "",
+    "title": "",
+    "source_page_url": "",
+    "source_url": "",
+    "document_url": "",
+    "published_at_text": "",
+    "decision": "SKIPPED",
+    "category": "",
+    "importance": "",
+    "notify_students": False,
+    "audience": {},
+    "audience_scope": "",
+    "routing_reason": "",
+    "importance_reason": "",
+    "notify_reason": "",
+    "source_hash": "",
+    "pdf_bytes": 0,
+    "pdf_text_preview": "",
+    "ai_status": "",
+    "ai_provider": "",
+    "ai_model": "",
+    "ai_response": "",
+    "ai_attempts": [],
+    "extracted_events": [],
+    "result_reason": "",
+    "error": "",
+    "created_at": 0,
+    "structured_ai_status": "NOT_INVOKED",
+    "structured_ai_provider": "",
+    "structured_ai_model": "",
+    "structured_ai_attempts": [],
+    "structured_ai_response": "",
+    "structured_content_counts": {},
+    "structured_publish_counts": {},
+}
+
+
+def normalize_monitor_item_row(row: dict) -> dict:
+    """Return only real table columns and fill every nullable/optional value."""
+    normalized = {}
+    for column, default in MONITOR_RUN_ITEM_DEFAULTS.items():
+        value = row.get(column, default)
+        normalized[column] = default if value is None else value
+    return normalized
+
+
+def save_monitor_items(api_url: str, service_key: str, rows: list[dict]) -> int:
+    """Persist homogeneous item traces; return the number of rows still lost."""
     if not rows:
-        return
+        return 0
+    failed_rows = 0
+    headers = {**supabase_headers(service_key), "Prefer": "return=minimal"}
     for offset in range(0, len(rows), 25):
-        batch = rows[offset:offset + 25]
+        batch = [normalize_monitor_item_row(row) for row in rows[offset:offset + 25]]
         try:
             response = SESSION.post(
                 f"{api_url}/rest/v1/hnbgu_monitor_run_items",
-                headers={**supabase_headers(service_key), "Prefer": "return=minimal"},
-                json=batch, timeout=45,
+                headers=headers, json=batch, timeout=45,
             )
             response.raise_for_status()
+            continue
         except Exception as exc:
             response_text = getattr(locals().get("response"), "text", "")
             print(
                 "WARNING could not persist monitor item batch: "
                 f"{exc}; response={response_text[:1200]}"
             )
+            # Defend against PostgREST schema-cache/key-shape edge cases without
+            # silently discarding a whole batch. One-row inserts are unambiguous.
+            if "PGRST102" not in response_text and "All object keys must match" not in response_text:
+                failed_rows += len(batch)
+                continue
+            for row in batch:
+                try:
+                    single = SESSION.post(
+                        f"{api_url}/rest/v1/hnbgu_monitor_run_items",
+                        headers=headers, json=[row], timeout=30,
+                    )
+                    single.raise_for_status()
+                except Exception as row_exc:
+                    failed_rows += 1
+                    row_response = getattr(locals().get("single"), "text", "")
+                    print(
+                        "ERROR could not persist monitor item row: "
+                        f"{row_exc}; response={row_response[:800]}"
+                    )
+    return failed_rows
 
 
 def existing_sources(api_url: str, service_key: str) -> dict[str, dict[str, str]]:
@@ -2339,7 +2411,15 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                 # Persist batches during the run so an open terminal can inspect
                 # documents before the complete source crawl finishes.
                 if len(item_rows) >= 10:
-                    save_monitor_items(api_url, service_key, item_rows)
+                    lost_rows = save_monitor_items(api_url, service_key, item_rows)
+                    if lost_rows:
+                        errors += lost_rows
+                        metrics["errors_count"] = errors
+                        monitor_event(
+                            api_url, service_key, run_id, "telemetry",
+                            f"Failed to persist {lost_rows} monitor item trace rows.",
+                            level="ERROR", details={"failed_rows": lost_rows},
+                        )
                     item_rows.clear()
                     monitor_update_run(
                         api_url, service_key, run_id,
@@ -2431,7 +2511,15 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
     metrics["pages_failed"] = pages_failed
     metrics["pages_ok"] = pages_ok
     metrics["ai_models_used"] = metrics.pop("_ai_models_used", [])
-    save_monitor_items(api_url, service_key, item_rows)
+    lost_rows = save_monitor_items(api_url, service_key, item_rows)
+    if lost_rows:
+        errors += lost_rows
+        metrics["errors_count"] = errors
+        monitor_event(
+            api_url, service_key, run_id, "telemetry",
+            f"Failed to persist {lost_rows} monitor item trace rows.",
+            level="ERROR", details={"failed_rows": lost_rows},
+        )
     status = "FAILED" if pages_ok == 0 else ("PARTIAL" if errors or pages_failed else "SUCCESS")
     summary = (
         f"{'DRY RUN · ' if dry_run else ''}{pages_ok} source pages read; {discovered} records found; "

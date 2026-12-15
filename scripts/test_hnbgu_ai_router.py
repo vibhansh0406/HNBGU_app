@@ -2,7 +2,7 @@ import os
 import unittest
 from unittest.mock import patch
 
-from hnbgu_ai_router import chat_completion, has_configured_provider_key
+from hnbgu_ai_router import chat_completion, has_configured_provider_key, PROVIDERS
 
 
 class FakeResponse:
@@ -38,7 +38,7 @@ class AIRouterTests(unittest.TestCase):
         for key in (
             "HNBGU_AI_PROVIDER_ORDER", "GROQ_API_KEY", "OPENROUTER_API_KEY",
             "SAMBANOVA_API_KEY", "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID",
-            "HNBGU_GROQ_MODELS", "HNBGU_OPENROUTER_MODELS",
+            "HNBGU_GROQ_MODELS", "HNBGU_OPENROUTER_MODELS", "HNBGU_CLOUDFLARE_MODELS",
         ):
             os.environ.pop(key, None)
 
@@ -246,6 +246,29 @@ class AIRouterTests(unittest.TestCase):
         with patch.dict(os.environ, {"HNBGU_AI_PROVIDER_ORDER": "groq"}, clear=True):
             with self.assertRaisesRegex(RuntimeError, "No AI provider key"):
                 chat_completion([{"role": "user", "content": "test"}], session=FakeSession([]))
+
+
+    def test_cloudflare_defaults_use_supported_models_and_chat_completions_endpoint(self):
+        os.environ.update({
+            "HNBGU_AI_PROVIDER_ORDER": "cloudflare",
+            "CLOUDFLARE_API_TOKEN": "test-cloudflare",
+            "CLOUDFLARE_ACCOUNT_ID": "test-account",
+        })
+        session = FakeSession([
+            FakeResponse(200, {"choices": [{"message": {"content": "{}"}}]})
+        ])
+        result = chat_completion(
+            [{"role": "user", "content": "test"}],
+            response_format={"type": "json_object"},
+            session=session,
+        )
+        self.assertEqual(session.posted_models, [
+            ("https://api.cloudflare.com/client/v4/accounts/test-account/ai/v1/chat/completions",
+             "@cf/google/gemma-4-26b-a4b-it")
+        ])
+        self.assertEqual(result["_campusone_ai_provider"], "cloudflare")
+        self.assertEqual(result["_campusone_ai_model"], "@cf/google/gemma-4-26b-a4b-it")
+
 
 
 if __name__ == "__main__":
