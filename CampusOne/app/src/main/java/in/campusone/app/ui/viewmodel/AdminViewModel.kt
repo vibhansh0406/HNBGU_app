@@ -96,7 +96,15 @@ class AdminViewModel @Inject constructor(
         val selectedUserAttendance: List<UserAttendanceRow> = emptyList(),
         val attendanceUserId: String = "",
         val remoteLoading: Boolean = false,
-        val remoteError: String? = null
+        val remoteError: String? = null,
+        // Owner-only HNBGU monitor terminal telemetry.
+        val monitorRuns: List<Map<String, Any>> = emptyList(),
+        val monitorEvents: List<Map<String, Any>> = emptyList(),
+        val monitorItems: List<Map<String, Any>> = emptyList(),
+        val monitorSelectedRunId: String = "",
+        val monitorLoading: Boolean = false,
+        val monitorError: String? = null,
+        val monitorLastRefreshAt: Long = 0L
     ) {
         fun can(permission: AdminPermission): Boolean = identity.can(permission)
     }
@@ -123,7 +131,13 @@ class AdminViewModel @Inject constructor(
                             roleRequests = emptyList(),
                             flaggedContent = emptyList(),
                             contentReports = emptyList(),
-                            auditLogs = emptyList()
+                            auditLogs = emptyList(),
+                            monitorRuns = emptyList(),
+                            monitorEvents = emptyList(),
+                            monitorItems = emptyList(),
+                            monitorSelectedRunId = "",
+                            monitorLoading = false,
+                            monitorError = null
                         )
                     }
                     remoteLoaded = false
@@ -716,6 +730,45 @@ class AdminViewModel @Inject constructor(
         viewModelScope.launch {
             refreshIdentity()
             loadRemoteData()
+        }
+    }
+
+    private var monitorRefreshInFlight = false
+
+    /** Fetch the latest durable monitor run and its trace; RLS independently enforces owner access. */
+    fun refreshMonitorTerminal(runId: String? = null) {
+        if (!_uiState.value.identity.isOwner || monitorRefreshInFlight) return
+        viewModelScope.launch {
+            monitorRefreshInFlight = true
+            _uiState.update { it.copy(monitorLoading = it.monitorRuns.isEmpty(), monitorError = null) }
+            try {
+                val runs = repository.loadHnbguMonitorRuns()
+                val requested = runId ?: _uiState.value.monitorSelectedRunId
+                val selectedId = requested.takeIf { id -> id.isNotBlank() && runs.any { it["id"] == id } }
+                    ?: runs.firstOrNull()?.get("id")?.toString().orEmpty()
+                val events = if (selectedId.isNotBlank()) repository.loadHnbguMonitorEvents(selectedId) else emptyList()
+                val items = if (selectedId.isNotBlank()) repository.loadHnbguMonitorItems(selectedId) else emptyList()
+                _uiState.update {
+                    it.copy(
+                        monitorRuns = runs,
+                        monitorEvents = events,
+                        monitorItems = items,
+                        monitorSelectedRunId = selectedId,
+                        monitorLoading = false,
+                        monitorError = null,
+                        monitorLastRefreshAt = System.currentTimeMillis()
+                    )
+                }
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(
+                        monitorLoading = false,
+                        monitorError = error.message ?: "Could not load monitor telemetry."
+                    )
+                }
+            } finally {
+                monitorRefreshInFlight = false
+            }
         }
     }
 
