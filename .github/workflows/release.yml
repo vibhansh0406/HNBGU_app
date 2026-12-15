@@ -34,7 +34,7 @@ jobs:
           INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
           set -euo pipefail
-          if [ "${{ github.event_name }}" = "workflow_call" ]; then
+          if [ -n "$INPUT_RELEASE_TAG" ]; then
             RELEASE_TAG="$INPUT_RELEASE_TAG"
           else
             RELEASE_TAG="$GITHUB_REF_NAME"
