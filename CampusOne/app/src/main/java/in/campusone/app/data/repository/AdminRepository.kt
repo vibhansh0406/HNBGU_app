@@ -442,6 +442,12 @@ class AdminRepository @Inject constructor(
     suspend fun loadHnbguMonitorItems(runId: String): List<Map<String, Any>> =
         supabaseSync.downloadHnbguMonitorItems(runId)
 
+    suspend fun loadAcademicReviewQueue(): List<Map<String, Any>> =
+        supabaseSync.downloadAcademicReviewQueue()
+
+    suspend fun dismissAcademicReview(id: String): Boolean =
+        supabaseSync.dismissAcademicReview(id)
+
     suspend fun loadPlatformSettings(): PlatformSettings =
         PlatformSettings.from(supabaseSync.downloadPlatformSettings())
 
