@@ -95,6 +95,7 @@ jobs:
           HNBGU_GROQ_MODELS: ${{ vars.HNBGU_GROQ_MODELS }}
           HNBGU_OPENROUTER_MODELS: ${{ vars.HNBGU_OPENROUTER_MODELS }}
           HNBGU_SAMBANOVA_MODELS: ${{ vars.HNBGU_SAMBANOVA_MODELS }}
+          HNBGU_CLOUDFLARE_MODELS: ${{ vars.HNBGU_CLOUDFLARE_MODELS }}
         run: python scripts/hnbgu_monitor.py --dry-run
       - name: Fetch and publish official HNBGU notices
         # Scheduled production ingestion is enabled only after the private-document APK rollout.
@@ -111,4 +112,5 @@ jobs:
           HNBGU_GROQ_MODELS: ${{ vars.HNBGU_GROQ_MODELS }}
           HNBGU_OPENROUTER_MODELS: ${{ vars.HNBGU_OPENROUTER_MODELS }}
           HNBGU_SAMBANOVA_MODELS: ${{ vars.HNBGU_SAMBANOVA_MODELS }}
+          HNBGU_CLOUDFLARE_MODELS: ${{ vars.HNBGU_CLOUDFLARE_MODELS }}
         run: python scripts/hnbgu_monitor.py
