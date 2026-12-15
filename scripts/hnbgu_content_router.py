@@ -49,6 +49,10 @@ def _validated_scope(item: dict, title: str, source: str):
     scope = course_scope(context)
     if scope is None:
         return None
+    # A generic "B.Sc." label expands to many unrelated programmes; never
+    # broadcast course work or syllabus to that catalogue-wide cohort.
+    if scope[1] == "All B.Sc. programmes":
+        return None
     semester = semester_from_text(context)
     # If the source is multi-semester, a document-level semester is not enough.
     source_semesters = set()
