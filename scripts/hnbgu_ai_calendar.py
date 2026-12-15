@@ -170,14 +170,25 @@ def extract_events_with_ai(
     source_url: str,
     source_page_url: str,
     source_hash: str,
+    trace: dict | None = None,
 ) -> list[dict]:
-    """Call the configured multi-provider AI router only as a deterministic-parser fallback."""
-    if not has_configured_provider_key() or not pdf_bytes:
+    """Call the configured multi-provider AI router only as a deterministic-parser fallback.
+
+    The optional trace records the selected model and bounded response for the
+    owner-only monitor terminal. It never records provider credentials or prompts.
+    """
+    trace = trace if trace is not None else {}
+    if not has_configured_provider_key():
+        trace.update({"status": "SKIPPED_NO_PROVIDER_KEY", "reason": "No supported provider key is configured."})
+        return []
+    if not pdf_bytes:
+        trace.update({"status": "SKIPPED_NO_PDF", "reason": "No PDF bytes were available."})
         return []
 
     source_text = _pdf_text(pdf_bytes)
     if len(source_text.strip()) < 80:
         # Image-only PDFs need OCR; do not hallucinate events from an empty text layer.
+        trace.update({"status": "SKIPPED_NO_TEXT", "reason": "The PDF text layer is too short; OCR is not implemented."})
         return []
 
     system_prompt = (
@@ -207,8 +218,14 @@ def extract_events_with_ai(
         timeout=60,
     )
     content = payload["choices"][0]["message"]["content"]
+    trace.update({
+        "status": "RESPONDED",
+        "provider": payload.get("_campusone_ai_provider", ""),
+        "model": payload.get("_campusone_ai_model", ""),
+        "response": str(content)[:6000],
+    })
     parsed = json.loads(content)
-    return validate_ai_events(
+    events = validate_ai_events(
         parsed.get("events", []),
         source_text,
         document_title,
@@ -217,3 +234,5 @@ def extract_events_with_ai(
         source_page_url,
         source_hash,
     )
+    trace.update({"status": "VALIDATED", "validated_events": len(events)})
+    return events
