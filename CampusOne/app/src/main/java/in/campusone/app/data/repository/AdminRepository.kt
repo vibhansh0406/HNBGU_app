@@ -673,6 +673,7 @@ class AdminRepository @Inject constructor(
             "RESTORE" -> studyDao.setResourceHiddenByCr(resourceId, false)
             "PIN" -> studyDao.setResourcePinnedByModerator(resourceId, true)
             "UNPIN" -> studyDao.setResourcePinnedByModerator(resourceId, false)
+            "DISMISS" -> studyDao.dismissReportByCr(resourceId)
             "DELETE" -> studyDao.deleteResourceByCr(resourceId)
         }
     }
