@@ -119,7 +119,7 @@ def discover_source_pages() -> list[str]:
         response = None
         try:
             response = fetch(seed)
-            soup = BeautifulSoup(response.content, "xml")
+            soup = BeautifulSoup(response.content, "html.parser")
             locations = extract_sitemap_locations(soup, response.url)
             for candidate in locations:
                 path = urlparse(candidate).path.lower()
