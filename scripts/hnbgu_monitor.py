@@ -360,7 +360,7 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
 
     semester_evidence = title_text + " " + (pdf_text or "")[:6000].lower()
     semester_match = re.search(
-        r"\\b(?:semester|sem\\.?)\\s*(1|2|3|4|5|6|7|8|i{1,3}|iv|v|vi|vii|viii)\\b",
+        r"\b(?:semester|sem\.?)\s*(1|2|3|4|5|6|7|8|i{1,3}|iv|v|vi|vii|viii)\b",
         semester_evidence,
         flags=re.IGNORECASE,
     )
@@ -373,7 +373,7 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
     # Avoid routing postgraduate notices to undergraduate B.Sc. cohorts simply
     # because the subject name overlaps (for example, M.Sc. Botany).
     postgraduate = bool(re.search(
-        r"\\b(m\\.?\\s*sc\\.?|master(?:'s)?\\s+of\\s+science|postgraduate|post-graduate|\\bpg\\b)",
+        r"\b(m\.?\s*sc\.?|master(?:'s)?\s+of\s+science|postgraduate|post-graduate|\bpg\b)",
         title_text,
         flags=re.IGNORECASE,
     ))
@@ -394,7 +394,7 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
         ]
 
     generic_bsc = not postgraduate and bool(re.search(
-        r"\\b(b\\.?\\s*sc\\.?|bachelor(?:'s)?\\s+of\\s+science|bsc)\\b",
+        r"\b(b\.?\s*sc\.?|bachelor(?:'s)?\s+of\s+science|bsc)\b",
         title_text,
         flags=re.IGNORECASE,
     ))
