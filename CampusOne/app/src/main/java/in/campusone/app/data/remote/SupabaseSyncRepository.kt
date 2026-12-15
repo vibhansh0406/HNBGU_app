@@ -295,6 +295,33 @@ class SupabaseSyncRepository @Inject constructor(
         return result.data as? List<Map<String, Any>> ?: emptyList()
     }
 
+    /** Owner-only queue for ambiguous official academic extraction proposals (enforced by RLS). */
+    suspend fun downloadAcademicReviewQueue(limit: Int = 100): List<Map<String, Any>> {
+        if (!isSyncedEnabled()) return emptyList()
+        val result = supabaseClient.from("academic_content_review_queue")
+            .select("*")
+            .eq("status", "PENDING")
+            .order("created_at", ascending = false)
+            .limit(limit.coerceIn(1, 200))
+            .execute()
+        if (!result.isSuccess) throw IllegalStateException(result.error ?: "Academic review queue query failed")
+        return result.data as? List<Map<String, Any>> ?: emptyList()
+    }
+
+    /** Dismiss an uncertain proposal. Approval is deliberately not exposed: it must be revalidated against the source PDF. */
+    suspend fun dismissAcademicReview(id: String): Boolean {
+        if (!isSyncedEnabled() || id.isBlank()) return false
+        val result = supabaseClient.from("academic_content_review_queue")
+            .eq("id", id)
+            .eq("status", "PENDING")
+            .update(mapOf("status" to "REJECTED", "updated_at" to System.currentTimeMillis()))
+        if (!result.isSuccess) {
+            logFailure("academic review dismissal", result.error)
+            return false
+        }
+        return true
+    }
+
     suspend fun downloadContentReports(): List<Map<String, Any>> {
         if (!isSyncedEnabled()) return emptyList()
         val result = supabaseClient.from("content_reports")
@@ -714,8 +741,21 @@ class SupabaseSyncRepository @Inject constructor(
         if (!isSyncedEnabled()) return emptyList()
         val result = supabaseClient.from("exams")
             .select("*")
-            .eq("section_key", sectionKey)
+            .or("section_key.eq.$sectionKey,section_key.eq.global")
             .order("exam_date_epoch_millis", ascending = true)
+            .execute()
+        noteDownloadFailure(result)
+        return result.data as? List<Map<String, Any>> ?: emptyList()
+    }
+
+
+    suspend fun downloadSyllabusTopics(sectionKey: String): List<Map<String, Any>> {
+        if (!isSyncedEnabled()) return emptyList()
+        val result = supabaseClient.from("syllabus_topics")
+            .select("*")
+            .or("section_key.eq.$sectionKey,section_key.eq.global")
+            .order("subject_name", ascending = true)
+            .order("unit_number", ascending = true)
             .execute()
         noteDownloadFailure(result)
         return result.data as? List<Map<String, Any>> ?: emptyList()

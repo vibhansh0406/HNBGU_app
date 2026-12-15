@@ -123,6 +123,12 @@ class StudyAndCampusRepository @Inject constructor(
         if (studyGate != null && studyGate.shouldDownload) {
             val failuresBefore = supabaseSync.downloadFailureCount()
             val remoteExams = supabaseSync.downloadExams(sectionKey)
+                .distinctBy { it["id"] }
+                .filter { map ->
+                    val audience = AudienceTarget.fromRemote(map["audience"])
+                    if (audience?.isValid() == true) audience.matches(profile)
+                    else (map["section_key"] as? String) == sectionKey
+                }
             if (remoteExams.isNotEmpty()) {
                 studyDao.upsertExams(remoteExams.map { map ->
                     ExamEntity(
@@ -143,6 +149,30 @@ class StudyAndCampusRepository @Inject constructor(
                     )
                 })
             }
+            val remoteSyllabus = supabaseSync.downloadSyllabusTopics(sectionKey)
+                .distinctBy { it["id"] }
+                .filter { map ->
+                    val audience = AudienceTarget.fromRemote(map["audience"])
+                    if (audience?.isValid() == true) audience.matches(profile)
+                    else (map["section_key"] as? String) == sectionKey
+                }
+            if (remoteSyllabus.isNotEmpty()) {
+                studyDao.upsertSyllabusTopics(remoteSyllabus.map { map ->
+                    SyllabusTopicEntity(
+                        id = map["id"] as? String ?: "syllabus_${System.currentTimeMillis()}",
+                        sectionKey = sectionKey,
+                        subjectId = map["subject_id"] as? String ?: "",
+                        subjectName = map["subject_name"] as? String ?: "",
+                        unitNumber = (map["unit_number"] as? Number)?.toInt() ?: 1,
+                        unitTitle = map["unit_title"] as? String ?: "Unit ${map["unit_number"] ?: 1}",
+                        topicTitle = map["topic_title"] as? String ?: "",
+                        isCompleted = false,
+                        publishedByCrOrTeacher = map["is_official"] as? Boolean ?: true,
+                        updatedAtMillis = (map["updated_at"] as? Number)?.toLong() ?: System.currentTimeMillis()
+                    )
+                })
+            }
+
             val remoteResources = (supabaseSync.downloadStudyResources(sectionKey) +
                 supabaseSync.downloadStudyResources("global"))
                 .distinctBy { it["id"] }
