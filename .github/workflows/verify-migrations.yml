@@ -50,7 +50,9 @@ jobs:
             supabase/migrations/202612150001_hnbgu_academic_intelligence.sql \
             supabase/migrations/20261215082536_fix_hnbgu_auto_notice_student_visibility.sql \
             supabase/migrations/202612160001_university_content_moderation.sql \
-            supabase/migrations/202612160002_hnbgu_notification_digest_outbox.sql; do
+            supabase/migrations/202612160002_hnbgu_notification_digest_outbox.sql \
+            supabase/migrations/202612160003_hnbgu_monitor_terminal.sql \
+            supabase/migrations/202612160004_hnbgu_monitor_ai_attempts.sql; do
             echo "Applying $f"
             psql "$DB" -v ON_ERROR_STOP=1 -f "$f"
           done
@@ -76,4 +78,10 @@ jobs:
           check "notice author helper exists" "select to_regprocedure('public.campusone_notice_author_college(text,uuid)') is not null"
           check "notice author helper grants" "select has_function_privilege('authenticated', 'public.campusone_notice_author_college(text,uuid)', 'EXECUTE') and not has_function_privilege('anon', 'public.campusone_notice_author_college(text,uuid)', 'EXECUTE')"
           check "HNBGU notification outbox" "select to_regclass('public.hnbgu_notification_outbox') is not null"
+          check "HNBGU monitor runs table" "select to_regclass('public.hnbgu_monitor_runs') is not null"
+          check "HNBGU monitor run events table" "select to_regclass('public.hnbgu_monitor_run_events') is not null"
+          check "HNBGU monitor run items table" "select to_regclass('public.hnbgu_monitor_run_items') is not null"
+          check "HNBGU monitor AI attempts column" "select exists(select 1 from information_schema.columns where table_schema='public' and table_name='hnbgu_monitor_run_items' and column_name='ai_attempts')"
+          check "HNBGU monitor RLS + owner-only read policies" "select (select relrowsecurity from pg_class where oid='public.hnbgu_monitor_runs'::regclass) and exists(select 1 from pg_policies where schemaname='public' and tablename='hnbgu_monitor_runs' and policyname='hnbgu_monitor_runs_owner_read')"
+          check "monitor telemetry authenticated read-only grants" "select has_table_privilege('authenticated','public.hnbgu_monitor_runs','SELECT') and not has_table_privilege('authenticated','public.hnbgu_monitor_runs','INSERT')"
           exit $fail
