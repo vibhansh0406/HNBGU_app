@@ -659,6 +659,27 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
     ))
     if category == "GENERAL" and context_category != "GENERAL" and academic_title_context:
         category = context_category
+    staff_or_governance_notice = bool(re.search(
+        r"\b(recruitment|promotion|staff|employee|non[- ]?teaching|"
+        r"assistant registrar|registrar|driver post|ldce|group[- ]?[abc]\s+posts?|"
+        r"guest faculty|faculty recruitment|research associate|research assistant|"
+        r"junior research fellow|jrf|project assistant|field worker|roster|"
+        r"deputation|librarian|internal audit officer|director of physical education|"
+        r"temporary positions?|project fellow|walk[- ]?in[- ]interview|"
+        r"post of|posts of|vacanc(?:y|ies)|appointment)\b",
+        title_text,
+        flags=re.IGNORECASE,
+    ))
+    if staff_or_governance_notice:
+        category = (
+            "PLACEMENT"
+            if any(term in title_text for term in (
+                "recruitment", "vacancy", "vacancies", "research associate",
+                "research assistant", "project fellow", "guest faculty",
+                "walk-in-interview", "temporary positions",
+            ))
+            else "GENERAL"
+        )
     important_terms = (
         "revised date sheet", "revised datesheet", "date sheet", "datesheet",
         "admit card", "result declared", "result notification", "back paper",
@@ -677,13 +698,16 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
     # Push decisions must be supported by the source title, not a stray
     # deadline/result phrase elsewhere in a multi-page PDF.
     notify = any(term in title_text for term in notify_terms)
+    if staff_or_governance_notice:
+        important = False
+        notify = False
     if category == "GENERAL" and "holiday" in evidence:
         category = "ACADEMIC"
 
     # Prefer the title. Use PDF evidence only when it identifies one semester
     # (or explicitly says Odd/Even Semester); do not cross-combine mixed tables.
     semester_values = semester_scope_from_text(title_text)
-    if not semester_values and pdf_text and academic_title_context:
+    if not staff_or_governance_notice and not semester_values and pdf_text and academic_title_context:
         pdf_semesters = semester_scope_from_text((pdf_text or "")[:6000])
         if len(pdf_semesters) == 1 or pdf_semesters in ([1, 3, 5, 7], [2, 4, 6, 8]):
             semester_values = pdf_semesters
@@ -722,7 +746,7 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
         title_text,
         flags=re.IGNORECASE,
     ))
-    if postgraduate or generic_professional:
+    if staff_or_governance_notice or postgraduate or generic_professional:
         # Unmapped postgraduate/clinical and multi-programme professional
         # notices are not safely inferable from an overlapping subject word.
         matched_courses = []
@@ -733,7 +757,8 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
     # opening PDF pages only when the title itself did not identify a course.
     if (
         not matched_courses and pdf_text and academic_title_context
-        and not postgraduate and not generic_professional and not explicit_non_bsc_degree
+        and not staff_or_governance_notice and not postgraduate
+        and not generic_professional and not explicit_non_bsc_degree
     ):
         first_pages = (pdf_text or "")[:6000].lower()
         matched_courses = [
@@ -741,7 +766,7 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
             if re.search(pattern, first_pages, flags=re.IGNORECASE)
         ]
 
-    generic_bsc = not postgraduate and bool(re.search(
+    generic_bsc = not staff_or_governance_notice and not postgraduate and bool(re.search(
         r"\b(b\.?\s*sc\.?|bsc|bachelor(?:'s)?\s+of\s+science)(?:\s|$)",
         title_text,
         flags=re.IGNORECASE,
@@ -794,16 +819,30 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
     # merely because its PDF happens to mention that course first.
     semester_only_scope = bool(
         semester_values and not matched_courses and not generic_bsc
-        and not postgraduate and not generic_professional
+        and not staff_or_governance_notice and not postgraduate and not generic_professional
     )
     audience_review_required = bool(
-        ((postgraduate or generic_professional) and not matched_courses)
+        staff_or_governance_notice
+        or ((postgraduate or generic_professional) and not matched_courses)
         or semester_only_scope
+    )
+    audience_review_reason = (
+        "The source title identifies a staff, recruitment or university-governance process; "
+        "it must not be targeted to student courses without manual verification."
+        if staff_or_governance_notice else
+        "The title identifies multiple professional programmes but no single verified CampusOne course scope; a course name appearing inside the PDF is insufficient to narrow the audience."
+        if generic_professional else
+        "The programme is postgraduate/clinical and is not mapped to a verified CampusOne course ID."
+        if postgraduate else
+        f"The semester scope ({semester_label}) is known, but no verified course is identified."
+        if semester_only_scope else ""
     )
     if audience_review_required:
         important = False
         notify = False
         scope = (
+            "Audience review required · Staff/governance notice"
+            if staff_or_governance_notice else
             "Audience review required · Professional programmes"
             if generic_professional else
             f"Audience review required · {semester_label}; course not identified"
@@ -811,7 +850,9 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
             "Audience review required · Entire HNBGU"
         )
     priority = "HIGH" if important else "NORMAL"
-    if matched_courses:
+    if staff_or_governance_notice:
+        routing_reason = "Staff/governance notice; withheld from student course targeting pending manual review."
+    elif matched_courses:
         routing_reason = "Title/PDF evidence matched the verified course catalogue patterns."
     elif generic_bsc:
         routing_reason = "A generic B.Sc. signal was found; routed to the verified B.Sc. course set."
@@ -835,7 +876,11 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
         if matched_notify else "No urgent exam/result/deadline push keyword matched."
     )
     if audience_review_required:
-        notify_reason = "Push suppressed: programme/cohort scope is not mapped to a verified course ID."
+        notify_reason = (
+            "Push suppressed: staff/governance notice is not verified as student-audience content."
+            if staff_or_governance_notice else
+            "Push suppressed: programme/cohort scope is not mapped to a verified course ID."
+        )
     return {
         "category": category,
         "important": important,
@@ -847,6 +892,7 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
         "importance_reason": importance_reason,
         "notify_reason": notify_reason,
         "audience_review_required": audience_review_required,
+        "audience_review_reason": audience_review_reason,
     }
 
 
@@ -1834,10 +1880,9 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                         source_url=item["source_link"] or item["source_page_url"],
                         source_hash=source_hash,
                         title=item["title"],
-                        reason=(
-                            "The title identifies multiple professional programmes but no single "
-                            "verified CampusOne course scope. A course name appearing inside the "
-                            "PDF is insufficient to narrow the audience."
+                        reason=classification.get(
+                            "audience_review_reason",
+                            "The document requires private manual audience review.",
                         ),
                         pdf_text=pdf_text,
                     )
@@ -1996,6 +2041,8 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     "audience": {} if hold_for_review else classification["audience"],
                     "audience_scope": "Private review required" if hold_for_review else classification["scope"],
                     "routing_reason": (
+                        classification.get("audience_review_reason", "")
+                        if classification.get("audience_review_required") else
                         "AI academic extraction failed; held for private manual review with no student-facing routing."
                         if hold_for_review else classification.get("routing_reason", "")
                     ),
@@ -2036,6 +2083,8 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     "result_reason": (
                         "Diagnostic only: would hold this document for private review; no student-facing content was changed."
                         if dry_run and hold_for_review else
+                        classification.get("audience_review_reason", "Audience requires private review.")
+                        if classification.get("audience_review_required") else
                         "Academic extraction failed; document held for private manual review, with no student-facing notice or push."
                         if hold_for_review else
                         "Diagnostic only: would route structured academic content; no student-facing content was changed."
