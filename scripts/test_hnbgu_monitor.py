@@ -7,7 +7,7 @@ from hnbgu_content_router import validate_academic_content
 from hnbgu_monitor import (
     allowed_url, build_notice_payload, canonical_url, classify, classify_content, PDF_SESSION,
     extract_sitemap_locations, find_pdf_link, is_academic_document_candidate,
-    is_listing_source_page, is_relevant_source, is_recent_source_item, source_item_key,
+    is_listing_source_page, is_relevant_source, is_recent_source_item, source_item_key, should_suppress_notice_feed,
     parse_date, parse_source_page, publish_structured_academic_content, source_version_fingerprint, SESSION, run,
 )
 
@@ -43,6 +43,32 @@ class HnbguMonitorTests(unittest.TestCase):
 
         sparse = {"title": "University notice"}
         self.assertEqual(source_item_key(sparse), source_item_key(dict(sparse)))
+
+    def test_review_only_academic_extraction_keeps_general_notice_visible(self):
+        common = {
+            "structured_candidate": True,
+            "ai_status": "VALIDATED",
+            "review_error": False,
+            "dry_run": True,
+            "title": "Revised Date Sheet for Professional Courses",
+        }
+        self.assertFalse(should_suppress_notice_feed(
+            **common, proposed_count=0, review_count=5, published_count=0
+        ))
+        self.assertFalse(should_suppress_notice_feed(
+            **common, proposed_count=3, review_count=2, published_count=0
+        ))
+        self.assertTrue(should_suppress_notice_feed(
+            **common, proposed_count=3, review_count=0, published_count=0
+        ))
+        self.assertFalse(should_suppress_notice_feed(
+            **{**common, "dry_run": False},
+            proposed_count=0, review_count=5, published_count=0,
+        ))
+        self.assertTrue(should_suppress_notice_feed(
+            **{**common, "dry_run": False},
+            proposed_count=3, review_count=0, published_count=3,
+        ))
 
     def test_http_session_retries_transient_failures(self):
         retry = SESSION.get_adapter("https://").max_retries
