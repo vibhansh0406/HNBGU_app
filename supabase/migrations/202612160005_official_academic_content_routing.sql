@@ -206,3 +206,46 @@ end;
 $$;
 revoke all on function public.campusone_publish_academic_content(text,jsonb,jsonb,jsonb) from public, anon, authenticated;
 grant execute on function public.campusone_publish_academic_content(text,jsonb,jsonb,jsonb) to service_role;
+
+-- Only the CampusOne owner can inspect and dismiss uncertain AI proposals.
+create or replace function public.campusone_list_academic_review_queue(p_limit integer default 100)
+returns setof public.academic_content_review_queue
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not public.campusone_is_owner() then
+    raise exception 'Owner access required';
+  end if;
+  return query
+    select *
+      from public.academic_content_review_queue
+     where status = 'PENDING'
+     order by created_at desc
+     limit greatest(1, least(coalesce(p_limit, 100), 200));
+end;
+$$;
+
+create or replace function public.campusone_dismiss_academic_review(p_id text)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not public.campusone_is_owner() then
+    raise exception 'Owner access required';
+  end if;
+  update public.academic_content_review_queue
+     set status = 'REJECTED',
+         updated_at = (extract(epoch from now())*1000)::bigint
+   where id = p_id and status = 'PENDING';
+  return found;
+end;
+$$;
+
+revoke all on function public.campusone_list_academic_review_queue(integer) from public, anon, authenticated;
+revoke all on function public.campusone_dismiss_academic_review(text) from public, anon, authenticated;
+grant execute on function public.campusone_list_academic_review_queue(integer) to authenticated;
+grant execute on function public.campusone_dismiss_academic_review(text) to authenticated;
