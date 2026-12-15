@@ -6,7 +6,8 @@ from bs4 import BeautifulSoup
 from hnbgu_monitor import (
     allowed_url, build_notice_payload, canonical_url, classify, classify_content,
     extract_sitemap_locations, find_pdf_link, is_academic_document_candidate,
-    is_relevant_source, is_recent_source_item, parse_date, parse_source_page, SESSION, run,
+    is_listing_source_page, is_relevant_source, is_recent_source_item,
+    parse_date, parse_source_page, SESSION, run,
 )
 
 
@@ -35,6 +36,11 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertFalse(is_relevant_source(
             "https://hnbgu.ac.in/school/agriculturescience/forestry/srinagar/about-department"
         ))
+
+    def test_pdf_links_are_content_targets_not_listing_pages(self):
+        pdf = "https://hnbgu.ac.in/sites/default/files/date-sheet.pdf"
+        self.assertTrue(is_relevant_source(pdf, "B.Sc. Life Science Date Sheet"))
+        self.assertFalse(is_listing_source_page(pdf, "B.Sc. Life Science Date Sheet"))
 
     def test_department_notice_listing_remains_discoverable(self):
         self.assertTrue(is_relevant_source(

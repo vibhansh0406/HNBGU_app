@@ -19,6 +19,7 @@ from hnbgu_academic_documents import (
     audience_for,
     course_scope,
     dates_in_text,
+    extract_pdf_text_with_ocr,
     normalize_cell,
     semester_from_text,
 )
@@ -27,13 +28,9 @@ MAX_SOURCE_CHARS = 18000
 
 
 def _pdf_text(pdf_bytes: bytes, max_pages: int = 12) -> str:
-    import pdfplumber
-
-    pages: list[str] = []
-    with pdfplumber.open(__import__("io").BytesIO(pdf_bytes)) as pdf:
-        for page in pdf.pages[:max_pages]:
-            pages.append(page.extract_text(layout=True) or "")
-    return "\n".join(pages)[:MAX_SOURCE_CHARS]
+    return extract_pdf_text_with_ocr(
+        pdf_bytes, max_pages=max_pages, max_ocr_pages=min(max_pages, 8)
+    )[:MAX_SOURCE_CHARS]
 
 
 def _semester_values(value: str) -> set[int]:
@@ -187,8 +184,8 @@ def extract_events_with_ai(
 
     source_text = _pdf_text(pdf_bytes)
     if len(source_text.strip()) < 80:
-        # Image-only PDFs need OCR; do not hallucinate events from an empty text layer.
-        trace.update({"status": "SKIPPED_NO_TEXT", "reason": "The PDF text layer is too short; OCR is not implemented."})
+        # Never ask a model to infer dates from an unreadable document.
+        trace.update({"status": "SKIPPED_NO_TEXT", "reason": "Native text and bounded OCR both returned too little readable text."})
         return []
 
     system_prompt = (

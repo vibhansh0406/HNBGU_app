@@ -62,6 +62,73 @@ MONTHS = {name.lower(): number for number, name in enumerate(
 )}
 
 
+def _ocr_pdf_pages(pdf_bytes: bytes, max_pages: int = 6) -> str:
+    """OCR a bounded number of scanned pages; never OCR an entire large archive."""
+    try:
+        import fitz
+        import pytesseract
+        from PIL import Image
+    except ImportError:
+        return ""
+
+    document = None
+    extracted: list[str] = []
+    try:
+        document = fitz.open(stream=pdf_bytes, filetype="pdf")
+        for page in document[:max_pages]:
+            try:
+                pixmap = page.get_pixmap(matrix=fitz.Matrix(2, 2), alpha=False)
+                image = Image.open(io.BytesIO(pixmap.tobytes("png")))
+                page_text = pytesseract.image_to_string(
+                    image, lang="eng", config="--psm 6", timeout=12
+                )
+                if page_text and page_text.strip():
+                    extracted.append(page_text.strip())
+            except Exception:
+                continue
+    except Exception:
+        return ""
+    finally:
+        if document is not None:
+            try:
+                document.close()
+            except Exception:
+                pass
+    return "\n".join(extracted)
+
+
+def extract_pdf_text_with_ocr(
+    pdf_bytes: bytes,
+    max_pages: int = 12,
+    max_ocr_pages: int = 6,
+    min_text_chars: int = 80,
+) -> str:
+    """Extract native text first, then OCR only when the PDF appears image-only."""
+    if not pdf_bytes:
+        return ""
+    native_pages: list[str] = []
+    try:
+        import pdfplumber
+        with pdfplumber.open(io.BytesIO(pdf_bytes)) as pdf:
+            for page in pdf.pages[:max_pages]:
+                try:
+                    native_pages.append(page.extract_text(layout=True) or "")
+                except Exception:
+                    native_pages.append("")
+    except Exception as exc:
+        print(f"WARNING native PDF text extraction failed: {exc}")
+    native_text = "\n".join(native_pages).strip()
+    native_meaningful = len(re.sub(r"[^\w]", "", native_text))
+    if native_meaningful >= min_text_chars:
+        return native_text[:24000]
+
+    ocr_text = _ocr_pdf_pages(pdf_bytes, max_pages=max_ocr_pages).strip()
+    ocr_meaningful = len(re.sub(r"[^\w]", "", ocr_text))
+    if ocr_meaningful > native_meaningful:
+        return ocr_text[:24000]
+    return native_text[:24000]
+
+
 def normalize_cell(value: Any) -> str:
     return re.sub(r"\s+", " ", str(value or "").replace("\xa0", " ")).strip()
 
