@@ -654,7 +654,7 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
     # Avoid routing unmapped postgraduate/clinical notices to undergraduate
     # cohorts simply because a subject name overlaps (for example, MDS Microbiology).
     postgraduate = bool(re.search(
-        r"\b(m\.?\s*sc\.?|m\.?\s*a\.?|m\.?\s*com\.?|m\.?\s*tech\.?|m\.?\s*pharm\.?|m\.?\s*lib\.?|mca|mba|ll\.?m\.?|ph\.?d\.?|master(?:'s)?|postgraduate|post-graduate|\bpg\b|b\.?\s*d\.?\s*s\.?|m\.?\s*d\.?\s*s\.?)",
+        r"\b(m\.?\s*sc\.?|m\.?\s*a\.?|m\.?\s*com\.?|m\.?\s*tech\.?|m\.?\s*pharm\.?|m\.?\s*lib\.?|m\.?\s*ed\.?|mca|mba|ll\.?m\.?|ph\.?d\.?|master(?:'s)?|postgraduate|post-graduate|\bpg\b|b\.?\s*d\.?\s*s\.?|m\.?\s*d\.?\s*s\.?)",
         title_text,
         flags=re.IGNORECASE,
     ))
