@@ -54,15 +54,11 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
-          TOGETHER_API_KEY: ${{ secrets.TOGETHER_API_KEY }}
-          FIREWORKS_API_KEY: ${{ secrets.FIREWORKS_API_KEY }}
-          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SAMBANOVA_API_KEY: ${{ secrets.SAMBANOVA_API_KEY }}
           HNBGU_AI_PROVIDER_ORDER: ${{ vars.HNBGU_AI_PROVIDER_ORDER }}
           HNBGU_GROQ_MODELS: ${{ vars.HNBGU_GROQ_MODELS }}
           HNBGU_OPENROUTER_MODELS: ${{ vars.HNBGU_OPENROUTER_MODELS }}
-          HNBGU_CEREBRAS_MODELS: ${{ vars.HNBGU_CEREBRAS_MODELS }}
-          HNBGU_TOGETHER_MODELS: ${{ vars.HNBGU_TOGETHER_MODELS }}
-          HNBGU_FIREWORKS_MODELS: ${{ vars.HNBGU_FIREWORKS_MODELS }}
-          HNBGU_MISTRAL_MODELS: ${{ vars.HNBGU_MISTRAL_MODELS }}
+          HNBGU_GEMINI_MODELS: ${{ vars.HNBGU_GEMINI_MODELS }}
+          HNBGU_SAMBANOVA_MODELS: ${{ vars.HNBGU_SAMBANOVA_MODELS }}
         run: python scripts/hnbgu_monitor.py
