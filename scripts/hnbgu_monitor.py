@@ -7,6 +7,7 @@ are stored unchanged, and each item links back to its official source.
 from __future__ import annotations
 
 import hashlib
+import io
 import os
 import re
 import sys
@@ -254,17 +255,168 @@ def parse_date(value: str) -> tuple[str, int]:
 
 
 def classify(title: str) -> tuple[str, bool]:
+    """Backward-compatible coarse category/importance classifier."""
     text = title.lower()
-    if any(k in text for k in ("exam", "examination", "date sheet", "admit card", "back paper", "result", "answer key")):
-        important = any(k in text for k in ("date sheet", "exam date", "admit card", "last date", "date extension", "result"))
+    if any(k in text for k in ("exam", "examination", "date sheet", "datesheet", "admit card", "back paper", "result", "answer key")):
+        important = any(k in text for k in (
+            "date sheet", "datesheet", "exam date", "admit card",
+            "last date", "date extension", "extended", "result"
+        ))
         return "EXAM", important
     if any(k in text for k in ("admission", "counselling", "counseling", "merit list", "hostel", "registration")):
-        return "ACADEMIC", any(k in text for k in ("last date", "date extension", "merit list"))
-    if any(k in text for k in ("syllabus", "academic calendar", "internal", "semester", "course")):
-        return "ACADEMIC", False
+        return "ACADEMIC", any(k in text for k in ("last date", "date extension", "merit list", "counselling schedule"))
+    if any(k in text for k in ("syllabus", "academic calendar", "internal", "semester", "course", "holiday")):
+        return "ACADEMIC", any(k in text for k in ("holiday list", "university closed", "last date", "revised calendar"))
     if any(k in text for k in ("placement", "internship", "job", "recruitment")):
-        return "PLACEMENT", False
+        return "PLACEMENT", any(k in text for k in ("last date", "interview", "walk-in"))
+    if any(k in text for k in ("sports", "tournament", "selection trial", "fest", "seminar", "workshop", "event")):
+        return "EVENT", False
     return "GENERAL", False
+
+
+BSC_COURSE_IDS = (
+    "bsc_cs", "bsc_life", "bsc_phy", "bsc_chem", "bsc_math", "bsc_bot",
+    "bsc_zoo", "bsc_micro", "bsc_biochem", "bsc_biotech", "bsc_geology",
+    "bsc_stats", "bsc_geog", "bsc_anthro", "bsc_econ", "bsc_defence",
+    "bsc_yogic", "bsc_forestry", "bsc_horti",
+)
+
+COURSE_PATTERNS = {
+    "bsc_life": r"\\b(b\\.?\\s*sc\\.?\\s*life\\s*sciences?|life\\s*sciences?)\\b",
+    "bsc_cs": r"\\b(b\\.?\\s*sc\\.?\\s*(computer\\s*science|cs)|computer\\s*science)\\b",
+    "bsc_phy": r"\\b(b\\.?\\s*sc\\.?\\s*physics|physics)\\b",
+    "bsc_chem": r"\\b(b\\.?\\s*sc\\.?\\s*chemistry|chemistry)\\b",
+    "bsc_math": r"\\b(b\\.?\\s*sc\\.?\\s*maths?|mathematics?)\\b",
+    "bsc_bot": r"\\b(b\\.?\\s*sc\\.?\\s*botany|botany)\\b",
+    "bsc_zoo": r"\\b(b\\.?\\s*sc\\.?\\s*zoology|zoology)\\b",
+    "bsc_micro": r"\\b(b\\.?\\s*sc\\.?\\s*microbiology|microbiology)\\b",
+    "bsc_biochem": r"\\b(b\\.?\\s*sc\\.?\\s*biochemistry|biochemistry)\\b",
+    "bsc_biotech": r"\\b(b\\.?\\s*sc\\.?\\s*biotechnology|biotechnology)\\b",
+    "bsc_geology": r"\\b(b\\.?\\s*sc\\.?\\s*geology|geology)\\b",
+    "bsc_stats": r"\\b(b\\.?\\s*sc\\.?\\s*statistics?|statistics?)\\b",
+    "bsc_geog": r"\\b(b\\.?\\s*sc\\.?\\s*geography|geography)\\b",
+    "bsc_anthro": r"\\b(b\\.?\\s*sc\\.?\\s*anthropology|anthropology)\\b",
+    "bsc_econ": r"\\b(b\\.?\\s*sc\\.?\\s*economics?|economics?)\\b",
+    "bsc_defence": r"\\b(defence\\s*studies|defense\\s*studies)\\b",
+    "bsc_yogic": r"\\b(yogic\\s*science|yoga\\s*science)\\b",
+    "bsc_forestry": r"\\b(forestry)\\b",
+    "bsc_horti": r"\\b(horticulture)\\b",
+    "bcom": r"\\b(b\\.?\\s*com\\.?|commerce)\\b",
+    "bba": r"\\b(b\\.?\\s*b\\.?\\s*a\\.?|business\\s*administration)\\b",
+    "btech_cse": r"\\b(b\\.?\\s*tech\\.?\\s*(computer\\s*science|cse)|computer\\s*science\\s*engineering)\\b",
+    "btech_ece": r"\\b(electronics\\s*(and|&)\\s*communication|b\\.?\\s*tech\\.?\\s*ece)\\b",
+    "btech_it": r"\\b(information\\s*technology|b\\.?\\s*tech\\.?\\s*it)\\b",
+    "btech_me": r"\\b(mechanical\\s*engineering|b\\.?\\s*tech\\.?\\s*me)\\b",
+    "btech_ie": r"\\b(instrumentation\\s*engineering|b\\.?\\s*tech\\.?\\s*ie)\\b",
+    "bpharm": r"\\b(b\\.?\\s*pharm|pharmacy)\\b",
+    "bhm": r"\\b(b\\.?\\s*h\\.?\\s*m\\.?|hotel\\s*management)\\b",
+    "bed": r"\\b(b\\.?\\s*ed\\.?|bachelor\\s*of\\s*education)\\b",
+    "bped": r"\\b(b\\.?\\s*p\\.?\\s*ed\\.?|physical\\s*education)\\b",
+    "blib": r"\\b(b\\.?\\s*lib|library\\s*science)\\b",
+    "ba_hons": r"\\b(b\\.?\\s*a\\.?\\s*(honours|hons)|bachelor\\s*of\\s*arts)\\b",
+    "ba_jmc": r"\\b(journalism|mass\\s*communication|ba\\s*jmc)\\b",
+}
+
+
+def extract_pdf_text(data: bytes, max_pages: int = 8) -> str:
+    """Extract a bounded amount of PDF text for routing; the original PDF is unchanged."""
+    if not data:
+        return ""
+    try:
+        from pypdf import PdfReader
+        reader = PdfReader(io.BytesIO(data), strict=False)
+        chunks = []
+        for page in reader.pages[:max_pages]:
+            chunks.append(page.extract_text() or "")
+        return re.sub(r"\\s+", " ", " ".join(chunks))[:16000]
+    except Exception as exc:
+        print(f"WARNING PDF text extraction unavailable: {exc}")
+        return ""
+
+
+def classify_content(title: str, pdf_text: str = "") -> dict:
+    """Classify content, its importance and academic audience using evidence in title/PDF."""
+    title_text = " ".join((title or "").lower().split())
+    evidence = " ".join((title_text, (pdf_text or "")[:12000].lower()))
+    category, title_important = classify(title_text)
+    important_terms = (
+        "revised date sheet", "revised datesheet", "date sheet", "datesheet",
+        "admit card", "result declared", "result notification", "back paper",
+        "exam form", "examination form", "last date", "deadline", "date extended",
+        "extension of date", "merit list", "counselling schedule", "counseling schedule",
+        "holiday list", "university closed",
+    )
+    important = title_important or any(term in evidence for term in important_terms)
+    # Only genuinely time-sensitive exam/result/application changes send a push.
+    notify_terms = (
+        "date sheet", "datesheet", "admit card", "result", "back paper",
+        "exam form", "examination form", "last date", "deadline",
+        "date extended", "extension of date", "merit list", "counselling schedule",
+        "counseling schedule",
+    )
+    notify = any(term in evidence for term in notify_terms)
+    if category == "GENERAL" and "holiday" in evidence:
+        category = "ACADEMIC"
+
+    matched_courses = [
+        course_id for course_id, pattern in COURSE_PATTERNS.items()
+        if re.search(pattern, evidence, flags=re.IGNORECASE)
+    ]
+    generic_bsc = bool(re.search(
+        r"\\b(b\\.?\\s*sc\\.?|bachelor(?:'s)?\\s+of\\s+science|bsc)\\b",
+        title_text,
+        flags=re.IGNORECASE,
+    ))
+    if matched_courses:
+        audience = {
+            "isEntireUniversity": False,
+            "allCampuses": True, "campuses": [],
+            "allCourses": False, "courseIds": list(dict.fromkeys(matched_courses)),
+            "allSemesters": True, "semesters": [],
+            "allSections": True, "sections": [],
+        }
+        scope = ", ".join(matched_courses)
+    elif generic_bsc:
+        audience = {
+            "isEntireUniversity": False,
+            "allCampuses": True, "campuses": [],
+            "allCourses": False, "courseIds": list(BSC_COURSE_IDS),
+            "allSemesters": True, "semesters": [],
+            "allSections": True, "sections": [],
+        }
+        scope = "All B.Sc. programmes"
+    else:
+        semester_match = re.search(
+            r"\\b(?:semester|sem\\.?)\\s*(1|2|3|4|5|6|7|8|i{1,3}|iv|v|vi|vii|viii)\\b",
+            title_text,
+            flags=re.IGNORECASE,
+        )
+        semester_map = {"i": 1, "ii": 2, "iii": 3, "iv": 4, "v": 5, "vi": 6, "vii": 7, "viii": 8}
+        semester = None
+        if semester_match:
+            raw = semester_match.group(1).lower()
+            semester = int(raw) if raw.isdigit() else semester_map.get(raw)
+        audience = {"isEntireUniversity": True}
+        if semester:
+            audience = {
+                "isEntireUniversity": False,
+                "allCampuses": True, "campuses": [],
+                "allCourses": True, "courseIds": [],
+                "allSemesters": False, "semesters": [semester],
+                "allSections": True, "sections": [],
+            }
+            scope = f"All courses · Semester {semester}"
+        else:
+            scope = "Entire HNBGU"
+    priority = "HIGH" if important else "NORMAL"
+    return {
+        "category": category,
+        "important": important,
+        "notify": notify,
+        "priority": priority,
+        "audience": audience,
+        "scope": scope,
+    }
 
 
 def find_pdf_link(row, page_url: str) -> str:
@@ -396,11 +548,16 @@ def upload_pdf(api_url: str, service_key: str, data: bytes) -> str:
 
 def build_notice_payload(item: dict, source_key: str, attachment_url: str,
                          source_hash: str, created_at: int,
-                         category: str, notify: bool) -> dict:
+                         category: str, notify: bool,
+                         audience: dict | None = None,
+                         important: bool | None = None,
+                         scope: str = "Entire HNBGU") -> dict:
+    is_important = notify if important is None else important
     body = (
-        "Published by the HNBGU official website.\\n"
-        f"Last updated: {item['source_last_updated'] or 'Not specified'}.\\n"
-        f"Official source: {item['source_page_url']}"
+        f"Classification: {'Important' if is_important else 'Moderate'}\\n"
+        f"Audience: {scope}\\n"
+        f"Last updated: {item['source_last_updated'] or 'Not specified'}\\n"
+        f"Official source: {item['source_link'] or item['source_page_url']}"
     )
     return {
         # Do not send an id: public.notices.id is UUID with a database default.
@@ -411,13 +568,13 @@ def build_notice_payload(item: dict, source_key: str, attachment_url: str,
         "attachment_url": attachment_url,
         "attachment_type": "PDF" if attachment_url else "NONE",
         "is_pinned": False,
-        "priority": "HIGH" if notify else "NORMAL",
+        "priority": "HIGH" if is_important else "NORMAL",
         "is_official": True,
         "author_uid": "hnbgu-official-source",
         "author_name": "HNBGU Official Source",
         "author_role": "ADMIN",
         "is_read": False,
-        "audience": {},
+        "audience": audience or {"isEntireUniversity": True},
         "created_at": created_at,
         "source_origin": "HNBGU_AUTO",
         "source_key": source_key,
