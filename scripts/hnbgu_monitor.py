@@ -1443,7 +1443,9 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                             source_url=item["source_link"] or item["source_page_url"],
                             source_hash=source_hash, trace=structured_trace,
                         )
-                        if not dry_run and structured_trace.get("status") == "VALIDATED":
+                        has_validated_records = any(structured_content.get(k) for k in ("assignments", "exams", "syllabus_topics"))
+                        has_review_items = bool(structured_content.get("review"))
+                        if not dry_run and structured_trace.get("status") == "VALIDATED" and (has_validated_records or not has_review_items):
                             structured_result = publish_structured_academic_content(api_url, service_key, source_key, structured_content)
                         elif dry_run:
                             structured_result = {k: len(structured_content.get(k, [])) for k in structured_result}
