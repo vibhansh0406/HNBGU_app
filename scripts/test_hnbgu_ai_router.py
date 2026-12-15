@@ -58,6 +58,7 @@ class AIRouterTests(unittest.TestCase):
         self.assertEqual(session.posted_models[0][1], "retired-model")
         self.assertEqual(session.posted_models[1][1], "working-model")
         self.assertEqual(result["_campusone_ai_model"], "working-model")
+        self.assertEqual([row["status"] for row in result["_campusone_ai_attempts"]], ["HTTP_404", "SUCCESS"])
 
     def test_provider_failover_after_rate_limit(self):
         os.environ.update({
@@ -118,6 +119,9 @@ class AIRouterTests(unittest.TestCase):
         result = chat_completion([{"role": "user", "content": "test"}], session=session)
         self.assertEqual(result["_campusone_ai_provider"], "sambanova")
         self.assertEqual(session.posted_models[-1][1], "llama-4-scout-17b-instruct")
+        attempts = result["_campusone_ai_attempts"]
+        self.assertEqual(attempts[-1]["provider"], "sambanova")
+        self.assertEqual(attempts[-1]["status"], "SUCCESS")
 
     def test_openrouter_dynamic_discovery_never_uses_paid_models(self):
         os.environ.update({
