@@ -83,6 +83,23 @@ class AcademicContentValidationTests(unittest.TestCase):
         self.assertEqual(result["assignments"], [])
         self.assertEqual(len(result["review"]), 1)
 
+    def test_multi_semester_document_requires_row_specific_semester(self):
+        source = self.source + " B.Sc. Life Science Semester IV Botany practical."
+        raw = {"assignments": [{
+            "title": "Cell Biology practical record",
+            "description": "Submit the practical record.",
+            "due_date": "2026-12-20",
+            "course": "B.Sc. Life Science",
+            "subject": "Cell Biology",
+            "confidence": 0.99,
+        }]}
+        result = validate_academic_content(
+            raw, source, "B.Sc. Life Science Assignment",
+            "source-doc-multi-sem", "https://www.hnbgu.ac.in/notice.pdf", "hash-multi-sem",
+        )
+        self.assertEqual(result["assignments"], [])
+        self.assertEqual(len(result["review"]), 1)
+
     def test_syllabus_topics_require_unit_and_source_evidence(self):
         raw = {"syllabus_topics": [{
             "subject": "Cell Biology",
