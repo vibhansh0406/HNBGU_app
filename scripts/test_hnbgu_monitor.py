@@ -412,6 +412,17 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertIn("Audience review required", result["scope"])
         self.assertNotIn("bsc_micro", result["audience"].get("courseIds", []))
 
+    def test_convocation_pdf_course_mentions_do_not_change_category_or_audience(self):
+        result = classify_content(
+            "Notification No. 395 (Important Instructions regarding the 13th Convocation of the University)",
+            "B.Sc. Computer Science Semester 1 date sheet and examination timetable. "
+            "BSc CS students should report for the convocation ceremony.",
+        )
+        self.assertEqual(result["category"], "GENERAL")
+        self.assertEqual(result["audience"], {"isEntireUniversity": True})
+        self.assertFalse(result["notify"])
+        self.assertNotIn("bsc_cs", result["audience"].get("courseIds", []))
+
     def test_bsc_honours_botany_is_routed_to_bsc_botany(self):
         result = classify_content("B.Sc. (Hons) Botany Semester 2 Examination")
         self.assertEqual(result["audience"]["courseIds"], ["bsc_bot"])
