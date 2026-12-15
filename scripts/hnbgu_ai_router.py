@@ -50,6 +50,11 @@ class AIProviderError(RuntimeError):
     pass
 
 
+def has_configured_provider_key() -> bool:
+    """Return true when any currently supported provider has credentials."""
+    return any(os.getenv(provider.key_env, "").strip() for provider in PROVIDERS.values())
+
+
 def _csv(value: str) -> list[str]:
     return [part.strip() for part in value.split(",") if part.strip()]
 
