@@ -56,6 +56,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -1048,16 +1049,13 @@ private fun <T> ModeratorContentCard(
             title = { Text("Delete $title?") },
             text = { Text("This permanently removes the item for its audience.") },
             confirmButton = {
-                TextButton(
-                    text = "Delete",
-                    onClick = {
-                        pendingDeleteId = null
-                        onDelete?.invoke(id)
-                    }
-                )
+                TextButton(onClick = {
+                    pendingDeleteId = null
+                    onDelete?.invoke(id)
+                }) { Text("Delete") }
             },
             dismissButton = {
-                TextButton(text = "Cancel", onClick = { pendingDeleteId = null })
+                TextButton(onClick = { pendingDeleteId = null }) { Text("Cancel") }
             }
         )
     }
