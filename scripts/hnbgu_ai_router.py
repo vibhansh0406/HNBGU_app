@@ -8,6 +8,7 @@ and model lifecycle errors. Provider credentials are optional.
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -102,29 +103,57 @@ def _discover_models(provider: Provider, api_key: str, session: requests.Session
         return None
 
 
+def _rank_live_models(models: set[str], provider_name: str) -> list[str]:
+    """Rank currently available chat-capable models, preferring recent capable IDs.
+
+    Catalogue discovery runs on every monitor invocation, so newly published model
+    IDs enter the candidate pool automatically without a code or secret change.
+    """
+    excluded = (
+        "embed", "whisper", "moderation", "guard", "rerank", "tts", "speech",
+        "audio", "transcri", "realtime", "vision", "image", "video",
+    )
+    text_markers = (
+        "instruct", "chat", "gpt", "llama", "qwen", "deepseek", "kimi",
+        "gemma", "mistral", "mixtral", "phi", "command", "nova",
+    )
+
+    def rank(model: str) -> tuple[int, tuple[int, ...], str]:
+        lowered = model.lower()
+        numbers = tuple(int(part) for part in re.findall(r"\\d+", lowered))
+        # Instruct/chat and general-purpose model families outrank utility models.
+        capability = 0 if any(marker in lowered for marker in text_markers) else 1
+        return capability, tuple(-n for n in numbers), lowered
+
+    eligible = [
+        model for model in models
+        if model and not any(term in model.lower() for term in excluded)
+    ]
+    # Avoid catalogue entries that are clearly not general text/chat models.
+    likely_chat = [model for model in eligible if any(m in model.lower() for m in text_markers)]
+    pool = likely_chat or eligible
+    return sorted(pool, key=rank)
+
+
 def _candidate_models(provider: Provider, api_key: str, session: requests.Session) -> list[str]:
     configured = _models_for(provider)
     live = _discover_models(provider, api_key, session)
     if live is None:
-        # Catalogue endpoints are not always available; still try configured IDs.
+        # Catalogue endpoints are not always available; keep known-good IDs usable.
         return configured
     if provider.name == "openrouter":
-        # Never let catalogue fallback accidentally select a paid OpenRouter model.
-        free_ids = sorted(model for model in live if model.endswith(":free"))
-        preferred = [model for model in configured if model == "openrouter/free" or model in live]
-        return list(dict.fromkeys(preferred + free_ids))[:8]
-    matched = [model for model in configured if model in live]
-    if matched:
-        return matched
-    # Configured names have all disappeared. Select only catalogue-listed text
-    # generation models, never embeddings, audio, moderation or vision-only IDs.
-    usable = [
-        model for model in sorted(live)
-        if not any(term in model.lower() for term in (
-            "embed", "whisper", "moderation", "guard", "rerank", "tts", "speech",
-        ))
-    ]
-    return usable[:5]
+        # Only free IDs and the free router alias may ever be attempted.
+        free_ids = {model for model in live if model.endswith(":free")}
+        discovered = _rank_live_models(free_ids, provider.name)
+        preferred = ["openrouter/free"] + discovered
+        return list(dict.fromkeys(preferred + [m for m in configured if m == "openrouter/free" or m.endswith(":free")]))[:8]
+
+    # Prefer the live catalogue over static IDs. This automatically picks up newly
+    # released provider models on the next scheduled run; configured IDs remain a
+    # fallback if the catalogue is incomplete or the new model is incompatible.
+    discovered = _rank_live_models(live, provider.name)
+    candidates = discovered + [model for model in configured if model not in live]
+    return list(dict.fromkeys(candidates))[:8]
 
 
 def _is_model_error(status: int, body: str) -> bool:
