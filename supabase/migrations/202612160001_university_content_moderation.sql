@@ -1,5 +1,8 @@
 -- CampusOne: audited hold/release, pin/unpin and delete for shared notices and study resources.
+-- Keep this migration self-contained when an installation has not replayed
+-- the earlier HNBGU ingestion metadata migration.
 alter table public.notices
+  add column if not exists source_origin text not null default 'MANUAL',
   add column if not exists is_hidden boolean not null default false;
 
 alter table public.study_resources
