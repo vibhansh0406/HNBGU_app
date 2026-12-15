@@ -34,8 +34,8 @@ class AIRouterTests(unittest.TestCase):
     def tearDown(self):
         for key in (
             "HNBGU_AI_PROVIDER_ORDER", "GROQ_API_KEY", "OPENROUTER_API_KEY",
-            "CEREBRAS_API_KEY", "TOGETHER_API_KEY", "FIREWORKS_API_KEY",
-            "MISTRAL_API_KEY", "HNBGU_GROQ_MODELS", "HNBGU_OPENROUTER_MODELS",
+            "GEMINI_API_KEY", "SAMBANOVA_API_KEY",
+            "HNBGU_GROQ_MODELS", "HNBGU_OPENROUTER_MODELS",
         ):
             os.environ.pop(key, None)
 
