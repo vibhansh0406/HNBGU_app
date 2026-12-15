@@ -1304,6 +1304,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                         ))
                     )
                     source_key = hashlib.sha256(identity.encode("utf-8")).hexdigest()
+                item_fingerprint = source_version_fingerprint(item)
                 previous = known.get(source_key, {})
                 has_published_date = bool(item["source_last_updated"].strip())
                 same_version = previous.get("last_updated") == item["source_last_updated"]
@@ -1355,7 +1356,6 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                                       f"PDF download failed for {item['title']}: {str(exc)[:400]}",
                                       level="WARNING", details={"document_url": linked})
 
-                item_fingerprint = source_version_fingerprint(item)
                 current_source_hash = (
                     hashlib.sha256(data).hexdigest()
                     if data else (
