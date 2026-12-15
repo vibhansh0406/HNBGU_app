@@ -5,6 +5,7 @@ on:
     branches:
       - feat/university-intelligence-content-moderation
       - feat/academic-content-auto-routing
+      - main
     paths:
       - 'scripts/**'
       - 'supabase/migrations/**'
@@ -31,13 +32,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && 'hnbgu-monitor-validation' || 'hnbgu-official-monitor' }}
+  group: ${{ github.event_name == 'pull_request' && format('hnbgu-monitor-validation-{0}', github.event.pull_request.number) || 'hnbgu-official-monitor' }}
   cancel-in-progress: false
 
 jobs:
   monitor:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v6
@@ -57,12 +58,16 @@ jobs:
         working-directory: scripts
         run: python hnbgu_monitor.py --validate-sources
       - name: Validate production ingestion configuration
-        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && vars.CAMPUSONE_HNBGU_INGESTION_ENABLED == 'true'
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
           set -euo pipefail
+          if [[ "${{ vars.CAMPUSONE_HNBGU_INGESTION_ENABLED }}" != "true" ]]; then
+            echo "Production ingestion is intentionally disabled; configuration validation only."
+            exit 0
+          fi
           test -n "$SUPABASE_URL" || { echo "::error::Missing GitHub secret SUPABASE_URL"; exit 1; }
           test -n "$SUPABASE_SERVICE_ROLE_KEY" || { echo "::error::Missing GitHub secret SUPABASE_SERVICE_ROLE_KEY"; exit 1; }
           case "$SUPABASE_URL" in https://*) ;; *) echo "::error::SUPABASE_URL must be an HTTPS Supabase project URL"; exit 1 ;; esac
