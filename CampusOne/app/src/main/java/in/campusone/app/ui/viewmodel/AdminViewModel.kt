@@ -426,12 +426,14 @@ class AdminViewModel @Inject constructor(
     }
 
     /**
-     * Shared content moderation is restricted to the Super Admin and approved Moderators.
+     * Shared content moderation is restricted to Admins, Super Admin and approved Moderators.
      * Remote authorization is authoritative; local cache changes happen only after confirmation.
      */
     fun moderateSharedContent(targetType: String, targetId: String, action: String) {
         val state = _uiState.value
         val allowed = state.identity.isSuperAdmin ||
+            (state.profile.role == UserRole.ADMIN &&
+                state.identity.can(AdminPermission.MODERATE_REPORTS)) ||
             (state.profile.role == UserRole.MODERATOR &&
                 state.profile.isModeratorApproved &&
                 state.identity.can(AdminPermission.MODERATE_REPORTS))

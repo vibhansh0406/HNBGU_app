@@ -100,10 +100,20 @@ begin
   -- active, approved Moderator profiles may mutate shared content.
   v_authorized := public.campusone_is_owner()
     or (
-      public.campusone_caller_role() = 'MODERATOR'
+      public.campusone_caller_role() = 'ADMIN'
+      and public.campusone_has_permission('MODERATE_REPORTS')
       and exists (
-        select 1
-          from public.profiles p
+        select 1 from public.profiles p
+         where p.id = auth.uid()
+           and p.role = 'ADMIN'
+           and coalesce(p.is_suspended, false) is false
+      )
+    )
+    or (
+      public.campusone_caller_role() = 'MODERATOR'
+      and public.campusone_has_permission('MODERATE_REPORTS')
+      and exists (
+        select 1 from public.profiles p
          where p.id = auth.uid()
            and p.role = 'MODERATOR'
            and p.is_moderator_approved is true

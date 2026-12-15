@@ -21,7 +21,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -963,6 +965,8 @@ fun NotesAndPyqScreen(
     var deletingResource by remember { mutableStateOf<StudyResourceEntity?>(null) }
 
     val canModerateContent = moderationState.identity.isSuperAdmin ||
+        (moderationState.profile.role == UserRole.ADMIN &&
+            moderationState.identity.can(AdminPermission.MODERATE_REPORTS)) ||
         (moderationState.profile.role == UserRole.MODERATOR &&
             moderationState.profile.isModeratorApproved &&
             moderationState.identity.can(AdminPermission.MODERATE_REPORTS))
@@ -1223,6 +1227,7 @@ fun NotesAndPyqScreen(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun StudyResourceCard(
     res: StudyResourceEntity,
@@ -1244,7 +1249,13 @@ private fun StudyResourceCard(
     val sizeKb = (res.fileSizeBytes / 1024L).coerceAtLeast(1L)
 
     C1SurfaceCard(
-        modifier = Modifier.fillMaxWidth(),
+        onClick = null,
+        modifier = Modifier.fillMaxWidth().combinedClickable(
+            onClick = onOpenViewer,
+            onLongClick = {
+                if (canModerateContent) showModerationMenu = true
+            }
+        ),
         containerColor = MaterialTheme.colorScheme.surface
     ) {
         Column(modifier = Modifier.padding(16.dp)) {

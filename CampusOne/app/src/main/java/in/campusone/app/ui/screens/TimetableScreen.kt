@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.R
+import `in`.campusone.app.data.local.entity.AcademicCalendarEventEntity
 import `in`.campusone.app.domain.model.TimetableSlot
 import `in`.campusone.app.domain.usecase.EvaluatedSlot
 import `in`.campusone.app.domain.usecase.SlotLiveState
@@ -138,6 +139,11 @@ fun TimetableScreen(
                         onClick = { selectedTab = 1 },
                         text = { Text(stringResource(R.string.timetable_weekly), style = MaterialTheme.typography.labelLarge) }
                     )
+                    Tab(
+                        selected = selectedTab == 2,
+                        onClick = { selectedTab = 2 },
+                        text = { Text("Calendar", style = MaterialTheme.typography.labelLarge) }
+                    )
                 }
             }
 
@@ -188,14 +194,40 @@ fun TimetableScreen(
                 }
             }
 
-                item {
-                    ReminderLeadTimeCard(
-                        reminderLeadMinutes = uiState.profile.reminderLeadMinutes,
-                        onUpdateReminderMinutes = onUpdateReminderMinutes
-                    )
+                if (selectedTab != 2) {
+                    item {
+                        ReminderLeadTimeCard(
+                            reminderLeadMinutes = uiState.profile.reminderLeadMinutes,
+                            onUpdateReminderMinutes = onUpdateReminderMinutes
+                        )
+                    }
                 }
 
-                    if (selectedTab == 0) {
+                    if (selectedTab == 2) {
+                        val todayIso = LocalDate.now().toString()
+                        val calendarEvents = uiState.academicCalendarEvents
+                            .filter { it.eventDateIso >= todayIso }
+                            .sortedBy { it.eventDateIso }
+                        item {
+                            FlagshipPageTitle(
+                                title = "University calendar",
+                                subtitle = "Official exam dates, holidays and academic milestones"
+                            )
+                        }
+                        if (calendarEvents.isEmpty()) {
+                            item {
+                                EmptySchedule(
+                                    title = "No official dates published yet",
+                                    message = "When HNBGU publishes a date sheet or academic calendar, verified dates will appear here.",
+                                    onRefresh = onRefresh
+                                )
+                            }
+                        } else {
+                            items(calendarEvents, key = { it.id }) {
+                                AcademicCalendarEventCard(it)
+                            }
+                        }
+                    } else if (selectedTab == 0) {
                         item {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -280,6 +312,41 @@ fun TimetableScreen(
         }
     }
 
+}
+
+
+@Composable
+private fun AcademicCalendarEventCard(event: AcademicCalendarEventEntity) {
+    val parsedDate = runCatching { LocalDate.parse(event.eventDateIso) }.getOrNull()
+    val dateLabel = parsedDate?.format(DateTimeFormatter.ofPattern("EEE, d MMM yyyy", Locale.getDefault()))
+        ?: event.eventDateIso
+    val semesterLabel = event.semester?.let { "Semester " + it }
+    val scope = listOfNotNull(event.courseName.takeIf { it.isNotBlank() }, semesterLabel)
+        .joinToString(" · ").ifBlank { "University-wide" }
+    val tone = when (event.eventType) {
+        "HOLIDAY" -> C1Tone.SUCCESS
+        "EXAM" -> C1Tone.WARNING
+        "DEADLINE" -> C1Tone.DANGER
+        else -> C1Tone.INFO
+    }
+    C1SurfaceCard(modifier = Modifier.fillMaxWidth(), containerColor = MaterialTheme.colorScheme.surface) {
+        Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(dateLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
+                C1StatusChip(text = event.eventType.replace('_', ' '), tone = tone)
+            }
+            Text(event.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(scope, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (event.description.isNotBlank()) {
+                Text(event.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (event.isOfficial) C1StatusChip(text = "Official HNBGU source", tone = C1Tone.SUCCESS)
+        }
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
