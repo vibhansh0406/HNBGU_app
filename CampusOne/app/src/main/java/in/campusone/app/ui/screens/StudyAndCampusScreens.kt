@@ -199,6 +199,7 @@ import `in`.campusone.app.ui.screens.admin.SuperAdminRolesScreen
 import `in`.campusone.app.ui.screens.admin.SuperAdminSection
 import `in`.campusone.app.ui.screens.admin.SuperAdminSettingsScreen
 import `in`.campusone.app.ui.screens.admin.SuperAdminUsersScreen
+import `in`.campusone.app.ui.screens.admin.SuperAdminMonitorTerminalScreen
 import `in`.campusone.app.ui.viewmodel.ModeratorViewModel
 import java.io.File
 import java.text.SimpleDateFormat
@@ -239,7 +240,8 @@ enum class MoreSubScreen {
     SUPER_ADMIN_SETTINGS,
     SUPER_ADMIN_AUDIT,
     SUPER_ADMIN_ANALYTICS,
-    SUPER_ADMIN_ACADEMIC
+    SUPER_ADMIN_ACADEMIC,
+    SUPER_ADMIN_MONITOR
 }
 
 private val requestableRoles = listOf(UserRole.CR)
@@ -704,6 +706,7 @@ private fun MoreHubBody(
             MoreSubScreen.SUPER_ADMIN_AUDIT -> "Audit Log"
             MoreSubScreen.SUPER_ADMIN_ANALYTICS -> "Analytics & Reporting"
             MoreSubScreen.SUPER_ADMIN_ACADEMIC -> "Academic Structure"
+            MoreSubScreen.SUPER_ADMIN_MONITOR -> "HNBGU Monitor Terminal"
             else -> activeScreen.name.replace("_", " ")
         }
         val moduleSubtitle = when (activeScreen) {
@@ -827,6 +830,7 @@ MoreSubScreen.ADMIN_PANEL -> AdminHubScreen(
                                 SuperAdminSection.AUDIT -> MoreSubScreen.SUPER_ADMIN_AUDIT
                                 SuperAdminSection.ANALYTICS -> MoreSubScreen.SUPER_ADMIN_ANALYTICS
                                 SuperAdminSection.ACADEMIC -> MoreSubScreen.SUPER_ADMIN_ACADEMIC
+                                SuperAdminSection.MONITOR -> MoreSubScreen.SUPER_ADMIN_MONITOR
                                 SuperAdminSection.OVERVIEW -> MoreSubScreen.SUPER_ADMIN
                             })
                         }
@@ -854,6 +858,11 @@ MoreSubScreen.ADMIN_PANEL -> AdminHubScreen(
                     )
                     MoreSubScreen.SUPER_ADMIN_ACADEMIC -> SuperAdminAcademicScreen(
                         adminState, adminViewModel, onBack = { onNavigate(MoreSubScreen.SUPER_ADMIN) }
+                    )
+                    MoreSubScreen.SUPER_ADMIN_MONITOR -> SuperAdminMonitorTerminalScreen(
+                        state = adminState,
+                        viewModel = adminViewModel,
+                        onBack = { onNavigate(MoreSubScreen.SUPER_ADMIN) }
                     )
                     MoreSubScreen.HUB -> Unit
                 }
