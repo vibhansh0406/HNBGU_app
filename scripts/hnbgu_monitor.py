@@ -48,8 +48,9 @@ SOURCES = (
 )
 BUCKET = "hnbgu-official-documents"
 MAX_PDF_BYTES = 24 * 1024 * 1024
-MAX_ITEMS_PER_SOURCE = 40
+MAX_ITEMS_PER_SOURCE = 20
 MAX_DYNAMIC_SOURCE_PAGES = 16
+ARCHIVE_WINDOW_DAYS = 180
 USER_AGENT = "CampusOneAcademicMonitor/1.0 (+https://github.com/vibhansh0406/HNBGU_app)"
 SESSION = requests.Session()
 SESSION.headers.update({"User-Agent": USER_AGENT, "Accept": "text/html,application/pdf;q=0.9,*/*;q=0.8"})
@@ -289,6 +290,16 @@ def parse_date(value: str) -> tuple[str, int]:
         except ValueError:
             pass
     return value, int(datetime.now(timezone.utc).timestamp() * 1000)
+
+
+def is_archived_source_item(item: dict, now_ms: int | None = None) -> bool:
+    """Keep old archive rows out of the live feed while preserving their trace."""
+    raw_date = " ".join(str(item.get("source_last_updated", "")).split())
+    if not raw_date:
+        return False
+    _, published_ms = parse_date(raw_date)
+    current_ms = now_ms if now_ms is not None else monitor_now_ms()
+    return published_ms < current_ms - ARCHIVE_WINDOW_DAYS * 24 * 60 * 60 * 1000
 
 
 def classify(title: str) -> tuple[str, bool]:
@@ -1132,6 +1143,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
     academic_scans = academic_events = 0
     digest_buckets: dict[tuple[str, str], dict] = {}
     processed, skipped, errors = 0, 0, 0
+    archived_skipped = 0
     pages_ok, pages_failed, discovered = 0, 0, 0
     item_rows: list[dict] = []
     metrics = {
@@ -1201,6 +1213,42 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                 "decision": "SKIPPED", "created_at": monitor_now_ms(),
             }
             try:
+                if is_archived_source_item(item):
+                    identity = (
+                        canonical_url(item["source_link"])
+                        if item["source_link"]
+                        else "\n".join((
+                            canonical_url(item["source_page_url"]),
+                            item["title"].casefold(),
+                            item["source_last_updated"],
+                        ))
+                    )
+                    source_key = hashlib.sha256(identity.encode("utf-8")).hexdigest()
+                    item_rows.append({
+                        **item_record,
+                        "source_key": source_key,
+                        "decision": "SKIPPED",
+                        "result_reason": (
+                            f"Archived source older than {ARCHIVE_WINDOW_DAYS} days; "
+                            "kept out of the live student feed."
+                        ),
+                    })
+                    archived_skipped += 1
+                    skipped += 1
+                    monitor_event(
+                        api_url, service_key, run_id, "archive",
+                        f"Skipped archived source: {item['title']}",
+                        details={
+                            "source_key": source_key,
+                            "published_at": item["source_last_updated"],
+                            "archive_window_days": ARCHIVE_WINDOW_DAYS,
+                        },
+                    )
+                    if len(item_rows) >= 10:
+                        save_monitor_items(api_url, service_key, item_rows)
+                        item_rows.clear()
+                    continue
+
                 linked = ""
                 if item["source_link"]:
                     try:
@@ -1610,7 +1658,8 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
     summary = (
         f"{'DRY RUN · ' if dry_run else ''}{pages_ok} source pages read; {discovered} records found; "
         f"{metrics['notices_new']} new; {metrics['notices_updated']} updated; "
-        f"{metrics['notices_unchanged']} unchanged; {metrics['academic_events']} calendar events."
+        f"{metrics['notices_unchanged']} unchanged; {archived_skipped} archived items skipped; "
+        f"{metrics['academic_events']} calendar events."
     )
     monitor_update_run(api_url, service_key, run_id, {
         **metrics, "status": status, "finished_at": monitor_now_ms(),

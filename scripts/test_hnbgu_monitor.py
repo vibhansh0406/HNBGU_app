@@ -37,6 +37,22 @@ class HnbguMonitorTests(unittest.TestCase):
             "https://hnbgu.ac.in/school/agriculturescience/forestry/srinagar/about-department"
         ))
 
+    def test_archive_window_excludes_old_rows_but_keeps_recent_and_undated(self):
+        from hnbgu_monitor import is_archived_source_item
+        now_ms = 1797336000000  # 2026-12-15 UTC
+        self.assertTrue(is_archived_source_item(
+            {"source_last_updated": "15/12/2025"}, now_ms=now_ms
+        ))
+        self.assertFalse(is_archived_source_item(
+            {"source_last_updated": "01/12/2026"}, now_ms=now_ms
+        ))
+        self.assertFalse(is_archived_source_item(
+            {"source_last_updated": ""}, now_ms=now_ms
+        ))
+        self.assertFalse(is_archived_source_item(
+            {"source_last_updated": "date unavailable"}, now_ms=now_ms
+        ))
+
     def test_unlinked_navigation_rows_are_filtered_out(self):
         from hnbgu_monitor import is_relevant_notice_row
         self.assertFalse(is_relevant_notice_row("हिन्दी"))
