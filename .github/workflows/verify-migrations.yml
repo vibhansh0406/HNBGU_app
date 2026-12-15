@@ -71,4 +71,5 @@ jobs:
           check "rpc campusone_app_config"                "select to_regprocedure('public.campusone_app_config()') is not null"
           check "bucket study-resources is PRIVATE"       "select coalesce((select not public from storage.buckets where id='study-resources'), false)"
           check "notice author helper exists" "select to_regprocedure('public.campusone_notice_author_college(text,uuid)') is not null"
+          check "notice author helper grants" "select has_function_privilege('authenticated', 'public.campusone_notice_author_college(text,uuid)', 'EXECUTE') and not has_function_privilege('anon', 'public.campusone_notice_author_college(text,uuid)', 'EXECUTE')"
           exit $fail
