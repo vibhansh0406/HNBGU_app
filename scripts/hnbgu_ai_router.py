@@ -45,7 +45,9 @@ MODEL_ERROR_MARKERS = (
 
 
 class AIProviderError(RuntimeError):
-    pass
+    def __init__(self, message: str, attempts: list[dict] | None = None):
+        super().__init__(message)
+        self.attempts = attempts or []
 
 
 def has_configured_provider_key() -> bool:
@@ -173,21 +175,26 @@ def chat_completion(
     """Try configured models in priority order, then automatically fail over."""
     http = session or requests.Session()
     failures: list[str] = []
+    attempt_log: list[dict[str, str | int]] = []
     attempted = 0
 
     for provider_name in _provider_order():
         provider = PROVIDERS[provider_name]
         api_key = os.getenv(provider.key_env, "").strip()
         if not api_key:
+            attempt_log.append({"provider": provider.name, "model": "", "status": "SKIPPED_NO_KEY"})
             continue
 
         models = _candidate_models(provider, api_key, http)
         if not models:
             failures.append(f"{provider.name}: no usable models in provider catalogue")
+            attempt_log.append({"provider": provider.name, "model": "", "status": "NO_MODELS"})
             continue
 
         for model in models:
             attempted += 1
+            attempt = {"provider": provider.name, "model": model, "status": "ATTEMPTING"}
+            attempt_log.append(attempt)
             payload: dict[str, Any] = {
                 "model": model,
                 "messages": messages,
@@ -207,6 +214,9 @@ def chat_completion(
                     result = response.json()
                     result["_campusone_ai_provider"] = provider.name
                     result["_campusone_ai_model"] = model
+                    attempt["status"] = "SUCCESS"
+                    attempt["http_status"] = 200
+                    result["_campusone_ai_attempts"] = attempt_log
                     return result
 
                 body = response.text[:1200]
@@ -231,11 +241,16 @@ def chat_completion(
                             result = retry.json()
                             result["_campusone_ai_provider"] = provider.name
                             result["_campusone_ai_model"] = model
+                            attempt["status"] = "SUCCESS_JSON_MODE_RETRY"
+                            attempt["http_status"] = 200
+                            result["_campusone_ai_attempts"] = attempt_log
                             return result
                         body = retry.text[:1200]
                         response = retry
                     except requests.RequestException:
                         pass
+                attempt["status"] = f"HTTP_{response.status_code}"
+                attempt["http_status"] = response.status_code
                 failures.append(f"{provider.name}/{model}: HTTP {response.status_code}")
                 # Invalid credentials/account permissions won't improve by trying
                 # every model on this same provider; move to the next provider.
@@ -247,18 +262,21 @@ def chat_completion(
                 # Other request/schema errors are provider-level for this attempt.
                 break
             except requests.Timeout:
+                attempt["status"] = "TIMEOUT"
                 failures.append(f"{provider.name}/{model}: timeout")
                 continue
             except requests.RequestException as exc:
+                attempt["status"] = f"NETWORK_ERROR_{type(exc).__name__}"
                 failures.append(f"{provider.name}/{model}: network error ({type(exc).__name__})")
                 continue
             except ValueError:
+                attempt["status"] = "INVALID_JSON"
                 failures.append(f"{provider.name}/{model}: invalid JSON response")
                 continue
 
     if attempted == 0:
         raise AIProviderError(
             "No AI provider key is configured. Add at least one of GROQ_API_KEY, "
-            "OPENROUTER_API_KEY or SAMBANOVA_API_KEY."
+            "OPENROUTER_API_KEY or SAMBANOVA_API_KEY.", attempt_log
         )
-    raise AIProviderError("All configured AI routes failed: " + "; ".join(failures[-12:]))
+    raise AIProviderError("All configured AI routes failed: " + "; ".join(failures[-12:]), attempt_log)
