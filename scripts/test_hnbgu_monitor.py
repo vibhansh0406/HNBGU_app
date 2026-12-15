@@ -236,6 +236,25 @@ class HnbguMonitorTests(unittest.TestCase):
             "https://www.hnbgu.ac.in/result/2026/semester-one",
         )
 
+    def test_even_semester_notice_targets_only_even_semesters(self):
+        result = classify_content("UFM Decision Even Semester-2026")
+        self.assertEqual(result["audience"]["semesters"], [2, 4, 6, 8])
+        self.assertFalse(result["audience"]["allSemesters"])
+        self.assertEqual(result["audience"]["allCourses"], True)
+
+    def test_first_semester_exam_form_notice_targets_first_semester(self):
+        result = classify_content(
+            "Regarding Date Extension of Examination Form for First semester 2026-2027"
+        )
+        self.assertEqual(result["audience"]["semesters"], [1])
+        self.assertFalse(result["audience"]["allSemesters"])
+        self.assertFalse(result["audience"]["isEntireUniversity"])
+
+    def test_odd_semester_notice_targets_only_odd_semesters(self):
+        result = classify_content("UFM Decision Odd Semester-2026")
+        self.assertEqual(result["audience"]["semesters"], [1, 3, 5, 7])
+        self.assertFalse(result["audience"]["allSemesters"])
+
     def test_bsc_life_science_notice_targets_only_that_programme(self):
         result = classify_content("B.Sc. Life Science Revised Date Sheet")
         self.assertEqual(result["category"], "EXAM")
