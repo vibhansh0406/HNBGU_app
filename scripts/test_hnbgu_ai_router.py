@@ -98,6 +98,10 @@ class AIRouterTests(unittest.TestCase):
             "HNBGU_AI_PROVIDER_ORDER": "groq,sambanova",
             "GROQ_API_KEY": "test-groq",
             "SAMBANOVA_API_KEY": "test-sambanova",
+            # Keep Groq's configured fallback set equal to the two live test models.
+            # Otherwise its additional static fallback models consume the SambaNova
+            # success response and the test does not actually exercise provider failover.
+            "HNBGU_GROQ_MODELS": "llama-4-scout-17b-instruct,llama-3.3-70b-versatile",
         })
         session = FakeSession(
             [
