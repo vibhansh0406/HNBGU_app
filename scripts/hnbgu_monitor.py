@@ -162,6 +162,18 @@ NOTICE_ROW_KEYWORDS = (
 )
 
 
+
+NAVIGATION_ONLY_LABELS = {
+    "english", "hindi", "हिंदी", "हिन्दी", "home", "about", "contact",
+    "login", "log in", "search", "menu", "main content", "skip to main content",
+    "accessibility", "sitemap",
+}
+
+
+def is_navigation_only_label(title: str) -> bool:
+    normalized = " ".join((title or "").casefold().split())
+    return normalized in NAVIGATION_ONLY_LABELS
+
 def is_relevant_notice_row(title: str) -> bool:
     normalized = " ".join((title or "").casefold().split())
     return len(normalized) >= 4 and any(term in normalized for term in NOTICE_ROW_KEYWORDS)
@@ -665,6 +677,7 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
         r"guest faculty|faculty recruitment|research associate|research assistant|"
         r"junior research fellow|jrf|project assistant|field worker|roster|"
         r"deputation|librarian|internal audit officer|director of physical education|"
+        r"convocation committee|affiliation processing fees?|"
         r"temporary positions?|project fellow|walk[- ]?in[- ]interview|"
         r"post of|posts of|vacanc(?:y|ies)|appointment)\b",
         title_text,
@@ -974,7 +987,8 @@ def parse_source_page(url: str, allow_anchor_fallback: bool = False) -> list[dic
             title = " ".join(cells[title_index].get_text(" ", strip=True).split())
             normalized_title = title.lower().replace("\xa0", " ").strip()
             if (
-                len(title) < 4
+                is_navigation_only_label(title)
+                or len(title) < 4
                 or not re.search(r"[A-Za-z\u0900-\u097f]", title)
                 or normalized_title in {
                     "title", "sr. no.", "sr.no.", "s. no.", "s.no.",
@@ -1014,6 +1028,8 @@ def parse_source_page(url: str, allow_anchor_fallback: bool = False) -> list[dic
             if parsed_candidate.scheme != "https" or not parsed_candidate.hostname:
                 continue
             label = " ".join(anchor.get_text(" ", strip=True).split())
+            if is_navigation_only_label(label):
+                continue
             parent = anchor.find_parent(["tr", "li", "article"])
             context = " ".join(parent.get_text(" ", strip=True).split()) if parent else label
             title = (context or label).strip()[:500]
