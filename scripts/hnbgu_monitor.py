@@ -1256,34 +1256,34 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
     # Listing pages are independent read-only requests. Fetch them concurrently
     # so 20-minute monitor cycles do not spend most of their time waiting on slow pages.
     with ThreadPoolExecutor(max_workers=4) as executor:
-        futures = {executor.submit(fetch_listing_page, page): page for page in source_pages}
-        for future in as_completed(futures):
-            source_page = futures[future]
-            try:
-                items = future.result()
-                pages_ok += 1
-                discovered += len(items)
-                metrics["pages_ok"] = pages_ok
-                metrics["records_discovered"] = discovered
-                print(f"{source_page}: discovered {len(items)} records")
-                monitor_event(api_url, service_key, run_id, "fetch",
-                              f"Fetched listing page: {len(items)} records found.",
-                              details={"source_page": source_page, "records_found": len(items)})
-                monitor_update_run(api_url, service_key, run_id, {
-                    "pages_ok": pages_ok, "records_discovered": discovered,
-                })
-            except Exception as exc:
-                pages_failed += 1
-                errors += 1
-                metrics["pages_failed"] = pages_failed
-                metrics["errors_count"] = errors
-                print(f"ERROR reading {source_page} after retries: {exc}")
-                monitor_event(api_url, service_key, run_id, "fetch",
-                              f"Could not read source page: {str(exc)[:500]}",
-                              level="ERROR", details={"source_page": source_page})
-                continue
+        page_futures = {page: executor.submit(fetch_listing_page, page) for page in source_pages}
 
-            for item in items:
+    for source_page in source_pages:
+        try:
+            items = page_futures[source_page].result()
+            pages_ok += 1
+            discovered += len(items)
+            metrics["pages_ok"] = pages_ok
+            metrics["records_discovered"] = discovered
+            print(f"{source_page}: discovered {len(items)} records")
+            monitor_event(api_url, service_key, run_id, "fetch",
+                          f"Fetched listing page: {len(items)} records found.",
+                          details={"source_page": source_page, "records_found": len(items)})
+            monitor_update_run(api_url, service_key, run_id, {
+                "pages_ok": pages_ok, "records_discovered": discovered,
+            })
+        except Exception as exc:
+            pages_failed += 1
+            errors += 1
+            metrics["pages_failed"] = pages_failed
+            metrics["errors_count"] = errors
+            print(f"ERROR reading {source_page} after retries: {exc}")
+            monitor_event(api_url, service_key, run_id, "fetch",
+                          f"Could not read source page: {str(exc)[:500]}",
+                          level="ERROR", details={"source_page": source_page})
+            continue
+
+        for item in items:
             source_key = ""
             item_record = {
                 "run_id": run_id, "title": item.get("title", ""),
