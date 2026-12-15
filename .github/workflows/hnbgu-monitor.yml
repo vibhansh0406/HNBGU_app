@@ -32,8 +32,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('hnbgu-monitor-validation-{0}', github.event.pull_request.head.sha) || 'hnbgu-official-monitor' }}
-  cancel-in-progress: false
+  # Keep one diagnostic per PR; a newer commit supersedes and cancels the
+  # older run so multiple stale AI/PDF scans do not hammer the free providers.
+  # Scheduled/push monitor cycles remain serialized and are never cancelled.
+  group: ${{ github.event_name == 'pull_request' && format('hnbgu-monitor-validation-pr-{0}', github.event.pull_request.number) || 'hnbgu-official-monitor' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   monitor:
