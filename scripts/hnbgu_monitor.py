@@ -757,8 +757,8 @@ def monitor_update_run(api_url: str, service_key: str, run_id: str | None,
         print(f"WARNING monitor telemetry update failed: {exc}")
 
 
-def mark_stale_monitor_runs(api_url: str, service_key: str, stale_after_minutes: int = 35) -> None:
-    """Close runs whose runner disappeared without its final telemetry update."""
+def mark_stale_monitor_runs(api_url: str, service_key: str, stale_after_minutes: int = 90) -> None:
+    """Close runs whose runner disappeared; allow long diagnostic/production cycles to finish."""
     now = monitor_now_ms()
     cutoff = now - stale_after_minutes * 60 * 1000
     try:
