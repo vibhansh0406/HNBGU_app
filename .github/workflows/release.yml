@@ -88,9 +88,6 @@ jobs:
             echo "google.oauth.callback_url=$GOOGLE_OAUTH_CALLBACK_URL"
           } > local.properties
 
-      - name: Run unit tests before release
-        run: gradle testDebugUnitTest
-
       - name: Write google-services.json from secret
         env:
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
@@ -102,6 +99,9 @@ jobs:
           fi
           echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > app/google-services.json
           test -s app/google-services.json
+
+      - name: Run unit tests before release
+        run: gradle testDebugUnitTest
 
       - name: Build signed release APK
         run: gradle assembleRelease
