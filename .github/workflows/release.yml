@@ -39,7 +39,7 @@ jobs:
           else
             RELEASE_TAG="$GITHUB_REF_NAME"
           fi
-          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\\.[0-9]+\\.[0-9]+$ ]]; then
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::Release tag must use vMAJOR.MINOR.PATCH."
             exit 1
           fi
@@ -233,6 +233,7 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           name: CampusOne ${{ inputs.release_tag || github.ref_name }}
+          tag_name: ${{ inputs.release_tag || github.ref_name }}
           generate_release_notes: true
           fail_on_unmatched_files: true
           make_latest: true
