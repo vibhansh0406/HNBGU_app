@@ -71,6 +71,29 @@ class HnbguMonitorTests(unittest.TestCase):
             structured_candidate=True, ai_status="VALIDATED"
         ))
 
+    def test_private_ai_failure_review_does_not_replace_previous_validated_records(self):
+        class FakeResponse:
+            def raise_for_status(self):
+                return None
+
+        review = build_structured_failure_review(
+            "source-456", "https://hnbgu.ac.in/date-sheet.pdf", "hash-def",
+            "Date Sheet", "AI provider unavailable.", "Source text",
+        )
+        content = {
+            "assignments": [], "exams": [], "syllabus_topics": [],
+            "review": [review],
+        }
+        with patch("hnbgu_monitor.SESSION.post", return_value=FakeResponse()) as post:
+            result = publish_structured_academic_content(
+                "https://supabase.example", "service-role", "source-456",
+                content, replace_records=False,
+            )
+        self.assertEqual(result["review"], 1)
+        self.assertEqual(post.call_count, 1)
+        self.assertIn("/rest/v1/academic_content_review_queue", post.call_args[0][0])
+        self.assertNotIn("campusone_publish_academic_content", post.call_args[0][0])
+
     def test_review_only_academic_extraction_keeps_general_notice_visible(self):
         common = {
             "structured_candidate": True,
