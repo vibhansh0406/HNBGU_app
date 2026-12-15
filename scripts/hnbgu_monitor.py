@@ -592,17 +592,24 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
         title_text,
         flags=re.IGNORECASE,
     ))
-    if postgraduate:
-        # Unmapped postgraduate/clinical programmes (including BDS and MDS) are
-        # not in the verified course catalogue. Never infer an overlapping UG
-        # department from subject names inside their PDFs.
+    # A generic "professional courses" title may cover several unrelated
+    # programmes. A single course name found in the first PDF pages is not
+    # enough evidence to narrow that notice to one course.
+    generic_professional = bool(re.search(
+        r"\bprofessional\s+(?:courses?|programmes?|programs?)\b",
+        title_text,
+        flags=re.IGNORECASE,
+    ))
+    if postgraduate or generic_professional:
+        # Unmapped postgraduate/clinical and multi-programme professional
+        # notices are not safely inferable from an overlapping subject word.
         matched_courses = []
     elif explicit_non_bsc_degree and not explicit_bsc:
         matched_courses = [course_id for course_id in matched_courses if not course_id.startswith("bsc_")]
 
     # If the title is broad (for example, "Date sheet for programmes"), use the
     # opening PDF pages only when the title itself did not identify a course.
-    if not matched_courses and pdf_text and not postgraduate and not explicit_non_bsc_degree:
+    if not matched_courses and pdf_text and not postgraduate and not generic_professional and not explicit_non_bsc_degree:
         first_pages = (pdf_text or "")[:6000].lower()
         matched_courses = [
             course_id for course_id, pattern in COURSE_PATTERNS.items()
@@ -658,13 +665,19 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
     else:
         audience = {"isEntireUniversity": True}
         scope = "Entire HNBGU"
-    # We cannot safely target a postgraduate programme until its course ID is
-    # present in the verified CampusOne catalogue. Keep it visible for review,
-    # but do not send an undergraduate-wide push or label it as confirmed important.
-    if postgraduate and not matched_courses:
+    # Do not narrow a multi-programme professional notice to one UG cohort
+    # merely because its PDF happens to mention that course first.
+    audience_review_required = bool(
+        (postgraduate or generic_professional) and not matched_courses
+    )
+    if audience_review_required:
         important = False
         notify = False
-        scope = "Audience review required · Entire HNBGU"
+        scope = (
+            "Audience review required · Professional programmes"
+            if generic_professional else
+            "Audience review required · Entire HNBGU"
+        )
     priority = "HIGH" if important else "NORMAL"
     if matched_courses:
         routing_reason = "Title/PDF evidence matched the verified course catalogue patterns."
@@ -687,8 +700,8 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
         f"Push keyword matched: {matched_notify}"
         if matched_notify else "No urgent exam/result/deadline push keyword matched."
     )
-    if postgraduate and not matched_courses:
-        notify_reason = "Push suppressed: programme is not mapped to a verified course ID."
+    if audience_review_required:
+        notify_reason = "Push suppressed: programme/cohort scope is not mapped to a verified course ID."
     return {
         "category": category,
         "important": important,
@@ -699,6 +712,7 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
         "routing_reason": routing_reason,
         "importance_reason": importance_reason,
         "notify_reason": notify_reason,
+        "audience_review_required": audience_review_required,
     }
 
 
@@ -1674,10 +1688,36 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     dry_run=dry_run,
                     title=item.get("title", ""),
                 )
-                hold_for_review = should_hold_document_for_review(
-                    structured_candidate=structured_candidate,
-                    ai_status=structured_trace.get("status", ""),
+                hold_for_review = (
+                    should_hold_document_for_review(
+                        structured_candidate=structured_candidate,
+                        ai_status=structured_trace.get("status", ""),
+                    )
+                    or bool(classification.get("audience_review_required"))
                 )
+                if classification.get("audience_review_required") and structured_result.get("review", 0) == 0:
+                    scope_review = build_structured_failure_review(
+                        source_key=source_key,
+                        source_url=item["source_link"] or item["source_page_url"],
+                        source_hash=source_hash,
+                        title=item["title"],
+                        reason=(
+                            "The title identifies multiple professional programmes but no single "
+                            "verified CampusOne course scope. A course name appearing inside the "
+                            "PDF is insufficient to narrow the audience."
+                        ),
+                        pdf_text=pdf_text,
+                    )
+                    structured_result["review"] = 1 if dry_run else 0
+                    if not dry_run:
+                        persisted = publish_structured_academic_content(
+                            api_url, service_key, source_key,
+                            {"assignments": [], "exams": [], "syllabus_topics": [], "review": [scope_review]},
+                            replace_records=False,
+                        )
+                        structured_result["review"] = persisted.get("review", 0)
+                        if persisted.get("review_error"):
+                            errors += 1
                 if hold_for_review:
                     monitor_event(api_url, service_key, run_id, "notice-routing",
                                   "Student-facing notice suppressed; academic document requires private manual review.",
