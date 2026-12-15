@@ -404,6 +404,9 @@ private fun DocumentTraceCard(item: Map<String, Any>) {
             Text("ACADEMIC CALENDAR / AI TRACE", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
             TraceField("AI status", item.text("ai_status").ifBlank { "Not recorded" })
             TraceField("Provider / model", listOf(item.text("ai_provider"), item.text("ai_model")).filter { it.isNotBlank() }.joinToString(" / ").ifBlank { "AI not called" })
+            if (item["ai_attempts"]?.toString()?.let { it.isNotBlank() && it != "[]" } == true) {
+                TraceField("Provider / model fallback attempts", item["ai_attempts"]?.toString().orEmpty().take(1800))
+            }
             if (item.text("ai_response").isNotBlank()) TraceField("Model response", item.text("ai_response").take(2200))
             val extracted = item["extracted_events"]?.toString().orEmpty()
             if (extracted.isNotBlank() && extracted != "[]") TraceField("Validated event rows", extracted.take(2200))
