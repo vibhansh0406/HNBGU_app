@@ -384,12 +384,12 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
         if re.search(pattern, title_text, flags=re.IGNORECASE)
     ]
     explicit_bsc = bool(re.search(
-        r"\\b(b\\.?\\s*sc\\.?|bsc|bachelor(?:'s)?\\s+of\\s+science)\\b",
+        r"\b(b\.?\s*sc\.?|bsc|bachelor(?:'s)?\s+of\s+science)\b",
         title_text,
         flags=re.IGNORECASE,
     ))
     explicit_non_bsc_degree = bool(re.search(
-        r"\\b(m\\.?\\s*sc\\.?|m\\.?\\s*tech\\.?|b\\.?\\s*tech\\.?|b\\.?\\s*com\\.?|b\\.?\\s*b\\.?\\s*a\\.?|b\\.?\\s*ed\\.?|b\\.?\\s*p\\.?\\s*ed\\.?|b\\.?\\s*pharm\\.?|b\\.?\\s*lib\\.?|b\\.?\\s*a\\.?)\\b",
+        r"\b(m\.?\s*sc\.?|m\.?\s*tech\.?|b\.?\s*tech\.?|b\.?\s*com\.?|b\.?\s*b\.?\s*a\.?|b\.?\s*ed\.?|b\.?\s*p\.?\s*ed\.?|b\.?\s*pharm\.?|b\.?\s*lib\.?|b\.?\s*a\.?)\b",
         title_text,
         flags=re.IGNORECASE,
     ))
@@ -404,44 +404,6 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
             course_id for course_id, pattern in COURSE_PATTERNS.items()
             if re.search(pattern, first_pages, flags=re.IGNORECASE)
         ]
-
-    generic_bsc = not postgraduate and bool(re.search(
-        r"\b(b\.?\s*sc\.?|bachelor(?:'s)?\s+of\s+science|bsc)(?:\s|$)",
-        title_text,
-        flags=re.IGNORECASE,
-    ))
-    if matched_courses:
-        audience = {
-            "isEntireUniversity": False,
-            "allCampuses": True, "campuses": [],
-            "allCourses": False, "courseIds": list(dict.fromkeys(matched_courses)),
-            "allSemesters": semester is None, "semesters": [] if semester is None else [semester],
-            "allSections": True, "sections": [],
-        }
-        scope = ", ".join(matched_courses)
-        if semester:
-            scope += f" · Semester {semester}"
-    elif generic_bsc:
-        audience = {
-            "isEntireUniversity": False,
-            "allCampuses": True, "campuses": [],
-            "allCourses": False, "courseIds": list(BSC_COURSE_IDS),
-            "allSemesters": semester is None, "semesters": [] if semester is None else [semester],
-            "allSections": True, "sections": [],
-        }
-        scope = "All B.Sc. programmes" + (f" · Semester {semester}" if semester else "")
-    elif semester:
-        audience = {
-            "isEntireUniversity": False,
-            "allCampuses": True, "campuses": [],
-            "allCourses": True, "courseIds": [],
-            "allSemesters": False, "semesters": [semester],
-            "allSections": True, "sections": [],
-        }
-        scope = f"All courses · Semester {semester}"
-    else:
-        audience = {"isEntireUniversity": True}
-        scope = "Entire HNBGU"
     priority = "HIGH" if important else "NORMAL"
     return {
         "category": category,
