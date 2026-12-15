@@ -48,9 +48,9 @@ DATE_PATTERNS = (
     re.compile(r"\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}),?\s+(\d{4})\b", re.I),
 )
 MONTHS = {name.lower(): number for number, name in enumerate(
-    ("", "January", "February", "March", "April", "May", "June",
+    ("January", "February", "March", "April", "May", "June",
      "July", "August", "September", "October", "November", "December"), 1
-) if name}
+)}
 
 
 def normalize_cell(value: Any) -> str:
