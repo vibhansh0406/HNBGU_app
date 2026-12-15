@@ -1048,13 +1048,16 @@ private fun <T> ModeratorContentCard(
             title = { Text("Delete $title?") },
             text = { Text("This permanently removes the item for its audience.") },
             confirmButton = {
-                TextButton(onClick = {
-                    pendingDeleteId = null
-                    onDelete?.invoke(id)
-                }) { Text("Delete") }
+                TextButton(
+                    text = "Delete",
+                    onClick = {
+                        pendingDeleteId = null
+                        onDelete?.invoke(id)
+                    }
+                )
             },
             dismissButton = {
-                TextButton(onClick = { pendingDeleteId = null }) { Text("Cancel") }
+                TextButton(text = "Cancel", onClick = { pendingDeleteId = null })
             }
         )
     }
