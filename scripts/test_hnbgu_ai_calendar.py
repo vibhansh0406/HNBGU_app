@@ -1,0 +1,84 @@
+import unittest
+
+from hnbgu_ai_calendar import validate_ai_events
+
+
+class AiCalendarValidationTests(unittest.TestCase):
+    def setUp(self):
+        self.source_text = (
+            "B.Sc. Botany Semester III Examination Date Sheet. "
+            "Botany Plant Physiology examination on 15/12/2026."
+        )
+        self.args = (
+            self.source_text,
+            "B.Sc. Botany Semester III Date Sheet",
+            "doc-key",
+            "https://www.hnbgu.ac.in/date-sheet.pdf",
+            "https://www.hnbgu.ac.in/examination",
+            "a" * 64,
+        )
+
+    def test_valid_ai_exam_is_routed_to_department_and_semester(self):
+        events = validate_ai_events(
+            [{
+                "date": "2026-12-15",
+                "title": "Plant Physiology",
+                "description": "B.Sc. Botany Semester III",
+                "event_type": "EXAM",
+                "course": "Botany",
+                "semester": 3,
+                "confidence": 0.93,
+            }],
+            *self.args,
+        )
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["audience"]["courseIds"], ["bsc_bot"])
+        self.assertEqual(events[0]["semester"], 3)
+
+    def test_ai_cannot_invent_a_date(self):
+        events = validate_ai_events(
+            [{
+                "date": "2026-12-16",
+                "title": "Plant Physiology",
+                "event_type": "EXAM",
+                "course": "Botany",
+                "confidence": 0.99,
+            }],
+            *self.args,
+        )
+        self.assertEqual(events, [])
+
+    def test_ambiguous_exam_is_not_broadcast(self):
+        events = validate_ai_events(
+            [{
+                "date": "2026-12-15",
+                "title": "Paper I",
+                "event_type": "EXAM",
+                "course": "",
+                "confidence": 0.99,
+            }],
+            "Paper I examination on 15/12/2026",
+            "Date Sheet",
+            "doc-key",
+            "https://www.hnbgu.ac.in/date-sheet.pdf",
+            "https://www.hnbgu.ac.in/examination",
+            "a" * 64,
+        )
+        self.assertEqual(events, [])
+
+    def test_low_confidence_is_not_auto_published(self):
+        events = validate_ai_events(
+            [{
+                "date": "2026-12-15",
+                "title": "Plant Physiology",
+                "event_type": "EXAM",
+                "course": "Botany",
+                "confidence": 0.6,
+            }],
+            *self.args,
+        )
+        self.assertEqual(events, [])
+
+
+if __name__ == "__main__":
+    unittest.main()
