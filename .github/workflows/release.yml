@@ -61,7 +61,15 @@ jobs:
             exit 1
           fi
           VERSION_NAME="${RELEASE_TAG#v}"
-          VERSION_CODE=$((300000 + GITHUB_RUN_NUMBER))
+          IFS='.' read -r MAJOR MINOR PATCH <<< "$VERSION_NAME"
+          MAJOR_NUM=$((10#$MAJOR))
+          MINOR_NUM=$((10#$MINOR))
+          PATCH_NUM=$((10#$PATCH))
+          if (( MAJOR_NUM > 2099 || MINOR_NUM > 999 || PATCH_NUM > 999 )); then
+            echo "::error::Version segments exceed the supported Android versionCode range."
+            exit 1
+          fi
+          VERSION_CODE=$((MAJOR_NUM * 1000000 + MINOR_NUM * 1000 + PATCH_NUM))
           {
             echo "VERSION_NAME=$VERSION_NAME"
             echo "VERSION_CODE=$VERSION_CODE"
