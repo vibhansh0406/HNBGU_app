@@ -45,7 +45,8 @@ jobs:
             supabase/migrations/202612050001_sync_fingerprint.sql \
             supabase/migrations/202612060001_app_config_and_release_announce.sql \
             supabase/migrations/202612070001_storage_insert_least_privilege.sql \
-            supabase/migrations/202612070002_sync_fingerprint_tombstones.sql; do
+            supabase/migrations/202612070002_sync_fingerprint_tombstones.sql \
+            supabase/migrations/202612160001_university_content_moderation.sql; do
             echo "Applying $f"
             psql "$DB" -v ON_ERROR_STOP=1 -f "$f"
           done
