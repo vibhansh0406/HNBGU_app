@@ -1,6 +1,12 @@
 name: HNBGU Official Notice Monitor
 
 on:
+  push:
+    branches:
+      - feat/university-intelligence-content-moderation
+    paths:
+      - 'scripts/**'
+      - '.github/workflows/hnbgu-monitor.yml'
   pull_request:
     branches: [main]
     paths:
@@ -29,7 +35,7 @@ concurrency:
 jobs:
   monitor:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v6
@@ -55,8 +61,18 @@ jobs:
           test -n "$SUPABASE_URL" || { echo "::error::Missing GitHub secret SUPABASE_URL"; exit 1; }
           test -n "$SUPABASE_SERVICE_ROLE_KEY" || { echo "::error::Missing GitHub secret SUPABASE_SERVICE_ROLE_KEY"; exit 1; }
           case "$SUPABASE_URL" in https://*) ;; *) echo "::error::SUPABASE_URL must be an HTTPS Supabase project URL"; exit 1 ;; esac
+      - name: Validate diagnostic ingestion configuration
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'diagnostic')
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$SUPABASE_URL" || { echo "::error::Missing GitHub secret SUPABASE_URL"; exit 1; }
+          test -n "$SUPABASE_SERVICE_ROLE_KEY" || { echo "::error::Missing GitHub secret SUPABASE_SERVICE_ROLE_KEY"; exit 1; }
+          case "$SUPABASE_URL" in https://*) ;; *) echo "::error::SUPABASE_URL must be an HTTPS Supabase project URL"; exit 1 ;; esac
       - name: Diagnostic fetch (no student-facing writes)
-        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'diagnostic' && vars.CAMPUSONE_HNBGU_INGESTION_ENABLED == 'true'
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'diagnostic')
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

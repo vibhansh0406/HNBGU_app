@@ -5,7 +5,8 @@ from unittest.mock import patch
 from bs4 import BeautifulSoup
 from hnbgu_monitor import (
     allowed_url, build_notice_payload, canonical_url, classify, classify_content,
-    extract_sitemap_locations, find_pdf_link, is_recent_source_item, parse_date, parse_source_page, SESSION, run,
+    extract_sitemap_locations, find_pdf_link, is_academic_document_candidate,
+    is_relevant_source, is_recent_source_item, parse_date, parse_source_page, SESSION, run,
 )
 
 
@@ -29,6 +30,23 @@ class HnbguMonitorTests(unittest.TestCase):
             canonical_url("https://www.hnbgu.ac.in/sites/default/files/a.pdf"),
             "https://hnbgu.ac.in/sites/default/files/a.pdf",
         )
+
+    def test_generic_department_about_pages_are_not_monitor_sources(self):
+        self.assertFalse(is_relevant_source(
+            "https://hnbgu.ac.in/school/agriculturescience/forestry/srinagar/about-department"
+        ))
+
+    def test_department_notice_listing_remains_discoverable(self):
+        self.assertTrue(is_relevant_source(
+            "https://hnbgu.ac.in/school/zoology/notice-and-circulars",
+            "Department Notices and Circulars",
+        ))
+
+    def test_academic_scan_only_targets_calendar_and_exam_documents(self):
+        self.assertTrue(is_academic_document_candidate("B.Sc. Life Science Revised Date Sheet"))
+        self.assertTrue(is_academic_document_candidate("Office Order: Holiday List 2027"))
+        self.assertFalse(is_academic_document_candidate("List of affiliated colleges 2024-25"))
+        self.assertFalse(is_academic_document_candidate("Guest faculty recruitment"))
 
     def test_exam_deadline_is_notified(self):
         self.assertEqual(classify("Revised Date Sheet for Professional Courses"), ("EXAM", True))
