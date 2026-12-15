@@ -66,6 +66,53 @@ class AiCalendarValidationTests(unittest.TestCase):
         )
         self.assertEqual(events, [])
 
+    def test_multi_semester_pdf_keeps_each_event_in_its_own_semester(self):
+        source = (
+            "B.Sc. Botany date sheet. Semester I Plant Cell on 15/12/2026. "
+            "Semester III Plant Physiology on 20/12/2026."
+        )
+        events = validate_ai_events(
+            [{
+                "date": "2026-12-20",
+                "title": "Plant Physiology",
+                "description": "B.Sc. Botany Semester III",
+                "event_type": "EXAM",
+                "course": "Botany",
+                "semester": 3,
+                "confidence": 0.94,
+            }],
+            source,
+            "B.Sc. Botany Date Sheet",
+            "multi-semester-doc",
+            "https://www.hnbgu.ac.in/date-sheet.pdf",
+            "https://www.hnbgu.ac.in/examination",
+            "b" * 64,
+        )
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["semester"], 3)
+        self.assertEqual(events[0]["audience"]["semesters"], [3])
+
+    def test_multi_semester_exam_without_event_semester_is_not_auto_routed(self):
+        source = (
+            "Semester I exam on 15/12/2026. Semester III exam on 20/12/2026."
+        )
+        events = validate_ai_events(
+            [{
+                "date": "2026-12-20",
+                "title": "Botany Paper I",
+                "event_type": "EXAM",
+                "course": "Botany",
+                "confidence": 0.93,
+            }],
+            source,
+            "B.Sc. Botany Date Sheet",
+            "multi-semester-ambiguous",
+            "https://www.hnbgu.ac.in/date-sheet.pdf",
+            "https://www.hnbgu.ac.in/examination",
+            "c" * 64,
+        )
+        self.assertEqual(events, [])
+
     def test_low_confidence_is_not_auto_published(self):
         events = validate_ai_events(
             [{
