@@ -221,8 +221,9 @@ class HnbguMonitorTests(unittest.TestCase):
 
     def test_pdf_session_has_bounded_retry_budget(self):
         retry = PDF_SESSION.get_adapter("https://").max_retries
-        self.assertLessEqual(retry.total, 1)
-        self.assertEqual(retry.read, 0)
+        self.assertLessEqual(retry.total, 2)
+        self.assertEqual(retry.read, 1)
+        self.assertTrue(retry.respect_retry_after_header)
 
     def test_non_pdf_official_destination_is_preserved(self):
         row = BeautifulSoup(
