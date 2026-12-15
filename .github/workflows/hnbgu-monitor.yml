@@ -36,6 +36,16 @@ jobs:
         if: github.event_name == 'pull_request'
         working-directory: scripts
         run: python hnbgu_monitor.py --validate-sources
+      - name: Validate production ingestion configuration
+        if: github.event_name != 'pull_request' && vars.CAMPUSONE_HNBGU_INGESTION_ENABLED == 'true'
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$SUPABASE_URL" || { echo "::error::Missing GitHub secret SUPABASE_URL"; exit 1; }
+          test -n "$SUPABASE_SERVICE_ROLE_KEY" || { echo "::error::Missing GitHub secret SUPABASE_SERVICE_ROLE_KEY"; exit 1; }
+          case "$SUPABASE_URL" in https://*) ;; *) echo "::error::SUPABASE_URL must be an HTTPS Supabase project URL"; exit 1 ;; esac
       - name: Fetch and publish official HNBGU notices
         # Enable only after the new APK (which understands the private official-documents bucket) is rolled out.
         if: github.event_name != 'pull_request' && vars.CAMPUSONE_HNBGU_INGESTION_ENABLED == 'true'
