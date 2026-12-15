@@ -31,7 +31,7 @@ jobs:
         run: python -m pip install --disable-pip-version-check requests beautifulsoup4 pypdf pdfplumber
       - name: Test monitor logic
         working-directory: scripts
-        run: python -m unittest -v test_hnbgu_monitor.py test_hnbgu_academic_documents.py test_hnbgu_ai_calendar.py
+        run: python -m unittest -v test_hnbgu_monitor.py test_hnbgu_academic_documents.py test_hnbgu_ai_calendar.py test_hnbgu_ai_router.py
       - name: Validate live official HNBGU listing pages (read-only)
         if: github.event_name == 'pull_request'
         working-directory: scripts
@@ -53,5 +53,16 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          HNBGU_AI_MODEL: ${{ vars.HNBGU_AI_MODEL }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
+          TOGETHER_API_KEY: ${{ secrets.TOGETHER_API_KEY }}
+          FIREWORKS_API_KEY: ${{ secrets.FIREWORKS_API_KEY }}
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          HNBGU_AI_PROVIDER_ORDER: ${{ vars.HNBGU_AI_PROVIDER_ORDER }}
+          HNBGU_GROQ_MODELS: ${{ vars.HNBGU_GROQ_MODELS }}
+          HNBGU_OPENROUTER_MODELS: ${{ vars.HNBGU_OPENROUTER_MODELS }}
+          HNBGU_CEREBRAS_MODELS: ${{ vars.HNBGU_CEREBRAS_MODELS }}
+          HNBGU_TOGETHER_MODELS: ${{ vars.HNBGU_TOGETHER_MODELS }}
+          HNBGU_FIREWORKS_MODELS: ${{ vars.HNBGU_FIREWORKS_MODELS }}
+          HNBGU_MISTRAL_MODELS: ${{ vars.HNBGU_MISTRAL_MODELS }}
         run: python scripts/hnbgu_monitor.py
