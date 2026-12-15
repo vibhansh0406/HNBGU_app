@@ -531,6 +531,53 @@ def semester_scope_from_text(value: str) -> list[int]:
             result.append(number)
     return result
 
+
+def is_student_academic_document_candidate(title: str, pdf_text: str = "") -> bool:
+    """Identify student academic PDFs without mistaking staff exams/recruitment for student content."""
+    title_text = " ".join((title or "").casefold().split())
+    staff_or_governance = bool(re.search(
+        r"\b(recruitment|promotion|staff|employee|non[- ]?teaching|"
+        r"assistant registrar|registrar|driver post|ldce|group[- ]?[abc]\s+posts?|"
+        r"guest faculty|faculty recruitment|research associate|research assistant|"
+        r"junior research fellow|jrf|project assistant|field worker|"
+        r"roster|convocation|academic council|executive council)\b",
+        title_text,
+        re.IGNORECASE,
+    ))
+    if staff_or_governance:
+        return False
+    title_candidate = bool(re.search(
+        r"\b(assignment|assignments|project work|submission deadline|"
+        r"last date (?:of|for) submission|date sheet|datesheet|"
+        r"examination schedule|exam time table|scheme of examination|"
+        r"syllabus|curriculum|course structure|course curriculum|"
+        r"unit[- ]wise|course outline|internal assessment|"
+        r"student assessment|semester examination|odd semester|even semester)\b",
+        title_text,
+        re.IGNORECASE,
+    ))
+    if title_candidate:
+        return True
+    # Do not promote arbitrary notices to academic documents because the PDF
+    # happens to mention an exam/assignment in a footer or unrelated section.
+    academic_context = bool(re.search(
+        r"\b(date\s*sheet|datesheet|timetable|time\s*table|exam(?:ination)?|"
+        r"assignment|course\s*work|syllabus|curriculum|admission|entrance|"
+        r"semester|question\s+paper)\b",
+        title_text,
+        re.IGNORECASE,
+    ))
+    pdf_candidate = bool(re.search(
+        r"\b(assignment|assignments|project work|submission deadline|"
+        r"last date (?:of|for) submission|date sheet|datesheet|"
+        r"examination schedule|exam time table|scheme of examination|"
+        r"syllabus|curriculum|course structure|course curriculum|"
+        r"unit[- ]wise|course outline)\b",
+        (pdf_text or "")[:5000],
+        re.IGNORECASE,
+    ))
+    return academic_context and pdf_candidate
+
 def classify_content(title: str, pdf_text: str = "") -> dict:
     """Classify content, its importance and academic audience using evidence in title/PDF."""
     title_text = " ".join((title or "").lower().split())
@@ -1609,10 +1656,9 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                 structured_content: dict = {"assignments": [], "exams": [], "syllabus_topics": [], "review": []}
                 structured_trace: dict = {"status": "NOT_INVOKED", "reason": "Document did not match an academic structured-content candidate."}
                 structured_result = {"assignments": 0, "exams": 0, "syllabus_topics": 0, "review": 0}
-                structured_candidate = bool(data and re.search(
-                    r"\b(assignment|assignments|project work|submission deadline|last date (of|for) submission|date sheet|datesheet|examination schedule|exam time table|scheme of examination|syllabus|curriculum|course structure|course curriculum|unit[- ]wise|course outline)\b",
-                    (item.get("title", "") + " " + pdf_text[:5000]), re.I,
-                ))
+                structured_candidate = bool(
+                    data and is_student_academic_document_candidate(item.get("title", ""), pdf_text)
+                )
                 if structured_candidate:
                     try:
                         structured_content = extract_academic_content(
