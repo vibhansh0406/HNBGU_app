@@ -406,7 +406,7 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
         ]
 
     generic_bsc = not postgraduate and bool(re.search(
-        r"\\b(b\\.?\\s*sc\\.?|bsc|bachelor(?:'s)?\\s+of\\s+science)(?:\\s|$)",
+        r"\b(b\.?\s*sc\.?|bsc|bachelor(?:'s)?\s+of\s+science)(?:\s|$)",
         title_text,
         flags=re.IGNORECASE,
     ))
@@ -454,7 +454,6 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
     else:
         audience = {"isEntireUniversity": True}
         scope = "Entire HNBGU"
-
     priority = "HIGH" if important else "NORMAL"
     return {
         "category": category,
