@@ -412,6 +412,17 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertIn("Audience review required", result["scope"])
         self.assertNotIn("bsc_micro", result["audience"].get("courseIds", []))
 
+    def test_exam_form_exam_center_and_internal_assessment_documents_are_ai_candidates(self):
+        self.assertTrue(is_student_academic_document_candidate(
+            "Regarding Date Extension of Examination Form for First semester 2026-2027"
+        ))
+        self.assertTrue(is_student_academic_document_candidate(
+            "Regarding Exam center for Odd semester Examinations 2026-2027"
+        ))
+        self.assertTrue(is_student_academic_document_candidate(
+            "Regarding Submission of internal theory & internal-external"
+        ))
+
     def test_staff_recruitment_exam_and_convocation_are_not_student_academic_candidates(self):
         self.assertFalse(is_student_academic_document_candidate(
             "Notice-Screening Result and Schedule of Examination for promotion under LDCE of Assistant Registrar-2026",
