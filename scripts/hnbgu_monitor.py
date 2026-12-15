@@ -19,7 +19,18 @@ from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 from bs4 import BeautifulSoup
 
-BASE_HOSTS = {"hnbgu.ac.in", "www.hnbgu.ac.in"}
+BASE_DOMAIN = "hnbgu.ac.in"
+DISCOVERY_SEEDS = (
+    "https://www.hnbgu.ac.in/index.php/sitemap",
+    "https://www.hnbgu.ac.in/",
+)
+SOURCE_KEYWORDS = (
+    "whatsnew", "notification", "circular", "appointment", "examination",
+    "exam", "admission", "academic-calendar", "academic_calendar", "prospectus",
+    "merit", "counselling", "download", "sports", "news", "event", "library",
+    "hostel", "student-welfare", "student-corner", "uccps", "placement",
+    "scholarship", "result", "fee-structure", "courses-at-a-glance",
+)
 SOURCES = (
     "https://www.hnbgu.ac.in/allwhatsnew",
     *(f"https://www.hnbgu.ac.in/notification-circulars?page={page}" for page in range(3)),
@@ -47,14 +58,17 @@ SESSION.mount("http://", ADAPTER)
 
 def allowed_url(url: str) -> bool:
     parsed = urlparse(url)
-    return parsed.scheme == "https" and (parsed.hostname or "").lower() in BASE_HOSTS
+    host = (parsed.hostname or "").lower()
+    return parsed.scheme == "https" and (
+        host == BASE_DOMAIN or host.endswith("." + BASE_DOMAIN)
+    )
 
 
 def canonical_url(url: str) -> str:
     parsed = urlparse(url)
     host = (parsed.hostname or "").lower()
     if host == "www.hnbgu.ac.in":
-        host = "hnbgu.ac.in"
+        host = BASE_DOMAIN
     path = re.sub(r"/+", "/", parsed.path or "/")
     return urlunparse(("https", host, path, "", parsed.query, ""))
 
@@ -65,10 +79,168 @@ def fetch(url: str, timeout: int = 35) -> requests.Response:
     response = SESSION.get(url, timeout=timeout, allow_redirects=True, stream=True)
     if not allowed_url(response.url):
         response.close()
-        raise ValueError("HNBGU URL redirected outside the official domain")
+        raise ValueError("HNBGU URL redirected outside the official university domain")
     response.raise_for_status()
     return response
 
+
+def is_relevant_source(url: str, label: str = "") -> bool:
+    candidate = (url + " " + label).lower().replace(" ", "-")
+    return any(keyword in candidate for keyword in SOURCE_KEYWORDS)
+
+
+def discover_source_pages() -> list[str]:
+    """Discover new official HNBGU content sections from the live sitemap and homepage.
+
+    Only HTTPS HNBGU domains/subdomains are followed; arbitrary third-party links are
+    retained as text only when they appear in a record, never crawled.
+    """
+    discovered: list[str] = []
+    for seed in DISCOVERY_SEEDS:
+        response = None
+        try:
+            response = fetch(seed)
+            soup = BeautifulSoup(response.text, "html.parser")
+            for anchor in soup.select("a[href]"):
+                candidate = canonical_url(urljoin(response.url, anchor["href"].strip()))
+                label = " ".join(anchor.get_text(" ", strip=True).split())
+                if not allowed_url(candidate) or candidate.rstrip("/") == canonical_url(response.url).rstrip("/"):
+                    continue
+                if is_relevant_source(candidate, label):
+                    discovered.append(candidate)
+        except Exception as exc:
+            print(f"WARNING source discovery failed for {seed}: {exc}")
+        finally:
+            if response is not None:
+                response.close()
+
+    # Include newly linked pagination URLs found by source collectors.
+    pages = list(dict.fromkeys(discovered))
+    for page_url in pages[:40]:
+        response = None
+        try:
+            response = fetch(page_url, timeout=25)
+            soup = BeautifulSoup(response.text, "html.parser")
+            for anchor in soup.select("a[href]"):
+                candidate = canonical_url(urljoin(response.url, anchor["href"].strip()))
+                if not allowed_url(candidate):
+                    continue
+                if not is_relevant_source(candidate, anchor.get_text(" ", strip=True)):
+                    continue
+                parsed = urlparse(candidate)
+                if "page=" in parsed.query:
+                    discovered.append(candidate)
+        except Exception as exc:
+            print(f"WARNING pagination discovery failed for {page_url}: {exc}")
+        finally:
+            if response is not None:
+                response.close()
+
+    return list(dict.fromkeys(discovered))[:80]
+
+
+def find_pdf_link(row, page_url: str) -> str:
+    """Return the best official linked document/page, not only URLs ending in .pdf."""
+    ranked = []
+    for anchor in row.find_all("a", href=True):
+        href = anchor["href"].strip()
+        if not href or href.startswith(("javascript:", "mailto:", "tel:", "#")):
+            continue
+        candidate = urljoin(page_url, href)
+        if not allowed_url(candidate):
+            continue
+        label = " ".join(anchor.get_text(" ", strip=True).lower().split())
+        path = urlparse(candidate).path.lower()
+        is_pdf = ".pdf" in path
+        action_label = any(word in label for word in ("download", "view", "file", "click here", "read more", "details"))
+        relevance = any(word in (label + " " + path) for word in (
+            "notice", "result", "exam", "admission", "merit", "holiday", "calendar",
+            "prospectus", "circular", "appointment", "sports", "scholarship", "placement"
+        ))
+        score = (100 if is_pdf else 0) + (25 if action_label else 0) + (15 if relevance else 0) + (5 if label else 0)
+        ranked.append((score, candidate))
+    return max(ranked, default=(0, ""))[1]
+
+
+def pdf_from_landing_page(url: str) -> str:
+    if not allowed_url(url):
+        return ""
+    if ".pdf" in urlparse(url).path.lower():
+        return canonical_url(url)
+    response = fetch(url)
+    try:
+        content_type = response.headers.get("Content-Type", "").lower()
+        if "pdf" in content_type:
+            return canonical_url(response.url)
+        if "text/html" not in content_type:
+            return ""
+        soup = BeautifulSoup(response.text, "html.parser")
+        for anchor in soup.select("a[href]"):
+            candidate = urljoin(response.url, anchor["href"])
+            if allowed_url(candidate) and ".pdf" in urlparse(candidate).path.lower():
+                return canonical_url(candidate)
+        return ""
+    finally:
+        response.close()
+
+
+def parse_source_page(url: str, allow_anchor_fallback: bool = False) -> list[dict]:
+    response = fetch(url)
+    try:
+        soup = BeautifulSoup(response.text, "html.parser")
+        items = []
+        rows = soup.select("table tr")
+        for row in rows:
+            cells = row.find_all(["td", "th"], recursive=False)
+            if len(cells) < 2:
+                continue
+            title_index = 1 if len(cells) > 2 and cells[0].get_text(" ", strip=True).strip().isdigit() else 0
+            title = " ".join(cells[title_index].get_text(" ", strip=True).split())
+            if not title or title.lower() in {"title", "sr. no.", "sr.no."}:
+                continue
+            linked = find_pdf_link(row, response.url)
+            updated = " ".join(cells[-1].get_text(" ", strip=True).split())
+            items.append({
+                "title": title[:500],
+                "source_page_url": canonical_url(response.url),
+                "source_link": canonical_url(linked) if linked else "",
+                "source_last_updated": updated,
+            })
+            if len(items) >= MAX_ITEMS_PER_SOURCE:
+                break
+
+        if items or not allow_anchor_fallback:
+            if not rows and not allow_anchor_fallback:
+                raise RuntimeError(f"No notice table found at {url}; page layout may have changed")
+            return items
+
+        # New HNBGU sections sometimes publish documents as linked lists/cards rather
+        # than a table. Keep their actual destination URL so newly generated paths work.
+        for anchor in soup.select("main a[href], article a[href], .view-content a[href], ul a[href], table a[href]"):
+            candidate = urljoin(response.url, anchor["href"].strip())
+            if not allowed_url(candidate):
+                continue
+            label = " ".join(anchor.get_text(" ", strip=True).split())
+            parent = anchor.find_parent(["tr", "li", "article"])
+            context = " ".join(parent.get_text(" ", strip=True).split()) if parent else label
+            title = (context or label).strip()[:500]
+            if not title or not is_relevant_source(candidate, label + " " + title):
+                continue
+            if candidate.rstrip("/") == canonical_url(response.url).rstrip("/"):
+                continue
+            items.append({
+                "title": title,
+                "source_page_url": canonical_url(response.url),
+                "source_link": canonical_url(candidate),
+                "source_last_updated": "",
+            })
+            if len(items) >= MAX_ITEMS_PER_SOURCE:
+                break
+        # A discovery page may legitimately contain no supported records; don't fail
+        # the entire monitor because a page is a landing page.
+        return list({item["source_link"] or item["title"]: item for item in items}.values())
+    finally:
+        response.close()
 
 def parse_date(value: str) -> tuple[str, int]:
     value = " ".join(value.split())
