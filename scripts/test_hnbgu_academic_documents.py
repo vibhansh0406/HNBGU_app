@@ -1,0 +1,57 @@
+import unittest
+
+from hnbgu_academic_documents import dates_in_text, parse_tables_to_events, semester_from_text
+
+
+class AcademicDocumentTests(unittest.TestCase):
+    def test_dates_are_normalized_and_validated(self):
+        self.assertEqual(dates_in_text("15/12/2026 Tuesday"), ["2026-12-15"])
+        self.assertEqual(dates_in_text("31/02/2026"), [])
+        self.assertEqual(dates_in_text("15 December 2026"), ["2026-12-15"])
+
+    def test_roman_semesters(self):
+        self.assertEqual(semester_from_text("B.A. Semester III"), 3)
+        self.assertEqual(semester_from_text("Odd Sem. 5"), 5)
+
+    def test_ba_bsc_bcom_columns_are_separated(self):
+        events = parse_tables_to_events(
+            [[["Date", "B.A.", "B.Sc. Life Science", "B.Com."],
+              ["15/12/2026", "History Major", "Botany Plant Physiology", "Accounting"]]],
+            "Final Date Sheet Odd Semester 2026-27", "document-key",
+            "https://www.hnbgu.ac.in/file.pdf", "https://www.hnbgu.ac.in/main-examination", "a" * 64,
+        )
+        self.assertEqual(len(events), 3)
+        by_name = {event["course_name"]: event for event in events}
+        self.assertEqual(by_name["B.A."]["audience"]["courseIds"], ["ba_hons"])
+        self.assertEqual(by_name["B.Sc. Life Sciences"]["audience"]["courseIds"], ["bsc_life"])
+        self.assertEqual(by_name["B.Com."]["audience"]["courseIds"], ["bcom"])
+        self.assertTrue(all(event["event_type"] == "EXAM" for event in events))
+
+    def test_holiday_is_university_wide(self):
+        events = parse_tables_to_events(
+            [[["Date", "Occasion"], ["25/12/2026", "Christmas Day"]]],
+            "List of Holidays 2026", "holiday-document",
+            "https://www.hnbgu.ac.in/holiday.pdf", "https://www.hnbgu.ac.in/notification-circulars", "b" * 64,
+        )
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["event_type"], "HOLIDAY")
+        self.assertTrue(events[0]["audience"]["isEntireUniversity"])
+
+    def test_unknown_exam_does_not_broadcast(self):
+        events = parse_tables_to_events(
+            [[["Date", "Paper"], ["15/12/2026", "History Paper I"]]],
+            "Final Date Sheet Odd Semester 2026", "unknown-document",
+            "https://www.hnbgu.ac.in/file.pdf", "https://www.hnbgu.ac.in/main-examination", "c" * 64,
+        )
+        self.assertEqual(events, [])
+
+    def test_ids_are_stable(self):
+        table = [[["Date", "B.A."], ["15/12/2026", "History Major"]]]
+        args = (table, "Date Sheet", "stable", "https://hnbgu.ac.in/f.pdf",
+                "https://hnbgu.ac.in/main-examination", "d" * 64)
+        self.assertEqual(parse_tables_to_events(*args)[0]["source_key"],
+                         parse_tables_to_events(*args)[0]["source_key"])
+
+
+if __name__ == "__main__":
+    unittest.main()

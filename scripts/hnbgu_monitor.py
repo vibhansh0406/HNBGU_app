@@ -19,6 +19,7 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 from bs4 import BeautifulSoup
+from hnbgu_academic_documents import extract_academic_events
 
 BASE_DOMAIN = "hnbgu.ac.in"
 DISCOVERY_SEEDS = (
@@ -30,10 +31,15 @@ SOURCE_KEYWORDS = (
     "whatsnew", "notification", "circular", "appointment", "examination",
     "exam", "admission", "academic-calendar", "academic_calendar", "prospectus",
     "merit", "counselling", "download", "sports", "news", "event", "placement",
-    "recruitment", "scholarship", "result",
+    "recruitment", "scholarship", "result", "holiday", "calendar", "date-sheet",
+    "datesheet", "time-table", "timetable", "syllabus", "department", "faculty",
 )
 SOURCES = (
     "https://www.hnbgu.ac.in/allwhatsnew",
+    "https://www.hnbgu.ac.in/main-examination",
+    "https://www.hnbgu.ac.in/index.php/main-examination",
+    "https://www.hnbgu.ac.in/index.php/professional-examination",
+    "https://www.hnbgu.ac.in/index.php/academic-calendar",
     *(f"https://www.hnbgu.ac.in/notification-circulars?page={page}" for page in range(3)),
     *(f"https://www.hnbgu.ac.in/appointment?page={page}" for page in range(3)),
 )
@@ -641,15 +647,59 @@ def publish_notice(api_url: str, service_key: str, item: dict, source_key: str,
         important=classification["important"],
         scope=classification["scope"],
     )
-    payload = build_notice_payload(
-        item, source_key, attachment_url, source_hash, created_at, category, notify
-    )
     response = SESSION.post(
         f"{api_url}/rest/v1/notices",
         params={"on_conflict": "source_key"},
         headers={**supabase_headers(service_key), "Prefer": "resolution=merge-duplicates,return=minimal"},
         json=payload,
         timeout=45,
+    )
+    response.raise_for_status()
+
+
+
+def existing_academic_scans(api_url: str, service_key: str) -> dict[str, str] | None:
+    """Return scanned PDF hashes; None means the migration is not installed."""
+    response = SESSION.get(
+        f"{api_url}/rest/v1/academic_document_scans",
+        headers=supabase_headers(service_key),
+        params={"select": "source_key,source_hash"},
+        timeout=30,
+    )
+    if response.status_code in (400, 404):
+        print("INFO academic document pipeline is waiting for its Supabase migration")
+        return None
+    response.raise_for_status()
+    return {row["source_key"]: row.get("source_hash", "") for row in response.json() if row.get("source_key")}
+
+
+def publish_academic_events(api_url: str, service_key: str, events: list[dict]) -> int:
+    if not events:
+        return 0
+    response = SESSION.post(
+        f"{api_url}/rest/v1/academic_calendar_events",
+        params={"on_conflict": "source_key"},
+        headers={**supabase_headers(service_key), "Prefer": "resolution=merge-duplicates,return=minimal"},
+        json=events,
+        timeout=60,
+    )
+    response.raise_for_status()
+    return len(events)
+
+
+def record_academic_scan(api_url: str, service_key: str, source_key: str,
+                         source_hash: str, source_url: str, event_count: int, status: str) -> None:
+    payload = {
+        "source_key": source_key, "source_hash": source_hash, "source_url": source_url,
+        "event_count": event_count, "status": status,
+        "scanned_at": int(datetime.now(timezone.utc).timestamp() * 1000),
+    }
+    response = SESSION.post(
+        f"{api_url}/rest/v1/academic_document_scans",
+        params={"on_conflict": "source_key"},
+        headers={**supabase_headers(service_key), "Prefer": "resolution=merge-duplicates,return=minimal"},
+        json=payload,
+        timeout=30,
     )
     response.raise_for_status()
 
@@ -661,6 +711,12 @@ def run() -> int:
         raise RuntimeError("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY GitHub secrets are required")
 
     known = existing_sources(api_url, service_key)
+    try:
+        scanned_documents = existing_academic_scans(api_url, service_key)
+    except Exception as exc:
+        scanned_documents = None
+        print(f"WARNING academic document scan index unavailable: {exc}")
+    academic_scans = academic_events = 0
     processed, skipped, errors = 0, 0, 0
     pages_ok, pages_failed, discovered = 0, 0, 0
 
@@ -716,12 +772,15 @@ def run() -> int:
                 # Earlier monitor versions stored empty audience JSON. Reprocess those
                 # records once so existing notices are routed to the right cohorts.
                 needs_reclassification = bool(previous) and not previous.get("audience")
+                needs_academic_scan = scanned_documents is not None and bool(linked) and (
+                    source_key not in scanned_documents or scanned_documents.get(source_key) != previous.get("source_hash")
+                )
 
                 # Unknown-date landing pages are re-fingerprinted from their linked PDF,
                 # when present, so a changed file behind a stable URL is not missed.
                 attachment_url = previous.get("attachment_url", "") if same_version else ""
                 data = None
-                if linked and (not same_version or needs_document_retry or not has_published_date or needs_reclassification):
+                if linked and (not same_version or needs_document_retry or not has_published_date or needs_reclassification or needs_academic_scan):
                     try:
                         data = download_pdf(linked)
                     except Exception as exc:
@@ -737,10 +796,10 @@ def run() -> int:
                 ).hexdigest()
                 current_source_hash = hashlib.sha256(data).hexdigest() if data else item_fingerprint
 
-                if has_published_date and same_version and not needs_document_retry and not needs_reclassification:
+                if has_published_date and same_version and not needs_document_retry and not needs_reclassification and not needs_academic_scan:
                     skipped += 1
                     continue
-                if not has_published_date and previous.get("source_hash") == current_source_hash and not needs_document_retry and not needs_reclassification:
+                if not has_published_date and previous.get("source_hash") == current_source_hash and not needs_document_retry and not needs_reclassification and not needs_academic_scan:
                     skipped += 1
                     continue
 
@@ -768,6 +827,27 @@ def run() -> int:
                     created_at,
                     classification,
                 )
+                if scanned_documents is not None and data:
+                    try:
+                        official_source_url = item["source_link"] or item["source_page_url"]
+                        extracted_events = extract_academic_events(
+                            pdf_bytes=data,
+                            document_title=item["title"],
+                            source_document_key=source_key,
+                            source_url=official_source_url,
+                            source_page_url=item["source_page_url"],
+                        )
+                        inserted = publish_academic_events(api_url, service_key, extracted_events)
+                        record_academic_scan(
+                            api_url, service_key, source_key, source_hash,
+                            official_source_url, inserted, "PARSED" if inserted else "NO_MATCH",
+                        )
+                        scanned_documents[source_key] = source_hash
+                        academic_scans += 1
+                        academic_events += inserted
+                        print(f"ACADEMIC_SCAN [{inserted} events] {item['title']}")
+                    except Exception as exc:
+                        print(f"WARNING academic table extraction failed for {item['title']}: {exc}")
                 known[source_key] = {
                     "last_updated": item["source_last_updated"],
                     "attachment_url": attachment_url,
@@ -788,7 +868,8 @@ def run() -> int:
     print(
         f"Finished: pages_ok={pages_ok}, pages_failed={pages_failed}, "
         f"discovered={discovered}, published/updated={processed}, "
-        f"unchanged={skipped}, errors={errors}"
+        f"unchanged={skipped}, academic_scans={academic_scans}, "
+        f"academic_events={academic_events}, errors={errors}"
     )
     # A partial source outage is visible as a failed run; the next scheduled run retries.
     return 1 if errors or pages_ok == 0 else 0
