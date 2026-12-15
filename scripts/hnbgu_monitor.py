@@ -645,13 +645,15 @@ def start_monitor_run(api_url: str, service_key: str) -> str | None:
             json=payload, timeout=30,
         )
         response.raise_for_status()
-        # Keep the run table bounded; child traces are removed by ON DELETE CASCADE.
-        cutoff = now - 45 * 24 * 60 * 60 * 1000
-        SESSION.delete(
-            f"{api_url}/rest/v1/hnbgu_monitor_runs",
-            params={"started_at": f"lt.{cutoff}"},
-            headers=supabase_headers(service_key), timeout=30,
-        ).raise_for_status()
+        # Keep the run table bounded during production cycles. A diagnostic run
+        # must not delete even old telemetry; it writes only its own trace rows.
+        if "--dry-run" not in sys.argv[1:]:
+            cutoff = now - 45 * 24 * 60 * 60 * 1000
+            SESSION.delete(
+                f"{api_url}/rest/v1/hnbgu_monitor_runs",
+                params={"started_at": f"lt.{cutoff}"},
+                headers=supabase_headers(service_key), timeout=30,
+            ).raise_for_status()
         monitor_event(api_url, service_key, run_id, "runner",
                       "Runner started; connecting to official HNBGU sources.",
                       details={"trigger": payload["trigger_type"], "dry_run": "--dry-run" in sys.argv[1:]})
@@ -1121,12 +1123,12 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                         **item_record, "source_key": source_key, "decision": "UNCHANGED",
                         "category": previous.get("category", unchanged_classification["category"]),
                         "importance": previous.get("priority", "NORMAL"),
-                        "notify_students": bool(previous.get("notify_students", False)),
+                        "notify_students": False,
                         "audience": previous.get("audience") or unchanged_classification["audience"],
                         "audience_scope": unchanged_classification["scope"],
                         "routing_reason": "Existing published record is unchanged; stored audience retained.",
                         "importance_reason": "Classification was not rerun because source version is unchanged.",
-                        "notify_reason": "No new notification is generated for an unchanged source.",
+                        "notify_reason": "No notification is generated because this source is unchanged."
                         "source_hash": previous.get("source_hash", ""),
                         "result_reason": "Date/version unchanged; skipped to prevent duplicate writes.",
                     })
@@ -1304,8 +1306,11 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     "routing_reason": classification.get("routing_reason", ""),
                     "importance_reason": classification.get("importance_reason", ""),
                     "notify_reason": (
-                        classification.get("notify_reason", "") if recent_for_push
-                        else classification.get("notify_reason", "") + " Push suppressed because the source date is not within the verified 48-hour window."
+                        classification.get("notify_reason", "") +
+                        (" Eligible for the urgent notification route." if classification["notify"] else " Routine digest route only.")
+                        if recent_for_push else
+                        classification.get("notify_reason", "") +
+                        " Notification suppressed because the source date is not within the verified 48-hour window."
                     ),
                     "source_hash": source_hash,
                     "pdf_bytes": len(data) if data else 0,
