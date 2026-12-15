@@ -404,6 +404,14 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertIn("course not identified", result["scope"])
         self.assertIn("held for private audience review", result["routing_reason"])
 
+    def test_commencement_of_academic_session_is_academic_category(self):
+        result = classify_content(
+            "Notice regarding commencement of Academic Session B.Ed.M.Ed IV sem Session 2025-27"
+        )
+        self.assertEqual(result["category"], "ACADEMIC")
+        self.assertTrue(result["audience_review_required"])
+        self.assertFalse(result["notify"])
+
     def test_combined_bed_and_med_notice_is_not_narrowed_to_bed_only(self):
         result = classify_content(
             "Commencement of B Ed First Semester and M Ed First Semester Classes session 2026-28"
