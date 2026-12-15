@@ -7,7 +7,7 @@ from hnbgu_content_router import validate_academic_content
 from hnbgu_monitor import (
     allowed_url, build_notice_payload, canonical_url, classify, classify_content, PDF_SESSION,
     extract_sitemap_locations, find_pdf_link, is_academic_document_candidate,
-    is_listing_source_page, is_relevant_source, is_recent_source_item, source_item_key, should_hold_document_for_review, should_suppress_notice_feed, build_structured_failure_review,
+    is_listing_source_page, is_relevant_source, is_recent_source_item, source_item_key, should_hold_document_for_review, should_suppress_notice_feed, build_structured_failure_review, is_student_academic_document_candidate,
     parse_date, parse_source_page, publish_structured_academic_content, source_version_fingerprint, SESSION, run,
 )
 
@@ -411,6 +411,32 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertFalse(result["important"])
         self.assertIn("Audience review required", result["scope"])
         self.assertNotIn("bsc_micro", result["audience"].get("courseIds", []))
+
+    def test_staff_recruitment_exam_and_convocation_are_not_student_academic_candidates(self):
+        self.assertFalse(is_student_academic_document_candidate(
+            "Notice-Screening Result and Schedule of Examination for promotion under LDCE of Assistant Registrar-2026",
+            "Examination schedule and course syllabus reference",
+        ))
+        self.assertFalse(is_student_academic_document_candidate(
+            "Notification No. 395 Important Instructions regarding 13th Convocation",
+            "BSc CS date sheet and semester examination timetable",
+        ))
+        self.assertFalse(is_student_academic_document_candidate(
+            "Advertisement for Research Associate-I position",
+            "Project work and submission deadline information",
+        ))
+
+    def test_student_academic_document_titles_are_candidates(self):
+        self.assertTrue(is_student_academic_document_candidate(
+            "Final Date Sheet of Odd Semester Professional Courses Examination 2026"
+        ))
+        self.assertTrue(is_student_academic_document_candidate(
+            "Assignment Submission Deadline Semester 2"
+        ))
+        self.assertTrue(is_student_academic_document_candidate(
+            "Academic Notice for BSc CS Semester 1",
+            "The examination schedule and date sheet are attached.",
+        ))
 
     def test_convocation_pdf_course_mentions_do_not_change_category_or_audience(self):
         result = classify_content(
