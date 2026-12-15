@@ -7,7 +7,7 @@ from hnbgu_content_router import validate_academic_content
 from hnbgu_monitor import (
     allowed_url, build_notice_payload, canonical_url, classify, classify_content, PDF_SESSION,
     extract_sitemap_locations, find_pdf_link, is_academic_document_candidate,
-    is_listing_source_page, is_relevant_source, is_recent_source_item, source_item_key, should_suppress_notice_feed,
+    is_listing_source_page, is_relevant_source, is_recent_source_item, source_item_key, should_hold_document_for_review, should_suppress_notice_feed, build_structured_failure_review,
     parse_date, parse_source_page, publish_structured_academic_content, source_version_fingerprint, SESSION, run,
 )
 
@@ -43,6 +43,33 @@ class HnbguMonitorTests(unittest.TestCase):
 
         sparse = {"title": "University notice"}
         self.assertEqual(source_item_key(sparse), source_item_key(dict(sparse)))
+
+    def test_ai_failure_creates_stable_private_review_record(self):
+        record_a = build_structured_failure_review(
+            "source-123", "https://hnbgu.ac.in/date-sheet.pdf", "hash-abc",
+            "Date Sheet for Professional Courses", "All AI providers unavailable.",
+            "BBA Semester I\nMBA Semester II",
+        )
+        record_b = build_structured_failure_review(
+            "source-123", "https://hnbgu.ac.in/date-sheet.pdf", "hash-abc",
+            "Date Sheet for Professional Courses", "All AI providers unavailable.",
+            "BBA Semester I\nMBA Semester II",
+        )
+        self.assertEqual(record_a["id"], record_b["id"])
+        self.assertEqual(record_a["status"] if "status" in record_a else "PENDING", "PENDING")
+        self.assertEqual(record_a["proposed_category"], "UNCLASSIFIED")
+        self.assertEqual(record_a["confidence"], 0)
+        self.assertIn("manual", record_a["reason"].lower())
+        self.assertIn("pdf_text_preview", record_a["extracted_payload"])
+        self.assertTrue(should_hold_document_for_review(
+            structured_candidate=True, ai_status="FAILED"
+        ))
+        self.assertFalse(should_hold_document_for_review(
+            structured_candidate=False, ai_status="FAILED"
+        ))
+        self.assertFalse(should_hold_document_for_review(
+            structured_candidate=True, ai_status="VALIDATED"
+        ))
 
     def test_review_only_academic_extraction_keeps_general_notice_visible(self):
         common = {
