@@ -57,7 +57,7 @@ fun SuperAdminMonitorTerminalScreen(
     val selectedId = selectedRunId.ifBlank { state.monitorSelectedRunId }
     val selectedRun = state.monitorRuns.firstOrNull { it["id"]?.toString() == selectedId }
         ?: state.monitorRuns.firstOrNull()
-    val items = remember(state.monitorItems, itemFilter) {
+    val filteredItems = remember(state.monitorItems, itemFilter) {
         when (itemFilter) {
             "NEW" -> state.monitorItems.filter { it.text("decision") == "NEW" }
             "UPDATED" -> state.monitorItems.filter { it.text("decision") == "UPDATED" }
@@ -220,7 +220,7 @@ fun SuperAdminMonitorTerminalScreen(
                 }
             }
 
-            if (items.isEmpty()) {
+            if (filteredItems.isEmpty()) {
                 item {
                     Text(
                         if (state.monitorItems.isEmpty()) "No document-level traces were stored for this run."
@@ -229,7 +229,7 @@ fun SuperAdminMonitorTerminalScreen(
                     )
                 }
             } else {
-                items(items, key = { it.text("id").ifBlank { it.text("source_key") + it.text("decision") } }) { item ->
+                items(filteredItems, key = { it.text("id").ifBlank { it.text("source_key") + it.text("decision") } }) { item ->
                     DocumentTraceCard(item)
                 }
             }
@@ -292,6 +292,8 @@ private fun RunnerStatusCard(run: Map<String, Any>?, refreshAt: Long) {
                 Text("Finished: ${formatMonitorTime(run.long("finished_at"))}", style = MaterialTheme.typography.bodySmall)
             }
             Text("Trigger: ${run.text("trigger_type")}  ·  Workflow #${run.int("workflow_run_number")}", style = MaterialTheme.typography.bodySmall)
+            Text("AI providers configured: ${run["ai_providers_configured"]?.toString().orEmpty().ifBlank { "none recorded" }}", style = MaterialTheme.typography.bodySmall)
+            Text("AI models selected: ${run["ai_models_used"]?.toString().orEmpty().ifBlank { "none recorded" }}", style = MaterialTheme.typography.bodySmall)
             Text(
                 run.text("workflow_url").ifBlank { "GitHub Actions run link unavailable" },
                 style = MaterialTheme.typography.bodySmall,
