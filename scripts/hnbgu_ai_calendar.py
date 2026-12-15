@@ -13,7 +13,7 @@ import re
 from datetime import date
 from typing import Any
 
-import requests
+from hnbgu_ai_router import chat_completion
 
 from hnbgu_academic_documents import (
     audience_for,
@@ -23,8 +23,6 @@ from hnbgu_academic_documents import (
     semester_from_text,
 )
 
-GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions"
-DEFAULT_MODEL = "llama-3.3-70b-versatile"
 MAX_SOURCE_CHARS = 18000
 
 
@@ -173,9 +171,9 @@ def extract_events_with_ai(
     source_page_url: str,
     source_hash: str,
 ) -> list[dict]:
-    """Call Groq only as a fallback when deterministic table extraction found no events."""
-    api_key = os.environ.get("GROQ_API_KEY", "").strip()
-    if not api_key or not pdf_bytes:
+    """Call the configured multi-provider AI router only as a deterministic-parser fallback."""
+    provider_keys = ("GROQ_API_KEY", "OPENROUTER_API_KEY", "CEREBRAS_API_KEY", "TOGETHER_API_KEY", "FIREWORKS_API_KEY", "MISTRAL_API_KEY")
+    if not any(os.environ.get(key, "").strip() for key in provider_keys) or not pdf_bytes:
         return []
 
     source_text = _pdf_text(pdf_bytes)
@@ -199,23 +197,16 @@ def extract_events_with_ai(
         f"{source_text}\n"
         "SOURCE TEXT END"
     )
-    response = requests.post(
-        GROQ_ENDPOINT,
-        headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
-        json={
-            "model": os.environ.get("HNBGU_AI_MODEL", DEFAULT_MODEL),
-            "temperature": 0.1,
-            "max_tokens": 3500,
-            "response_format": {"type": "json_object"},
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt},
-            ],
-        },
+    payload = chat_completion(
+        messages=[
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt},
+        ],
+        temperature=0.1,
+        max_tokens=3500,
+        response_format={"type": "json_object"},
         timeout=60,
     )
-    response.raise_for_status()
-    payload = response.json()
     content = payload["choices"][0]["message"]["content"]
     parsed = json.loads(content)
     return validate_ai_events(
