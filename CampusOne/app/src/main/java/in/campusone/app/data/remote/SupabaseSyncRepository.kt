@@ -256,6 +256,45 @@ class SupabaseSyncRepository @Inject constructor(
         return result.data as? List<Map<String, Any>> ?: emptyList()
     }
 
+    /**
+     * Owner-only monitor telemetry. Database RLS is the final authority; a modified
+     * APK cannot read these rows unless the authenticated caller is the owner.
+     */
+    suspend fun downloadHnbguMonitorRuns(limit: Int = 24): List<Map<String, Any>> {
+        if (!isSyncedEnabled()) return emptyList()
+        val result = supabaseClient.from("hnbgu_monitor_runs")
+            .select("*")
+            .order("started_at", ascending = false)
+            .limit(limit)
+            .execute()
+        if (!result.isSuccess) throw IllegalStateException(result.error ?: "Monitor run query failed")
+        return result.data as? List<Map<String, Any>> ?: emptyList()
+    }
+
+    suspend fun downloadHnbguMonitorEvents(runId: String, limit: Int = 160): List<Map<String, Any>> {
+        if (!isSyncedEnabled()) return emptyList()
+        val result = supabaseClient.from("hnbgu_monitor_run_events")
+            .select("*")
+            .eq("run_id", runId)
+            .order("created_at", ascending = true)
+            .limit(limit)
+            .execute()
+        if (!result.isSuccess) throw IllegalStateException(result.error ?: "Monitor event query failed")
+        return result.data as? List<Map<String, Any>> ?: emptyList()
+    }
+
+    suspend fun downloadHnbguMonitorItems(runId: String, limit: Int = 120): List<Map<String, Any>> {
+        if (!isSyncedEnabled()) return emptyList()
+        val result = supabaseClient.from("hnbgu_monitor_run_items")
+            .select("*")
+            .eq("run_id", runId)
+            .order("created_at", ascending = false)
+            .limit(limit)
+            .execute()
+        if (!result.isSuccess) throw IllegalStateException(result.error ?: "Monitor item query failed")
+        return result.data as? List<Map<String, Any>> ?: emptyList()
+    }
+
     suspend fun downloadContentReports(): List<Map<String, Any>> {
         if (!isSyncedEnabled()) return emptyList()
         val result = supabaseClient.from("content_reports")
