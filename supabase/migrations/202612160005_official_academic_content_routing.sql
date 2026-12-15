@@ -1,5 +1,6 @@
 -- Official HNBGU academic content routing with source-level idempotency.
 -- Only the monitor's service-role client may publish these records.
+-- Revisions replace the prior document's structured rows atomically.
 alter table public.assignments
   add column if not exists source_document_key text,
   add column if not exists source_item_key text,
