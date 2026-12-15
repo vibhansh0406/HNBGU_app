@@ -2,7 +2,7 @@ import os
 import unittest
 from unittest.mock import patch
 
-from hnbgu_ai_router import chat_completion, has_configured_provider_key
+from hnbgu_ai_router import _RETIRED_MODELS, chat_completion, has_configured_provider_key
 
 
 class FakeResponse:
@@ -34,7 +34,11 @@ class FakeSession:
 
 
 class AIRouterTests(unittest.TestCase):
+    def setUp(self):
+        _RETIRED_MODELS.clear()
+
     def tearDown(self):
+        _RETIRED_MODELS.clear()
         for key in (
             "HNBGU_AI_PROVIDER_ORDER", "GROQ_API_KEY", "OPENROUTER_API_KEY",
             "SAMBANOVA_API_KEY",
@@ -59,6 +63,33 @@ class AIRouterTests(unittest.TestCase):
         self.assertEqual(session.posted_models[1][1], "working-model")
         self.assertEqual(result["_campusone_ai_model"], "working-model")
         self.assertEqual([row["status"] for row in result["_campusone_ai_attempts"]], ["HTTP_404", "SUCCESS"])
+
+    def test_not_found_model_is_cached_and_skipped_on_later_pdf_calls(self):
+        os.environ.update({
+            "HNBGU_AI_PROVIDER_ORDER": "groq",
+            "GROQ_API_KEY": "test-groq",
+            "HNBGU_GROQ_MODELS": "retired-model,working-model",
+        })
+        first_session = FakeSession([
+            FakeResponse(404, text='{"error":{"code":"model_not_found"}}'),
+            FakeResponse(200, {"choices": [{"message": {"content": "{}"}}]}),
+        ])
+        first = chat_completion(
+            [{"role": "user", "content": "first document"}],
+            session=first_session,
+        )
+        self.assertEqual(first["_campusone_ai_model"], "working-model")
+        self.assertIn("retired-model", _RETIRED_MODELS["groq"])
+
+        second_session = FakeSession([
+            FakeResponse(200, {"choices": [{"message": {"content": "{}"}}]}),
+        ])
+        second = chat_completion(
+            [{"role": "user", "content": "second document"}],
+            session=second_session,
+        )
+        self.assertEqual(second["_campusone_ai_model"], "working-model")
+        self.assertEqual([model for _, model in second_session.posted_models], ["working-model"])
 
     def test_empty_200_response_fails_over_to_next_provider(self):
         os.environ.update({
