@@ -425,6 +425,51 @@ class AdminViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Shared content moderation is restricted to the Super Admin and approved Moderators.
+     * Remote authorization is authoritative; local cache changes happen only after confirmation.
+     */
+    fun moderateSharedContent(targetType: String, targetId: String, action: String) {
+        val state = _uiState.value
+        val allowed = state.identity.isSuperAdmin ||
+            (state.profile.role == UserRole.MODERATOR &&
+                state.profile.isModeratorApproved &&
+                state.identity.can(AdminPermission.MODERATE_REPORTS))
+        if (!allowed) {
+            viewModelScope.launch {
+                _messages.emit("Only the Super Admin or an approved Moderator can manage shared content.")
+            }
+            return
+        }
+        if (targetType !in setOf("NOTICE", "RESOURCE") ||
+            action !in setOf("HIDE", "RESTORE", "PIN", "UNPIN", "DELETE")) {
+            viewModelScope.launch { _messages.emit("Unsupported content action.") }
+            return
+        }
+        viewModelScope.launch {
+            val ok = repository.adminModerateContent(targetType, targetId, action)
+            if (!ok) {
+                _messages.emit("The server rejected this action. No local changes were made.")
+                return@launch
+            }
+            when (targetType) {
+                "NOTICE" -> repository.moderateNoticeLocally(targetId, action)
+                "RESOURCE" -> repository.moderateResourceLocally(targetId, action)
+            }
+            _messages.emit(
+                when (action) {
+                    "HIDE" -> "Content put on hold and hidden from students."
+                    "RESTORE" -> "Content released and visible to its audience."
+                    "PIN" -> "Content pinned."
+                    "UNPIN" -> "Content unpinned."
+                    "DELETE" -> "Content deleted for everyone."
+                    else -> "Content updated."
+                }
+            )
+            loadAuditLogs()
+        }
+    }
+
     fun deleteNoticeRemote(noticeId: String) {
         viewModelScope.launch {
             // Cloud is the source of truth: only remove local cache after the
