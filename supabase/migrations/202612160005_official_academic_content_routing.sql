@@ -198,4 +198,4 @@ begin
 end;
 $$;
 revoke all on function public.campusone_publish_academic_content(text,jsonb,jsonb,jsonb) from public, anon, authenticated;
-grant execute on function public.campusone_publish_academic_content(jsonb,jsonb,jsonb) to service_role;
+grant execute on function public.campusone_publish_academic_content(text,jsonb,jsonb,jsonb) to service_role;
