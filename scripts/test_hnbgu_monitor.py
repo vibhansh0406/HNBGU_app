@@ -7,7 +7,7 @@ from hnbgu_content_router import validate_academic_content
 from hnbgu_monitor import (
     allowed_url, build_notice_payload, canonical_url, classify, classify_content, PDF_SESSION,
     extract_sitemap_locations, find_pdf_link, is_academic_document_candidate,
-    is_calendar_event_candidate, is_listing_source_page, is_relevant_source, is_recent_source_item, source_item_key, should_hold_document_for_review, should_suppress_notice_feed, build_structured_failure_review, is_student_academic_document_candidate,
+    is_calendar_event_candidate, is_listing_source_page, is_relevant_source, is_recent_source_item, source_item_key, should_hold_document_for_review, should_suppress_notice_feed, build_live_progress_payload, build_structured_failure_review, is_student_academic_document_candidate,
     parse_date, parse_source_page, publish_structured_academic_content, source_version_fingerprint, SESSION, run,
 )
 
@@ -43,6 +43,21 @@ class HnbguMonitorTests(unittest.TestCase):
 
         sparse = {"title": "University notice"}
         self.assertEqual(source_item_key(sparse), source_item_key(dict(sparse)))
+
+    def test_live_progress_payload_reports_pdf_and_ai_counts_before_run_finishes(self):
+        payload = build_live_progress_payload(
+            {"notices_new": 2, "notices_updated": 3, "notices_unchanged": 4,
+             "pdfs_downloaded": 7, "pdfs_failed": 1},
+            pages_ok=5, pages_failed=1, records_discovered=42,
+            academic_scans=3, academic_events=6, errors_count=2,
+        )
+        self.assertEqual(payload["pdfs_downloaded"], 7)
+        self.assertEqual(payload["pdfs_failed"], 1)
+        self.assertEqual(payload["academic_scans"], 3)
+        self.assertEqual(payload["academic_events"], 6)
+        self.assertEqual(payload["records_discovered"], 42)
+        self.assertEqual(payload["notices_updated"], 3)
+        self.assertEqual(payload["errors_count"], 2)
 
     def test_ai_failure_creates_stable_private_review_record(self):
         record_a = build_structured_failure_review(
