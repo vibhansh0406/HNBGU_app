@@ -442,7 +442,7 @@ class AdminViewModel @Inject constructor(
             return
         }
         if (targetType !in setOf("NOTICE", "RESOURCE") ||
-            action !in setOf("HIDE", "RESTORE", "PIN", "UNPIN", "DELETE")) {
+            action !in setOf("HIDE", "RESTORE", "PIN", "UNPIN", "DELETE", "DISMISS")) {
             viewModelScope.launch { _messages.emit("Unsupported content action.") }
             return
         }
