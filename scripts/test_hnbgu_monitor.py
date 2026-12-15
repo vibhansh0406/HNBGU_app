@@ -7,7 +7,7 @@ from hnbgu_content_router import validate_academic_content
 from hnbgu_monitor import (
     allowed_url, build_notice_payload, canonical_url, classify, classify_content, PDF_SESSION,
     extract_sitemap_locations, find_pdf_link, is_academic_document_candidate,
-    is_listing_source_page, is_relevant_source, is_recent_source_item, source_item_key, should_hold_document_for_review, should_suppress_notice_feed, build_structured_failure_review, is_student_academic_document_candidate,
+    is_calendar_event_candidate, is_listing_source_page, is_relevant_source, is_recent_source_item, source_item_key, should_hold_document_for_review, should_suppress_notice_feed, build_structured_failure_review, is_student_academic_document_candidate,
     parse_date, parse_source_page, publish_structured_academic_content, source_version_fingerprint, SESSION, run,
 )
 
@@ -411,6 +411,13 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertFalse(result["important"])
         self.assertIn("Audience review required", result["scope"])
         self.assertNotIn("bsc_micro", result["audience"].get("courseIds", []))
+
+    def test_calendar_ai_only_runs_for_actual_calendar_documents(self):
+        self.assertTrue(is_calendar_event_candidate("HNBGU Academic Calendar 2026-27"))
+        self.assertTrue(is_calendar_event_candidate("Holiday List for University"))
+        self.assertFalse(is_calendar_event_candidate("Final Date Sheet of Odd Semester Professional Courses"))
+        self.assertFalse(is_calendar_event_candidate("Assignment Submission Deadline Semester 2"))
+        self.assertFalse(is_calendar_event_candidate("BSc CS Semester 1 Syllabus"))
 
     def test_exam_form_exam_center_and_internal_assessment_documents_are_ai_candidates(self):
         self.assertTrue(is_student_academic_document_candidate(
