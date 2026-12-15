@@ -596,7 +596,7 @@ def parse_source_page(url: str, allow_anchor_fallback: bool = False) -> list[dic
                 continue
             title_index = 1 if len(cells) > 2 and cells[0].get_text(" ", strip=True).strip().isdigit() else 0
             title = " ".join(cells[title_index].get_text(" ", strip=True).split())
-            normalized_title = title.lower().replace("\\u00a0", " ").strip()
+            normalized_title = title.lower().replace("\xa0", " ").strip()
             if (
                 len(title) < 4
                 or not re.search(r"[A-Za-z\u0900-\u097f]", title)
