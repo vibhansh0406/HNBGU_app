@@ -455,6 +455,44 @@ def extract_pdf_text(data: bytes, max_pages: int = 8) -> str:
         return ""
 
 
+
+def semester_scope_from_text(value: str) -> list[int]:
+    """Return semester numbers explicitly evidenced by a title or document text."""
+    text = " ".join((value or "").casefold().split())
+    if re.search(r"\bodd\s*(?:semester|sem\.?)\b", text):
+        return [1, 3, 5, 7]
+    if re.search(r"\beven\s*(?:semester|sem\.?)\b", text):
+        return [2, 4, 6, 8]
+
+    mapping = {
+        "first": 1, "1st": 1,
+        "second": 2, "2nd": 2,
+        "third": 3, "3rd": 3,
+        "fourth": 4, "4th": 4,
+        "fifth": 5, "5th": 5,
+        "sixth": 6, "6th": 6,
+        "seventh": 7, "7th": 7,
+        "eighth": 8, "8th": 8,
+        "i": 1, "ii": 2, "iii": 3, "iv": 4,
+        "v": 5, "vi": 6, "vii": 7, "viii": 8,
+    }
+    pattern = re.compile(
+        r"\b(?:semester|sem\.?)\s*(1st|2nd|3rd|4th|5th|6th|7th|8th|"
+        r"first|second|third|fourth|fifth|sixth|seventh|eighth|"
+        r"1|2|3|4|5|6|7|8|i{1,3}|iv|v|vi|vii|viii)\b"
+        r"|\b(1st|2nd|3rd|4th|5th|6th|7th|8th|"
+        r"first|second|third|fourth|fifth|sixth|seventh|eighth|"
+        r"1|2|3|4|5|6|7|8|i{1,3}|iv|v|vi|vii|viii)\s*(?:semester|sem\.?)\b",
+        re.I,
+    )
+    result: list[int] = []
+    for match in pattern.finditer(text):
+        raw = (match.group(1) or match.group(2) or "").casefold()
+        number = int(raw) if raw.isdigit() else mapping.get(raw)
+        if number in range(1, 9) and number not in result:
+            result.append(number)
+    return result
+
 def classify_content(title: str, pdf_text: str = "") -> dict:
     """Classify content, its importance and academic audience using evidence in title/PDF."""
     title_text = " ".join((title or "").lower().split())
@@ -482,17 +520,18 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
     if category == "GENERAL" and "holiday" in evidence:
         category = "ACADEMIC"
 
-    semester_evidence = title_text + " " + (pdf_text or "")[:6000].lower()
-    semester_match = re.search(
-        r"\b(?:semester|sem\.?)\s*(1|2|3|4|5|6|7|8|i{1,3}|iv|v|vi|vii|viii)\b",
-        semester_evidence,
-        flags=re.IGNORECASE,
+    # Prefer the title. Use PDF evidence only when it identifies one semester
+    # (or explicitly says Odd/Even Semester); do not cross-combine mixed tables.
+    semester_values = semester_scope_from_text(title_text)
+    if not semester_values and pdf_text:
+        pdf_semesters = semester_scope_from_text((pdf_text or "")[:6000])
+        if len(pdf_semesters) == 1 or pdf_semesters in ([1, 3, 5, 7], [2, 4, 6, 8]):
+            semester_values = pdf_semesters
+    semester = semester_values[0] if len(semester_values) == 1 else None
+    semester_label = (
+        f"Semester {semester_values[0]}" if len(semester_values) == 1
+        else ("Semesters " + ", ".join(map(str, semester_values)) if semester_values else "")
     )
-    semester_map = {"i": 1, "ii": 2, "iii": 3, "iv": 4, "v": 5, "vi": 6, "vii": 7, "viii": 8}
-    semester = None
-    if semester_match:
-        raw = semester_match.group(1).lower()
-        semester = int(raw) if raw.isdigit() else semester_map.get(raw)
 
     # Avoid routing unmapped postgraduate/clinical notices to undergraduate
     # cohorts simply because a subject name overlaps (for example, MDS Microbiology).
@@ -544,14 +583,14 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
             "campuses": [],
             "allCourses": False,
             "courseIds": list(dict.fromkeys(matched_courses)),
-            "allSemesters": semester is None,
-            "semesters": [] if semester is None else [semester],
+            "allSemesters": not bool(semester_values),
+            "semesters": semester_values,
             "allSections": True,
             "sections": [],
         }
         scope = ", ".join(matched_courses)
-        if semester is not None:
-            scope += f" · Semester {semester}"
+        if semester_label:
+            scope += f" · {semester_label}"
     elif generic_bsc:
         audience = {
             "isEntireUniversity": False,
@@ -559,13 +598,13 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
             "campuses": [],
             "allCourses": False,
             "courseIds": list(BSC_COURSE_IDS),
-            "allSemesters": semester is None,
-            "semesters": [] if semester is None else [semester],
+            "allSemesters": not bool(semester_values),
+            "semesters": semester_values,
             "allSections": True,
             "sections": [],
         }
-        scope = "All B.Sc. programmes" + (f" · Semester {semester}" if semester is not None else "")
-    elif semester is not None and not postgraduate:
+        scope = "All B.Sc. programmes" + (f" · {semester_label}" if semester_label else "")
+    elif semester_values and not postgraduate:
         audience = {
             "isEntireUniversity": False,
             "allCampuses": True,
@@ -573,11 +612,11 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
             "allCourses": True,
             "courseIds": [],
             "allSemesters": False,
-            "semesters": [semester],
+            "semesters": semester_values,
             "allSections": True,
             "sections": [],
         }
-        scope = f"All courses · Semester {semester}"
+        scope = f"All courses · {semester_label}"
     else:
         audience = {"isEntireUniversity": True}
         scope = "Entire HNBGU"
@@ -593,8 +632,8 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
         routing_reason = "Title/PDF evidence matched the verified course catalogue patterns."
     elif generic_bsc:
         routing_reason = "A generic B.Sc. signal was found; routed to the verified B.Sc. course set."
-    elif semester is not None and not postgraduate:
-        routing_reason = "Semester was identified, but no verified course was identified; routed to all courses in that semester."
+    elif semester_values and not postgraduate:
+        routing_reason = "Semester scope was explicitly identified, but no verified course was identified; routed to all courses in that semester scope."
     elif postgraduate:
         routing_reason = "Postgraduate/clinical programme is outside the verified course catalogue; audience requires manual review."
     else:
