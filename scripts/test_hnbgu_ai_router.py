@@ -232,7 +232,7 @@ class AIRouterTests(unittest.TestCase):
             "HNBGU_AI_PROVIDER_ORDER": "cloudflare",
             "CLOUDFLARE_API_TOKEN": "test-token",
         }, clear=True):
-            with self.assertRaisesRegex(RuntimeError, "All configured AI routes failed"):
+            with self.assertRaisesRegex(RuntimeError, "CLOUDFLARE_ACCOUNT_ID"):
                 chat_completion([{"role": "user", "content": "test"}], session=FakeSession([]))
 
     def test_retired_provider_keys_do_not_enable_ai_fallback(self):
