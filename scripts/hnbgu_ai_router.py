@@ -337,6 +337,8 @@ def chat_completion(
                 failures.append(f"{provider.name}/{model}: invalid JSON response")
                 continue
 
+    if attempted == 0 and any(row.get("status") == "SKIPPED_MISSING_ACCOUNT_ID" for row in attempt_log):
+        raise AIProviderError("Cloudflare token is configured but CLOUDFLARE_ACCOUNT_ID is missing.", attempt_log)
     if attempted == 0:
         raise AIProviderError(
             "No AI provider key is configured. Add at least one supported provider key "
