@@ -389,6 +389,16 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertIn("course not identified", result["scope"])
         self.assertIn("held for private audience review", result["routing_reason"])
 
+    def test_combined_bed_and_med_notice_is_not_narrowed_to_bed_only(self):
+        result = classify_content(
+            "Commencement of B Ed First Semester and M Ed First Semester Classes session 2026-28"
+        )
+        self.assertTrue(result["audience_review_required"])
+        self.assertFalse(result["notify"])
+        self.assertFalse(result["important"])
+        self.assertIn("Audience review required", result["scope"])
+        self.assertNotIn("bed", result["audience"].get("courseIds", []))
+
     def test_professional_courses_notice_does_not_narrow_to_first_pdf_course(self):
         result = classify_content(
             "Revised Date Sheet for Professional Courses – 2026",
