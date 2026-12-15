@@ -54,7 +54,7 @@ def _validated_scope(item: dict, title: str, source: str):
     source_semesters = set()
     import re
     roman = {"i":1,"ii":2,"iii":3,"iv":4,"v":5,"vi":6,"vii":7,"viii":8}
-    for m in re.finditer(r"\\b(?:semester|sem\\.?)\\s*(1[0-2]|[1-9]|i{1,3}|iv|v|vi|vii|viii)\\b", source, re.I):
+    for m in re.finditer(r"\b(?:semester|sem\.?)\s*(1[0-2]|[1-9]|i{1,3}|iv|v|vi|vii|viii)\b", source, re.I):
         raw=m.group(1).lower()
         source_semesters.add(int(raw) if raw.isdigit() else roman.get(raw,0))
     source_semesters.discard(0)
