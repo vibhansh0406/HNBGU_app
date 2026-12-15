@@ -52,7 +52,9 @@ jobs:
             supabase/migrations/202612160001_university_content_moderation.sql \
             supabase/migrations/202612160002_hnbgu_notification_digest_outbox.sql \
             supabase/migrations/202612160003_hnbgu_monitor_terminal.sql \
-            supabase/migrations/202612160004_hnbgu_monitor_ai_attempts.sql; do
+            supabase/migrations/202612160004_hnbgu_monitor_ai_attempts.sql \\
+            supabase/migrations/202612160005_official_academic_content_routing.sql \\
+            supabase/migrations/202612160006_monitor_structured_ai_telemetry.sql; do
             echo "Applying $f"
             psql "$DB" -v ON_ERROR_STOP=1 -f "$f"
           done
@@ -90,4 +92,9 @@ jobs:
           check "HNBGU academic replace RPC service-role-only" "select has_function_privilege('service_role','public.campusone_replace_academic_document_events(text,jsonb)','EXECUTE') and not has_function_privilege('authenticated','public.campusone_replace_academic_document_events(text,jsonb)','EXECUTE')"
           check "HNBGU monitor RLS + owner-only read policies" "select (select relrowsecurity from pg_class where oid='public.hnbgu_monitor_runs'::regclass) and exists(select 1 from pg_policies where schemaname='public' and tablename='hnbgu_monitor_runs' and policyname='hnbgu_monitor_runs_owner_read')"
           check "monitor telemetry authenticated read-only grants" "select has_table_privilege('authenticated','public.hnbgu_monitor_runs','SELECT') and not has_table_privilege('authenticated','public.hnbgu_monitor_runs','INSERT')"
+          check "official academic routing RPC" "select to_regprocedure('public.campusone_publish_academic_content(jsonb,jsonb,jsonb)') is not null"
+          check "academic content review queue service-role-only" "select has_table_privilege('service_role','public.academic_content_review_queue','SELECT') and not has_table_privilege('authenticated','public.academic_content_review_queue','SELECT') and not has_table_privilege('anon','public.academic_content_review_queue','SELECT')"
+          check "assignment source idempotency index" "select to_regclass('public.assignments_source_item_key_uidx') is not null"
+          check "exam and syllabus audience scopes" "select exists(select 1 from information_schema.columns where table_schema='public' and table_name='exams' and column_name='audience') and exists(select 1 from information_schema.columns where table_schema='public' and table_name='syllabus_topics' and column_name='audience')"
+          check "structured monitor AI telemetry" "select exists(select 1 from information_schema.columns where table_schema='public' and table_name='hnbgu_monitor_run_items' and column_name='structured_ai_attempts')"
           exit $fail
