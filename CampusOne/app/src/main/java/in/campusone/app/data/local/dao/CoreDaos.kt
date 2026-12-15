@@ -82,13 +82,18 @@ interface TimetableDao {
 
 @Dao
 interface NoticeDao {
-    @Query("SELECT * FROM notices WHERE sectionKey = :sectionKey ORDER BY isOfficial DESC, isPinned DESC, createdAtMillis DESC")
+    // Student feed remains strictly newest-first; pin and official are badges, not sort overrides.
+    @Query("SELECT * FROM notices WHERE sectionKey = :sectionKey AND isHidden = 0 ORDER BY createdAtMillis DESC")
     fun observeNotices(sectionKey: String): Flow<List<NoticeEntity>>
+
+    // Moderation workspace includes held items so staff can restore them.
+    @Query("SELECT * FROM notices WHERE sectionKey = :sectionKey ORDER BY createdAtMillis DESC")
+    fun observeNoticesForModeration(sectionKey: String): Flow<List<NoticeEntity>>
 
     @Query("DELETE FROM notices WHERE id = :id")
     suspend fun deleteNotice(id: String)
 
-    @Query("SELECT COUNT(*) FROM notices WHERE sectionKey = :sectionKey AND isRead = 0")
+    @Query("SELECT COUNT(*) FROM notices WHERE sectionKey = :sectionKey AND isRead = 0 AND isHidden = 0")
     fun observeUnreadCount(sectionKey: String): Flow<Int>
 
     @Query("SELECT id FROM notices WHERE sectionKey = :sectionKey AND isRead = 1")
@@ -105,6 +110,12 @@ interface NoticeDao {
         clearSectionNotices(sectionKey)
         upsertNotices(notices)
     }
+
+    @Query("UPDATE notices SET isHidden = :hidden WHERE id = :noticeId")
+    suspend fun setNoticeHidden(noticeId: String, hidden: Boolean)
+
+    @Query("UPDATE notices SET isPinned = :pinned WHERE id = :noticeId")
+    suspend fun setNoticePinned(noticeId: String, pinned: Boolean)
 
     @Query("UPDATE notices SET isRead = 1 WHERE id = :noticeId")
     suspend fun markNoticeAsRead(noticeId: String)
