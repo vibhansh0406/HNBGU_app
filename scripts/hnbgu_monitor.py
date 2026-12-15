@@ -383,12 +383,22 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
         course_id for course_id, pattern in COURSE_PATTERNS.items()
         if re.search(pattern, title_text, flags=re.IGNORECASE)
     ]
-    if postgraduate:
+    explicit_bsc = bool(re.search(
+        r"\\b(b\\.?\\s*sc\\.?|bsc|bachelor(?:'s)?\\s+of\\s+science)\\b",
+        title_text,
+        flags=re.IGNORECASE,
+    ))
+    explicit_non_bsc_degree = bool(re.search(
+        r"\\b(m\\.?\\s*sc\\.?|m\\.?\\s*tech\\.?|b\\.?\\s*tech\\.?|b\\.?\\s*com\\.?|b\\.?\\s*b\\.?\\s*a\\.?|b\\.?\\s*ed\\.?|b\\.?\\s*p\\.?\\s*ed\\.?|b\\.?\\s*pharm\\.?|b\\.?\\s*lib\\.?|b\\.?\\s*a\\.?)\\b",
+        title_text,
+        flags=re.IGNORECASE,
+    ))
+    if postgraduate or (explicit_non_bsc_degree and not explicit_bsc):
         matched_courses = [course_id for course_id in matched_courses if not course_id.startswith("bsc_")]
 
     # If the title is broad (for example, "Date sheet for programmes"), use the
     # opening PDF pages only when the title itself did not identify a course.
-    if not matched_courses and pdf_text and not postgraduate:
+    if not matched_courses and pdf_text and not postgraduate and not explicit_non_bsc_degree:
         first_pages = (pdf_text or "")[:6000].lower()
         matched_courses = [
             course_id for course_id, pattern in COURSE_PATTERNS.items()
