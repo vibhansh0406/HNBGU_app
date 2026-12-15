@@ -78,15 +78,12 @@ create or replace function public.campusone_replace_academic_document_events(
 )
 returns integer
 language plpgsql
-security definer
+security invoker
 set search_path = public
 as $campusone$
 declare
   v_inserted integer := 0;
 begin
-  if auth.role() <> 'service_role' then
-    raise exception 'service_role is required';
-  end if;
   if p_source_document_key is null or btrim(p_source_document_key) = ''
      or jsonb_typeof(p_events) <> 'array' then
     raise exception 'A document key and JSON event array are required';
