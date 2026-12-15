@@ -7,6 +7,15 @@ on:
       - 'scripts/**'
       - '.github/workflows/hnbgu-monitor.yml'
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "Diagnostic fetch is safe and never publishes student-facing content."
+        required: true
+        type: choice
+        options:
+          - diagnostic
+          - production
+        default: diagnostic
   schedule:
     - cron: "*/20 * * * *"
 
@@ -37,7 +46,7 @@ jobs:
         working-directory: scripts
         run: python hnbgu_monitor.py --validate-sources
       - name: Validate production ingestion configuration
-        if: github.event_name != 'pull_request' && vars.CAMPUSONE_HNBGU_INGESTION_ENABLED == 'true'
+        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && vars.CAMPUSONE_HNBGU_INGESTION_ENABLED == 'true'
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -46,9 +55,22 @@ jobs:
           test -n "$SUPABASE_URL" || { echo "::error::Missing GitHub secret SUPABASE_URL"; exit 1; }
           test -n "$SUPABASE_SERVICE_ROLE_KEY" || { echo "::error::Missing GitHub secret SUPABASE_SERVICE_ROLE_KEY"; exit 1; }
           case "$SUPABASE_URL" in https://*) ;; *) echo "::error::SUPABASE_URL must be an HTTPS Supabase project URL"; exit 1 ;; esac
+      - name: Diagnostic fetch (no student-facing writes)
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'diagnostic' && vars.CAMPUSONE_HNBGU_INGESTION_ENABLED == 'true'
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          SAMBANOVA_API_KEY: ${{ secrets.SAMBANOVA_API_KEY }}
+          HNBGU_AI_PROVIDER_ORDER: ${{ vars.HNBGU_AI_PROVIDER_ORDER }}
+          HNBGU_GROQ_MODELS: ${{ vars.HNBGU_GROQ_MODELS }}
+          HNBGU_OPENROUTER_MODELS: ${{ vars.HNBGU_OPENROUTER_MODELS }}
+          HNBGU_SAMBANOVA_MODELS: ${{ vars.HNBGU_SAMBANOVA_MODELS }}
+        run: python scripts/hnbgu_monitor.py --dry-run
       - name: Fetch and publish official HNBGU notices
-        # Enable only after the new APK (which understands the private official-documents bucket) is rolled out.
-        if: github.event_name != 'pull_request' && vars.CAMPUSONE_HNBGU_INGESTION_ENABLED == 'true'
+        # Scheduled production ingestion is enabled only after the private-document APK rollout.
+        if: vars.CAMPUSONE_HNBGU_INGESTION_ENABLED == 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'production'))
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
