@@ -16,11 +16,14 @@ class FakeResponse:
 
 
 class FakeSession:
-    def __init__(self, post_responses):
+    def __init__(self, post_responses, catalogue=None):
         self.post_responses = list(post_responses)
         self.posted_models = []
+        self.catalogue = catalogue
 
     def get(self, *args, **kwargs):
+        if self.catalogue is not None:
+            return FakeResponse(200, self.catalogue)
         # Simulate an unavailable catalogue: configured model candidates remain usable.
         return FakeResponse(503, text="catalogue unavailable")
 
@@ -71,6 +74,44 @@ class AIRouterTests(unittest.TestCase):
         result = chat_completion([{"role": "user", "content": "test"}], session=session)
         self.assertEqual(result["_campusone_ai_provider"], "openrouter")
         self.assertIn("router-model", [model for _, model in session.posted_models])
+
+    def test_newly_published_provider_model_is_prioritized_automatically(self):
+        os.environ.update({
+            "HNBGU_AI_PROVIDER_ORDER": "groq",
+            "GROQ_API_KEY": "test-groq",
+            "HNBGU_GROQ_MODELS": "llama-3.3-70b-versatile",
+        })
+        session = FakeSession(
+            [FakeResponse(200, {"choices": [{"message": {"content": "{}"}}]})],
+            {"data": [
+                {"id": "whisper-large-v3"},
+                {"id": "llama-3.3-70b-versatile"},
+                {"id": "llama-4-scout-17b-instruct"},
+            ]},
+        )
+        result = chat_completion([{"role": "user", "content": "test"}], session=session)
+        self.assertEqual(session.posted_models[0][1], "llama-4-scout-17b-instruct")
+        self.assertEqual(result["_campusone_ai_model"], "llama-4-scout-17b-instruct")
+
+    def test_openrouter_dynamic_discovery_never_uses_paid_models(self):
+        os.environ.update({
+            "HNBGU_AI_PROVIDER_ORDER": "openrouter",
+            "OPENROUTER_API_KEY": "test-openrouter",
+        })
+        session = FakeSession(
+            [
+                FakeResponse(404, text="model not found"),
+                FakeResponse(200, {"choices": [{"message": {"content": "{}"}}]}),
+            ],
+            {"data": [
+                {"id": "vendor/paid-model"},
+                {"id": "vendor/free-model:free"},
+            ]},
+        )
+        result = chat_completion([{"role": "user", "content": "test"}], session=session)
+        self.assertEqual([model for _, model in session.posted_models],
+                         ["openrouter/free", "vendor/free-model:free"])
+        self.assertEqual(result["_campusone_ai_provider"], "openrouter")
 
     def test_each_supported_provider_key_enables_ai_fallback(self):
         supported_keys = ("GROQ_API_KEY", "OPENROUTER_API_KEY", "SAMBANOVA_API_KEY")
