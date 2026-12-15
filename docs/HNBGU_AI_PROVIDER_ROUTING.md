@@ -1,55 +1,51 @@
 # CampusOne HNBGU AI provider routing
 
-The academic-calendar AI fallback is routed through `scripts/hnbgu_ai_router.py`.
-Deterministic PDF/table extraction always runs first; AI is called only when that
-parser finds no calendar events. AI output still passes the existing source-date,
-course, semester and confidence validation before it can be stored.
+The academic-calendar AI fallback uses `scripts/hnbgu_ai_router.py`.
+Deterministic PDF/table extraction always runs first. AI runs only when that parser
+finds no calendar events, and its output must pass source-date, course, semester and
+confidence validation before storage.
 
-## Add provider credentials
+## Supported no-card provider routes
 
-In GitHub → Settings → Secrets and variables → Actions → Secrets, add any
-combination of these keys. Keep them as secrets; never commit keys to the repo.
+Add any combination of these GitHub Actions secrets. Never commit API keys.
 
-| Secret name | Provider |
-| --- | --- |
-| `GROQ_API_KEY` | Groq |
-| `OPENROUTER_API_KEY` | OpenRouter |
-| `CEREBRAS_API_KEY` | Cerebras |
-| `TOGETHER_API_KEY` | Together AI |
-| `FIREWORKS_API_KEY` | Fireworks AI |
-| `MISTRAL_API_KEY` | Mistral |
+| Secret | Provider | Notes |
+| --- | --- | --- |
+| `GROQ_API_KEY` | Groq | Multiple configured/live models tried in order |
+| `OPENROUTER_API_KEY` | OpenRouter | Uses `openrouter/free` and only free model variants |
+| `GEMINI_API_KEY` | Google AI Studio | Gemini free-tier API |
+| `SAMBANOVA_API_KEY` | SambaNova Cloud | Free-tier quota is limited |
 
-At least two independent providers are recommended for real failover. A provider
-without a configured key is skipped automatically. Existing Groq setup continues
-to work without any changes.
+Together AI, Fireworks AI, Cerebras and Mistral are intentionally not included in
+this no-card configuration. Free offers, quotas and signup requirements can change;
+check each provider's current console before relying on it.
 
-## Optional Actions variables
+At least two independent provider keys are needed for cross-provider failover.
+Without a key, a provider is skipped. Existing Groq key continues to work.
 
-Add these under Actions → Variables only when you want to override defaults:
+## Model priority
 
-- `HNBGU_AI_PROVIDER_ORDER`: comma-separated priority, e.g.
-  `groq,openrouter,cerebras,together,fireworks,mistral`.
+Optional GitHub Actions variables:
+
+- `HNBGU_AI_PROVIDER_ORDER`: e.g. `groq,openrouter,gemini,sambanova`.
 - `HNBGU_GROQ_MODELS`, `HNBGU_OPENROUTER_MODELS`,
-  `HNBGU_CEREBRAS_MODELS`, `HNBGU_TOGETHER_MODELS`,
-  `HNBGU_FIREWORKS_MODELS`, `HNBGU_MISTRAL_MODELS`: comma-separated model IDs
-  to prefer for that provider.
+  `HNBGU_GEMINI_MODELS`, `HNBGU_SAMBANOVA_MODELS`: comma-separated model IDs.
 
-If variables are absent or empty, built-in preferred model IDs are used. The router
-queries each configured provider's `/models` catalogue before generation. If a
-preferred model ID has been removed from that catalogue, it is skipped; if all
-preferred IDs have disappeared, the router selects a small set of currently listed
-text-generation models. If catalogue discovery is unavailable, it tries the
-configured IDs and falls back on API errors.
+For each provider, the router tries multiple models in order. It checks the
+provider's model catalogue where supported, skips configured model IDs that have
+disappeared, and discovers replacement text-generation models. OpenRouter is
+restricted to its free route and free model variants so catalogue fallback cannot
+silently select a paid model.
 
-## Failover behaviour
+## Failover
 
 - Model not found, retired/deprecated model, rate limit, timeout and transient
-  server errors move to the next model/provider.
-- Invalid credentials skip the rest of that provider and move to the next one.
-- Unsupported JSON response mode is retried once without that optional API feature;
-  the extraction prompt and strict source validation remain in place.
-- If every configured route fails, the monitor logs the failure and retries on a
-  later scheduled run. It does not publish unvalidated AI output.
+  server errors move to the next model, then next provider.
+- Invalid credentials skip remaining models for that provider.
+- Unsupported JSON response mode is retried once without that optional API feature.
+- If all routes fail, the monitor logs the failure and retries on a later scheduled
+  run. Unvalidated AI output is never published.
 
-This is a scheduled backend fallback, not a continuously running agent. The GitHub
-Actions monitor still runs on its configured schedule and may be delayed by GitHub.
+This is a scheduled backend fallback, not a continuously running agent. GitHub
+Actions may delay scheduled runs. Google AI Studio free-tier data-use terms should
+be reviewed before sending any non-public or sensitive content.
