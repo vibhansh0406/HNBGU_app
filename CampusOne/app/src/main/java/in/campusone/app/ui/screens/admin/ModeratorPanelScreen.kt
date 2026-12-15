@@ -969,6 +969,7 @@ private fun <T> ModeratorContentCard(
     itemContent: @Composable (T) -> Unit,
     extraActions: @Composable (T) -> Unit = {}
 ) {
+    var pendingDeleteId by remember(title) { mutableStateOf<String?>(null) }
     C1ElevatedCard(
         modifier = Modifier.fillMaxWidth(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(C1Spacing.lg)
@@ -1023,7 +1024,7 @@ private fun <T> ModeratorContentCard(
                                     extraActions(item)
                                     if (onDelete != null) {
                                         C1IconButton(
-                                            onClick = { onDelete(idExtractor(item)) },
+                                            onClick = { pendingDeleteId = idExtractor(item) },
                                             content = { Icon(Icons.Default.Delete, contentDescription = "Delete $title") }
                                         )
                                     }
@@ -1040,6 +1041,22 @@ private fun <T> ModeratorContentCard(
                 }
             }
         }
+    }
+    pendingDeleteId?.let { id ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteId = null },
+            title = { Text("Delete $title?") },
+            text = { Text("This permanently removes the item for its audience.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingDeleteId = null
+                    onDelete?.invoke(id)
+                }) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteId = null }) { Text("Cancel") }
+            }
+        )
     }
 }
 
