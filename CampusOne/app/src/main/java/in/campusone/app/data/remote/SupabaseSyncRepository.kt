@@ -315,7 +315,6 @@ class SupabaseSyncRepository @Inject constructor(
             .eq("id", id)
             .eq("status", "PENDING")
             .update(mapOf("status" to "REJECTED", "updated_at" to System.currentTimeMillis()))
-            .execute()
         if (!result.isSuccess) {
             logFailure("academic review dismissal", result.error)
             return false
