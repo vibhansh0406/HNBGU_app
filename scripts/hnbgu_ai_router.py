@@ -1,0 +1,201 @@
+"""Multi-provider OpenAI-compatible router for optional HNBGU AI extraction.
+
+Provider/model names are configuration, not code contracts. The router probes each
+provider's /models catalogue, skips retired configured IDs when the catalogue is
+available, and fails over across models/providers for auth-independent transient
+and model lifecycle errors. Provider credentials are optional.
+"""
+from __future__ import annotations
+
+import os
+import time
+from dataclasses import dataclass
+from typing import Any
+
+import requests
+
+
+@dataclass(frozen=True)
+class Provider:
+    name: str
+    key_env: str
+    base_url: str
+    default_models: tuple[str, ...]
+
+
+PROVIDERS: dict[str, Provider] = {
+    "groq": Provider("groq", "GROQ_API_KEY", "https://api.groq.com/openai/v1", (
+        "llama-3.3-70b-versatile", "llama-3.1-8b-instant",
+    )),
+    "openrouter": Provider("openrouter", "OPENROUTER_API_KEY", "https://openrouter.ai/api/v1", (
+        "meta-llama/llama-3.3-70b-instruct", "google/gemini-2.0-flash-001",
+    )),
+    "cerebras": Provider("cerebras", "CEREBRAS_API_KEY", "https://api.cerebras.ai/v1", (
+        "llama-3.3-70b", "llama3.1-8b",
+    )),
+    "together": Provider("together", "TOGETHER_API_KEY", "https://api.together.xyz/v1", (
+        "meta-llama/Llama-3.3-70B-Instruct-Turbo", "meta-llama/Llama-3.1-8B-Instruct-Turbo",
+    )),
+    "fireworks": Provider("fireworks", "FIREWORKS_API_KEY", "https://api.fireworks.ai/inference/v1", (
+        "accounts/fireworks/models/llama-v3p3-70b-instruct", "accounts/fireworks/models/llama-v3p1-8b-instruct",
+    )),
+    "mistral": Provider("mistral", "MISTRAL_API_KEY", "https://api.mistral.ai/v1", (
+        "mistral-small-latest", "open-mistral-nemo",
+    )),
+}
+
+TRANSIENT_STATUS = {408, 409, 425, 429, 500, 502, 503, 504}
+MODEL_ERROR_MARKERS = (
+    "model_not_found", "model not found", "unknown model", "model is retired",
+    "model has been deprecated", "decommissioned", "no such model",
+)
+
+
+class AIProviderError(RuntimeError):
+    pass
+
+
+def _csv(value: str) -> list[str]:
+    return [part.strip() for part in value.split(",") if part.strip()]
+
+
+def _provider_order() -> list[str]:
+    configured = _csv(os.getenv("HNBGU_AI_PROVIDER_ORDER", "groq,openrouter,cerebras,together,fireworks,mistral"))
+    return [name.lower() for name in configured if name.lower() in PROVIDERS]
+
+
+def _models_for(provider: Provider) -> list[str]:
+    configured = _csv(os.getenv(f"HNBGU_{provider.name.upper()}_MODELS", ""))
+    return configured or list(provider.default_models)
+
+
+def _headers(provider: Provider, api_key: str) -> dict[str, str]:
+    headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
+    if provider.name == "openrouter":
+        headers["HTTP-Referer"] = "https://github.com/vibhansh0406/HNBGU_app"
+        headers["X-Title"] = "CampusOne HNBGU Academic Extractor"
+    return headers
+
+
+def _discover_models(provider: Provider, api_key: str, session: requests.Session) -> set[str] | None:
+    """Return live model IDs; None means catalogue discovery is unavailable."""
+    try:
+        response = session.get(
+            f"{provider.base_url}/models",
+            headers=_headers(provider, api_key),
+            timeout=(5, 12),
+        )
+        if response.status_code != 200:
+            return None
+        payload = response.json()
+        rows = payload.get("data", []) if isinstance(payload, dict) else []
+        ids = {
+            str(row.get("id", "")).strip()
+            for row in rows
+            if isinstance(row, dict) and row.get("id")
+        }
+        return ids or None
+    except (requests.RequestException, ValueError, TypeError):
+        return None
+
+
+def _candidate_models(provider: Provider, api_key: str, session: requests.Session) -> list[str]:
+    configured = _models_for(provider)
+    live = _discover_models(provider, api_key, session)
+    if live is None:
+        # Catalogue endpoints are not always available; still try configured IDs.
+        return configured
+    matched = [model for model in configured if model in live]
+    if matched:
+        return matched
+    # Configured names have all disappeared. Select only catalogue-listed text
+    # generation models, never embeddings, audio, moderation or vision-only IDs.
+    usable = [
+        model for model in sorted(live)
+        if not any(term in model.lower() for term in (
+            "embed", "whisper", "moderation", "guard", "rerank", "tts", "speech",
+        ))
+    ]
+    return usable[:5]
+
+
+def _is_model_error(status: int, body: str) -> bool:
+    lowered = body.lower()
+    return status == 404 or any(marker in lowered for marker in MODEL_ERROR_MARKERS)
+
+
+def chat_completion(
+    messages: list[dict[str, str]],
+    *,
+    temperature: float = 0.1,
+    max_tokens: int = 3500,
+    response_format: dict[str, str] | None = None,
+    timeout: int = 60,
+    session: requests.Session | None = None,
+) -> dict[str, Any]:
+    """Try configured models in priority order, then automatically fail over."""
+    http = session or requests.Session()
+    failures: list[str] = []
+    attempted = 0
+
+    for provider_name in _provider_order():
+        provider = PROVIDERS[provider_name]
+        api_key = os.getenv(provider.key_env, "").strip()
+        if not api_key:
+            continue
+
+        models = _candidate_models(provider, api_key, http)
+        if not models:
+            failures.append(f"{provider.name}: no usable models in provider catalogue")
+            continue
+
+        for model in models:
+            attempted += 1
+            payload: dict[str, Any] = {
+                "model": model,
+                "messages": messages,
+                "temperature": temperature,
+                "max_tokens": max_tokens,
+            }
+            if response_format:
+                payload["response_format"] = response_format
+            try:
+                response = http.post(
+                    f"{provider.base_url}/chat/completions",
+                    headers=_headers(provider, api_key),
+                    json=payload,
+                    timeout=timeout,
+                )
+                if response.status_code == 200:
+                    result = response.json()
+                    result["_campusone_ai_provider"] = provider.name
+                    result["_campusone_ai_model"] = model
+                    return result
+
+                body = response.text[:1200]
+                failures.append(f"{provider.name}/{model}: HTTP {response.status_code}")
+                # Invalid credentials/account permissions won't improve by trying
+                # every model on this same provider; move to the next provider.
+                if response.status_code in (401, 403):
+                    break
+                # Model removed/deprecated: immediately try the next model.
+                if _is_model_error(response.status_code, body) or response.status_code in TRANSIENT_STATUS:
+                    continue
+                # Other request/schema errors are provider-level for this attempt.
+                break
+            except requests.Timeout:
+                failures.append(f"{provider.name}/{model}: timeout")
+                continue
+            except requests.RequestException as exc:
+                failures.append(f"{provider.name}/{model}: network error ({type(exc).__name__})")
+                continue
+            except ValueError:
+                failures.append(f"{provider.name}/{model}: invalid JSON response")
+                continue
+
+    if attempted == 0:
+        raise AIProviderError(
+            "No AI provider key is configured. Add at least one of GROQ_API_KEY, "
+            "OPENROUTER_API_KEY, CEREBRAS_API_KEY, TOGETHER_API_KEY, FIREWORKS_API_KEY or MISTRAL_API_KEY."
+        )
+    raise AIProviderError("All configured AI routes failed: " + "; ".join(failures[-12:]))
