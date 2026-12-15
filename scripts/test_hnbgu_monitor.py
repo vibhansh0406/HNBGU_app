@@ -485,6 +485,15 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertFalse(is_academic_scan_reusable(parsed, "v2", now_ms=now))
         self.assertFalse(is_academic_scan_reusable(None, "v1", now_ms=now))
 
+    def test_academic_scan_cache_reuses_structured_routed_and_reviewed_statuses(self):
+        now = 2_000_000
+        routed = {"source_version": "v1", "status": "STRUCTURED_ROUTED", "scanned_at": now - 1000}
+        review = {"source_version": "v1", "status": "STRUCTURED_REVIEW", "scanned_at": now - 1000}
+        calendar = {"source_version": "v1", "status": "CALENDAR_PARSED", "scanned_at": now - 1000}
+        self.assertTrue(is_academic_scan_reusable(routed, "v1", now_ms=now))
+        self.assertTrue(is_academic_scan_reusable(review, "v1", now_ms=now))
+        self.assertTrue(is_academic_scan_reusable(calendar, "v1", now_ms=now))
+
     def test_calendar_ai_only_runs_for_actual_calendar_documents(self):
         self.assertTrue(is_calendar_event_candidate("HNBGU Academic Calendar 2026-27"))
         self.assertTrue(is_calendar_event_candidate("Holiday List for University"))
