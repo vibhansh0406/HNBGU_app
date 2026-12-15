@@ -21,7 +21,7 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 from bs4 import BeautifulSoup
-from hnbgu_academic_documents import extract_academic_events
+from hnbgu_academic_documents import extract_academic_events, extract_pdf_text_with_ocr
 from hnbgu_ai_calendar import extract_events_with_ai
 
 BASE_DOMAIN = "hnbgu.ac.in"
@@ -100,9 +100,6 @@ def is_relevant_source(url: str, label: str = "") -> bool:
     parsed = urlparse(url)
     path = (parsed.path or "").lower().replace("_", "-")
     label_text = " ".join((label or "").lower().split())
-    if path.endswith((".pdf", ".doc", ".docx", ".xls", ".xlsx", ".png", ".jpg", ".jpeg")):
-        return False
-
     # These sitemap entries are informational landing pages, not content feeds.
     # Keep them only when their visible navigation label explicitly identifies a
     # notice/result/calendar listing.
@@ -129,6 +126,14 @@ ACADEMIC_DOCUMENT_KEYWORDS = (
     "admit card", "syllabus", "academic schedule", "semester schedule",
     "back paper examination", "internal assessment",
 )
+
+
+def is_listing_source_page(url: str, label: str = "") -> bool:
+    """A crawlable listing page, distinct from a PDF/link discovered inside it."""
+    path = urlparse(url).path.lower()
+    if path.endswith((".pdf", ".doc", ".docx", ".xls", ".xlsx", ".png", ".jpg", ".jpeg")):
+        return False
+    return is_relevant_source(url, label)
 
 
 def is_academic_document_candidate(title: str, source_url: str = "") -> bool:
@@ -174,7 +179,7 @@ def discover_source_pages() -> list[str]:
                 path = urlparse(candidate).path.lower()
                 if path.endswith(".xml") and depth < 2:
                     inspect_seed(candidate, depth + 1)
-                elif is_relevant_source(candidate):
+                elif is_listing_source_page(candidate):
                     discovered.append(candidate)
 
             # HTML sitemaps and the homepage are handled alongside XML loc nodes.
@@ -186,7 +191,7 @@ def discover_source_pages() -> list[str]:
                     continue
                 if candidate.rstrip("/") == canonical_url(response.url).rstrip("/"):
                     continue
-                if is_relevant_source(candidate, label):
+                if is_listing_source_page(candidate, label):
                     discovered.append(candidate)
         except Exception as exc:
             discovery_failures += 1
@@ -214,7 +219,7 @@ def discover_source_pages() -> list[str]:
                     continue
                 parsed = urlparse(candidate)
                 label = " ".join(anchor.get_text(" ", strip=True).split())
-                if "page=" in parsed.query or is_relevant_source(candidate, label):
+                if "page=" in parsed.query or is_listing_source_page(candidate, label):
                     if candidate != canonical_url(response.url):
                         discovered.append(candidate)
         except Exception as exc:
@@ -306,16 +311,16 @@ COURSE_PATTERNS = {
 
 
 def extract_pdf_text(data: bytes, max_pages: int = 8) -> str:
-    """Extract a bounded amount of PDF text for routing; the original PDF is unchanged."""
+    """Extract bounded native/OCR text for routing; the source PDF stays unchanged."""
     if not data:
         return ""
     try:
-        from pypdf import PdfReader
-        reader = PdfReader(io.BytesIO(data), strict=False)
-        chunks = []
-        for page in reader.pages[:max_pages]:
-            chunks.append(page.extract_text() or "")
-        return re.sub(r"\s+", " ", " ".join(chunks))[:16000]
+        return re.sub(
+            r"\s+", " ",
+            extract_pdf_text_with_ocr(
+                data, max_pages=max_pages, max_ocr_pages=min(max_pages, 6)
+            )
+        )[:16000]
     except Exception as exc:
         print(f"WARNING PDF text extraction unavailable: {exc}")
         return ""
@@ -1344,6 +1349,10 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                             scanned_documents[source_key] = source_hash
                         else:
                             inserted = len(extracted_events)
+                            # Diagnostics do not mutate the database, but the
+                            # current process still remembers scans to avoid
+                            # downloading the same source twice in duplicate feeds.
+                            scanned_documents[source_key] = source_hash
                         academic_scans += 1
                         academic_events += inserted
                         metrics["academic_scans"] = academic_scans

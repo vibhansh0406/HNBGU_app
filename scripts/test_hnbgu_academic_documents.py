@@ -1,6 +1,9 @@
 import unittest
 
-from hnbgu_academic_documents import course_scope, dates_in_text, parse_tables_to_events, semester_from_text
+from hnbgu_academic_documents import (
+    course_scope, dates_in_text, extract_pdf_text_with_ocr,
+    parse_tables_to_events, semester_from_text,
+)
 
 
 class AcademicDocumentTests(unittest.TestCase):
@@ -8,6 +11,54 @@ class AcademicDocumentTests(unittest.TestCase):
         self.assertEqual(dates_in_text("15/12/2026 Tuesday"), ["2026-12-15"])
         self.assertEqual(dates_in_text("31/02/2026"), [])
         self.assertEqual(dates_in_text("15 December 2026"), ["2026-12-15"])
+
+    def test_image_only_pdf_uses_bounded_ocr_fallback(self):
+        from unittest.mock import patch
+
+        class FakePage:
+            def extract_text(self, layout=True):
+                return ""
+
+        class FakePdf:
+            pages = [FakePage(), FakePage()]
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+
+        fake_pdfplumber = type("PdfModule", (), {
+            "open": staticmethod(lambda _: FakePdf())
+        })()
+        with patch.dict("sys.modules", {"pdfplumber": fake_pdfplumber}):
+            with patch("hnbgu_academic_documents._ocr_pdf_pages", return_value=(
+                "B.Sc. Botany Semester III Date Sheet 15/12/2026"
+            )) as ocr:
+                text = extract_pdf_text_with_ocr(b"%PDF-test", max_pages=8, max_ocr_pages=2)
+        self.assertIn("15/12/2026", text)
+        ocr.assert_called_once_with(b"%PDF-test", max_pages=2)
+
+    def test_native_pdf_text_skips_ocr(self):
+        from unittest.mock import patch
+
+        class FakePage:
+            def extract_text(self, layout=True):
+                return "B.Sc. Botany Semester III Date Sheet 15/12/2026 " * 3
+
+        class FakePdf:
+            pages = [FakePage()]
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+
+        fake_pdfplumber = type("PdfModule", (), {
+            "open": staticmethod(lambda _: FakePdf())
+        })()
+        with patch.dict("sys.modules", {"pdfplumber": fake_pdfplumber}):
+            with patch("hnbgu_academic_documents._ocr_pdf_pages") as ocr:
+                text = extract_pdf_text_with_ocr(b"%PDF-test")
+        self.assertIn("15/12/2026", text)
+        ocr.assert_not_called()
 
     def test_roman_semesters(self):
         self.assertEqual(semester_from_text("B.A. Semester III"), 3)
