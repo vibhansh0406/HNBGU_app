@@ -96,7 +96,7 @@ class HnbguMonitorTests(unittest.TestCase):
         with patch("hnbgu_monitor.fetch", return_value=FakeResponse()):
             items = parse_source_page(FakeResponse.url, allow_anchor_fallback=True)
         self.assertEqual(len(items), 1)
-        self.assertEqual(items[0]["source_link"], "https://www.hnbgu.ac.in/result/2026/bsc-life")
+        self.assertEqual(items[0]["source_link"], "https://hnbgu.ac.in/result/2026/bsc-life")
 
     def test_date_parser_uses_milliseconds(self):
         value, millis = parse_date("14/12/2026")
