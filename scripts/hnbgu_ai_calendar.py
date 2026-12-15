@@ -93,7 +93,7 @@ def validate_ai_events(
         ))
         scope = course_scope(combined_scope)
         semester = semester_from_text(
-            " ".join((document_title, normalize_cell(item.get("semester")), combined_scope))
+            " ".join((document_title, source_text, normalize_cell(item.get("semester")), combined_scope))
         )
         if event_type == "EXAM" and scope is None:
             # Never broadcast an unclassified exam schedule to every department.
