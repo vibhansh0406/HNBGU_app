@@ -1,3 +1,6 @@
+alter table public.academic_document_scans
+  add column if not exists source_version text not null default '';
+
 -- Official HNBGU academic content routing with source-level idempotency.
 -- Only the monitor's service-role client may publish these records.
 -- Revisions replace the prior document's structured rows atomically.
