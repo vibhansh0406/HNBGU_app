@@ -1,0 +1,82 @@
+import os
+import unittest
+from unittest.mock import patch
+
+from hnbgu_ai_router import chat_completion
+
+
+class FakeResponse:
+    def __init__(self, status, payload=None, text=""):
+        self.status_code = status
+        self._payload = payload or {}
+        self.text = text
+
+    def json(self):
+        return self._payload
+
+
+class FakeSession:
+    def __init__(self, post_responses):
+        self.post_responses = list(post_responses)
+        self.posted_models = []
+
+    def get(self, *args, **kwargs):
+        # Simulate an unavailable catalogue: configured model candidates remain usable.
+        return FakeResponse(503, text="catalogue unavailable")
+
+    def post(self, url, **kwargs):
+        model = kwargs["json"]["model"]
+        self.posted_models.append((url, model))
+        return self.post_responses.pop(0)
+
+
+class AIRouterTests(unittest.TestCase):
+    def tearDown(self):
+        for key in (
+            "HNBGU_AI_PROVIDER_ORDER", "GROQ_API_KEY", "OPENROUTER_API_KEY",
+            "CEREBRAS_API_KEY", "TOGETHER_API_KEY", "FIREWORKS_API_KEY",
+            "MISTRAL_API_KEY", "HNBGU_GROQ_MODELS", "HNBGU_OPENROUTER_MODELS",
+        ):
+            os.environ.pop(key, None)
+
+    def test_retired_model_is_skipped_and_next_model_is_used(self):
+        os.environ.update({
+            "HNBGU_AI_PROVIDER_ORDER": "groq,openrouter",
+            "GROQ_API_KEY": "test-groq",
+            "OPENROUTER_API_KEY": "test-openrouter",
+            "HNBGU_GROQ_MODELS": "retired-model,working-model",
+            "HNBGU_OPENROUTER_MODELS": "backup-model",
+        })
+        session = FakeSession([
+            FakeResponse(404, text='{"error":{"code":"model_not_found"}}'),
+            FakeResponse(200, {"choices": [{"message": {"content": "{}"}}]}),
+        ])
+        result = chat_completion([{"role": "user", "content": "test"}], session=session)
+        self.assertEqual(session.posted_models[0][1], "retired-model")
+        self.assertEqual(session.posted_models[1][1], "working-model")
+        self.assertEqual(result["_campusone_ai_model"], "working-model")
+
+    def test_provider_failover_after_rate_limit(self):
+        os.environ.update({
+            "HNBGU_AI_PROVIDER_ORDER": "groq,openrouter",
+            "GROQ_API_KEY": "test-groq",
+            "OPENROUTER_API_KEY": "test-openrouter",
+            "HNBGU_GROQ_MODELS": "groq-model",
+            "HNBGU_OPENROUTER_MODELS": "router-model",
+        })
+        session = FakeSession([
+            FakeResponse(429, text="rate limit exceeded"),
+            FakeResponse(200, {"choices": [{"message": {"content": "{}"}}]}),
+        ])
+        result = chat_completion([{"role": "user", "content": "test"}], session=session)
+        self.assertEqual(result["_campusone_ai_provider"], "openrouter")
+        self.assertIn("router-model", [model for _, model in session.posted_models])
+
+    def test_no_keys_fails_with_actionable_message(self):
+        with patch.dict(os.environ, {"HNBGU_AI_PROVIDER_ORDER": "groq"}, clear=True):
+            with self.assertRaisesRegex(RuntimeError, "No AI provider key"):
+                chat_completion([{"role": "user", "content": "test"}], session=FakeSession([]))
+
+
+if __name__ == "__main__":
+    unittest.main()
