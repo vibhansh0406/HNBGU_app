@@ -13,7 +13,7 @@ import re
 from datetime import date
 from typing import Any
 
-from hnbgu_ai_router import chat_completion
+from hnbgu_ai_router import chat_completion, has_configured_provider_key
 
 from hnbgu_academic_documents import (
     audience_for,
@@ -172,8 +172,7 @@ def extract_events_with_ai(
     source_hash: str,
 ) -> list[dict]:
     """Call the configured multi-provider AI router only as a deterministic-parser fallback."""
-    provider_keys = ("GROQ_API_KEY", "OPENROUTER_API_KEY", "CEREBRAS_API_KEY", "TOGETHER_API_KEY", "FIREWORKS_API_KEY", "MISTRAL_API_KEY")
-    if not any(os.environ.get(key, "").strip() for key in provider_keys) or not pdf_bytes:
+    if not has_configured_provider_key() or not pdf_bytes:
         return []
 
     source_text = _pdf_text(pdf_bytes)
