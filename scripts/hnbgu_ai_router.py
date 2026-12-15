@@ -22,6 +22,8 @@ class Provider:
     key_env: str
     base_url: str
     default_models: tuple[str, ...]
+    account_env: str | None = None
+    catalogue_supported: bool = True
 
 
 PROVIDERS: dict[str, Provider] = {
@@ -36,6 +38,9 @@ PROVIDERS: dict[str, Provider] = {
         "Meta-Llama-3.3-70B-Instruct", "Meta-Llama-3.1-8B-Instruct",
         "DeepSeek-V3.1", "gpt-oss-120b",
     )),
+    "cloudflare": Provider("cloudflare", "CLOUDFLARE_API_TOKEN", "https://api.cloudflare.com/client/v4/accounts", (
+        "@cf/meta/llama-3.1-8b-instruct", "@cf/openai/gpt-oss-20b",
+    ), account_env="CLOUDFLARE_ACCOUNT_ID", catalogue_supported=False),
 }
 
 TRANSIENT_STATUS = {408, 409, 425, 429, 500, 502, 503, 504}
@@ -61,13 +66,22 @@ def _csv(value: str) -> list[str]:
 
 
 def _provider_order() -> list[str]:
-    configured = _csv(os.getenv("HNBGU_AI_PROVIDER_ORDER") or "groq,openrouter,sambanova")
+    configured = _csv(os.getenv("HNBGU_AI_PROVIDER_ORDER") or "groq,openrouter,sambanova,cloudflare")
     return [name.lower() for name in configured if name.lower() in PROVIDERS]
 
 
 def _models_for(provider: Provider) -> list[str]:
     configured = _csv(os.getenv(f"HNBGU_{provider.name.upper()}_MODELS", ""))
     return configured or list(provider.default_models)
+
+
+def _base_url(provider: Provider) -> str:
+    if provider.account_env:
+        account_id = os.getenv(provider.account_env, "").strip()
+        if not account_id:
+            raise ValueError(f"Missing required environment variable {provider.account_env}")
+        return f"{provider.base_url}/{account_id}/ai/v1"
+    return provider.base_url
 
 
 def _headers(provider: Provider, api_key: str) -> dict[str, str]:
@@ -82,7 +96,7 @@ def _discover_models(provider: Provider, api_key: str, session: requests.Session
     """Return live model IDs; None means catalogue discovery is unavailable."""
     try:
         response = session.get(
-            f"{provider.base_url}/models",
+            f"{_base_url(provider)}/models",
             headers=_headers(provider, api_key),
             timeout=(5, 12),
         )
@@ -140,6 +154,8 @@ def _rank_live_models(models: set[str], provider_name: str) -> list[str]:
 
 def _candidate_models(provider: Provider, api_key: str, session: requests.Session) -> list[str]:
     configured = _models_for(provider)
+    if not provider.catalogue_supported:
+        return configured
     live = _discover_models(provider, api_key, session)
     if live is None:
         # Catalogue endpoints are not always available; keep known-good IDs usable.
@@ -206,7 +222,7 @@ def chat_completion(
                 payload["response_format"] = response_format
             try:
                 response = http.post(
-                    f"{provider.base_url}/chat/completions",
+                    f"{_base_url(provider)}/chat/completions",
                     headers=_headers(provider, api_key),
                     json=payload,
                     timeout=timeout,
@@ -257,7 +273,7 @@ def chat_completion(
                     retry_payload.pop("response_format", None)
                     try:
                         retry = http.post(
-                            f"{provider.base_url}/chat/completions",
+                            f"{_base_url(provider)}/chat/completions",
                             headers=_headers(provider, api_key),
                             json=retry_payload,
                             timeout=timeout,
@@ -295,7 +311,9 @@ def chat_completion(
                 failures.append(f"{provider.name}/{model}: HTTP {response.status_code}")
                 # Invalid credentials/account permissions won't improve by trying
                 # every model on this same provider; move to the next provider.
-                if response.status_code in (401, 403):
+                if response.status_code in (401, 402, 403, 429):
+                    # Account-level auth, billing or rate limits are not fixed by
+                    # trying another model on the same provider. Fail over immediately.
                     break
                 # Model removed/deprecated: immediately try the next model.
                 if _is_model_error(response.status_code, body) or response.status_code in TRANSIENT_STATUS:
@@ -317,7 +335,7 @@ def chat_completion(
 
     if attempted == 0:
         raise AIProviderError(
-            "No AI provider key is configured. Add at least one of GROQ_API_KEY, "
-            "OPENROUTER_API_KEY or SAMBANOVA_API_KEY.", attempt_log
+            "No AI provider key is configured. Add at least one supported provider key "
+            "(GROQ_API_KEY, OPENROUTER_API_KEY, SAMBANOVA_API_KEY or CLOUDFLARE_API_TOKEN).", attempt_log
         )
     raise AIProviderError("All configured AI routes failed: " + "; ".join(failures[-12:]), attempt_log)
