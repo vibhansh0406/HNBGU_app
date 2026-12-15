@@ -34,7 +34,7 @@ class AIRouterTests(unittest.TestCase):
     def tearDown(self):
         for key in (
             "HNBGU_AI_PROVIDER_ORDER", "GROQ_API_KEY", "OPENROUTER_API_KEY",
-            "GEMINI_API_KEY", "SAMBANOVA_API_KEY",
+            "SAMBANOVA_API_KEY",
             "HNBGU_GROQ_MODELS", "HNBGU_OPENROUTER_MODELS",
         ):
             os.environ.pop(key, None)
@@ -73,14 +73,14 @@ class AIRouterTests(unittest.TestCase):
         self.assertIn("router-model", [model for _, model in session.posted_models])
 
     def test_each_supported_provider_key_enables_ai_fallback(self):
-        supported_keys = ("GROQ_API_KEY", "OPENROUTER_API_KEY", "GEMINI_API_KEY", "SAMBANOVA_API_KEY")
+        supported_keys = ("GROQ_API_KEY", "OPENROUTER_API_KEY", "SAMBANOVA_API_KEY")
         for key in supported_keys:
             with self.subTest(key=key):
                 with patch.dict(os.environ, {key: "test-key"}, clear=True):
                     self.assertTrue(has_configured_provider_key())
 
     def test_retired_provider_keys_do_not_enable_ai_fallback(self):
-        retired_keys = ("CEREBRAS_API_KEY", "TOGETHER_API_KEY", "FIREWORKS_API_KEY", "MISTRAL_API_KEY")
+        retired_keys = ("GEMINI_API_KEY", "CEREBRAS_API_KEY", "TOGETHER_API_KEY", "FIREWORKS_API_KEY", "MISTRAL_API_KEY")
         for key in retired_keys:
             with self.subTest(key=key):
                 with patch.dict(os.environ, {key: "test-key"}, clear=True):
