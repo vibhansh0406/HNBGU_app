@@ -1705,6 +1705,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                 )
                 attachment_url = previous.get("attachment_url", "") if same_version else ""
                 data = None
+                pdf_fetch_failed = False
                 if linked and (
                     (not same_version and not same_academic_source_version)
                     or needs_document_retry
@@ -1721,6 +1722,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                                           details={"title": item["title"], "document_url": linked,
                                                    "bytes": len(data)})
                     except Exception as exc:
+                        pdf_fetch_failed = True
                         errors += 1
                         metrics["pdfs_failed"] += 1
                         print(f"WARNING PDF fetch failed for {item['title']}: {exc}")
@@ -1739,15 +1741,27 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     )
                 )
 
-                if same_academic_source_version and not previous and data is None:
+                if (
+                    same_academic_source_version and not previous and data is None
+                    and cached_scan_status in {"STRUCTURED_ROUTED", "STRUCTURED_REVIEW", "FAILED"}
+                ):
                     skipped += 1
                     item_rows.append({
                         **item_record, "source_key": source_key, "decision": "UNCHANGED",
                         "category": "ACADEMIC", "importance": "ROUTINE",
                         "notify_students": False, "audience": {},
+                        "audience_scope": (
+                            "Private review required"
+                            if cached_scan_status in {"STRUCTURED_REVIEW", "FAILED"}
+                            else "Already routed to dedicated academic section"
+                        ),
                         "source_hash": scan_entry.get("source_hash", ""),
-                        "ai_status": "SKIPPED_SAME_SOURCE_VERSION",
-                        "result_reason": "Academic source version already processed; skipped to prevent repeated PDF downloads and AI extraction.",
+                        "ai_status": cached_scan_status,
+                        "result_reason": (
+                            "This source version remains in private review; retry is deferred until the next retry window."
+                            if cached_scan_status in {"STRUCTURED_REVIEW", "FAILED"}
+                            else "Structured academic content for this source version is already routed; duplicate notice publishing is suppressed."
+                        ),
                     })
                     continue
 
@@ -1925,8 +1939,11 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                                                "dry_run": dry_run})
                 if (
                     linked and scanned_documents is not None
-                    and not academic_candidate and not structured_candidate
                     and not same_academic_source_version and not pdf_fetch_failed
+                    and (
+                        not data
+                        or (not academic_candidate and not structured_candidate)
+                    )
                 ):
                     scan_status = "NO_MATCH"
                     if not dry_run:
