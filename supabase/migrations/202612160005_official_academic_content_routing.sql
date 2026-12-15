@@ -1,5 +1,6 @@
 -- Persist the official listing's version fingerprint alongside the PDF hash so
--- academic-only sources can be skipped safely between monitor cycles.
+-- academic-only sources can be skipped safely between monitor cycles. The monitor
+-- derives this fingerprint from the canonical PDF URL, listing title and updated date.
 alter table public.academic_document_scans
   add column if not exists source_version text not null default '';
 
