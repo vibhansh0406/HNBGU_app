@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import `in`.campusone.app.ui.viewmodel.AdminViewModel
@@ -262,6 +263,7 @@ fun SuperAdminMonitorTerminalScreen(
 
 @Composable
 private fun RunnerStatusCard(run: Map<String, Any>?, refreshAt: Long) {
+    val uriHandler = LocalUriHandler.current
     if (run == null) {
         ElevatedCard(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -294,13 +296,13 @@ private fun RunnerStatusCard(run: Map<String, Any>?, refreshAt: Long) {
             Text("Trigger: ${run.text("trigger_type")}  ·  Workflow #${run.int("workflow_run_number")}", style = MaterialTheme.typography.bodySmall)
             Text("AI providers configured: ${run["ai_providers_configured"]?.toString().orEmpty().ifBlank { "none recorded" }}", style = MaterialTheme.typography.bodySmall)
             Text("AI models selected: ${run["ai_models_used"]?.toString().orEmpty().ifBlank { "none recorded" }}", style = MaterialTheme.typography.bodySmall)
-            Text(
-                run.text("workflow_url").ifBlank { "GitHub Actions run link unavailable" },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
+            if (run.text("workflow_url").startsWith("https://github.com/")) {
+                TextButton(onClick = { uriHandler.openUri(run.text("workflow_url")) }) {
+                    Text("Open GitHub Actions run")
+                }
+            } else {
+                Text("GitHub Actions run link unavailable", style = MaterialTheme.typography.bodySmall)
+            }
             Text(
                 run.text("summary").ifBlank { run.text("last_error").ifBlank { "Run has not completed yet." } },
                 style = MaterialTheme.typography.bodyMedium,
