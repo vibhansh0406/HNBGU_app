@@ -5,7 +5,7 @@ from unittest.mock import patch
 from bs4 import BeautifulSoup
 from hnbgu_monitor import (
     allowed_url, build_notice_payload, canonical_url, classify, classify_content,
-    extract_sitemap_locations, find_pdf_link, is_recent_source_item, parse_date, parse_source_page, SESSION,
+    extract_sitemap_locations, find_pdf_link, is_recent_source_item, parse_date, parse_source_page, SESSION, run,
 )
 
 
@@ -75,6 +75,31 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertTrue(result["notify"])
         self.assertEqual(result["audience"]["courseIds"], ["bsc_life"])
         self.assertFalse(result["audience"]["isEntireUniversity"])
+
+    def test_classifier_explains_importance_and_audience_routing(self):
+        result = classify_content("B.Sc. Life Science Revised Date Sheet")
+        self.assertIn("verified course catalogue", result["routing_reason"])
+        self.assertIn("date sheet", result["importance_reason"].lower())
+        self.assertIn("date sheet", result["notify_reason"].lower())
+
+    def test_manual_diagnostic_mode_passes_dry_run_without_touching_publish_pipeline(self):
+        from unittest.mock import patch
+        with patch.dict("os.environ", {
+            "SUPABASE_URL": "https://campusone.supabase.co",
+            "SUPABASE_SERVICE_ROLE_KEY": "test-service-role"
+        }):
+            with patch("hnbgu_monitor.sys.argv", ["hnbgu_monitor.py", "--dry-run"]):
+                with patch("hnbgu_monitor.start_monitor_run", return_value="run-id"):
+                    with patch("hnbgu_monitor.monitor_event"):
+                        with patch("hnbgu_monitor.monitor_update_run"):
+                            with patch("hnbgu_monitor._run_monitor", return_value=0) as execute:
+                                self.assertEqual(run(), 0)
+                                execute.assert_called_once_with(
+                                    "https://campusone.supabase.co",
+                                    "test-service-role",
+                                    "run-id",
+                                    dry_run=True
+                                )
 
     def test_generic_bsc_notice_targets_all_bsc_programmes(self):
         result = classify_content("B.Sc. Semester 2 Examination Schedule")
