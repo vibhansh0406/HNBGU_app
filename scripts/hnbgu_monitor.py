@@ -1494,7 +1494,12 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                 route_only_document = (
                     structured_candidate
                     and structured_trace.get("status") == "VALIDATED"
-                    and (structured_proposed_count > 0 or structured_review_count > 0)
+                    and not structured_result.get("review_error")
+                    and (
+                        (dry_run and (structured_proposed_count > 0 or structured_review_count > 0))
+                        or structured_published_count > 0
+                        or structured_review_count > 0
+                    )
                     and bool(re.search(
                         r"\b(assignment|assignments|project work|submission deadline|last date (of|for) submission|deadline|date sheet|datesheet|examination schedule|exam time table|scheme of examination|syllabus|curriculum|course structure|course curriculum|unit[- ]wise|course outline)\b",
                         item.get("title", ""), re.I,
