@@ -498,11 +498,14 @@ def supabase_headers(service_key: str) -> dict:
     }
 
 
-def existing_sources(api_url: str, service_key: str) -> dict[str, str]:
+def existing_sources(api_url: str, service_key: str) -> dict[str, dict[str, str]]:
     response = SESSION.get(
         f"{api_url}/rest/v1/notices",
         headers=supabase_headers(service_key),
-        params={"source_origin": "eq.HNBGU_AUTO", "select": "source_key,source_last_updated,attachment_url"},
+        params={
+            "source_origin": "eq.HNBGU_AUTO",
+            "select": "source_key,source_last_updated,attachment_url,source_hash",
+        },
         timeout=30,
     )
     response.raise_for_status()
@@ -510,10 +513,10 @@ def existing_sources(api_url: str, service_key: str) -> dict[str, str]:
         row["source_key"]: {
             "last_updated": row.get("source_last_updated", ""),
             "attachment_url": row.get("attachment_url", ""),
+            "source_hash": row.get("source_hash", ""),
         }
         for row in response.json() if row.get("source_key")
     }
-
 
 def download_pdf(url: str) -> bytes | None:
     response = fetch(url, timeout=60)
@@ -596,7 +599,19 @@ def build_notice_payload(item: dict, source_key: str, attachment_url: str,
 
 def publish_notice(api_url: str, service_key: str, item: dict, source_key: str,
                    attachment_url: str, source_hash: str, created_at: int,
-                   category: str, notify: bool) -> None:
+                   classification: dict) -> None:
+    payload = build_notice_payload(
+        item,
+        source_key,
+        attachment_url,
+        source_hash,
+        created_at,
+        classification["category"],
+        classification["notify"],
+        audience=classification["audience"],
+        important=classification["important"],
+        scope=classification["scope"],
+    )
     payload = build_notice_payload(
         item, source_key, attachment_url, source_hash, created_at, category, notify
     )
@@ -619,12 +634,24 @@ def run() -> int:
     known = existing_sources(api_url, service_key)
     processed, skipped, errors = 0, 0, 0
     pages_ok, pages_failed, discovered = 0, 0, 0
-    for source_page in SOURCES:
+
+    # Fixed high-value listings remain guaranteed; new sections discovered in
+    # the HNBGU sitemap/homepage are added without editing a static URL list.
+    source_pages = list(SOURCES)
+    try:
+        source_pages.extend(discover_source_pages())
+    except Exception as exc:
+        print(f"WARNING dynamic source discovery failed: {exc}")
+    source_pages = list(dict.fromkeys(source_pages))
+    print(f"Monitoring {len(source_pages)} official HNBGU source pages")
+
+    for source_page in source_pages:
         try:
-            items = parse_source_page(source_page)
+            is_fixed_source = source_page in SOURCES
+            items = parse_source_page(source_page, allow_anchor_fallback=not is_fixed_source)
             pages_ok += 1
             discovered += len(items)
-            print(f"{source_page}: discovered {len(items)} rows")
+            print(f"{source_page}: discovered {len(items)} records")
         except Exception as exc:
             pages_failed += 1
             errors += 1
@@ -638,48 +665,88 @@ def run() -> int:
                     try:
                         linked = pdf_from_landing_page(item["source_link"])
                     except Exception as exc:
-                        # Keep the notice visible even when its PDF landing page is temporarily down.
+                        # Keep the record and its newly discovered official URL visible.
                         print(f"WARNING resolving document for {item['title']}: {exc}")
 
-                # Use the stable listing-page link as identity even when resolving its
-                # PDF temporarily fails. Switching from a fallback key to the resolved
-                # PDF URL on a later run would otherwise create a duplicate notice.
-                if item["source_link"]:
-                    identity = canonical_url(item["source_link"])
-                else:
-                    identity = "\n".join((canonical_url(item["source_page_url"]), item["title"].casefold(), item["source_last_updated"]))
+                # A stable source URL is the identity. A changed title/date/PDF becomes
+                # an update to this row; a newly generated URL naturally becomes new content.
+                identity = (
+                    canonical_url(item["source_link"])
+                    if item["source_link"]
+                    else "\n".join((
+                        canonical_url(item["source_page_url"]),
+                        item["title"].casefold(),
+                        item["source_last_updated"],
+                    ))
+                )
                 source_key = hashlib.sha256(identity.encode("utf-8")).hexdigest()
                 previous = known.get(source_key, {})
+                has_published_date = bool(item["source_last_updated"].strip())
                 same_version = previous.get("last_updated") == item["source_last_updated"]
-                # If a notice has a document link but its previous upload failed, retry it next run.
                 needs_document_retry = bool(linked and not previous.get("attachment_url"))
-                if same_version and not needs_document_retry:
+
+                # Unknown-date landing pages are re-fingerprinted from their linked PDF,
+                # when present, so a changed file behind a stable URL is not missed.
+                attachment_url = previous.get("attachment_url", "") if same_version else ""
+                data = None
+                if linked and (not same_version or needs_document_retry or not has_published_date):
+                    try:
+                        data = download_pdf(linked)
+                    except Exception as exc:
+                        errors += 1
+                        print(f"WARNING PDF fetch failed for {item['title']}: {exc}")
+
+                item_fingerprint = hashlib.sha256(
+                    "\n".join((
+                        item["title"],
+                        item["source_last_updated"],
+                        canonical_url(item["source_link"]) if item["source_link"] else "",
+                    )).encode("utf-8")
+                ).hexdigest()
+                current_source_hash = hashlib.sha256(data).hexdigest() if data else item_fingerprint
+
+                if has_published_date and same_version and not needs_document_retry:
+                    skipped += 1
+                    continue
+                if not has_published_date and previous.get("source_hash") == current_source_hash and not needs_document_retry:
                     skipped += 1
                     continue
 
-                attachment_url = previous.get("attachment_url", "") if same_version else ""
                 content_hash = ""
-                if linked and not attachment_url:
+                if data:
                     try:
-                        data = download_pdf(linked)
-                        if data:
-                            attachment_url, content_hash = upload_pdf(api_url, service_key, data)
+                        attachment_url, content_hash = upload_pdf(api_url, service_key, data)
                     except Exception as exc:
                         errors += 1
-                        print(f"WARNING PDF fetch/upload failed for {item['title']}; notice will publish without attachment and retry next run: {exc}")
-
-                category, notify = classify(item["title"])
+                        print(f"WARNING PDF upload failed for {item['title']}; record retained without attachment: {exc}")
+                source_hash = content_hash or current_source_hash
+                pdf_text = extract_pdf_text(data) if data else ""
+                classification = classify_content(
+                    item["title"],
+                    pdf_text + " " + item["source_page_url"],
+                )
                 _, created_at = parse_date(item["source_last_updated"])
                 publish_notice(
-                    api_url, service_key, item, source_key, attachment_url,
-                    content_hash, created_at, category, notify
+                    api_url,
+                    service_key,
+                    item,
+                    source_key,
+                    attachment_url,
+                    source_hash,
+                    created_at,
+                    classification,
                 )
                 known[source_key] = {
                     "last_updated": item["source_last_updated"],
                     "attachment_url": attachment_url,
+                    "source_hash": source_hash,
                 }
                 processed += 1
-                print(f"UPSERTED [{category}] {item['title']}")
+                level = "IMPORTANT" if classification["important"] else "MODERATE"
+                print(
+                    f"UPSERTED [{classification['category']}/{level}] "
+                    f"[{classification['scope']}] {item['title']}"
+                )
                 time.sleep(0.5)
             except Exception as exc:
                 errors += 1
@@ -690,8 +757,7 @@ def run() -> int:
         f"discovered={discovered}, published/updated={processed}, "
         f"unchanged={skipped}, errors={errors}"
     )
-    # Partial source outages are reported as a failed run, but successful pages
-    # are still processed. The next scheduled run automatically tries again.
+    # A partial source outage is visible as a failed run; the next scheduled run retries.
     return 1 if errors or pages_ok == 0 else 0
 
 
