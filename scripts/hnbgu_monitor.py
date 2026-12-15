@@ -584,6 +584,7 @@ def is_student_academic_document_candidate(title: str, pdf_text: str = "") -> bo
         title_text,
         re.IGNORECASE,
     ))
+    pdf_excerpt = (pdf_text or "")[:5000]
     pdf_candidate = bool(re.search(
         r"\b(assignment|assignments|project work|submission deadline|"
         r"last date (?:of|for) submission|date sheet|datesheet|"
@@ -593,10 +594,21 @@ def is_student_academic_document_candidate(title: str, pdf_text: str = "") -> bo
         r"scheme of examination|syllabus|curriculum|course structure|"
         r"course curriculum|unit[- ]wise|course outline|internal theory|"
         r"internal[- ]external)\b",
-        (pdf_text or "")[:5000],
+        pdf_excerpt,
         re.IGNORECASE,
     ))
-    return academic_context and pdf_candidate
+    pdf_context = bool(re.search(
+        r"\b(semester|course|student|department|programme|program|"
+        r"examination|academic session|year|b\.?\s*sc|b\.?\s*a|"
+        r"b\.?\s*com|m\.?\s*sc|m\.?\s*a)\b",
+        pdf_excerpt,
+        re.IGNORECASE,
+    ))
+    # A generic "Notification No. ..." title can still be academic when the
+    # opening PDF text independently contains both a specific academic action
+    # and course/semester/student context. Staff/governance titles were rejected
+    # above, so this does not revive recruitment or convocation false positives.
+    return pdf_candidate and (academic_context or pdf_context)
 
 def classify_content(title: str, pdf_text: str = "") -> dict:
     """Classify content, its importance and academic audience using evidence in title/PDF."""
