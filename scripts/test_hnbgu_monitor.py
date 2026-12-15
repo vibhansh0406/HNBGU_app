@@ -338,6 +338,11 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertEqual(payload["source_key"], "a" * 64)
         self.assertEqual(payload["priority"], "HIGH")
 
+    def test_assignment_and_syllabus_documents_are_marked_for_reprocessing(self):
+        self.assertTrue(is_academic_document_candidate("Assignment notice", "https://www.hnbgu.ac.in/notice.pdf"))
+        self.assertTrue(is_academic_document_candidate("B.Sc. Syllabus", "https://www.hnbgu.ac.in/syllabus.pdf"))
+        self.assertTrue(is_academic_document_candidate("Scheme of Examination", "https://www.hnbgu.ac.in/exam.pdf"))
+
     def test_structured_assignment_requires_source_date_and_exact_course_semester(self):
         source = "B.Sc. Life Science Semester II Cell Biology practical record submission deadline 20 December 2026."
         raw = {"assignments": [{
