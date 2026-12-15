@@ -7,6 +7,7 @@ on:
       - feat/academic-content-auto-routing
     paths:
       - 'scripts/**'
+      - 'supabase/migrations/**'
       - '.github/workflows/hnbgu-monitor.yml'
   pull_request:
     branches: [main, feat/university-intelligence-content-moderation]
