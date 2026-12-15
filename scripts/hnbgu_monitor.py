@@ -1494,7 +1494,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                                   details={"source_key": source_key, "proposed_records": structured_proposed_count,
                                            "published_records": structured_published_count,
                                            "destination_counts": structured_result})
-                if recent_for_push:
+                if recent_for_push and not route_only_document:
                     bucket_kind = "urgent" if classification["notify"] else "digest"
                     audience_json = __import__("json").dumps(
                         classification["audience"], sort_keys=True, separators=(",", ":")
@@ -1584,10 +1584,11 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                                       f"Calendar extraction failed: {str(exc)[:500]}",
                                       level="WARNING", details={"title": item["title"]})
                 decision = "UPDATED" if previous else "NEW"
-                if decision == "NEW":
-                    metrics["notices_new"] += 1
-                else:
-                    metrics["notices_updated"] += 1
+                if not route_only_document:
+                    if decision == "NEW":
+                        metrics["notices_new"] += 1
+                    else:
+                        metrics["notices_updated"] += 1
                 known[source_key] = {
                     "last_updated": item["source_last_updated"],
                     "attachment_url": attachment_url,
@@ -1641,8 +1642,18 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     "structured_content_counts": {k: len(structured_content.get(k, [])) for k in structured_content},
                     "structured_publish_counts": structured_result,
                     "result_reason": (
-                        "Diagnostic only: would publish; no content was changed."
-                        if dry_run else "Notice upsert completed."
+                        "Diagnostic only: would route structured academic content; no student-facing content was changed."
+                        if dry_run and route_only_document else
+                        "Diagnostic only: would publish notice; no content was changed."
+                        if dry_run else
+                        (
+                            f"Structured content routed: {structured_result.get('assignments', 0)} assignments, "
+                            f"{structured_result.get('exams', 0)} exams, "
+                            f"{structured_result.get('syllabus_topics', 0)} syllabus topics; "
+                            f"{structured_result.get('review', 0)} items held for review."
+                        )
+                        if route_only_document else
+                        "Notice upsert completed."
                     ),
                 })
                 processed += 1
