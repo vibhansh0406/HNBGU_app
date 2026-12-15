@@ -39,7 +39,11 @@ PROVIDERS: dict[str, Provider] = {
         "DeepSeek-V3.1", "gpt-oss-120b",
     )),
     "cloudflare": Provider("cloudflare", "CLOUDFLARE_API_TOKEN", "https://api.cloudflare.com/client/v4/accounts", (
-        "@cf/meta/llama-3.1-8b-instruct", "@cf/openai/gpt-oss-20b",
+        # Live diagnostic confirmed the fast 8B route responds while Gemma 4
+        # can exceed the request timeout for multi-page date sheets.
+        "@cf/meta/llama-3.1-8b-instruct-fast",
+        "@cf/google/gemma-4-26b-a4b-it",
+        "@cf/openai/gpt-oss-20b",
     ), account_env="CLOUDFLARE_ACCOUNT_ID", catalogue_supported=False),
 }
 
@@ -66,7 +70,7 @@ def _csv(value: str) -> list[str]:
 
 
 def _provider_order() -> list[str]:
-    configured = _csv(os.getenv("HNBGU_AI_PROVIDER_ORDER") or "groq,openrouter,sambanova")
+    configured = _csv(os.getenv("HNBGU_AI_PROVIDER_ORDER") or "groq,openrouter")
     ordered = [name.lower() for name in configured if name.lower() in PROVIDERS]
     # Keep Cloudflare as the final independent fallback even when an older
     # repository variable predates its addition.
@@ -217,7 +221,7 @@ def chat_completion(
             attempt_log.append({"provider": provider.name, "model": "", "status": "NO_MODELS"})
             continue
 
-        for model in models:
+        for model_index, model in enumerate(models):
             attempted += 1
             attempt = {"provider": provider.name, "model": model, "status": "ATTEMPTING"}
             attempt_log.append(attempt)
@@ -321,8 +325,18 @@ def chat_completion(
                 # Invalid credentials/account permissions won't improve by trying
                 # every model on this same provider; move to the next provider.
                 if response.status_code in (401, 402, 403, 429):
-                    # Account-level auth, billing or rate limits are not fixed by
-                    # trying another model on the same provider. Fail over immediately.
+                    if (
+                        provider.name == "openrouter"
+                        and model == "openrouter/free"
+                        and response.status_code == 429
+                    ):
+                        failures.append("openrouter/free router alias rate-limited; trying direct free model IDs")
+                        continue
+                    # Free-tier throttling can be model-specific. Try one alternate
+                    # model on Groq/OpenRouter before cooling down the provider.
+                    if response.status_code == 429 and provider.name in ("groq", "openrouter") and model_index == 0:
+                        failures.append(f"{provider.name}/{model}: HTTP 429; trying one alternate model")
+                        continue
                     break
                 # Model removed/deprecated: immediately try the next model.
                 if _is_model_error(response.status_code, body) or response.status_code in TRANSIENT_STATUS:

@@ -4,10 +4,12 @@ from unittest.mock import patch
 
 from bs4 import BeautifulSoup
 from hnbgu_content_router import validate_academic_content
+from hnbgu_monitor import normalize_monitor_item_row, save_monitor_items
+
 from hnbgu_monitor import (
     allowed_url, build_notice_payload, canonical_url, classify, classify_content, PDF_SESSION,
     extract_sitemap_locations, find_pdf_link, is_academic_document_candidate,
-    is_listing_source_page, is_relevant_source, is_recent_source_item,
+    is_academic_scan_reusable, hide_existing_notice, is_navigation_only_label, is_calendar_event_candidate, is_listing_source_page, is_relevant_source, is_recent_source_item, source_item_key, should_hold_document_for_review, should_suppress_notice_feed, build_live_progress_payload, build_structured_failure_review, is_student_academic_document_candidate,
     parse_date, parse_source_page, publish_structured_academic_content, source_version_fingerprint, SESSION, run,
 )
 
@@ -22,6 +24,118 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertEqual(source_version_fingerprint(base), source_version_fingerprint(dict(base)))
         changed = {**base, "source_last_updated": "16-12-2026"}
         self.assertNotEqual(source_version_fingerprint(base), source_version_fingerprint(changed))
+
+    def test_source_item_key_handles_linked_unlinked_and_missing_optional_fields(self):
+        linked = {
+            "title": "Revised date sheet",
+            "source_page_url": "https://www.hnbgu.ac.in/allwhatsnew",
+            "source_link": "https://www.hnbgu.ac.in/files/date-sheet.pdf",
+            "source_last_updated": "15/12/2026",
+        }
+        self.assertEqual(source_item_key(linked), source_item_key(dict(linked)))
+
+        unlinked = {
+            "title": "University notice",
+            "source_page_url": "https://www.hnbgu.ac.in/allwhatsnew",
+            "source_link": "",
+            "source_last_updated": "15/12/2026",
+        }
+        self.assertEqual(source_item_key(unlinked), source_item_key(dict(unlinked)))
+        self.assertNotEqual(source_item_key(linked), source_item_key(unlinked))
+
+        sparse = {"title": "University notice"}
+        self.assertEqual(source_item_key(sparse), source_item_key(dict(sparse)))
+
+    def test_live_progress_payload_reports_pdf_and_ai_counts_before_run_finishes(self):
+        payload = build_live_progress_payload(
+            {"notices_new": 2, "notices_updated": 3, "notices_unchanged": 4,
+             "pdfs_downloaded": 7, "pdfs_failed": 1},
+            pages_ok=5, pages_failed=1, records_discovered=42,
+            academic_scans=3, academic_events=6, errors_count=2,
+        )
+        self.assertEqual(payload["pdfs_downloaded"], 7)
+        self.assertEqual(payload["pdfs_failed"], 1)
+        self.assertEqual(payload["academic_scans"], 3)
+        self.assertEqual(payload["academic_events"], 6)
+        self.assertEqual(payload["records_discovered"], 42)
+        self.assertEqual(payload["notices_updated"], 3)
+        self.assertEqual(payload["errors_count"], 2)
+
+    def test_ai_failure_creates_stable_private_review_record(self):
+        record_a = build_structured_failure_review(
+            "source-123", "https://hnbgu.ac.in/date-sheet.pdf", "hash-abc",
+            "Date Sheet for Professional Courses", "All AI providers unavailable.",
+            "BBA Semester I\nMBA Semester II",
+        )
+        record_b = build_structured_failure_review(
+            "source-123", "https://hnbgu.ac.in/date-sheet.pdf", "hash-abc",
+            "Date Sheet for Professional Courses", "All AI providers unavailable.",
+            "BBA Semester I\nMBA Semester II",
+        )
+        self.assertEqual(record_a["id"], record_b["id"])
+        self.assertEqual(record_a["status"] if "status" in record_a else "PENDING", "PENDING")
+        self.assertEqual(record_a["proposed_category"], "UNCLASSIFIED")
+        self.assertEqual(record_a["confidence"], 0)
+        self.assertIn("manual", record_a["reason"].lower())
+        self.assertIn("pdf_text_preview", record_a["extracted_payload"])
+        self.assertTrue(should_hold_document_for_review(
+            structured_candidate=True, ai_status="FAILED"
+        ))
+        self.assertFalse(should_hold_document_for_review(
+            structured_candidate=False, ai_status="FAILED"
+        ))
+        self.assertFalse(should_hold_document_for_review(
+            structured_candidate=True, ai_status="VALIDATED"
+        ))
+
+    def test_private_ai_failure_review_does_not_replace_previous_validated_records(self):
+        class FakeResponse:
+            def raise_for_status(self):
+                return None
+
+        review = build_structured_failure_review(
+            "source-456", "https://hnbgu.ac.in/date-sheet.pdf", "hash-def",
+            "Date Sheet", "AI provider unavailable.", "Source text",
+        )
+        content = {
+            "assignments": [], "exams": [], "syllabus_topics": [],
+            "review": [review],
+        }
+        with patch("hnbgu_monitor.SESSION.post", return_value=FakeResponse()) as post:
+            result = publish_structured_academic_content(
+                "https://supabase.example", "service-role", "source-456",
+                content, replace_records=False,
+            )
+        self.assertEqual(result["review"], 1)
+        self.assertEqual(post.call_count, 1)
+        self.assertIn("/rest/v1/academic_content_review_queue", post.call_args[0][0])
+        self.assertNotIn("campusone_publish_academic_content", post.call_args[0][0])
+
+    def test_review_only_academic_extraction_keeps_general_notice_visible(self):
+        common = {
+            "structured_candidate": True,
+            "ai_status": "VALIDATED",
+            "review_error": False,
+            "dry_run": True,
+            "title": "Revised Date Sheet for Professional Courses",
+        }
+        self.assertFalse(should_suppress_notice_feed(
+            **common, proposed_count=0, review_count=5, published_count=0
+        ))
+        self.assertFalse(should_suppress_notice_feed(
+            **common, proposed_count=3, review_count=2, published_count=0
+        ))
+        self.assertTrue(should_suppress_notice_feed(
+            **common, proposed_count=3, review_count=0, published_count=0
+        ))
+        self.assertFalse(should_suppress_notice_feed(
+            **{**common, "dry_run": False},
+            proposed_count=0, review_count=5, published_count=0,
+        ))
+        self.assertTrue(should_suppress_notice_feed(
+            **{**common, "dry_run": False},
+            proposed_count=3, review_count=0, published_count=3,
+        ))
 
     def test_http_session_retries_transient_failures(self):
         retry = SESSION.get_adapter("https://").max_retries
@@ -153,6 +267,17 @@ class HnbguMonitorTests(unittest.TestCase):
             "",
         )
 
+    def test_truncated_ellipsis_document_url_is_not_selected(self):
+        row = BeautifulSoup(
+            '<tr><td>Extension of temporary affiliation 2027-28</td>'
+            '<td><a href="/sites/default/files/Office-Order-%E2%80%A6.pdf">Download PDF</a></td></tr>',
+            "html.parser",
+        ).tr
+        self.assertEqual(
+            find_pdf_link(row, "https://www.hnbgu.ac.in/notification-circulars"),
+            "",
+        )
+
     def test_matching_date_sheet_pdf_is_selected(self):
         row = BeautifulSoup(
             '<tr><td>Final Date Sheet B.Sc. Life Science</td>'
@@ -163,8 +288,9 @@ class HnbguMonitorTests(unittest.TestCase):
 
     def test_pdf_session_has_bounded_retry_budget(self):
         retry = PDF_SESSION.get_adapter("https://").max_retries
-        self.assertLessEqual(retry.total, 1)
-        self.assertEqual(retry.read, 0)
+        self.assertLessEqual(retry.total, 2)
+        self.assertEqual(retry.read, 1)
+        self.assertTrue(retry.respect_retry_after_header)
 
     def test_non_pdf_official_destination_is_preserved(self):
         row = BeautifulSoup(
@@ -176,6 +302,25 @@ class HnbguMonitorTests(unittest.TestCase):
             link,
             "https://www.hnbgu.ac.in/result/2026/semester-one",
         )
+
+    def test_even_semester_notice_targets_only_even_semesters(self):
+        result = classify_content("UFM Decision Even Semester-2026")
+        self.assertEqual(result["audience"]["semesters"], [2, 4, 6, 8])
+        self.assertFalse(result["audience"]["allSemesters"])
+        self.assertEqual(result["audience"]["allCourses"], True)
+
+    def test_first_semester_exam_form_notice_targets_first_semester(self):
+        result = classify_content(
+            "Regarding Date Extension of Examination Form for First semester 2026-2027"
+        )
+        self.assertEqual(result["audience"]["semesters"], [1])
+        self.assertFalse(result["audience"]["allSemesters"])
+        self.assertFalse(result["audience"]["isEntireUniversity"])
+
+    def test_odd_semester_notice_targets_only_odd_semesters(self):
+        result = classify_content("UFM Decision Odd Semester-2026")
+        self.assertEqual(result["audience"]["semesters"], [1, 3, 5, 7])
+        self.assertFalse(result["audience"]["allSemesters"])
 
     def test_bsc_life_science_notice_targets_only_that_programme(self):
         result = classify_content("B.Sc. Life Science Revised Date Sheet")
@@ -238,6 +383,230 @@ class HnbguMonitorTests(unittest.TestCase):
         result = classify_content("B.Tech. Computer Science and Engineering Semester 3 Date Sheet")
         self.assertIn("btech_cse", result["audience"]["courseIds"])
         self.assertNotIn("bsc_cs", result["audience"]["courseIds"])
+
+    def test_semester_only_exam_notice_is_held_for_audience_review(self):
+        result = classify_content(
+            "Odd Semester Examination Schedule 2026",
+            "Odd Semester examination timetable and dates.",
+        )
+        self.assertEqual(result["audience"], {
+            "isEntireUniversity": False,
+            "allCampuses": True,
+            "campuses": [],
+            "allCourses": True,
+            "courseIds": [],
+            "allSemesters": False,
+            "semesters": [1, 3, 5, 7],
+            "allSections": True,
+            "sections": [],
+        })
+        self.assertTrue(result["audience_review_required"])
+        self.assertFalse(result["notify"])
+        self.assertFalse(result["important"])
+        self.assertIn("course not identified", result["scope"])
+        self.assertIn("held for private audience review", result["routing_reason"])
+
+    def test_navigation_language_links_are_not_notice_items(self):
+        self.assertTrue(is_navigation_only_label("English"))
+        self.assertTrue(is_navigation_only_label("हिन्दी"))
+        self.assertFalse(is_navigation_only_label("English Medium Examination Notice"))
+
+    def test_convocation_committee_and_affiliation_fee_orders_require_staff_review(self):
+        committee = classify_content("Office Order No. 338 Reconstitution of 13th Convocation Committee")
+        affiliation = classify_content("Office Order for Affiliation Processing Fees")
+        self.assertTrue(committee["audience_review_required"])
+        self.assertTrue(affiliation["audience_review_required"])
+        self.assertFalse(committee["notify"])
+        self.assertFalse(affiliation["notify"])
+
+    def test_staff_recruitment_and_governance_notices_never_target_student_courses(self):
+        librarian = classify_content(
+            "Public Notice- Screening Results for the posts of Librarian and Internal Audit Officer (Deputation)- Group A Non-Teaching",
+            "BSc Computer Science Semester 1 examination schedule.",
+        )
+        research = classify_content(
+            "Advertisement of purely temporary positions in the project entitled Environmental Impacts",
+            "BSc Economics Semester 2 course and student references.",
+        )
+        self.assertTrue(librarian["audience_review_required"])
+        self.assertTrue(research["audience_review_required"])
+        self.assertFalse(librarian["notify"])
+        self.assertFalse(research["notify"])
+        self.assertNotIn("bsc_cs", librarian["audience"].get("courseIds", []))
+        self.assertNotIn("bsc_econ", research["audience"].get("courseIds", []))
+        self.assertIn("Staff/governance", librarian["scope"])
+        self.assertIn("Staff/governance", research["scope"])
+
+    def test_convocation_remains_a_general_university_notice(self):
+        result = classify_content(
+            "Notification No. 395 Important Instructions regarding 13th Convocation",
+            "BSc CS Semester 1 examination timetable.",
+        )
+        self.assertFalse(result["audience_review_required"])
+        self.assertEqual(result["category"], "GENERAL")
+        self.assertEqual(result["audience"], {"isEntireUniversity": True})
+
+    def test_commencement_of_academic_session_is_academic_category(self):
+        result = classify_content(
+            "Notice regarding commencement of Academic Session B.Ed.M.Ed IV sem Session 2025-27"
+        )
+        self.assertEqual(result["category"], "ACADEMIC")
+        self.assertTrue(result["audience_review_required"])
+        self.assertFalse(result["notify"])
+
+    def test_combined_bed_and_med_notice_is_not_narrowed_to_bed_only(self):
+        result = classify_content(
+            "Commencement of B Ed First Semester and M Ed First Semester Classes session 2026-28"
+        )
+        self.assertTrue(result["audience_review_required"])
+        self.assertFalse(result["notify"])
+        self.assertFalse(result["important"])
+        self.assertIn("Audience review required", result["scope"])
+        self.assertNotIn("bed", result["audience"].get("courseIds", []))
+
+    def test_professional_courses_notice_does_not_narrow_to_first_pdf_course(self):
+        result = classify_content(
+            "Revised Date Sheet for Professional Courses – 2026",
+            "BBA examinations are listed in the first part. BCA and MBA are also included.",
+        )
+        self.assertEqual(result["audience"], {"isEntireUniversity": True})
+        self.assertTrue(result["audience_review_required"])
+        self.assertFalse(result["notify"])
+        self.assertFalse(result["important"])
+        self.assertIn("Professional programmes", result["scope"])
+        self.assertNotIn("bba", result["audience"].get("courseIds", []))
+
+    def test_bds_mds_notice_cannot_fall_back_to_bsc_microbiology_from_pdf_text(self):
+        result = classify_content(
+            "Examination schedule BDS and MDS 2025-26",
+            "Department of Microbiology examination schedule and subject list",
+        )
+        self.assertTrue(result["audience"]["isEntireUniversity"])
+        self.assertFalse(result["notify"])
+        self.assertFalse(result["important"])
+        self.assertIn("Audience review required", result["scope"])
+        self.assertNotIn("bsc_micro", result["audience"].get("courseIds", []))
+
+    def test_failed_academic_scan_cache_expires_after_one_monitor_interval(self):
+        now = 3_000_000
+        cached_failure = {
+            "source_version": "source-v2",
+            "status": "FAILED",
+            "scanned_at": now - 19 * 60 * 1000,
+        }
+        expired_failure = {
+            "source_version": "source-v2",
+            "status": "FAILED",
+            "scanned_at": now - 21 * 60 * 1000,
+        }
+        self.assertTrue(is_academic_scan_reusable(cached_failure, "source-v2", now_ms=now))
+        self.assertFalse(is_academic_scan_reusable(expired_failure, "source-v2", now_ms=now))
+
+    def test_hide_existing_notice_marks_old_notice_hidden_and_suppresses_push(self):
+        class FakeResponse:
+            def raise_for_status(self):
+                return None
+
+        with patch("hnbgu_monitor.SESSION.patch", return_value=FakeResponse()) as request:
+            hide_existing_notice("https://supabase.example", "service-role", "source-key-123")
+        args, kwargs = request.call_args
+        self.assertEqual(args[0], "https://supabase.example/rest/v1/notices")
+        self.assertEqual(kwargs["params"], {"source_key": "eq.source-key-123"})
+        self.assertTrue(kwargs["json"]["is_hidden"])
+        self.assertFalse(kwargs["json"]["notify_students"])
+
+    def test_academic_scan_cache_reuses_success_and_retries_failure_after_interval(self):
+        now = 2_000_000
+        parsed = {"source_version": "v1", "status": "PARSED", "scanned_at": now - 1000}
+        no_match = {"source_version": "v1", "status": "NO_MATCH", "scanned_at": now - 1000}
+        recent_failure = {"source_version": "v1", "status": "FAILED", "scanned_at": now - 60_000}
+        old_failure = {"source_version": "v1", "status": "FAILED", "scanned_at": now - 25 * 60_000}
+        self.assertTrue(is_academic_scan_reusable(parsed, "v1", now_ms=now))
+        self.assertTrue(is_academic_scan_reusable(no_match, "v1", now_ms=now))
+        self.assertTrue(is_academic_scan_reusable(recent_failure, "v1", now_ms=now))
+        self.assertFalse(is_academic_scan_reusable(old_failure, "v1", now_ms=now))
+        self.assertFalse(is_academic_scan_reusable(parsed, "v2", now_ms=now))
+        self.assertFalse(is_academic_scan_reusable(None, "v1", now_ms=now))
+
+    def test_academic_scan_cache_reuses_structured_routed_and_reviewed_statuses(self):
+        now = 2_000_000
+        routed = {"source_version": "v1", "status": "STRUCTURED_ROUTED", "scanned_at": now - 1000}
+        review = {"source_version": "v1", "status": "STRUCTURED_REVIEW", "scanned_at": now - 1000}
+        calendar = {"source_version": "v1", "status": "CALENDAR_PARSED", "scanned_at": now - 1000}
+        self.assertTrue(is_academic_scan_reusable(routed, "v1", now_ms=now))
+        self.assertTrue(is_academic_scan_reusable(review, "v1", now_ms=now))
+        self.assertTrue(is_academic_scan_reusable(calendar, "v1", now_ms=now))
+
+    def test_calendar_ai_only_runs_for_actual_calendar_documents(self):
+        self.assertTrue(is_calendar_event_candidate("HNBGU Academic Calendar 2026-27"))
+        self.assertTrue(is_calendar_event_candidate("Holiday List for University"))
+        self.assertFalse(is_calendar_event_candidate("Final Date Sheet of Odd Semester Professional Courses"))
+        self.assertFalse(is_calendar_event_candidate("Assignment Submission Deadline Semester 2"))
+        self.assertFalse(is_calendar_event_candidate("BSc CS Semester 1 Syllabus"))
+
+    def test_exam_form_exam_center_and_internal_assessment_documents_are_ai_candidates(self):
+        self.assertTrue(is_student_academic_document_candidate(
+            "Regarding Date Extension of Examination Form for First semester 2026-2027"
+        ))
+        self.assertTrue(is_student_academic_document_candidate(
+            "Regarding Exam center for Odd semester Examinations 2026-2027"
+        ))
+        self.assertTrue(is_student_academic_document_candidate(
+            "Regarding Submission of internal theory & internal-external"
+        ))
+
+    def test_generic_notice_title_can_be_academic_when_pdf_has_strong_context(self):
+        self.assertTrue(is_student_academic_document_candidate(
+            "Notification No. 421",
+            "Assignment submission deadline for BSc Semester II students. "
+            "Submit the internal assignment by the date mentioned below.",
+        ))
+        self.assertFalse(is_student_academic_document_candidate(
+            "Notification No. 421",
+            "This notice mentions a course, students and an examination in passing.",
+        ))
+
+    def test_staff_recruitment_exam_and_convocation_are_not_student_academic_candidates(self):
+        self.assertFalse(is_student_academic_document_candidate(
+            "Notice-Screening Result and Schedule of Examination for promotion under LDCE of Assistant Registrar-2026",
+            "Examination schedule and course syllabus reference",
+        ))
+        self.assertFalse(is_student_academic_document_candidate(
+            "Notification No. 395 Important Instructions regarding 13th Convocation",
+            "BSc CS date sheet and semester examination timetable",
+        ))
+        self.assertFalse(is_student_academic_document_candidate(
+            "Advertisement for Research Associate-I position",
+            "Project work and submission deadline information",
+        ))
+
+    def test_back_paper_exam_documents_are_structured_academic_candidates(self):
+        self.assertTrue(is_student_academic_document_candidate(
+            "Special Back-Paper Examination for One Paper and Qualifying Papers"
+        ))
+
+    def test_student_academic_document_titles_are_candidates(self):
+        self.assertTrue(is_student_academic_document_candidate(
+            "Final Date Sheet of Odd Semester Professional Courses Examination 2026"
+        ))
+        self.assertTrue(is_student_academic_document_candidate(
+            "Assignment Submission Deadline Semester 2"
+        ))
+        self.assertTrue(is_student_academic_document_candidate(
+            "Academic Notice for BSc CS Semester 1",
+            "The examination schedule and date sheet are attached.",
+        ))
+
+    def test_convocation_pdf_course_mentions_do_not_change_category_or_audience(self):
+        result = classify_content(
+            "Notification No. 395 (Important Instructions regarding the 13th Convocation of the University)",
+            "B.Sc. Computer Science Semester 1 date sheet and examination timetable. "
+            "BSc CS students should report for the convocation ceremony.",
+        )
+        self.assertEqual(result["category"], "GENERAL")
+        self.assertEqual(result["audience"], {"isEntireUniversity": True})
+        self.assertFalse(result["notify"])
+        self.assertNotIn("bsc_cs", result["audience"].get("courseIds", []))
 
     def test_bsc_honours_botany_is_routed_to_bsc_botany(self):
         result = classify_content("B.Sc. (Hons) Botany Semester 2 Examination")
@@ -423,6 +792,64 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertEqual(payload["attachment_type"], "NONE")
         self.assertEqual(payload["attachment_url"], "")
         self.assertFalse(payload["notify_students"])
+
+
+    def test_monitor_item_rows_are_normalized_to_identical_database_columns(self):
+        rows = [
+            {"run_id": "run-uuid", "title": "New notice", "decision": "NEW",
+             "ai_attempts": [{"provider": "groq", "status": "SUCCESS"}],
+             "unexpected_runtime_key": "must not reach PostgREST"},
+            {"run_id": "run-uuid", "title": "Skipped notice", "decision": "SKIPPED",
+             "pdf_bytes": 123},
+        ]
+        normalized = [normalize_monitor_item_row(row) for row in rows]
+        self.assertEqual(set(normalized[0]), set(normalized[1]))
+        self.assertNotIn("unexpected_runtime_key", normalized[0])
+        self.assertEqual(normalized[1]["ai_attempts"], [])
+        self.assertEqual(normalized[1]["structured_ai_attempts"], [])
+        self.assertEqual(normalized[1]["audience"], {})
+        self.assertFalse(normalized[1]["notify_students"])
+
+    def test_monitor_item_batch_persists_uniform_rows(self):
+        rows = [
+            {"run_id": "run-uuid", "title": "A", "decision": "NEW"},
+            {"run_id": "run-uuid", "title": "B", "decision": "UNCHANGED", "source_hash": "abc"},
+        ]
+        with patch("hnbgu_monitor.SESSION.post") as post:
+            post.return_value.raise_for_status.return_value = None
+            failed = save_monitor_items("https://project.supabase.co", "service-role", rows)
+        self.assertEqual(failed, 0)
+        self.assertEqual(post.call_count, 1)
+        payload = post.call_args.kwargs["json"]
+        self.assertEqual(len(payload), 2)
+        self.assertEqual(set(payload[0]), set(payload[1]))
+        self.assertEqual(payload[0]["title"], "A")
+        self.assertEqual(payload[1]["source_hash"], "abc")
+
+    def test_monitor_item_batch_pgrst102_falls_back_to_single_row_inserts(self):
+        class FailedBatch:
+            text = '{"code":"PGRST102","message":"All object keys must match"}'
+            def raise_for_status(self):
+                raise RuntimeError("400 Bad Request")
+
+        class SuccessfulInsert:
+            text = ""
+            def raise_for_status(self):
+                return None
+
+        with patch("hnbgu_monitor.SESSION.post", side_effect=[
+            FailedBatch(), SuccessfulInsert(), SuccessfulInsert()
+        ]) as post:
+            failed = save_monitor_items(
+                "https://project.supabase.co", "service-role",
+                [{"run_id": "run-uuid", "title": "A"}, {"run_id": "run-uuid", "title": "B"}],
+            )
+        self.assertEqual(failed, 0)
+        self.assertEqual(post.call_count, 3)
+        self.assertEqual(len(post.call_args_list[0].kwargs["json"]), 2)
+        self.assertEqual(len(post.call_args_list[1].kwargs["json"]), 1)
+        self.assertEqual(len(post.call_args_list[2].kwargs["json"]), 1)
+
 
 
 if __name__ == "__main__":
