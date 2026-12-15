@@ -51,6 +51,7 @@ MAX_PDF_BYTES = 24 * 1024 * 1024
 MAX_ITEMS_PER_SOURCE = 20
 MAX_DYNAMIC_SOURCE_PAGES = 16
 ARCHIVE_WINDOW_DAYS = 180
+_HEARTBEAT_LAST_WRITE = 0.0
 USER_AGENT = "CampusOneAcademicMonitor/1.0 (+https://github.com/vibhansh0406/HNBGU_app)"
 SESSION = requests.Session()
 SESSION.headers.update({"User-Agent": USER_AGENT, "Accept": "text/html,application/pdf;q=0.9,*/*;q=0.8"})
@@ -696,7 +697,8 @@ def monitor_now_ms() -> int:
 def monitor_event(api_url: str, service_key: str, run_id: str | None,
                   stage: str, message: str, level: str = "INFO",
                   details: dict | None = None) -> None:
-    """Best-effort telemetry: observability failures must not stop content ingestion."""
+    """Best-effort telemetry with a throttled runner heartbeat."""
+    global _HEARTBEAT_LAST_WRITE
     if not run_id:
         return
     payload = {
@@ -713,6 +715,12 @@ def monitor_event(api_url: str, service_key: str, run_id: str | None,
         response.raise_for_status()
     except Exception as exc:
         print(f"WARNING monitor telemetry event failed ({stage}): {exc}")
+    # The source page can take several minutes to process its PDFs/AI. Refresh
+    # the run heartbeat independently of page counters, at most once per minute.
+    now_monotonic = time.monotonic()
+    if now_monotonic - _HEARTBEAT_LAST_WRITE >= 60:
+        _HEARTBEAT_LAST_WRITE = now_monotonic
+        monitor_update_run(api_url, service_key, run_id, {})
 
 
 def monitor_update_run(api_url: str, service_key: str, run_id: str | None,
