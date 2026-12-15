@@ -1014,22 +1014,23 @@ def publish_academic_events(
 
 
 
-def publish_structured_academic_content(api_url: str, service_key: str, source_document_key: str, content: dict) -> dict:
+def publish_structured_academic_content(api_url: str, service_key: str, source_document_key: str, content: dict, *, replace_records: bool = True) -> dict:
     """Publish validated assignments/exams/syllabus topics idempotently and queue uncertain rows."""
     assignments = content.get("assignments", [])
     exams = content.get("exams", [])
     topics = content.get("syllabus_topics", [])
     published = {"assignments": 0, "exams": 0, "syllabus_topics": 0, "review": 0}
-    response = SESSION.post(
-        f"{api_url}/rest/v1/rpc/campusone_publish_academic_content",
-        headers=supabase_headers(service_key),
-        json={"p_source_document_key": source_document_key,
-              "p_assignments": assignments, "p_exams": exams, "p_syllabus_topics": topics},
-        timeout=90,
-    )
-    response.raise_for_status()
-    result = response.json() or {}
-    published.update({key: int(result.get(key, 0) or 0) for key in ("assignments", "exams", "syllabus_topics")})
+    if replace_records:
+        response = SESSION.post(
+            f"{api_url}/rest/v1/rpc/campusone_publish_academic_content",
+            headers=supabase_headers(service_key),
+            json={"p_source_document_key": source_document_key,
+                  "p_assignments": assignments, "p_exams": exams, "p_syllabus_topics": topics},
+            timeout=90,
+        )
+        response.raise_for_status()
+        result = response.json() or {}
+        published.update({key: int(result.get(key, 0) or 0) for key in ("assignments", "exams", "syllabus_topics")})
     review_rows = content.get("review", [])
     for offset in range(0, len(review_rows), 25):
         batch = review_rows[offset:offset + 25]
@@ -1452,8 +1453,13 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                         )
                         has_validated_records = any(structured_content.get(k) for k in ("assignments", "exams", "syllabus_topics"))
                         has_review_items = bool(structured_content.get("review"))
-                        if not dry_run and structured_trace.get("status") == "VALIDATED" and (has_validated_records or not has_review_items):
-                            structured_result = publish_structured_academic_content(api_url, service_key, source_key, structured_content)
+                        if not dry_run and structured_trace.get("status") == "VALIDATED":
+                            # Any ambiguous row makes this document revision non-atomic:
+                            # keep the previously published version intact and queue proposals.
+                            structured_result = publish_structured_academic_content(
+                                api_url, service_key, source_key, structured_content,
+                                replace_records=not has_review_items,
+                            )
                         elif dry_run:
                             structured_result = {k: len(structured_content.get(k, [])) for k in structured_result}
                         monitor_event(api_url, service_key, run_id, "academic-routing",
@@ -1482,10 +1488,18 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                 _, created_at = parse_date(item["source_last_updated"])
                 structured_published_count = sum(structured_result.get(k, 0) for k in ("assignments", "exams", "syllabus_topics"))
                 structured_proposed_count = sum(len(structured_content.get(k, [])) for k in ("assignments", "exams", "syllabus_topics"))
-                route_only_document = structured_candidate and structured_proposed_count > 0 and (dry_run or structured_published_count > 0) and bool(re.search(
-                    r"\b(assignment|assignments|project work|date sheet|datesheet|examination schedule|exam time table|scheme of examination|syllabus|curriculum|course structure|course curriculum|unit[- ]wise|course outline)\b",
-                    item.get("title", ""), re.I,
-                ))
+                structured_review_count = len(structured_content.get("review", []))
+                # Suppress a duplicate notice only when the source title itself clearly
+                # identifies a dedicated academic destination and AI completed validation.
+                route_only_document = (
+                    structured_candidate
+                    and structured_trace.get("status") == "VALIDATED"
+                    and (structured_proposed_count > 0 or structured_review_count > 0)
+                    and bool(re.search(
+                        r"\b(assignment|assignments|project work|submission deadline|last date (of|for) submission|deadline|date sheet|datesheet|examination schedule|exam time table|scheme of examination|syllabus|curriculum|course structure|course curriculum|unit[- ]wise|course outline)\b",
+                        item.get("title", ""), re.I,
+                    ))
+                )
                 if not route_only_document:
                     if not dry_run:
                         publish_notice(
