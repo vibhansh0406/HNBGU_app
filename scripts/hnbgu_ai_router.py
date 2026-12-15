@@ -319,6 +319,16 @@ def chat_completion(
                 # cached for this monitor process. Repeating them for every PDF
                 # only burns free-tier quota and delays the remaining providers.
                 if response.status_code in (401, 402, 403, 429):
+                    # OpenRouter's free router alias can be rate-limited while
+                    # individual :free model IDs remain usable. Try those models
+                    # before cooling down the whole provider.
+                    if (
+                        provider.name == "openrouter"
+                        and model == "openrouter/free"
+                        and response.status_code == 429
+                    ):
+                        failures.append("openrouter/free router alias rate-limited; trying direct free model IDs")
+                        continue
                     _PROVIDER_COOLDOWNS[provider.name] = f"HTTP_{response.status_code}"
                     break
                 # Model removed/deprecated: immediately try the next model.
