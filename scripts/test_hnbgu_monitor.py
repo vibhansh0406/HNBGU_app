@@ -8,11 +8,21 @@ from hnbgu_monitor import (
     allowed_url, build_notice_payload, canonical_url, classify, classify_content, PDF_SESSION,
     extract_sitemap_locations, find_pdf_link, is_academic_document_candidate,
     is_listing_source_page, is_relevant_source, is_recent_source_item,
-    parse_date, parse_source_page, publish_structured_academic_content, SESSION, run,
+    parse_date, parse_source_page, publish_structured_academic_content, source_version_fingerprint, SESSION, run,
 )
 
 
 class HnbguMonitorTests(unittest.TestCase):
+    def test_academic_source_version_fingerprint_is_stable_and_changes_with_listing_version(self):
+        base = {
+            "title": "B.Sc. Life Science Assignment",
+            "source_last_updated": "15-12-2026",
+            "source_link": "https://www.hnbgu.ac.in/sites/default/files/assignment.pdf",
+        }
+        self.assertEqual(source_version_fingerprint(base), source_version_fingerprint(dict(base)))
+        changed = {**base, "source_last_updated": "16-12-2026"}
+        self.assertNotEqual(source_version_fingerprint(base), source_version_fingerprint(changed))
+
     def test_http_session_retries_transient_failures(self):
         retry = SESSION.get_adapter("https://").max_retries
         self.assertGreaterEqual(retry.total, 4)
