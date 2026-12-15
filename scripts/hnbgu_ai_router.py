@@ -38,6 +38,10 @@ PROVIDERS: dict[str, Provider] = {
     )),
 }
 
+# A model returning a not-found/decommissioned response is not retried for every
+# subsequent PDF in this monitor process. Rate limits remain uncached.
+_RETIRED_MODELS: dict[str, set[str]] = {name: set() for name in PROVIDERS}
+
 TRANSIENT_STATUS = {408, 409, 425, 429, 500, 502, 503, 504}
 MODEL_ERROR_MARKERS = (
     "model_not_found", "model not found", "unknown model", "model is retired",
@@ -149,14 +153,19 @@ def _candidate_models(provider: Provider, api_key: str, session: requests.Sessio
         free_ids = {model for model in live if model.endswith(":free")}
         discovered = _rank_live_models(free_ids, provider.name)
         preferred = ["openrouter/free"] + discovered
-        return list(dict.fromkeys(preferred + [m for m in configured if m == "openrouter/free" or m.endswith(":free")]))[:8]
-
-    # Prefer the live catalogue over static IDs. This automatically picks up newly
-    # released provider models on the next scheduled run; configured IDs remain a
-    # fallback if the catalogue is incomplete or the new model is incompatible.
-    discovered = _rank_live_models(live, provider.name)
-    candidates = discovered + [model for model in configured if model not in live]
-    return list(dict.fromkeys(candidates))[:8]
+        candidates = list(dict.fromkeys(
+            preferred + [m for m in configured if m == "openrouter/free" or m.endswith(":free")]
+        ))
+    else:
+        # Prefer the live catalogue over static IDs. This automatically picks up newly
+        # released provider models on the next scheduled run; configured IDs remain a
+        # fallback if the catalogue is incomplete or the new model is incompatible.
+        discovered = _rank_live_models(live, provider.name)
+        candidates = list(dict.fromkeys(
+            discovered + [model for model in configured if model not in live]
+        ))
+    retired = _RETIRED_MODELS.setdefault(provider.name, set())
+    return [model for model in candidates if model not in retired][:8]
 
 
 def _is_model_error(status: int, body: str) -> bool:
@@ -298,7 +307,10 @@ def chat_completion(
                 if response.status_code in (401, 403):
                     break
                 # Model removed/deprecated: immediately try the next model.
-                if _is_model_error(response.status_code, body) or response.status_code in TRANSIENT_STATUS:
+                if _is_model_error(response.status_code, body):
+                    _RETIRED_MODELS.setdefault(provider.name, set()).add(model)
+                    continue
+                if response.status_code in TRANSIENT_STATUS:
                     continue
                 # Other request/schema errors are provider-level for this attempt.
                 break
