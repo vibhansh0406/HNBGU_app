@@ -282,39 +282,39 @@ BSC_COURSE_IDS = (
 )
 
 COURSE_PATTERNS = {
-    "bsc_life": r"\\b(b\\.?\\s*sc\\.?\\s*life\\s*sciences?|life\\s*sciences?)\\b",
-    "bsc_cs": r"\\b(b\\.?\\s*sc\\.?\\s*(computer\\s*science|cs)|computer\\s*science)\\b",
-    "bsc_phy": r"\\b(b\\.?\\s*sc\\.?\\s*physics|physics)\\b",
-    "bsc_chem": r"\\b(b\\.?\\s*sc\\.?\\s*chemistry|chemistry)\\b",
-    "bsc_math": r"\\b(b\\.?\\s*sc\\.?\\s*maths?|mathematics?)\\b",
-    "bsc_bot": r"\\b(b\\.?\\s*sc\\.?\\s*botany|botany)\\b",
-    "bsc_zoo": r"\\b(b\\.?\\s*sc\\.?\\s*zoology|zoology)\\b",
-    "bsc_micro": r"\\b(b\\.?\\s*sc\\.?\\s*microbiology|microbiology)\\b",
-    "bsc_biochem": r"\\b(b\\.?\\s*sc\\.?\\s*biochemistry|biochemistry)\\b",
-    "bsc_biotech": r"\\b(b\\.?\\s*sc\\.?\\s*biotechnology|biotechnology)\\b",
-    "bsc_geology": r"\\b(b\\.?\\s*sc\\.?\\s*geology|geology)\\b",
-    "bsc_stats": r"\\b(b\\.?\\s*sc\\.?\\s*statistics?|statistics?)\\b",
-    "bsc_geog": r"\\b(b\\.?\\s*sc\\.?\\s*geography|geography)\\b",
-    "bsc_anthro": r"\\b(b\\.?\\s*sc\\.?\\s*anthropology|anthropology)\\b",
-    "bsc_econ": r"\\b(b\\.?\\s*sc\\.?\\s*economics?|economics?)\\b",
-    "bsc_defence": r"\\b(defence\\s*studies|defense\\s*studies)\\b",
-    "bsc_yogic": r"\\b(yogic\\s*science|yoga\\s*science)\\b",
-    "bsc_forestry": r"\\b(forestry)\\b",
-    "bsc_horti": r"\\b(horticulture)\\b",
-    "bcom": r"\\b(b\\.?\\s*com\\.?|commerce)\\b",
-    "bba": r"\\b(b\\.?\\s*b\\.?\\s*a\\.?|business\\s*administration)\\b",
-    "btech_cse": r"\\b(b\\.?\\s*tech\\.?\\s*(computer\\s*science|cse)|computer\\s*science\\s*engineering)\\b",
-    "btech_ece": r"\\b(electronics\\s*(and|&)\\s*communication|b\\.?\\s*tech\\.?\\s*ece)\\b",
-    "btech_it": r"\\b(information\\s*technology|b\\.?\\s*tech\\.?\\s*it)\\b",
-    "btech_me": r"\\b(mechanical\\s*engineering|b\\.?\\s*tech\\.?\\s*me)\\b",
-    "btech_ie": r"\\b(instrumentation\\s*engineering|b\\.?\\s*tech\\.?\\s*ie)\\b",
-    "bpharm": r"\\b(b\\.?\\s*pharm|pharmacy)\\b",
-    "bhm": r"\\b(b\\.?\\s*h\\.?\\s*m\\.?|hotel\\s*management)\\b",
-    "bed": r"\\b(b\\.?\\s*ed\\.?|bachelor\\s*of\\s*education)\\b",
-    "bped": r"\\b(b\\.?\\s*p\\.?\\s*ed\\.?|physical\\s*education)\\b",
-    "blib": r"\\b(b\\.?\\s*lib|library\\s*science)\\b",
-    "ba_hons": r"\\b(b\\.?\\s*a\\.?\\s*(honours|hons)|bachelor\\s*of\\s*arts)\\b",
-    "ba_jmc": r"\\b(journalism|mass\\s*communication|ba\\s*jmc)\\b",
+    "bsc_life": r"\b(b\.?\s*sc\.?\s*life\s*sciences?|life\s*sciences?)\b",
+    "bsc_cs": r"\b(b\.?\s*sc\.?\s*(computer\s*science|cs)|computer\s*science)\b",
+    "bsc_phy": r"\b(b\.?\s*sc\.?\s*physics|physics)\b",
+    "bsc_chem": r"\b(b\.?\s*sc\.?\s*chemistry|chemistry)\b",
+    "bsc_math": r"\b(b\.?\s*sc\.?\s*maths?|mathematics?)\b",
+    "bsc_bot": r"\b(b\.?\s*sc\.?\s*botany|botany)\b",
+    "bsc_zoo": r"\b(b\.?\s*sc\.?\s*zoology|zoology)\b",
+    "bsc_micro": r"\b(b\.?\s*sc\.?\s*microbiology|microbiology)\b",
+    "bsc_biochem": r"\b(b\.?\s*sc\.?\s*biochemistry|biochemistry)\b",
+    "bsc_biotech": r"\b(b\.?\s*sc\.?\s*biotechnology|biotechnology)\b",
+    "bsc_geology": r"\b(b\.?\s*sc\.?\s*geology|geology)\b",
+    "bsc_stats": r"\b(b\.?\s*sc\.?\s*statistics?|statistics?)\b",
+    "bsc_geog": r"\b(b\.?\s*sc\.?\s*geography|geography)\b",
+    "bsc_anthro": r"\b(b\.?\s*sc\.?\s*anthropology|anthropology)\b",
+    "bsc_econ": r"\b(b\.?\s*sc\.?\s*economics?|economics?)\b",
+    "bsc_defence": r"\b(defence\s*studies|defense\s*studies)\b",
+    "bsc_yogic": r"\b(yogic\s*science|yoga\s*science)\b",
+    "bsc_forestry": r"\b(forestry)\b",
+    "bsc_horti": r"\b(horticulture)\b",
+    "bcom": r"\b(b\.?\s*com\.?|commerce)\b",
+    "bba": r"\b(b\.?\s*b\.?\s*a\.?|business\s*administration)\b",
+    "btech_cse": r"\b(b\.?\s*tech\.?\s*(computer\s*science|cse)|computer\s*science\s*engineering)\b",
+    "btech_ece": r"\b(electronics\s*(and|&)\s*communication|b\.?\s*tech\.?\s*ece)\b",
+    "btech_it": r"\b(information\s*technology|b\.?\s*tech\.?\s*it)\b",
+    "btech_me": r"\b(mechanical\s*engineering|b\.?\s*tech\.?\s*me)\b",
+    "btech_ie": r"\b(instrumentation\s*engineering|b\.?\s*tech\.?\s*ie)\b",
+    "bpharm": r"\b(b\.?\s*pharm|pharmacy)\b",
+    "bhm": r"\b(b\.?\s*h\.?\s*m\.?|hotel\s*management)\b",
+    "bed": r"\b(b\.?\s*ed\.?|bachelor\s*of\s*education)\b",
+    "bped": r"\b(b\.?\s*p\.?\s*ed\.?|physical\s*education)\b",
+    "blib": r"\b(b\.?\s*lib|library\s*science)\b",
+    "ba_hons": r"\b(b\.?\s*a\.?\s*(honours|hons)|bachelor\s*of\s*arts)\b",
+    "ba_jmc": r"\b(journalism|mass\s*communication|ba\s*jmc)\b",
 }
 
 
@@ -328,7 +328,7 @@ def extract_pdf_text(data: bytes, max_pages: int = 8) -> str:
         chunks = []
         for page in reader.pages[:max_pages]:
             chunks.append(page.extract_text() or "")
-        return re.sub(r"\\s+", " ", " ".join(chunks))[:16000]
+        return re.sub(r"\s+", " ", " ".join(chunks))[:16000]
     except Exception as exc:
         print(f"WARNING PDF text extraction unavailable: {exc}")
         return ""
@@ -360,10 +360,18 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
 
     matched_courses = [
         course_id for course_id, pattern in COURSE_PATTERNS.items()
-        if re.search(pattern, evidence, flags=re.IGNORECASE)
+        if re.search(pattern, title_text, flags=re.IGNORECASE)
     ]
+    # If the title is broad (for example, "Date sheet for all programmes"),
+    # use the opening pages of the attached PDF to identify its actual course list.
+    if not matched_courses and pdf_text:
+        first_pages = (pdf_text or "")[:6000].lower()
+        matched_courses = [
+            course_id for course_id, pattern in COURSE_PATTERNS.items()
+            if re.search(pattern, first_pages, flags=re.IGNORECASE)
+        ]
     generic_bsc = bool(re.search(
-        r"\\b(b\\.?\\s*sc\\.?|bachelor(?:'s)?\\s+of\\s+science|bsc)\\b",
+        r"\b(b\.?\s*sc\.?|bachelor(?:'s)?\s+of\s+science|bsc)\b",
         title_text,
         flags=re.IGNORECASE,
     ))
@@ -387,7 +395,7 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
         scope = "All B.Sc. programmes"
     else:
         semester_match = re.search(
-            r"\\b(?:semester|sem\\.?)\\s*(1|2|3|4|5|6|7|8|i{1,3}|iv|v|vi|vii|viii)\\b",
+            r"\b(?:semester|sem\.?)\s*(1|2|3|4|5|6|7|8|i{1,3}|iv|v|vi|vii|viii)\b",
             title_text,
             flags=re.IGNORECASE,
         )
@@ -554,9 +562,9 @@ def build_notice_payload(item: dict, source_key: str, attachment_url: str,
                          scope: str = "Entire HNBGU") -> dict:
     is_important = notify if important is None else important
     body = (
-        f"Classification: {'Important' if is_important else 'Moderate'}\\n"
-        f"Audience: {scope}\\n"
-        f"Last updated: {item['source_last_updated'] or 'Not specified'}\\n"
+        f"Classification: {'Important' if is_important else 'Moderate'}\n"
+        f"Audience: {scope}\n"
+        f"Last updated: {item['source_last_updated'] or 'Not specified'}\n"
         f"Official source: {item['source_link'] or item['source_page_url']}"
     )
     return {
