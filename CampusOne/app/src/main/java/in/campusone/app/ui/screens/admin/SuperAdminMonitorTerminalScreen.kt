@@ -95,7 +95,7 @@ fun SuperAdminMonitorTerminalScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                TextButton(onClick = { viewModel.refreshMonitorTerminal(selectedId.ifBlank { null }) }) {
+                TextButton(onClick = { viewModel.refreshMonitorTerminal(selectedId.takeIf { it.isNotBlank() }) }) {
                     Text("Refresh")
                 }
             }
