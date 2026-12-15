@@ -3,6 +3,7 @@ import unittest
 from unittest.mock import patch
 
 from bs4 import BeautifulSoup
+from hnbgu_content_router import validate_academic_content
 from hnbgu_monitor import (
     allowed_url, build_notice_payload, canonical_url, classify, classify_content, PDF_SESSION,
     extract_sitemap_locations, find_pdf_link, is_academic_document_candidate,
@@ -336,6 +337,45 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertEqual(payload["source_origin"], "HNBGU_AUTO")
         self.assertEqual(payload["source_key"], "a" * 64)
         self.assertEqual(payload["priority"], "HIGH")
+
+    def test_structured_assignment_requires_source_date_and_exact_course_semester(self):
+        source = "B.Sc. Life Science Semester II Cell Biology practical record submission deadline 20 December 2026."
+        raw = {"assignments": [{
+            "title": "Cell Biology practical record",
+            "description": "Submit the practical record.",
+            "due_date": "2026-12-20",
+            "course": "B.Sc. Life Science",
+            "semester": 2,
+            "subject": "Cell Biology",
+            "confidence": 0.96,
+        }]}
+        result = validate_academic_content(raw, source, "B.Sc. Life Science Semester II Assignment",
+                                           "source-test-1", "https://www.hnbgu.ac.in/a.pdf", "hash")
+        self.assertEqual(len(result["assignments"]), 1)
+        self.assertEqual(result["assignments"][0]["audience"]["semesters"], [2])
+
+    def test_structured_content_rejects_invented_dates_and_broad_bsc(self):
+        source = "B.Sc. Life Science Semester II Cell Biology practical record submission deadline 20 December 2026."
+        raw = {"assignments": [{
+            "title": "Cell Biology practical record", "description": "Submit the practical record.",
+            "due_date": "2026-12-25", "course": "B.Sc.", "semester": 2,
+            "subject": "Cell Biology", "confidence": 0.99,
+        }]}
+        result = validate_academic_content(raw, source, "B.Sc. Semester II Assignment",
+                                           "source-test-2", "https://www.hnbgu.ac.in/a.pdf", "hash")
+        self.assertEqual(result["assignments"], [])
+        self.assertEqual(len(result["review"]), 1)
+
+    def test_syllabus_topics_require_source_evidence_and_unit_number(self):
+        source = "B.Sc. Life Science Semester II Cell Biology Unit 1 Cell Structure and Function."
+        raw = {"syllabus_topics": [{
+            "subject": "Cell Biology", "unit_number": 1,
+            "topic_title": "Cell Structure and Function", "course": "B.Sc. Life Science",
+            "semester": 2, "confidence": 0.97,
+        }]}
+        result = validate_academic_content(raw, source, "B.Sc. Life Science Semester II Syllabus",
+                                           "source-test-3", "https://www.hnbgu.ac.in/s.pdf", "hash")
+        self.assertEqual(len(result["syllabus_topics"]), 1)
 
     def test_notice_without_pdf_keeps_source_page_and_no_attachment(self):
         item = {
