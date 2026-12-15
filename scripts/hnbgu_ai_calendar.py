@@ -97,6 +97,23 @@ def validate_ai_events(
         if event_type == "HOLIDAY" and not holiday_document:
             continue
 
+        # The model must name a subject/title that is actually present in the
+        # extracted PDF text. This blocks plausible-sounding invented subjects.
+        meaningful_title_tokens = [
+            token for token in re.findall(r"[a-z]{3,}", title.casefold())
+            if token not in {
+                "exam", "examination", "paper", "subject", "course", "semester",
+                "date", "sheet", "scheduled", "test", "first", "second", "third",
+                "fourth", "fifth", "sixth", "seventh", "eighth",
+            }
+        ]
+        if meaningful_title_tokens:
+            matched_tokens = sum(token in source_lower for token in meaningful_title_tokens)
+            if matched_tokens / len(meaningful_title_tokens) < 0.5:
+                continue
+        elif not re.search(r"[\u0900-\u097f]", title) or title.casefold() not in source_lower:
+            continue
+
         combined_scope = " ".join((
             document_title,
             normalize_cell(item.get("course")),
@@ -134,6 +151,24 @@ def validate_ai_events(
             continue
 
         course_ids, course_name = scope if scope else ([], "HNBGU")
+        event_context = " ".join((
+            normalize_cell(item.get("course")), title, description,
+        )).casefold()
+        has_masters_context = bool(re.search(
+            r"\b(master\s+of\s+arts|m\.?\s*a\.?)\b", event_context
+        ))
+        if course_ids and all(course_id.startswith("bsc_") for course_id in course_ids):
+            # Do not route a row to B.Sc. cohorts when its own text says M.A.
+            # This is especially important in PDFs mixing UG and PG schedules.
+            if has_masters_context:
+                continue
+
+        # An exam with no specific semester is unsafe to broadcast to every
+        # semester of a course. The original notice remains visible; only the
+        # structured calendar event is withheld for manual review.
+        if event_type == "EXAM" and semester is None:
+            continue
+
         audience = audience_for(course_ids or None, semester)
         identity = "|".join((
             source_document_key, event_date, event_type, title.casefold(),

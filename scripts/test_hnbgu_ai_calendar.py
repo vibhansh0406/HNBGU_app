@@ -35,6 +35,74 @@ class AiCalendarValidationTests(unittest.TestCase):
         self.assertEqual(events[0]["audience"]["courseIds"], ["bsc_bot"])
         self.assertEqual(events[0]["semester"], 3)
 
+    def test_ai_cannot_route_a_bsc_event_from_an_ma_row(self):
+        source = (
+            "B.Sc. Economics and Master of Arts examination schedule. "
+            "Master of Arts I semester Macro Economics I on 15/12/2026."
+        )
+        events = validate_ai_events(
+            [{
+                "date": "2026-12-15",
+                "title": "Macro Economics I",
+                "description": "Exam for Master of Arts I semester",
+                "event_type": "EXAM",
+                "course": "B.Sc. Economics",
+                "semester": 1,
+                "confidence": 0.95,
+            }],
+            source,
+            "Combined UG and PG Date Sheet",
+            "mixed-degree-doc",
+            "https://www.hnbgu.ac.in/date-sheet.pdf",
+            "https://www.hnbgu.ac.in/examination",
+            "d" * 64,
+        )
+        self.assertEqual(events, [])
+
+    def test_exam_without_a_verified_semester_is_not_routed_to_all_semesters(self):
+        source = (
+            "Odd Semester examination date sheet. B.Sc. Botany Plant Physiology "
+            "examination on 15/12/2026."
+        )
+        events = validate_ai_events(
+            [{
+                "date": "2026-12-15",
+                "title": "Plant Physiology",
+                "description": "B.Sc. Botany examination",
+                "event_type": "EXAM",
+                "course": "Botany",
+                "confidence": 0.95,
+            }],
+            source,
+            "Odd Semester Date Sheet",
+            "odd-semester-doc",
+            "https://www.hnbgu.ac.in/date-sheet.pdf",
+            "https://www.hnbgu.ac.in/examination",
+            "e" * 64,
+        )
+        self.assertEqual(events, [])
+
+    def test_ai_cannot_invent_subject_title(self):
+        source = "B.Sc. Botany Semester III examination on 15/12/2026."
+        events = validate_ai_events(
+            [{
+                "date": "2026-12-15",
+                "title": "Quantum Entanglement",
+                "description": "B.Sc. Botany Semester III",
+                "event_type": "EXAM",
+                "course": "Botany",
+                "semester": 3,
+                "confidence": 0.95,
+            }],
+            source,
+            "B.Sc. Botany Semester III Date Sheet",
+            "invented-subject-doc",
+            "https://www.hnbgu.ac.in/date-sheet.pdf",
+            "https://www.hnbgu.ac.in/examination",
+            "f" * 64,
+        )
+        self.assertEqual(events, [])
+
     def test_ai_cannot_invent_a_date(self):
         events = validate_ai_events(
             [{
