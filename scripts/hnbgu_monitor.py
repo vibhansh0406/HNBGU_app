@@ -1338,7 +1338,7 @@ def existing_academic_scans(api_url: str, service_key: str) -> dict[str, str] | 
     response = SESSION.get(
         f"{api_url}/rest/v1/academic_document_scans",
         headers=supabase_headers(service_key),
-        params={"select": "source_key,source_hash"},
+        params={"select": "source_key,source_hash,source_version,status,scanned_at"},
         timeout=30,
     )
     if response.status_code in (400, 404):
@@ -1349,6 +1349,8 @@ def existing_academic_scans(api_url: str, service_key: str) -> dict[str, str] | 
         row["source_key"]: {
             "source_hash": row.get("source_hash", ""),
             "source_version": row.get("source_version", ""),
+            "status": row.get("status", ""),
+            "scanned_at": int(row.get("scanned_at", 0) or 0),
         }
         for row in response.json() if row.get("source_key")
     }
@@ -1426,6 +1428,33 @@ def record_academic_scan(api_url: str, service_key: str, source_key: str,
     )
     response.raise_for_status()
 
+
+
+ACADEMIC_SCAN_FAILED_RETRY_MS = 20 * 60 * 1000
+
+
+def is_academic_scan_reusable(
+    scan_entry: dict | None,
+    source_version: str,
+    *,
+    now_ms: int | None = None,
+    failed_retry_ms: int = ACADEMIC_SCAN_FAILED_RETRY_MS,
+) -> bool:
+    """Reuse successful scans indefinitely; retry failed scans after one monitor interval."""
+    if not scan_entry or not source_version:
+        return False
+    if scan_entry.get("source_version") != source_version:
+        return False
+    status = str(scan_entry.get("status", "")).upper()
+    if status in {"PARSED", "NO_MATCH", "VALIDATED", "SKIPPED"}:
+        return True
+    if status == "FAILED":
+        scanned_at = int(scan_entry.get("scanned_at", 0) or 0)
+        current = now_ms if now_ms is not None else int(
+            datetime.now(timezone.utc).timestamp() * 1000
+        )
+        return scanned_at > 0 and 0 <= current - scanned_at < failed_retry_ms
+    return False
 
 def is_recent_source_item(value: str, now: datetime | None = None) -> bool:
     """Only notify for newly published/updated records with a verifiable recent date."""
@@ -1641,27 +1670,28 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                 has_published_date = bool(item["source_last_updated"].strip())
                 same_version = previous.get("last_updated") == item["source_last_updated"]
                 needs_document_retry = bool(linked and previous and not previous.get("attachment_url"))
-                # Earlier monitor versions stored empty audience JSON. Reprocess those
-                # records once so existing notices are routed to the right cohorts.
-                needs_reclassification = bool(previous) and not previous.get("audience")
                 academic_candidate = is_calendar_event_candidate(item["title"], linked)
                 scan_entry = scanned_documents.get(source_key, {}) if scanned_documents is not None else {}
-                same_academic_source_version = (
-                    academic_candidate
-                    and bool(scan_entry)
-                    and scan_entry.get("source_version") == item_fingerprint
+                same_academic_source_version = is_academic_scan_reusable(
+                    scan_entry, item_fingerprint
                 )
+                # Reclassify legacy empty-audience rows once, unless this exact
+                # source version has already been scanned or is in retry cooldown.
+                needs_reclassification = (
+                    bool(previous) and not previous.get("audience")
+                    and not same_academic_source_version
+                )
+                # Cache every linked PDF, not only calendar documents. This stops
+                # staff notices, reviewed documents and AI failures being downloaded
+                # and reprocessed on every 20-minute monitor cycle.
                 needs_academic_scan = (
                     scanned_documents is not None
                     and bool(linked)
-                    and academic_candidate
                     and not same_academic_source_version
                 )
-
-                # Fingerprint new undated documents once. Academic-only sources use
-                # their persistent scan version instead of downloading every cycle.
                 needs_unknown_date_fingerprint = (
-                    not has_published_date and not previous and not same_academic_source_version
+                    not has_published_date and not previous
+                    and not same_academic_source_version
                 )
                 attachment_url = previous.get("attachment_url", "") if same_version else ""
                 data = None
@@ -1775,6 +1805,10 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                             source_url=item["source_link"] or item["source_page_url"],
                             source_hash=source_hash, trace=structured_trace,
                         )
+                        if structured_trace.get("status") == "FAILED":
+                            raise RuntimeError(
+                                structured_trace.get("reason") or "All academic AI providers failed."
+                            )
                         has_validated_records = any(structured_content.get(k) for k in ("assignments", "exams", "syllabus_topics"))
                         has_review_items = bool(structured_content.get("review"))
                         if not dry_run and structured_trace.get("status") == "VALIDATED" and (has_validated_records or has_review_items):
@@ -1807,6 +1841,8 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                             scanned_documents[source_key] = {
                                 "source_hash": source_hash,
                                 "source_version": item_fingerprint,
+                                "status": "PARSED" if structured_count + review_count else "NO_MATCH",
+                                "scanned_at": int(datetime.now(timezone.utc).timestamp() * 1000),
                             }
                     except Exception as route_exc:
                         failure_reason = str(route_exc)[:700]
@@ -1834,6 +1870,30 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                             )
                             if structured_result.get("review_error"):
                                 errors += 1
+                            elif scanned_documents is not None:
+                                try:
+                                    record_academic_scan(
+                                        api_url, service_key, source_key, source_hash,
+                                        item["source_link"] or item["source_page_url"],
+                                        0, "FAILED", source_version=item_fingerprint,
+                                    )
+                                except Exception as scan_exc:
+                                    errors += 1
+                                    print(f"WARNING failed to persist structured retry cooldown: {scan_exc}")
+                        if dry_run:
+                            scanned_documents[source_key] = {
+                                "source_hash": source_hash,
+                                "source_version": item_fingerprint,
+                                "status": "FAILED",
+                                "scanned_at": int(datetime.now(timezone.utc).timestamp() * 1000),
+                            }
+                        elif scanned_documents is not None and not structured_result.get("review_error"):
+                            scanned_documents[source_key] = {
+                                "source_hash": source_hash,
+                                "source_version": item_fingerprint,
+                                "status": "FAILED",
+                                "scanned_at": int(datetime.now(timezone.utc).timestamp() * 1000),
+                            }
                         print(
                             f"WARNING structured academic routing failed for {item['title']}; "
                             "document held for private review: " + failure_reason
@@ -1844,6 +1904,28 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                                       details={"title": item["title"], "review_records": 1,
                                                "review_persisted": not dry_run and not bool(structured_result.get("review_error")),
                                                "dry_run": dry_run})
+                if (
+                    data and scanned_documents is not None
+                    and not academic_candidate and not structured_candidate
+                    and source_key not in scanned_documents
+                ):
+                    scan_status = "NO_MATCH"
+                    if not dry_run:
+                        try:
+                            record_academic_scan(
+                                api_url, service_key, source_key, source_hash,
+                                item["source_link"] or item["source_page_url"],
+                                0, scan_status, source_version=item_fingerprint,
+                            )
+                        except Exception as scan_exc:
+                            errors += 1
+                            print(f"WARNING failed to persist non-academic scan cache: {scan_exc}")
+                    scanned_documents[source_key] = {
+                        "source_hash": source_hash,
+                        "source_version": item_fingerprint,
+                        "status": scan_status,
+                        "scanned_at": int(datetime.now(timezone.utc).timestamp() * 1000),
+                    }
                 classification = classify_content(
                     item["title"],
                     pdf_text + " " + item["source_page_url"] + " " + item["source_link"],
@@ -1980,14 +2062,20 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                             inserted = publish_academic_events(
                                 api_url, service_key, source_key, extracted_events
                             )
+                            scan_status = (
+                                "FAILED" if ai_trace.get("status") == "FAILED"
+                                else ("PARSED" if inserted else "NO_MATCH")
+                            )
                             record_academic_scan(
                                 api_url, service_key, source_key, source_hash,
-                                official_source_url, inserted, "PARSED" if inserted else "NO_MATCH",
+                                official_source_url, inserted, scan_status,
                                 source_version=item_fingerprint,
                             )
                             scanned_documents[source_key] = {
                                 "source_hash": source_hash,
                                 "source_version": item_fingerprint,
+                                "status": scan_status,
+                                "scanned_at": int(datetime.now(timezone.utc).timestamp() * 1000),
                             }
                         else:
                             inserted = len(extracted_events)
@@ -2010,10 +2098,25 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                                                "model": ai_trace.get("model", "")})
                     except Exception as exc:
                         ai_trace.update({"status": "FAILED", "reason": str(exc)[:700]})
-                        errors += 1
                         print(f"WARNING academic table extraction failed for {item['title']}: {exc}")
+                        if not dry_run:
+                            try:
+                                record_academic_scan(
+                                    api_url, service_key, source_key, source_hash,
+                                    item["source_link"] or item["source_page_url"],
+                                    0, "FAILED", source_version=item_fingerprint,
+                                )
+                            except Exception as scan_exc:
+                                errors += 1
+                                print(f"WARNING failed to persist calendar retry cooldown: {scan_exc}")
+                        scanned_documents[source_key] = {
+                            "source_hash": source_hash,
+                            "source_version": item_fingerprint,
+                            "status": "FAILED",
+                            "scanned_at": int(datetime.now(timezone.utc).timestamp() * 1000),
+                        }
                         monitor_event(api_url, service_key, run_id, "calendar",
-                                      f"Calendar extraction failed: {str(exc)[:500]}",
+                                      f"Calendar extraction failed; retry deferred: {str(exc)[:400]}",
                                       level="WARNING", details={"title": item["title"]})
                 decision = "UPDATED" if previous else "NEW"
                 if not route_only_document and not hold_for_review:
