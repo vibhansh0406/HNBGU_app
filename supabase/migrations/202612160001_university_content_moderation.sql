@@ -8,6 +8,26 @@ alter table public.study_resources
 create index if not exists notices_visible_created_idx
   on public.notices (section_key, is_hidden, created_at desc);
 
+-- Restrictive SELECT policy: existing audience policies remain intact, but
+-- held notices are not exposed through the REST API to ordinary students/admins.
+drop policy if exists notices_hold_visibility on public.notices;
+create policy notices_hold_visibility on public.notices
+  as restrictive
+  for select
+  to authenticated
+  using (
+    not is_hidden
+    or public.campusone_is_owner()
+    or exists (
+      select 1
+        from public.profiles p
+       where p.id = auth.uid()
+         and p.role = 'MODERATOR'
+         and p.is_moderator_approved is true
+         and coalesce(p.is_suspended, false) is false
+    )
+  );
+
 create or replace function public.admin_moderate_content(
   p_target_type text,
   p_target_id text,
