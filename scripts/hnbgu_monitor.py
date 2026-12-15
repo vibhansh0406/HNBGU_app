@@ -595,6 +595,11 @@ def find_pdf_link(row, page_url: str) -> str:
         href = anchor["href"].strip()
         if not href or href.startswith(("javascript:", "mailto:", "tel:", "#")):
             continue
+        decoded_href = unquote(href)
+        # The university sometimes exposes a shortened display URL with an
+        # ellipsis in the actual href. It can never resolve to the real PDF.
+        if "\u2026" in decoded_href or "..." in decoded_href:
+            continue
         candidate = urljoin(page_url, href)
         # External result portals may be linked from official HNBGU pages.
         # Preserve HTTPS destinations, but never crawl or download them.
@@ -692,7 +697,11 @@ def parse_source_page(url: str, allow_anchor_fallback: bool = False) -> list[dic
 
         # Newly added HNBGU sections may publish linked lists/cards instead of tables.
         for anchor in soup.select("main a[href], article a[href], .view-content a[href], ul a[href], table a[href]"):
-            candidate = urljoin(response.url, anchor["href"].strip())
+            raw_href = anchor["href"].strip()
+            decoded_href = unquote(raw_href)
+            if "\u2026" in decoded_href or "..." in decoded_href:
+                continue
+            candidate = urljoin(response.url, raw_href)
             parsed_candidate = urlparse(candidate)
             if parsed_candidate.scheme != "https" or not parsed_candidate.hostname:
                 continue
