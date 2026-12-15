@@ -102,7 +102,8 @@ class AIRouterTests(unittest.TestCase):
             "HNBGU_OPENROUTER_MODELS": "openrouter/free",
         })
         first_session = FakeSession([
-            FakeResponse(429, text="rate limit exceeded"),
+            FakeResponse(429, text="first Groq model rate limited"),
+            FakeResponse(429, text="alternate Groq model rate limited"),
             FakeResponse(200, {"choices": [{"message": {"content": "{}"}}]}),
         ])
         first = chat_completion(
@@ -113,7 +114,7 @@ class AIRouterTests(unittest.TestCase):
         self.assertEqual(_PROVIDER_COOLDOWNS["groq"], "HTTP_429")
         self.assertEqual(
             [model for _, model in first_session.posted_models],
-            ["groq-model-a", "openrouter/free"],
+            ["groq-model-a", "groq-model-b", "openrouter/free"],
         )
 
         second_session = FakeSession([
