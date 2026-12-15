@@ -22,6 +22,7 @@ from bs4 import BeautifulSoup
 
 BASE_DOMAIN = "hnbgu.ac.in"
 DISCOVERY_SEEDS = (
+    "https://www.hnbgu.ac.in/sitemap.xml",
     "https://www.hnbgu.ac.in/index.php/sitemap",
     "https://www.hnbgu.ac.in/",
 )
@@ -89,22 +90,52 @@ def is_relevant_source(url: str, label: str = "") -> bool:
     return any(keyword in candidate for keyword in SOURCE_KEYWORDS)
 
 
-def discover_source_pages() -> list[str]:
-    """Discover new official HNBGU content sections from the live sitemap and homepage.
+def extract_sitemap_locations(soup: BeautifulSoup, base_url: str) -> list[str]:
+    """Read XML sitemap loc values, keeping only official HNBGU HTTPS URLs."""
+    locations = []
+    for node in soup.find_all("loc"):
+        raw = node.get_text(" ", strip=True)
+        if not raw:
+            continue
+        candidate = canonical_url(urljoin(base_url, raw))
+        if allowed_url(candidate):
+            locations.append(candidate)
+    return list(dict.fromkeys(locations))
 
-    Only HTTPS HNBGU domains/subdomains are followed; arbitrary third-party links are
-    retained as text only when they appear in a record, never crawled.
+
+def discover_source_pages() -> list[str]:
+    """Discover newly added HNBGU source sections from XML sitemaps and HTML navigation.
+
+    New item URLs are not hardcoded. The crawl is limited to HTTPS HNBGU domains and
+    subdomains; external destinations are retained as outbound links but never crawled.
     """
     discovered: list[str] = []
-    for seed in DISCOVERY_SEEDS:
+    visited_sitemaps: set[str] = set()
+
+    def inspect_seed(seed: str, depth: int = 0) -> None:
+        if seed in visited_sitemaps or depth > 2:
+            return
+        visited_sitemaps.add(seed)
         response = None
         try:
             response = fetch(seed)
-            soup = BeautifulSoup(response.text, "html.parser")
-            for anchor in soup.select("a[href]"):
+            soup = BeautifulSoup(response.content, "xml")
+            locations = extract_sitemap_locations(soup, response.url)
+            for candidate in locations:
+                path = urlparse(candidate).path.lower()
+                if path.endswith(".xml") and depth < 2:
+                    inspect_seed(candidate, depth + 1)
+                elif is_relevant_source(candidate):
+                    discovered.append(candidate)
+
+            # HTML sitemaps and the homepage are handled alongside XML loc nodes.
+            html_soup = BeautifulSoup(response.text, "html.parser")
+            for anchor in html_soup.select("a[href]"):
                 candidate = canonical_url(urljoin(response.url, anchor["href"].strip()))
                 label = " ".join(anchor.get_text(" ", strip=True).split())
-                if not allowed_url(candidate) or candidate.rstrip("/") == canonical_url(response.url).rstrip("/"):
+                if not allowed_url(candidate):
+                    continue
+                if candidate.rstrip("/") == canonical_url(response.url).rstrip("/"):
                     continue
                 if is_relevant_source(candidate, label):
                     discovered.append(candidate)
@@ -114,22 +145,28 @@ def discover_source_pages() -> list[str]:
             if response is not None:
                 response.close()
 
-    # Include newly linked pagination URLs found by source collectors.
+    for seed in DISCOVERY_SEEDS:
+        inspect_seed(seed)
+
+    # Add pagination links from source pages discovered in the sitemap/navigation.
     pages = list(dict.fromkeys(discovered))
     for page_url in pages[:40]:
         response = None
         try:
             response = fetch(page_url, timeout=25)
             soup = BeautifulSoup(response.text, "html.parser")
-            for anchor in soup.select("a[href]"):
-                candidate = canonical_url(urljoin(response.url, anchor["href"].strip()))
+            for anchor in soup.select("a[href], link[rel='next']"):
+                href = anchor.get("href", "").strip()
+                if not href:
+                    continue
+                candidate = canonical_url(urljoin(response.url, href))
                 if not allowed_url(candidate):
                     continue
-                if not is_relevant_source(candidate, anchor.get_text(" ", strip=True)):
-                    continue
                 parsed = urlparse(candidate)
-                if "page=" in parsed.query:
-                    discovered.append(candidate)
+                label = " ".join(anchor.get_text(" ", strip=True).split())
+                if "page=" in parsed.query or is_relevant_source(candidate, label):
+                    if candidate != canonical_url(response.url):
+                        discovered.append(candidate)
         except Exception as exc:
             print(f"WARNING pagination discovery failed for {page_url}: {exc}")
         finally:
