@@ -1616,11 +1616,19 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     "source_hash": source_hash,
                     "pdf_bytes": len(data) if data else 0,
                     "pdf_text_preview": pdf_text[:1200],
-                    "ai_status": ai_trace.get("status", "NOT_INVOKED"),
-                    "ai_provider": ai_trace.get("provider", ""),
-                    "ai_model": ai_trace.get("model", ""),
-                    "ai_response": ai_trace.get("response", ""),
-                    "ai_attempts": ai_trace.get("attempts", []),
+                    "ai_status": (
+                        structured_trace.get("status", "NOT_INVOKED")
+                        if structured_candidate and structured_trace.get("status") != "NOT_INVOKED"
+                        else ai_trace.get("status", "NOT_INVOKED")
+                    ),
+                    "ai_provider": structured_trace.get("provider", "") or ai_trace.get("provider", ""),
+                    "ai_model": structured_trace.get("model", "") or ai_trace.get("model", ""),
+                    "ai_response": (
+                        str(structured_trace.get("response", "") or ai_trace.get("response", ""))[:6000]
+                    ),
+                    "ai_attempts": (
+                        list(structured_trace.get("attempts", [])) + list(ai_trace.get("attempts", []))
+                    )[:40],
                     "extracted_events": extracted_events,
                     "structured_ai_status": structured_trace.get("status", "NOT_INVOKED"),
                     "structured_ai_provider": structured_trace.get("provider", ""),
