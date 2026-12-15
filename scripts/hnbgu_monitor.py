@@ -1446,7 +1446,11 @@ def is_academic_scan_reusable(
     if scan_entry.get("source_version") != source_version:
         return False
     status = str(scan_entry.get("status", "")).upper()
-    if status in {"PARSED", "NO_MATCH", "VALIDATED", "SKIPPED"}:
+    if status in {
+        "PARSED", "NO_MATCH", "VALIDATED", "SKIPPED",
+        "CALENDAR_PARSED", "CALENDAR_NO_MATCH",
+        "STRUCTURED_ROUTED", "STRUCTURED_REVIEW",
+    }:
         return True
     if status == "FAILED":
         scanned_at = int(scan_entry.get("scanned_at", 0) or 0)
@@ -1675,6 +1679,12 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                 same_academic_source_version = is_academic_scan_reusable(
                     scan_entry, item_fingerprint
                 )
+                cached_scan_status = (
+                    str(scan_entry.get("status", "")).upper()
+                    if same_academic_source_version else ""
+                )
+                cached_structured_routed = cached_scan_status == "STRUCTURED_ROUTED"
+                cached_review_required = cached_scan_status in {"STRUCTURED_REVIEW", "FAILED"}
                 # Reclassify legacy empty-audience rows once, unless this exact
                 # source version has already been scanned or is in retry cooldown.
                 needs_reclassification = (
@@ -1721,8 +1731,11 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                 current_source_hash = (
                     hashlib.sha256(data).hexdigest()
                     if data else (
-                        previous.get("source_hash", item_fingerprint)
-                        if previous and not has_published_date else item_fingerprint
+                        previous.get("source_hash", "")
+                        if previous and previous.get("source_hash") else
+                        scan_entry.get("source_hash", "")
+                        if same_academic_source_version and scan_entry.get("source_hash") else
+                        item_fingerprint
                     )
                 )
 
@@ -1835,13 +1848,19 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                                     api_url, service_key, source_key, source_hash,
                                     item["source_link"] or item["source_page_url"],
                                     structured_count + review_count,
-                                    "PARSED" if structured_count + review_count else "NO_MATCH",
+                                    (
+                                        "STRUCTURED_REVIEW" if review_count else
+                                        "STRUCTURED_ROUTED" if structured_count else "NO_MATCH"
+                                    ),
                                     source_version=item_fingerprint,
                                 )
                             scanned_documents[source_key] = {
                                 "source_hash": source_hash,
                                 "source_version": item_fingerprint,
-                                "status": "PARSED" if structured_count + review_count else "NO_MATCH",
+                                "status": (
+                                    "STRUCTURED_REVIEW" if review_count else
+                                    "STRUCTURED_ROUTED" if structured_count else "NO_MATCH"
+                                ),
                                 "scanned_at": int(datetime.now(timezone.utc).timestamp() * 1000),
                             }
                     except Exception as route_exc:
@@ -1905,9 +1924,9 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                                                "review_persisted": not dry_run and not bool(structured_result.get("review_error")),
                                                "dry_run": dry_run})
                 if (
-                    data and scanned_documents is not None
+                    linked and scanned_documents is not None
                     and not academic_candidate and not structured_candidate
-                    and source_key not in scanned_documents
+                    and not same_academic_source_version and not pdf_fetch_failed
                 ):
                     scan_status = "NO_MATCH"
                     if not dry_run:
@@ -1939,7 +1958,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                 structured_published_count = sum(structured_result.get(k, 0) for k in ("assignments", "exams", "syllabus_topics"))
                 structured_proposed_count = sum(len(structured_content.get(k, [])) for k in ("assignments", "exams", "syllabus_topics"))
                 structured_review_count = len(structured_content.get("review", []))
-                route_only_document = should_suppress_notice_feed(
+                route_only_document = cached_structured_routed or should_suppress_notice_feed(
                     structured_candidate=structured_candidate,
                     ai_status=structured_trace.get("status", ""),
                     review_error=bool(structured_result.get("review_error")),
@@ -1950,7 +1969,8 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     title=item.get("title", ""),
                 )
                 hold_for_review = (
-                    should_hold_document_for_review(
+                    cached_review_required
+                    or should_hold_document_for_review(
                         structured_candidate=structured_candidate,
                         ai_status=structured_trace.get("status", ""),
                     )
@@ -1983,7 +2003,11 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                                   "Student-facing notice suppressed; academic document requires private manual review.",
                                   level="WARNING",
                                   details={"source_key": source_key, "review_records": structured_result.get("review", 0),
-                                           "reason": structured_trace.get("reason", "")[:400]})
+                                           "reason": (
+                                               classification.get("audience_review_reason", "")
+                                               or structured_trace.get("reason", "")
+                                               or "This source version is already queued for private review; retry is deferred."
+                                           )[:400]})
                 elif not route_only_document:
                     if not dry_run:
                         publish_notice(
@@ -2064,7 +2088,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                             )
                             scan_status = (
                                 "FAILED" if ai_trace.get("status") == "FAILED"
-                                else ("PARSED" if inserted else "NO_MATCH")
+                                else ("CALENDAR_PARSED" if inserted else "CALENDAR_NO_MATCH")
                             )
                             record_academic_scan(
                                 api_url, service_key, source_key, source_hash,
@@ -2146,6 +2170,8 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     "routing_reason": (
                         classification.get("audience_review_reason", "")
                         if classification.get("audience_review_required") else
+                        "Previously failed/uncertain source version remains in private review until its retry window expires."
+                        if cached_review_required else
                         "AI academic extraction failed; held for private manual review with no student-facing routing."
                         if hold_for_review else classification.get("routing_reason", "")
                     ),
@@ -2188,6 +2214,8 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                         if dry_run and hold_for_review else
                         classification.get("audience_review_reason", "Audience requires private review.")
                         if classification.get("audience_review_required") else
+                        "Previously failed/uncertain source version remains in private review until its retry window expires."
+                        if cached_review_required else
                         "Academic extraction failed; document held for private manual review, with no student-facing notice or push."
                         if hold_for_review else
                         "Diagnostic only: would route structured academic content; no student-facing content was changed."
