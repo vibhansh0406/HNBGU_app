@@ -10,6 +10,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -174,6 +176,8 @@ fun NoticeBoardScreen(
     val moderationViewModel: AdminViewModel = hiltViewModel()
     val moderationState by moderationViewModel.uiState.collectAsStateWithLifecycle()
     val canModerateContent = moderationState.identity.isSuperAdmin ||
+        (moderationState.profile.role == UserRole.ADMIN &&
+            moderationState.identity.can(AdminPermission.MODERATE_REPORTS)) ||
         (moderationState.profile.role == UserRole.MODERATOR &&
             moderationState.profile.isModeratorApproved &&
             moderationState.identity.can(AdminPermission.MODERATE_REPORTS))
@@ -402,6 +406,10 @@ fun NoticeBoardScreen(
                             onClick = {
                                 if (!notice.isRead) onMarkNoticeRead(notice.id)
                                 selectedNoticeId = notice.id
+                            },
+                            canModerateContent = canModerateContent,
+                            onModerateContent = { action ->
+                                moderationViewModel.moderateSharedContent("NOTICE", notice.id, action)
                             }
                         )
                     }
@@ -442,7 +450,7 @@ private fun NoticeEmptyState(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 private fun NoticeListCard(
     notice: NoticeItem,
@@ -453,8 +461,13 @@ private fun NoticeListCard(
     var showContentActions by remember(notice.id) { mutableStateOf(false) }
     var confirmDelete by remember(notice.id) { mutableStateOf(false) }
     C1SurfaceCard(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
+        onClick = null,
+        modifier = Modifier.fillMaxWidth().combinedClickable(
+            onClick = onClick,
+            onLongClick = {
+                if (canModerateContent && onModerateContent != null) showContentActions = true
+            }
+        ),
         containerColor = MaterialTheme.colorScheme.surface,
         borderColor = if (!notice.isRead) {
             MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
