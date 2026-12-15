@@ -2,7 +2,7 @@ import os
 import unittest
 from unittest.mock import patch
 
-from hnbgu_ai_router import chat_completion
+from hnbgu_ai_router import chat_completion, has_configured_provider_key
 
 
 class FakeResponse:
@@ -71,6 +71,20 @@ class AIRouterTests(unittest.TestCase):
         result = chat_completion([{"role": "user", "content": "test"}], session=session)
         self.assertEqual(result["_campusone_ai_provider"], "openrouter")
         self.assertIn("router-model", [model for _, model in session.posted_models])
+
+    def test_each_supported_provider_key_enables_ai_fallback(self):
+        supported_keys = ("GROQ_API_KEY", "OPENROUTER_API_KEY", "GEMINI_API_KEY", "SAMBANOVA_API_KEY")
+        for key in supported_keys:
+            with self.subTest(key=key):
+                with patch.dict(os.environ, {key: "test-key"}, clear=True):
+                    self.assertTrue(has_configured_provider_key())
+
+    def test_retired_provider_keys_do_not_enable_ai_fallback(self):
+        retired_keys = ("CEREBRAS_API_KEY", "TOGETHER_API_KEY", "FIREWORKS_API_KEY", "MISTRAL_API_KEY")
+        for key in retired_keys:
+            with self.subTest(key=key):
+                with patch.dict(os.environ, {key: "test-key"}, clear=True):
+                    self.assertFalse(has_configured_provider_key())
 
     def test_no_keys_fails_with_actionable_message(self):
         with patch.dict(os.environ, {"HNBGU_AI_PROVIDER_ORDER": "groq"}, clear=True):
