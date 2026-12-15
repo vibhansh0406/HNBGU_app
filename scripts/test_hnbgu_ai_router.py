@@ -37,7 +37,7 @@ class AIRouterTests(unittest.TestCase):
     def tearDown(self):
         for key in (
             "HNBGU_AI_PROVIDER_ORDER", "GROQ_API_KEY", "OPENROUTER_API_KEY",
-            "SAMBANOVA_API_KEY",
+            "SAMBANOVA_API_KEY", "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID",
             "HNBGU_GROQ_MODELS", "HNBGU_OPENROUTER_MODELS",
         ):
             os.environ.pop(key, None)
@@ -190,11 +190,50 @@ class AIRouterTests(unittest.TestCase):
         self.assertEqual(result["_campusone_ai_provider"], "openrouter")
 
     def test_each_supported_provider_key_enables_ai_fallback(self):
-        supported_keys = ("GROQ_API_KEY", "OPENROUTER_API_KEY", "SAMBANOVA_API_KEY")
+        supported_keys = ("GROQ_API_KEY", "OPENROUTER_API_KEY", "SAMBANOVA_API_KEY", "CLOUDFLARE_API_TOKEN")
         for key in supported_keys:
             with self.subTest(key=key):
                 with patch.dict(os.environ, {key: "test-key"}, clear=True):
                     self.assertTrue(has_configured_provider_key())
+
+    def test_cloudflare_provider_uses_account_scoped_workers_ai_endpoint(self):
+        os.environ.update({
+            "HNBGU_AI_PROVIDER_ORDER": "cloudflare",
+            "CLOUDFLARE_API_TOKEN": "test-cloudflare-token",
+            "CLOUDFLARE_ACCOUNT_ID": "0123456789abcdef0123456789abcdef",
+            "HNBGU_CLOUDFLARE_MODELS": "@cf/meta/llama-3.1-8b-instruct",
+        })
+        session = FakeSession([
+            FakeResponse(200, {"choices": [{"message": {"content": "{\\"ok\\":true}"}}]}),
+        ])
+        result = chat_completion([{"role": "user", "content": "test"}], session=session)
+        self.assertEqual(result["_campusone_ai_provider"], "cloudflare")
+        self.assertEqual(session.posted_models[0][0], "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/ai/v1/chat/completions")
+
+    def test_cloudflare_quota_failure_skips_remaining_models_and_falls_back(self):
+        os.environ.update({
+            "HNBGU_AI_PROVIDER_ORDER": "cloudflare,groq",
+            "CLOUDFLARE_API_TOKEN": "test-cloudflare-token",
+            "CLOUDFLARE_ACCOUNT_ID": "0123456789abcdef0123456789abcdef",
+            "GROQ_API_KEY": "test-groq",
+            "HNBGU_CLOUDFLARE_MODELS": "@cf/meta/llama-3.1-8b-instruct,@cf/openai/gpt-oss-20b",
+            "HNBGU_GROQ_MODELS": "backup-model",
+        })
+        session = FakeSession([
+            FakeResponse(429, text="rate limit"),
+            FakeResponse(200, {"choices": [{"message": {"content": "{}"}}]}),
+        ])
+        result = chat_completion([{"role": "user", "content": "test"}], session=session)
+        self.assertEqual(result["_campusone_ai_provider"], "groq")
+        self.assertEqual(len(session.posted_models), 2)
+
+    def test_cloudflare_missing_account_id_is_skipped(self):
+        with patch.dict(os.environ, {
+            "HNBGU_AI_PROVIDER_ORDER": "cloudflare",
+            "CLOUDFLARE_API_TOKEN": "test-token",
+        }, clear=True):
+            with self.assertRaisesRegex(RuntimeError, "All configured AI routes failed"):
+                chat_completion([{"role": "user", "content": "test"}], session=FakeSession([]))
 
     def test_retired_provider_keys_do_not_enable_ai_fallback(self):
         retired_keys = ("GEMINI_API_KEY", "CEREBRAS_API_KEY", "TOGETHER_API_KEY", "FIREWORKS_API_KEY", "MISTRAL_API_KEY")
