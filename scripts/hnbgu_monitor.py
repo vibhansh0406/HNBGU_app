@@ -463,7 +463,10 @@ def classify(title: str) -> tuple[str, bool]:
         return "EXAM", important
     if any(k in text for k in ("admission", "counselling", "counseling", "merit list", "hostel", "registration")):
         return "ACADEMIC", any(k in text for k in ("last date", "date extension", "merit list", "counselling schedule"))
-    if any(k in text for k in ("syllabus", "academic calendar", "internal", "semester", "course", "holiday")):
+    if any(k in text for k in (
+        "syllabus", "academic calendar", "academic session", "commencement of classes",
+        "commencement of academic session", "internal", "semester", " sem ", "course", "holiday",
+    )):
         return "ACADEMIC", any(k in text for k in ("holiday list", "university closed", "last date", "revised calendar"))
     if any(k in text for k in ("placement", "internship", "job", "recruitment")):
         return "PLACEMENT", any(k in text for k in ("last date", "interview", "walk-in"))
@@ -606,6 +609,7 @@ def is_student_academic_document_candidate(title: str, pdf_text: str = "") -> bo
     academic_context = bool(re.search(
         r"\b(date\s*sheet|datesheet|timetable|time\s*table|exam(?:ination)?|"
         r"assignment|course\s*work|syllabus|curriculum|admission|entrance|"
+        r"academic\s+session|commencement\s+of\s+classes|"
         r"semester|question\s+paper)\b",
         title_text,
         re.IGNORECASE,
