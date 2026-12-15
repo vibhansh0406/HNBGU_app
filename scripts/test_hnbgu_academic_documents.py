@@ -147,6 +147,11 @@ class AcademicDocumentTests(unittest.TestCase):
         self.assertEqual(len(events), 1)
         self.assertEqual(events[0]["audience"]["courseIds"], ["bsc_bot"])
 
+    def test_bds_mds_programmes_are_not_mapped_to_overlapping_ug_subjects(self):
+        self.assertIsNone(course_scope("BDS Microbiology"))
+        self.assertIsNone(course_scope("M.D.S. Microbiology"))
+        self.assertIsNone(course_scope("B.D.S. Oral Surgery"))
+
     def test_postgraduate_botany_is_not_routed_to_bsc_botany(self):
         events = parse_tables_to_events(
             [[["Date", "Paper"], ["15/12/2026", "M.Sc. Botany Paper I"]]],

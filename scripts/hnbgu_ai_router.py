@@ -38,6 +38,11 @@ PROVIDERS: dict[str, Provider] = {
     )),
 }
 
+# A model returning a not-found/decommissioned response is not retried for every
+# subsequent PDF in this monitor process. Rate limits remain uncached.
+_RETIRED_MODELS: dict[str, set[str]] = {name: set() for name in PROVIDERS}
+_PROVIDER_COOLDOWNS: dict[str, str] = {}
+
 TRANSIENT_STATUS = {408, 409, 425, 429, 500, 502, 503, 504}
 MODEL_ERROR_MARKERS = (
     "model_not_found", "model not found", "unknown model", "model is retired",
@@ -142,21 +147,28 @@ def _candidate_models(provider: Provider, api_key: str, session: requests.Sessio
     configured = _models_for(provider)
     live = _discover_models(provider, api_key, session)
     if live is None:
-        # Catalogue endpoints are not always available; keep known-good IDs usable.
-        return configured
+        # Catalogue endpoints are not always available; keep configured IDs usable,
+        # but still skip models already confirmed retired by an earlier 404.
+        retired = _RETIRED_MODELS.setdefault(provider.name, set())
+        return [model for model in configured if model not in retired][:8]
     if provider.name == "openrouter":
         # Only free IDs and the free router alias may ever be attempted.
         free_ids = {model for model in live if model.endswith(":free")}
         discovered = _rank_live_models(free_ids, provider.name)
         preferred = ["openrouter/free"] + discovered
-        return list(dict.fromkeys(preferred + [m for m in configured if m == "openrouter/free" or m.endswith(":free")]))[:8]
-
-    # Prefer the live catalogue over static IDs. This automatically picks up newly
-    # released provider models on the next scheduled run; configured IDs remain a
-    # fallback if the catalogue is incomplete or the new model is incompatible.
-    discovered = _rank_live_models(live, provider.name)
-    candidates = discovered + [model for model in configured if model not in live]
-    return list(dict.fromkeys(candidates))[:8]
+        candidates = list(dict.fromkeys(
+            preferred + [m for m in configured if m == "openrouter/free" or m.endswith(":free")]
+        ))
+    else:
+        # Prefer the live catalogue over static IDs. This automatically picks up newly
+        # released provider models on the next scheduled run; configured IDs remain a
+        # fallback if the catalogue is incomplete or the new model is incompatible.
+        discovered = _rank_live_models(live, provider.name)
+        candidates = list(dict.fromkeys(
+            discovered + [model for model in configured if model not in live]
+        ))
+    retired = _RETIRED_MODELS.setdefault(provider.name, set())
+    return [model for model in candidates if model not in retired][:8]
 
 
 def _is_model_error(status: int, body: str) -> bool:
@@ -178,12 +190,22 @@ def chat_completion(
     failures: list[str] = []
     attempt_log: list[dict[str, str | int]] = []
     attempted = 0
+    configured_keys = 0
 
     for provider_name in _provider_order():
         provider = PROVIDERS[provider_name]
         api_key = os.getenv(provider.key_env, "").strip()
         if not api_key:
             attempt_log.append({"provider": provider.name, "model": "", "status": "SKIPPED_NO_KEY"})
+            continue
+        configured_keys += 1
+        cooldown_reason = _PROVIDER_COOLDOWNS.get(provider.name)
+        if cooldown_reason:
+            attempt_log.append({
+                "provider": provider.name, "model": "",
+                "status": "SKIPPED_PROVIDER_COOLDOWN",
+                "reason": cooldown_reason,
+            })
             continue
 
         models = _candidate_models(provider, api_key, http)
@@ -293,12 +315,27 @@ def chat_completion(
                 attempt["status"] = f"HTTP_{response.status_code}"
                 attempt["http_status"] = response.status_code
                 failures.append(f"{provider.name}/{model}: HTTP {response.status_code}")
-                # Invalid credentials/account permissions won't improve by trying
-                # every model on this same provider; move to the next provider.
-                if response.status_code in (401, 403):
+                # Provider-level auth, payment and rate-limit responses are
+                # cached for this monitor process. Repeating them for every PDF
+                # only burns free-tier quota and delays the remaining providers.
+                if response.status_code in (401, 402, 403, 429):
+                    # OpenRouter's free router alias can be rate-limited while
+                    # individual :free model IDs remain usable. Try those models
+                    # before cooling down the whole provider.
+                    if (
+                        provider.name == "openrouter"
+                        and model == "openrouter/free"
+                        and response.status_code == 429
+                    ):
+                        failures.append("openrouter/free router alias rate-limited; trying direct free model IDs")
+                        continue
+                    _PROVIDER_COOLDOWNS[provider.name] = f"HTTP_{response.status_code}"
                     break
                 # Model removed/deprecated: immediately try the next model.
-                if _is_model_error(response.status_code, body) or response.status_code in TRANSIENT_STATUS:
+                if _is_model_error(response.status_code, body):
+                    _RETIRED_MODELS.setdefault(provider.name, set()).add(model)
+                    continue
+                if response.status_code in TRANSIENT_STATUS:
                     continue
                 # Other request/schema errors are provider-level for this attempt.
                 break
@@ -316,8 +353,12 @@ def chat_completion(
                 continue
 
     if attempted == 0:
-        raise AIProviderError(
-            "No AI provider key is configured. Add at least one of GROQ_API_KEY, "
-            "OPENROUTER_API_KEY or SAMBANOVA_API_KEY.", attempt_log
-        )
+        if configured_keys == 0:
+            message = (
+                "No AI provider key is configured. Add at least one of GROQ_API_KEY, "
+                "OPENROUTER_API_KEY or SAMBANOVA_API_KEY."
+            )
+        else:
+            message = "All configured AI providers are unavailable or in cooldown for this monitor run."
+        raise AIProviderError(message, attempt_log)
     raise AIProviderError("All configured AI routes failed: " + "; ".join(failures[-12:]), attempt_log)

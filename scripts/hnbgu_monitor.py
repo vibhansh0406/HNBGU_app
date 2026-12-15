@@ -72,7 +72,8 @@ SESSION.mount("https://", ADAPTER)
 SESSION.mount("http://", ADAPTER)
 
 PDF_RETRY_POLICY = Retry(
-    total=1, connect=1, read=0, status=1, backoff_factor=0.2,
+    total=2, connect=2, read=1, status=2, backoff_factor=0.4,
+    respect_retry_after_header=True,
     status_forcelist=(408, 425, 429, 500, 502, 503, 504),
     allowed_methods=frozenset({"GET"}),
     raise_on_status=False,
@@ -190,6 +191,98 @@ def source_version_fingerprint(item: dict) -> str:
         )).encode("utf-8")
     ).hexdigest()
 
+
+
+def source_item_key(item: dict) -> str:
+    """Build a stable key for linked and unlinked source rows.
+
+    Rows without a downloadable URL still need a deterministic identity.
+    Optional source fields are read defensively so one sparse row cannot
+    abort processing of an entire listing page.
+    """
+    linked = str(item.get("source_link") or "").strip()
+    if linked:
+        identity = canonical_url(linked)
+    else:
+        identity = "\n".join((
+            canonical_url(str(item.get("source_page_url") or "")),
+            " ".join(str(item.get("title") or "").casefold().split()),
+            str(item.get("source_last_updated") or "").strip(),
+        ))
+    return hashlib.sha256(identity.encode("utf-8")).hexdigest()
+
+
+def should_suppress_notice_feed(
+    *,
+    structured_candidate: bool,
+    ai_status: str,
+    review_error: bool,
+    proposed_count: int,
+    review_count: int,
+    published_count: int,
+    dry_run: bool,
+    title: str,
+) -> bool:
+    """Suppress a duplicate notice only when structured content really routes.
+
+    Review-only documents and mixed valid/review proposals are not published
+    atomically, so their general notice must remain visible.
+    """
+    title_is_dedicated = bool(re.search(
+        r"\b(assignment|assignments|project work|submission deadline|last date (of|for) submission|deadline|date sheet|datesheet|examination schedule|exam time table|scheme of examination|syllabus|curriculum|course structure|course curriculum|unit[- ]wise|course outline)\b",
+        title or "",
+        re.I,
+    ))
+    structured_publishable = (
+        dry_run and proposed_count > 0 and review_count == 0
+    ) or (
+        not dry_run and published_count > 0
+    )
+    return bool(
+        structured_candidate
+        and ai_status == "VALIDATED"
+        and not review_error
+        and structured_publishable
+        and title_is_dedicated
+    )
+
+
+def build_structured_failure_review(
+    source_key: str,
+    source_url: str,
+    source_hash: str,
+    title: str,
+    reason: str,
+    pdf_text: str = "",
+) -> dict:
+    """Create one idempotent private-review entry when AI routing is unavailable."""
+    review_id = hashlib.sha256(
+        f"{source_key}|{source_hash}|ai-extraction-failed".encode("utf-8")
+    ).hexdigest()[:32]
+    return {
+        "id": f"hnbgu_review_{review_id}",
+        "source_document_key": source_key,
+        "source_url": source_url,
+        "source_hash": source_hash,
+        "proposed_category": "UNCLASSIFIED",
+        "confidence": 0,
+        "reason": (
+            "Automatic academic extraction failed. Manual course, semester and "
+            "content-category verification is required before student-facing routing. "
+            + (reason or "AI extraction unavailable.")
+        )[:500],
+        "extracted_payload": {
+            "document_title": title[:500],
+            "extraction_status": "FAILED",
+            "failure_reason": (reason or "AI extraction unavailable.")[:700],
+            "pdf_text_preview": (pdf_text or "")[:8000],
+        },
+    }
+
+
+def should_hold_document_for_review(*, structured_candidate: bool, ai_status: str) -> bool:
+    """Fail closed for academic PDFs when structured extraction did not complete."""
+    return bool(structured_candidate and ai_status == "FAILED")
 
 def extract_sitemap_locations(soup: BeautifulSoup, base_url: str) -> list[str]:
     """Read XML sitemap loc values, keeping only official HNBGU HTTPS URLs."""
@@ -400,13 +493,114 @@ def extract_pdf_text(data: bytes, max_pages: int = 8) -> str:
         return ""
 
 
+
+def semester_scope_from_text(value: str) -> list[int]:
+    """Return semester numbers explicitly evidenced by a title or document text."""
+    text = " ".join((value or "").casefold().split())
+    if re.search(r"\bodd\s*(?:semester|sem\.?)\b", text):
+        return [1, 3, 5, 7]
+    if re.search(r"\beven\s*(?:semester|sem\.?)\b", text):
+        return [2, 4, 6, 8]
+
+    mapping = {
+        "first": 1, "1st": 1,
+        "second": 2, "2nd": 2,
+        "third": 3, "3rd": 3,
+        "fourth": 4, "4th": 4,
+        "fifth": 5, "5th": 5,
+        "sixth": 6, "6th": 6,
+        "seventh": 7, "7th": 7,
+        "eighth": 8, "8th": 8,
+        "i": 1, "ii": 2, "iii": 3, "iv": 4,
+        "v": 5, "vi": 6, "vii": 7, "viii": 8,
+    }
+    pattern = re.compile(
+        r"\b(?:semester|sem\.?)\s*(1st|2nd|3rd|4th|5th|6th|7th|8th|"
+        r"first|second|third|fourth|fifth|sixth|seventh|eighth|"
+        r"1|2|3|4|5|6|7|8|i{1,3}|iv|v|vi|vii|viii)\b"
+        r"|\b(1st|2nd|3rd|4th|5th|6th|7th|8th|"
+        r"first|second|third|fourth|fifth|sixth|seventh|eighth|"
+        r"1|2|3|4|5|6|7|8|i{1,3}|iv|v|vi|vii|viii)\s*(?:semester|sem\.?)\b",
+        re.I,
+    )
+    result: list[int] = []
+    for match in pattern.finditer(text):
+        raw = (match.group(1) or match.group(2) or "").casefold()
+        number = int(raw) if raw.isdigit() else mapping.get(raw)
+        if number in range(1, 9) and number not in result:
+            result.append(number)
+    return result
+
+
+def is_student_academic_document_candidate(title: str, pdf_text: str = "") -> bool:
+    """Identify student academic PDFs without mistaking staff exams/recruitment for student content."""
+    title_text = " ".join((title or "").casefold().split())
+    staff_or_governance = bool(re.search(
+        r"\b(recruitment|promotion|staff|employee|non[- ]?teaching|"
+        r"assistant registrar|registrar|driver post|ldce|group[- ]?[abc]\s+posts?|"
+        r"guest faculty|faculty recruitment|research associate|research assistant|"
+        r"junior research fellow|jrf|project assistant|field worker|"
+        r"roster|convocation|academic council|executive council)\b",
+        title_text,
+        re.IGNORECASE,
+    ))
+    if staff_or_governance:
+        return False
+    title_candidate = bool(re.search(
+        r"\b(assignment|assignments|project work|submission deadline|"
+        r"last date (?:of|for) submission|date sheet|datesheet|"
+        r"examination schedule|exam time table|exam form|examination form|"
+        r"form submission|date extension of examination|exam center|"
+        r"examination cent(?:er|re)|scheme of examination|"
+        r"syllabus|curriculum|course structure|course curriculum|"
+        r"unit[- ]wise|course outline|internal assessment|internal theory|"
+        r"internal[- ]external|student assessment|semester examination|"
+        r"odd semester|even semester)\b",
+        title_text,
+        re.IGNORECASE,
+    ))
+    if title_candidate:
+        return True
+    # Do not promote arbitrary notices to academic documents because the PDF
+    # happens to mention an exam/assignment in a footer or unrelated section.
+    academic_context = bool(re.search(
+        r"\b(date\s*sheet|datesheet|timetable|time\s*table|exam(?:ination)?|"
+        r"assignment|course\s*work|syllabus|curriculum|admission|entrance|"
+        r"semester|question\s+paper)\b",
+        title_text,
+        re.IGNORECASE,
+    ))
+    pdf_candidate = bool(re.search(
+        r"\b(assignment|assignments|project work|submission deadline|"
+        r"last date (?:of|for) submission|date sheet|datesheet|"
+        r"examination schedule|exam time table|exam form|examination form|"
+        r"form submission|exam center|examination cent(?:er|re)|"
+        r"scheme of examination|syllabus|curriculum|course structure|"
+        r"course curriculum|unit[- ]wise|course outline|internal theory|"
+        r"internal[- ]external)\b",
+        (pdf_text or "")[:5000],
+        re.IGNORECASE,
+    ))
+    return academic_context and pdf_candidate
+
 def classify_content(title: str, pdf_text: str = "") -> dict:
     """Classify content, its importance and academic audience using evidence in title/PDF."""
     title_text = " ".join((title or "").lower().split())
     evidence = " ".join((title_text, (pdf_text or "")[:12000].lower()))
     category, title_important = classify(title_text)
     context_category, _ = classify(evidence)
-    if category == "GENERAL" and context_category != "GENERAL":
+    # A PDF can contain unrelated course/exam tables or references. Only let
+    # document text refine a generic title when the title itself identifies an
+    # academic document type; convocation, recruitment and governance notices
+    # must not inherit EXAM/ASSIGNMENT labels from incidental PDF text.
+    academic_title_context = bool(re.search(
+        r"\b(date\s*sheet|datesheet|timetable|time\s*table|exam(?:ination)?|"
+        r"assignment|course\s*work|syllabus|admission|entrance|result|"
+        r"academic\s+calendar|semester|question\s+paper)\b",
+        title_text,
+        flags=re.IGNORECASE,
+    ))
+    if category == "GENERAL" and context_category != "GENERAL" and academic_title_context:
         category = context_category
     important_terms = (
         "revised date sheet", "revised datesheet", "date sheet", "datesheet",
@@ -415,7 +609,7 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
         "extension of date", "merit list", "counselling schedule", "counseling schedule",
         "holiday list", "university closed",
     )
-    important = title_important or any(term in evidence for term in important_terms)
+    important = title_important or any(term in title_text for term in important_terms)
     # Only genuinely time-sensitive exam/result/application changes send a push.
     notify_terms = (
         "date sheet", "datesheet", "admit card", "result", "back paper",
@@ -423,26 +617,29 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
         "date extended", "extension of date", "merit list", "counselling schedule",
         "counseling schedule",
     )
-    notify = any(term in evidence for term in notify_terms)
+    # Push decisions must be supported by the source title, not a stray
+    # deadline/result phrase elsewhere in a multi-page PDF.
+    notify = any(term in title_text for term in notify_terms)
     if category == "GENERAL" and "holiday" in evidence:
         category = "ACADEMIC"
 
-    semester_evidence = title_text + " " + (pdf_text or "")[:6000].lower()
-    semester_match = re.search(
-        r"\b(?:semester|sem\.?)\s*(1|2|3|4|5|6|7|8|i{1,3}|iv|v|vi|vii|viii)\b",
-        semester_evidence,
-        flags=re.IGNORECASE,
+    # Prefer the title. Use PDF evidence only when it identifies one semester
+    # (or explicitly says Odd/Even Semester); do not cross-combine mixed tables.
+    semester_values = semester_scope_from_text(title_text)
+    if not semester_values and pdf_text and academic_title_context:
+        pdf_semesters = semester_scope_from_text((pdf_text or "")[:6000])
+        if len(pdf_semesters) == 1 or pdf_semesters in ([1, 3, 5, 7], [2, 4, 6, 8]):
+            semester_values = pdf_semesters
+    semester = semester_values[0] if len(semester_values) == 1 else None
+    semester_label = (
+        f"Semester {semester_values[0]}" if len(semester_values) == 1
+        else ("Semesters " + ", ".join(map(str, semester_values)) if semester_values else "")
     )
-    semester_map = {"i": 1, "ii": 2, "iii": 3, "iv": 4, "v": 5, "vi": 6, "vii": 7, "viii": 8}
-    semester = None
-    if semester_match:
-        raw = semester_match.group(1).lower()
-        semester = int(raw) if raw.isdigit() else semester_map.get(raw)
 
-    # Avoid routing postgraduate notices to undergraduate B.Sc. cohorts simply
-    # because the subject name overlaps (for example, M.Sc. Botany).
+    # Avoid routing unmapped postgraduate/clinical notices to undergraduate
+    # cohorts simply because a subject name overlaps (for example, MDS Microbiology).
     postgraduate = bool(re.search(
-        r"\b(m\.?\s*sc\.?|m\.?\s*a\.?|m\.?\s*com\.?|m\.?\s*tech\.?|m\.?\s*pharm\.?|m\.?\s*lib\.?|mca|mba|ll\.?m\.?|ph\.?d\.?|master(?:'s)?|postgraduate|post-graduate|\bpg\b)",
+        r"\b(m\.?\s*sc\.?|m\.?\s*a\.?|m\.?\s*com\.?|m\.?\s*tech\.?|m\.?\s*pharm\.?|m\.?\s*lib\.?|mca|mba|ll\.?m\.?|ph\.?d\.?|master(?:'s)?|postgraduate|post-graduate|\bpg\b|b\.?\s*d\.?\s*s\.?|m\.?\s*d\.?\s*s\.?)",
         title_text,
         flags=re.IGNORECASE,
     ))
@@ -460,16 +657,27 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
         title_text,
         flags=re.IGNORECASE,
     ))
-    if postgraduate:
-        # Postgraduate programmes are not part of the app's verified 33-course
-        # UG catalogue. Never misroute them to a similarly named UG department.
+    # A generic "professional courses" title may cover several unrelated
+    # programmes. A single course name found in the first PDF pages is not
+    # enough evidence to narrow that notice to one course.
+    generic_professional = bool(re.search(
+        r"\bprofessional\s+(?:courses?|programmes?|programs?)\b",
+        title_text,
+        flags=re.IGNORECASE,
+    ))
+    if postgraduate or generic_professional:
+        # Unmapped postgraduate/clinical and multi-programme professional
+        # notices are not safely inferable from an overlapping subject word.
         matched_courses = []
     elif explicit_non_bsc_degree and not explicit_bsc:
         matched_courses = [course_id for course_id in matched_courses if not course_id.startswith("bsc_")]
 
     # If the title is broad (for example, "Date sheet for programmes"), use the
     # opening PDF pages only when the title itself did not identify a course.
-    if not matched_courses and pdf_text and not postgraduate and not explicit_non_bsc_degree:
+    if (
+        not matched_courses and pdf_text and academic_title_context
+        and not postgraduate and not generic_professional and not explicit_non_bsc_degree
+    ):
         first_pages = (pdf_text or "")[:6000].lower()
         matched_courses = [
             course_id for course_id, pattern in COURSE_PATTERNS.items()
@@ -488,14 +696,14 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
             "campuses": [],
             "allCourses": False,
             "courseIds": list(dict.fromkeys(matched_courses)),
-            "allSemesters": semester is None,
-            "semesters": [] if semester is None else [semester],
+            "allSemesters": not bool(semester_values),
+            "semesters": semester_values,
             "allSections": True,
             "sections": [],
         }
         scope = ", ".join(matched_courses)
-        if semester is not None:
-            scope += f" · Semester {semester}"
+        if semester_label:
+            scope += f" · {semester_label}"
     elif generic_bsc:
         audience = {
             "isEntireUniversity": False,
@@ -503,13 +711,13 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
             "campuses": [],
             "allCourses": False,
             "courseIds": list(BSC_COURSE_IDS),
-            "allSemesters": semester is None,
-            "semesters": [] if semester is None else [semester],
+            "allSemesters": not bool(semester_values),
+            "semesters": semester_values,
             "allSections": True,
             "sections": [],
         }
-        scope = "All B.Sc. programmes" + (f" · Semester {semester}" if semester is not None else "")
-    elif semester is not None and not postgraduate:
+        scope = "All B.Sc. programmes" + (f" · {semester_label}" if semester_label else "")
+    elif semester_values and not postgraduate:
         audience = {
             "isEntireUniversity": False,
             "allCampuses": True,
@@ -517,30 +725,45 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
             "allCourses": True,
             "courseIds": [],
             "allSemesters": False,
-            "semesters": [semester],
+            "semesters": semester_values,
             "allSections": True,
             "sections": [],
         }
-        scope = f"All courses · Semester {semester}"
+        scope = f"All courses · {semester_label}"
     else:
         audience = {"isEntireUniversity": True}
         scope = "Entire HNBGU"
-    # We cannot safely target a postgraduate programme until its course ID is
-    # present in the verified CampusOne catalogue. Keep it visible for review,
-    # but do not send an undergraduate-wide push or label it as confirmed important.
-    if postgraduate and not matched_courses:
+    # Do not narrow a multi-programme professional notice to one UG cohort
+    # merely because its PDF happens to mention that course first.
+    semester_only_scope = bool(
+        semester_values and not matched_courses and not generic_bsc
+        and not postgraduate and not generic_professional
+    )
+    audience_review_required = bool(
+        ((postgraduate or generic_professional) and not matched_courses)
+        or semester_only_scope
+    )
+    if audience_review_required:
         important = False
         notify = False
-        scope = "Audience review required · Entire HNBGU"
+        scope = (
+            "Audience review required · Professional programmes"
+            if generic_professional else
+            f"Audience review required · {semester_label}; course not identified"
+            if semester_only_scope else
+            "Audience review required · Entire HNBGU"
+        )
     priority = "HIGH" if important else "NORMAL"
     if matched_courses:
         routing_reason = "Title/PDF evidence matched the verified course catalogue patterns."
     elif generic_bsc:
         routing_reason = "A generic B.Sc. signal was found; routed to the verified B.Sc. course set."
-    elif semester is not None and not postgraduate:
-        routing_reason = "Semester was identified, but no verified course was identified; routed to all courses in that semester."
+    elif semester_only_scope:
+        routing_reason = "Semester scope was identified without a verified course; held for private audience review instead of broadcasting across all courses."
+    elif semester_values and not postgraduate:
+        routing_reason = "Semester scope was explicitly identified."
     elif postgraduate:
-        routing_reason = "Postgraduate programme is outside the verified UG catalogue; audience requires manual review."
+        routing_reason = "Postgraduate/clinical programme is outside the verified course catalogue; audience requires manual review."
     else:
         routing_reason = "No verified course or semester scope was identified; retained as university-wide."
     matched_important = next((term for term in important_terms if term in evidence), "")
@@ -554,8 +777,8 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
         f"Push keyword matched: {matched_notify}"
         if matched_notify else "No urgent exam/result/deadline push keyword matched."
     )
-    if postgraduate and not matched_courses:
-        notify_reason = "Push suppressed: postgraduate audience is not mapped to a verified course ID."
+    if audience_review_required:
+        notify_reason = "Push suppressed: programme/cohort scope is not mapped to a verified course ID."
     return {
         "category": category,
         "important": important,
@@ -566,6 +789,7 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
         "routing_reason": routing_reason,
         "importance_reason": importance_reason,
         "notify_reason": notify_reason,
+        "audience_review_required": audience_review_required,
     }
 
 
@@ -575,6 +799,11 @@ def find_pdf_link(row, page_url: str) -> str:
     for anchor in row.find_all("a", href=True):
         href = anchor["href"].strip()
         if not href or href.startswith(("javascript:", "mailto:", "tel:", "#")):
+            continue
+        decoded_href = unquote(href)
+        # The university sometimes exposes a shortened display URL with an
+        # ellipsis in the actual href. It can never resolve to the real PDF.
+        if "\u2026" in decoded_href or "..." in decoded_href:
             continue
         candidate = urljoin(page_url, href)
         # External result portals may be linked from official HNBGU pages.
@@ -673,7 +902,11 @@ def parse_source_page(url: str, allow_anchor_fallback: bool = False) -> list[dic
 
         # Newly added HNBGU sections may publish linked lists/cards instead of tables.
         for anchor in soup.select("main a[href], article a[href], .view-content a[href], ul a[href], table a[href]"):
-            candidate = urljoin(response.url, anchor["href"].strip())
+            raw_href = anchor["href"].strip()
+            decoded_href = unquote(raw_href)
+            if "\u2026" in decoded_href or "..." in decoded_href:
+                continue
+            candidate = urljoin(response.url, raw_href)
             parsed_candidate = urlparse(candidate)
             if parsed_candidate.scheme != "https" or not parsed_candidate.hostname:
                 continue
@@ -1285,17 +1518,8 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
             continue
 
         for item in items:
-            linked = item.get("source_link", "")
-            identity = (
-                canonical_url(linked)
-                if linked
-                else "\n".join((
-                    canonical_url(item["source_page_url"]),
-                    item["title"].casefold(),
-                    item["source_last_updated"],
-                ))
-            )
-            source_key = hashlib.sha256(identity.encode("utf-8")).hexdigest()
+            linked = str(item.get("source_link") or "").strip()
+            source_key = source_item_key(item)
             item_record = {
                 "run_id": run_id, "title": item.get("title", ""),
                 "source_page_url": item.get("source_page_url", ""),
@@ -1437,10 +1661,9 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                 structured_content: dict = {"assignments": [], "exams": [], "syllabus_topics": [], "review": []}
                 structured_trace: dict = {"status": "NOT_INVOKED", "reason": "Document did not match an academic structured-content candidate."}
                 structured_result = {"assignments": 0, "exams": 0, "syllabus_topics": 0, "review": 0}
-                structured_candidate = bool(data and re.search(
-                    r"\b(assignment|assignments|project work|submission deadline|last date (of|for) submission|date sheet|datesheet|examination schedule|exam time table|scheme of examination|syllabus|curriculum|course structure|course curriculum|unit[- ]wise|course outline)\b",
-                    (item.get("title", "") + " " + pdf_text[:5000]), re.I,
-                ))
+                structured_candidate = bool(
+                    data and is_student_academic_document_candidate(item.get("title", ""), pdf_text)
+                )
                 if structured_candidate:
                     try:
                         structured_content = extract_academic_content(
@@ -1483,12 +1706,41 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                                 "source_version": item_fingerprint,
                             }
                     except Exception as route_exc:
-                        structured_trace.update({"status": "FAILED", "reason": str(route_exc)[:700]})
-                        errors += 1
-                        print(f"WARNING structured academic routing failed for {item['title']}: {route_exc}")
+                        failure_reason = str(route_exc)[:700]
+                        structured_trace.update({"status": "FAILED", "reason": failure_reason})
+                        structured_content = {
+                            "assignments": [], "exams": [], "syllabus_topics": [],
+                            "review": [build_structured_failure_review(
+                                source_key=source_key,
+                                source_url=item["source_link"] or item["source_page_url"],
+                                source_hash=source_hash,
+                                title=item["title"],
+                                reason=failure_reason,
+                                pdf_text=pdf_text,
+                            )],
+                        }
+                        if dry_run:
+                            structured_result = {
+                                "assignments": 0, "exams": 0, "syllabus_topics": 0,
+                                "review": 1,
+                            }
+                        else:
+                            structured_result = publish_structured_academic_content(
+                                api_url, service_key, source_key, structured_content,
+                                replace_records=False,
+                            )
+                            if structured_result.get("review_error"):
+                                errors += 1
+                        print(
+                            f"WARNING structured academic routing failed for {item['title']}; "
+                            "document held for private review: " + failure_reason
+                        )
                         monitor_event(api_url, service_key, run_id, "academic-routing",
-                                      f"Structured routing failed: {str(route_exc)[:450]}", level="WARNING",
-                                      details={"title": item["title"]})
+                                      f"Structured routing unavailable; document held for private review: {failure_reason[:350]}",
+                                      level="WARNING",
+                                      details={"title": item["title"], "review_records": 1,
+                                               "review_persisted": not dry_run and not bool(structured_result.get("review_error")),
+                                               "dry_run": dry_run})
                 classification = classify_content(
                     item["title"],
                     pdf_text + " " + item["source_page_url"] + " " + item["source_link"],
@@ -1502,23 +1754,53 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                 structured_published_count = sum(structured_result.get(k, 0) for k in ("assignments", "exams", "syllabus_topics"))
                 structured_proposed_count = sum(len(structured_content.get(k, [])) for k in ("assignments", "exams", "syllabus_topics"))
                 structured_review_count = len(structured_content.get("review", []))
-                # Suppress a duplicate notice only when the source title itself clearly
-                # identifies a dedicated academic destination and AI completed validation.
-                route_only_document = (
-                    structured_candidate
-                    and structured_trace.get("status") == "VALIDATED"
-                    and not structured_result.get("review_error")
-                    and (
-                        (dry_run and (structured_proposed_count > 0 or structured_review_count > 0))
-                        or structured_published_count > 0
-                        or structured_review_count > 0
-                    )
-                    and bool(re.search(
-                        r"\b(assignment|assignments|project work|submission deadline|last date (of|for) submission|deadline|date sheet|datesheet|examination schedule|exam time table|scheme of examination|syllabus|curriculum|course structure|course curriculum|unit[- ]wise|course outline)\b",
-                        item.get("title", ""), re.I,
-                    ))
+                route_only_document = should_suppress_notice_feed(
+                    structured_candidate=structured_candidate,
+                    ai_status=structured_trace.get("status", ""),
+                    review_error=bool(structured_result.get("review_error")),
+                    proposed_count=structured_proposed_count,
+                    review_count=structured_review_count,
+                    published_count=structured_published_count,
+                    dry_run=dry_run,
+                    title=item.get("title", ""),
                 )
-                if not route_only_document:
+                hold_for_review = (
+                    should_hold_document_for_review(
+                        structured_candidate=structured_candidate,
+                        ai_status=structured_trace.get("status", ""),
+                    )
+                    or bool(classification.get("audience_review_required"))
+                )
+                if classification.get("audience_review_required") and structured_result.get("review", 0) == 0:
+                    scope_review = build_structured_failure_review(
+                        source_key=source_key,
+                        source_url=item["source_link"] or item["source_page_url"],
+                        source_hash=source_hash,
+                        title=item["title"],
+                        reason=(
+                            "The title identifies multiple professional programmes but no single "
+                            "verified CampusOne course scope. A course name appearing inside the "
+                            "PDF is insufficient to narrow the audience."
+                        ),
+                        pdf_text=pdf_text,
+                    )
+                    structured_result["review"] = 1 if dry_run else 0
+                    if not dry_run:
+                        persisted = publish_structured_academic_content(
+                            api_url, service_key, source_key,
+                            {"assignments": [], "exams": [], "syllabus_topics": [], "review": [scope_review]},
+                            replace_records=False,
+                        )
+                        structured_result["review"] = persisted.get("review", 0)
+                        if persisted.get("review_error"):
+                            errors += 1
+                if hold_for_review:
+                    monitor_event(api_url, service_key, run_id, "notice-routing",
+                                  "Student-facing notice suppressed; academic document requires private manual review.",
+                                  level="WARNING",
+                                  details={"source_key": source_key, "review_records": structured_result.get("review", 0),
+                                           "reason": structured_trace.get("reason", "")[:400]})
+                elif not route_only_document:
                     if not dry_run:
                         publish_notice(
                             api_url, service_key, item, source_key, attachment_url,
@@ -1535,7 +1817,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                                   details={"source_key": source_key, "proposed_records": structured_proposed_count,
                                            "published_records": structured_published_count,
                                            "destination_counts": structured_result})
-                if recent_for_push and not route_only_document:
+                if recent_for_push and not route_only_document and not hold_for_review:
                     bucket_kind = "urgent" if classification["notify"] else "digest"
                     audience_json = __import__("json").dumps(
                         classification["audience"], sort_keys=True, separators=(",", ":")
@@ -1632,7 +1914,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                                       f"Calendar extraction failed: {str(exc)[:500]}",
                                       level="WARNING", details={"title": item["title"]})
                 decision = "UPDATED" if previous else "NEW"
-                if not route_only_document:
+                if not route_only_document and not hold_for_review:
                     if decision == "NEW":
                         metrics["notices_new"] += 1
                     else:
@@ -1641,10 +1923,10 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     "last_updated": item["source_last_updated"],
                     "attachment_url": attachment_url,
                     "source_hash": source_hash,
-                    "audience": classification["audience"],
+                    "audience": {} if hold_for_review else classification["audience"],
                     "category": classification["category"],
                     "priority": classification["priority"],
-                    "notify_students": publish_classification["notify"],
+                    "notify_students": False if hold_for_review else publish_classification["notify"],
                 }
                 item_rows.append({
                     **item_record,
@@ -1653,12 +1935,17 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     "decision": decision,
                     "category": classification["category"],
                     "importance": "IMPORTANT" if classification["important"] else "MODERATE",
-                    "notify_students": bool(publish_classification["notify"]),
-                    "audience": classification["audience"],
-                    "audience_scope": classification["scope"],
-                    "routing_reason": classification.get("routing_reason", ""),
+                    "notify_students": bool(publish_classification["notify"]) and not hold_for_review,
+                    "audience": {} if hold_for_review else classification["audience"],
+                    "audience_scope": "Private review required" if hold_for_review else classification["scope"],
+                    "routing_reason": (
+                        "AI academic extraction failed; held for private manual review with no student-facing routing."
+                        if hold_for_review else classification.get("routing_reason", "")
+                    ),
                     "importance_reason": classification.get("importance_reason", ""),
                     "notify_reason": (
+                        "Push suppressed: academic extraction failed and document is held for private review."
+                        if hold_for_review else
                         classification.get("notify_reason", "") +
                         (" Eligible for the urgent notification route." if classification["notify"] else " Routine digest route only.")
                         if recent_for_push else
@@ -1690,6 +1977,10 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     "structured_content_counts": {k: len(structured_content.get(k, [])) for k in structured_content},
                     "structured_publish_counts": structured_result,
                     "result_reason": (
+                        "Diagnostic only: would hold this document for private review; no student-facing content was changed."
+                        if dry_run and hold_for_review else
+                        "Academic extraction failed; document held for private manual review, with no student-facing notice or push."
+                        if hold_for_review else
                         "Diagnostic only: would route structured academic content; no student-facing content was changed."
                         if dry_run and route_only_document else
                         "Diagnostic only: would publish notice; no content was changed."
@@ -1711,10 +2002,19 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     f"[{classification['scope']}] {item['title']}"
                 )
                 monitor_event(api_url, service_key, run_id, "classify",
-                              f"{decision}: {item['title']} → {classification['category']} / {classification['scope']}",
+                              (
+                                  f"{decision}: {item['title']} → PRIVATE REVIEW"
+                                  if hold_for_review else
+                                  f"{decision}: {item['title']} → {classification['category']} / {classification['scope']}"
+                              ),
                               details={"source_key": source_key, "decision": decision,
-                                       "importance": level, "notify": publish_classification["notify"],
-                                       "routing_reason": classification.get("routing_reason", "")})
+                                       "importance": level,
+                                       "notify": False if hold_for_review else publish_classification["notify"],
+                                       "review_required": hold_for_review,
+                                       "routing_reason": (
+                                           "AI extraction failed; private manual review required."
+                                           if hold_for_review else classification.get("routing_reason", "")
+                                       )})
                 time.sleep(0.2)
             except Exception as exc:
                 errors += 1

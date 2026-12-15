@@ -2,7 +2,7 @@ import os
 import unittest
 from unittest.mock import patch
 
-from hnbgu_ai_router import chat_completion, has_configured_provider_key
+from hnbgu_ai_router import _PROVIDER_COOLDOWNS, _RETIRED_MODELS, chat_completion, has_configured_provider_key
 
 
 class FakeResponse:
@@ -34,7 +34,13 @@ class FakeSession:
 
 
 class AIRouterTests(unittest.TestCase):
+    def setUp(self):
+        _RETIRED_MODELS.clear()
+        _PROVIDER_COOLDOWNS.clear()
+
     def tearDown(self):
+        _RETIRED_MODELS.clear()
+        _PROVIDER_COOLDOWNS.clear()
         for key in (
             "HNBGU_AI_PROVIDER_ORDER", "GROQ_API_KEY", "OPENROUTER_API_KEY",
             "SAMBANOVA_API_KEY",
@@ -59,6 +65,69 @@ class AIRouterTests(unittest.TestCase):
         self.assertEqual(session.posted_models[1][1], "working-model")
         self.assertEqual(result["_campusone_ai_model"], "working-model")
         self.assertEqual([row["status"] for row in result["_campusone_ai_attempts"]], ["HTTP_404", "SUCCESS"])
+
+    def test_not_found_model_is_cached_and_skipped_on_later_pdf_calls(self):
+        os.environ.update({
+            "HNBGU_AI_PROVIDER_ORDER": "groq",
+            "GROQ_API_KEY": "test-groq",
+            "HNBGU_GROQ_MODELS": "retired-model,working-model",
+        })
+        first_session = FakeSession([
+            FakeResponse(404, text='{"error":{"code":"model_not_found"}}'),
+            FakeResponse(200, {"choices": [{"message": {"content": "{}"}}]}),
+        ])
+        first = chat_completion(
+            [{"role": "user", "content": "first document"}],
+            session=first_session,
+        )
+        self.assertEqual(first["_campusone_ai_model"], "working-model")
+        self.assertIn("retired-model", _RETIRED_MODELS["groq"])
+
+        second_session = FakeSession([
+            FakeResponse(200, {"choices": [{"message": {"content": "{}"}}]}),
+        ])
+        second = chat_completion(
+            [{"role": "user", "content": "second document"}],
+            session=second_session,
+        )
+        self.assertEqual(second["_campusone_ai_model"], "working-model")
+        self.assertEqual([model for _, model in second_session.posted_models], ["working-model"])
+
+    def test_provider_429_is_cached_for_remaining_documents_in_monitor_run(self):
+        os.environ.update({
+            "HNBGU_AI_PROVIDER_ORDER": "groq,openrouter",
+            "GROQ_API_KEY": "test-groq",
+            "OPENROUTER_API_KEY": "test-openrouter",
+            "HNBGU_GROQ_MODELS": "groq-model-a,groq-model-b",
+            "HNBGU_OPENROUTER_MODELS": "openrouter/free",
+        })
+        first_session = FakeSession([
+            FakeResponse(429, text="rate limit exceeded"),
+            FakeResponse(200, {"choices": [{"message": {"content": "{}"}}]}),
+        ])
+        first = chat_completion(
+            [{"role": "user", "content": "first document"}],
+            session=first_session,
+        )
+        self.assertEqual(first["_campusone_ai_provider"], "openrouter")
+        self.assertEqual(_PROVIDER_COOLDOWNS["groq"], "HTTP_429")
+        self.assertEqual(
+            [model for _, model in first_session.posted_models],
+            ["groq-model-a", "openrouter/free"],
+        )
+
+        second_session = FakeSession([
+            FakeResponse(200, {"choices": [{"message": {"content": "{}"}}]}),
+        ])
+        second = chat_completion(
+            [{"role": "user", "content": "second document"}],
+            session=second_session,
+        )
+        self.assertEqual(second["_campusone_ai_provider"], "openrouter")
+        self.assertEqual(
+            [model for _, model in second_session.posted_models],
+            ["openrouter/free"],
+        )
 
     def test_empty_200_response_fails_over_to_next_provider(self):
         os.environ.update({
@@ -188,6 +257,29 @@ class AIRouterTests(unittest.TestCase):
         self.assertEqual([model for _, model in session.posted_models],
                          ["openrouter/free", "vendor/free-model:free"])
         self.assertEqual(result["_campusone_ai_provider"], "openrouter")
+
+    def test_openrouter_free_alias_429_falls_through_to_direct_free_model(self):
+        os.environ.update({
+            "HNBGU_AI_PROVIDER_ORDER": "openrouter",
+            "OPENROUTER_API_KEY": "test-openrouter",
+        })
+        session = FakeSession(
+            [
+                FakeResponse(429, text="free router rate limit"),
+                FakeResponse(200, {"choices": [{"message": {"content": "{}"}}]}),
+            ],
+            {"data": [
+                {"id": "vendor/paid-model"},
+                {"id": "vendor/free-model:free"},
+            ]},
+        )
+        result = chat_completion([{"role": "user", "content": "test"}], session=session)
+        self.assertEqual(
+            [model for _, model in session.posted_models],
+            ["openrouter/free", "vendor/free-model:free"],
+        )
+        self.assertEqual(result["_campusone_ai_provider"], "openrouter")
+        self.assertNotIn("openrouter", _PROVIDER_COOLDOWNS)
 
     def test_each_supported_provider_key_enables_ai_fallback(self):
         supported_keys = ("GROQ_API_KEY", "OPENROUTER_API_KEY", "SAMBANOVA_API_KEY")
