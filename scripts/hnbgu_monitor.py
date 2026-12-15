@@ -1014,22 +1014,22 @@ def publish_academic_events(
 
 
 
-def publish_structured_academic_content(api_url: str, service_key: str, content: dict) -> dict:
+def publish_structured_academic_content(api_url: str, service_key: str, source_document_key: str, content: dict) -> dict:
     """Publish validated assignments/exams/syllabus topics idempotently and queue uncertain rows."""
     assignments = content.get("assignments", [])
     exams = content.get("exams", [])
     topics = content.get("syllabus_topics", [])
     published = {"assignments": 0, "exams": 0, "syllabus_topics": 0, "review": 0}
-    if assignments or exams or topics:
-        response = SESSION.post(
-            f"{api_url}/rest/v1/rpc/campusone_publish_academic_content",
-            headers=supabase_headers(service_key),
-            json={"p_assignments": assignments, "p_exams": exams, "p_syllabus_topics": topics},
-            timeout=90,
-        )
-        response.raise_for_status()
-        result = response.json() or {}
-        published.update({key: int(result.get(key, 0) or 0) for key in ("assignments", "exams", "syllabus_topics")})
+    response = SESSION.post(
+        f"{api_url}/rest/v1/rpc/campusone_publish_academic_content",
+        headers=supabase_headers(service_key),
+        json={"p_source_document_key": source_document_key,
+              "p_assignments": assignments, "p_exams": exams, "p_syllabus_topics": topics},
+        timeout=90,
+    )
+    response.raise_for_status()
+    result = response.json() or {}
+    published.update({key: int(result.get(key, 0) or 0) for key in ("assignments", "exams", "syllabus_topics")})
     review_rows = content.get("review", [])
     for offset in range(0, len(review_rows), 25):
         batch = review_rows[offset:offset + 25]
@@ -1443,8 +1443,8 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                             source_url=item["source_link"] or item["source_page_url"],
                             source_hash=source_hash, trace=structured_trace,
                         )
-                        if not dry_run and any(structured_content.get(k) for k in ("assignments", "exams", "syllabus_topics", "review")):
-                            structured_result = publish_structured_academic_content(api_url, service_key, structured_content)
+                        if not dry_run and structured_trace.get("status") == "VALIDATED":
+                            structured_result = publish_structured_academic_content(api_url, service_key, source_key, structured_content)
                         elif dry_run:
                             structured_result = {k: len(structured_content.get(k, [])) for k in structured_result}
                         monitor_event(api_url, service_key, run_id, "academic-routing",
