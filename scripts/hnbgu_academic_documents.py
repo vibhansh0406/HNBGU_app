@@ -181,7 +181,7 @@ def dates_in_text(value: str) -> list[str]:
 def course_scope(value: str) -> tuple[list[str], str] | None:
     text = normalize_cell(value)
     # Do not map postgraduate programmes to undergraduate course IDs.
-    if re.search(r"\b(ba\s*llb|b\.?\s*a\.?\s*ll\.?\s*b\.?|m\.?\s*(?:sc|a|com|tech)|mba|ph\.?d|postgraduate|pg)\b", text, re.I):
+    if re.search(r"\b(ba\s*llb|b\.?\s*a\.?\s*ll\.?\s*b\.?|m\.?\s*(?:sc|a|com|tech)|mba|ph\.?d|postgraduate|pg|b\.?\s*d\.?\s*s\.?|m\.?\s*d\.?\s*s\.?)\b", text, re.I):
         return None
     for pattern, ids, name in COURSE_RULES:
         if pattern.search(text):
