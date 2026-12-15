@@ -106,8 +106,8 @@ def semester_from_text(value: str) -> int | None:
     # Both "Semester III" and university PDF labels such as "BA-III Sem"
     # are common. Support the value before or after the word Sem/Semester.
     patterns = (
-        r"\\b(?:semester|sem\\.?)\\s*(1[0-2]|[1-9]|i{1,3}|iv|v|vi|vii|viii|first|second|third|fourth|fifth|sixth|seventh|eighth|1st|2nd|3rd|4th|5th|6th|7th|8th)\\b",
-        r"\\b(1[0-2]|[1-9]|i{1,3}|iv|v|vi|vii|viii|first|second|third|fourth|fifth|sixth|seventh|eighth|1st|2nd|3rd|4th|5th|6th|7th|8th)\\s*(?:semester|sem\\.?)\\b",
+        r"\b(?:semester|sem\.?)\s*(1[0-2]|[1-9]|i{1,3}|iv|v|vi|vii|viii|first|second|third|fourth|fifth|sixth|seventh|eighth|1st|2nd|3rd|4th|5th|6th|7th|8th)\b",
+        r"\b(1[0-2]|[1-9]|i{1,3}|iv|v|vi|vii|viii|first|second|third|fourth|fifth|sixth|seventh|eighth|1st|2nd|3rd|4th|5th|6th|7th|8th)\s*(?:semester|sem\.?)\b",
     )
     for pattern in patterns:
         match = re.search(pattern, value, re.I)
