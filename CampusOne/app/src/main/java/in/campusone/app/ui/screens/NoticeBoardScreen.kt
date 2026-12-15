@@ -752,7 +752,11 @@ private fun NoticeDetail(
                                 } else {
                                     val resolved = if (sourceUrl.isNullOrBlank()) null
                                         else onResolveAttachmentUrl(sourceUrl).getOrNull()
-                                    if (resolved.isNullOrBlank() || !openUrl(context, resolved)) {
+                                    // Official university pages and result portals are not
+                                    // CampusOne Storage objects. Open the original HTTPS link
+                                    // when signing is not applicable.
+                                    val targetUrl = resolved ?: if (notice.attachmentType == AttachmentType.LINK) sourceUrl else null
+                                    if (targetUrl.isNullOrBlank() || !openUrl(context, targetUrl)) {
                                         snackbarHostState.showSnackbar(unavailableMessage)
                                     }
                                 }
