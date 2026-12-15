@@ -178,6 +178,17 @@ def is_academic_document_candidate(title: str, source_url: str = "") -> bool:
     return any(keyword in evidence for keyword in ACADEMIC_DOCUMENT_KEYWORDS)
 
 
+def source_version_fingerprint(item: dict) -> str:
+    """Stable listing-version key for an official document, independent of feed order."""
+    return hashlib.sha256(
+        "\n".join((
+            str(item.get("title", "")),
+            str(item.get("source_last_updated", "")),
+            canonical_url(item["source_link"]) if item.get("source_link") else "",
+        )).encode("utf-8")
+    ).hexdigest()
+
+
 def extract_sitemap_locations(soup: BeautifulSoup, base_url: str) -> list[str]:
     """Read XML sitemap loc values, keeping only official HNBGU HTTPS URLs."""
     locations = []
@@ -1335,13 +1346,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                                       f"PDF download failed for {item['title']}: {str(exc)[:400]}",
                                       level="WARNING", details={"document_url": linked})
 
-                item_fingerprint = hashlib.sha256(
-                    "\n".join((
-                        item["title"],
-                        item["source_last_updated"],
-                        canonical_url(item["source_link"]) if item["source_link"] else "",
-                    )).encode("utf-8")
-                ).hexdigest()
+                item_fingerprint = source_version_fingerprint(item)
                 current_source_hash = (
                     hashlib.sha256(data).hexdigest()
                     if data else (
