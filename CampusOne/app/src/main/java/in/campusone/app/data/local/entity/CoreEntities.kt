@@ -79,7 +79,8 @@ data class NoticeEntity(
     val authorRole: UserRole,
     val createdAtMillis: Long,
     val isRead: Boolean = false,
-    val audienceJson: String? = null
+    val audienceJson: String? = null,
+    val isHidden: Boolean = false
 )
 
 fun NoticeEntity.toRemoteMap(): Map<String, Any> = mapOf<String, Any>(
@@ -90,6 +91,7 @@ fun NoticeEntity.toRemoteMap(): Map<String, Any> = mapOf<String, Any>(
     "attachment_url" to attachmentUrl.orEmpty(),
     "attachment_type" to attachmentType.name,
     "is_pinned" to isPinned,
+    "is_hidden" to isHidden,
     "category" to category,
     "priority" to priority,
     "is_official" to isOfficial,
