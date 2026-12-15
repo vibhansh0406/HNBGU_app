@@ -37,6 +37,14 @@ class HnbguMonitorTests(unittest.TestCase):
             "https://hnbgu.ac.in/school/agriculturescience/forestry/srinagar/about-department"
         ))
 
+    def test_unlinked_navigation_rows_are_filtered_out(self):
+        from hnbgu_monitor import is_relevant_notice_row
+        self.assertFalse(is_relevant_notice_row("हिन्दी"))
+        self.assertFalse(is_relevant_notice_row("University Sports Board"))
+        self.assertFalse(is_relevant_notice_row("UCCPS"))
+        self.assertTrue(is_relevant_notice_row("Revised Date Sheet for B.Sc. Life Science"))
+        self.assertTrue(is_relevant_notice_row("B.Ed. First Semester Merit List"))
+
     def test_general_career_placement_service_is_not_a_notice_feed(self):
         self.assertFalse(is_relevant_source(
             "https://hnbgu.ac.in/university-career-counselling-placement-service"
