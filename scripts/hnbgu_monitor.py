@@ -1285,7 +1285,17 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
             continue
 
         for item in items:
-            source_key = ""
+            linked = item.get("source_link", "")
+            identity = (
+                canonical_url(linked)
+                if linked
+                else "\n".join((
+                    canonical_url(item["source_page_url"]),
+                    item["title"].casefold(),
+                    item["source_last_updated"],
+                ))
+            )
+            source_key = hashlib.sha256(identity.encode("utf-8")).hexdigest()
             item_record = {
                 "run_id": run_id, "title": item.get("title", ""),
                 "source_page_url": item.get("source_page_url", ""),
@@ -1295,16 +1305,10 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
             }
             try:
                 if is_archived_source_item(item):
-                    identity = (
-                        canonical_url(item["source_link"])
-                        if item["source_link"]
-                        else "\n".join((
-                            canonical_url(item["source_page_url"]),
-                            item["title"].casefold(),
-                            item["source_last_updated"],
-                        ))
-                    )
-                    source_key = hashlib.sha256(identity.encode("utf-8")).hexdigest()
+                    item_record["decision"] = "SKIPPED"
+                    item_rows.append(item_record)
+                    skipped += 1
+                    continue
                 item_fingerprint = source_version_fingerprint(item)
                 previous = known.get(source_key, {})
                 has_published_date = bool(item["source_last_updated"].strip())
