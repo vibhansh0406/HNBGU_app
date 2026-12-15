@@ -5,7 +5,7 @@ from unittest.mock import patch
 from bs4 import BeautifulSoup
 from hnbgu_monitor import (
     allowed_url, build_notice_payload, canonical_url, classify, classify_content,
-    extract_sitemap_locations, find_pdf_link, parse_date, parse_source_page, SESSION,
+    extract_sitemap_locations, find_pdf_link, is_recent_source_item, parse_date, parse_source_page, SESSION,
 )
 
 
@@ -181,6 +181,15 @@ class HnbguMonitorTests(unittest.TestCase):
             items = parse_source_page(FakeResponse.url, allow_anchor_fallback=True)
         self.assertEqual(len(items), 1)
         self.assertEqual(items[0]["source_link"], "https://hnbgu.ac.in/result/2026/bsc-life")
+
+    def test_only_verifiably_recent_source_dates_can_trigger_push(self):
+        from datetime import datetime, timezone
+        now = datetime(2026, 12, 15, 12, 0, tzinfo=timezone.utc)
+        self.assertTrue(is_recent_source_item("15/12/2026", now))
+        self.assertTrue(is_recent_source_item("14/12/2026", now))
+        self.assertFalse(is_recent_source_item("10/12/2026", now))
+        self.assertFalse(is_recent_source_item("", now))
+        self.assertFalse(is_recent_source_item("Updated recently", now))
 
     def test_date_parser_uses_milliseconds(self):
         value, millis = parse_date("14/12/2026")
