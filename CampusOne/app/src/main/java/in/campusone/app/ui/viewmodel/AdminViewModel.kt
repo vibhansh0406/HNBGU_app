@@ -439,7 +439,7 @@ class AdminViewModel @Inject constructor(
                 state.identity.can(AdminPermission.MODERATE_REPORTS))
         if (!allowed) {
             viewModelScope.launch {
-                _messages.emit("Only the Super Admin or an approved Moderator can manage shared content.")
+                _messages.emit("Only Admin, Super Admin or an approved Moderator can manage shared content.")
             }
             return
         }
