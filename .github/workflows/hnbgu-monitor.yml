@@ -6,6 +6,7 @@ on:
       - feat/university-intelligence-content-moderation
       - feat/academic-content-auto-routing
       - main
+      - fix/monitor-error-aggregation-and-idempotent-keys
     paths:
       - 'scripts/**'
       - 'supabase/migrations/**'
@@ -32,6 +33,9 @@ permissions:
   contents: read
 
 concurrency:
+  # Keep one diagnostic per PR; a newer commit supersedes and cancels the
+  # older run so multiple stale AI/PDF scans do not hammer the free providers.
+  # Scheduled/push monitor cycles remain serialized and are never cancelled.
   group: ${{ github.event_name == 'pull_request' && format('hnbgu-monitor-validation-{0}', github.event.pull_request.number) || 'hnbgu-official-monitor' }}
   cancel-in-progress: false
 
@@ -72,7 +76,7 @@ jobs:
           test -n "$SUPABASE_SERVICE_ROLE_KEY" || { echo "::error::Missing GitHub secret SUPABASE_SERVICE_ROLE_KEY"; exit 1; }
           case "$SUPABASE_URL" in https://*) ;; *) echo "::error::SUPABASE_URL must be an HTTPS Supabase project URL"; exit 1 ;; esac
       - name: Validate diagnostic ingestion configuration
-        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'diagnostic')
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'diagnostic') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -82,20 +86,20 @@ jobs:
           test -n "$SUPABASE_SERVICE_ROLE_KEY" || { echo "::error::Missing GitHub secret SUPABASE_SERVICE_ROLE_KEY"; exit 1; }
           case "$SUPABASE_URL" in https://*) ;; *) echo "::error::SUPABASE_URL must be an HTTPS Supabase project URL"; exit 1 ;; esac
       - name: Diagnostic fetch (no student-facing writes)
-        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'diagnostic')
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'diagnostic') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          SAMBANOVA_API_KEY: ${{ secrets.SAMBANOVA_API_KEY }}
+          # SambaNova returned HTTP 402 (payment required); do not inject its key in free-tier runs.
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          HNBGU_CLOUDFLARE_MODELS: ${{ vars.HNBGU_CLOUDFLARE_MODELS }}
           HNBGU_AI_PROVIDER_ORDER: ${{ vars.HNBGU_AI_PROVIDER_ORDER }}
           HNBGU_GROQ_MODELS: ${{ vars.HNBGU_GROQ_MODELS }}
           HNBGU_OPENROUTER_MODELS: ${{ vars.HNBGU_OPENROUTER_MODELS }}
           HNBGU_SAMBANOVA_MODELS: ${{ vars.HNBGU_SAMBANOVA_MODELS }}
-          HNBGU_CLOUDFLARE_MODELS: ${{ vars.HNBGU_CLOUDFLARE_MODELS }}
         run: python scripts/hnbgu_monitor.py --dry-run
       - name: Fetch and publish official HNBGU notices
         # Scheduled production ingestion is enabled only after the private-document APK rollout.
@@ -105,12 +109,12 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          SAMBANOVA_API_KEY: ${{ secrets.SAMBANOVA_API_KEY }}
+          # SambaNova returned HTTP 402 (payment required); do not inject its key in free-tier runs.
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          HNBGU_CLOUDFLARE_MODELS: ${{ vars.HNBGU_CLOUDFLARE_MODELS }}
           HNBGU_AI_PROVIDER_ORDER: ${{ vars.HNBGU_AI_PROVIDER_ORDER }}
           HNBGU_GROQ_MODELS: ${{ vars.HNBGU_GROQ_MODELS }}
           HNBGU_OPENROUTER_MODELS: ${{ vars.HNBGU_OPENROUTER_MODELS }}
           HNBGU_SAMBANOVA_MODELS: ${{ vars.HNBGU_SAMBANOVA_MODELS }}
-          HNBGU_CLOUDFLARE_MODELS: ${{ vars.HNBGU_CLOUDFLARE_MODELS }}
         run: python scripts/hnbgu_monitor.py
