@@ -298,7 +298,7 @@ def chat_completion(
                 if isinstance(provider_error, dict):
                     error_code = provider_error.get("code")
                     error_message = str(provider_error.get("message") or "")
-                    error_message = re.sub(r"(?i)bearer\\s+[^\\s,;]+", "Bearer [redacted]", error_message)
+                    error_message = re.sub(r"(?i)bearer\s+[^\s,;]+", "Bearer [redacted]", error_message)
                     error_message = re.sub(r"gsk_[A-Za-z0-9_-]+", "[redacted]", error_message)
                     if error_code:
                         attempt["error_code"] = str(error_code)[:100]
