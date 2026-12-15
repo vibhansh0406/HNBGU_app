@@ -309,7 +309,7 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
     # Avoid routing postgraduate notices to undergraduate B.Sc. cohorts simply
     # because the subject name overlaps (for example, M.Sc. Botany).
     postgraduate = bool(re.search(
-        r"\b(m\.?\s*sc\.?|master(?:'s)?\s+of\s+science|postgraduate|post-graduate|\bpg\b)",
+        r"\b(m\.?\s*sc\.?|m\.?\s*a\.?|m\.?\s*com\.?|m\.?\s*tech\.?|m\.?\s*pharm\.?|m\.?\s*lib\.?|mca|mba|ll\.?m\.?|ph\.?d\.?|master(?:'s)?|postgraduate|post-graduate|\bpg\b)",
         title_text,
         flags=re.IGNORECASE,
     ))
@@ -327,7 +327,11 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
         title_text,
         flags=re.IGNORECASE,
     ))
-    if postgraduate or (explicit_non_bsc_degree and not explicit_bsc):
+    if postgraduate:
+        # Postgraduate programmes are not part of the app's verified 33-course
+        # UG catalogue. Never misroute them to a similarly named UG department.
+        matched_courses = []
+    elif explicit_non_bsc_degree and not explicit_bsc:
         matched_courses = [course_id for course_id in matched_courses if not course_id.startswith("bsc_")]
 
     # If the title is broad (for example, "Date sheet for programmes"), use the
@@ -372,7 +376,7 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
             "sections": [],
         }
         scope = "All B.Sc. programmes" + (f" · Semester {semester}" if semester is not None else "")
-    elif semester is not None:
+    elif semester is not None and not postgraduate:
         audience = {
             "isEntireUniversity": False,
             "allCampuses": True,
@@ -388,6 +392,13 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
     else:
         audience = {"isEntireUniversity": True}
         scope = "Entire HNBGU"
+    # We cannot safely target a postgraduate programme until its course ID is
+    # present in the verified CampusOne catalogue. Keep it visible for review,
+    # but do not send an undergraduate-wide push or label it as confirmed important.
+    if postgraduate and not matched_courses:
+        important = False
+        notify = False
+        scope = "Audience review required · Entire HNBGU"
     priority = "HIGH" if important else "NORMAL"
     return {
         "category": category,
