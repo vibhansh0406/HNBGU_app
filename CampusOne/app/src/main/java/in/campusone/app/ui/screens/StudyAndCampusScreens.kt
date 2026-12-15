@@ -67,7 +67,6 @@ import androidx.compose.material.icons.filled.FindInPage
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.PictureAsPdf
@@ -1283,36 +1282,31 @@ private fun StudyResourceCard(
                         )
                     }
                     if (canModerateContent) {
-                        Box {
-                            IconButton(onClick = { showModerationMenu = true }) {
-                                Icon(Icons.Default.MoreVert, contentDescription = "Manage resource")
-                            }
-                            DropdownMenu(
-                                expanded = showModerationMenu,
-                                onDismissRequest = { showModerationMenu = false }
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text("Hold resource") },
-                                    onClick = {
-                                        showModerationMenu = false
-                                        onModerateContent("HIDE")
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(if (res.isPinned) "Unpin resource" else "Pin resource") },
-                                    onClick = {
-                                        showModerationMenu = false
-                                        onModerateContent(if (res.isPinned) "UNPIN" else "PIN")
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Delete resource") },
-                                    onClick = {
-                                        showModerationMenu = false
-                                        onModerateContent("DELETE")
-                                    }
-                                )
-                            }
+                        DropdownMenu(
+                            expanded = showModerationMenu,
+                            onDismissRequest = { showModerationMenu = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(if (res.isHidden) "Restore resource" else "Hold resource") },
+                                onClick = {
+                                    showModerationMenu = false
+                                    onModerateContent(if (res.isHidden) "RESTORE" else "HIDE")
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(if (res.isPinned) "Unpin resource" else "Pin resource") },
+                                onClick = {
+                                    showModerationMenu = false
+                                    onModerateContent(if (res.isPinned) "UNPIN" else "PIN")
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Delete resource") },
+                                onClick = {
+                                    showModerationMenu = false
+                                    onModerateContent("DELETE")
+                                }
+                            )
                         }
                     }
                 }
