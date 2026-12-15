@@ -1,0 +1,87 @@
+import unittest
+
+from hnbgu_content_router import validate_academic_content
+
+
+class AcademicContentValidationTests(unittest.TestCase):
+    def setUp(self):
+        self.source = (
+            "B.Sc. Life Science Semester II assignment. "
+            "Cell Biology practical record submission deadline 20 December 2026. "
+            "Subject Cell Biology. Unit 1 Cell Structure and Function. "
+            "Unit 2 Biomolecules and Enzymes."
+        )
+
+    def test_valid_assignment_requires_source_date_and_verified_scope(self):
+        raw = {"assignments": [{
+            "title": "Cell Biology practical record",
+            "description": "Submit the practical record.",
+            "due_date": "2026-12-20",
+            "course": "B.Sc. Life Science",
+            "semester": 2,
+            "subject": "Cell Biology",
+            "confidence": 0.96,
+        }]}
+        result = validate_academic_content(
+            raw, self.source, "B.Sc. Life Science Semester II Assignment",
+            "source-doc-1", "https://www.hnbgu.ac.in/notice.pdf", "hash-1",
+        )
+        self.assertEqual(len(result["assignments"]), 1)
+        row = result["assignments"][0]
+        self.assertEqual(row["due_date_formatted"], "20 Dec 2026")
+        self.assertEqual(row["audience"]["semesters"], [2])
+        self.assertEqual(row["section_key"] if "section_key" in row else "global", "global")
+
+    def test_invented_date_is_sent_to_review_not_published(self):
+        raw = {"assignments": [{
+            "title": "Cell Biology practical record",
+            "description": "Submit the practical record.",
+            "due_date": "2026-12-25",
+            "course": "B.Sc. Life Science",
+            "semester": 2,
+            "subject": "Cell Biology",
+            "confidence": 0.99,
+        }]}
+        result = validate_academic_content(
+            raw, self.source, "B.Sc. Life Science Semester II Assignment",
+            "source-doc-2", "https://www.hnbgu.ac.in/notice.pdf", "hash-2",
+        )
+        self.assertEqual(result["assignments"], [])
+        self.assertEqual(len(result["review"]), 1)
+
+    def test_ambiguous_programme_scope_is_not_published(self):
+        raw = {"assignments": [{
+            "title": "Cell Biology practical record",
+            "description": "Submit the practical record.",
+            "due_date": "2026-12-20",
+            "course": "Master of Science",
+            "semester": 2,
+            "subject": "Cell Biology",
+            "confidence": 0.99,
+        }]}
+        result = validate_academic_content(
+            raw, self.source, "University Assignment",
+            "source-doc-3", "https://www.hnbgu.ac.in/notice.pdf", "hash-3",
+        )
+        self.assertEqual(result["assignments"], [])
+        self.assertEqual(len(result["review"]), 1)
+
+    def test_syllabus_topics_require_unit_and_source_evidence(self):
+        raw = {"syllabus_topics": [{
+            "subject": "Cell Biology",
+            "unit_number": 1,
+            "topic_title": "Cell Structure and Function",
+            "course": "B.Sc. Life Science",
+            "semester": 2,
+            "confidence": 0.97,
+        }]}
+        result = validate_academic_content(
+            raw, self.source, "B.Sc. Life Science Semester II Syllabus",
+            "source-doc-4", "https://www.hnbgu.ac.in/syllabus.pdf", "hash-4",
+        )
+        self.assertEqual(len(result["syllabus_topics"]), 1)
+        self.assertEqual(result["syllabus_topics"][0]["unit_number"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
