@@ -120,10 +120,15 @@ def validate_ai_events(
                 candidate = int(candidate) if candidate is not None else None
             except (TypeError, ValueError):
                 candidate = None
-            if candidate in source_semesters:
-                semester = candidate
-            elif len(source_semesters) == 1:
+            if len(source_semesters) == 1:
                 semester = next(iter(source_semesters))
+            elif len(source_semesters) > 1:
+                # When the PDF contains multiple semesters, require the specific
+                # event's own row/context to name its semester; an AI-only guess
+                # is not enough to choose a cohort.
+                semester = None
+            elif candidate in source_semesters:
+                semester = candidate
         if event_type == "EXAM" and len(source_semesters) > 1 and semester is None:
             continue
         if event_type == "EXAM" and scope is None:
