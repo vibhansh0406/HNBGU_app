@@ -953,7 +953,7 @@ def run() -> int:
                             source_url=official_source_url,
                             source_page_url=item["source_page_url"],
                         )
-                        if not extracted_events and any(os.environ.get(key, "").strip() for key in ("GROQ_API_KEY", "OPENROUTER_API_KEY", "CEREBRAS_API_KEY", "TOGETHER_API_KEY", "FIREWORKS_API_KEY", "MISTRAL_API_KEY")):
+                        if not extracted_events and any(os.environ.get(key, "").strip() for key in ("GROQ_API_KEY", "OPENROUTER_API_KEY", "GEMINI_API_KEY", "SAMBANOVA_API_KEY")):
                             try:
                                 extracted_events = extract_events_with_ai(
                                     pdf_bytes=data,
@@ -966,7 +966,7 @@ def run() -> int:
                                 if extracted_events:
                                     print(f"AI_CALENDAR_FALLBACK [{len(extracted_events)} validated events] {item['title']}")
                             except Exception as ai_exc:
-                                print(f"WARNING Groq calendar fallback failed for {item['title']}: {ai_exc}")
+                                print(f"WARNING AI calendar fallback failed for {item['title']}: {ai_exc}")
                         inserted = publish_academic_events(
                             api_url, service_key, source_key, extracted_events
                         )
