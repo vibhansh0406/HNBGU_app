@@ -92,6 +92,14 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertNotIn("bsc_bot", result["audience"].get("courseIds", []))
         self.assertTrue(result["audience"]["isEntireUniversity"])
 
+    def test_unsupported_postgraduate_notice_is_not_broadcast_to_same_semester_ug_courses(self):
+        result = classify_content("M.Sc. Botany Semester 2 Result Declared")
+        self.assertTrue(result["audience"]["isEntireUniversity"])
+        self.assertFalse(result["notify"])
+        self.assertFalse(result["important"])
+        self.assertIn("Audience review required", result["scope"])
+        self.assertNotIn("bsc_bot", result["audience"].get("courseIds", []))
+
     def test_btech_computer_science_is_not_routed_to_bsc_cs(self):
         result = classify_content("B.Tech. Computer Science and Engineering Semester 3 Date Sheet")
         self.assertIn("btech_cse", result["audience"]["courseIds"])
