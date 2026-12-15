@@ -1035,14 +1035,21 @@ def publish_structured_academic_content(api_url: str, service_key: str, source_d
         batch = review_rows[offset:offset + 25]
         if not batch:
             continue
-        response = SESSION.post(
-            f"{api_url}/rest/v1/academic_content_review_queue",
-            params={"on_conflict": "id"},
-            headers={**supabase_headers(service_key), "Prefer": "resolution=merge-duplicates,return=minimal"},
-            json=batch, timeout=45,
-        )
-        response.raise_for_status()
-        published["review"] += len(batch)
+        try:
+            response = SESSION.post(
+                f"{api_url}/rest/v1/academic_content_review_queue",
+                params={"on_conflict": "id"},
+                headers={**supabase_headers(service_key), "Prefer": "resolution=merge-duplicates,return=minimal"},
+                json=batch, timeout=45,
+            )
+            response.raise_for_status()
+            published["review"] += len(batch)
+        except Exception as exc:
+            # Structured records have already committed atomically. Do not
+            # report them as failed or also publish a duplicate notice merely
+            # because the separate review-queue write failed.
+            published["review_error"] = str(exc)[:500]
+            print(f"WARNING academic review queue persistence failed: {exc}")
     return published
 
 
