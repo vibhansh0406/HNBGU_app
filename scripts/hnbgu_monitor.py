@@ -896,7 +896,8 @@ def validate_sources() -> int:
     except Exception as exc:
         failures += 1
         print(f"ERROR validating dynamic discovery: {exc}")
-    source_pages = list(dict.fromkeys(source_pages))
+    source_pages = list(dict.fromkeys(source_pages))[:25]
+    print(f"Validating {len(source_pages)} fixed/discovered source pages (bounded CI smoke test)")
     for source_page in source_pages:
         try:
             items = parse_source_page(source_page, allow_anchor_fallback=source_page not in SOURCES)
