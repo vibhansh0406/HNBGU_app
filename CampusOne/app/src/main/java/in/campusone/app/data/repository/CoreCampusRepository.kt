@@ -323,6 +323,7 @@ class CoreCampusRepository @Inject constructor(
                         AttachmentType.valueOf(map["attachment_type"] as? String ?: "NONE")
                     }, AttachmentType.NONE),
                     isPinned = map["is_pinned"] == true,
+                    isHidden = map["is_hidden"] == true,
                     category = map["category"] as? String ?: "GENERAL",
                     priority = map["priority"] as? String ?: "NORMAL",
                     isOfficial = map["is_official"] == true,
@@ -724,6 +725,7 @@ class CoreCampusRepository @Inject constructor(
                 "attachment_url" to (entity.attachmentUrl ?: ""),
                 "attachment_type" to entity.attachmentType.name,
                 "is_pinned" to entity.isPinned,
+                "is_hidden" to false,
                 "category" to entity.category,
                 "priority" to entity.priority,
                 "is_official" to entity.isOfficial,
