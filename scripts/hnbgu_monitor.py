@@ -1470,7 +1470,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                 _, created_at = parse_date(item["source_last_updated"])
                 structured_published_count = sum(structured_result.get(k, 0) for k in ("assignments", "exams", "syllabus_topics"))
                 structured_proposed_count = sum(len(structured_content.get(k, [])) for k in ("assignments", "exams", "syllabus_topics"))
-                route_only_document = structured_candidate and structured_proposed_count > 0 and bool(re.search(
+                route_only_document = structured_candidate and structured_proposed_count > 0 and (dry_run or structured_published_count > 0) and bool(re.search(
                     r"\b(assignment|assignments|project work|date sheet|datesheet|examination schedule|syllabus|course curriculum|unit[- ]wise|course outline)\b",
                     item.get("title", ""), re.I,
                 ))
