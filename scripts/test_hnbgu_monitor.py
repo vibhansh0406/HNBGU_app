@@ -367,6 +367,28 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertIn("btech_cse", result["audience"]["courseIds"])
         self.assertNotIn("bsc_cs", result["audience"]["courseIds"])
 
+    def test_semester_only_exam_notice_is_held_for_audience_review(self):
+        result = classify_content(
+            "Odd Semester Examination Schedule 2026",
+            "Odd Semester examination timetable and dates.",
+        )
+        self.assertEqual(result["audience"], {
+            "isEntireUniversity": False,
+            "allCampuses": True,
+            "campuses": [],
+            "allCourses": True,
+            "courseIds": [],
+            "allSemesters": False,
+            "semesters": [1, 3, 5, 7],
+            "allSections": True,
+            "sections": [],
+        })
+        self.assertTrue(result["audience_review_required"])
+        self.assertFalse(result["notify"])
+        self.assertFalse(result["important"])
+        self.assertIn("course not identified", result["scope"])
+        self.assertIn("held for private audience review", result["routing_reason"])
+
     def test_professional_courses_notice_does_not_narrow_to_first_pdf_course(self):
         result = classify_content(
             "Revised Date Sheet for Professional Courses – 2026",
