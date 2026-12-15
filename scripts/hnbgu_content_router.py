@@ -86,7 +86,7 @@ def validate_academic_content(
     def review(kind: str, row: dict, reason: str, confidence: float):
         identity = json.dumps(row, sort_keys=True, ensure_ascii=False)
         output["review"].append({
-            "id": _stable_id("review", source_document_key, kind + identity),
+            "id": _stable_id("review", source_document_key, kind + identity + source_hash),
             "source_document_key": source_document_key, "source_url": source_url,
             "source_hash": source_hash, "proposed_category": kind,
             "confidence": confidence, "reason": reason[:500],
