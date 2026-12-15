@@ -1304,6 +1304,7 @@ def build_notice_payload(item: dict, source_key: str, attachment_url: str,
         "source_last_updated": item["source_last_updated"],
         "source_hash": source_hash,
         "notify_students": notify,
+        "is_hidden": False,
     }
 
 
@@ -1332,6 +1333,24 @@ def publish_notice(api_url: str, service_key: str, item: dict, source_key: str,
     response.raise_for_status()
 
 
+
+
+def hide_existing_notice(api_url: str, service_key: str, source_key: str) -> None:
+    """Hide a previously published notice after it is routed or held for private review."""
+    if not source_key:
+        return
+    response = SESSION.patch(
+        f"{api_url}/rest/v1/notices",
+        params={"source_key": f"eq.{source_key}"},
+        headers={**supabase_headers(service_key), "Prefer": "return=minimal"},
+        json={
+            "is_hidden": True,
+            "notify_students": False,
+            "updated_at": int(datetime.now(timezone.utc).timestamp() * 1000),
+        },
+        timeout=30,
+    )
+    response.raise_for_status()
 
 def existing_academic_scans(api_url: str, service_key: str) -> dict[str, str] | None:
     """Return scanned PDF hashes; None means the migration is not installed."""
@@ -2015,6 +2034,24 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                         structured_result["review"] = persisted.get("review", 0)
                         if persisted.get("review_error"):
                             errors += 1
+                if (hold_for_review or route_only_document) and previous:
+                    if dry_run:
+                        monitor_event(
+                            api_url, service_key, run_id, "notice-routing",
+                            "Diagnostic: would hide the previously published notice because this source is held for review or routed to a dedicated academic section.",
+                            details={"source_key": source_key, "dry_run": True},
+                        )
+                    else:
+                        try:
+                            hide_existing_notice(api_url, service_key, source_key)
+                        except Exception as hide_exc:
+                            errors += 1
+                            print(f"WARNING could not hide previous student notice for {item['title']}: {hide_exc}")
+                            monitor_event(
+                                api_url, service_key, run_id, "notice-routing",
+                                f"Could not hide previous student notice: {str(hide_exc)[:350]}",
+                                level="ERROR", details={"source_key": source_key},
+                            )
                 if hold_for_review:
                     monitor_event(api_url, service_key, run_id, "notice-routing",
                                   "Student-facing notice suppressed; academic document requires private manual review.",
