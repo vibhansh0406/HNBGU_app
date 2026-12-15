@@ -8,8 +8,8 @@ alter table public.study_resources
 create index if not exists notices_visible_created_idx
   on public.notices (section_key, is_hidden, created_at desc);
 
--- Restrictive SELECT policy: existing audience policies remain intact, but
--- held notices are not exposed through the REST API to ordinary students/admins.
+-- Restrictive SELECT policy: students cannot read held notices; authorized Admin,
+-- Super Admin and approved Moderators retain access to restore or delete them.
 drop policy if exists notices_hold_visibility on public.notices;
 create policy notices_hold_visibility on public.notices
   as restrictive
@@ -18,6 +18,16 @@ create policy notices_hold_visibility on public.notices
   using (
     not is_hidden
     or public.campusone_is_owner()
+    or (
+      public.campusone_caller_role() = 'ADMIN'
+      and public.campusone_has_permission('MODERATE_REPORTS')
+      and exists (
+        select 1 from public.profiles p
+         where p.id = auth.uid()
+           and p.role = 'ADMIN'
+           and coalesce(p.is_suspended, false) is false
+      )
+    )
     or exists (
       select 1
         from public.profiles p
@@ -129,7 +139,7 @@ begin
       jsonb_build_object('action', p_action),
       'DENIED'
     );
-    return jsonb_build_object('ok', false, 'error', 'Only Super Admin and approved Moderators may manage shared content');
+    return jsonb_build_object('ok', false, 'error', 'Only Admin, Super Admin and approved Moderators may manage shared content');
   end if;
 
   if p_action not in ('HIDE', 'RESTORE', 'DELETE', 'DISMISS', 'PIN', 'UNPIN') then
