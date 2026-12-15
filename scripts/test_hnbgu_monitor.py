@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 from bs4 import BeautifulSoup
 from hnbgu_monitor import (
-    allowed_url, build_notice_payload, canonical_url, classify, classify_content,
+    allowed_url, build_notice_payload, canonical_url, classify, classify_content, PDF_SESSION,
     extract_sitemap_locations, find_pdf_link, is_academic_document_candidate,
     is_listing_source_page, is_relevant_source, is_recent_source_item,
     parse_date, parse_source_page, SESSION, run,
@@ -35,6 +35,17 @@ class HnbguMonitorTests(unittest.TestCase):
     def test_generic_department_about_pages_are_not_monitor_sources(self):
         self.assertFalse(is_relevant_source(
             "https://hnbgu.ac.in/school/agriculturescience/forestry/srinagar/about-department"
+        ))
+
+    def test_general_career_placement_service_is_not_a_notice_feed(self):
+        self.assertFalse(is_relevant_source(
+            "https://hnbgu.ac.in/university-career-counselling-placement-service"
+        ))
+
+    def test_explicit_placement_notice_page_is_still_discoverable(self):
+        self.assertTrue(is_relevant_source(
+            "https://hnbgu.ac.in/notice/placement-drive",
+            "Placement Drive Notification",
         ))
 
     def test_pdf_links_are_content_targets_not_listing_pages(self):
@@ -80,6 +91,29 @@ class HnbguMonitorTests(unittest.TestCase):
             "https://hnbgu.ac.in/result/2026/bsc-life",
             "https://online.hnbgu.ac.in/result/2026/list",
         ])
+
+    def test_unrelated_pdf_filename_is_not_attached_to_table_row(self):
+        row = BeautifulSoup(
+            '<tr><td>हिन्दी</td><td><a href="/sites/default/files/List-of-affiliated-college-2024-25.pdf">Download</a></td></tr>',
+            "html.parser",
+        ).tr
+        self.assertEqual(
+            find_pdf_link(row, "https://www.hnbgu.ac.in/notification-circulars"),
+            "",
+        )
+
+    def test_matching_date_sheet_pdf_is_selected(self):
+        row = BeautifulSoup(
+            '<tr><td>Final Date Sheet B.Sc. Life Science</td>'
+            '<td><a href="/sites/default/files/Final-Date-Sheet-BSc-Life-Science.pdf">Download PDF</a></td></tr>',
+            "html.parser",
+        ).tr
+        self.assertTrue(find_pdf_link(row, "https://www.hnbgu.ac.in/main-examination").endswith(".pdf"))
+
+    def test_pdf_session_has_bounded_retry_budget(self):
+        retry = PDF_SESSION.get_adapter("https://").max_retries
+        self.assertLessEqual(retry.total, 1)
+        self.assertEqual(retry.read, 0)
 
     def test_non_pdf_official_destination_is_preserved(self):
         row = BeautifulSoup(

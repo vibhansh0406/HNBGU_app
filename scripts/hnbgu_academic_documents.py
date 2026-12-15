@@ -62,39 +62,47 @@ MONTHS = {name.lower(): number for number, name in enumerate(
 )}
 
 
-def _ocr_pdf_pages(pdf_bytes: bytes, max_pages: int = 6) -> str:
-    """OCR a bounded number of scanned pages; never OCR an entire large archive."""
+def _ocr_pdf_pages(
+    pdf_bytes: bytes,
+    max_pages: int = 6,
+    page_indices: list[int] | None = None,
+) -> dict[int, str]:
+    """OCR only selected pages and cap processing time per rendered page."""
     try:
         import fitz
         import pytesseract
         from PIL import Image
     except ImportError:
-        return ""
+        return {}
 
     document = None
-    extracted: list[str] = []
+    extracted: dict[int, str] = {}
     try:
         document = fitz.open(stream=pdf_bytes, filetype="pdf")
-        for page in document[:max_pages]:
+        indices = page_indices if page_indices is not None else list(range(max_pages))
+        for index in indices[:max_pages]:
+            if index < 0 or index >= document.page_count:
+                continue
             try:
+                page = document.load_page(index)
                 pixmap = page.get_pixmap(matrix=fitz.Matrix(2, 2), alpha=False)
                 image = Image.open(io.BytesIO(pixmap.tobytes("png")))
                 page_text = pytesseract.image_to_string(
                     image, lang="eng", config="--psm 6", timeout=12
                 )
                 if page_text and page_text.strip():
-                    extracted.append(page_text.strip())
+                    extracted[index] = page_text.strip()
             except Exception:
                 continue
     except Exception:
-        return ""
+        return {}
     finally:
         if document is not None:
             try:
                 document.close()
             except Exception:
                 pass
-    return "\n".join(extracted)
+    return extracted
 
 
 def extract_pdf_text_with_ocr(
@@ -103,7 +111,7 @@ def extract_pdf_text_with_ocr(
     max_ocr_pages: int = 6,
     min_text_chars: int = 80,
 ) -> str:
-    """Extract native text first, then OCR only when the PDF appears image-only."""
+    """Extract native text per page, OCRing sparse pages even when other pages have text."""
     if not pdf_bytes:
         return ""
     native_pages: list[str] = []
@@ -117,16 +125,28 @@ def extract_pdf_text_with_ocr(
                     native_pages.append("")
     except Exception as exc:
         print(f"WARNING native PDF text extraction failed: {exc}")
-    native_text = "\n".join(native_pages).strip()
-    native_meaningful = len(re.sub(r"[^\w]", "", native_text))
-    if native_meaningful >= min_text_chars:
-        return native_text[:24000]
 
-    ocr_text = _ocr_pdf_pages(pdf_bytes, max_pages=max_ocr_pages).strip()
-    ocr_meaningful = len(re.sub(r"[^\w]", "", ocr_text))
-    if ocr_meaningful > native_meaningful:
-        return ocr_text[:24000]
-    return native_text[:24000]
+    def meaningful(value: str) -> int:
+        return len(re.sub(r"[^\w]", "", value or ""))
+
+    sparse_pages = [
+        index for index, page_text in enumerate(native_pages)
+        if meaningful(page_text) < min_text_chars
+    ][:max_ocr_pages]
+    if not native_pages:
+        sparse_pages = list(range(max_ocr_pages))
+
+    if sparse_pages:
+        ocr_pages = _ocr_pdf_pages(
+            pdf_bytes, max_pages=max_ocr_pages, page_indices=sparse_pages
+        )
+        for index, page_text in ocr_pages.items():
+            if index < len(native_pages) and meaningful(page_text) > meaningful(native_pages[index]):
+                native_pages[index] = page_text
+            elif index >= len(native_pages):
+                native_pages.append(page_text)
+
+    return "\n".join(native_pages).strip()[:24000]
 
 
 def normalize_cell(value: Any) -> str:

@@ -60,6 +60,38 @@ class AcademicDocumentTests(unittest.TestCase):
         self.assertIn("15/12/2026", text)
         ocr.assert_not_called()
 
+    def test_text_cover_does_not_hide_a_scanned_date_sheet_page(self):
+        from unittest.mock import patch
+
+        class FakePage:
+            def __init__(self, text):
+                self.text = text
+            def extract_text(self, layout=True):
+                return self.text
+
+        class FakePdf:
+            pages = [
+                FakePage("Official HNBGU academic document cover " * 5),
+                FakePage(""),
+            ]
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+
+        fake_pdfplumber = type("PdfModule", (), {
+            "open": staticmethod(lambda _: FakePdf())
+        })()
+        with patch.dict("sys.modules", {"pdfplumber": fake_pdfplumber}):
+            with patch(
+                "hnbgu_academic_documents._ocr_pdf_pages",
+                return_value={1: "B.Sc. Life Science Semester III Date Sheet 15/12/2026"},
+            ) as ocr:
+                text = extract_pdf_text_with_ocr(b"%PDF-test")
+        self.assertIn("Official HNBGU", text)
+        self.assertIn("15/12/2026", text)
+        ocr.assert_called_once_with(b"%PDF-test", max_pages=6, page_indices=[1])
+
     def test_roman_semesters(self):
         self.assertEqual(semester_from_text("B.A. Semester III"), 3)
         self.assertEqual(semester_from_text("Odd Sem. 5"), 5)

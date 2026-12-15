@@ -15,7 +15,7 @@ import sys
 import time
 import uuid
 from datetime import datetime, timezone
-from urllib.parse import urljoin, urlparse, urlunparse
+from urllib.parse import unquote, urljoin, urlparse, urlunparse
 
 import requests
 from requests.adapters import HTTPAdapter
@@ -33,9 +33,9 @@ DISCOVERY_SEEDS = (
 SOURCE_KEYWORDS = (
     "whatsnew", "notice", "notices", "notification", "circular", "appointment",
     "examination", "exam", "admission", "academic-calendar", "academic_calendar",
-    "prospectus", "merit", "counselling", "sports", "news", "event", "placement",
-    "recruitment", "scholarship", "result", "holiday", "calendar", "date-sheet",
-    "datesheet", "time-table", "timetable", "syllabus",
+    "prospectus", "merit", "news", "recruitment", "scholarship", "result",
+    "holiday", "calendar", "date-sheet", "datesheet", "time-table", "timetable",
+    "syllabus", "vacancy", "selection", "interview",
 )
 SOURCES = (
     "https://www.hnbgu.ac.in/allwhatsnew",
@@ -48,8 +48,8 @@ SOURCES = (
 )
 BUCKET = "hnbgu-official-documents"
 MAX_PDF_BYTES = 24 * 1024 * 1024
-MAX_ITEMS_PER_SOURCE = 30
-MAX_DYNAMIC_SOURCE_PAGES = 25
+MAX_ITEMS_PER_SOURCE = 40
+MAX_DYNAMIC_SOURCE_PAGES = 16
 USER_AGENT = "CampusOneAcademicMonitor/1.0 (+https://github.com/vibhansh0406/HNBGU_app)"
 SESSION = requests.Session()
 SESSION.headers.update({"User-Agent": USER_AGENT, "Accept": "text/html,application/pdf;q=0.9,*/*;q=0.8"})
@@ -65,6 +65,17 @@ RETRY_POLICY = Retry(
 ADAPTER = HTTPAdapter(max_retries=RETRY_POLICY, pool_connections=10, pool_maxsize=10)
 SESSION.mount("https://", ADAPTER)
 SESSION.mount("http://", ADAPTER)
+
+PDF_RETRY_POLICY = Retry(
+    total=1, connect=1, read=0, status=1, backoff_factor=0.2,
+    status_forcelist=(408, 425, 429, 500, 502, 503, 504),
+    allowed_methods=frozenset({"GET"}),
+    raise_on_status=False,
+)
+PDF_ADAPTER = HTTPAdapter(max_retries=PDF_RETRY_POLICY, pool_connections=4, pool_maxsize=4)
+PDF_SESSION = requests.Session()
+PDF_SESSION.headers.update({"User-Agent": USER_AGENT, "Accept": "application/pdf,*/*;q=0.8"})
+PDF_SESSION.mount("https://", PDF_ADAPTER)
 
 
 def allowed_url(url: str) -> bool:
@@ -106,10 +117,14 @@ def is_relevant_source(url: str, label: str = "") -> bool:
     non_listing_markers = (
         "about-department", "/about/", "/faculty/", "/people/", "/staff/",
         "/profile/", "/contact", "/course-description",
+        "career-counselling-placement-service", "placement-service",
+        "/facilities/", "/facility/", "sports-facilities", "sports-infrastructure",
     )
     has_listing_label = any(term in label_text for term in (
         "notice", "circular", "notification", "result", "examination",
         "academic calendar", "date sheet", "timetable", "syllabus",
+        "admission", "recruitment", "scholarship", "vacancy", "application",
+        "selection", "interview", "news",
     ))
     if any(marker in path for marker in non_listing_markers) and not has_listing_label:
         return False
@@ -123,7 +138,7 @@ ACADEMIC_DOCUMENT_KEYWORDS = (
     "exam schedule", "examination schedule", "examination date",
     "academic calendar", "holiday list", "holiday notice", "semester examination",
     "end semester", "practical examination", "exam form", "examination form",
-    "admit card", "syllabus", "academic schedule", "semester schedule",
+    "admit card", "academic schedule", "semester schedule",
     "back paper examination", "internal assessment",
 )
 
@@ -203,8 +218,23 @@ def discover_source_pages() -> list[str]:
     for seed in DISCOVERY_SEEDS:
         inspect_seed(seed)
 
-    # Add pagination links from source pages discovered in the sitemap/navigation.
-    pages = list(dict.fromkeys(discovered))
+    # Prioritize canonical notice/result/exam feeds before broader academic pages.
+    def source_priority(url: str) -> tuple[int, str]:
+        path = urlparse(url).path.lower()
+        if any(word in path for word in ("notification", "notice", "whatsnew", "circular")):
+            rank = 0
+        elif any(word in path for word in ("examination", "exam", "date-sheet", "academic-calendar", "result")):
+            rank = 1
+        elif any(word in path for word in ("admission", "merit", "scholarship", "recruitment", "vacancy")):
+            rank = 2
+        elif any(word in path for word in ("appointment", "syllabus", "prospectus", "holiday")):
+            rank = 3
+        else:
+            rank = 4
+        return rank, url
+
+    # Add pagination links from the highest-value source pages first.
+    pages = sorted(set(discovered), key=source_priority)
     for page_url in pages[:MAX_DYNAMIC_SOURCE_PAGES]:
         response = None
         try:
@@ -230,7 +260,7 @@ def discover_source_pages() -> list[str]:
 
     if discovery_failures >= len(DISCOVERY_SEEDS) and not discovered:
         raise RuntimeError("All HNBGU sitemap/homepage discovery seeds failed")
-    result = list(dict.fromkeys(discovered))[:MAX_DYNAMIC_SOURCE_PAGES]
+    result = sorted(set(discovered), key=source_priority)[:MAX_DYNAMIC_SOURCE_PAGES]
     print(f"Dynamic HNBGU discovery: {len(result)} additional source pages; seed_failures={discovery_failures}")
     return result
 
@@ -511,10 +541,21 @@ def find_pdf_link(row, page_url: str) -> str:
         label = " ".join(anchor.get_text(" ", strip=True).lower().split())
         path = urlparse(candidate).path.lower()
         is_pdf = ".pdf" in path
+        row_text = " ".join(row.get_text(" ", strip=True).lower().split())
+        if is_pdf:
+            filename = unquote(path.rsplit("/", 1)[-1]).lower()
+            filename_tokens = set(re.findall(r"[a-z]{4,}", filename))
+            filename_tokens -= {
+                "list", "file", "document", "download", "official", "final",
+                "revised", "updated", "notice", "order", "university", "hnbgu",
+            }
+            row_tokens = set(re.findall(r"[a-z]{4,}", row_text + " " + label))
+            if len(filename_tokens) >= 2 and not (filename_tokens & row_tokens):
+                continue
         action_label = any(word in label for word in ("download", "view", "file", "click here", "read more", "details"))
         relevance = any(word in (label + " " + path) for word in (
             "notice", "result", "exam", "admission", "merit", "holiday", "calendar",
-            "prospectus", "circular", "appointment", "sports", "scholarship", "placement"
+            "prospectus", "circular", "appointment", "scholarship", "recruitment"
         ))
         score = (100 if is_pdf else 0) + (25 if action_label else 0) + (15 if relevance else 0) + (5 if label else 0)
         ranked.append((score, candidate))
@@ -555,7 +596,15 @@ def parse_source_page(url: str, allow_anchor_fallback: bool = False) -> list[dic
                 continue
             title_index = 1 if len(cells) > 2 and cells[0].get_text(" ", strip=True).strip().isdigit() else 0
             title = " ".join(cells[title_index].get_text(" ", strip=True).split())
-            if not title or title.lower() in {"title", "sr. no.", "sr.no."}:
+            normalized_title = title.lower().replace("\\u00a0", " ").strip()
+            if (
+                len(title) < 4
+                or not re.search(r"[A-Za-z\u0900-\u097f]", title)
+                or normalized_title in {
+                    "title", "sr. no.", "sr.no.", "s. no.", "s.no.",
+                    "sl. no.", "sl.no.", "serial number", "s no",
+                }
+            ):
                 continue
             linked = find_pdf_link(row, response.url)
             updated = " ".join(cells[-1].get_text(" ", strip=True).split())
@@ -775,8 +824,15 @@ def existing_sources(api_url: str, service_key: str) -> dict[str, dict[str, str]
     }
 
 def download_pdf(url: str) -> bytes | None:
-    response = fetch(url, timeout=60)
+    if not allowed_url(url):
+        raise ValueError(f"Refusing non-HNBGU PDF URL: {url}")
+    response = PDF_SESSION.get(
+        url, timeout=(10, 25), allow_redirects=True, stream=True
+    )
     try:
+        if not allowed_url(response.url):
+            raise ValueError("HNBGU PDF URL redirected outside the official university domain")
+        response.raise_for_status()
         content_type = response.headers.get("Content-Type", "").lower()
         if "pdf" not in content_type and ".pdf" not in urlparse(url).path.lower():
             return None

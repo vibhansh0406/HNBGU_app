@@ -29,7 +29,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: hnbgu-official-monitor
+  group: ${{ github.event_name == 'pull_request' && 'hnbgu-monitor-validation' || 'hnbgu-official-monitor' }}
   cancel-in-progress: false
 
 jobs:
