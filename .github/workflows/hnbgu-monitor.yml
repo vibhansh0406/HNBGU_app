@@ -5,6 +5,7 @@ on:
     branches:
       - feat/university-intelligence-content-moderation
       - feat/academic-content-auto-routing
+      - fix/monitor-error-aggregation-and-idempotent-keys
     paths:
       - 'scripts/**'
       - 'supabase/migrations/**'
