@@ -210,8 +210,11 @@ fun TimetableScreen(
                             .sortedBy { it.eventDateIso }
                         item {
                             FlagshipPageTitle(
-                                title = "University calendar",
-                                subtitle = "Official exam dates, holidays and academic milestones"
+                                title = "Academic calendar",
+                                subtitle = listOf(
+                                    scopeLabel.ifBlank { "Your academic programme" },
+                                    "University-wide holidays included"
+                                ).joinToString(" · ")
                             )
                         }
                         if (calendarEvents.isEmpty()) {
