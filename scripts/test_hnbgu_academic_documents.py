@@ -83,6 +83,20 @@ class AcademicDocumentTests(unittest.TestCase):
         self.assertEqual(events[0]["event_type"], "HOLIDAY")
         self.assertTrue(events[0]["audience"]["isEntireUniversity"])
 
+    def test_department_holiday_list_stays_department_scoped(self):
+        events = parse_tables_to_events(
+            [[["Date", "Holiday"], ["25/12/2026", "Department closure"]]],
+            "B.Sc. Botany Department Holiday List 2026",
+            "botany-holidays",
+            "https://www.hnbgu.ac.in/botany-holidays.pdf",
+            "https://www.hnbgu.ac.in/botany",
+            "d" * 64,
+        )
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["event_type"], "HOLIDAY")
+        self.assertEqual(events[0]["audience"]["courseIds"], ["bsc_bot"])
+        self.assertFalse(events[0]["audience"]["isEntireUniversity"])
+
     def test_unknown_exam_does_not_broadcast(self):
         events = parse_tables_to_events(
             [[["Date", "Paper"], ["15/12/2026", "History Paper I"]]],
