@@ -20,6 +20,7 @@ from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 from bs4 import BeautifulSoup
 from hnbgu_academic_documents import extract_academic_events
+from hnbgu_ai_calendar import extract_events_with_ai
 
 BASE_DOMAIN = "hnbgu.ac.in"
 DISCOVERY_SEEDS = (
@@ -711,6 +712,92 @@ def record_academic_scan(api_url: str, service_key: str, source_key: str,
     response.raise_for_status()
 
 
+def is_recent_source_item(value: str, now: datetime | None = None) -> bool:
+    """Only notify for newly published/updated records with a verifiable recent date."""
+    value = " ".join((value or "").split())
+    parsed = None
+    for fmt in ("%d/%m/%Y", "%d-%m-%Y", "%d.%m.%Y", "%d %B %Y", "%d %b %Y", "%Y-%m-%d"):
+        try:
+            parsed = datetime.strptime(value, fmt).replace(tzinfo=timezone.utc)
+            break
+        except ValueError:
+            continue
+    if parsed is None:
+        return False
+    current = now or datetime.now(timezone.utc)
+    age = (current - parsed).total_seconds()
+    return -86400 <= age <= 48 * 3600
+
+
+def enqueue_notification(api_url: str, service_key: str, notification_id: str, payload: dict) -> None:
+    response = SESSION.post(
+        f"{api_url}/rest/v1/hnbgu_notification_outbox",
+        params={"on_conflict": "id"},
+        headers={**supabase_headers(service_key), "Prefer": "resolution=ignore-duplicates,return=minimal"},
+        json={"id": notification_id, "payload": payload, "status": "PENDING"},
+        timeout=30,
+    )
+    response.raise_for_status()
+
+
+def dispatch_pending_notifications(api_url: str, service_key: str) -> tuple[int, int]:
+    """Retry server-side push deliveries; queue rows are idempotent across monitor runs."""
+    response = SESSION.get(
+        f"{api_url}/rest/v1/hnbgu_notification_outbox",
+        headers=supabase_headers(service_key),
+        params={"select": "id,payload,attempts", "status": "eq.PENDING", "order": "created_at.asc", "limit": "50"},
+        timeout=30,
+    )
+    response.raise_for_status()
+    sent = failed = 0
+    for row in response.json():
+        queue_id = row["id"]
+        try:
+            push = SESSION.post(
+                f"{api_url}/functions/v1/send-notification",
+                headers={**supabase_headers(service_key), "Authorization": f"Bearer {service_key}"},
+                json=row["payload"],
+                timeout=90,
+            )
+            if not push.ok:
+                raise RuntimeError(f"push function returned HTTP {push.status_code}: {push.text[:500]}")
+            result = push.json()
+            if result.get("ok") is not True:
+                raise RuntimeError(str(result.get("error", "push delivery was not accepted"))[:500])
+            update = SESSION.patch(
+                f"{api_url}/rest/v1/hnbgu_notification_outbox",
+                params={"id": f"eq.{queue_id}"},
+                headers={**supabase_headers(service_key), "Prefer": "return=minimal"},
+                json={
+                    "status": "SENT",
+                    "attempts": int(row.get("attempts") or 0) + 1,
+                    "last_error": "",
+                    "sent_at": int(datetime.now(timezone.utc).timestamp() * 1000),
+                    "updated_at": int(datetime.now(timezone.utc).timestamp() * 1000),
+                },
+                timeout=30,
+            )
+            update.raise_for_status()
+            sent += 1
+        except Exception as exc:
+            attempts = int(row.get("attempts") or 0) + 1
+            SESSION.patch(
+                f"{api_url}/rest/v1/hnbgu_notification_outbox",
+                params={"id": f"eq.{queue_id}"},
+                headers={**supabase_headers(service_key), "Prefer": "return=minimal"},
+                json={
+                    "attempts": attempts,
+                    "last_error": str(exc)[:1000],
+                    "updated_at": int(datetime.now(timezone.utc).timestamp() * 1000),
+                    "status": "FAILED" if attempts >= 10 else "PENDING",
+                },
+                timeout=30,
+            ).raise_for_status()
+            failed += 1
+            print(f"WARNING push queue {queue_id} will retry (attempt {attempts}): {exc}")
+    return sent, failed
+
+
 def run() -> int:
     api_url = os.environ.get("SUPABASE_URL", "").rstrip("/")
     service_key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
@@ -724,6 +811,7 @@ def run() -> int:
         scanned_documents = None
         print(f"WARNING academic document scan index unavailable: {exc}")
     academic_scans = academic_events = 0
+    digest_buckets: dict[tuple[str, str], dict] = {}
     processed, skipped, errors = 0, 0, 0
     pages_ok, pages_failed, discovered = 0, 0, 0
 
@@ -824,6 +912,11 @@ def run() -> int:
                     item["title"],
                     pdf_text + " " + item["source_page_url"] + " " + item["source_link"],
                 )
+                # Historical backfills and records without a verifiable publish date
+                # remain silent. The feed still receives them normally.
+                recent_for_push = is_recent_source_item(item["source_last_updated"])
+                publish_classification = dict(classification)
+                publish_classification["notify"] = bool(classification["notify"] and recent_for_push)
                 _, created_at = parse_date(item["source_last_updated"])
                 publish_notice(
                     api_url,
@@ -833,8 +926,23 @@ def run() -> int:
                     attachment_url,
                     source_hash,
                     created_at,
-                    classification,
+                    publish_classification,
                 )
+                if recent_for_push:
+                    bucket_kind = "urgent" if classification["notify"] else "digest"
+                    audience_json = __import__("json").dumps(
+                        classification["audience"], sort_keys=True, separators=(",", ":")
+                    )
+                    bucket = digest_buckets.setdefault(
+                        (bucket_kind, audience_json),
+                        {"audience": classification["audience"], "items": []},
+                    )
+                    bucket["items"].append({
+                        "source_key": source_key,
+                        "title": item["title"],
+                        "category": classification["category"],
+                        "source_url": item["source_link"] or item["source_page_url"],
+                    })
                 if scanned_documents is not None and data:
                     try:
                         official_source_url = item["source_link"] or item["source_page_url"]
@@ -845,6 +953,20 @@ def run() -> int:
                             source_url=official_source_url,
                             source_page_url=item["source_page_url"],
                         )
+                        if not extracted_events and os.environ.get("GROQ_API_KEY", "").strip():
+                            try:
+                                extracted_events = extract_events_with_ai(
+                                    pdf_bytes=data,
+                                    document_title=item["title"],
+                                    source_document_key=source_key,
+                                    source_url=official_source_url,
+                                    source_page_url=item["source_page_url"],
+                                    source_hash=source_hash,
+                                )
+                                if extracted_events:
+                                    print(f"AI_CALENDAR_FALLBACK [{len(extracted_events)} validated events] {item['title']}")
+                            except Exception as ai_exc:
+                                print(f"WARNING Groq calendar fallback failed for {item['title']}: {ai_exc}")
                         inserted = publish_academic_events(
                             api_url, service_key, source_key, extracted_events
                         )
@@ -874,6 +996,52 @@ def run() -> int:
             except Exception as exc:
                 errors += 1
                 print(f"ERROR processing {item.get('title', 'unknown')}: {exc}")
+
+    # Group all new records from this scan by exact audience. Urgent exam/result/
+    # deadline changes get one immediate alert per audience; routine updates get
+    # one digest, never one push per notice. Queue keys make retries idempotent.
+    import json
+    for (kind, audience_json), bucket in digest_buckets.items():
+        items_for_audience = bucket["items"]
+        source_keys = sorted(item["source_key"] for item in items_for_audience)
+        digest_key = hashlib.sha256(
+            (kind + "|" + audience_json + "|" + "|".join(source_keys)).encode("utf-8")
+        ).hexdigest()[:32]
+        if kind == "urgent":
+            title = f"HNBGU: {len(items_for_audience)} important update" + ("s" if len(items_for_audience) != 1 else "")
+            category = "exam" if any(item["category"] == "EXAM" for item in items_for_audience) else "announcement"
+            persist_inbox = False  # the notice insert trigger already creates the inbox rows
+        else:
+            title = f"HNBGU: {len(items_for_audience)} new updates"
+            category = "announcement"
+            persist_inbox = True
+        names = [item["title"] for item in items_for_audience[:3]]
+        body = " • ".join(names)
+        if len(items_for_audience) > 3:
+            body += f" • and {len(items_for_audience) - 3} more. Open CampusOne for details."
+        payload = {
+            "section_key": "global",
+            "audience_target": bucket["audience"],
+            "title": title[:120],
+            "body": body[:1200],
+            "category": category,
+            "target_type": "NOTICE",
+            "target_id": "",
+            "persist_inbox": persist_inbox,
+            "dedupe_key": digest_key,
+        }
+        try:
+            enqueue_notification(api_url, service_key, f"hnbgu_{kind}_{digest_key}", payload)
+        except Exception as exc:
+            errors += 1
+            print(f"ERROR queueing {kind} notification digest: {exc}")
+
+    try:
+        push_sent, push_failed = dispatch_pending_notifications(api_url, service_key)
+        print(f"Push delivery: queued_sent={push_sent}, pending_or_failed={push_failed}")
+    except Exception as exc:
+        errors += 1
+        print(f"ERROR dispatching notification outbox: {exc}")
 
     print(
         f"Finished: pages_ok={pages_ok}, pages_failed={pages_failed}, "
