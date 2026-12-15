@@ -258,6 +258,29 @@ class AIRouterTests(unittest.TestCase):
                          ["openrouter/free", "vendor/free-model:free"])
         self.assertEqual(result["_campusone_ai_provider"], "openrouter")
 
+    def test_openrouter_free_alias_429_falls_through_to_direct_free_model(self):
+        os.environ.update({
+            "HNBGU_AI_PROVIDER_ORDER": "openrouter",
+            "OPENROUTER_API_KEY": "test-openrouter",
+        })
+        session = FakeSession(
+            [
+                FakeResponse(429, text="free router rate limit"),
+                FakeResponse(200, {"choices": [{"message": {"content": "{}"}}]}),
+            ],
+            {"data": [
+                {"id": "vendor/paid-model"},
+                {"id": "vendor/free-model:free"},
+            ]},
+        )
+        result = chat_completion([{"role": "user", "content": "test"}], session=session)
+        self.assertEqual(
+            [model for _, model in session.posted_models],
+            ["openrouter/free", "vendor/free-model:free"],
+        )
+        self.assertEqual(result["_campusone_ai_provider"], "openrouter")
+        self.assertNotIn("openrouter", _PROVIDER_COOLDOWNS)
+
     def test_each_supported_provider_key_enables_ai_fallback(self):
         supported_keys = ("GROQ_API_KEY", "OPENROUTER_API_KEY", "SAMBANOVA_API_KEY")
         for key in supported_keys:
