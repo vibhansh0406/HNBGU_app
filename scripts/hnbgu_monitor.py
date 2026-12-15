@@ -1453,7 +1453,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                         )
                         has_validated_records = any(structured_content.get(k) for k in ("assignments", "exams", "syllabus_topics"))
                         has_review_items = bool(structured_content.get("review"))
-                        if not dry_run and structured_trace.get("status") == "VALIDATED":
+                        if not dry_run and structured_trace.get("status") == "VALIDATED" and (has_validated_records or has_review_items):
                             # Any ambiguous row makes this document revision non-atomic:
                             # keep the previously published version intact and queue proposals.
                             structured_result = publish_structured_academic_content(
