@@ -493,10 +493,10 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
         raw = semester_match.group(1).lower()
         semester = int(raw) if raw.isdigit() else semester_map.get(raw)
 
-    # Avoid routing postgraduate notices to undergraduate B.Sc. cohorts simply
-    # because the subject name overlaps (for example, M.Sc. Botany).
+    # Avoid routing unmapped postgraduate/clinical notices to undergraduate
+    # cohorts simply because a subject name overlaps (for example, MDS Microbiology).
     postgraduate = bool(re.search(
-        r"\b(m\.?\s*sc\.?|m\.?\s*a\.?|m\.?\s*com\.?|m\.?\s*tech\.?|m\.?\s*pharm\.?|m\.?\s*lib\.?|mca|mba|ll\.?m\.?|ph\.?d\.?|master(?:'s)?|postgraduate|post-graduate|\bpg\b)",
+        r"\b(m\.?\s*sc\.?|m\.?\s*a\.?|m\.?\s*com\.?|m\.?\s*tech\.?|m\.?\s*pharm\.?|m\.?\s*lib\.?|mca|mba|ll\.?m\.?|ph\.?d\.?|master(?:'s)?|postgraduate|post-graduate|\bpg\b|b\.?\s*d\.?\s*s\.?|m\.?\s*d\.?\s*s\.?)",
         title_text,
         flags=re.IGNORECASE,
     ))
@@ -515,8 +515,9 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
         flags=re.IGNORECASE,
     ))
     if postgraduate:
-        # Postgraduate programmes are not part of the app's verified 33-course
-        # UG catalogue. Never misroute them to a similarly named UG department.
+        # Unmapped postgraduate/clinical programmes (including BDS and MDS) are
+        # not in the verified course catalogue. Never infer an overlapping UG
+        # department from subject names inside their PDFs.
         matched_courses = []
     elif explicit_non_bsc_degree and not explicit_bsc:
         matched_courses = [course_id for course_id in matched_courses if not course_id.startswith("bsc_")]
@@ -594,7 +595,7 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
     elif semester is not None and not postgraduate:
         routing_reason = "Semester was identified, but no verified course was identified; routed to all courses in that semester."
     elif postgraduate:
-        routing_reason = "Postgraduate programme is outside the verified UG catalogue; audience requires manual review."
+        routing_reason = "Postgraduate/clinical programme is outside the verified course catalogue; audience requires manual review."
     else:
         routing_reason = "No verified course or semester scope was identified; retained as university-wide."
     matched_important = next((term for term in important_terms if term in evidence), "")
@@ -609,7 +610,7 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
         if matched_notify else "No urgent exam/result/deadline push keyword matched."
     )
     if postgraduate and not matched_courses:
-        notify_reason = "Push suppressed: postgraduate audience is not mapped to a verified course ID."
+        notify_reason = "Push suppressed: programme is not mapped to a verified course ID."
     return {
         "category": category,
         "important": important,
