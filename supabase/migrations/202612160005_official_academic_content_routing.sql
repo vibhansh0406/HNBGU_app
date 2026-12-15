@@ -91,7 +91,7 @@ begin
     x.id, 'global', coalesce(x.subject_id,''), coalesce(x.subject_tag,''),
     x.title, coalesce(x.description,''), 'MEDIUM',
     x.due_date_epoch_millis, x.due_date_formatted, true, true, true,
-    false, true, false, 'HNBGU Official Source', true,
+    false, true, true, 'HNBGU Official Source', true,
     (extract(epoch from now())*1000)::bigint,
     (extract(epoch from now())*1000)::bigint,
     x.audience, x.source_document_key, x.source_item_key, x.source_url,
