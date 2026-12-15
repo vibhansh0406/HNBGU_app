@@ -84,7 +84,8 @@ def dates_in_text(value: str) -> list[str]:
 
 def course_scope(value: str) -> tuple[list[str], str] | None:
     text = normalize_cell(value)
-    if re.search(r"\b(ba\s*llb|b\.?\s*a\.?\s*ll\.?\s*b\.?)\b", text, re.I):
+    # Do not map postgraduate programmes to undergraduate course IDs.
+    if re.search(r"\b(ba\s*llb|b\.?\s*a\.?\s*ll\.?\s*b\.?|m\.?\s*(?:sc|a|com|tech)|mba|ph\.?d|postgraduate|pg)\b", text, re.I):
         return None
     for pattern, ids, name in COURSE_RULES:
         if pattern.search(text):
@@ -178,6 +179,10 @@ def parse_tables_to_events(tables, document_title, source_document_key, source_u
     document_scope = course_scope(document_title + " " + page_text[:12000])
     document_semester = semester_from_text(document_title + " " + page_text[:12000])
     holiday_document = "holiday" in document_title.lower() or "holiday" in page_text[:8000].lower()
+    has_unmapped_postgraduate_programme = bool(re.search(
+        r"\b(m\.?\s*(?:sc|a|com|tech)|mba|ph\.?d|postgraduate|pg)\b",
+        document_title + " " + page_text[:12000], re.I
+    ))
 
     for table in tables:
         if not table:
@@ -199,10 +204,19 @@ def parse_tables_to_events(tables, document_title, source_document_key, source_u
                 for col, cell in enumerate(row):
                     if col == 0:
                         continue
-                    scope = column_scopes.get(col) or course_scope(cell)
+                    header_scope = column_scopes.get(col)
+                    cell_scope = course_scope(cell)
+                    # Narrow a generic B.Sc. heading when the subject label clearly
+                    # identifies Botany, Physics, Life Science, etc.
+                    if header_scope and len(header_scope[0]) > 1 and cell_scope and len(cell_scope[0]) == 1:
+                        scope = cell_scope
+                    else:
+                        scope = header_scope or cell_scope
                     course_ids, course_name = scope if scope else ([], "")
                     row_text = normalize_cell(" ".join(row))
                     kind = event_type_for(document_title, row_text)
+                    if has_unmapped_postgraduate_programme and not course_ids and not holiday_document:
+                        continue
                     if holiday_document and kind != "EXAM":
                         kind, course_ids, course_name = "HOLIDAY", [], "HNBGU"
                     if kind == "EXAM" and not scope and document_scope:
@@ -227,10 +241,17 @@ def parse_tables_to_events(tables, document_title, source_document_key, source_u
 
             # Alternate orientation: dates are column headers, paper names are row labels.
             for col, parsed_date in date_cells:
-                scope = column_scopes.get(col) or course_scope(" ".join(row)) or document_scope
-                course_ids, course_name = scope if scope else ([], "")
                 row_text = normalize_cell(" ".join(row))
+                header_scope = column_scopes.get(col)
+                row_scope = course_scope(row_text)
+                if header_scope and len(header_scope[0]) > 1 and row_scope and len(row_scope[0]) == 1:
+                    scope = row_scope
+                else:
+                    scope = header_scope or row_scope or document_scope
+                course_ids, course_name = scope if scope else ([], "")
                 kind = event_type_for(document_title, row_text)
+                if has_unmapped_postgraduate_programme and not course_ids and not holiday_document:
+                    continue
                 if holiday_document and kind != "EXAM":
                     kind, course_ids, course_name = "HOLIDAY", [], "HNBGU"
                 if kind == "EXAM" and not course_ids:
