@@ -8,7 +8,6 @@ and model lifecycle errors. Provider credentials are optional.
 from __future__ import annotations
 
 import os
-import time
 from dataclasses import dataclass
 from typing import Any
 
@@ -25,22 +24,18 @@ class Provider:
 
 PROVIDERS: dict[str, Provider] = {
     "groq": Provider("groq", "GROQ_API_KEY", "https://api.groq.com/openai/v1", (
-        "llama-3.3-70b-versatile", "llama-3.1-8b-instant",
+        "openai/gpt-oss-120b", "llama-3.3-70b-versatile", "openai/gpt-oss-20b",
+        "llama-3.1-8b-instant",
     )),
     "openrouter": Provider("openrouter", "OPENROUTER_API_KEY", "https://openrouter.ai/api/v1", (
-        "meta-llama/llama-3.3-70b-instruct", "google/gemini-2.0-flash-001",
+        "openrouter/free",
     )),
-    "cerebras": Provider("cerebras", "CEREBRAS_API_KEY", "https://api.cerebras.ai/v1", (
-        "llama-3.3-70b", "llama3.1-8b",
+    "gemini": Provider("gemini", "GEMINI_API_KEY", "https://generativelanguage.googleapis.com/v1beta/openai", (
+        "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash",
     )),
-    "together": Provider("together", "TOGETHER_API_KEY", "https://api.together.xyz/v1", (
-        "meta-llama/Llama-3.3-70B-Instruct-Turbo", "meta-llama/Llama-3.1-8B-Instruct-Turbo",
-    )),
-    "fireworks": Provider("fireworks", "FIREWORKS_API_KEY", "https://api.fireworks.ai/inference/v1", (
-        "accounts/fireworks/models/llama-v3p3-70b-instruct", "accounts/fireworks/models/llama-v3p1-8b-instruct",
-    )),
-    "mistral": Provider("mistral", "MISTRAL_API_KEY", "https://api.mistral.ai/v1", (
-        "mistral-small-latest", "open-mistral-nemo",
+    "sambanova": Provider("sambanova", "SAMBANOVA_API_KEY", "https://api.sambanova.ai/v1", (
+        "Meta-Llama-3.3-70B-Instruct", "Meta-Llama-3.1-8B-Instruct",
+        "DeepSeek-V3.1", "gpt-oss-120b",
     )),
 }
 
@@ -60,7 +55,7 @@ def _csv(value: str) -> list[str]:
 
 
 def _provider_order() -> list[str]:
-    configured = _csv(os.getenv("HNBGU_AI_PROVIDER_ORDER") or "groq,openrouter,cerebras,together,fireworks,mistral")
+    configured = _csv(os.getenv("HNBGU_AI_PROVIDER_ORDER") or "groq,openrouter,gemini,sambanova")
     return [name.lower() for name in configured if name.lower() in PROVIDERS]
 
 
@@ -71,6 +66,9 @@ def _models_for(provider: Provider) -> list[str]:
 
 def _headers(provider: Provider, api_key: str) -> dict[str, str]:
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
+    if provider.name == "gemini":
+        headers["x-goog-api-key"] = api_key
+        headers.pop("Authorization", None)
     if provider.name == "openrouter":
         headers["HTTP-Referer"] = "https://github.com/vibhansh0406/HNBGU_app"
         headers["X-Title"] = "CampusOne HNBGU Academic Extractor"
@@ -89,11 +87,17 @@ def _discover_models(provider: Provider, api_key: str, session: requests.Session
             return None
         payload = response.json()
         rows = payload.get("data", []) if isinstance(payload, dict) else []
-        ids = {
-            str(row.get("id", "")).strip()
-            for row in rows
-            if isinstance(row, dict) and row.get("id")
-        }
+        if not rows and isinstance(payload, dict):
+            rows = payload.get("models", [])
+        ids = set()
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            model_id = str(row.get("id") or row.get("name") or "").strip()
+            if model_id.startswith("models/"):
+                model_id = model_id[len("models/"):]
+            if model_id:
+                ids.add(model_id)
         return ids or None
     except (requests.RequestException, ValueError, TypeError):
         return None
@@ -105,6 +109,11 @@ def _candidate_models(provider: Provider, api_key: str, session: requests.Sessio
     if live is None:
         # Catalogue endpoints are not always available; still try configured IDs.
         return configured
+    if provider.name == "openrouter":
+        # Never let catalogue fallback accidentally select a paid OpenRouter model.
+        free_ids = sorted(model for model in live if model.endswith(":free"))
+        preferred = [model for model in configured if model == "openrouter/free" or model in live]
+        return list(dict.fromkeys(preferred + free_ids))[:8]
     matched = [model for model in configured if model in live]
     if matched:
         return matched
@@ -222,6 +231,6 @@ def chat_completion(
     if attempted == 0:
         raise AIProviderError(
             "No AI provider key is configured. Add at least one of GROQ_API_KEY, "
-            "OPENROUTER_API_KEY, CEREBRAS_API_KEY, TOGETHER_API_KEY, FIREWORKS_API_KEY or MISTRAL_API_KEY."
+            "OPENROUTER_API_KEY, GEMINI_API_KEY or SAMBANOVA_API_KEY."
         )
     raise AIProviderError("All configured AI routes failed: " + "; ".join(failures[-12:]))
