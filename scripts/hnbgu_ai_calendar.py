@@ -1,4 +1,4 @@
-"""Optional Groq-assisted fallback for difficult HNBGU academic PDF tables.
+"""Optional multi-provider AI fallback for difficult HNBGU academic PDF tables.
 
 Deterministic extraction always runs first. AI output is treated as untrusted:
 dates must occur verbatim in extracted source text, course scope must map to
