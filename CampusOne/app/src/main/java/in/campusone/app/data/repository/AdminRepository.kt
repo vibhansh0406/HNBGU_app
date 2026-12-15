@@ -433,6 +433,21 @@ class AdminRepository @Inject constructor(
             )
         }
 
+    suspend fun loadHnbguMonitorRuns(): List<Map<String, Any>> =
+        supabaseSync.downloadHnbguMonitorRuns()
+
+    suspend fun loadHnbguMonitorEvents(runId: String): List<Map<String, Any>> =
+        supabaseSync.downloadHnbguMonitorEvents(runId)
+
+    suspend fun loadHnbguMonitorItems(runId: String): List<Map<String, Any>> =
+        supabaseSync.downloadHnbguMonitorItems(runId)
+
+    suspend fun loadAcademicReviewQueue(): List<Map<String, Any>> =
+        supabaseSync.downloadAcademicReviewQueue()
+
+    suspend fun dismissAcademicReview(id: String): Boolean =
+        supabaseSync.dismissAcademicReview(id)
+
     suspend fun loadPlatformSettings(): PlatformSettings =
         PlatformSettings.from(supabaseSync.downloadPlatformSettings())
 
@@ -509,7 +524,7 @@ class AdminRepository @Inject constructor(
     // NOTICES
     // =========================================================================
     fun observeNotices(sectionKey: String): Flow<List<NoticeEntity>> =
-        noticeDao.observeNotices(sectionKey)
+        noticeDao.observeNoticesForModeration(sectionKey)
 
     suspend fun upsertNotices(notices: List<NoticeEntity>) =
         noticeDao.upsertNotices(notices)
@@ -546,6 +561,16 @@ class AdminRepository @Inject constructor(
 
     suspend fun deleteNoticeRemote(noticeId: String): Boolean =
         supabaseSync.deleteNotice(noticeId)
+
+    suspend fun moderateNoticeLocally(noticeId: String, action: String) {
+        when (action) {
+            "HIDE" -> noticeDao.setNoticeHidden(noticeId, true)
+            "RESTORE" -> noticeDao.setNoticeHidden(noticeId, false)
+            "PIN" -> noticeDao.setNoticePinned(noticeId, true)
+            "UNPIN" -> noticeDao.setNoticePinned(noticeId, false)
+            "DELETE" -> noticeDao.deleteNotice(noticeId)
+        }
+    }
 
     // =========================================================================
     // ASSIGNMENTS
@@ -655,7 +680,18 @@ class AdminRepository @Inject constructor(
     // STUDY RESOURCES
     // =========================================================================
     fun observeStudyResources(sectionKey: String): Flow<List<StudyResourceEntity>> =
-        studyDao.observeVisibleResources(sectionKey)
+        studyDao.observeResourcesForModeration(sectionKey)
+
+    suspend fun moderateResourceLocally(resourceId: String, action: String) {
+        when (action) {
+            "HIDE" -> studyDao.setResourceHiddenByCr(resourceId, true)
+            "RESTORE" -> studyDao.setResourceHiddenByCr(resourceId, false)
+            "PIN" -> studyDao.setResourcePinnedByModerator(resourceId, true)
+            "UNPIN" -> studyDao.setResourcePinnedByModerator(resourceId, false)
+            "DISMISS" -> studyDao.dismissReportByCr(resourceId)
+            "DELETE" -> studyDao.deleteResourceByCr(resourceId)
+        }
+    }
 
     suspend fun upsertStudyResources(items: List<StudyResourceEntity>) =
         studyDao.upsertResources(items)
@@ -683,6 +719,7 @@ class AdminRepository @Inject constructor(
             "report_count" to item.reportCount,
             "is_flagged" to item.isFlagged,
             "is_hidden" to item.isHidden,
+            "is_pinned" to item.isPinned,
             "is_approved_by_cr" to item.isApprovedByCr,
             "upload_status" to item.uploadStatus,
             "created_at" to item.createdAtMillis,
@@ -828,6 +865,7 @@ private fun noticeToRemoteMap(notice: NoticeEntity): Map<String, Any> = mapOf<St
     "attachment_url" to notice.attachmentUrl.orEmpty(),
     "attachment_type" to notice.attachmentType.name,
     "is_pinned" to notice.isPinned,
+    "is_hidden" to notice.isHidden,
     "category" to notice.category,
     "priority" to notice.priority,
     "is_official" to notice.isOfficial,

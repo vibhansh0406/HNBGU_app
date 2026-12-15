@@ -96,7 +96,16 @@ class AdminViewModel @Inject constructor(
         val selectedUserAttendance: List<UserAttendanceRow> = emptyList(),
         val attendanceUserId: String = "",
         val remoteLoading: Boolean = false,
-        val remoteError: String? = null
+        val remoteError: String? = null,
+        // Owner-only HNBGU monitor terminal telemetry.
+        val monitorRuns: List<Map<String, Any>> = emptyList(),
+        val monitorEvents: List<Map<String, Any>> = emptyList(),
+        val monitorItems: List<Map<String, Any>> = emptyList(),
+        val academicReviewQueue: List<Map<String, Any>> = emptyList(),
+        val monitorSelectedRunId: String = "",
+        val monitorLoading: Boolean = false,
+        val monitorError: String? = null,
+        val monitorLastRefreshAt: Long = 0L
     ) {
         fun can(permission: AdminPermission): Boolean = identity.can(permission)
     }
@@ -123,7 +132,14 @@ class AdminViewModel @Inject constructor(
                             roleRequests = emptyList(),
                             flaggedContent = emptyList(),
                             contentReports = emptyList(),
-                            auditLogs = emptyList()
+                            auditLogs = emptyList(),
+                            monitorRuns = emptyList(),
+                            monitorEvents = emptyList(),
+                            monitorItems = emptyList(),
+                            academicReviewQueue = emptyList(),
+                            monitorSelectedRunId = "",
+                            monitorLoading = false,
+                            monitorError = null
                         )
                     }
                     remoteLoaded = false
@@ -425,6 +441,53 @@ class AdminViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Shared content moderation is restricted to Admins, Super Admin and approved Moderators.
+     * Remote authorization is authoritative; local cache changes happen only after confirmation.
+     */
+    fun moderateSharedContent(targetType: String, targetId: String, action: String) {
+        val state = _uiState.value
+        val allowed = state.identity.isSuperAdmin ||
+            (state.profile.role == UserRole.ADMIN &&
+                state.identity.can(AdminPermission.MODERATE_REPORTS)) ||
+            (state.profile.role == UserRole.MODERATOR &&
+                state.profile.isModeratorApproved &&
+                state.identity.can(AdminPermission.MODERATE_REPORTS))
+        if (!allowed) {
+            viewModelScope.launch {
+                _messages.emit("Only Admin, Super Admin or an approved Moderator can manage shared content.")
+            }
+            return
+        }
+        if (targetType !in setOf("NOTICE", "RESOURCE") ||
+            action !in setOf("HIDE", "RESTORE", "PIN", "UNPIN", "DELETE", "DISMISS")) {
+            viewModelScope.launch { _messages.emit("Unsupported content action.") }
+            return
+        }
+        viewModelScope.launch {
+            val ok = repository.adminModerateContent(targetType, targetId, action)
+            if (!ok) {
+                _messages.emit("The server rejected this action. No local changes were made.")
+                return@launch
+            }
+            when (targetType) {
+                "NOTICE" -> repository.moderateNoticeLocally(targetId, action)
+                "RESOURCE" -> repository.moderateResourceLocally(targetId, action)
+            }
+            _messages.emit(
+                when (action) {
+                    "HIDE" -> "Content put on hold and hidden from students."
+                    "RESTORE" -> "Content released and visible to its audience."
+                    "PIN" -> "Content pinned."
+                    "UNPIN" -> "Content unpinned."
+                    "DELETE" -> "Content deleted for everyone."
+                    else -> "Content updated."
+                }
+            )
+            loadAuditLogs()
+        }
+    }
+
     fun deleteNoticeRemote(noticeId: String) {
         viewModelScope.launch {
             // Cloud is the source of truth: only remove local cache after the
@@ -669,6 +732,66 @@ class AdminViewModel @Inject constructor(
         viewModelScope.launch {
             refreshIdentity()
             loadRemoteData()
+        }
+    }
+
+    private var monitorRefreshInFlight = false
+
+    /** Fetch the latest durable monitor run and its trace; RLS independently enforces owner access. */
+    fun refreshMonitorTerminal(runId: String? = null) {
+        if (!_uiState.value.identity.isOwner || monitorRefreshInFlight) return
+        viewModelScope.launch {
+            monitorRefreshInFlight = true
+            _uiState.update { it.copy(monitorLoading = it.monitorRuns.isEmpty(), monitorError = null) }
+            try {
+                val runs = repository.loadHnbguMonitorRuns()
+                val requested = runId ?: _uiState.value.monitorSelectedRunId
+                val selectedId = requested.takeIf { id -> id.isNotBlank() && runs.any { it["id"] == id } }
+                    ?: runs.firstOrNull()?.get("id")?.toString().orEmpty()
+                val events = if (selectedId.isNotBlank()) repository.loadHnbguMonitorEvents(selectedId) else emptyList()
+                val items = if (selectedId.isNotBlank()) repository.loadHnbguMonitorItems(selectedId) else emptyList()
+                val reviewQueue = repository.loadAcademicReviewQueue()
+                _uiState.update {
+                    it.copy(
+                        monitorRuns = runs,
+                        monitorEvents = events,
+                        monitorItems = items,
+                        academicReviewQueue = reviewQueue,
+                        monitorSelectedRunId = selectedId,
+                        monitorLoading = false,
+                        monitorError = null,
+                        monitorLastRefreshAt = System.currentTimeMillis()
+                    )
+                }
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(
+                        monitorLoading = false,
+                        monitorError = error.message ?: "Could not load monitor telemetry."
+                    )
+                }
+            } finally {
+                monitorRefreshInFlight = false
+            }
+        }
+    }
+
+    fun dismissAcademicReview(id: String) {
+        if (!_uiState.value.identity.isOwner) return
+        viewModelScope.launch {
+            runCatching { repository.dismissAcademicReview(id) }
+                .onSuccess { dismissed ->
+                    if (dismissed) {
+                        _uiState.update { state ->
+                            state.copy(academicReviewQueue = state.academicReviewQueue.filterNot { it["id"]?.toString() == id })
+                        }
+                    } else {
+                        _uiState.update { it.copy(monitorError = "Could not dismiss this review item.") }
+                    }
+                }
+                .onFailure { error ->
+                    _uiState.update { it.copy(monitorError = error.message ?: "Academic review action failed.") }
+                }
         }
     }
 

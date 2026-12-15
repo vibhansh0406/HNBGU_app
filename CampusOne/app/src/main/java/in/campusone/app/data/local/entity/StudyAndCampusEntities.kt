@@ -34,6 +34,7 @@ data class StudyResourceEntity(
     val reportCount: Int = 0,
     val isFlagged: Boolean = false,
     val isHidden: Boolean = false,
+    val isPinned: Boolean = false,
     val isApprovedByCr: Boolean = true,
     val uploadStatus: String = "COMPLETED",
     val uploadProgressPct: Int = 100,

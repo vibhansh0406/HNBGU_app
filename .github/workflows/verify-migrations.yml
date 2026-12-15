@@ -45,7 +45,16 @@ jobs:
             supabase/migrations/202612050001_sync_fingerprint.sql \
             supabase/migrations/202612060001_app_config_and_release_announce.sql \
             supabase/migrations/202612070001_storage_insert_least_privilege.sql \
-            supabase/migrations/202612070002_sync_fingerprint_tombstones.sql; do
+            supabase/migrations/202612070002_sync_fingerprint_tombstones.sql \
+            supabase/migrations/202612140001_hnbgu_source_ingestion.sql \
+            supabase/migrations/202612150001_hnbgu_academic_intelligence.sql \
+            supabase/migrations/20261215082536_fix_hnbgu_auto_notice_student_visibility.sql \
+            supabase/migrations/202612160001_university_content_moderation.sql \
+            supabase/migrations/202612160002_hnbgu_notification_digest_outbox.sql \
+            supabase/migrations/202612160003_hnbgu_monitor_terminal.sql \
+            supabase/migrations/202612160004_hnbgu_monitor_ai_attempts.sql \
+            supabase/migrations/202612160005_official_academic_content_routing.sql \
+            supabase/migrations/202612160006_monitor_structured_ai_telemetry.sql; do
             echo "Applying $f"
             psql "$DB" -v ON_ERROR_STOP=1 -f "$f"
           done
@@ -68,4 +77,28 @@ jobs:
           check "table timetable_imports"                 "select to_regclass('public.timetable_imports') is not null"
           check "rpc campusone_app_config"                "select to_regprocedure('public.campusone_app_config()') is not null"
           check "bucket study-resources is PRIVATE"       "select coalesce((select not public from storage.buckets where id='study-resources'), false)"
+          check "notice author helper exists" "select to_regprocedure('public.campusone_notice_author_college(text,uuid)') is not null"
+          check "notice author helper grants" "select has_function_privilege('authenticated', 'public.campusone_notice_author_college(text,uuid)', 'EXECUTE') and not has_function_privilege('anon', 'public.campusone_notice_author_college(text,uuid)', 'EXECUTE')"
+          check "HNBGU notification outbox" "select to_regclass('public.hnbgu_notification_outbox') is not null"
+          check "HNBGU monitor runs table" "select to_regclass('public.hnbgu_monitor_runs') is not null"
+          check "HNBGU monitor run events table" "select to_regclass('public.hnbgu_monitor_run_events') is not null"
+          check "HNBGU monitor run items table" "select to_regclass('public.hnbgu_monitor_run_items') is not null"
+          check "HNBGU monitor AI attempts column" "select exists(select 1 from information_schema.columns where table_schema='public' and table_name='hnbgu_monitor_run_items' and column_name='ai_attempts')"
+          check "HNBGU academic calendar events table" "select to_regclass('public.academic_calendar_events') is not null"
+          check "HNBGU academic document scans table" "select to_regclass('public.academic_document_scans') is not null"
+          check "HNBGU academic document replace RPC" "select to_regprocedure('public.campusone_replace_academic_document_events(text,jsonb)') is not null"
+          check "HNBGU scan index service-role-only access" "select has_table_privilege('service_role','public.academic_document_scans','SELECT') and not has_table_privilege('authenticated','public.academic_document_scans','SELECT') and not has_table_privilege('anon','public.academic_document_scans','SELECT')"
+          check "HNBGU academic events read-only for authenticated" "select has_table_privilege('authenticated','public.academic_calendar_events','SELECT') and not has_table_privilege('authenticated','public.academic_calendar_events','INSERT')"
+          check "HNBGU academic replace RPC service-role-only" "select has_function_privilege('service_role','public.campusone_replace_academic_document_events(text,jsonb)','EXECUTE') and not has_function_privilege('authenticated','public.campusone_replace_academic_document_events(text,jsonb)','EXECUTE')"
+          check "HNBGU monitor RLS + owner-only read policies" "select (select relrowsecurity from pg_class where oid='public.hnbgu_monitor_runs'::regclass) and exists(select 1 from pg_policies where schemaname='public' and tablename='hnbgu_monitor_runs' and policyname='hnbgu_monitor_runs_owner_read')"
+          check "monitor telemetry authenticated read-only grants" "select has_table_privilege('authenticated','public.hnbgu_monitor_runs','SELECT') and not has_table_privilege('authenticated','public.hnbgu_monitor_runs','INSERT')"
+          check "official academic routing RPC" "select to_regprocedure('public.campusone_publish_academic_content(text,jsonb,jsonb,jsonb)') is not null"
+          check "academic routing RPC service-role-only" "select has_function_privilege('service_role','public.campusone_publish_academic_content(text,jsonb,jsonb,jsonb)','EXECUTE') and not has_function_privilege('authenticated','public.campusone_publish_academic_content(text,jsonb,jsonb,jsonb)','EXECUTE') and not has_function_privilege('anon','public.campusone_publish_academic_content(text,jsonb,jsonb,jsonb)','EXECUTE')"
+          check "academic content review queue service-role and owner RLS" "select has_table_privilege('service_role','public.academic_content_review_queue','SELECT') and has_table_privilege('authenticated','public.academic_content_review_queue','SELECT') and not has_table_privilege('anon','public.academic_content_review_queue','SELECT') and (select relrowsecurity from pg_class where oid='public.academic_content_review_queue'::regclass)"
+          check "academic review queue owner-only RLS" "select exists(select 1 from pg_policies where schemaname='public' and tablename='academic_content_review_queue' and policyname='academic_content_review_owner_read' and qual like '%campusone_is_owner%') and has_table_privilege('authenticated','public.academic_content_review_queue','SELECT') and not has_table_privilege('anon','public.academic_content_review_queue','SELECT')"
+          check "academic review queue limited owner update" "select has_column_privilege('authenticated','public.academic_content_review_queue','status','UPDATE') and has_column_privilege('authenticated','public.academic_content_review_queue','updated_at','UPDATE') and not has_table_privilege('authenticated','public.academic_content_review_queue','INSERT') and not has_table_privilege('authenticated','public.academic_content_review_queue','DELETE')"
+          check "assignment source idempotency index" "select to_regclass('public.assignments_source_item_key_uidx') is not null"
+          check "exam and syllabus audience scopes" "select exists(select 1 from information_schema.columns where table_schema='public' and table_name='exams' and column_name='audience') and exists(select 1 from information_schema.columns where table_schema='public' and table_name='syllabus_topics' and column_name='audience')"
+          check "structured monitor AI telemetry" "select exists(select 1 from information_schema.columns where table_schema='public' and table_name='hnbgu_monitor_run_items' and column_name='structured_ai_attempts')"
+          check "academic document source version index" "select exists(select 1 from information_schema.columns where table_schema='public' and table_name='academic_document_scans' and column_name='source_version')"
           exit $fail

@@ -1,0 +1,213 @@
+import os
+import unittest
+from unittest.mock import patch
+
+from hnbgu_ai_router import chat_completion, has_configured_provider_key
+
+
+class FakeResponse:
+    def __init__(self, status, payload=None, text=""):
+        self.status_code = status
+        self._payload = payload or {}
+        self.text = text
+
+    def json(self):
+        return self._payload
+
+
+class FakeSession:
+    def __init__(self, post_responses, catalogue=None):
+        self.post_responses = list(post_responses)
+        self.posted_models = []
+        self.catalogue = catalogue
+
+    def get(self, *args, **kwargs):
+        if self.catalogue is not None:
+            return FakeResponse(200, self.catalogue)
+        # Simulate an unavailable catalogue: configured model candidates remain usable.
+        return FakeResponse(503, text="catalogue unavailable")
+
+    def post(self, url, **kwargs):
+        model = kwargs["json"]["model"]
+        self.posted_models.append((url, model))
+        return self.post_responses.pop(0)
+
+
+class AIRouterTests(unittest.TestCase):
+    def tearDown(self):
+        for key in (
+            "HNBGU_AI_PROVIDER_ORDER", "GROQ_API_KEY", "OPENROUTER_API_KEY",
+            "SAMBANOVA_API_KEY",
+            "HNBGU_GROQ_MODELS", "HNBGU_OPENROUTER_MODELS",
+        ):
+            os.environ.pop(key, None)
+
+    def test_retired_model_is_skipped_and_next_model_is_used(self):
+        os.environ.update({
+            "HNBGU_AI_PROVIDER_ORDER": "groq,openrouter",
+            "GROQ_API_KEY": "test-groq",
+            "OPENROUTER_API_KEY": "test-openrouter",
+            "HNBGU_GROQ_MODELS": "retired-model,working-model",
+            "HNBGU_OPENROUTER_MODELS": "backup-model",
+        })
+        session = FakeSession([
+            FakeResponse(404, text='{"error":{"code":"model_not_found"}}'),
+            FakeResponse(200, {"choices": [{"message": {"content": "{}"}}]}),
+        ])
+        result = chat_completion([{"role": "user", "content": "test"}], session=session)
+        self.assertEqual(session.posted_models[0][1], "retired-model")
+        self.assertEqual(session.posted_models[1][1], "working-model")
+        self.assertEqual(result["_campusone_ai_model"], "working-model")
+        self.assertEqual([row["status"] for row in result["_campusone_ai_attempts"]], ["HTTP_404", "SUCCESS"])
+
+    def test_empty_200_response_fails_over_to_next_provider(self):
+        os.environ.update({
+            "HNBGU_AI_PROVIDER_ORDER": "groq,openrouter",
+            "GROQ_API_KEY": "test-groq",
+            "OPENROUTER_API_KEY": "test-openrouter",
+            "HNBGU_GROQ_MODELS": "groq-model",
+            "HNBGU_OPENROUTER_MODELS": "router-model",
+        })
+        session = FakeSession([
+            FakeResponse(200, {"choices": [{"message": {"content": None}}]}),
+            FakeResponse(200, {"choices": [{"message": {"content": '{"events":[]}'}}]}),
+        ])
+        result = chat_completion(
+            [{"role": "user", "content": "test"}],
+            response_format={"type": "json_object"},
+            session=session,
+        )
+        self.assertEqual(result["_campusone_ai_provider"], "openrouter")
+        self.assertEqual(
+            [row["status"] for row in result["_campusone_ai_attempts"]],
+            ["EMPTY_CONTENT", "SUCCESS"],
+        )
+
+    def test_invalid_json_200_response_fails_over_to_next_provider(self):
+        os.environ.update({
+            "HNBGU_AI_PROVIDER_ORDER": "groq,openrouter",
+            "GROQ_API_KEY": "test-groq",
+            "OPENROUTER_API_KEY": "test-openrouter",
+            "HNBGU_GROQ_MODELS": "groq-model",
+            "HNBGU_OPENROUTER_MODELS": "router-model",
+        })
+        session = FakeSession([
+            FakeResponse(200, {"choices": [{"message": {"content": "not-json"}}]}),
+            FakeResponse(200, {"choices": [{"message": {"content": '{"events":[]}'}}]}),
+        ])
+        result = chat_completion(
+            [{"role": "user", "content": "test"}],
+            response_format={"type": "json_object"},
+            session=session,
+        )
+        self.assertEqual(result["_campusone_ai_provider"], "openrouter")
+        self.assertEqual(
+            [row["status"] for row in result["_campusone_ai_attempts"]],
+            ["INVALID_JSON_CONTENT", "SUCCESS"],
+        )
+
+    def test_provider_failover_after_rate_limit(self):
+        os.environ.update({
+            "HNBGU_AI_PROVIDER_ORDER": "groq,openrouter",
+            "GROQ_API_KEY": "test-groq",
+            "OPENROUTER_API_KEY": "test-openrouter",
+            "HNBGU_GROQ_MODELS": "groq-model",
+            "HNBGU_OPENROUTER_MODELS": "router-model",
+        })
+        session = FakeSession([
+            FakeResponse(429, text="rate limit exceeded"),
+            FakeResponse(200, {"choices": [{"message": {"content": "{}"}}]}),
+        ])
+        result = chat_completion([{"role": "user", "content": "test"}], session=session)
+        self.assertEqual(result["_campusone_ai_provider"], "openrouter")
+        self.assertIn("router-model", [model for _, model in session.posted_models])
+
+    def test_newly_published_provider_model_is_prioritized_automatically(self):
+        os.environ.update({
+            "HNBGU_AI_PROVIDER_ORDER": "groq",
+            "GROQ_API_KEY": "test-groq",
+            "HNBGU_GROQ_MODELS": "llama-3.3-70b-versatile",
+        })
+        session = FakeSession(
+            [FakeResponse(200, {"choices": [{"message": {"content": "{}"}}]})],
+            {"data": [
+                {"id": "whisper-large-v3"},
+                {"id": "llama-3.3-70b-versatile"},
+                {"id": "llama-4-scout-17b-instruct"},
+            ]},
+        )
+        result = chat_completion([{"role": "user", "content": "test"}], session=session)
+        self.assertEqual(session.posted_models[0][1], "llama-4-scout-17b-instruct")
+        self.assertEqual(result["_campusone_ai_model"], "llama-4-scout-17b-instruct")
+
+    def test_new_model_failure_falls_through_to_next_live_model_then_provider(self):
+        os.environ.update({
+            "HNBGU_AI_PROVIDER_ORDER": "groq,sambanova",
+            "GROQ_API_KEY": "test-groq",
+            "SAMBANOVA_API_KEY": "test-sambanova",
+            # Keep Groq's configured fallback set equal to the two live test models.
+            # Otherwise its additional static fallback models consume the SambaNova
+            # success response and the test does not actually exercise provider failover.
+            "HNBGU_GROQ_MODELS": "llama-4-scout-17b-instruct,llama-3.3-70b-versatile",
+        })
+        session = FakeSession(
+            [
+                FakeResponse(404, text="model_not_found"),
+                FakeResponse(429, text="rate limit"),
+                FakeResponse(200, {"choices": [{"message": {"content": "{}"}}]}),
+            ],
+            {"data": [
+                {"id": "llama-4-scout-17b-instruct"},
+                {"id": "llama-3.3-70b-versatile"},
+            ]},
+        )
+        # Groq's live models fail; the same live catalogue is exposed to SambaNova.
+        result = chat_completion([{"role": "user", "content": "test"}], session=session)
+        self.assertEqual(result["_campusone_ai_provider"], "sambanova")
+        self.assertEqual(session.posted_models[-1][1], "llama-4-scout-17b-instruct")
+        attempts = result["_campusone_ai_attempts"]
+        self.assertEqual(attempts[-1]["provider"], "sambanova")
+        self.assertEqual(attempts[-1]["status"], "SUCCESS")
+
+    def test_openrouter_dynamic_discovery_never_uses_paid_models(self):
+        os.environ.update({
+            "HNBGU_AI_PROVIDER_ORDER": "openrouter",
+            "OPENROUTER_API_KEY": "test-openrouter",
+        })
+        session = FakeSession(
+            [
+                FakeResponse(404, text="model not found"),
+                FakeResponse(200, {"choices": [{"message": {"content": "{}"}}]}),
+            ],
+            {"data": [
+                {"id": "vendor/paid-model"},
+                {"id": "vendor/free-model:free"},
+            ]},
+        )
+        result = chat_completion([{"role": "user", "content": "test"}], session=session)
+        self.assertEqual([model for _, model in session.posted_models],
+                         ["openrouter/free", "vendor/free-model:free"])
+        self.assertEqual(result["_campusone_ai_provider"], "openrouter")
+
+    def test_each_supported_provider_key_enables_ai_fallback(self):
+        supported_keys = ("GROQ_API_KEY", "OPENROUTER_API_KEY", "SAMBANOVA_API_KEY")
+        for key in supported_keys:
+            with self.subTest(key=key):
+                with patch.dict(os.environ, {key: "test-key"}, clear=True):
+                    self.assertTrue(has_configured_provider_key())
+
+    def test_retired_provider_keys_do_not_enable_ai_fallback(self):
+        retired_keys = ("GEMINI_API_KEY", "CEREBRAS_API_KEY", "TOGETHER_API_KEY", "FIREWORKS_API_KEY", "MISTRAL_API_KEY")
+        for key in retired_keys:
+            with self.subTest(key=key):
+                with patch.dict(os.environ, {key: "test-key"}, clear=True):
+                    self.assertFalse(has_configured_provider_key())
+
+    def test_no_keys_fails_with_actionable_message(self):
+        with patch.dict(os.environ, {"HNBGU_AI_PROVIDER_ORDER": "groq"}, clear=True):
+            with self.assertRaisesRegex(RuntimeError, "No AI provider key"):
+                chat_completion([{"role": "user", "content": "test"}], session=FakeSession([]))
+
+
+if __name__ == "__main__":
+    unittest.main()

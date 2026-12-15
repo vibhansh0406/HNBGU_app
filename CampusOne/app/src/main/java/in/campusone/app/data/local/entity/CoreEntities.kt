@@ -60,6 +60,29 @@ data class TimetableSlotEntity(
 )
 
 @Entity(
+    tableName = "academic_calendar_events",
+    indices = [Index(value = ["sectionKey", "eventDateIso", "eventType"])]
+)
+data class AcademicCalendarEventEntity(
+    @PrimaryKey val id: String,
+    val sectionKey: String,
+    val sourceDocumentKey: String,
+    val title: String,
+    val description: String,
+    val eventDateIso: String,
+    val eventType: String,
+    val courseCode: String,
+    val courseName: String,
+    val semester: Int?,
+    val audienceJson: String?,
+    val sourceUrl: String,
+    val sourcePageUrl: String,
+    val confidence: Double,
+    val isOfficial: Boolean,
+    val updatedAtMillis: Long
+)
+
+@Entity(
     tableName = "notices",
     indices = [Index(value = ["sectionKey", "isPinned", "createdAtMillis"])]
 )
@@ -79,7 +102,8 @@ data class NoticeEntity(
     val authorRole: UserRole,
     val createdAtMillis: Long,
     val isRead: Boolean = false,
-    val audienceJson: String? = null
+    val audienceJson: String? = null,
+    val isHidden: Boolean = false
 )
 
 fun NoticeEntity.toRemoteMap(): Map<String, Any> = mapOf<String, Any>(
@@ -90,6 +114,7 @@ fun NoticeEntity.toRemoteMap(): Map<String, Any> = mapOf<String, Any>(
     "attachment_url" to attachmentUrl.orEmpty(),
     "attachment_type" to attachmentType.name,
     "is_pinned" to isPinned,
+    "is_hidden" to isHidden,
     "category" to category,
     "priority" to priority,
     "is_official" to isOfficial,

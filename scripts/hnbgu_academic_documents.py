@@ -1,0 +1,401 @@
+"""Deterministic extraction of date-based academic events from official HNBGU PDFs."""
+from __future__ import annotations
+
+import hashlib
+import io
+import re
+from datetime import date
+from typing import Any
+
+BSC_COURSES = [
+    "bsc_cs", "bsc_life", "bsc_phy", "bsc_chem", "bsc_math", "bsc_bot",
+    "bsc_zoo", "bsc_micro", "bsc_biochem", "bsc_biotech", "bsc_geology",
+    "bsc_stats", "bsc_geog", "bsc_anthro", "bsc_econ", "bsc_defence",
+    "bsc_yogic", "bsc_forestry", "bsc_horti",
+]
+COURSE_RULES = (
+    # Engineering/professional course patterns must precede generic subject names;
+    # otherwise "B.Tech Computer Science" could be mistaken for B.Sc. CS.
+    (re.compile(r"\b(b\.?\s*tech\.?\s*(?:computer\s*science|cse)|computer\s*science\s*engineering)\b", re.I), ["btech_cse"], "B.Tech. Computer Science"),
+    (re.compile(r"\b(b\.?\s*tech\.?\s*ece|electronics\s*(and|&)\s*communication)\b", re.I), ["btech_ece"], "B.Tech. ECE"),
+    (re.compile(r"\b(b\.?\s*tech\.?\s*it|information\s*technology)\b", re.I), ["btech_it"], "B.Tech. Information Technology"),
+    (re.compile(r"\b(b\.?\s*tech\.?\s*me|mechanical\s*engineering)\b", re.I), ["btech_me"], "B.Tech. Mechanical Engineering"),
+    (re.compile(r"\b(b\.?\s*tech\.?\s*ie|instrumentation\s*engineering)\b", re.I), ["btech_ie"], "B.Tech. Instrumentation Engineering"),
+    (re.compile(r"\b(b\.?\s*pharm(?:acy)?|pharmacy)\b", re.I), ["bpharm"], "B.Pharm."),
+    (re.compile(r"\b(b\.?\s*h\.?\s*m\.?|hotel\s*management)\b", re.I), ["bhm"], "BHM"),
+    (re.compile(r"\b(b\.?\s*p\.?\s*ed\.?|physical\s*education)\b", re.I), ["bped"], "B.P.Ed."),
+    (re.compile(r"\b(b\.?\s*lib\.?|library\s*science)\b", re.I), ["blib"], "B.Lib."),
+    (re.compile(r"\b(b\.?\s*sc\.?\s*life\s*sciences?|life\s*sciences?)\b", re.I), ["bsc_life"], "B.Sc. Life Sciences"),
+    (re.compile(r"\b(b\.?\s*sc\.?\s*(computer\s*science|cs)|computer\s*science)\b", re.I), ["bsc_cs"], "B.Sc. Computer Science"),
+    (re.compile(r"\b(b\.?\s*sc\.?\s*physics|physics)\b", re.I), ["bsc_phy"], "B.Sc. Physics"),
+    (re.compile(r"\b(b\.?\s*sc\.?\s*chemistry|chemistry)\b", re.I), ["bsc_chem"], "B.Sc. Chemistry"),
+    (re.compile(r"\b(b\.?\s*sc\.?\s*maths?|mathematics?)\b", re.I), ["bsc_math"], "B.Sc. Mathematics"),
+    (re.compile(r"\b(b\.?\s*sc\.?\s*botany|botany)\b", re.I), ["bsc_bot"], "B.Sc. Botany"),
+    (re.compile(r"\b(b\.?\s*sc\.?\s*zoology|zoology)\b", re.I), ["bsc_zoo"], "B.Sc. Zoology"),
+    (re.compile(r"\b(b\.?\s*sc\.?\s*microbiology|microbiology)\b", re.I), ["bsc_micro"], "B.Sc. Microbiology"),
+    (re.compile(r"\b(b\.?\s*sc\.?\s*biochemistry|biochemistry)\b", re.I), ["bsc_biochem"], "B.Sc. Biochemistry"),
+    (re.compile(r"\b(b\.?\s*sc\.?\s*biotechnology|biotechnology)\b", re.I), ["bsc_biotech"], "B.Sc. Biotechnology"),
+    (re.compile(r"\b(b\.?\s*sc\.?\s*geology|geology)\b", re.I), ["bsc_geology"], "B.Sc. Geology"),
+    (re.compile(r"\b(b\.?\s*sc\.?\s*statistics?|statistics?)\b", re.I), ["bsc_stats"], "B.Sc. Statistics"),
+    (re.compile(r"\b(b\.?\s*sc\.?\s*geography|geography)\b", re.I), ["bsc_geog"], "B.Sc. Geography"),
+    (re.compile(r"\b(b\.?\s*sc\.?\s*anthropology|anthropology)\b", re.I), ["bsc_anthro"], "B.Sc. Anthropology"),
+    (re.compile(r"\b(b\.?\s*sc\.?\s*economics?|economics?)\b", re.I), ["bsc_econ"], "B.Sc. Economics"),
+    (re.compile(r"\b(defence\s*studies|defense\s*studies)\b", re.I), ["bsc_defence"], "B.Sc. Defence Studies"),
+    (re.compile(r"\b(yogic\s*science|yoga\s*science)\b", re.I), ["bsc_yogic"], "B.Sc. Yogic Science"),
+    (re.compile(r"\b(forestry)\b", re.I), ["bsc_forestry"], "B.Sc. Forestry"),
+    (re.compile(r"\b(horticulture)\b", re.I), ["bsc_horti"], "B.Sc. Horticulture"),
+    (re.compile(r"\b(b\.?\s*com\.?|bachelor\s*of\s*commerce)\b", re.I), ["bcom"], "B.Com."),
+    (re.compile(r"\b(b\.?\s*b\.?\s*a\.?|business\s*administration)\b", re.I), ["bba"], "BBA"),
+    (re.compile(r"\b(b\.?\s*ed\.?|bachelor\s*of\s*education)\b", re.I), ["bed"], "B.Ed."),
+    (re.compile(r"\b(b\.?\s*a\.?\s*jmc|journalism|mass\s*communication)\b", re.I), ["ba_jmc"], "B.A. Journalism and Mass Communication"),
+    (re.compile(r"\b(b\.?\s*a\.?\s*(honours|hons)|bachelor\s*of\s*arts|\bB\.?\s*A\.?\b)", re.I), ["ba_hons"], "B.A."),
+    (re.compile(r"\b(b\.?\s*sc\.?|bsc|bachelor\s*of\s*science)\b", re.I), BSC_COURSES, "All B.Sc. programmes"),
+)
+DATE_PATTERNS = (
+    re.compile(r"\b(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})\b"),
+    re.compile(r"\b(\d{1,2})\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{4})\b", re.I),
+    re.compile(r"\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}),?\s+(\d{4})\b", re.I),
+)
+MONTHS = {name.lower(): number for number, name in enumerate(
+    ("January", "February", "March", "April", "May", "June",
+     "July", "August", "September", "October", "November", "December"), 1
+)}
+
+
+def _ocr_pdf_pages(
+    pdf_bytes: bytes,
+    max_pages: int = 6,
+    page_indices: list[int] | None = None,
+) -> dict[int, str]:
+    """OCR only selected pages and cap processing time per rendered page."""
+    try:
+        import fitz
+        import pytesseract
+        from PIL import Image
+    except ImportError:
+        return {}
+
+    document = None
+    extracted: dict[int, str] = {}
+    try:
+        document = fitz.open(stream=pdf_bytes, filetype="pdf")
+        indices = page_indices if page_indices is not None else list(range(max_pages))
+        for index in indices[:max_pages]:
+            if index < 0 or index >= document.page_count:
+                continue
+            try:
+                page = document.load_page(index)
+                pixmap = page.get_pixmap(matrix=fitz.Matrix(2, 2), alpha=False)
+                image = Image.open(io.BytesIO(pixmap.tobytes("png")))
+                page_text = pytesseract.image_to_string(
+                    image, lang="eng", config="--psm 6", timeout=12
+                )
+                if page_text and page_text.strip():
+                    extracted[index] = page_text.strip()
+            except Exception:
+                continue
+    except Exception:
+        return {}
+    finally:
+        if document is not None:
+            try:
+                document.close()
+            except Exception:
+                pass
+    return extracted
+
+
+def extract_pdf_text_with_ocr(
+    pdf_bytes: bytes,
+    max_pages: int = 12,
+    max_ocr_pages: int = 6,
+    min_text_chars: int = 80,
+) -> str:
+    """Extract native text per page, OCRing sparse pages even when other pages have text."""
+    if not pdf_bytes:
+        return ""
+    native_pages: list[str] = []
+    try:
+        import pdfplumber
+        with pdfplumber.open(io.BytesIO(pdf_bytes)) as pdf:
+            for page in pdf.pages[:max_pages]:
+                try:
+                    native_pages.append(page.extract_text(layout=True) or "")
+                except Exception:
+                    native_pages.append("")
+    except Exception as exc:
+        print(f"WARNING native PDF text extraction failed: {exc}")
+
+    def meaningful(value: str) -> int:
+        return len(re.sub(r"[^\w]", "", value or ""))
+
+    sparse_pages = [
+        index for index, page_text in enumerate(native_pages)
+        if meaningful(page_text) < min_text_chars
+    ][:max_ocr_pages]
+    if not native_pages:
+        sparse_pages = list(range(max_ocr_pages))
+
+    if sparse_pages:
+        ocr_pages = _ocr_pdf_pages(
+            pdf_bytes, max_pages=max_ocr_pages, page_indices=sparse_pages
+        )
+        for index, page_text in ocr_pages.items():
+            if index < len(native_pages) and meaningful(page_text) > meaningful(native_pages[index]):
+                native_pages[index] = page_text
+            elif index >= len(native_pages):
+                native_pages.append(page_text)
+
+    return "\n".join(native_pages).strip()[:24000]
+
+
+def normalize_cell(value: Any) -> str:
+    return re.sub(r"\s+", " ", str(value or "").replace("\xa0", " ")).strip()
+
+
+def dates_in_text(value: str) -> list[str]:
+    text = normalize_cell(value)
+    found: list[str] = []
+    for match in DATE_PATTERNS[0].finditer(text):
+        day, month, year = map(int, match.groups())
+        year = year + 2000 if year < 100 else year
+        try:
+            found.append(date(year, month, day).isoformat())
+        except ValueError:
+            pass
+    for match in DATE_PATTERNS[1].finditer(text):
+        day, month_name, year = match.groups()
+        try:
+            found.append(date(int(year), MONTHS[month_name.lower()], int(day)).isoformat())
+        except ValueError:
+            pass
+    for match in DATE_PATTERNS[2].finditer(text):
+        month_name, day, year = match.groups()
+        try:
+            found.append(date(int(year), MONTHS[month_name.lower()], int(day)).isoformat())
+        except ValueError:
+            pass
+    return list(dict.fromkeys(found))
+
+
+def course_scope(value: str) -> tuple[list[str], str] | None:
+    text = normalize_cell(value)
+    # Do not map postgraduate programmes to undergraduate course IDs.
+    if re.search(r"\b(ba\s*llb|b\.?\s*a\.?\s*ll\.?\s*b\.?|m\.?\s*(?:sc|a|com|tech)|mba|ph\.?d|postgraduate|pg)\b", text, re.I):
+        return None
+    for pattern, ids, name in COURSE_RULES:
+        if pattern.search(text):
+            return list(ids), name
+    if re.search(r"\b(b\.?\s*sc\.?|bsc)\b", text, re.I):
+        return BSC_COURSES.copy(), "All B.Sc. programmes"
+    if re.search(r"\b(b\.?\s*a\.?|ba)\b", text, re.I):
+        return ["ba_hons"], "B.A."
+    return None
+
+
+def semester_from_text(value: str) -> int | None:
+    roman = {"i": 1, "ii": 2, "iii": 3, "iv": 4, "v": 5, "vi": 6, "vii": 7, "viii": 8}
+    ordinals = {
+        "first": 1, "1st": 1, "second": 2, "2nd": 2, "third": 3, "3rd": 3,
+        "fourth": 4, "4th": 4, "fifth": 5, "5th": 5, "sixth": 6, "6th": 6,
+        "seventh": 7, "7th": 7, "eighth": 8, "8th": 8,
+    }
+    # Both "Semester III" and university PDF labels such as "BA-III Sem"
+    # are common. Support the value before or after the word Sem/Semester.
+    patterns = (
+        r"\b(?:semester|sem\.?)\s*(1[0-2]|[1-9]|i{1,3}|iv|v|vi|vii|viii|first|second|third|fourth|fifth|sixth|seventh|eighth|1st|2nd|3rd|4th|5th|6th|7th|8th)\b",
+        r"\b(1[0-2]|[1-9]|i{1,3}|iv|v|vi|vii|viii|first|second|third|fourth|fifth|sixth|seventh|eighth|1st|2nd|3rd|4th|5th|6th|7th|8th)\s*(?:semester|sem\.?)\b",
+    )
+    for pattern in patterns:
+        match = re.search(pattern, value, re.I)
+        if match:
+            raw = match.group(1).lower()
+            if raw.isdigit():
+                return int(raw)
+            if raw in roman:
+                return roman[raw]
+            return ordinals.get(raw)
+    return None
+
+
+def audience_for(course_ids: list[str] | None, semester: int | None) -> dict:
+    if not course_ids:
+        return {"isEntireUniversity": True}
+    return {
+        "isEntireUniversity": False, "allCampuses": True, "campuses": [],
+        "allCourses": False, "courseIds": course_ids,
+        "allSemesters": semester is None, "semesters": [] if semester is None else [semester],
+        "allSections": True, "sections": [],
+    }
+
+
+def event_type_for(document_title: str, row_text: str) -> str:
+    source = (document_title + " " + row_text).lower()
+    if any(word in source for word in ("holiday", "university closed", "gazetted holiday", "public holiday")):
+        return "HOLIDAY"
+    if any(word in source for word in ("date sheet", "datesheet", "examination schedule", "exam schedule", "main examination")):
+        return "EXAM"
+    if any(word in source for word in ("last date", "deadline", "submission", "registration", "admission")):
+        return "DEADLINE"
+    return "ACADEMIC_ACTIVITY"
+
+
+def _event_payload(source_document_key, source_url, source_page_url, source_hash,
+                   event_date, title, description, event_type, course_ids, course_name, semester):
+    title = normalize_cell(title)
+    description = normalize_cell(description)
+    if not title or title in {"-", "—", "–", "NA", "N/A"}:
+        return None
+    if event_type == "EXAM" and not course_ids:
+        return None
+    ids = course_ids or []
+    identity = "|".join((source_document_key, event_date, event_type, title.casefold(), ",".join(ids), str(semester or "")))
+    return {
+        "source_key": hashlib.sha256(identity.encode("utf-8")).hexdigest(),
+        "source_document_key": source_document_key,
+        "title": title[:240],
+        "description": description[:3000],
+        "event_date": event_date,
+        "event_type": event_type,
+        "audience": audience_for(ids or None, semester),
+        "course_code": ids[0] if len(ids) == 1 else "",
+        "course_name": course_name,
+        "semester": semester,
+        "source_url": source_url,
+        "source_page_url": source_page_url,
+        "source_hash": source_hash,
+        "confidence": 0.92 if ids or event_type == "HOLIDAY" else 0.82,
+        "is_official": True,
+    }
+
+
+def parse_tables_to_events(tables, document_title, source_document_key, source_url,
+                           source_page_url, source_hash, page_text="") -> list[dict]:
+    events: list[dict] = []
+    document_scope = course_scope(document_title + " " + page_text[:12000])
+    document_semester = semester_from_text(document_title + " " + page_text[:12000])
+    holiday_document = "holiday" in document_title.lower() or "holiday" in page_text[:8000].lower()
+    has_unmapped_postgraduate_programme = bool(re.search(
+        r"\b(m\.?\s*(?:sc|a|com|tech)|mba|ph\.?d|postgraduate|pg)\b",
+        document_title + " " + page_text[:12000], re.I
+    ))
+
+    for table in tables:
+        if not table:
+            continue
+        rows = [[normalize_cell(cell) for cell in (row or [])] for row in table]
+        column_scopes = {}
+        for header_row in rows[:5]:
+            candidates = {i: course_scope(cell) for i, cell in enumerate(header_row) if cell and course_scope(cell)}
+            if candidates:
+                column_scopes = {i: scope for i, scope in candidates.items() if scope is not None}
+                break
+
+        for row in rows:
+            date_cells = [(i, parsed) for i, cell in enumerate(row) for parsed in dates_in_text(cell)]
+            if not date_cells:
+                continue
+            first_date = next((parsed for index, parsed in date_cells if index == 0), None)
+            if first_date:
+                for col, cell in enumerate(row):
+                    if col == 0:
+                        continue
+                    header_scope = column_scopes.get(col)
+                    cell_scope = course_scope(cell)
+                    # Narrow a generic B.Sc. heading when the subject label clearly
+                    # identifies Botany, Physics, Life Science, etc.
+                    if header_scope and len(header_scope[0]) > 1 and cell_scope and len(cell_scope[0]) == 1:
+                        scope = cell_scope
+                    else:
+                        scope = header_scope or cell_scope
+                    course_ids, course_name = scope if scope else ([], "")
+                    row_text = normalize_cell(" ".join(row))
+                    kind = event_type_for(document_title, row_text)
+                    if has_unmapped_postgraduate_programme and not course_ids and not holiday_document:
+                        continue
+                    if holiday_document and kind != "EXAM":
+                        kind = "HOLIDAY"
+                        holiday_scope = scope or document_scope
+                        course_ids, course_name = holiday_scope if holiday_scope else ([], "HNBGU")
+                    if kind == "EXAM" and not scope and document_scope:
+                        course_ids, course_name = document_scope
+                    if kind == "EXAM" and not course_ids:
+                        continue
+                    semester = semester_from_text(document_title + " " + cell) or document_semester
+                    subjects = [normalize_cell(part) for part in re.split(r"[\n\r]+", str(cell or "")) if normalize_cell(part)]
+                    for subject in subjects:
+                        if dates_in_text(subject) or subject in {"-", "—", "–"}:
+                            continue
+                        title = f"Exam · {subject}" if kind == "EXAM" else subject
+                        event = _event_payload(
+                            source_document_key, source_url, source_page_url, source_hash,
+                            first_date, title,
+                            f"{course_name or 'HNBGU'}{f' · Semester {semester}' if semester else ''}",
+                            kind, course_ids, course_name, semester,
+                        )
+                        if event:
+                            events.append(event)
+                continue
+
+            # Alternate orientation: dates are column headers, paper names are row labels.
+            for col, parsed_date in date_cells:
+                row_text = normalize_cell(" ".join(row))
+                header_scope = column_scopes.get(col)
+                row_scope = course_scope(row_text)
+                if header_scope and len(header_scope[0]) > 1 and row_scope and len(row_scope[0]) == 1:
+                    scope = row_scope
+                else:
+                    scope = header_scope or row_scope or document_scope
+                course_ids, course_name = scope if scope else ([], "")
+                kind = event_type_for(document_title, row_text)
+                if has_unmapped_postgraduate_programme and not course_ids and not holiday_document:
+                    continue
+                if holiday_document and kind != "EXAM":
+                    kind = "HOLIDAY"
+                    holiday_scope = scope or document_scope
+                    course_ids, course_name = holiday_scope if holiday_scope else ([], "HNBGU")
+                if kind == "EXAM" and not course_ids:
+                    continue
+                labels = [cell for i, cell in enumerate(row) if i != col and cell and not dates_in_text(cell) and cell not in {"-", "—", "–"}]
+                label = normalize_cell(" · ".join(labels))
+                if not label:
+                    continue
+                semester = semester_from_text(document_title + " " + row_text) or document_semester
+                title = f"Exam · {label}" if kind == "EXAM" else label
+                event = _event_payload(
+                    source_document_key, source_url, source_page_url, source_hash,
+                    parsed_date, title,
+                    f"{course_name or 'HNBGU'}{f' · Semester {semester}' if semester else ''}",
+                    kind, course_ids, course_name, semester,
+                )
+                if event:
+                    events.append(event)
+
+    unique = {event["source_key"]: event for event in events}
+    return list(unique.values())
+
+
+def extract_academic_events(pdf_bytes: bytes, document_title: str, source_document_key: str,
+                            source_url: str, source_page_url: str, max_pages: int = 80) -> list[dict]:
+    if not pdf_bytes:
+        return []
+    try:
+        import pdfplumber
+    except ImportError as exc:
+        raise RuntimeError("pdfplumber is required for official PDF table extraction") from exc
+    digest = hashlib.sha256(pdf_bytes).hexdigest()
+    tables, page_texts = [], []
+    with pdfplumber.open(io.BytesIO(pdf_bytes)) as pdf:
+        for page in pdf.pages[:max_pages]:
+            try:
+                page_texts.append(page.extract_text(layout=True) or "")
+            except Exception:
+                page_texts.append("")
+            try:
+                tables.extend([table for table in (page.extract_tables() or []) if table])
+            except Exception:
+                continue
+    return parse_tables_to_events(
+        tables, document_title, source_document_key, source_url, source_page_url,
+        digest, "\n".join(page_texts),
+    )

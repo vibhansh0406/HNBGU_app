@@ -79,7 +79,8 @@ enum class SuperAdminSection(val route: String) {
     SETTINGS("SETTINGS"),
     AUDIT("AUDIT"),
     ANALYTICS("ANALYTICS"),
-    ACADEMIC("ACADEMIC")
+    ACADEMIC("ACADEMIC"),
+    MONITOR("MONITOR")
 }
 
 /**
@@ -280,6 +281,13 @@ fun SuperAdminPanelScreen(
                             icon = Icons.Default.School,
                             tint = error,
                             onClick = { onOpenSection(SuperAdminSection.ACADEMIC) }
+                        ),
+                        SectionItem(
+                            title = "HNBGU Monitor Terminal",
+                            subtitle = "Runner health, fetched documents, AI traces and audience routing",
+                            icon = Icons.Default.History,
+                            tint = primary,
+                            onClick = { onOpenSection(SuperAdminSection.MONITOR) }
                         )
                     )
                 )

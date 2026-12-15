@@ -10,6 +10,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import `in`.campusone.app.data.local.CampusOneDatabase
+import `in`.campusone.app.data.local.dao.AcademicCalendarDao
 import `in`.campusone.app.data.local.dao.AttendanceDao
 import `in`.campusone.app.data.local.dao.CampusLifeDao
 import `in`.campusone.app.data.local.dao.CommunityDao
@@ -118,6 +119,40 @@ object AppModule {
         }
     }
 
+    private val MIGRATION_6_7 = object : Migration(6, 7) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE notices ADD COLUMN isHidden INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE study_resources ADD COLUMN isPinned INTEGER NOT NULL DEFAULT 0")
+        }
+    }
+
+    private val MIGRATION_7_8 = object : Migration(7, 8) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("""
+                CREATE TABLE IF NOT EXISTS academic_calendar_events (
+                    id TEXT NOT NULL,
+                    sectionKey TEXT NOT NULL,
+                    sourceDocumentKey TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    description TEXT NOT NULL,
+                    eventDateIso TEXT NOT NULL,
+                    eventType TEXT NOT NULL,
+                    courseCode TEXT NOT NULL,
+                    courseName TEXT NOT NULL,
+                    semester INTEGER,
+                    audienceJson TEXT,
+                    sourceUrl TEXT NOT NULL,
+                    sourcePageUrl TEXT NOT NULL,
+                    confidence REAL NOT NULL,
+                    isOfficial INTEGER NOT NULL,
+                    updatedAtMillis INTEGER NOT NULL,
+                    PRIMARY KEY(id)
+                )
+            """.trimIndent())
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_academic_calendar_events_sectionKey_eventDateIso_eventType ON academic_calendar_events(sectionKey, eventDateIso, eventType)")
+        }
+    }
+
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): CampusOneDatabase {
@@ -126,7 +161,7 @@ object AppModule {
             CampusOneDatabase::class.java,
             "campusone_offline.db"
         )
-            .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+            .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
             // Versions 1-2 predate schema tracking (pre-launch builds), so only those
             // may reset the local DB. Every shipped version from 3 onward has an
             // explicit, data-preserving migration. A BLANKET fallback would wipe
@@ -136,6 +171,9 @@ object AppModule {
             .fallbackToDestructiveMigrationOnDowngrade()
             .build()
     }
+
+    @Provides
+    fun provideAcademicCalendarDao(db: CampusOneDatabase): AcademicCalendarDao = db.academicCalendarDao()
 
     @Provides
     fun provideAttendanceDao(db: CampusOneDatabase): AttendanceDao = db.attendanceDao()
