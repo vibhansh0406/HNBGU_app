@@ -109,6 +109,25 @@ class HnbguMonitorTests(unittest.TestCase):
         result = classify_content("B.Sc. (Hons) Botany Semester 2 Examination")
         self.assertEqual(result["audience"]["courseIds"], ["bsc_bot"])
 
+    def test_academic_document_events_are_replaced_via_atomic_rpc_even_when_empty(self):
+        from hnbgu_monitor import publish_academic_events
+
+        class FakeResponse:
+            def raise_for_status(self):
+                return None
+            def json(self):
+                return 0
+
+        with patch("hnbgu_monitor.SESSION.post", return_value=FakeResponse()) as post:
+            count = publish_academic_events("https://supabase.example", "service-key", "doc-key", [])
+        self.assertEqual(count, 0)
+        args, kwargs = post.call_args
+        self.assertEqual(
+            args[0],
+            "https://supabase.example/rest/v1/rpc/campusone_replace_academic_document_events",
+        )
+        self.assertEqual(kwargs["json"], {"p_source_document_key": "doc-key", "p_events": []})
+
     def test_moderate_general_notice_does_not_send_push(self):
         result = classify_content("Office Order for Affiliation Processing Fees")
         self.assertEqual(result["category"], "GENERAL")
