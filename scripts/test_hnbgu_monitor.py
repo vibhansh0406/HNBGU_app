@@ -107,6 +107,39 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertFalse(result["important"])
         self.assertFalse(result["notify"])
 
+    def test_external_https_result_portal_link_is_preserved_not_crawled(self):
+        row = BeautifulSoup(
+            '<tr><td>B.Sc. Life Science Result 2026</td>'
+            '<td><a href="https://results.example.edu/hnbgu/bsc-life">View Result</a></td></tr>',
+            "html.parser",
+        ).tr
+        destination = find_pdf_link(row, "https://www.hnbgu.ac.in/examination")
+        self.assertEqual(
+            destination,
+            "https://results.example.edu/hnbgu/bsc-life",
+        )
+
+    def test_external_result_link_uses_link_attachment_type(self):
+        item = {
+            "title": "B.Sc. Life Science Result 2026",
+            "source_link": "https://results.example.edu/hnbgu/bsc-life",
+            "source_page_url": "https://hnbgu.ac.in/examination",
+            "source_last_updated": "15/12/2026",
+        }
+        payload = build_notice_payload(
+            item, "d" * 64, "", "e" * 64, 1_797_264_000_000,
+            "EXAM", True,
+            audience={"isEntireUniversity": False, "allCampuses": True, "campuses": [],
+                      "allCourses": False, "courseIds": ["bsc_life"],
+                      "allSemesters": True, "semesters": [],
+                      "allSections": True, "sections": []},
+            important=True,
+            scope="bsc_life",
+        )
+        self.assertEqual(payload["attachment_type"], "LINK")
+        self.assertEqual(payload["attachment_url"], item["source_link"])
+        self.assertEqual(payload["source_url"], item["source_link"])
+
     def test_anchor_only_page_can_be_parsed_with_dynamic_link(self):
         class FakeResponse:
             url = "https://www.hnbgu.ac.in/department-updates"
