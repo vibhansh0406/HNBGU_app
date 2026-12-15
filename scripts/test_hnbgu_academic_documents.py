@@ -1,6 +1,6 @@
 import unittest
 
-from hnbgu_academic_documents import dates_in_text, parse_tables_to_events, semester_from_text
+from hnbgu_academic_documents import course_scope, dates_in_text, parse_tables_to_events, semester_from_text
 
 
 class AcademicDocumentTests(unittest.TestCase):
@@ -15,6 +15,25 @@ class AcademicDocumentTests(unittest.TestCase):
         self.assertEqual(semester_from_text("BA-III Sem & ITEP III Sem"), 3)
         self.assertEqual(semester_from_text("B.Sc Fifth Semester"), 5)
         self.assertEqual(semester_from_text("B.Com - V Sem"), 5)
+
+    def test_professional_courses_are_mapped_without_bsc_misclassification(self):
+        expected = {
+            "B.Tech Computer Science and Engineering": "btech_cse",
+            "B.Tech ECE": "btech_ece",
+            "B.Tech Information Technology": "btech_it",
+            "B.Tech Mechanical Engineering": "btech_me",
+            "B.Tech Instrumentation Engineering": "btech_ie",
+            "B.Pharm": "bpharm",
+            "Bachelor of Hotel Management": "bhm",
+            "B.P.Ed": "bped",
+            "B.Lib": "blib",
+            "B.Sc Computer Science": "bsc_cs",
+        }
+        for label, course_id in expected.items():
+            with self.subTest(label=label):
+                scope = course_scope(label)
+                self.assertIsNotNone(scope)
+                self.assertEqual(scope[0], [course_id])
 
     def test_ba_bsc_bcom_columns_are_separated(self):
         events = parse_tables_to_events(
