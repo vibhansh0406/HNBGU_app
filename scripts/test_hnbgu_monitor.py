@@ -472,6 +472,21 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertIn("Audience review required", result["scope"])
         self.assertNotIn("bsc_micro", result["audience"].get("courseIds", []))
 
+    def test_failed_academic_scan_cache_expires_after_one_monitor_interval(self):
+        now = 3_000_000
+        cached_failure = {
+            "source_version": "source-v2",
+            "status": "FAILED",
+            "scanned_at": now - 19 * 60 * 1000,
+        }
+        expired_failure = {
+            "source_version": "source-v2",
+            "status": "FAILED",
+            "scanned_at": now - 21 * 60 * 1000,
+        }
+        self.assertTrue(is_academic_scan_reusable(cached_failure, "source-v2", now_ms=now))
+        self.assertFalse(is_academic_scan_reusable(expired_failure, "source-v2", now_ms=now))
+
     def test_academic_scan_cache_reuses_success_and_retries_failure_after_interval(self):
         now = 2_000_000
         parsed = {"source_version": "v1", "status": "PARSED", "scanned_at": now - 1000}
