@@ -1142,12 +1142,15 @@ def start_monitor_run(api_url: str, service_key: str) -> str | None:
         f"{server_url}/{repository}/actions/runs/{workflow_run_id}"
         if workflow_run_id and repository else ""
     )
+    # Include every provider injected by the workflow. Cloudflare was previously
+    # omitted here, making a Cloudflare-only configuration look empty in the terminal.
     providers = [
         name for name, key in (
             ("groq", "GROQ_API_KEY"),
             ("openrouter", "OPENROUTER_API_KEY"),
-            ("sambanova", "SAMBANOVA_API_KEY"),
+            ("cloudflare", "CLOUDFLARE_API_TOKEN"),
         ) if os.environ.get(key, "").strip()
+        and (name != "cloudflare" or os.environ.get("CLOUDFLARE_ACCOUNT_ID", "").strip())
     ]
     now = monitor_now_ms()
     payload = {
@@ -2224,6 +2227,9 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                             used = metrics.setdefault("_ai_models_used", [])
                             if pair not in used:
                                 used.append(pair)
+                                # Persist actual successful AI usage immediately; a later
+                                # cancellation must not erase the model/provider evidence.
+                                monitor_update_run(api_url, service_key, run_id, {"ai_models_used": used})
                         if not dry_run:
                             inserted = publish_academic_events(
                                 api_url, service_key, source_key, extracted_events
@@ -2299,6 +2305,18 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     "priority": classification["priority"],
                     "notify_students": False if hold_for_review else publish_classification["notify"],
                 }
+                # Structured extraction can use a different provider from calendar
+                # extraction. Record both immediately, before the next long PDF starts.
+                live_ai_models = metrics.setdefault("_ai_models_used", [])
+                for trace in (structured_trace, ai_trace):
+                    provider_name = str(trace.get("provider") or "").strip()
+                    model_name = str(trace.get("model") or "").strip()
+                    if provider_name and model_name:
+                        pair = {"provider": provider_name, "model": model_name}
+                        if pair not in live_ai_models:
+                            live_ai_models.append(pair)
+                            monitor_update_run(api_url, service_key, run_id, {"ai_models_used": live_ai_models})
+
                 item_rows.append({
                     **item_record,
                     "source_key": source_key,

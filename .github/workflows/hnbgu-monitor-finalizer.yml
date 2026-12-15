@@ -1,0 +1,53 @@
+name: Finalize HNBGU Monitor Telemetry
+
+on:
+  workflow_run:
+    workflows:
+      - HNBGU Official Notice Monitor
+    types:
+      - completed
+
+permissions:
+  contents: read
+
+jobs:
+  finalize:
+    if: github.event.workflow_run.name == 'HNBGU Official Notice Monitor'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Reconcile monitor row after runner exit
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
+          WORKFLOW_RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
+          WORKFLOW_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+        run: |
+          set -euo pipefail
+          test -n "$SUPABASE_URL" || { echo "::error::Missing SUPABASE_URL"; exit 1; }
+          test -n "$SUPABASE_SERVICE_ROLE_KEY" || { echo "::error::Missing SUPABASE_SERVICE_ROLE_KEY"; exit 1; }
+          NOW_MS="$(date +%s%3N)"
+          if [ "$WORKFLOW_CONCLUSION" = "success" ]; then
+            STATUS="PARTIAL"
+            SUMMARY="Workflow completed, but the monitor process did not finalize its telemetry row."
+          else
+            STATUS="FAILED"
+            SUMMARY="Monitor runner ended with GitHub Actions conclusion: $WORKFLOW_CONCLUSION."
+          fi
+          BODY="$(jq -n --arg status "$STATUS" --arg summary "$SUMMARY" --arg conclusion "$WORKFLOW_CONCLUSION" --arg now "$NOW_MS" '{
+            status: $status,
+            finished_at: ($now|tonumber),
+            heartbeat_at: ($now|tonumber),
+            summary: $summary,
+            last_error: ("Finalized by independent workflow_run reconciler; conclusion=" + $conclusion)
+          }')"
+          URL="${SUPABASE_URL%/}/rest/v1/hnbgu_monitor_runs?workflow_run_id=eq.$WORKFLOW_RUN_ID&status=eq.RUNNING"
+          curl --fail-with-body --silent --show-error --retry 3 --retry-all-errors \
+            -X PATCH "$URL" \
+            -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
+            -H "Content-Type: application/json" \
+            -H "Prefer: return=minimal" \
+            --data "$BODY"
+          echo "Reconciled any unfinished monitor row for workflow #$WORKFLOW_RUN_NUMBER."
