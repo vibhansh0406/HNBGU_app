@@ -142,6 +142,21 @@ ACADEMIC_DOCUMENT_KEYWORDS = (
     "back paper examination", "internal assessment",
 )
 
+NOTICE_ROW_KEYWORDS = (
+    "notice", "circular", "notification", "result", "examination", "exam",
+    "date sheet", "datesheet", "timetable", "time table", "admission",
+    "merit", "counselling", "counseling", "prospectus", "scholarship",
+    "recruitment", "vacancy", "appointment", "selection", "interview",
+    "academic calendar", "holiday", "syllabus", "registration", "application",
+    "convocation", "commencement", "semester", "entrance", "ph.d", "phd",
+    "fellowship", "award", "ordinance", "regulation", "fee", "last date",
+)
+
+
+def is_relevant_notice_row(title: str) -> bool:
+    normalized = " ".join((title or "").casefold().split())
+    return len(normalized) >= 4 and any(term in normalized for term in NOTICE_ROW_KEYWORDS)
+
 
 def is_listing_source_page(url: str, label: str = "") -> bool:
     """A crawlable listing page, distinct from a PDF/link discovered inside it."""
@@ -567,7 +582,7 @@ def pdf_from_landing_page(url: str) -> str:
         return ""
     if ".pdf" in urlparse(url).path.lower():
         return canonical_url(url)
-    response = fetch(url)
+    response = fetch(url, timeout=15)
     try:
         content_type = response.headers.get("Content-Type", "").lower()
         if "pdf" in content_type:
@@ -607,6 +622,11 @@ def parse_source_page(url: str, allow_anchor_fallback: bool = False) -> list[dic
             ):
                 continue
             linked = find_pdf_link(row, response.url)
+            # Skip navigation/service rows such as "Hindi", "Sports Board" and
+            # "UCCPS". Keep linked documents even when their title is unusually
+            # short, but require a meaningful academic/admin title otherwise.
+            if not linked and not is_relevant_notice_row(title):
+                continue
             updated = " ".join(cells[-1].get_text(" ", strip=True).split())
             items.append({
                 "title": title[:500],
@@ -793,7 +813,11 @@ def save_monitor_items(api_url: str, service_key: str, rows: list[dict]) -> None
             )
             response.raise_for_status()
         except Exception as exc:
-            print(f"WARNING could not persist monitor item batch: {exc}")
+            response_text = getattr(locals().get("response"), "text", "")
+            print(
+                "WARNING could not persist monitor item batch: "
+                f"{exc}; response={response_text[:1200]}"
+            )
 
 
 def existing_sources(api_url: str, service_key: str) -> dict[str, dict[str, str]]:
