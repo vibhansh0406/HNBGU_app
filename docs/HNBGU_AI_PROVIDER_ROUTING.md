@@ -14,7 +14,6 @@ Add any combination of these GitHub Actions secrets. Never commit API keys.
 | `GROQ_API_KEY` | Groq | Multiple configured/live models tried in order |
 | `OPENROUTER_API_KEY` | OpenRouter | Uses `openrouter/free` and only free model variants |
 | `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` | Cloudflare Workers AI | Account-scoped OpenAI-compatible endpoint; automatically skipped if either credential is missing |
-| `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` | Cloudflare Workers AI | Uses the account-scoped OpenAI-compatible REST endpoint; token and account ID must both be set |
 
 Together AI, Fireworks AI, Cerebras and Mistral are intentionally not included in
 this no-card configuration. Free offers, quotas and signup requirements can change;
