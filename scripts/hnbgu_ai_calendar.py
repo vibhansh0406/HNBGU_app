@@ -38,6 +38,23 @@ def _pdf_text(pdf_bytes: bytes, max_pages: int = 12) -> str:
     return "\n".join(pages)[:MAX_SOURCE_CHARS]
 
 
+def _semester_values(value: str) -> set[int]:
+    roman = {"i": 1, "ii": 2, "iii": 3, "iv": 4, "v": 5, "vi": 6, "vii": 7, "viii": 8}
+    values: set[int] = set()
+    pattern = re.compile(
+        r"\b(?:semester|sem\.?)\s*(1[0-2]|[1-9]|i{1,3}|iv|v|vi|vii|viii)\b"
+        r"|\b(1[0-2]|[1-9]|i{1,3}|iv|v|vi|vii|viii)\s*(?:semester|sem\.?)\b",
+        re.I,
+    )
+    for match in pattern.finditer(value or ""):
+        raw = (match.group(1) or match.group(2) or "").lower()
+        if raw.isdigit():
+            values.add(int(raw))
+        elif raw in roman:
+            values.add(roman[raw])
+    return {number for number in values if 1 <= number <= 8}
+
+
 def validate_ai_events(
     raw_events: Any,
     source_text: str,
@@ -92,9 +109,23 @@ def validate_ai_events(
             description,
         ))
         scope = course_scope(combined_scope)
-        semester = semester_from_text(
-            " ".join((document_title, source_text, normalize_cell(item.get("semester")), combined_scope))
-        )
+        # Prefer the event's own row/context. A multi-semester PDF may contain
+        # several semesters; using the first document-wide match would misroute
+        # every later event into the wrong cohort.
+        semester = semester_from_text(combined_scope)
+        source_semesters = _semester_values(source_text)
+        if semester is None:
+            candidate = item.get("semester")
+            try:
+                candidate = int(candidate) if candidate is not None else None
+            except (TypeError, ValueError):
+                candidate = None
+            if candidate in source_semesters:
+                semester = candidate
+            elif len(source_semesters) == 1:
+                semester = next(iter(source_semesters))
+        if event_type == "EXAM" and len(source_semesters) > 1 and semester is None:
+            continue
         if event_type == "EXAM" and scope is None:
             # Never broadcast an unclassified exam schedule to every department.
             continue
