@@ -191,6 +191,25 @@ def source_version_fingerprint(item: dict) -> str:
     ).hexdigest()
 
 
+
+def source_item_key(item: dict) -> str:
+    """Build a stable key for linked and unlinked source rows.
+
+    Rows without a downloadable URL still need a deterministic identity.
+    Optional source fields are read defensively so one sparse row cannot
+    abort processing of an entire listing page.
+    """
+    linked = str(item.get("source_link") or "").strip()
+    if linked:
+        identity = canonical_url(linked)
+    else:
+        identity = "\n".join((
+            canonical_url(str(item.get("source_page_url") or "")),
+            " ".join(str(item.get("title") or "").casefold().split()),
+            str(item.get("source_last_updated") or "").strip(),
+        ))
+    return hashlib.sha256(identity.encode("utf-8")).hexdigest()
+
 def extract_sitemap_locations(soup: BeautifulSoup, base_url: str) -> list[str]:
     """Read XML sitemap loc values, keeping only official HNBGU HTTPS URLs."""
     locations = []
@@ -1285,17 +1304,8 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
             continue
 
         for item in items:
-            linked = item.get("source_link", "")
-            identity = (
-                canonical_url(linked)
-                if linked
-                else "\n".join((
-                    canonical_url(item["source_page_url"]),
-                    item["title"].casefold(),
-                    item["source_last_updated"],
-                ))
-            )
-            source_key = hashlib.sha256(identity.encode("utf-8")).hexdigest()
+            linked = str(item.get("source_link") or "").strip()
+            source_key = source_item_key(item)
             item_record = {
                 "run_id": run_id, "title": item.get("title", ""),
                 "source_page_url": item.get("source_page_url", ""),
