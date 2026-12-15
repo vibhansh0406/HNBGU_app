@@ -293,8 +293,9 @@ private fun MoreHubBody(
     var roleRequestNote by rememberSaveable { mutableStateOf("") }
     var showLogoutConfirm by rememberSaveable { mutableStateOf(false) }
 
-    // Owner/Admin uses only the Super Admin portal. Moderators use the normal Admin Portal.
-    val isAdminOrStaff = uiState.profile.role == `in`.campusone.app.domain.model.UserRole.MODERATOR
+    // Super Admin uses the owner portal; Admins and approved Moderators use the normal Admin Portal.
+    val isAdminOrStaff = uiState.profile.role == UserRole.ADMIN ||
+        (uiState.profile.role == UserRole.MODERATOR && uiState.profile.isModeratorApproved)
     val adminState by adminViewModel.uiState.collectAsStateWithLifecycle()
     val communityState by communityViewModel.uiState.collectAsStateWithLifecycle()
     val coreState by coreViewModel.uiState.collectAsStateWithLifecycle()
@@ -305,7 +306,9 @@ private fun MoreHubBody(
             onNavigate(MoreSubScreen.HUB)
         }
         if (activeScreen.name.startsWith("ADMIN_") &&
-            (adminState.identity.isOwner || uiState.profile.role != UserRole.MODERATOR)) {
+            (adminState.identity.isOwner ||
+                (uiState.profile.role != UserRole.ADMIN &&
+                    !(uiState.profile.role == UserRole.MODERATOR && uiState.profile.isModeratorApproved)))) {
             onNavigate(MoreSubScreen.HUB)
         }
     }
