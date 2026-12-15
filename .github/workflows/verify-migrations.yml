@@ -48,8 +48,8 @@ jobs:
             supabase/migrations/202612070002_sync_fingerprint_tombstones.sql \
             supabase/migrations/202612140001_hnbgu_source_ingestion.sql \
             supabase/migrations/202612150001_hnbgu_academic_intelligence.sql \
-            supabase/migrations/202612160001_university_content_moderation.sql \
             supabase/migrations/20261215082536_fix_hnbgu_auto_notice_student_visibility.sql \
+            supabase/migrations/202612160001_university_content_moderation.sql \
             supabase/migrations/202612160002_hnbgu_notification_digest_outbox.sql; do
             echo "Applying $f"
             psql "$DB" -v ON_ERROR_STOP=1 -f "$f"
