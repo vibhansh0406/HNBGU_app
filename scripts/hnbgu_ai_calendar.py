@@ -1,0 +1,193 @@
+"""Optional Groq-assisted fallback for difficult HNBGU academic PDF tables.
+
+Deterministic extraction always runs first. AI output is treated as untrusted:
+dates must occur verbatim in extracted source text, course scope must map to
+CampusOne's verified course catalogue, and uncertain/ambiguous rows are dropped.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+from datetime import date
+from typing import Any
+
+import requests
+
+from hnbgu_academic_documents import (
+    audience_for,
+    course_scope,
+    dates_in_text,
+    normalize_cell,
+    semester_from_text,
+)
+
+GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions"
+DEFAULT_MODEL = "llama-3.3-70b-versatile"
+MAX_SOURCE_CHARS = 18000
+
+
+def _pdf_text(pdf_bytes: bytes, max_pages: int = 12) -> str:
+    import pdfplumber
+
+    pages: list[str] = []
+    with pdfplumber.open(__import__("io").BytesIO(pdf_bytes)) as pdf:
+        for page in pdf.pages[:max_pages]:
+            pages.append(page.extract_text(layout=True) or "")
+    return "\n".join(pages)[:MAX_SOURCE_CHARS]
+
+
+def validate_ai_events(
+    raw_events: Any,
+    source_text: str,
+    document_title: str,
+    source_document_key: str,
+    source_url: str,
+    source_page_url: str,
+    source_hash: str,
+) -> list[dict]:
+    """Validate AI proposals against source text and known HNBGU course IDs."""
+    if not isinstance(raw_events, list):
+        return []
+
+    source_dates = set(dates_in_text(source_text))
+    source_lower = (document_title + " " + source_text).lower()
+    holiday_document = any(word in source_lower for word in (
+        "holiday", "university closed", "gazetted holiday", "public holiday"
+    ))
+    events: dict[str, dict] = {}
+
+    for item in raw_events[:120]:
+        if not isinstance(item, dict):
+            continue
+        title = normalize_cell(item.get("title"))
+        description = normalize_cell(item.get("description"))
+        event_date = normalize_cell(item.get("date"))
+        event_type = normalize_cell(item.get("event_type")).upper()
+        confidence = item.get("confidence", 0)
+        try:
+            confidence = float(confidence)
+        except (TypeError, ValueError):
+            confidence = 0.0
+
+        # AI is not allowed to invent a date or silently guess a calendar year.
+        try:
+            parsed_date = date.fromisoformat(event_date)
+        except ValueError:
+            continue
+        if event_date not in source_dates:
+            continue
+        if not title or event_type not in {"EXAM", "HOLIDAY", "ACADEMIC_ACTIVITY", "DEADLINE"}:
+            continue
+        if confidence < 0.85:
+            continue
+        if event_type == "HOLIDAY" and not holiday_document:
+            continue
+
+        combined_scope = " ".join((
+            document_title,
+            normalize_cell(item.get("course")),
+            title,
+            description,
+        ))
+        scope = course_scope(combined_scope)
+        semester = semester_from_text(
+            " ".join((document_title, normalize_cell(item.get("semester")), combined_scope))
+        )
+        if event_type == "EXAM" and scope is None:
+            # Never broadcast an unclassified exam schedule to every department.
+            continue
+        if event_type != "HOLIDAY" and scope is None:
+            # Course-scoped events require a positive mapping to the verified catalogue.
+            continue
+
+        course_ids, course_name = scope if scope else ([], "HNBGU")
+        audience = audience_for(course_ids or None, semester)
+        identity = "|".join((
+            source_document_key, event_date, event_type, title.casefold(),
+            ",".join(course_ids), str(semester or ""),
+        ))
+        source_key = hashlib.sha256(identity.encode("utf-8")).hexdigest()
+        events[source_key] = {
+            "source_key": source_key,
+            "source_document_key": source_document_key,
+            "title": title[:240],
+            "description": description[:3000] or f"{course_name} · AI-assisted extraction; verify original source.",
+            "event_date": parsed_date.isoformat(),
+            "event_type": event_type,
+            "audience": audience,
+            "course_code": course_ids[0] if len(course_ids) == 1 else "",
+            "course_name": course_name,
+            "semester": semester,
+            "source_url": source_url,
+            "source_page_url": source_page_url,
+            "source_hash": source_hash,
+            "confidence": min(confidence, 0.94),
+            "is_official": True,
+        }
+    return list(events.values())
+
+
+def extract_events_with_ai(
+    pdf_bytes: bytes,
+    document_title: str,
+    source_document_key: str,
+    source_url: str,
+    source_page_url: str,
+    source_hash: str,
+) -> list[dict]:
+    """Call Groq only as a fallback when deterministic table extraction found no events."""
+    api_key = os.environ.get("GROQ_API_KEY", "").strip()
+    if not api_key or not pdf_bytes:
+        return []
+
+    source_text = _pdf_text(pdf_bytes)
+    if len(source_text.strip()) < 80:
+        # Image-only PDFs need OCR; do not hallucinate events from an empty text layer.
+        return []
+
+    system_prompt = (
+        "You extract academic calendar events from official university documents. "
+        "Return only JSON with an events array. Never infer dates not printed in the source. "
+        "Preserve department/course and semester scope. Do not turn a subject heading into "
+        "a university-wide event. Use event_type EXAM, HOLIDAY, ACADEMIC_ACTIVITY, or DEADLINE. "
+        "Each event needs date as YYYY-MM-DD, title, description, course (exact programme name "
+        "or empty), semester (integer 1-8 or null), and confidence from 0 to 1. "
+        "If the table is ambiguous, omit the row rather than guess."
+    )
+    user_prompt = (
+        f"Document title: {document_title}\n"
+        "Extract only dates and rows that are explicitly supported by this text.\n"
+        "SOURCE TEXT START\n"
+        f"{source_text}\n"
+        "SOURCE TEXT END"
+    )
+    response = requests.post(
+        GROQ_ENDPOINT,
+        headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+        json={
+            "model": os.environ.get("HNBGU_AI_MODEL", DEFAULT_MODEL),
+            "temperature": 0.1,
+            "max_tokens": 3500,
+            "response_format": {"type": "json_object"},
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+        },
+        timeout=60,
+    )
+    response.raise_for_status()
+    payload = response.json()
+    content = payload["choices"][0]["message"]["content"]
+    parsed = json.loads(content)
+    return validate_ai_events(
+        parsed.get("events", []),
+        source_text,
+        document_title,
+        source_document_key,
+        source_url,
+        source_page_url,
+        source_hash,
+    )
