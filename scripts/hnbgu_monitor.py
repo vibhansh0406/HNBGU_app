@@ -14,7 +14,7 @@ import re
 import sys
 import time
 import uuid
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor, as_completed, TimeoutError as FuturesTimeoutError
 from datetime import datetime, timezone
 from urllib.parse import unquote, urljoin, urlparse, urlunparse
 
@@ -82,6 +82,25 @@ PDF_SESSION = requests.Session()
 PDF_SESSION.headers.update({"User-Agent": USER_AGENT, "Accept": "application/pdf,*/*;q=0.8"})
 PDF_SESSION.mount("https://", PDF_ADAPTER)
 
+# CI source validation is deliberately isolated from production retry behaviour.
+# A slow university page must not hold a pull-request check for several minutes.
+VALIDATION_TIMEOUT = (4, 8)
+VALIDATION_TOTAL_TIMEOUT_SECONDS = 60
+VALIDATION_RETRY_POLICY = Retry(
+    total=0, connect=0, read=0, status=0, redirect=0,
+    raise_on_status=False,
+)
+VALIDATION_ADAPTER = HTTPAdapter(
+    max_retries=VALIDATION_RETRY_POLICY, pool_connections=4, pool_maxsize=4
+)
+VALIDATION_SESSION = requests.Session()
+VALIDATION_SESSION.headers.update({
+    "User-Agent": USER_AGENT,
+    "Accept": "text/html,application/pdf;q=0.9,*/*;q=0.8",
+})
+VALIDATION_SESSION.mount("https://", VALIDATION_ADAPTER)
+VALIDATION_SESSION.mount("http://", VALIDATION_ADAPTER)
+
 
 def allowed_url(url: str) -> bool:
     parsed = urlparse(url)
@@ -123,10 +142,11 @@ def canonical_url(url: str) -> str:
     return urlunparse(("https", host, path, "", parsed.query, ""))
 
 
-def fetch(url: str, timeout: int = 35) -> requests.Response:
+def fetch(url: str, timeout: int | tuple[int, int] = 35, *, validation: bool = False) -> requests.Response:
     if not allowed_url(url):
         raise ValueError(f"Refusing non-HNBGU URL: {url}")
-    response = SESSION.get(url, timeout=timeout, allow_redirects=True, stream=True)
+    client = VALIDATION_SESSION if validation else SESSION
+    response = client.get(url, timeout=timeout, allow_redirects=True, stream=True)
     if not allowed_url(response.url):
         response.close()
         raise ValueError("HNBGU URL redirected outside the official university domain")
@@ -1097,10 +1117,18 @@ def pdf_from_landing_page(url: str) -> str:
         response.close()
 
 
-def parse_source_page(url: str, allow_anchor_fallback: bool = False) -> list[dict]:
+def parse_source_page(
+    url: str,
+    allow_anchor_fallback: bool = False,
+    validation: bool = False,
+) -> list[dict]:
     if is_hindi_locale_url(url):
         return []
-    response = fetch(url)
+    response = fetch(
+        url,
+        timeout=VALIDATION_TIMEOUT if validation else 35,
+        validation=validation,
+    )
     try:
         soup = BeautifulSoup(response.text, "html.parser")
         items = []
@@ -2910,39 +2938,46 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
 
 
 def validate_sources() -> int:
-    """Fetch official listings without writing to Supabase and report PDF-link coverage."""
+    """Bounded read-only smoke test of canonical HNBGU feeds; production discovery is untouched."""
     discovered = 0
     linked = 0
     failures = 0
-    source_pages = list(SOURCES)
+    # CI validates only the fixed, highest-value feeds. Recursive sitemap crawling
+    # belongs to production ingestion and is intentionally excluded from PR checks.
+    source_pages = list(dict.fromkeys(SOURCES))
+    print(
+        f"Validating {len(source_pages)} canonical HNBGU feeds "
+        f"(no retries, {VALIDATION_TIMEOUT[0]}s connect/{VALIDATION_TIMEOUT[1]}s read timeout, "
+        f"{VALIDATION_TOTAL_TIMEOUT_SECONDS}s total deadline)"
+    )
+    executor = ThreadPoolExecutor(max_workers=min(SOURCE_FETCH_WORKERS, max(1, len(source_pages))))
+    page_futures = {
+        executor.submit(parse_source_page, source_page, validation=True): source_page
+        for source_page in source_pages
+    }
+    completed = set()
     try:
-        source_pages.extend(discover_source_pages())
-    except Exception as exc:
-        failures += 1
-        print(f"ERROR validating dynamic discovery: {exc}")
-    source_pages = list(dict.fromkeys(source_pages))[:25]
-    print(f"Validating {len(source_pages)} fixed/discovered source pages concurrently (bounded CI smoke test)")
-    # Match production's bounded parallel fetch strategy; sequential CI validation
-    # can otherwise spend many minutes waiting on unrelated slow university pages.
-    with ThreadPoolExecutor(max_workers=SOURCE_FETCH_WORKERS) as executor:
-        page_futures = {
-            source_page: executor.submit(
-                parse_source_page,
-                source_page,
-                allow_anchor_fallback=source_page not in SOURCES,
-            )
-            for source_page in source_pages
-        }
-    for source_page in source_pages:
-        try:
-            items = page_futures[source_page].result()
-            page_links = sum(1 for item in items if item["source_link"])
-            discovered += len(items)
-            linked += page_links
-            print(f"VALID {source_page}: rows={len(items)}, document_links={page_links}")
-        except Exception as exc:
-            failures += 1
-            print(f"ERROR validating {source_page}: {exc}")
+        for future in as_completed(page_futures, timeout=VALIDATION_TOTAL_TIMEOUT_SECONDS):
+            source_page = page_futures[future]
+            completed.add(future)
+            try:
+                items = future.result()
+                page_links = sum(1 for item in items if item["source_link"])
+                discovered += len(items)
+                linked += page_links
+                print(f"VALID {source_page}: rows={len(items)}, document_links={page_links}")
+            except Exception as exc:
+                failures += 1
+                print(f"ERROR validating {source_page}: {type(exc).__name__}: {exc}")
+    except FuturesTimeoutError:
+        pending = [future for future in page_futures if future not in completed]
+        failures += len(pending)
+        for future in pending:
+            future.cancel()
+            print(f"ERROR validating {page_futures[future]}: total validation deadline exceeded")
+    finally:
+        # Outstanding HTTP work has strict connect/read timeouts and no retries.
+        executor.shutdown(wait=False, cancel_futures=True)
     print(f"Source validation: discovered={discovered}, document_links={linked}, failed_pages={failures}")
     return 1 if failures or discovered == 0 or linked == 0 else 0
 
