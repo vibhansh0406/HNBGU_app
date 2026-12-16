@@ -140,29 +140,6 @@ async function fetchAllRows<T>(
   return rows;
 }
 
-
-type NotificationRecipientProfile = {
-  id: string;
-  role: string;
-  college_id: string;
-  college_name: string | null;
-  course_id: string | null;
-  semester: number | null;
-  section: string | null;
-  verified_role: boolean | null;
-  is_moderator_approved: boolean | null;
-  is_suspended: boolean | null;
-};
-
-function isEligibleNoticeRecipient(profile: NotificationRecipientProfile): boolean {
-  if (!profile.id || profile.is_suspended === true) return false;
-  return profile.role === "STUDENT" ||
-    profile.role === "SUPER_ADMIN" ||
-    (profile.role === "ADMIN" && profile.verified_role === true) ||
-    (profile.role === "MODERATOR" && profile.is_moderator_approved === true) ||
-    (profile.role === "CR" && profile.verified_role === true);
-}
-
 async function fetchStudentIds(
   queryForRange: (from: number, to: number) => any
 ): Promise<string[]> {
@@ -408,29 +385,47 @@ serve(async (req) => {
         });
       }
 
-      // Resolve the selected academic audience from trusted profile data.
-      // Students and verified CRs must match every selected academic dimension.
-      // Approved Moderators receive notices for their selected campus, while
-      // Admin/Super Admin receive the operational copy for the college.
-      const recipientRows = await fetchAllRows<NotificationRecipientProfile>((from, to) => {
+      const audienceRows = await fetchAllRows<{
+        id: string; role: string; college_id: string | null; college_name: string | null;
+        course_id: string | null; semester: number | null; section: string | null;
+        is_suspended: boolean | null; is_moderator_approved: boolean | null; verified_role: boolean | null;
+      }>((from, to) => {
         let query = supabase.from("profiles")
-          .select("id, role, college_id, college_name, course_id, semester, section, verified_role, is_moderator_approved, is_suspended")
-          .eq("college_id", isTrustedServer ? "hnbgu" : (profile?.college_id ?? ""));
+          .select("id, role, college_id, college_name, course_id, semester, section, is_suspended, is_moderator_approved, verified_role")
+          .in("role", ["STUDENT", "MODERATOR", "CR", "SUPER_ADMIN"]);
+        if (!isTrustedServer) query = query.eq("college_id", profile?.college_id ?? "");
         return query.order("id", { ascending: true }).range(from, to);
       });
 
-      targetUserIds = recipientRows.filter((recipient) => {
-        if (!isEligibleNoticeRecipient(recipient)) return false;
-        const campusMatch = allCampuses || campuses.includes(String(recipient.college_name ?? ""));
-
-        if (recipient.role === "SUPER_ADMIN" || recipient.role === "ADMIN") return true;
-        if (recipient.role === "MODERATOR") return isEntireUniversity || campusMatch;
-
-        const courseMatch = allCourses || courseIds.includes(String(recipient.course_id ?? ""));
-        const semesterMatch = allSemesters || semesters.includes(Number(recipient.semester));
-        const sectionMatch = allSections || sections.includes(String(recipient.section ?? "").toUpperCase());
+      const matchesAcademicScope = (person: typeof audienceRows[number]) => {
+        const campusMatch = allCampuses || campuses.includes(String(person.college_name ?? ""));
+        const courseMatch = allCourses || courseIds.includes(String(person.course_id ?? ""));
+        const semesterMatch = allSemesters || semesters.includes(Number(person.semester));
+        const sectionMatch = allSections || sections.includes(String(person.section ?? "").toUpperCase());
         return isEntireUniversity || (campusMatch && courseMatch && semesterMatch && sectionMatch);
-      }).map((recipient) => recipient.id);
+      };
+      const studentIds = audienceRows
+        .filter((person) => person.role === "STUDENT" && person.is_suspended !== true && matchesAcademicScope(person))
+        .map((person) => person.id);
+      const staffIds = audienceRows.filter((person) => {
+        if (person.is_suspended === true) return false;
+        if (person.role === "MODERATOR") {
+          // Moderator/Core Team accounts are campus-wide because moderator_scope
+          // is not currently populated in production. Never include unapproved moderators.
+          return person.is_moderator_approved === true &&
+            (isEntireUniversity || allCampuses || campuses.includes(String(person.college_name ?? "")));
+        }
+        if (person.role === "SUPER_ADMIN") {
+          // Include active Super Admins within the selected university/campus audience.
+          return isEntireUniversity || allCampuses || campuses.includes(String(person.college_name ?? ""));
+        }
+        if (person.role === "CR") {
+          // CRs are included only when their verified section assignment intersects the target.
+          return person.verified_role === true && matchesAcademicScope(person);
+        }
+        return false;
+      }).map((person) => person.id);
+      targetUserIds = [...new Set([...studentIds, ...staffIds])];
     } else {
       // Legacy clients can only use the exact section path for Moderators.
       // In particular, "global" must never become an implicit campus broadcast.
@@ -473,21 +468,35 @@ serve(async (req) => {
           headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
         });
       }
-      const sectionRecipients = await fetchAllRows<NotificationRecipientProfile>((from, to) =>
+      const sectionAudience = await fetchAllRows<{
+        id: string; role: string; college_name: string | null; course_id: string | null;
+        semester: number | null; section: string | null; is_suspended: boolean | null;
+        is_moderator_approved: boolean | null; verified_role: boolean | null;
+      }>((from, to) =>
         supabase.from("profiles")
-          .select("id, role, college_id, college_name, course_id, semester, section, verified_role, is_moderator_approved, is_suspended")
+          .select("id, role, college_name, course_id, semester, section, is_suspended, is_moderator_approved, verified_role")
           .eq("college_id", collegeId)
+          .in("role", ["STUDENT", "MODERATOR", "CR", "SUPER_ADMIN"])
           .order("id", { ascending: true })
           .range(from, to)
       );
-      targetUserIds = sectionRecipients.filter((recipient) => {
-        if (!isEligibleNoticeRecipient(recipient)) return false;
-        if (recipient.role === "SUPER_ADMIN" || recipient.role === "ADMIN" || recipient.role === "MODERATOR") return true;
-        return (recipient.role === "STUDENT" || recipient.role === "CR") &&
-          recipient.course_id === courseId &&
-          Number(recipient.semester) === Number(semesterText) &&
-          String(recipient.section ?? "").toUpperCase() === section.toUpperCase();
-      }).map((recipient) => recipient.id);
+      const matchingCampuses = new Set(sectionAudience
+        .filter((person) => person.role === "STUDENT" && person.is_suspended !== true &&
+          person.course_id === courseId && Number(person.semester) === Number(semesterText) &&
+          String(person.section ?? "").toUpperCase() === section.toUpperCase())
+        .map((person) => String(person.college_name ?? "")));
+      targetUserIds = sectionAudience.filter((person) => {
+        if (person.is_suspended === true || !matchingCampuses.has(String(person.college_name ?? ""))) return false;
+        if (person.role === "STUDENT") {
+          return person.course_id === courseId && Number(person.semester) === Number(semesterText) &&
+            String(person.section ?? "").toUpperCase() === section.toUpperCase();
+        }
+        if (person.role === "MODERATOR") return person.is_moderator_approved === true;
+        if (person.role === "SUPER_ADMIN") return true;
+        return person.role === "CR" && person.verified_role === true &&
+          person.course_id === courseId && Number(person.semester) === Number(semesterText) &&
+          String(person.section ?? "").toUpperCase() === section.toUpperCase();
+      }).map((person) => person.id);
       if (targetUserIds.length === 0) {
         return new Response(JSON.stringify({ ok: true, message: "No users in target section", sent: 0, total: 0 }), {
           status: 200,
@@ -496,33 +505,45 @@ serve(async (req) => {
       }
     }
 
-    // Resolve college-wide broadcasts to eligible students and campus staff.
-    // Explicit user_ids requests remain intersected with student profiles in the
-    // sender's college, so callers cannot target arbitrary staff or user accounts.
+    // Resolve college-wide sends to eligible students and approved campus staff.
+    // Explicit user_ids requests are separately constrained and never expanded.
     if (section_key === "global") {
-      const collegeRecipients = await fetchAllRows<NotificationRecipientProfile>((from, to) =>
+      const collegeAudience = await fetchAllRows<{
+        id: string; role: string; is_suspended: boolean | null;
+        is_moderator_approved: boolean | null; verified_role: boolean | null;
+      }>((from, to) =>
         supabase.from("profiles")
-          .select("id, role, college_id, college_name, course_id, semester, section, verified_role, is_moderator_approved, is_suspended")
-          .eq("college_id", isTrustedServer ? "hnbgu" : (profile?.college_id ?? ""))
+          .select("id, role, is_suspended, is_moderator_approved, verified_role")
+          .eq("college_id", profile?.college_id ?? "")
+          .in("role", ["STUDENT", "MODERATOR", "CR", "SUPER_ADMIN"])
           .order("id", { ascending: true })
           .range(from, to)
       );
-      targetUserIds = collegeRecipients
-        .filter(isEligibleNoticeRecipient)
-        .map((recipient) => recipient.id);
+      targetUserIds = collegeAudience.filter((person) =>
+        person.is_suspended !== true &&
+        (person.role === "STUDENT" || person.role === "SUPER_ADMIN" ||
+          (person.role === "MODERATOR" && person.is_moderator_approved === true) ||
+          (person.role === "CR" && person.verified_role === true))
+      ).map((person) => person.id);
     } else if (targetUserIds !== null) {
       const validatedIds = new Set<string>();
       for (let offset = 0; offset < targetUserIds.length; offset += 500) {
         const idBatch = targetUserIds.slice(offset, offset + 500);
-        const ids = await fetchStudentIds((from, to) =>
-          supabase.from("profiles")
-            .select("id")
-            .eq("role", "STUDENT")
-            .eq("college_id", profile?.college_id ?? "")
-            .in("id", idBatch)
-            .order("id", { ascending: true })
-            .range(from, to)
-        );
+        // Explicit user_ids are never expanded into a broadcast. Trusted
+        // server calls may target explicitly named profiles; an authenticated
+        // SUPER_ADMIN may target only their own profile. All other callers
+        // remain restricted to student profiles in their own college.
+        const mayTargetExplicitProfiles = isTrustedServer ||
+          (profile?.role === "SUPER_ADMIN" && idBatch.every((id) => id === user?.id));
+        const ids = await fetchStudentIds((from, to) => {
+          let query = supabase.from("profiles").select("id").in("id", idBatch);
+          if (!mayTargetExplicitProfiles) {
+            query = query
+              .eq("role", "STUDENT")
+              .eq("college_id", profile?.college_id ?? "");
+          }
+          return query.order("id", { ascending: true }).range(from, to);
+        });
         ids.forEach((id) => validatedIds.add(id));
       }
       targetUserIds = [...validatedIds];
