@@ -14,7 +14,7 @@ from typing import Any
 
 from hnbgu_ai_router import AIProviderError, chat_completion, has_configured_provider_key
 from hnbgu_academic_documents import (
-    COURSE_RULES, audience_for, course_scope, dates_in_text, extract_pdf_text_with_ocr,
+    BSC_COURSES, COURSE_RULES, audience_for, course_scope, dates_in_text, extract_pdf_text_with_ocr,
     normalize_cell, semester_from_text,
 )
 
