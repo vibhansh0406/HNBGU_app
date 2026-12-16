@@ -792,13 +792,19 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
     # document text refine a generic title when the title itself identifies an
     # academic document type; convocation, recruitment and governance notices
     # must not inherit EXAM/ASSIGNMENT labels from incidental PDF text.
-    academic_title_context = bool(re.search(
-        r"\b(date\s*sheet|datesheet|timetable|time\s*table|exam(?:ination)?|"
-        r"assignment|course\s*work|syllabus|admission|entrance|result|"
-        r"academic\s+calendar|semester|question\s+paper)\b",
-        title_text,
-        flags=re.IGNORECASE,
-    ))
+    academic_title_context = bool(
+        re.search(
+            r"\b(date\s*sheet|datesheet|timetable|time\s*table|exam(?:ination)?|"
+            r"assignment|course\s*work|syllabus|admission|entrance|result|"
+            r"academic\s+calendar|semester|question\s+paper)\b",
+            title_text,
+            flags=re.IGNORECASE,
+        )
+        # Some HNBGU listing rows use a generic title such as "Notice". In that
+        # case, only dated academic evidence in the PDF body may refine category
+        # and student audience; incidental words without a source date cannot.
+        or is_academic_event_text_candidate(title, pdf_text)
+    )
     if category == "GENERAL" and context_category != "GENERAL" and academic_title_context:
         category = context_category
     staff_or_governance_notice = bool(re.search(
