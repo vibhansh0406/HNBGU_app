@@ -830,7 +830,6 @@ class AdminRepository @Inject constructor(
         campusLifeDao.upsertDirectory(items)
 
     suspend fun publishDirectoryContactRemote(item: DirectoryContactEntity): Boolean {
-        if (!supabaseSync.isSyncedEnabled()) return false
         val phone = item.phone.trim()
         val email = item.email.trim()
         val priority = item.isEmergencyOrImportant && phone.isNotBlank()
