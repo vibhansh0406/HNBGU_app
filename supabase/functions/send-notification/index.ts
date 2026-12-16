@@ -496,9 +496,9 @@ serve(async (req) => {
       }
     }
 
-    // Resolve college-wide sends to student accounts only. A caller-supplied
-    // user_ids list is also intersected with student profiles in the sender's
-    // college, so this function cannot target staff accounts or arbitrary users.
+    // Resolve college-wide broadcasts to eligible students and campus staff.
+    // Explicit user_ids requests remain intersected with student profiles in the
+    // sender's college, so callers cannot target arbitrary staff or user accounts.
     if (section_key === "global") {
       const collegeRecipients = await fetchAllRows<NotificationRecipientProfile>((from, to) =>
         supabase.from("profiles")
