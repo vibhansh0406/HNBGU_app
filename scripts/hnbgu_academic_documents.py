@@ -21,6 +21,7 @@ COURSE_RULES = (
     (re.compile(r"\b(b\.?\s*tech\.?\s*it|information\s*technology)\b", re.I), ["btech_it"], "B.Tech. Information Technology"),
     (re.compile(r"\b(b\.?\s*tech\.?\s*me|mechanical\s*engineering)\b", re.I), ["btech_me"], "B.Tech. Mechanical Engineering"),
     (re.compile(r"\b(b\.?\s*tech\.?\s*ie|instrumentation\s*engineering)\b", re.I), ["btech_ie"], "B.Tech. Instrumentation Engineering"),
+    (re.compile(r"\b(?:b\.?\s*tech\.?|bachelor\s+of\s+technology)(?=\s|$|[.,;:])", re.I), ["btech_cse", "btech_ece", "btech_it", "btech_me", "btech_ie"], "All B.Tech. programmes"),
     (re.compile(r"\b(b\.?\s*pharm(?:acy)?|pharmacy)\b", re.I), ["bpharm"], "B.Pharm."),
     (re.compile(r"\b(b\.?\s*h\.?\s*m\.?|hotel\s*management)\b", re.I), ["bhm"], "BHM"),
     (re.compile(r"\b(b\.?\s*p\.?\s*ed\.?|physical\s*education)\b", re.I), ["bped"], "B.P.Ed."),
@@ -182,6 +183,17 @@ def course_scope(value: str) -> tuple[list[str], str] | None:
     text = normalize_cell(value)
     # Do not map postgraduate programmes to undergraduate course IDs.
     if re.search(r"\b(ba\s*llb|b\.?\s*a\.?\s*ll\.?\s*b\.?|m\.?\s*(?:sc|a|com|tech)|mba|ph\.?d|postgraduate|pg|b\.?\s*d\.?\s*s\.?|m\.?\s*d\.?\s*s\.?)\b", text, re.I):
+        return None
+    # Do not route a mixed-programme document to only the first matching cohort.
+    has_generic_btech = re.search(
+        r"\b(?:b\.?\s*tech\.?|bachelor\s+of\s+technology)(?=\s|$|[.,;:])",
+        text, re.I,
+    )
+    has_other_undergraduate_programme = re.search(
+        r"\b(?:b\.?\s*(?:sc|a|com|ed|pharm|h\.?m|p\.?ed|lib|ca)\.?|b\.?\s*b\.?\s*a\.?|m\.?\s*ed\.?)\b",
+        text, re.I,
+    )
+    if has_generic_btech and has_other_undergraduate_programme:
         return None
     for pattern, ids, name in COURSE_RULES:
         if pattern.search(text):

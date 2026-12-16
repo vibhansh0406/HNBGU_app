@@ -120,6 +120,18 @@ class AcademicDocumentTests(unittest.TestCase):
                 self.assertIsNotNone(scope)
                 self.assertEqual(scope[0], [course_id])
 
+    def test_generic_btech_scope_targets_only_verified_btech_branches(self):
+        scope = course_scope("Commencement of classes for B.Tech. 1st Semester")
+        self.assertIsNotNone(scope)
+        self.assertEqual(
+            scope,
+            (["btech_cse", "btech_ece", "btech_it", "btech_me", "btech_ie"],
+             "All B.Tech. programmes"),
+        )
+        # Branch-specific labels must continue to resolve to a single branch.
+        self.assertEqual(course_scope("B.Tech Computer Science")[0], ["btech_cse"])
+        self.assertIsNone(course_scope("Commencement of B.Tech and B.Ed classes"))
+
     def test_ba_bsc_bcom_columns_are_separated(self):
         events = parse_tables_to_events(
             [[["Date", "B.A.", "B.Sc. Life Science", "B.Com."],

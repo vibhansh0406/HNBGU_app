@@ -493,6 +493,7 @@ BSC_COURSE_IDS = (
     "bsc_stats", "bsc_geog", "bsc_anthro", "bsc_econ", "bsc_defence",
     "bsc_yogic", "bsc_forestry", "bsc_horti",
 )
+BTECH_COURSE_IDS = ("btech_cse", "btech_ece", "btech_it", "btech_me", "btech_ie")
 
 COURSE_PATTERNS = {
     "bsc_life": r"\b(b\.?\s*sc\.?\s*life\s*sciences?|life\s*sciences?)\b",
@@ -741,6 +742,20 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
         course_id for course_id, pattern in COURSE_PATTERNS.items()
         if re.search(pattern, title_text, flags=re.IGNORECASE)
     ]
+    generic_btech = bool(re.search(
+        r"\b(?:b\.?\s*tech\.?|bachelor\s+of\s+technology)(?=\s|$|[.,;:])",
+        title_text, flags=re.IGNORECASE,
+    ))
+    mixed_btech_programmes = bool(re.search(
+        r"\b(?:b\.?\s*(?:sc|a|com|ed|pharm|h\.?m|p\.?ed|lib|ca)\.?|b\.?\s*b\.?\s*a\.?|m\.?\s*ed\.?)\b",
+        title_text, flags=re.IGNORECASE,
+    ))
+    specific_btech = any(course_id in BTECH_COURSE_IDS for course_id in matched_courses)
+    if generic_btech and mixed_btech_programmes:
+        # Do not guess which part of a mixed-programme announcement is intended.
+        matched_courses = []
+    elif generic_btech and not specific_btech:
+        matched_courses.extend(BTECH_COURSE_IDS)
     explicit_bsc = bool(re.search(
         r"\b(b\.?\s*sc\.?|bsc|bachelor(?:'s)?\s+of\s+science)\b",
         title_text,
