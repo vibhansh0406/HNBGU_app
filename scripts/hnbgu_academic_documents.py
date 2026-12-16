@@ -272,7 +272,10 @@ def audience_for(course_ids: list[str] | None, semester: int | None, all_courses
 
 def event_type_for(document_title: str, row_text: str) -> str:
     source = (document_title + " " + row_text).lower()
-    if any(word in source for word in ("holiday", "university closed", "gazetted holiday", "public holiday")):
+    if any(word in source for word in (
+        "holiday", "university closed", "gazetted holiday", "public holiday",
+        "winter break", "summer break", "semester break", "vacation",
+    )):
         return "HOLIDAY"
     if any(word in source for word in ("date sheet", "datesheet", "examination schedule", "exam schedule", "main examination")):
         return "EXAM"
@@ -283,7 +286,7 @@ def event_type_for(document_title: str, row_text: str) -> str:
 
 def _event_payload(source_document_key, source_url, source_page_url, source_hash,
                    event_date, title, description, event_type, course_ids, course_name, semester,
-                   all_courses: bool = False):
+                   all_courses: bool = False, supersedes_date: str | None = None):
     title = normalize_cell(title)
     description = normalize_cell(description)
     if not title or title in {"-", "—", "–", "NA", "N/A"}:
@@ -298,6 +301,9 @@ def _event_payload(source_document_key, source_url, source_page_url, source_hash
         "title": title[:240],
         "description": description[:3000],
         "event_date": event_date,
+        # Present only on revised timetables that explicitly label a prior date.
+        # The SQL publish RPC uses this to remove the superseded exam event atomically.
+        "supersedes_date": supersedes_date or "",
         "event_type": event_type,
         "audience": audience_for(ids or None, semester, all_courses=all_courses),
         "course_code": ids[0] if len(ids) == 1 else "",
@@ -352,6 +358,14 @@ def parse_tables_to_events(tables, document_title, source_document_key, source_u
         )) and table_scope is None
 
         rows = [[normalize_cell(cell) for cell in (row or [])] for row in table]
+        # Revised HNBGU schedules explicitly label the old date column. Keep it
+        # as supersession metadata, never as a second exam date.
+        previous_date_columns = {
+            index
+            for header_row in rows[:5]
+            for index, cell in enumerate(header_row)
+            if re.search(r"\bprevious\s+date\b", cell, re.I)
+        }
         column_scopes = {}
         for header_row in rows[:5]:
             candidates = {
@@ -371,6 +385,10 @@ def parse_tables_to_events(tables, document_title, source_document_key, source_u
                 for parsed in dates_in_text(cell)
             ]
             first_date = next((parsed for index, parsed in date_cells if index == 0), None)
+            previous_date = next(
+                (parsed for index, parsed in date_cells if index in previous_date_columns),
+                None,
+            )
             if first_date:
                 current_date = first_date
                 effective_date = first_date
@@ -393,10 +411,10 @@ def parse_tables_to_events(tables, document_title, source_document_key, source_u
                     if base_scope and base_scope[1] == "All B.Tech. programmes":
                         scope = btech_branch_scope(cell) or base_scope
                     elif header_scope:
-                        if len(header_scope[0]) > 1 and cell_scope and len(cell_scope[0]) == 1:
-                            scope = cell_scope
-                        else:
-                            scope = header_scope
+                        # The official timetable's programme column is the audience.
+                        # Do not narrow a B.Sc. column to the paper's subject: common,
+                        # elective and multidisciplinary papers can span departments.
+                        scope = header_scope
                     else:
                         scope = cell_scope or table_scope or document_scope
                     course_ids, course_name = scope if scope else ([], "")
@@ -436,7 +454,7 @@ def parse_tables_to_events(tables, document_title, source_document_key, source_u
                             effective_date, title,
                             f"{course_name or 'HNBGU'}{f' · Semester {semester}' if semester else ''}",
                             kind, course_ids, course_name, semester,
-                            all_courses=all_courses,
+                            all_courses=all_courses, supersedes_date=previous_date,
                         )
                         if event:
                             events.append(event)
@@ -486,6 +504,10 @@ def parse_tables_to_events(tables, document_title, source_document_key, source_u
                     or table_semester
                     or document_semester
                 )
+                range_dates = dates_in_text(row[col]) if col < len(row) else [parsed_date]
+                range_index = range_dates.index(parsed_date) if parsed_date in range_dates else 0
+                if len(range_dates) > 1:
+                    label = f"{label} · {'starts' if range_index == 0 else 'ends'}"
                 title = f"Exam · {label}" if kind == "EXAM" else label
                 event = _event_payload(
                     source_document_key, source_url, source_page_url, source_hash,
