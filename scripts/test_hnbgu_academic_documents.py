@@ -1,4 +1,5 @@
 import unittest
+from hnbgu_academic_documents import course_scope
 
 from hnbgu_academic_documents import (
     course_scope, dates_in_text, extract_academic_events, extract_pdf_text_with_ocr,
