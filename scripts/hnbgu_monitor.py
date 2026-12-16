@@ -267,6 +267,8 @@ def apply_official_reference_routing(classification: dict, title: str, source_ur
     result["scope"] = "Official HNBGU reference"
     result["notify"] = False
     result["important"] = False
+    result["priority"] = "NORMAL"
+    result["importance_reason"] = "Official reference PDF; no urgent alert."
     result["notify_reason"] = "Urgent push suppressed; the official PDF remains in the normal updates digest."
     result["routing_reason"] = (
         "Official reference PDF is visible in notices; individual calendar events retain their verified course/semester audience."
