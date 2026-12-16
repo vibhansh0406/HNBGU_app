@@ -9,6 +9,7 @@ import `in`.campusone.app.data.local.dao.AttendanceDao
 import `in`.campusone.app.data.local.dao.CampusLifeDao
 import `in`.campusone.app.data.local.dao.CommunityDao
 import `in`.campusone.app.data.local.dao.NoticeDao
+import `in`.campusone.app.data.local.dao.NoticeReadStateDao
 import `in`.campusone.app.data.local.dao.StudyDao
 import `in`.campusone.app.data.local.dao.TimetableDao
 import `in`.campusone.app.data.local.entity.AcademicCalendarEventEntity
@@ -27,6 +28,7 @@ import `in`.campusone.app.data.local.entity.GpaSemesterEntity
 import `in`.campusone.app.data.local.entity.LostFoundContactRequestEntity
 import `in`.campusone.app.data.local.entity.LostFoundEntity
 import `in`.campusone.app.data.local.entity.NoticeEntity
+import `in`.campusone.app.data.local.entity.NoticeReadStateEntity
 import `in`.campusone.app.data.local.entity.StudyResourceEntity
 import `in`.campusone.app.data.local.entity.SubjectEntity
 import `in`.campusone.app.data.local.entity.SyllabusTopicEntity
@@ -68,6 +70,7 @@ class RoomConverters {
         AcademicCalendarEventEntity::class,
         TimetableSlotEntity::class,
         NoticeEntity::class,
+        NoticeReadStateEntity::class,
         StudyResourceEntity::class,
         AssignmentEntity::class,
         ExamEntity::class,
@@ -84,7 +87,7 @@ class RoomConverters {
         CommunityCommentEntity::class,
         AppNotificationEntity::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = true
 )
 @TypeConverters(RoomConverters::class)
@@ -93,6 +96,7 @@ abstract class CampusOneDatabase : RoomDatabase() {
     abstract fun academicCalendarDao(): AcademicCalendarDao
     abstract fun timetableDao(): TimetableDao
     abstract fun noticeDao(): NoticeDao
+    abstract fun noticeReadStateDao(): NoticeReadStateDao
     abstract fun studyDao(): StudyDao
     abstract fun campusLifeDao(): CampusLifeDao
     abstract fun communityDao(): CommunityDao

@@ -22,7 +22,7 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 from bs4 import BeautifulSoup
-from hnbgu_academic_documents import extract_academic_events, extract_pdf_text_with_ocr
+from hnbgu_academic_documents import dates_in_text, extract_academic_events, extract_pdf_text_with_ocr
 from hnbgu_ai_calendar import extract_events_with_ai
 from hnbgu_content_router import extract_academic_content
 
@@ -94,7 +94,7 @@ def allowed_url(url: str) -> bool:
     )
 
 
-VIDEO_HOSTS = ("youtube.com", "youtu.be", "youtube-nocookie.com")
+VIDEO_HOSTS = ("youtube.com", "youtu.be", "youtube-nocookie.com", "vimeo.com", "dailymotion.com", "dai.ly")
 
 
 def is_video_url(url: str) -> bool:
@@ -232,7 +232,7 @@ CALENDAR_EVENT_KEYWORDS = (
     "examination time table", "exam time table", "time table", "timetable", "semester examination schedule",
 )
 
-ACADEMIC_DOCUMENT_PARSER_VERSION = "2026-12-16-all-programmes-calendar-backfill-v3"
+ACADEMIC_DOCUMENT_PARSER_VERSION = "2026-12-17-content-aware-notice-calendar-v5"
 
 
 def is_exam_center_document(title: str, source_url: str = "") -> bool:
@@ -316,6 +316,22 @@ def is_academic_document_candidate(title: str, source_url: str = "") -> bool:
     """Restrict calendar extraction to documents likely to contain academic dates."""
     evidence = " ".join((title or "", source_url or "")).lower().replace("_", " ")
     return any(keyword in evidence for keyword in ACADEMIC_DOCUMENT_KEYWORDS)
+
+ACADEMIC_EVENT_TEXT_KEYWORDS = (
+    "exam", "examination", "date sheet", "datesheet", "timetable", "time table",
+    "semester", "commencement", "academic session", "classes begin", "class begin",
+    "holiday", "vacation", "last date", "deadline", "submission", "registration",
+    "admission", "internal assessment", "practical", "assignment", "project",
+    "entrance", "counselling", "counseling", "result",
+)
+
+
+def is_academic_event_text_candidate(title: str, source_text: str) -> bool:
+    """Detect dated academic content even when the listing title is only 'Notice'."""
+    text = " ".join((title or "", source_text or "")).casefold()
+    if not dates_in_text(source_text or ""):
+        return False
+    return any(keyword in text for keyword in ACADEMIC_EVENT_TEXT_KEYWORDS)
 
 
 def source_version_fingerprint(item: dict, *, parser_versioned: bool = False) -> str:
@@ -776,13 +792,19 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
     # document text refine a generic title when the title itself identifies an
     # academic document type; convocation, recruitment and governance notices
     # must not inherit EXAM/ASSIGNMENT labels from incidental PDF text.
-    academic_title_context = bool(re.search(
-        r"\b(date\s*sheet|datesheet|timetable|time\s*table|exam(?:ination)?|"
-        r"assignment|course\s*work|syllabus|admission|entrance|result|"
-        r"academic\s+calendar|semester|question\s+paper)\b",
-        title_text,
-        flags=re.IGNORECASE,
-    ))
+    academic_title_context = bool(
+        re.search(
+            r"\b(date\s*sheet|datesheet|timetable|time\s*table|exam(?:ination)?|"
+            r"assignment|course\s*work|syllabus|admission|entrance|result|"
+            r"academic\s+calendar|semester|question\s+paper)\b",
+            title_text,
+            flags=re.IGNORECASE,
+        )
+        # Some HNBGU listing rows use a generic title such as "Notice". In that
+        # case, only dated academic evidence in the PDF body may refine category
+        # and student audience; incidental words without a source date cannot.
+        or is_academic_event_text_candidate(title, pdf_text)
+    )
     if category == "GENERAL" and context_category != "GENERAL" and academic_title_context:
         category = context_category
     staff_or_governance_notice = bool(re.search(
@@ -1142,13 +1164,34 @@ def parse_source_page(url: str, allow_anchor_fallback: bool = False) -> list[dic
             ):
                 continue
             linked = find_pdf_link(row, response.url)
-            has_video_link = any(
-                is_video_url(urljoin(response.url, anchor.get("href", "")))
+            video_link = next((
+                urljoin(response.url, anchor.get("href", ""))
                 for anchor in row.select("a[href]")
-            )
-            # A YouTube-only row is not an official notice, even when its
-            # surrounding label contains words such as "notice" or "lecture".
-            if not linked and has_video_link:
+                if is_video_url(urljoin(response.url, anchor.get("href", "")))
+                and urlparse(urljoin(response.url, anchor.get("href", ""))).scheme == "https"
+                and urlparse(urljoin(response.url, anchor.get("href", ""))).hostname
+            ), "")
+            # Keep a video-only row in the private monitor trace so the admin
+            # terminal can preview it. The processing loop marks it SKIPPED
+            # before classification, notice writes or notification dispatch.
+            if not linked and video_link:
+                updated = " ".join(cells[-1].get_text(" ", strip=True).split())
+                extra_context = [
+                    " ".join(cell.get_text(" ", strip=True).split())
+                    for index, cell in enumerate(cells)
+                    if index not in {title_index, len(cells) - 1}
+                    and " ".join(cell.get_text(" ", strip=True).split())
+                    and not " ".join(cell.get_text(" ", strip=True).split()).isdigit()
+                ]
+                items.append({
+                    "title": title[:500],
+                    "description": " · ".join(dict.fromkeys(extra_context))[:1200],
+                    "source_page_url": canonical_url(response.url),
+                    "source_link": canonical_url(video_link),
+                    "source_last_updated": updated,
+                })
+                if len(items) >= MAX_ITEMS_PER_SOURCE:
+                    break
                 continue
             # Skip navigation/service rows such as "Hindi", "Sports Board" and
             # "UCCPS". Keep linked documents even when their title is unusually
@@ -1198,8 +1241,15 @@ def parse_source_page(url: str, allow_anchor_fallback: bool = False) -> list[dic
             if (
                 not title
                 or contains_devanagari(title)
-                or is_video_url(candidate)
-                or not is_relevant_source(candidate, label + " " + title)
+                or (not is_video_url(candidate) and not is_relevant_source(candidate, label + " " + title))
+                or (is_video_url(candidate) and not (
+                    is_relevant_notice_row(title)
+                    or any(term in (label + " " + title).lower() for term in (
+                        "lecture", "recorded", "class", "webinar", "workshop",
+                        "training", "orientation", "course", "examination", "exam",
+                        "admission", "syllabus", "notice", "circular", "result",
+                    ))
+                ))
             ):
                 continue
             if candidate.rstrip("/") == canonical_url(response.url).rstrip("/"):
@@ -1401,12 +1451,26 @@ MONITOR_RUN_ITEM_DEFAULTS = {
 }
 
 
+def sanitize_postgres_value(value):
+    """Remove PostgreSQL-incompatible NUL characters from text, including nested JSON."""
+    if isinstance(value, str):
+        return value.replace("\x00", "")
+    if isinstance(value, dict):
+        return {
+            sanitize_postgres_value(key): sanitize_postgres_value(item)
+            for key, item in value.items()
+        }
+    if isinstance(value, (list, tuple)):
+        return [sanitize_postgres_value(item) for item in value]
+    return value
+
+
 def normalize_monitor_item_row(row: dict) -> dict:
-    """Return only real table columns and fill every nullable/optional value."""
+    """Return homogeneous real table columns with PostgreSQL-safe nested text."""
     normalized = {}
     for column, default in MONITOR_RUN_ITEM_DEFAULTS.items():
         value = row.get(column, default)
-        normalized[column] = default if value is None else value
+        normalized[column] = sanitize_postgres_value(default if value is None else value)
     return normalized
 
 
@@ -2050,6 +2114,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
     academic_scans = academic_events = 0
     digest_buckets: dict[tuple[str, str], dict] = {}
     processed, skipped, errors = 0, 0, 0
+    trace_errors = 0
     archived_skipped = 0
     pages_ok, pages_failed, discovered = 0, 0, 0
     item_rows: list[dict] = []
@@ -2141,7 +2206,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
             linked = str(item.get("source_link") or "").strip()
             source_key = source_item_key(item)
             item_record = {
-                "run_id": run_id, "title": item.get("title", ""),
+                "run_id": run_id, "source_key": source_key, "title": item.get("title", ""),
                 "source_page_url": item.get("source_page_url", ""),
                 "source_url": item.get("source_link", ""),
                 "published_at_text": item.get("source_last_updated", ""),
@@ -2168,7 +2233,9 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                 academic_candidate = is_calendar_event_candidate(item["title"], linked)
                 exam_center_document = is_exam_center_document(item["title"], linked)
                 item_fingerprint = source_version_fingerprint(
-                    item, parser_versioned=academic_candidate or exam_center_document
+                    # Recheck prior generic-title PDFs once after the parser change;
+                    # their academic context is only knowable after extracting the PDF.
+                    item, parser_versioned=bool(linked)
                 )
                 previous = known.get(source_key, {})
                 has_published_date = bool(item["source_last_updated"].strip())
@@ -2317,6 +2384,12 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                                           level="ERROR", details={"title": item["title"], "document_url": linked})
                 source_hash = content_hash or current_source_hash
                 pdf_text = extract_pdf_text(data) if data else ""
+                # Listing titles are often generic (e.g. "Notice"). Inspect the
+                # extracted source text too so dated academic notices enter the
+                # same validated calendar pipeline.
+                calendar_candidate = academic_candidate or is_academic_event_text_candidate(
+                    item.get("title", ""), pdf_text
+                )
                 structured_content: dict = {"assignments": [], "exams": [], "syllabus_topics": [], "review": []}
                 structured_trace: dict = {"status": "NOT_INVOKED", "reason": "Document did not match an academic structured-content candidate."}
                 structured_result = {"assignments": 0, "exams": 0, "syllabus_topics": 0, "review": 0}
@@ -2324,7 +2397,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                 # handling; do not spend model quota extracting the same facts twice.
                 structured_candidate = bool(
                     data
-                    and not academic_candidate
+                    and not calendar_candidate
                     and not exam_center_document
                     and is_student_academic_document_candidate(item.get("title", ""), pdf_text)
                 )
@@ -2446,7 +2519,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     and not same_academic_source_version and not pdf_fetch_failed
                     and (
                         not data
-                        or (not academic_candidate and not structured_candidate)
+                        or (not calendar_candidate and not structured_candidate)
                     )
                 ):
                     scan_status = "NO_MATCH"
@@ -2586,12 +2659,12 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     })
                 ai_trace: dict = {"status": "NOT_INVOKED", "reason": "No academic PDF extraction was needed for this item."}
                 extracted_events: list[dict] = []
-                if data and academic_candidate and scanned_documents is None:
+                if data and calendar_candidate and scanned_documents is None:
                     ai_trace = {
                         "status": "SKIPPED_SCAN_INDEX_UNAVAILABLE",
                         "reason": "Supabase academic_document_scans could not be read; automatic event extraction was skipped to avoid duplicate writes.",
                     }
-                if scanned_documents is not None and data and academic_candidate:
+                if scanned_documents is not None and data and calendar_candidate:
                     try:
                         official_source_url = item["source_link"] or item["source_page_url"]
                         extracted_events = extract_academic_events(
@@ -2835,12 +2908,11 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                 if len(item_rows) >= 10:
                     lost_rows = save_monitor_items(api_url, service_key, item_rows)
                     if lost_rows:
-                        errors += lost_rows
-                        metrics["errors_count"] = errors
+                        trace_errors += lost_rows
                         monitor_event(
                             api_url, service_key, run_id, "telemetry",
-                            f"Failed to persist {lost_rows} monitor item trace rows.",
-                            level="ERROR", details={"failed_rows": lost_rows},
+                            f"Could not persist {lost_rows} monitor item trace rows; notice ingestion continues.",
+                            level="WARNING", details={"failed_rows": lost_rows},
                         )
                     item_rows.clear()
                     monitor_update_run(
@@ -2926,23 +2998,27 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
     metrics["ai_models_used"] = metrics.pop("_ai_models_used", [])
     lost_rows = save_monitor_items(api_url, service_key, item_rows)
     if lost_rows:
-        errors += lost_rows
-        metrics["errors_count"] = errors
+        trace_errors += lost_rows
         monitor_event(
             api_url, service_key, run_id, "telemetry",
-            f"Failed to persist {lost_rows} monitor item trace rows.",
-            level="ERROR", details={"failed_rows": lost_rows},
+            f"Could not persist {lost_rows} monitor item trace rows; notice ingestion continues.",
+            level="WARNING", details={"failed_rows": lost_rows},
         )
-    status = "FAILED" if pages_ok == 0 else ("PARTIAL" if errors or pages_failed else "SUCCESS")
+    status = "FAILED" if pages_ok == 0 else ("PARTIAL" if errors or pages_failed or trace_errors else "SUCCESS")
     summary = (
         f"{'DRY RUN · ' if dry_run else ''}{pages_ok} source pages read; {discovered} records found; "
         f"{metrics['notices_new']} new; {metrics['notices_updated']} updated; "
         f"{metrics['notices_unchanged']} unchanged; {archived_skipped} archived items skipped; "
         f"{metrics['academic_events']} calendar events."
     )
+    error_parts = []
+    if errors:
+        error_parts.append(f"{errors} processing errors")
+    if trace_errors:
+        error_parts.append(f"{trace_errors} monitor trace rows not saved")
     monitor_update_run(api_url, service_key, run_id, {
         **metrics, "status": status, "finished_at": monitor_now_ms(),
-        "summary": summary, "last_error": f"{errors} processing errors" if errors else "",
+        "summary": summary, "last_error": "; ".join(error_parts),
     })
     monitor_event(api_url, service_key, run_id, "runner", summary,
                   level="ERROR" if status == "FAILED" else ("WARNING" if status == "PARTIAL" else "INFO"),
@@ -2951,7 +3027,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
         f"Finished: status={status}, pages_ok={pages_ok}, pages_failed={pages_failed}, "
         f"discovered={discovered}, new={metrics['notices_new']}, updated={metrics['notices_updated']}, "
         f"unchanged={metrics['notices_unchanged']}, academic_scans={academic_scans}, "
-        f"academic_events={academic_events}, errors={errors}, dry_run={dry_run}"
+        f"academic_events={academic_events}, errors={errors}, trace_errors={trace_errors}, dry_run={dry_run}"
     )
     # A partial source outage is visible as a non-zero GitHub Actions result; the next run retries.
     return 1 if errors or pages_ok == 0 else 0

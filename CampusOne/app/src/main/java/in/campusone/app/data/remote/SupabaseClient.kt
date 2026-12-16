@@ -21,12 +21,15 @@ interface SupabaseQueryBuilder {
     fun neq(column: String, value: Any): SupabaseQueryBuilder
     fun inArray(column: String, values: List<String>): SupabaseQueryBuilder
     fun lt(column: String, value: Any): SupabaseQueryBuilder
+    fun gte(column: String, value: Any): SupabaseQueryBuilder
     fun or(filter: String): SupabaseQueryBuilder
     fun order(column: String, ascending: Boolean): SupabaseQueryBuilder
     fun limit(count: Int): SupabaseQueryBuilder
+    fun readTimeout(timeoutMillis: Int): SupabaseQueryBuilder
     fun single(): SupabaseQueryBuilder
     suspend fun upsert(data: Map<String, Any>): SupabaseResponse
     suspend fun upsert(data: List<Map<String, Any>>): SupabaseResponse
+    suspend fun upsert(data: List<Map<String, Any>>, onConflict: String): SupabaseResponse
     suspend fun insert(data: Map<String, Any>): SupabaseResponse
     suspend fun update(data: Map<String, Any>): SupabaseResponse
     suspend fun delete(): SupabaseResponse

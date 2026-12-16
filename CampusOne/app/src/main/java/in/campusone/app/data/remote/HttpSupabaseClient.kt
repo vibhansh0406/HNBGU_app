@@ -168,6 +168,7 @@ private class HttpSupabaseQueryBuilder(
     private val orders: MutableList<String> = mutableListOf()
     private var isSingle: Boolean = false
     private var maxRows: Int? = null
+    private var readTimeoutMillis: Int = 15_000
 
     override fun select(columns: String): SupabaseQueryBuilder {
         selectColumns = columns
@@ -199,6 +200,11 @@ private class HttpSupabaseQueryBuilder(
         return this
     }
 
+    override fun gte(column: String, value: Any): SupabaseQueryBuilder {
+        filters.add("${encode(column)}=gte.${encode(value.toString())}")
+        return this
+    }
+
     override fun or(filter: String): SupabaseQueryBuilder {
         filters.add("or=(${encode(filter)})")
         return this
@@ -214,14 +220,26 @@ private class HttpSupabaseQueryBuilder(
         return this
     }
 
+    override fun readTimeout(timeoutMillis: Int): SupabaseQueryBuilder {
+        readTimeoutMillis = timeoutMillis.coerceIn(5_000, 60_000)
+        return this
+    }
+
     override fun single(): SupabaseQueryBuilder {
         isSingle = true
         return this
     }
 
-    override suspend fun upsert(data: Map<String, Any>): SupabaseResponse = doUpsert(listOf(data))
+    override suspend fun upsert(data: Map<String, Any>): SupabaseResponse =
+        doUpsert(listOf(data), "id")
 
-    override suspend fun upsert(data: List<Map<String, Any>>): SupabaseResponse = doUpsert(data)
+    override suspend fun upsert(data: List<Map<String, Any>>): SupabaseResponse =
+        doUpsert(data, "id")
+
+    override suspend fun upsert(
+        data: List<Map<String, Any>>,
+        onConflict: String
+    ): SupabaseResponse = doUpsert(data, onConflict)
 
     override suspend fun insert(data: Map<String, Any>): SupabaseResponse =
         doWrite("POST", data)
@@ -257,17 +275,19 @@ private class HttpSupabaseQueryBuilder(
             )
             if (isSingle) conn.setRequestProperty("Accept", "application/vnd.pgrst.object+json")
             conn.connectTimeout = 15000
-            conn.readTimeout = 15000
+            conn.readTimeout = readTimeoutMillis
             readResponse(conn)
         } finally {
             conn.disconnect()
         }
     }
 
-    private suspend fun doUpsert(data: List<Map<String, Any>>): SupabaseResponse =
-        withContext(Dispatchers.IO) {
+    private suspend fun doUpsert(
+        data: List<Map<String, Any>>,
+        onConflict: String
+    ): SupabaseResponse = withContext(Dispatchers.IO) {
             if (data.isEmpty()) return@withContext SupabaseResponse(null)
-            val fullUrl = "$baseUrl/$table?${buildQuery()}&on_conflict=id"
+            val fullUrl = "$baseUrl/$table?${buildQuery()}&on_conflict=${encode(onConflict)}"
             val conn = URL(fullUrl).openConnection() as HttpURLConnection
             try {
                 conn.requestMethod = "POST"
@@ -343,7 +363,7 @@ private class HttpSupabaseQueryBuilder(
     private fun parseJson(json: String): Any? {
         if (json.isBlank()) return null
         return try {
-            JSONArray(json).toListAny()
+            JSONArray(json).toMapList()
         } catch (_: Exception) {
             try {
                 JSONObject(json).toMapAny()
@@ -364,7 +384,8 @@ private class HttpSupabaseQueryBuilder(
         return map as Map<String, Any>
     }
 
-    private fun JSONArray.toListAny(): List<Map<String, Any>> {
+    /** Decode a top-level PostgREST row array. */
+    private fun JSONArray.toMapList(): List<Map<String, Any>> {
         val list = mutableListOf<Map<String, Any>>()
         for (i in 0 until length()) {
             val value = opt(i)
@@ -373,10 +394,14 @@ private class HttpSupabaseQueryBuilder(
         return list
     }
 
+    /** Preserve primitives and nested objects inside JSONB arrays (provider/model lists, etc.). */
+    private fun JSONArray.toAnyList(): List<Any?> =
+        (0 until length()).map { index -> convertJsonValue(opt(index)) }
+
     private fun convertJsonValue(value: Any?): Any? = when (value) {
         null, JSONObject.NULL -> null
         is JSONObject -> value.toMapAny()
-        is JSONArray -> value.toListAny()
+        is JSONArray -> value.toAnyList()
         else -> value
     }
 }

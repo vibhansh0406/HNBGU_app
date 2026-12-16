@@ -10,13 +10,48 @@ from hnbgu_monitor import normalize_monitor_item_row, save_monitor_items
 
 from hnbgu_monitor import (
     allowed_url, build_notice_payload, canonical_url, classify, classify_content, DISCOVERY_SEEDS, SOURCES, PDF_SESSION,
-    contains_devanagari, hide_legacy_hindi_auto_notices, is_hindi_locale_url, is_video_url, extract_sitemap_locations, find_pdf_link, is_academic_document_candidate,
+    contains_devanagari, hide_legacy_hindi_auto_notices, is_hindi_locale_url, is_video_url, extract_sitemap_locations, find_pdf_link, is_academic_document_candidate, is_academic_event_text_candidate,
     is_academic_scan_reusable, hide_existing_notice, is_navigation_only_label, is_calendar_event_candidate, is_exam_center_document, is_deterministic_calendar_document, apply_official_reference_routing, is_listing_source_page, is_relevant_source, is_recent_source_item, source_item_key, should_hold_document_for_review, should_suppress_notice_feed, build_live_progress_payload, build_structured_failure_review, is_student_academic_document_candidate,
     parse_date, parse_source_page, dispatch_pending_notifications, publish_notice, build_notification_digest_payload, publish_structured_academic_content, source_version_fingerprint, SESSION, run, upload_pdf, should_retry_private_pdf_attachment,
 )
 
 
 class HnbguMonitorTests(unittest.TestCase):
+    def test_generic_notice_uses_bsc_pdf_context_for_notice_audience(self):
+        result = classify_content(
+            "Notice",
+            "B.Sc. Botany Semester III examination date sheet. "
+            "Plant Physiology examination on 15/12/2026."
+        )
+        self.assertEqual(result["audience"]["courseIds"], ["bsc_bot"])
+        self.assertEqual(result["audience"]["semesters"], [3])
+
+    def test_generic_notice_uses_btech_pdf_context_for_notice_audience(self):
+        result = classify_content(
+            "Notice",
+            "B.Tech CSE Semester V examination date sheet. "
+            "Data Structures examination on 15/12/2026."
+        )
+        self.assertEqual(result["audience"]["courseIds"], ["btech_cse"])
+        self.assertEqual(result["audience"]["semesters"], [5])
+
+    def test_generic_notice_title_with_dated_academic_pdf_text_is_calendar_candidate(self):
+        self.assertTrue(is_academic_event_text_candidate(
+            "Notice",
+            "B.Sc. Botany Semester III examination on 15/12/2026."
+        ))
+
+    def test_dates_without_academic_context_do_not_trigger_calendar_ai(self):
+        self.assertFalse(is_academic_event_text_candidate(
+            "Notice", "Office meeting scheduled on 15/12/2026."
+        ))
+
+    def test_academic_context_without_a_source_date_does_not_trigger_calendar_ai(self):
+        self.assertFalse(is_academic_event_text_candidate(
+            "Examination Notice",
+            "B.Sc. Botany Semester III examination timetable will be announced separately."
+        ))
+
     def test_source_discovery_does_not_probe_the_known_missing_sitemap_endpoint(self):
         self.assertNotIn("https://www.hnbgu.ac.in/sitemap.xml", DISCOVERY_SEEDS)
         self.assertIn("https://www.hnbgu.ac.in/index.php/sitemap", DISCOVERY_SEEDS)
@@ -1122,8 +1157,18 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertEqual(len(post.call_args_list[1].kwargs["json"]), 1)
         self.assertEqual(len(post.call_args_list[2].kwargs["json"]), 1)
 
-
-
+    def test_monitor_item_rows_strip_postgres_incompatible_null_bytes(self):
+        normalized = normalize_monitor_item_row({
+            "run_id": "run-uuid",
+            "title": "Recorded\x00 lecture",
+            "audience": {"course": "B.Sc.\x00 Botany"},
+            "ai_response": "model\x00 output",
+            "extracted_events": [{"title": "Exam\x00 date"}],
+        })
+        self.assertEqual(normalized["title"], "Recorded lecture")
+        self.assertEqual(normalized["audience"]["course"], "B.Sc. Botany")
+        self.assertEqual(normalized["ai_response"], "model output")
+        self.assertEqual(normalized["extracted_events"][0]["title"], "Exam date")
 
     def test_youtube_video_links_are_excluded_from_notice_rows(self):
         row = BeautifulSoup(
@@ -1132,6 +1177,9 @@ class HnbguMonitorTests(unittest.TestCase):
             "html.parser",
         ).tr
         self.assertTrue(is_video_url("https://youtu.be/abc123"))
+        self.assertTrue(is_video_url("https://vimeo.com/123456789"))
+        self.assertTrue(is_video_url("https://www.dailymotion.com/video/x8abcde"))
+        self.assertTrue(is_video_url("https://dai.ly/x8abcde"))
         self.assertEqual(find_pdf_link(row, "https://www.hnbgu.ac.in/notification-circulars"), "")
 
         class FakeResponse:
@@ -1145,7 +1193,11 @@ class HnbguMonitorTests(unittest.TestCase):
                 pass
 
         with patch("hnbgu_monitor.fetch", return_value=FakeResponse()):
-            self.assertEqual(parse_source_page(FakeResponse.url), [])
+            parsed = parse_source_page(FakeResponse.url)
+        self.assertEqual(len(parsed), 1)
+        self.assertEqual(parsed[0]["title"], "Notice: Recorded Lecture")
+        self.assertEqual(parsed[0]["source_link"], "https://www.youtube.com/watch?v=abc123")
+        self.assertTrue(is_video_url(parsed[0]["source_link"]))
 
     def test_hindi_script_notice_titles_are_not_added_to_canonical_feed(self):
         self.assertTrue(contains_devanagari("प्रवेश परीक्षा सूचना"))
