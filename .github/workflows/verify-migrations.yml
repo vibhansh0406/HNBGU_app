@@ -25,8 +25,8 @@ jobs:
       - name: Isolate local database port
         run: |
           set -euo pipefail
-          sed -i '/^\\[db\\]/,/^\\[/{s/^port = 54322$/port = 55322/;}' supabase/config.toml
-          grep -A4 '^\\[db\\]' supabase/config.toml
+          sed -i '/^\[db\]/,/^\[/{s/^port = 54322$/port = 55322/;}' supabase/config.toml
+          grep -A4 '^\[db\]' supabase/config.toml
       - name: Start local stack without replaying migrations
         run: |
           set -euo pipefail
