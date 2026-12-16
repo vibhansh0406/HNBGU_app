@@ -168,6 +168,7 @@ private class HttpSupabaseQueryBuilder(
     private val orders: MutableList<String> = mutableListOf()
     private var isSingle: Boolean = false
     private var maxRows: Int? = null
+    private var readTimeoutMillis: Int = 15_000
 
     override fun select(columns: String): SupabaseQueryBuilder {
         selectColumns = columns
@@ -216,6 +217,11 @@ private class HttpSupabaseQueryBuilder(
 
     override fun limit(count: Int): SupabaseQueryBuilder {
         maxRows = count
+        return this
+    }
+
+    override fun readTimeout(timeoutMillis: Int): SupabaseQueryBuilder {
+        readTimeoutMillis = timeoutMillis.coerceIn(5_000, 60_000)
         return this
     }
 
@@ -269,7 +275,7 @@ private class HttpSupabaseQueryBuilder(
             )
             if (isSingle) conn.setRequestProperty("Accept", "application/vnd.pgrst.object+json")
             conn.connectTimeout = 15000
-            conn.readTimeout = 15000
+            conn.readTimeout = readTimeoutMillis
             readResponse(conn)
         } finally {
             conn.disconnect()
