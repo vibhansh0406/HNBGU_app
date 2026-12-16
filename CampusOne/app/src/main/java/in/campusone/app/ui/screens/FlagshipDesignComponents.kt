@@ -47,12 +47,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -233,14 +227,10 @@ fun FlagshipAppHeader(
                             modifier = Modifier.size(23.dp)
                         )
                     }
-                    AnimatedVisibility(
-                        visible = unreadCount > 0,
-                        modifier = Modifier.align(Alignment.TopEnd),
-                        enter = scaleIn(spring(dampingRatio = 0.45f)) + fadeIn(),
-                        exit = scaleOut() + fadeOut()
-                    ) {
+                    if (unreadCount > 0) {
                         Box(
                             modifier = Modifier
+                                .align(Alignment.TopEnd)
                                 .padding(top = 2.dp, end = 2.dp)
                                 .widthIn(min = 18.dp)
                                 .heightIn(min = 18.dp)
