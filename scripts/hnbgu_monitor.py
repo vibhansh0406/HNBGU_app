@@ -94,7 +94,7 @@ def allowed_url(url: str) -> bool:
     )
 
 
-VIDEO_HOSTS = ("youtube.com", "youtu.be", "youtube-nocookie.com")
+VIDEO_HOSTS = ("youtube.com", "youtu.be", "youtube-nocookie.com", "vimeo.com", "dailymotion.com", "dai.ly")
 
 
 def is_video_url(url: str) -> bool:
@@ -1423,12 +1423,26 @@ MONITOR_RUN_ITEM_DEFAULTS = {
 }
 
 
+def sanitize_postgres_value(value):
+    """Remove PostgreSQL-incompatible NUL characters from text, including nested JSON."""
+    if isinstance(value, str):
+        return value.replace("\\x00", "")
+    if isinstance(value, dict):
+        return {
+            sanitize_postgres_value(key): sanitize_postgres_value(item)
+            for key, item in value.items()
+        }
+    if isinstance(value, (list, tuple)):
+        return [sanitize_postgres_value(item) for item in value]
+    return value
+
+
 def normalize_monitor_item_row(row: dict) -> dict:
-    """Return only real table columns and fill every nullable/optional value."""
+    """Return homogeneous real table columns with PostgreSQL-safe nested text."""
     normalized = {}
     for column, default in MONITOR_RUN_ITEM_DEFAULTS.items():
         value = row.get(column, default)
-        normalized[column] = default if value is None else value
+        normalized[column] = sanitize_postgres_value(default if value is None else value)
     return normalized
 
 
@@ -2072,6 +2086,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
     academic_scans = academic_events = 0
     digest_buckets: dict[tuple[str, str], dict] = {}
     processed, skipped, errors = 0, 0, 0
+    trace_errors = 0
     archived_skipped = 0
     pages_ok, pages_failed, discovered = 0, 0, 0
     item_rows: list[dict] = []
@@ -2865,12 +2880,11 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                 if len(item_rows) >= 10:
                     lost_rows = save_monitor_items(api_url, service_key, item_rows)
                     if lost_rows:
-                        errors += lost_rows
-                        metrics["errors_count"] = errors
+                        trace_errors += lost_rows
                         monitor_event(
                             api_url, service_key, run_id, "telemetry",
-                            f"Failed to persist {lost_rows} monitor item trace rows.",
-                            level="ERROR", details={"failed_rows": lost_rows},
+                            f"Could not persist {lost_rows} monitor item trace rows; notice ingestion continues.",
+                            level="WARNING", details={"failed_rows": lost_rows},
                         )
                     item_rows.clear()
                     monitor_update_run(
@@ -2956,23 +2970,27 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
     metrics["ai_models_used"] = metrics.pop("_ai_models_used", [])
     lost_rows = save_monitor_items(api_url, service_key, item_rows)
     if lost_rows:
-        errors += lost_rows
-        metrics["errors_count"] = errors
+        trace_errors += lost_rows
         monitor_event(
             api_url, service_key, run_id, "telemetry",
-            f"Failed to persist {lost_rows} monitor item trace rows.",
-            level="ERROR", details={"failed_rows": lost_rows},
+            f"Could not persist {lost_rows} monitor item trace rows; notice ingestion continues.",
+            level="WARNING", details={"failed_rows": lost_rows},
         )
-    status = "FAILED" if pages_ok == 0 else ("PARTIAL" if errors or pages_failed else "SUCCESS")
+    status = "FAILED" if pages_ok == 0 else ("PARTIAL" if errors or pages_failed or trace_errors else "SUCCESS")
     summary = (
         f"{'DRY RUN · ' if dry_run else ''}{pages_ok} source pages read; {discovered} records found; "
         f"{metrics['notices_new']} new; {metrics['notices_updated']} updated; "
         f"{metrics['notices_unchanged']} unchanged; {archived_skipped} archived items skipped; "
         f"{metrics['academic_events']} calendar events."
     )
+    error_parts = []
+    if errors:
+        error_parts.append(f"{errors} processing errors")
+    if trace_errors:
+        error_parts.append(f"{trace_errors} monitor trace rows not saved")
     monitor_update_run(api_url, service_key, run_id, {
         **metrics, "status": status, "finished_at": monitor_now_ms(),
-        "summary": summary, "last_error": f"{errors} processing errors" if errors else "",
+        "summary": summary, "last_error": "; ".join(error_parts),
     })
     monitor_event(api_url, service_key, run_id, "runner", summary,
                   level="ERROR" if status == "FAILED" else ("WARNING" if status == "PARTIAL" else "INFO"),
@@ -2981,7 +2999,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
         f"Finished: status={status}, pages_ok={pages_ok}, pages_failed={pages_failed}, "
         f"discovered={discovered}, new={metrics['notices_new']}, updated={metrics['notices_updated']}, "
         f"unchanged={metrics['notices_unchanged']}, academic_scans={academic_scans}, "
-        f"academic_events={academic_events}, errors={errors}, dry_run={dry_run}"
+        f"academic_events={academic_events}, errors={errors}, trace_errors={trace_errors}, dry_run={dry_run}"
     )
     # A partial source outage is visible as a non-zero GitHub Actions result; the next run retries.
     return 1 if errors or pages_ok == 0 else 0
