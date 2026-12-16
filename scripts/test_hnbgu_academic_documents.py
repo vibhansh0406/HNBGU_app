@@ -58,14 +58,15 @@ class AcademicDocumentTests(unittest.TestCase):
                 "07 Diwali 29-10-2027 Friday\n"
                 "08 Christmas Day 25-12-2027 Saturday\n"
                 "09 Bad OCR row 1-O-O3-2021 Wednesday\\n"
-                "10 Republic Day 26-01-2027 Tuesday 11 Holi 23-03-2027 Tuesday"
+                "10 Republic Day 26-01-2027 Tuesday 11 Holi 23-03-2027 Tuesday 12 New Year Day 01-01-2027 Monday"
             ),
         )
         by_title = {event["title"]: event for event in events}
-        self.assertEqual(len(events), 8)
+        self.assertEqual(len(events), 9)
         self.assertEqual(by_title["Republic Day"]["event_date"], "2027-01-26")
         self.assertEqual(by_title["Holi"]["event_date"], "2027-03-23")
         self.assertEqual(by_title["Christmas Day"]["event_date"], "2027-12-25")
+        self.assertEqual(by_title["New Year Day"]["event_date"], "2027-01-01")
         self.assertTrue(all(event["event_type"] == "HOLIDAY" for event in events))
         self.assertTrue(all(event["audience"]["isEntireUniversity"] for event in events))
 
