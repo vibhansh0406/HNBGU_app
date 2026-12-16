@@ -1433,14 +1433,15 @@ def publish_notice(api_url: str, service_key: str, item: dict, source_key: str,
     return str(notice_id)
 
 
-def build_notification_digest_payload(kind: str, bucket: dict, digest_key: str) -> dict:
+def build_notification_digest_payload(kind: str, bucket: dict, digest_key: str, *,
+                                      require_notice_id: bool = True) -> dict:
     """Build a deduplicated inbox + push digest linked to a real published notice."""
     items = bucket.get("items") or []
     if not items:
         raise ValueError("Notification digest cannot be empty")
     notice_id = next((str(item.get("notice_id") or "").strip() for item in items
                       if str(item.get("notice_id") or "").strip()), "")
-    if not notice_id:
+    if require_notice_id and not notice_id:
         raise ValueError("Notification digest requires a published notice ID")
     if kind == "urgent":
         title = f"HNBGU: {len(items)} important update" + ("s" if len(items) != 1 else "")
@@ -2505,7 +2506,9 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
             (kind + "|" + audience_json + "|" + "|".join(source_keys)).encode("utf-8")
         ).hexdigest()[:32]
         try:
-            payload = build_notification_digest_payload(kind, bucket, digest_key)
+            payload = build_notification_digest_payload(
+                kind, bucket, digest_key, require_notice_id=not dry_run,
+            )
         except ValueError as exc:
             errors += 1
             metrics["errors_count"] = errors
@@ -2520,7 +2523,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
             metrics["notifications_queued"] += 1
             monitor_event(api_url, service_key, run_id, "notification",
                           f"Diagnostic: would queue {kind} digest for {len(items_for_audience)} items.",
-                          details={"audience": bucket["audience"], "title": title, "item_count": len(items_for_audience)})
+                          details={"audience": bucket["audience"], "title": payload["title"], "item_count": len(items_for_audience)})
         else:
             try:
                 enqueue_notification(api_url, service_key, f"hnbgu_{kind}_{digest_key}", payload)
