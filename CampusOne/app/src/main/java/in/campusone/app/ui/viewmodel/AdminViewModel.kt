@@ -942,11 +942,22 @@ class AdminViewModel @Inject constructor(
     fun resolveAcademicReview(id: String, ownerFeedback: String = "") {
         if (!_uiState.value.identity.isOwner || id.isBlank()) return
         viewModelScope.launch {
+            val moderatorId = _uiState.value.academicReviewQueue
+                .firstOrNull { it["id"]?.toString() == id }
+                ?.get("assigned_to")?.toString().orEmpty()
             if (repository.resolveAcademicReview(id, ownerFeedback)) {
+                val pushSent = if (moderatorId.isNotBlank()) {
+                    runCatching {
+                        repository.pushAcademicReviewResolutionToModerator(moderatorId, id, ownerFeedback)
+                    }.getOrDefault(false)
+                } else false
                 _uiState.update { state ->
                     state.copy(academicReviewQueue = state.academicReviewQueue.filterNot { it["id"]?.toString() == id })
                 }
-                _messages.emit("Academic review marked resolved")
+                _messages.emit(
+                    if (pushSent) "Review closed and feedback sent to Moderator."
+                    else "Review closed. In-app notification saved; push could not be delivered."
+                )
             } else {
                 _uiState.update { it.copy(monitorError = "Could not resolve this academic review.") }
             }
