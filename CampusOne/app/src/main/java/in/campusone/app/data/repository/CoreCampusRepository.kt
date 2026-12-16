@@ -46,6 +46,7 @@ import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 @Singleton
 class CoreCampusRepository @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -204,12 +205,16 @@ class CoreCampusRepository @Inject constructor(
         val timetableKey = "timetable:$uid:$sectionKey"
         val now = System.currentTimeMillis()
 
+        runCatching { authManager.ensureFreshToken() }
+        if (!supabaseSync.isSyncedEnabled()) return
+
+        // Read state is independent of notice content fingerprints. This also
+        // restores reads on an in-place login and retries any offline uploads.
+        syncNoticeReadStates(uid)
+
         if (!forceRefresh &&
             SyncPolicy.withinCheckInterval(now, syncStateStore.lastCheckAt(coreKey))
         ) return
-
-        runCatching { authManager.ensureFreshToken() }
-        if (!supabaseSync.isSyncedEnabled()) return
 
         val serverFingerprint = SyncPolicy.fingerprintOf(
             supabaseSync.fetchSyncFingerprint(sectionKey, profile.collegeId),
@@ -342,6 +347,33 @@ class CoreCampusRepository @Inject constructor(
         return true
     }
 
+    /**
+     * Reconcile a student's cloud and local read states independently of notice
+     * downloads. Cloud reads restore state after reinstall; local reads are
+     * retried after offline periods without resetting the notice feed.
+     */
+    private suspend fun syncNoticeReadStates(userId: String) {
+        val cloudResult = supabaseSync.downloadReadNoticeIds(userId)
+        if (cloudResult.isFailure) return
+
+        val cloudReadIds = cloudResult.getOrThrow()
+        val localReadIds = noticeReadStateDao.getReadNoticeIds(userId).toSet()
+        val missingLocally = cloudReadIds - localReadIds
+        if (missingLocally.isNotEmpty()) {
+            val now = System.currentTimeMillis()
+            noticeReadStateDao.upsertReadStates(
+                missingLocally.map { NoticeReadStateEntity(it, userId, now) }
+            )
+        }
+
+        val missingInCloud = localReadIds - cloudReadIds
+        if (missingInCloud.isNotEmpty()) {
+            // If the network is still unavailable, the local rows remain and
+            // will be retried during the next sync opportunity.
+            supabaseSync.uploadReadNoticeIds(userId, missingInCloud)
+        }
+    }
+
     /** @return true when the download succeeded and the local feed was replaced. */
     private suspend fun syncNotices(sectionKey: String): Boolean {
         // Replace the local notice feed only when BOTH cloud snapshots succeeded.
@@ -350,22 +382,7 @@ class CoreCampusRepository @Inject constructor(
         val noticesResult = supabaseSync.downloadSectionAndGlobalNotices(sectionKey)
         if (noticesResult.isFailure) return false
         val userId = authManager.currentUserId()?.takeIf { it.isNotBlank() } ?: return false
-        val cloudReadResult = supabaseSync.downloadReadNoticeIds(userId)
-        if (cloudReadResult.isFailure) return false
-        val cloudReadIds = cloudReadResult.getOrThrow()
-        val localReadIds = noticeReadStateDao.getReadNoticeIds(userId).toSet()
-        val readIds = cloudReadIds + localReadIds
-        // Merge offline reads into the cloud rather than letting a sync reset them.
-        val pendingCloudReads = localReadIds - cloudReadIds
-        if (pendingCloudReads.isNotEmpty()) {
-            supabaseSync.uploadReadNoticeIds(userId, pendingCloudReads)
-        }
-        if (cloudReadIds.isNotEmpty()) {
-            val now = System.currentTimeMillis()
-            noticeReadStateDao.upsertReadStates(
-                cloudReadIds.map { NoticeReadStateEntity(it, userId, now) }
-            )
-        }
+        val readIds = noticeReadStateDao.getReadNoticeIds(userId).toSet()
         run {
             val profile = prefs.userProfile.first()
             val remoteNotices = noticesResult.getOrThrow()
