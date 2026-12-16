@@ -7,6 +7,38 @@ from hnbgu_academic_documents import (
 
 
 class AcademicDocumentTests(unittest.TestCase):
+    def test_extract_academic_events_uses_monitor_ocr_text_when_pdf_has_no_native_text(self):
+        from unittest.mock import patch
+
+        class FakePage:
+            def extract_text(self, layout=True):
+                return ""
+            def find_tables(self):
+                return []
+
+        class FakePdf:
+            pages = [FakePage()]
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+
+        fake_pdfplumber = type("PdfModule", (), {
+            "open": staticmethod(lambda _: FakePdf())
+        })()
+        with patch.dict("sys.modules", {"pdfplumber": fake_pdfplumber}):
+            events = extract_academic_events(
+                b"%PDF-test",
+                "Office Order Gazette and Restricted Holiday List Year 2027",
+                "holiday-list-2027",
+                "https://hnbgu.ac.in/holiday-list-2027.pdf",
+                "https://hnbgu.ac.in/notifications",
+                page_text="01 Republic Day 26-01-2027 Tuesday",
+            )
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["title"], "Republic Day")
+        self.assertEqual(events[0]["event_date"], "2027-01-26")
+
     def test_official_holiday_text_rows_parse_without_pdf_table_grid(self):
         events = parse_tables_to_events(
             [],
