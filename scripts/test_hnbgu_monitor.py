@@ -10,11 +10,102 @@ from hnbgu_monitor import (
     allowed_url, build_notice_payload, canonical_url, classify, classify_content, PDF_SESSION,
     extract_sitemap_locations, find_pdf_link, is_academic_document_candidate,
     is_academic_scan_reusable, hide_existing_notice, is_navigation_only_label, is_calendar_event_candidate, is_listing_source_page, is_relevant_source, is_recent_source_item, source_item_key, should_hold_document_for_review, should_suppress_notice_feed, build_live_progress_payload, build_structured_failure_review, is_student_academic_document_candidate,
-    parse_date, parse_source_page, publish_structured_academic_content, source_version_fingerprint, SESSION, run,
+    parse_date, parse_source_page, dispatch_pending_notifications, publish_notice, build_notification_digest_payload, publish_structured_academic_content, source_version_fingerprint, SESSION, run,
 )
 
 
 class HnbguMonitorTests(unittest.TestCase):
+    def test_notification_worker_sends_secret_api_key_without_bearer_jwt(self):
+        class FakeResponse:
+            ok = True
+            text = ""
+
+            def __init__(self, payload):
+                self._payload = payload
+
+            def raise_for_status(self):
+                return None
+
+            def json(self):
+                return self._payload
+
+        queue_response = FakeResponse([{
+            "id": "digest-123",
+            "payload": {"title": "HNBGU update", "body": "Notice"},
+            "attempts": 0,
+        }])
+        push_response = FakeResponse({"ok": True, "sent": 1, "total": 1})
+        with patch("hnbgu_monitor.SESSION.get", return_value=queue_response), \
+             patch("hnbgu_monitor.SESSION.post", return_value=push_response) as post, \
+             patch("hnbgu_monitor.SESSION.patch", return_value=FakeResponse({})) as patch_request:
+            sent, failed = dispatch_pending_notifications(
+                "https://project.supabase.co", "service-role-jwt",
+            )
+
+        self.assertEqual((sent, failed), (1, 0))
+        headers = post.call_args.kwargs["headers"]
+        self.assertEqual(headers["apikey"], "service-role-jwt")
+        self.assertEqual(headers["Authorization"], "Bearer service-role-jwt")
+        self.assertEqual(patch_request.call_args.kwargs["json"]["status"], "SENT")
+
+    def test_publish_notice_returns_real_database_id_for_notification_deep_link(self):
+        class FakeResponse:
+            def raise_for_status(self):
+                return None
+
+            def json(self):
+                return [{"id": "notice-uuid-123"}]
+
+        item = {
+            "title": "Official HNBGU notice",
+            "source_link": "https://hnbgu.ac.in/notice.pdf",
+            "source_page_url": "https://hnbgu.ac.in/allwhatsnew",
+            "source_last_updated": "16-12-2026",
+        }
+        classification = {
+            "category": "EXAM", "notify": True, "audience": {"isEntireUniversity": True},
+            "important": True, "scope": "global",
+        }
+        with patch("hnbgu_monitor.SESSION.post", return_value=FakeResponse()) as post:
+            notice_id = publish_notice(
+                "https://project.supabase.co", "service-role", item, "source-key",
+                "https://project.supabase.co/storage/v1/object/sign/doc.pdf", "hash",
+                1797400000000, classification,
+            )
+        self.assertEqual(notice_id, "notice-uuid-123")
+        self.assertEqual(
+            post.call_args.kwargs["headers"]["Prefer"],
+            "resolution=merge-duplicates,return=representation",
+        )
+        self.assertEqual(post.call_args.kwargs["params"]["select"], "id")
+
+    def test_urgent_and_routine_digests_persist_inbox_and_link_to_real_notice(self):
+        bucket = {
+            "audience": {"isEntireUniversity": True},
+            "items": [
+                {"source_key": "key-1", "notice_id": "notice-uuid-123",
+                 "title": "Exam date sheet", "category": "EXAM"},
+                {"source_key": "key-2", "notice_id": "notice-uuid-456",
+                 "title": "Exam instructions", "category": "EXAM"},
+            ],
+        }
+        for kind in ("urgent", "digest"):
+            payload = build_notification_digest_payload(kind, bucket, "a" * 32)
+            self.assertTrue(payload["persist_inbox"])
+            self.assertEqual(payload["target_type"], "NOTICE")
+            self.assertEqual(payload["target_id"], "notice-uuid-123")
+            self.assertEqual(payload["dedupe_key"], "a" * 32)
+        self.assertEqual(build_notification_digest_payload("urgent", bucket, "a" * 32)["category"], "exam")
+
+    def test_digest_refuses_to_queue_without_a_published_notice_id(self):
+        with self.assertRaises(ValueError):
+            build_notification_digest_payload(
+                "urgent",
+                {"audience": {"isEntireUniversity": True},
+                 "items": [{"source_key": "key-1", "title": "Exam", "category": "EXAM"}]},
+                "b" * 32,
+            )
+
     def test_academic_source_version_fingerprint_is_stable_and_changes_with_listing_version(self):
         base = {
             "title": "B.Sc. Life Science Assignment",
