@@ -187,7 +187,7 @@ fun AdminDirectoryScreen(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
                                         contact.phone,
-                                        color = extendedColors.brandForeground,
+                                        color = MaterialTheme.colorScheme.primary,
                                         fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.weight(1f)
                                     )
@@ -222,7 +222,7 @@ fun AdminDirectoryScreen(
                                 Text(
                                     "Priority contact",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = extendedColors.brandForeground,
+                                    color = MaterialTheme.colorScheme.primary,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -260,7 +260,7 @@ fun AdminDirectoryScreen(
                     onClick = {
                         val item = DirectoryContactEntity(
                             id = editing?.id ?: "directory_${UUID.randomUUID()}",
-                            collegeId = editing?.collegeId ?: uiState.collegeId,
+                            collegeId = editing?.collegeId ?: "hnbgu",
                             category = category.trim().ifBlank { "FACULTY" },
                             department = department.trim(),
                             name = name.trim(),
