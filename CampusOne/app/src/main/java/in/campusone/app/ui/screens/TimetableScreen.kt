@@ -1,10 +1,12 @@
 package `in`.campusone.app.ui.screens
 
 import `in`.campusone.app.ui.theme.c1ScreenBackground
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -383,12 +385,14 @@ private fun AcademicCalendarMonthGrid(events: List<AcademicCalendarEventEntity>)
 
     fun moveMonth(delta: Long) {
         val next = visibleMonth.plusMonths(delta)
+        val selectedDay = runCatching { LocalDate.parse(selectedDateText).dayOfMonth }
+            .getOrDefault(1)
         visibleMonthText = next.toString()
-        selectedDateText = next.atDay(1).toString()
+        selectedDateText = next.atDay(selectedDay.coerceAtMost(next.lengthOfMonth())).toString()
     }
 
     Column(
-        modifier = Modifier.fillMaxWidth().pointerInput(visibleMonthText) {
+        modifier = Modifier.fillMaxWidth().animateContentSize().pointerInput(visibleMonthText) {
             var distance = 0f
             detectHorizontalDragGestures(
                 onHorizontalDrag = { change, amount ->
@@ -427,33 +431,55 @@ private fun AcademicCalendarMonthGrid(events: List<AcademicCalendarEventEntity>)
                         val selected = selectedDateText == dateText
                         val isToday = today.toString() == dateText
                         val dateEvents = eventsByDate[dateText].orEmpty()
-                        val bg = when {
+                        val bgTarget = when {
                             selected -> MaterialTheme.colorScheme.primary
                             isToday -> MaterialTheme.colorScheme.primaryContainer
                             else -> MaterialTheme.colorScheme.surface
                         }
-                        val fg = when {
+                        val fgTarget = when {
                             selected -> MaterialTheme.colorScheme.onPrimary
                             isToday -> MaterialTheme.colorScheme.onPrimaryContainer
                             else -> MaterialTheme.colorScheme.onSurface
                         }
+                        val bg by animateColorAsState(bgTarget, animationSpec = tween(180), label = "calendar-day-background")
+                        val fg by animateColorAsState(fgTarget, animationSpec = tween(180), label = "calendar-day-text")
+                        val markerColors = dateEvents
+                            .map { event ->
+                                when (event.eventType.uppercase()) {
+                                    "EXAM" -> MaterialTheme.colorScheme.error
+                                    "HOLIDAY" -> Color.Yellow
+                                    "DEADLINE" -> MaterialTheme.colorScheme.secondary
+                                    else -> MaterialTheme.colorScheme.primary
+                                }
+                            }
+                            .distinct()
+                            .take(2)
                         Column(
-                            modifier = Modifier.weight(1f).padding(2.dp).height(52.dp)
+                            modifier = Modifier.weight(1f).padding(2.dp).height(56.dp)
                                 .clip(RoundedCornerShape(10.dp)).background(bg)
                                 .clickable { selectedDateText = dateText },
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
-                            Text(dayNumber.toString(), style = MaterialTheme.typography.labelLarge, color = fg, fontWeight = if (selected || isToday) FontWeight.Bold else FontWeight.Normal)
-                            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                dateEvents.take(3).forEach { event ->
-                                    val dotColor = when (event.eventType.uppercase()) {
-                                        "EXAM" -> MaterialTheme.colorScheme.error
-                                        "HOLIDAY" -> MaterialTheme.colorScheme.tertiary
-                                        "DEADLINE" -> MaterialTheme.colorScheme.secondary
-                                        else -> MaterialTheme.colorScheme.primary
-                                    }
-                                    Box(modifier = Modifier.size(4.dp).clip(CircleShape).background(if (selected) MaterialTheme.colorScheme.onPrimary else dotColor))
+                            Text(
+                                dayNumber.toString(),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = fg,
+                                fontWeight = if (selected || isToday) FontWeight.Bold else FontWeight.Normal
+                            )
+                            Row(
+                                modifier = Modifier.height(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                markerColors.forEach { markerColor ->
+                                    Box(
+                                        modifier = Modifier
+                                            .width(if (markerColors.size == 1) 14.dp else 8.dp)
+                                            .height(3.dp)
+                                            .clip(RoundedCornerShape(99.dp))
+                                            .background(if (selected) MaterialTheme.colorScheme.onPrimary else markerColor)
+                                    )
                                 }
                             }
                         }
@@ -461,12 +487,7 @@ private fun AcademicCalendarMonthGrid(events: List<AcademicCalendarEventEntity>)
                 }
             }
         }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
-            CalendarLegendDot("Exams", MaterialTheme.colorScheme.error)
-            CalendarLegendDot("Holidays", MaterialTheme.colorScheme.tertiary)
-            CalendarLegendDot("Academic events", MaterialTheme.colorScheme.primary)
-        }
-        C1SurfaceCard(modifier = Modifier.fillMaxWidth()) {
+        C1SurfaceCard(modifier = Modifier.fillMaxWidth().animateContentSize()) {
             Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                 val selectedDate = runCatching { LocalDate.parse(selectedDateText) }.getOrNull()
                 Text(selectedDate?.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", locale)) ?: selectedDateText, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
@@ -481,15 +502,6 @@ private fun AcademicCalendarMonthGrid(events: List<AcademicCalendarEventEntity>)
 }
 
 @Composable
-private fun CalendarLegendDot(label: String, color: Color) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(color))
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-
-@Composable
 private fun AcademicCalendarEventCard(event: AcademicCalendarEventEntity) {
     val parsedDate = runCatching { LocalDate.parse(event.eventDateIso) }.getOrNull()
     val dateLabel = parsedDate?.format(DateTimeFormatter.ofPattern("EEE, d MMM yyyy", Locale.getDefault()))
@@ -497,8 +509,9 @@ private fun AcademicCalendarEventCard(event: AcademicCalendarEventEntity) {
     val semesterLabel = event.semester?.let { "Semester " + it }
     val scope = listOfNotNull(event.courseName.takeIf { it.isNotBlank() }, semesterLabel)
         .joinToString(" · ").ifBlank { "University-wide" }
+    val isHoliday = event.eventType.equals("HOLIDAY", ignoreCase = true)
     val tone = when (event.eventType) {
-        "HOLIDAY" -> C1Tone.SUCCESS
+        "HOLIDAY" -> C1Tone.WARNING
         "EXAM" -> C1Tone.WARNING
         "DEADLINE" -> C1Tone.DANGER
         else -> C1Tone.INFO
@@ -513,7 +526,23 @@ private fun AcademicCalendarEventCard(event: AcademicCalendarEventEntity) {
                 Text(dateLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
                 C1StatusChip(text = event.eventType.replace('_', ' '), tone = tone)
             }
-            Text(event.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            if (isHoliday) {
+                Surface(
+                    color = Color(0xFF25291F),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        event.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.Yellow,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = C1Spacing.md, vertical = C1Spacing.sm)
+                    )
+                }
+            } else {
+                Text(event.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            }
             Text(scope, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (event.description.isNotBlank()) {
                 Text(event.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
