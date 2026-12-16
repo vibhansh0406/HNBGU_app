@@ -229,7 +229,7 @@ class CoreCampusRepository @Inject constructor(
 
         val calendarKey = "academic-calendar:$uid:$sectionKey"
         val calendarDue = forceRefresh || SyncPolicy.isOlderThan(
-            now, syncStateStore.lastFullAt(calendarKey), SyncPolicy.TIMETABLE_MAX_AGE_MILLIS
+            now, syncStateStore.lastFullAt(calendarKey), SyncPolicy.ACADEMIC_CALENDAR_MAX_AGE_MILLIS
         )
         if (calendarDue && syncAcademicCalendar(profile)) {
             syncStateStore.markFullSync(calendarKey, null, now)
