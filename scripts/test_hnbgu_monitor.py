@@ -86,6 +86,41 @@ class HnbguMonitorTests(unittest.TestCase):
         )
         self.assertEqual(post.call_args.kwargs["params"]["select"], "id")
 
+    def test_notice_without_private_pdf_explains_the_official_source_fallback(self):
+        item = {
+            "title": "Revised examination dates",
+            "description": "",
+            "source_link": "https://www.hnbgu.ac.in/notice/revised-examination-dates",
+            "source_page_url": "https://www.hnbgu.ac.in/allwhatsnew",
+            "source_last_updated": "16-12-2026",
+        }
+        payload = build_notice_payload(
+            item, "source-key", "", "hash", 1797400000000,
+            "exam", False, audience={"isEntireUniversity": True},
+            important=False, scope="Entire HNBGU",
+        )
+        self.assertEqual(payload["attachment_type"], "LINK")
+        self.assertEqual(payload["attachment_url"], item["source_link"])
+        self.assertIn("without a downloadable PDF copy", payload["body"])
+        self.assertIn(item["source_link"], payload["body"])
+
+    def test_notice_prefers_source_listing_excerpt_over_generic_fallback(self):
+        excerpt = "Students must submit the revised examination form before the stated deadline."
+        item = {
+            "title": "Revised examination form",
+            "description": excerpt,
+            "source_link": "https://www.hnbgu.ac.in/notice/form",
+            "source_page_url": "https://www.hnbgu.ac.in/allwhatsnew",
+            "source_last_updated": "16-12-2026",
+        }
+        payload = build_notice_payload(
+            item, "source-key-2", "", "hash-2", 1797400000000,
+            "exam", False, audience={"isEntireUniversity": True},
+            important=False, scope="Entire HNBGU",
+        )
+        self.assertTrue(payload["body"].startswith(excerpt))
+        self.assertNotIn("without a downloadable PDF copy", payload["body"])
+
     def test_urgent_and_routine_digests_persist_inbox_and_link_to_real_notice(self):
         bucket = {
             "audience": {"isEntireUniversity": True},
