@@ -17,6 +17,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -256,7 +258,7 @@ fun SuperAdminMonitorTerminalScreen(
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Academic items awaiting review", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(
-                    "Ambiguous AI proposals are not published to students. Open the original HNBGU source, verify it manually, then dismiss proposals that should not be published.",
+                    "AI failures and uncertain extractions stay private. Assign each item to an approved course Moderator, review their findings, then resolve it after the official data is handled.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -266,7 +268,13 @@ fun SuperAdminMonitorTerminalScreen(
             item { Text("No pending academic review items.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         } else {
             items(state.academicReviewQueue, key = { it.text("id") }) { proposal ->
-                AcademicReviewCard(proposal) { viewModel.dismissAcademicReview(proposal.text("id")) }
+                AcademicReviewCard(
+                    item = proposal,
+                    moderators = state.academicReviewModerators,
+                    onAssign = viewModel::assignAcademicReview,
+                    onResolve = { id -> viewModel.resolveAcademicReview(id, "Verified and handled by Super Admin.") },
+                    onDismiss = { viewModel.dismissAcademicReview(proposal.text("id")) }
+                )
             }
         }
 
@@ -455,22 +463,129 @@ private fun DocumentTraceCard(item: Map<String, Any>) {
 }
 
 @Composable
-private fun AcademicReviewCard(item: Map<String, Any>, onDismiss: () -> Unit) {
+private fun AcademicReviewCard(
+    item: Map<String, Any>,
+    moderators: List<Map<String, Any>>,
+    onAssign: (reviewId: String, moderatorId: String) -> Unit,
+    onResolve: (reviewId: String) -> Unit,
+    onDismiss: () -> Unit
+) {
     val uriHandler = LocalUriHandler.current
+    var moderatorMenuExpanded by remember(item.text("id")) { mutableStateOf(false) }
+    val payload = item["extracted_payload"] as? Map<*, *> ?: emptyMap<Any, Any>()
+    val title = payload["document_title"]?.toString()
+        ?.takeIf { it.isNotBlank() }
+        ?: item.text("proposed_category").ifBlank { "Academic document needs review" }
+    val assignedId = item.text("assigned_to")
+    val assignedModerator = moderators.firstOrNull { it["id"]?.toString() == assignedId }
+    val taskStatus = item.text("task_status").ifBlank { "UNASSIGNED" }
+
     ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(item.text("proposed_category"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-            Text(item.text("reason"), style = MaterialTheme.typography.bodyMedium)
-            TraceField("Confidence", item.text("confidence"))
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(
+                        "${item.text("proposed_category")} · ${taskStatus.replace('_', ' ')}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                TraceField("Confidence", item.text("confidence"))
+            }
+            TraceField("AI / review reason", item.text("reason"))
             TraceField("Original source", item.text("source_url"))
-            TraceField("Extracted proposal", item["extracted_payload"]?.toString().orEmpty().take(1800))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val preview = payload["pdf_text_preview"]?.toString().orEmpty()
+            if (preview.isNotBlank()) {
+                TraceField("Extracted document text", preview.take(2600))
+                if (preview.length > 2600) {
+                    Text("Preview shortened. Open the official source for the complete document.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            val response = item["moderator_response"]?.toString().orEmpty()
+            if (response.isNotBlank() && response != "{}") {
+                TraceField("Moderator verification data", response.take(1600))
+            }
+            TraceField("Moderator findings", item.text("moderator_note"))
+            TraceField("Super Admin follow-up", item.text("owner_feedback"))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 if (item.text("source_url").startsWith("https://")) {
                     TextButton(onClick = { runCatching { uriHandler.openUri(item.text("source_url")) } }) {
                         Text("Open source")
                     }
                 }
-                TextButton(onClick = onDismiss) { Text("Dismiss proposal") }
+                Box {
+                    TextButton(onClick = { moderatorMenuExpanded = true }) {
+                        Text(if (assignedId.isBlank()) "Assign moderator" else "Reassign")
+                    }
+                    DropdownMenu(
+                        expanded = moderatorMenuExpanded,
+                        onDismissRequest = { moderatorMenuExpanded = false }
+                    ) {
+                        moderators.forEach { moderator ->
+                            val id = moderator["id"]?.toString().orEmpty()
+                            val name = moderator["full_name"]?.toString().orEmpty().ifBlank { "Moderator" }
+                            val scope = moderator["course_name"]?.toString()
+                                ?.ifBlank { moderator["moderator_scope"]?.toString().orEmpty() }
+                                .orEmpty()
+                            DropdownMenuItem(
+                                text = {
+                                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                        Text(name, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            scope.ifBlank { moderator["email"]?.toString().orEmpty() },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                },
+                                onClick = {
+                                    moderatorMenuExpanded = false
+                                    if (id.isNotBlank()) onAssign(item.text("id"), id)
+                                },
+                                enabled = id.isNotBlank()
+                            )
+                        }
+                    }
+                }
+            }
+            if (assignedModerator != null) {
+                Text(
+                    "Assigned to ${assignedModerator["full_name"]?.toString().orEmpty()} · ${assignedModerator["course_name"]?.toString().orEmpty()}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else if (assignedId.isNotBlank()) {
+                Text("Assigned moderator ID: $assignedId", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                Text("Not assigned. This item is visible only to Super Admin until routed.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+
+            HorizontalDivider()
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(onClick = onDismiss) { Text("Dismiss") }
+                if (taskStatus == "SUBMITTED") {
+                    TextButton(onClick = { onResolve(item.text("id")) }) { Text("Mark resolved") }
+                }
             }
         }
     }
