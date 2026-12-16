@@ -8,6 +8,7 @@ import androidx.room.Transaction
 import `in`.campusone.app.data.local.entity.AcademicCalendarEventEntity
 import `in`.campusone.app.data.local.entity.AttendanceLogEntity
 import `in`.campusone.app.data.local.entity.NoticeEntity
+import `in`.campusone.app.data.local.entity.NoticeReadStateEntity
 import `in`.campusone.app.data.local.entity.SubjectEntity
 import `in`.campusone.app.data.local.entity.TimetableSlotEntity
 import kotlinx.coroutines.flow.Flow
@@ -118,6 +119,9 @@ interface NoticeDao {
     @Query("SELECT id FROM notices WHERE sectionKey = :sectionKey AND isRead = 1")
     suspend fun getReadNoticeIds(sectionKey: String): List<String>
 
+    @Query("SELECT id FROM notices WHERE sectionKey = :sectionKey AND isHidden = 0")
+    suspend fun getVisibleNoticeIds(sectionKey: String): List<String>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertNotices(notices: List<NoticeEntity>)
 
@@ -141,4 +145,17 @@ interface NoticeDao {
 
     @Query("UPDATE notices SET isRead = 1 WHERE sectionKey = :sectionKey")
     suspend fun markAllAsRead(sectionKey: String)
+}
+
+
+@Dao
+interface NoticeReadStateDao {
+    @Query("SELECT noticeId FROM notice_read_states WHERE userId = :userId")
+    fun observeReadNoticeIds(userId: String): Flow<List<String>>
+
+    @Query("SELECT noticeId FROM notice_read_states WHERE userId = :userId")
+    suspend fun getReadNoticeIds(userId: String): List<String>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertReadStates(states: List<NoticeReadStateEntity>)
 }
