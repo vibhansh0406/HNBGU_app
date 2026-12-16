@@ -232,6 +232,7 @@ enum class MoreSubScreen {
     ADMIN_LOST_FOUND,
     ADMIN_DIRECTORY,
     ADMIN_MODERATION,
+    ACADEMIC_REVIEW_TASKS,
     SUPER_ADMIN,
     SUPER_ADMIN_USERS,
     SUPER_ADMIN_ROLES,
@@ -259,6 +260,7 @@ private val screenParent: Map<MoreSubScreen, MoreSubScreen> = mapOf(
     MoreSubScreen.ADMIN_LOST_FOUND to MoreSubScreen.ADMIN_PANEL,
     MoreSubScreen.ADMIN_DIRECTORY to MoreSubScreen.ADMIN_PANEL,
     MoreSubScreen.ADMIN_MODERATION to MoreSubScreen.ADMIN_PANEL,
+    MoreSubScreen.ACADEMIC_REVIEW_TASKS to MoreSubScreen.HUB,
     MoreSubScreen.SUPER_ADMIN_USERS to MoreSubScreen.SUPER_ADMIN,
     MoreSubScreen.SUPER_ADMIN_ROLES to MoreSubScreen.SUPER_ADMIN,
     MoreSubScreen.SUPER_ADMIN_CONTENT to MoreSubScreen.SUPER_ADMIN,
@@ -302,6 +304,14 @@ private fun MoreHubBody(
     val isSuperAdmin = adminState.identity.isOwner
 
     androidx.compose.runtime.LaunchedEffect(activeScreen, adminState.identity.isOwner, uiState.profile.role) {
+        if (activeScreen == MoreSubScreen.ACADEMIC_REVIEW_TASKS) {
+            when {
+                adminState.identity.isOwner -> onNavigate(MoreSubScreen.SUPER_ADMIN_MONITOR)
+                uiState.profile.role == UserRole.MODERATOR && uiState.profile.isModeratorApproved ->
+                    onNavigate(MoreSubScreen.ADMIN_MODERATION)
+                else -> onNavigate(MoreSubScreen.HUB)
+            }
+        }
         if (!adminState.identity.isOwner && activeScreen.name.startsWith("SUPER_ADMIN")) {
             onNavigate(MoreSubScreen.HUB)
         }
