@@ -776,6 +776,22 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertEqual(len(items), 1)
         self.assertEqual(items[0]["source_link"], "https://hnbgu.ac.in/result/2026/bsc-life")
 
+    def test_generic_btech_notice_routes_to_all_verified_btech_branches(self):
+        result = classify_content(
+            "Commencement of classes for B.Tech. 1st Semester (Academic Session 2026-27)"
+        )
+        self.assertEqual(
+            result["audience"]["courseIds"],
+            ["btech_cse", "btech_ece", "btech_it", "btech_me", "btech_ie"],
+        )
+        self.assertEqual(result["audience"]["semesters"], [1])
+        self.assertFalse(result["audience_review_required"])
+
+    def test_mixed_btech_and_bed_notice_stays_in_private_review(self):
+        result = classify_content("Commencement of classes for B.Tech and B.Ed 1st Semester")
+        self.assertTrue(result["audience_review_required"])
+        self.assertEqual(result["audience"]["courseIds"], [])
+
     def test_only_verifiably_recent_source_dates_can_trigger_push(self):
         from datetime import datetime, timezone
         now = datetime(2026, 12, 15, 12, 0, tzinfo=timezone.utc)
