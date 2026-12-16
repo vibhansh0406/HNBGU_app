@@ -146,7 +146,7 @@ class AcademicDocumentTests(unittest.TestCase):
         self.assertEqual(by_name["B.Com."]["audience"]["courseIds"], ["bcom"])
         self.assertTrue(all(event["event_type"] == "EXAM" for event in events))
 
-    def test_bsc_subject_label_narrows_generic_bsc_column(self):
+    def test_bsc_subject_label_keeps_the_full_official_bsc_column_scope(self):
         events = parse_tables_to_events(
             [[["Date", "B.Sc-III Sem"],
               ["15/12/2026", "Botany Plant Physiology"]]],
@@ -157,7 +157,63 @@ class AcademicDocumentTests(unittest.TestCase):
             "e" * 64,
         )
         self.assertEqual(len(events), 1)
-        self.assertEqual(events[0]["audience"]["courseIds"], ["bsc_bot"])
+        self.assertEqual(events[0]["audience"]["courseIds"], [
+            "bsc_cs", "bsc_life", "bsc_phy", "bsc_chem", "bsc_math", "bsc_bot",
+            "bsc_zoo", "bsc_micro", "bsc_biochem", "bsc_biotech", "bsc_geology",
+            "bsc_stats", "bsc_geog", "bsc_anthro", "bsc_econ", "bsc_defence",
+            "bsc_yogic", "bsc_forestry", "bsc_horti",
+        ])
+        self.assertEqual(events[0]["course_name"], "All B.Sc. programmes")
+
+
+    def test_revised_date_sheet_uses_new_date_and_separates_ba_bsc_columns(self):
+        events = parse_tables_to_events(
+            [[
+                ["Date & Day", "Previous Date & Day", "B.A. III Sem", "B.Sc. III Sem", "B.Com. III Sem"],
+                ["11/01/2027 Monday", "16/12/2026 Wednesday", "Economics", "Microbiology", "Accounting"],
+                ["12/01/2027 Tuesday", "17/12/2026 Thursday", "Home Science", "Zoology", "Business Law"],
+            ]],
+            "Revised Date Sheet Odd Semester 2026-27",
+            "revised-date-sheet",
+            "https://www.hnbgu.ac.in/revised-date-sheet.pdf",
+            "https://www.hnbgu.ac.in/allwhatsnew",
+            "f" * 64,
+        )
+        self.assertEqual(len(events), 6)
+        ba = next(e for e in events if e["title"] == "Exam · Economics")
+        bsc = next(e for e in events if e["title"] == "Exam · Microbiology")
+        bcom = next(e for e in events if e["title"] == "Exam · Accounting")
+        self.assertEqual(ba["event_date"], "2027-01-11")
+        self.assertEqual(ba["supersedes_date"], "2026-12-16")
+        self.assertEqual(ba["audience"]["courseIds"], ["ba_hons"])
+        self.assertEqual(ba["semester"], 3)
+        self.assertEqual(bsc["event_date"], "2027-01-11")
+        self.assertEqual(bsc["supersedes_date"], "2026-12-16")
+        self.assertEqual(bsc["audience"]["courseIds"][0], "bsc_cs")
+        self.assertEqual(len(bsc["audience"]["courseIds"]), 19)
+        self.assertEqual(bsc["semester"], 3)
+        self.assertEqual(bcom["audience"]["courseIds"], ["bcom"])
+        self.assertEqual(bcom["semester"], 3)
+
+    def test_university_prospectus_calendar_is_shared_and_breaks_are_labelled(self):
+        events = parse_tables_to_events(
+            [[
+                ["Activity", "Schedule"],
+                ["Commencement of academic session", "13/07/2026"],
+                ["Winter Break", "01/01/2027 to 16/01/2027"],
+            ]],
+            "HNBGU Admission Prospectus 2026-27",
+            "prospectus-calendar",
+            "https://www.hnbgu.ac.in/prospectus-2026-27.pdf",
+            "https://www.hnbgu.ac.in/admission-prospectus",
+            "a" * 64,
+        )
+        self.assertEqual(len(events), 3)
+        self.assertTrue(all(e["audience"]["isEntireUniversity"] for e in events))
+        winter = [e for e in events if e["title"].startswith("Winter Break")]
+        self.assertEqual({e["event_date"] for e in winter}, {"2027-01-01", "2027-01-16"})
+        self.assertEqual({e["event_type"] for e in winter}, {"HOLIDAY"})
+        self.assertEqual({e["title"] for e in winter}, {"Winter Break · starts", "Winter Break · ends"})
 
     def test_bds_mds_programmes_are_not_mapped_to_overlapping_ug_subjects(self):
         self.assertIsNone(course_scope("BDS Microbiology"))
