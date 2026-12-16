@@ -33,9 +33,8 @@ permissions:
   contents: read
 
 concurrency:
-  # Keep one diagnostic per PR; a newer commit supersedes and cancels the
-  # older run so multiple stale AI/PDF scans do not hammer the free providers.
-  # Scheduled/push monitor cycles remain serialized and are never cancelled.
+  # Keep one lightweight read-only validation per PR. Full AI/PDF diagnostics
+  # are manual only; scheduled/push production monitor cycles stay serialized.
   group: ${{ github.event_name == 'pull_request' && format('hnbgu-monitor-validation-{0}', github.event.pull_request.number) || 'hnbgu-official-monitor' }}
   cancel-in-progress: false
 
@@ -76,7 +75,7 @@ jobs:
           test -n "$SUPABASE_SERVICE_ROLE_KEY" || { echo "::error::Missing GitHub secret SUPABASE_SERVICE_ROLE_KEY"; exit 1; }
           case "$SUPABASE_URL" in https://*) ;; *) echo "::error::SUPABASE_URL must be an HTTPS Supabase project URL"; exit 1 ;; esac
       - name: Validate diagnostic ingestion configuration
-        if: (github.event_name == 'push' && github.ref != 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.mode == 'diagnostic') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+        if: (github.event_name == 'push' && github.ref != 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.mode == 'diagnostic')
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -86,7 +85,7 @@ jobs:
           test -n "$SUPABASE_SERVICE_ROLE_KEY" || { echo "::error::Missing GitHub secret SUPABASE_SERVICE_ROLE_KEY"; exit 1; }
           case "$SUPABASE_URL" in https://*) ;; *) echo "::error::SUPABASE_URL must be an HTTPS Supabase project URL"; exit 1 ;; esac
       - name: Diagnostic fetch (no student-facing writes)
-        if: (github.event_name == 'push' && github.ref != 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.mode == 'diagnostic') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+        if: (github.event_name == 'push' && github.ref != 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.mode == 'diagnostic')
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
