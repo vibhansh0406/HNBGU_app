@@ -1,6 +1,6 @@
-package \`in\`.campusone.app.data.repository
+package `in`.campusone.app.data.repository
 
-import \`in\`.campusone.app.data.remote.AuthManager
+import `in`.campusone.app.data.remote.AuthManager
 import java.net.HttpURLConnection
 import java.net.URL
 import javax.inject.Inject
