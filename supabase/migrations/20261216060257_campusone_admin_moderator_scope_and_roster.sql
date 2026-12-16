@@ -96,8 +96,6 @@ $$;
 revoke execute on function public.admin_set_moderator_scope(uuid, text) from public, anon;
 grant execute on function public.admin_set_moderator_scope(uuid, text) to authenticated;
 
-
--- Read the live Moderator roster for the Admin management screen.
 create or replace function public.admin_list_moderators()
 returns setof public.profiles
 language plpgsql
