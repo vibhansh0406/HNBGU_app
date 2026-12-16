@@ -1089,11 +1089,11 @@ class HnbguMonitorTests(unittest.TestCase):
         transient = FakeResponse(520)
         success = FakeResponse(200)
         pdf_bytes = b"%PDF-1.7 test-content"
-        with patch("hnbgu_monitor.SESSION.post", side_effect=[transient, success]) as post, \\
-             patch("hnbgu_monitor.time.sleep") as sleep:
-            attachment_url, digest = upload_pdf(
-                "https://project.supabase.co", "service-role-test", pdf_bytes
-            )
+        with patch("hnbgu_monitor.SESSION.post", side_effect=[transient, success]) as post:
+            with patch("hnbgu_monitor.time.sleep") as sleep:
+                attachment_url, digest = upload_pdf(
+                    "https://project.supabase.co", "service-role-test", pdf_bytes
+                )
 
         expected_digest = hashlib.sha256(pdf_bytes).hexdigest()
         expected_path = f"official/{expected_digest}.pdf"
@@ -1117,10 +1117,10 @@ class HnbguMonitorTests(unittest.TestCase):
             def close(self):
                 pass
 
-        with patch("hnbgu_monitor.SESSION.post", return_value=ForbiddenResponse()) as post, \\
-             patch("hnbgu_monitor.time.sleep") as sleep:
-            with self.assertRaisesRegex(RuntimeError, "403"):
-                upload_pdf("https://project.supabase.co", "service-role-test", b"%PDF-test")
+        with patch("hnbgu_monitor.SESSION.post", return_value=ForbiddenResponse()) as post:
+            with patch("hnbgu_monitor.time.sleep") as sleep:
+                with self.assertRaisesRegex(RuntimeError, "403"):
+                    upload_pdf("https://project.supabase.co", "service-role-test", b"%PDF-test")
 
         post.assert_called_once()
         sleep.assert_not_called()
