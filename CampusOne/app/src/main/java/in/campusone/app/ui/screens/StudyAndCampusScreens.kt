@@ -235,6 +235,7 @@ enum class MoreSubScreen {
     SUPER_ADMIN_USERS,
     SUPER_ADMIN_ROLES,
     SUPER_ADMIN_CONTENT,
+    SUPER_ADMIN_DIRECTORY,
     SUPER_ADMIN_MODERATION,
     SUPER_ADMIN_SETTINGS,
     SUPER_ADMIN_AUDIT,
@@ -261,6 +262,7 @@ private val screenParent: Map<MoreSubScreen, MoreSubScreen> = mapOf(
     MoreSubScreen.SUPER_ADMIN_USERS to MoreSubScreen.SUPER_ADMIN,
     MoreSubScreen.SUPER_ADMIN_ROLES to MoreSubScreen.SUPER_ADMIN,
     MoreSubScreen.SUPER_ADMIN_CONTENT to MoreSubScreen.SUPER_ADMIN,
+    MoreSubScreen.SUPER_ADMIN_DIRECTORY to MoreSubScreen.SUPER_ADMIN,
     MoreSubScreen.SUPER_ADMIN_MODERATION to MoreSubScreen.SUPER_ADMIN,
     MoreSubScreen.SUPER_ADMIN_SETTINGS to MoreSubScreen.SUPER_ADMIN,
     MoreSubScreen.SUPER_ADMIN_AUDIT to MoreSubScreen.SUPER_ADMIN,
@@ -684,6 +686,7 @@ private fun MoreHubBody(
             MoreSubScreen.SUPER_ADMIN_USERS -> "User Management"
             MoreSubScreen.SUPER_ADMIN_ROLES -> "Role Management"
             MoreSubScreen.SUPER_ADMIN_CONTENT -> "Content Governance"
+            MoreSubScreen.SUPER_ADMIN_DIRECTORY -> "Campus Directory"
             MoreSubScreen.SUPER_ADMIN_MODERATION -> "Platform Moderation"
             MoreSubScreen.SUPER_ADMIN_SETTINGS -> "Platform Settings"
             MoreSubScreen.SUPER_ADMIN_AUDIT -> "Audit Log"
@@ -807,6 +810,7 @@ MoreSubScreen.ADMIN_PANEL -> AdminHubScreen(
                                 SuperAdminSection.USERS -> MoreSubScreen.SUPER_ADMIN_USERS
                                 SuperAdminSection.ROLES -> MoreSubScreen.SUPER_ADMIN_ROLES
                                 SuperAdminSection.CONTENT -> MoreSubScreen.SUPER_ADMIN_CONTENT
+                                SuperAdminSection.DIRECTORY -> MoreSubScreen.SUPER_ADMIN_DIRECTORY
                                 SuperAdminSection.MODERATION -> MoreSubScreen.SUPER_ADMIN_MODERATION
                                 SuperAdminSection.SETTINGS -> MoreSubScreen.SUPER_ADMIN_SETTINGS
                                 SuperAdminSection.AUDIT -> MoreSubScreen.SUPER_ADMIN_AUDIT
@@ -825,6 +829,11 @@ MoreSubScreen.ADMIN_PANEL -> AdminHubScreen(
                     )
                     MoreSubScreen.SUPER_ADMIN_CONTENT -> SuperAdminContentScreen(
                         adminState, adminViewModel, onBack = { onNavigate(MoreSubScreen.SUPER_ADMIN) }
+                    )
+                    MoreSubScreen.SUPER_ADMIN_DIRECTORY -> AdminDirectoryScreen(
+                        uiState = adminState,
+                        viewModel = adminViewModel,
+                        onBack = { onNavigate(MoreSubScreen.SUPER_ADMIN) }
                     )
                     MoreSubScreen.SUPER_ADMIN_MODERATION -> SuperAdminModerationScreen(
                         adminState, adminViewModel, onBack = { onNavigate(MoreSubScreen.SUPER_ADMIN) }
