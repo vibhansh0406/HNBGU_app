@@ -60,6 +60,16 @@ COURSE_RULES = (
     (re.compile(r"\b(b\.?\s*a\.?\s*jmc|journalism|mass\s*communication)\b", re.I), ["ba_jmc"], "B.A. Journalism and Mass Communication"),
     (re.compile(r"\b(b\.?\s*a\.?\s*(honours|hons)|bachelor\s*of\s*arts|\bB\.?\s*A\.?\b)", re.I), ["ba_hons"], "B.A."),
     (re.compile(r"\b(b\.?\s*sc\.?|bsc|bachelor\s*of\s*science)\b", re.I), BSC_COURSES, "All B.Sc. programmes"),
+    (re.compile(r"\b(m\.?\s*tech\.?|master\s+of\s+technology)\b", re.I), ["mtech"], "M.Tech."),
+    (re.compile(r"\b(m\.?\s*pharm\.?|master\s+of\s+pharmacy)\b", re.I), ["mpharm"], "M.Pharm."),
+    (re.compile(r"\b(m\.?\s*p\.?\s*ed\.?|master\s+of\s+physical\s+education)\b", re.I), ["mped"], "M.P.Ed."),
+    (re.compile(r"\b(m\.?\s*ed\.?|master\s+of\s+education)\b", re.I), ["med"], "M.Ed."),
+    (re.compile(r"\b(ll\.?\s*m\.?|master\s+of\s+laws)\b", re.I), ["llm"], "LL.M."),
+    (re.compile(r"\b(m\.?\s*com\.?|master\s+of\s+commerce)\b", re.I), ["mcom"], "M.Com."),
+    (re.compile(r"\b(m\.?\s*c\.?\s*a\.?|master\s+of\s+computer\s+applications)\b", re.I), ["mca"], "MCA"),
+    (re.compile(r"\b(m\.?\s*b\.?\s*a\.?|master\s+of\s+business\s+administration)\b", re.I), ["mba"], "MBA"),
+    (re.compile(r"\b(m\.?\s*sc\.?|master\s+of\s+science)\b", re.I), ["msc"], "M.Sc."),
+    (re.compile(r"\b(m\.?\s*a\.?|master\s+of\s+arts)\b", re.I), ["ma"], "M.A."),
 )
 DATE_PATTERNS = (
     re.compile(r"\b(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})\b"),
@@ -188,8 +198,72 @@ def dates_in_text(value: str) -> list[str]:
     return list(dict.fromkeys(found))
 
 
-def course_scope(value: str) -> tuple[list[str], str] | None:
+PG_MIXED_GROUP_NAME = "M.Sc./LL.M./M.Com./M.Ed./M.P.Ed."
+PG_MIXED_GROUP_IDS = ["msc", "llm", "mcom", "med", "mped"]
+
+
+def _is_mixed_pg_heading(value: str) -> bool:
     text = normalize_cell(value)
+    patterns = (
+        r"\bM\.?\s*Sc\.?",
+        r"\bLL\.?\s*M\.?",
+        r"\bM\.?\s*Com\.?",
+        r"\bM\.?\s*Ed\.?",
+        r"\bM\.?\s*P\.?\s*Ed\.?",
+    )
+    return all(re.search(pattern, text, re.I) for pattern in patterns)
+
+
+def course_scope(value: str, context: str = "") -> tuple[list[str], str] | None:
+    text = normalize_cell(value)
+    table_context = normalize_cell(context)
+
+    # Anthropology is explicitly shared by the M.Sc. and M.A. cohort in the
+    # official postgraduate timetable.
+    if re.search(r"\banthropology\b", text, re.I) and re.search(
+        r"\b(?:m\.?\s*sc\.?\s*/\s*m\.?\s*a\.?|msc\s*/\s*ma|m\.?\s*a\.?\s*/\s*m\.?\s*sc\.?)\b",
+        text,
+        re.I,
+    ):
+        return ["msc", "ma"], "M.Sc./M.A. Anthropology"
+
+    if _is_mixed_pg_heading(text):
+        return PG_MIXED_GROUP_IDS.copy(), PG_MIXED_GROUP_NAME
+
+    if _is_mixed_pg_heading(table_context):
+        # Explicit programme labels in the row are the strongest evidence.
+        for pattern, ids, name in COURSE_RULES:
+            if pattern.search(text) and ids[0] in {"llm", "mcom", "med", "mped", "msc", "ma"}:
+                return list(ids), name
+        # Verified M.Sc. subject names used by the official mixed PG table.
+        if re.search(
+            r"\b(?:biotechnology|botany|chemistry|computer\s*science|geology|"
+            r"mathematics?|microbiology|physics|statistics?|zoology|biochemistry|"
+            r"forestry|horticulture|remote\s*sensing|seed\s*science|environmental\s*science|"
+            r"agriculture\s*extension|yogic\s*science)\b",
+            text,
+            re.I,
+        ):
+            return ["msc"], "M.Sc."
+        if re.search(r"\b(?:accounting|commerce|business\s*law|financial\s*management)\b", text, re.I):
+            return ["mcom"], "M.Com."
+        if re.search(r"\b(?:constitutional\s*law|criminal\s*law|jurisprudence)\b", text, re.I):
+            return ["llm"], "LL.M."
+        if re.search(r"\b(?:teacher\s*education|education\s*research|pedagogy)\b", text, re.I):
+            return ["med"], "M.Ed."
+        if re.search(r"\b(?:physical\s*education|sports\s*science|sports\s*training)\b", text, re.I):
+            return ["mped"], "M.P.Ed."
+        return None
+
+    # Subject rows inherit a single-programme page heading, such as "M.Sc.
+    # Third Semester". Mixed-programme headings are deliberately handled above.
+    if table_context:
+        for pattern, ids, name in COURSE_RULES:
+            if pattern.search(table_context) and ids[0] in {
+                "ma", "msc", "mcom", "mba", "mca", "mtech", "mpharm", "med", "mped", "llm"
+            }:
+                return list(ids), name
+
     # Only interpret branch abbreviations as B.Tech. when the programme itself
     # is explicitly named. Bare "(CSE/IT)" also appears in BCA/B.Sc. IT sheets.
     if re.search(r"\b(?:b\.?\s*tech\.?|bachelor\s+of\s+technology)\b", text, re.I):
@@ -204,9 +278,7 @@ def course_scope(value: str) -> tuple[list[str], str] | None:
     # verified CampusOne catalogue. Do not silently send those rows to B.Sc. CS.
     if re.search(r"\bB\.?\s*Sc\.?\s*\(?\s*CS\s*\)?\s*/\s*B\.?\s*Sc\.?\s*\(?\s*IT\s*\)?\b", text, re.I):
         return None
-    # Do not map postgraduate or unsupported programmes to undergraduate IDs.
-    if re.search(r"\b(ba\s*llb|b\.?\s*a\.?\s*ll\.?\s*b\.?|m\.?\s*(?:sc|a|com|tech|ca|pharm)|mba|mca|ph\.?d|postgraduate|pg|b\.?\s*d\.?\s*s\.?|m\.?\s*d\.?\s*s\.?)\b", text, re.I):
-        return None
+
     has_generic_btech = re.search(
         r"\b(?:b\.?\s*tech\.?|bachelor\s+of\s+technology)(?=\s|$|[.,;:])",
         text, re.I,
@@ -220,10 +292,13 @@ def course_scope(value: str) -> tuple[list[str], str] | None:
     for pattern, ids, name in COURSE_RULES:
         if pattern.search(text):
             return list(ids), name
-    if re.search(r"\b(b\.?\s*sc\.?|bsc)\b", text, re.I):
+    if re.search(r"\b(b\.?\s*sc\.?|bsc|bachelor\s+of\s+science)\b", text, re.I):
         return BSC_COURSES.copy(), "All B.Sc. programmes"
-    if re.search(r"\b(b\.?\s*a\.?|ba)\b", text, re.I):
+    if re.search(r"\b(b\.?\s*a\.?|ba|bachelor\s+of\s+arts)\b", text, re.I):
         return ["ba_hons"], "B.A."
+    # Unknown PG programmes (including BDS/MDS and PhD) fail closed.
+    if re.search(r"\b(ba\s*llb|b\.?\s*a\.?\s*ll\.?\s*b\.?|m\.?\s*(?:ds|d|s)\.?|ph\.?d|postgraduate|pg)\b", text, re.I):
+        return None
     return None
 
 
@@ -410,21 +485,31 @@ def parse_tables_to_events(tables, document_title, source_document_key, source_u
                     if col == 0 or not cell or _is_day_label(cell):
                         continue
                     header_scope = column_scopes.get(col)
-                    cell_scope = course_scope(cell)
+                    cell_scope = course_scope(cell, table_context or (header_scope[1] if header_scope else ""))
                     base_scope = table_scope or document_scope
                     if base_scope and base_scope[1] == "All B.Tech. programmes":
                         scope = btech_branch_scope(cell) or base_scope
                     elif header_scope:
-                        # The official timetable's programme column is the audience.
-                        # Do not narrow a B.Sc. column to the paper's subject: common,
-                        # elective and multidisciplinary papers can span departments.
-                        scope = header_scope
+                        # Preserve the full B.Sc. cohort for shared/elective papers,
+                        # but narrow combined PG columns to the programme identified
+                        # by the paper row.
+                        if header_scope[1] == PG_MIXED_GROUP_NAME and cell_scope:
+                            scope = cell_scope
+                        else:
+                            scope = header_scope
                     else:
                         scope = cell_scope or table_scope or document_scope
                     course_ids, course_name = scope if scope else ([], "")
                     if all_courses:
                         course_ids, course_name = [], "All Courses"
                     if table_has_unmapped_postgraduate_programme and not scope and not all_courses and not holiday_document:
+                        continue
+                    mixed_pg = (
+                        (header_scope is not None and header_scope[1] == PG_MIXED_GROUP_NAME)
+                        or (table_scope is not None and table_scope[1] == PG_MIXED_GROUP_NAME)
+                        or (document_scope is not None and document_scope[1] == PG_MIXED_GROUP_NAME)
+                    )
+                    if mixed_pg and not cell_scope:
                         continue
                     if holiday_document:
                         kind = "HOLIDAY"
@@ -471,7 +556,10 @@ def parse_tables_to_events(tables, document_title, source_document_key, source_u
                 continue
             row_text = normalize_cell(" ".join(row))
             all_courses = bool(re.search(r"\ball\s+courses\b", row_text, re.I))
-            row_scope = course_scope(row_text)
+            row_scope = course_scope(
+                row_text,
+                table_context or " ".join(column_contexts.values()),
+            )
             kind = event_type_for(document_title, row_text)
             for col, parsed_date in date_cells:
                 header_scope = column_scopes.get(col)
@@ -479,7 +567,13 @@ def parse_tables_to_events(tables, document_title, source_document_key, source_u
                 if base_scope and base_scope[1] == "All B.Tech. programmes":
                     scope = btech_branch_scope(row_text) or base_scope
                 elif header_scope:
-                    if len(header_scope[0]) > 1 and row_scope and len(row_scope[0]) == 1:
+                    if (
+                        len(header_scope[0]) > 1
+                        and row_scope
+                        and header_scope[1] == PG_MIXED_GROUP_NAME
+                    ):
+                        scope = row_scope
+                    elif len(header_scope[0]) > 1 and row_scope and len(row_scope[0]) == 1:
                         scope = row_scope
                     else:
                         scope = header_scope
@@ -489,6 +583,13 @@ def parse_tables_to_events(tables, document_title, source_document_key, source_u
                 if all_courses:
                     course_ids, course_name = [], "All Courses"
                 if table_has_unmapped_postgraduate_programme and not scope and not all_courses and not holiday_document:
+                    continue
+                mixed_pg = (
+                    (table_scope is not None and table_scope[1] == PG_MIXED_GROUP_NAME)
+                    or (document_scope is not None and document_scope[1] == PG_MIXED_GROUP_NAME)
+                    or (header_scope is not None and header_scope[1] == PG_MIXED_GROUP_NAME)
+                )
+                if mixed_pg and not row_scope:
                     continue
                 if holiday_document:
                     kind = "HOLIDAY"
