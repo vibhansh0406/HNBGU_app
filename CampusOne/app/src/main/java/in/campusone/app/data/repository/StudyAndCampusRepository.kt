@@ -247,6 +247,30 @@ class StudyAndCampusRepository @Inject constructor(
                     )
                 })
             }
+
+            // Merge server-managed contacts with the curated offline directory.
+            // Empty/failed downloads never clear the local official seed.
+            val remoteDirectory = supabaseSync.downloadDirectory(collegeId)
+                .distinctBy { it["id"] }
+            if (remoteDirectory.isNotEmpty()) {
+                campusLifeDao.upsertDirectory(remoteDirectory.mapNotNull { map ->
+                    val id = map["id"] as? String ?: return@mapNotNull null
+                    DirectoryContactEntity(
+                        id = id,
+                        collegeId = map["college_id"] as? String ?: collegeId,
+                        category = map["category"] as? String ?: "FACULTY",
+                        department = map["department"] as? String ?: "",
+                        name = map["name"] as? String ?: return@mapNotNull null,
+                        designation = map["designation"] as? String ?: map["role"] as? String ?: "",
+                        phone = map["phone"] as? String ?: "",
+                        email = map["email"] as? String ?: "",
+                        officeLocation = map["office_location"] as? String ?: map["location"] as? String ?: "",
+                        officeHours = map["office_hours"] as? String ?: "",
+                        isEmergencyOrImportant = map["is_emergency_or_important"] as? Boolean
+                            ?: ((map["category"] as? String) in setOf("IMPORTANT_OFFICE", "EMERGENCY", "HOSTEL_MEDICAL"))
+                    )
+                })
+            }
             val remoteLostFound = supabaseClient.from("lost_found_items")
                 .select("*")
                 .eq("college_id", collegeId)
