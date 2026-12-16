@@ -476,6 +476,20 @@ class AdminRepository @Inject constructor(
             userIds = listOf("b2b52ade-0fcc-4e1d-9c39-ca284789c960")
         )
 
+    suspend fun pushAcademicReviewResolutionToModerator(
+        moderatorId: String,
+        reviewId: String,
+        ownerFeedback: String
+    ): Boolean = supabaseSync.sendPushNotification(
+        title = "Academic review task closed",
+        body = ownerFeedback.take(900).ifBlank { "Super Admin has closed the academic review task." },
+        category = "admin_alert",
+        targetType = "ACADEMIC_REVIEW",
+        targetId = reviewId,
+        sectionKey = "",
+        userIds = listOf(moderatorId)
+    )
+
     suspend fun startAcademicReview(id: String): Boolean =
         supabaseSync.startAcademicReview(id)
 
