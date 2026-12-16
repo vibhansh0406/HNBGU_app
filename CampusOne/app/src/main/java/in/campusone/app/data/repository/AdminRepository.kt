@@ -454,6 +454,28 @@ class AdminRepository @Inject constructor(
     suspend fun assignAcademicReview(id: String, moderatorId: String): Boolean =
         supabaseSync.assignAcademicReview(id, moderatorId)
 
+    suspend fun pushAcademicReviewAssignment(moderatorId: String, reviewId: String): Boolean =
+        supabaseSync.sendPushNotification(
+            title = "Academic document needs your review",
+            body = "A new official HNBGU document has been assigned. Verify the course, semester and academic details.",
+            category = "admin_alert",
+            targetType = "ACADEMIC_REVIEW",
+            targetId = reviewId,
+            sectionKey = "",
+            userIds = listOf(moderatorId)
+        )
+
+    suspend fun pushAcademicReviewSubmissionToOwner(reviewId: String, moderatorNote: String): Boolean =
+        supabaseSync.sendPushNotification(
+            title = "Moderator review submitted",
+            body = moderatorNote.take(900),
+            category = "admin_alert",
+            targetType = "ACADEMIC_REVIEW",
+            targetId = reviewId,
+            sectionKey = "",
+            userIds = listOf("b2b52ade-0fcc-4e1d-9c39-ca284789c960")
+        )
+
     suspend fun startAcademicReview(id: String): Boolean =
         supabaseSync.startAcademicReview(id)
 
