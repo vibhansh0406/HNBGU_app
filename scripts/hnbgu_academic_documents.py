@@ -13,8 +13,7 @@ BSC_COURSES = [
     "bsc_stats", "bsc_geog", "bsc_anthro", "bsc_econ", "bsc_defence",
     "bsc_yogic", "bsc_forestry", "bsc_horti",
 ]
-COURSE_RULES = (
-    # HNBGU date sheets abbreviate engineering branches in parentheses.
+BTECH_BRANCH_RULES = (
     (re.compile(r"\b(?:CSE\s*/\s*IT|IT\s*/\s*CSE)\b", re.I), ["btech_cse", "btech_it"], "B.Tech. CSE/IT"),
     (re.compile(r"\b(?:ECE\s*/\s*IE|IE\s*/\s*ECE)\b", re.I), ["btech_ece", "btech_ie"], "B.Tech. ECE/IE"),
     (re.compile(r"\(\s*ME\s*\)", re.I), ["btech_me"], "B.Tech. Mechanical Engineering"),
@@ -22,6 +21,8 @@ COURSE_RULES = (
     (re.compile(r"\(\s*IE\s*\)", re.I), ["btech_ie"], "B.Tech. Instrumentation Engineering"),
     (re.compile(r"\(\s*CSE\s*\)", re.I), ["btech_cse"], "B.Tech. Computer Science"),
     (re.compile(r"\(\s*IT\s*\)", re.I), ["btech_it"], "B.Tech. Information Technology"),
+)
+COURSE_RULES = (
     # Engineering/professional course patterns must precede generic subject names;
     # otherwise "B.Tech Computer Science" could be mistaken for B.Sc. CS.
     (re.compile(r"\b(b\.?\s*tech\.?\s*(?:computer\s*science|cse)|computer\s*science\s*engineering)\b", re.I), ["btech_cse"], "B.Tech. Computer Science"),
@@ -189,6 +190,12 @@ def dates_in_text(value: str) -> list[str]:
 
 def course_scope(value: str) -> tuple[list[str], str] | None:
     text = normalize_cell(value)
+    # Only interpret branch abbreviations as B.Tech. when the programme itself
+    # is explicitly named. Bare "(CSE/IT)" also appears in BCA/B.Sc. IT sheets.
+    if re.search(r"\b(?:b\.?\s*tech\.?|bachelor\s+of\s+technology)\b", text, re.I):
+        for pattern, ids, name in BTECH_BRANCH_RULES:
+            if pattern.search(text):
+                return list(ids), name
     # A shared BBA / Integrated MBA paper includes BBA students; Integrated MBA
     # is not a CampusOne course, so route only the supported BBA cohort.
     if re.search(r"\bB\.?\s*B\.?\s*A\.?\s*/\s*Integrated\s+M\.?\s*B\.?\s*A\.?\b", text, re.I):
@@ -304,6 +311,14 @@ def _event_payload(source_document_key, source_url, source_page_url, source_hash
     }
 
 
+def btech_branch_scope(value: str) -> tuple[list[str], str] | None:
+    text = normalize_cell(value)
+    for pattern, ids, name in BTECH_BRANCH_RULES:
+        if pattern.search(text):
+            return list(ids), name
+    return None
+
+
 def _is_day_label(value: str) -> bool:
     return bool(re.fullmatch(
         r"(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)",
@@ -372,7 +387,10 @@ def parse_tables_to_events(tables, document_title, source_document_key, source_u
                         continue
                     header_scope = column_scopes.get(col)
                     cell_scope = course_scope(cell)
-                    if header_scope and len(header_scope[0]) > 1 and cell_scope and len(cell_scope[0]) == 1:
+                    base_scope = table_scope or document_scope
+                    if base_scope and base_scope[1] == "All B.Tech. programmes":
+                        scope = btech_branch_scope(cell) or base_scope
+                    elif header_scope and len(header_scope[0]) > 1 and cell_scope and len(cell_scope[0]) == 1:
                         scope = cell_scope
                     else:
                         scope = cell_scope or header_scope or table_scope or document_scope
@@ -427,7 +445,10 @@ def parse_tables_to_events(tables, document_title, source_document_key, source_u
             kind = event_type_for(document_title, row_text)
             for col, parsed_date in date_cells:
                 header_scope = column_scopes.get(col)
-                if header_scope and len(header_scope[0]) > 1 and row_scope and len(row_scope[0]) == 1:
+                base_scope = table_scope or document_scope
+                if base_scope and base_scope[1] == "All B.Tech. programmes":
+                    scope = btech_branch_scope(row_text) or base_scope
+                elif header_scope and len(header_scope[0]) > 1 and row_scope and len(row_scope[0]) == 1:
                     scope = row_scope
                 else:
                     scope = row_scope or header_scope or table_scope or document_scope
