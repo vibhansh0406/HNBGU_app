@@ -27,7 +27,8 @@ on:
           - production
         default: diagnostic
   schedule:
-    - cron: "*/20 * * * *"
+    # Keep the 20-minute cadence but stagger away from common top-of-hour load.
+    - cron: "7,27,47 * * * *"
 
 permissions:
   contents: read

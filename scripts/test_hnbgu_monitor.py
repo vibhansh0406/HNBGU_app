@@ -11,7 +11,7 @@ from hnbgu_monitor import normalize_monitor_item_row, save_monitor_items
 from hnbgu_monitor import (
     allowed_url, build_notice_payload, canonical_url, classify, classify_content, DISCOVERY_SEEDS, PDF_SESSION,
     contains_devanagari, hide_legacy_hindi_auto_notices, is_hindi_locale_url, is_video_url, extract_sitemap_locations, find_pdf_link, is_academic_document_candidate,
-    is_academic_scan_reusable, hide_existing_notice, is_navigation_only_label, is_calendar_event_candidate, is_listing_source_page, is_relevant_source, is_recent_source_item, source_item_key, should_hold_document_for_review, should_suppress_notice_feed, build_live_progress_payload, build_structured_failure_review, is_student_academic_document_candidate,
+    is_academic_scan_reusable, hide_existing_notice, is_navigation_only_label, is_calendar_event_candidate, is_exam_center_document, is_deterministic_calendar_document, apply_official_reference_routing, is_listing_source_page, is_relevant_source, is_recent_source_item, source_item_key, should_hold_document_for_review, should_suppress_notice_feed, build_live_progress_payload, build_structured_failure_review, is_student_academic_document_candidate,
     parse_date, parse_source_page, dispatch_pending_notifications, publish_notice, build_notification_digest_payload, publish_structured_academic_content, source_version_fingerprint, SESSION, run, upload_pdf, should_retry_private_pdf_attachment,
 )
 
@@ -648,6 +648,81 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertFalse(is_calendar_event_candidate("Assignment Submission Deadline Semester 2"))
         self.assertFalse(is_calendar_event_candidate("BSc CS Semester 1 Syllabus"))
         self.assertFalse(is_calendar_event_candidate("Faculty recruitment interview schedule"))
+
+    def test_official_date_sheet_is_visible_as_a_quiet_reference_notice(self):
+        title = "Final date sheet professional courses-2026-27."
+        classification = classify_content(
+            title,
+            "BBA Third Semester BHM Fifth Semester B.Tech Third Semester",
+        )
+        self.assertTrue(classification["audience_review_required"])
+        routed = apply_official_reference_routing(
+            classification, title, "https://www.hnbgu.ac.in/files/final-date-sheet-professional.pdf"
+        )
+        self.assertFalse(routed["audience_review_required"])
+        self.assertTrue(routed["audience"])
+        self.assertFalse(routed["notify"])
+        self.assertFalse(routed["important"])
+        self.assertEqual(routed["priority"], "NORMAL")
+        self.assertEqual(routed["scope"], "Official HNBGU reference")
+
+    def test_exam_centre_reference_is_visible_without_calendar_ai_or_urgent_push(self):
+        title = "Regarding Exam Center for Odd semester Examination 2026-2027."
+        classification = classify_content(title, "Odd semester examination centres")
+        routed = apply_official_reference_routing(
+            classification, title, "https://www.hnbgu.ac.in/exam-center/odd-semester.pdf"
+        )
+        self.assertFalse(routed["audience_review_required"])
+        self.assertTrue(routed["audience"])
+        self.assertFalse(routed["notify"])
+
+    def test_postgraduate_date_sheet_stays_in_private_review(self):
+        title = "M.Sc. Botany Date Sheet Third Semester"
+        classification = classify_content(title, "M.Sc Botany examination schedule")
+        self.assertTrue(classification["audience_review_required"])
+        routed = apply_official_reference_routing(
+            classification, title, "https://www.hnbgu.ac.in/files/msc-botany-date-sheet.pdf"
+        )
+        self.assertTrue(routed["audience_review_required"])
+        self.assertEqual(routed["scope"], classification["scope"])
+
+    def test_faculty_recruitment_exam_schedule_stays_out_of_student_reference_routing(self):
+        title = "Faculty Recruitment Exam Schedule"
+        classification = classify_content(title, "")
+        routed = apply_official_reference_routing(
+            classification, title, "https://www.hnbgu.ac.in/recruitment-exam-schedule.pdf"
+        )
+        self.assertEqual(routed["audience_review_required"], classification["audience_review_required"])
+        self.assertEqual(routed["scope"], classification["scope"])
+
+    def test_reference_routing_does_not_override_unrelated_staff_notice_review(self):
+        title = "Recruitment of Assistant Registrar"
+        classification = classify_content(title, "")
+        routed = apply_official_reference_routing(classification, title, "https://www.hnbgu.ac.in/recruitment.pdf")
+        self.assertTrue(routed["audience_review_required"])
+        self.assertEqual(routed["scope"], classification["scope"])
+
+    def test_exam_center_is_not_treated_as_a_calendar_event_or_ai_extraction_target(self):
+        title = "Regarding Exam Center for Odd semester Examination 2026-2027"
+        url = "https://www.hnbgu.ac.in/exam-center/odd-semester-examination-schedule.pdf"
+        self.assertTrue(is_exam_center_document(title, url))
+        self.assertFalse(is_calendar_event_candidate(title, url))
+
+    def test_date_sheets_and_holiday_tables_are_deterministic_only(self):
+        self.assertTrue(is_deterministic_calendar_document("Final Date Sheet Odd Semester Professional Courses"))
+        self.assertTrue(is_deterministic_calendar_document("Office Order Gazette and Restricted Holiday List Year 2027"))
+        self.assertTrue(is_deterministic_calendar_document("Revised Examination Time Table"))
+        self.assertFalse(is_deterministic_calendar_document("Commencement of classes for B.Ed First Semester"))
+
+    def test_calendar_parser_version_invalidates_only_versioned_document_scans(self):
+        item = {
+            "title": "Final Date Sheet Odd Semester Professional Courses",
+            "source_last_updated": "16-12-2026",
+            "source_link": "https://www.hnbgu.ac.in/sites/default/files/date-sheet.pdf",
+        }
+        original = source_version_fingerprint(item)
+        self.assertEqual(original, source_version_fingerprint(item, parser_versioned=False))
+        self.assertNotEqual(original, source_version_fingerprint(item, parser_versioned=True))
 
     def test_exam_form_exam_center_and_internal_assessment_documents_are_ai_candidates(self):
         self.assertTrue(is_student_academic_document_candidate(
