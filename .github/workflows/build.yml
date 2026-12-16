@@ -101,8 +101,14 @@ jobs:
 
       - name: Assign monotonic CI preview version
         run: |
-          VERSION_CODE=$((200000 + GITHUB_RUN_NUMBER))
-          VERSION_NAME="1.0.0-ci.${GITHUB_RUN_NUMBER}"
+          # Current stable v1.1.5 uses versionCode 300002. Keep CI APKs
+          # installable as updates, while leaving room for the next tagged release.
+          VERSION_CODE=$((400000 + GITHUB_RUN_NUMBER))
+          VERSION_NAME="1.1.6-ci.${GITHUB_RUN_NUMBER}"
+          if (( VERSION_CODE <= 300002 )); then
+            echo "::error::CI APK versionCode must be greater than the current stable release (300002)."
+            exit 1
+          fi
           echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
           echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
 
