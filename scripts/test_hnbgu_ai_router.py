@@ -91,7 +91,7 @@ class AIRouterTests(unittest.TestCase):
         ])
         with self.assertRaises(AIProviderError) as raised:
             chat_completion([{"role": "user", "content": "test"}], session=session)
-        attempt = raised.exception.attempts[-1]
+        attempt = next(row for row in raised.exception.attempts if row.get("provider") == "groq" and row.get("model") == "llama-3.3-70b-versatile")
         self.assertEqual(attempt["error_code"], "invalid_request")
         self.assertIn("Unsupported parameter", attempt["error_message"])
 
