@@ -57,7 +57,7 @@ class AcademicDocumentTests(unittest.TestCase):
                 "06 Independence Day 15-08-2027 Sunday\n"
                 "07 Diwali 29-10-2027 Friday\n"
                 "08 Christmas Day 25-12-2027 Saturday\n"
-                "09 Bad OCR row 1-O-O3-2021 Wednesday\\n"
+                "09 Bad OCR row 1-O-O3-2021 Wednesday\n"
                 "10 Republic Day 26-01-2027 Tuesday 11 Holi 23-03-2027 Tuesday 12 New Year Day 01-01-2027 Monday"
             ),
         )
