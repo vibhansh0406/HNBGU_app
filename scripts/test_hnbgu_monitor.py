@@ -708,6 +708,17 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertTrue(is_exam_center_document(title, url))
         self.assertFalse(is_calendar_event_candidate(title, url))
 
+    def test_revised_examination_dates_are_calendar_and_student_reference_candidates(self):
+        title = "Revised Examination Dates from 16 to 18 December 2026"
+        url = "https://www.hnbgu.ac.in/files/revised-examination-dates.pdf"
+        self.assertTrue(is_calendar_event_candidate(title, url))
+        self.assertTrue(is_deterministic_calendar_document(title, url))
+        classification = classify_content(title, "")
+        routed = apply_official_reference_routing(classification, title, url)
+        self.assertFalse(routed["audience_review_required"])
+        self.assertTrue(routed["audience"])
+        self.assertFalse(routed["notify"])
+
     def test_date_sheets_and_holiday_tables_are_deterministic_only(self):
         self.assertTrue(is_deterministic_calendar_document("Final Date Sheet Odd Semester Professional Courses"))
         self.assertTrue(is_deterministic_calendar_document("Office Order Gazette and Restricted Holiday List Year 2027"))
