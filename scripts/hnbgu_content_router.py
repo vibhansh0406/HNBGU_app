@@ -262,7 +262,13 @@ def validate_academic_content(
                         "exam_title": title[:240], "exam_date_epoch_millis": _date_epoch(raw_date),
                         "exam_date_iso": raw_date, "exam_time_formatted": normalize_cell(row.get("time"))[:80],
                         "exam_date_formatted": parsed.strftime("%d %b %Y"),
-                        "room_or_center": normalize_cell(row.get("venue"))[:240], "audience": audience,
+                        # OCR/AI can mistake a previous-date column for a
+                        # venue; never show a date as an exam centre.
+                        "room_or_center": (
+                            "" if dates_in_text(normalize_cell(row.get("venue")))
+                            else normalize_cell(row.get("venue"))[:240]
+                        ),
+                        "audience": audience,
                         "source_document_key": source_document_key,
                         "source_item_key": _stable_id("exam_key", source_document_key, raw_date + "|" + title + "|" + course_name + "|" + str(semester)),
                         "source_url": source_url, "source_hash": source_hash, "confidence": confidence,
