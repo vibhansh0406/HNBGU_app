@@ -11,7 +11,7 @@ from hnbgu_monitor import normalize_monitor_item_row, save_monitor_items
 from hnbgu_monitor import (
     allowed_url, build_notice_payload, canonical_url, classify, classify_content, DISCOVERY_SEEDS, PDF_SESSION,
     contains_devanagari, hide_legacy_hindi_auto_notices, is_hindi_locale_url, is_video_url, extract_sitemap_locations, find_pdf_link, is_academic_document_candidate,
-    is_academic_scan_reusable, hide_existing_notice, is_navigation_only_label, is_calendar_event_candidate, is_listing_source_page, is_relevant_source, is_recent_source_item, source_item_key, should_hold_document_for_review, should_suppress_notice_feed, build_live_progress_payload, build_structured_failure_review, is_student_academic_document_candidate,
+    is_academic_scan_reusable, hide_existing_notice, is_navigation_only_label, is_calendar_event_candidate, is_exam_center_document, is_deterministic_calendar_document, is_listing_source_page, is_relevant_source, is_recent_source_item, source_item_key, should_hold_document_for_review, should_suppress_notice_feed, build_live_progress_payload, build_structured_failure_review, is_student_academic_document_candidate,
     parse_date, parse_source_page, dispatch_pending_notifications, publish_notice, build_notification_digest_payload, publish_structured_academic_content, source_version_fingerprint, SESSION, run, upload_pdf, should_retry_private_pdf_attachment,
 )
 
@@ -648,6 +648,28 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertFalse(is_calendar_event_candidate("Assignment Submission Deadline Semester 2"))
         self.assertFalse(is_calendar_event_candidate("BSc CS Semester 1 Syllabus"))
         self.assertFalse(is_calendar_event_candidate("Faculty recruitment interview schedule"))
+
+    def test_exam_center_is_not_treated_as_a_calendar_event_or_ai_extraction_target(self):
+        title = "Regarding Exam Center for Odd semester Examination 2026-2027"
+        url = "https://www.hnbgu.ac.in/exam-center/odd-semester-examination-schedule.pdf"
+        self.assertTrue(is_exam_center_document(title, url))
+        self.assertFalse(is_calendar_event_candidate(title, url))
+
+    def test_date_sheets_and_holiday_tables_are_deterministic_only(self):
+        self.assertTrue(is_deterministic_calendar_document("Final Date Sheet Odd Semester Professional Courses"))
+        self.assertTrue(is_deterministic_calendar_document("Office Order Gazette and Restricted Holiday List Year 2027"))
+        self.assertTrue(is_deterministic_calendar_document("Revised Examination Time Table"))
+        self.assertFalse(is_deterministic_calendar_document("Commencement of classes for B.Ed First Semester"))
+
+    def test_calendar_parser_version_invalidates_only_versioned_document_scans(self):
+        item = {
+            "title": "Final Date Sheet Odd Semester Professional Courses",
+            "source_last_updated": "16-12-2026",
+            "source_link": "https://www.hnbgu.ac.in/sites/default/files/date-sheet.pdf",
+        }
+        original = source_version_fingerprint(item)
+        self.assertEqual(original, source_version_fingerprint(item, parser_versioned=False))
+        self.assertNotEqual(original, source_version_fingerprint(item, parser_versioned=True))
 
     def test_exam_form_exam_center_and_internal_assessment_documents_are_ai_candidates(self):
         self.assertTrue(is_student_academic_document_candidate(
