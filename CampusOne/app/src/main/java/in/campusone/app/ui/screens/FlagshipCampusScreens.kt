@@ -636,7 +636,13 @@ fun FlagshipCampusDirectoryScreen(
                 else -> contact.category.equals(category, true)
             }) &&
             (query.isBlank() || listOf(contact.name, contact.designation, contact.department, contact.officeLocation, contact.phone, contact.email).any { it.contains(query, true) })
-    }.sortedWith(compareByDescending<DirectoryContactEntity> { it.isEmergencyOrImportant }.thenBy { it.department }.thenBy { it.name })
+    }.sortedWith(
+        compareByDescending<DirectoryContactEntity> { it.isEmergencyOrImportant && it.phone.isNotBlank() }
+            .thenByDescending { it.isEmergencyOrImportant }
+            .thenByDescending { it.phone.isNotBlank() }
+            .thenBy { it.department }
+            .thenBy { it.name }
+    )
     val emergency = filtered.filter { it.isEmergencyOrImportant }
     val regular = filtered.filterNot { it.isEmergencyOrImportant }
     val grouped = regular.groupBy { it.department }
