@@ -39,13 +39,13 @@ class HnbguMonitorTests(unittest.TestCase):
              patch("hnbgu_monitor.SESSION.post", return_value=push_response) as post, \
              patch("hnbgu_monitor.SESSION.patch", return_value=FakeResponse({})) as patch_request:
             sent, failed = dispatch_pending_notifications(
-                "https://project.supabase.co", "sb_secret_test_key",
+                "https://project.supabase.co", "service-role-jwt",
             )
 
         self.assertEqual((sent, failed), (1, 0))
         headers = post.call_args.kwargs["headers"]
-        self.assertEqual(headers["apikey"], "sb_secret_test_key")
-        self.assertNotIn("Authorization", headers)
+        self.assertEqual(headers["apikey"], "service-role-jwt")
+        self.assertEqual(headers["Authorization"], "Bearer service-role-jwt")
         self.assertEqual(patch_request.call_args.kwargs["json"]["status"], "SENT")
 
     def test_publish_notice_returns_real_database_id_for_notification_deep_link(self):
