@@ -453,7 +453,6 @@ fun CampusOneRoot(
     var currentTab by rememberSaveable { mutableStateOf(BottomNavTab.HOME) }
     var pendingMoreScreen by rememberSaveable { mutableStateOf<MoreSubScreen?>(null) }
     var paletteOpen by rememberSaveable { mutableStateOf(false) }
-    var pendingCommunityPostId by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingAssignmentId by rememberSaveable { mutableStateOf<String?>(null) }
     var lastNotificationNavAt by remember { mutableLongStateOf(0L) }
     val noticesSyncError by coreViewModel.noticesSyncError.collectAsStateWithLifecycle()
@@ -497,8 +496,9 @@ fun CampusOneRoot(
                     currentTab = BottomNavTab.MORE
                 }
                 "POST" -> {
-                    pendingCommunityPostId = targetId
-                    pendingMoreScreen = MoreSubScreen.COMMUNITY
+                    // Community posts are no longer available; keep old push links
+                    // inside the notification inbox rather than opening a dead route.
+                    pendingMoreScreen = MoreSubScreen.NOTIFICATIONS
                     currentTab = BottomNavTab.MORE
                 }
                 "ADMIN" -> {
@@ -775,8 +775,7 @@ fun CampusOneRoot(
                                             currentTab = BottomNavTab.MORE
                                         }
                                         "POST" -> {
-                                            pendingCommunityPostId = targetId
-                                            pendingMoreScreen = MoreSubScreen.COMMUNITY
+                                            pendingMoreScreen = MoreSubScreen.NOTIFICATIONS
                                             currentTab = BottomNavTab.MORE
                                         }
                                         "ADMIN" -> {
@@ -793,8 +792,6 @@ fun CampusOneRoot(
                                         }
                                     }
                                 },
-                                focusPostId = pendingCommunityPostId,
-                                onFocusPostConsumed = { pendingCommunityPostId = null },
                                 focusAssignmentId = pendingAssignmentId,
                                 onFocusAssignmentConsumed = { pendingAssignmentId = null }
                             )
