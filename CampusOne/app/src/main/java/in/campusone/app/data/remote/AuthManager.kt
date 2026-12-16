@@ -129,4 +129,19 @@ class AuthManager @Inject constructor(
         if (expiresAt > 0L && System.currentTimeMillis() < expiresAt - 60_000L) return true
         return supabaseClient.auth.refreshSession(refreshToken)
     }
+
+    /**
+     * Force a refresh after an Edge Function rejects an otherwise active session.
+     * Used only for a single retry of an authenticated notification request.
+     */
+    suspend fun refreshAccessToken(): String? {
+        val refreshToken = supabaseClient.auth.currentSession?.refreshToken
+            ?.takeIf { it.isNotBlank() } ?: return null
+        val refreshed = runCatching {
+            supabaseClient.auth.refreshSession(refreshToken)
+        }.getOrDefault(false)
+        return if (refreshed) {
+            supabaseClient.auth.currentSession?.accessToken?.takeIf { it.isNotBlank() }
+        } else null
+    }
 }
