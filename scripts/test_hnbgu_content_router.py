@@ -117,5 +117,51 @@ class AcademicContentValidationTests(unittest.TestCase):
         self.assertEqual(result["syllabus_topics"][0]["unit_number"], 1)
 
 
+    def test_numeric_semester_from_ai_is_accepted_when_course_and_semester_match_source(self):
+        source = (
+            "Official examination date sheet. BBA Third Semester. "
+            "09-01-2027 Financial Accounting. BBA Seventh Semester. "
+            "11-01-2027 Business Policy and Strategies subject code 937145."
+        )
+        raw = {"exams": [{
+            "title": "Business Policy & Strategies",
+            "date": "2027-01-11",
+            "time": "02:00PM-05:00PM",
+            "course": "BBA",
+            "semester": 7,
+            "subject": "Business Policy & Strategies",
+            "subject_code": "937145",
+            "confidence": 0.99,
+        }]}
+        result = validate_academic_content(
+            raw, source, "BBA Professional Courses Date Sheet",
+            "source-doc-bba-7", "https://www.hnbgu.ac.in/date-sheet.pdf", "hash-bba-7",
+        )
+        self.assertEqual(len(result["exams"]), 1)
+        self.assertEqual(result["exams"][0]["audience"]["courseIds"], ["bba"])
+        self.assertEqual(result["exams"][0]["audience"]["semesters"], [7])
+        self.assertEqual(result["review"], [])
+
+    def test_numeric_semester_not_present_for_course_stays_in_review(self):
+        source = (
+            "Official examination date sheet. BBA Third Semester. "
+            "09-01-2027 Financial Accounting. Business Policy and Strategies."
+        )
+        raw = {"exams": [{
+            "title": "Business Policy & Strategies",
+            "date": "2027-01-09",
+            "course": "BBA",
+            "semester": 7,
+            "subject": "Business Policy & Strategies",
+            "confidence": 0.99,
+        }]}
+        result = validate_academic_content(
+            raw, source, "BBA Professional Courses Date Sheet",
+            "source-doc-bba-7-mismatch", "https://www.hnbgu.ac.in/date-sheet.pdf", "hash-bba-7-mismatch",
+        )
+        self.assertEqual(result["exams"], [])
+        self.assertEqual(len(result["review"]), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
