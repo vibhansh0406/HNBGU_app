@@ -302,6 +302,19 @@ private fun RunnerStatusCard(run: Map<String, Any>?, refreshAt: Long) {
         age > 35 * 60 * 1000 -> "LATE / NO RECENT RUN"
         else -> status
     }
+    val trigger = run.text("trigger_type").uppercase()
+    val aiProviders = (run["ai_providers_configured"] as? List<*>)
+        ?.mapNotNull { it?.toString()?.takeIf(String::isNotBlank) }.orEmpty()
+    val aiModels = (run["ai_models_used"] as? List<*>)
+        ?.mapNotNull { it?.toString()?.takeIf(String::isNotBlank) }.orEmpty()
+    val validationRun = trigger in setOf("PUSH", "PULL_REQUEST")
+    val providersLabel = when {
+        aiProviders.isNotEmpty() -> aiProviders.joinToString()
+        validationRun -> "Not injected for this validation run"
+        else -> "None detected for this run"
+    }
+    val modelsLabel = aiModels.takeIf { it.isNotEmpty() }?.joinToString()
+        ?: "No AI model invoked in this run"
     ElevatedCard(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
@@ -314,8 +327,8 @@ private fun RunnerStatusCard(run: Map<String, Any>?, refreshAt: Long) {
                 Text("Finished: ${formatMonitorTime(run.long("finished_at"))}", style = MaterialTheme.typography.bodySmall)
             }
             Text("Trigger: ${run.text("trigger_type")}  ·  Workflow #${run.int("workflow_run_number")}", style = MaterialTheme.typography.bodySmall)
-            Text("AI providers configured: ${run["ai_providers_configured"]?.toString().orEmpty().ifBlank { "none recorded" }}", style = MaterialTheme.typography.bodySmall)
-            Text("AI models selected: ${run["ai_models_used"]?.toString().orEmpty().ifBlank { "none recorded" }}", style = MaterialTheme.typography.bodySmall)
+            Text("AI providers: $providersLabel", style = MaterialTheme.typography.bodySmall)
+            Text("AI models used: $modelsLabel", style = MaterialTheme.typography.bodySmall)
             if (run.text("workflow_url").startsWith("https://github.com/")) {
                 TextButton(onClick = { uriHandler.openUri(run.text("workflow_url")) }) {
                     Text("Open GitHub Actions run")
