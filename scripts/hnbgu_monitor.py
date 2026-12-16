@@ -248,7 +248,7 @@ CALENDAR_EVENT_KEYWORDS = (
     "exam time table", "time table", "timetable", "semester examination schedule",
 )
 
-ACADEMIC_DOCUMENT_PARSER_VERSION = "2026-12-16-holiday-text-fallback-v2"
+ACADEMIC_DOCUMENT_PARSER_VERSION = "2026-12-16-holiday-ocr-text-v3"
 
 
 def is_exam_center_document(title: str, source_url: str = "") -> bool:
@@ -2580,6 +2580,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                             source_document_key=source_key,
                             source_url=official_source_url,
                             source_page_url=item["source_page_url"],
+                            page_text=pdf_text,
                         )
                         if extracted_events:
                             ai_trace = {
