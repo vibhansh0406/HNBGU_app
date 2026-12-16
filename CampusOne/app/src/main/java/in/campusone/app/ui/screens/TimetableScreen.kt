@@ -916,13 +916,26 @@ private fun AcademicCalendarUpcomingRow(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
-            Text(
-                event.title,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2
-            )
+            if (type == "HOLIDAY") {
+                Surface(color = Color(0xFF25291F), shape = RoundedCornerShape(5.dp)) {
+                    Text(
+                        event.title,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.Yellow,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2
+                    )
+                }
+            } else {
+                Text(
+                    event.title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2
+                )
+            }
             Text(
                 scope,
                 style = MaterialTheme.typography.labelSmall,
