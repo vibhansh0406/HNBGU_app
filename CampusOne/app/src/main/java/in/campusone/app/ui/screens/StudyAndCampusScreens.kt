@@ -881,8 +881,6 @@ fun MoreHubScreen(
     communityViewModel: CommunityViewModel = hiltViewModel(),
     coreViewModel: CoreViewModel = hiltViewModel(),
     onNotificationNavigate: (targetType: String, targetId: String) -> Unit = { _, _ -> },
-    focusPostId: String? = null,
-    onFocusPostConsumed: () -> Unit = {},
     focusAssignmentId: String? = null,
     onFocusAssignmentConsumed: () -> Unit = {}
 ) {
