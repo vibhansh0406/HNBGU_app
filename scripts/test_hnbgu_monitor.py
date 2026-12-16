@@ -306,8 +306,8 @@ class HnbguMonitorTests(unittest.TestCase):
             "calendar-null-hash",
             "Academic Calendar",
             "AI returned unreadable content.",
-            "B.Sc. Botany\\x00 Semester III",
-            {"status": "FAILED", "response": "invalid\\x00 response"},
+            "B.Sc. Botany\x00 Semester III",
+            {"status": "FAILED", "response": "invalid\x00 response"},
         )
         with patch("hnbgu_monitor.SESSION.post") as post:
             post.return_value.raise_for_status.return_value = None
@@ -320,9 +320,9 @@ class HnbguMonitorTests(unittest.TestCase):
             )
         self.assertEqual(result["review"], 1)
         row = post.call_args.kwargs["json"][0]
-        self.assertNotIn("\\x00", row["extracted_payload"]["pdf_text_preview"])
-        self.assertNotIn("\\x00", row["extracted_payload"]["ai_response"])
-        nested = sanitize_postgres_value({"a": ["left\\x00right"]})
+        self.assertNotIn("\x00", row["extracted_payload"]["pdf_text_preview"])
+        self.assertNotIn("\x00", row["extracted_payload"]["ai_response"])
+        nested = sanitize_postgres_value({"a": ["left\x00right"]})
         self.assertEqual(nested, {"a": ["leftright"]})
 
     def test_private_ai_failure_review_does_not_replace_previous_validated_records(self):
