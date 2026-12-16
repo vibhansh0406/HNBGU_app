@@ -263,49 +263,53 @@ class SupabaseSyncRepository @Inject constructor(
      * Owner-only monitor telemetry. Database RLS is the final authority; a modified
      * APK cannot read these rows unless the authenticated caller is the owner.
      */
-    suspend fun downloadHnbguMonitorRuns(limit: Int = 24): List<Map<String, Any>> {
+    suspend fun downloadHnbguMonitorRuns(limit: Int = 12): List<Map<String, Any>> {
         if (!isSyncedEnabled()) return emptyList()
         val result = supabaseClient.from("hnbgu_monitor_runs")
-            .select("*")
+            .select("id,status,trigger_type,workflow_run_id,workflow_run_number,workflow_name,workflow_url,commit_sha,started_at,finished_at,heartbeat_at,sources_total,pages_ok,pages_failed,records_discovered,notices_new,notices_updated,notices_unchanged,pdfs_downloaded,pdfs_failed,academic_scans,academic_events,notifications_queued,notifications_sent,notifications_failed,errors_count,ai_providers_configured,ai_models_used,summary,last_error")
             .order("started_at", ascending = false)
-            .limit(limit)
+            .limit(limit.coerceIn(1, 50))
+            .readTimeout(45_000)
             .execute()
         if (!result.isSuccess) throw IllegalStateException(result.error ?: "Monitor run query failed")
         return result.data as? List<Map<String, Any>> ?: emptyList()
     }
 
-    suspend fun downloadHnbguMonitorEvents(runId: String, limit: Int = 160): List<Map<String, Any>> {
+    suspend fun downloadHnbguMonitorEvents(runId: String, limit: Int = 80): List<Map<String, Any>> {
         if (!isSyncedEnabled()) return emptyList()
         val result = supabaseClient.from("hnbgu_monitor_run_events")
-            .select("*")
+            .select("id,run_id,level,stage,message,created_at")
             .eq("run_id", runId)
             .order("created_at", ascending = true)
-            .limit(limit)
+            .limit(limit.coerceIn(1, 160))
+            .readTimeout(45_000)
             .execute()
         if (!result.isSuccess) throw IllegalStateException(result.error ?: "Monitor event query failed")
         return result.data as? List<Map<String, Any>> ?: emptyList()
     }
 
-    suspend fun downloadHnbguMonitorItems(runId: String, limit: Int = 120): List<Map<String, Any>> {
+    suspend fun downloadHnbguMonitorItems(runId: String, limit: Int = 40): List<Map<String, Any>> {
         if (!isSyncedEnabled()) return emptyList()
         val result = supabaseClient.from("hnbgu_monitor_run_items")
-            .select("*")
+            .select("id,run_id,source_key,title,source_page_url,source_url,document_url,published_at_text,decision,category,importance,notify_students,audience,audience_scope,routing_reason,importance_reason,notify_reason,source_hash,pdf_bytes,ai_status,ai_provider,ai_model,result_reason,error,created_at")
             .eq("run_id", runId)
             .order("created_at", ascending = false)
-            .limit(limit)
+            .limit(limit.coerceIn(1, 120))
+            .readTimeout(45_000)
             .execute()
         if (!result.isSuccess) throw IllegalStateException(result.error ?: "Monitor item query failed")
         return result.data as? List<Map<String, Any>> ?: emptyList()
     }
 
     /** Owner-only queue for ambiguous official academic extraction proposals (enforced by RLS). */
-    suspend fun downloadAcademicReviewQueue(limit: Int = 100): List<Map<String, Any>> {
+    suspend fun downloadAcademicReviewQueue(limit: Int = 30): List<Map<String, Any>> {
         if (!isSyncedEnabled()) return emptyList()
         val result = supabaseClient.from("academic_content_review_queue")
-            .select("*")
+            .select("id,status,proposed_category,reason,confidence,source_url,created_at")
             .eq("status", "PENDING")
             .order("created_at", ascending = false)
-            .limit(limit.coerceIn(1, 200))
+            .limit(limit.coerceIn(1, 100))
+            .readTimeout(45_000)
             .execute()
         if (!result.isSuccess) throw IllegalStateException(result.error ?: "Academic review queue query failed")
         return result.data as? List<Map<String, Any>> ?: emptyList()
