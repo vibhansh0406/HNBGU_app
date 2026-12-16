@@ -10,11 +10,44 @@ from hnbgu_monitor import (
     allowed_url, build_notice_payload, canonical_url, classify, classify_content, PDF_SESSION,
     extract_sitemap_locations, find_pdf_link, is_academic_document_candidate,
     is_academic_scan_reusable, hide_existing_notice, is_navigation_only_label, is_calendar_event_candidate, is_listing_source_page, is_relevant_source, is_recent_source_item, source_item_key, should_hold_document_for_review, should_suppress_notice_feed, build_live_progress_payload, build_structured_failure_review, is_student_academic_document_candidate,
-    parse_date, parse_source_page, publish_notice, build_notification_digest_payload, publish_structured_academic_content, source_version_fingerprint, SESSION, run,
+    parse_date, parse_source_page, dispatch_pending_notifications, publish_notice, build_notification_digest_payload, publish_structured_academic_content, source_version_fingerprint, SESSION, run,
 )
 
 
 class HnbguMonitorTests(unittest.TestCase):
+    def test_notification_worker_sends_secret_api_key_without_bearer_jwt(self):
+        class FakeResponse:
+            ok = True
+            text = ""
+
+            def __init__(self, payload):
+                self._payload = payload
+
+            def raise_for_status(self):
+                return None
+
+            def json(self):
+                return self._payload
+
+        queue_response = FakeResponse([{
+            "id": "digest-123",
+            "payload": {"title": "HNBGU update", "body": "Notice"},
+            "attempts": 0,
+        }])
+        push_response = FakeResponse({"ok": True, "sent": 1, "total": 1})
+        with patch("hnbgu_monitor.SESSION.get", return_value=queue_response), \
+             patch("hnbgu_monitor.SESSION.post", return_value=push_response) as post, \
+             patch("hnbgu_monitor.SESSION.patch", return_value=FakeResponse({})) as patch_request:
+            sent, failed = dispatch_pending_notifications(
+                "https://project.supabase.co", "sb_secret_test_key",
+            )
+
+        self.assertEqual((sent, failed), (1, 0))
+        headers = post.call_args.kwargs["headers"]
+        self.assertEqual(headers["apikey"], "sb_secret_test_key")
+        self.assertNotIn("Authorization", headers)
+        self.assertEqual(patch_request.call_args.kwargs["json"]["status"], "SENT")
+
     def test_publish_notice_returns_real_database_id_for_notification_deep_link(self):
         class FakeResponse:
             def raise_for_status(self):
