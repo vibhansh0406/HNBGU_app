@@ -137,9 +137,9 @@ def validate_ai_events(
         ambiguous_overlap = (
             any(term in event_context for term in ("computer science", "information technology"))
             and not re.search(
-                r"\\b(?:b\\.?\\s*sc\\.?|bachelor\\s+of\\s+science|"
-                r"b\\.?\\s*tech\\.?|bachelor\\s+of\\s+technology|"
-                r"computer\\s+science\\s+engineering)\\b",
+                r"\b(?:b\.?\s*sc\.?|bachelor\s+of\s+science|"
+                r"b\.?\s*tech\.?|bachelor\s+of\s+technology|"
+                r"computer\s+science\s+engineering)\b",
                 event_context,
                 re.I,
             )
