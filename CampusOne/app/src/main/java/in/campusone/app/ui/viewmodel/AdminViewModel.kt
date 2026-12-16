@@ -880,6 +880,9 @@ class AdminViewModel @Inject constructor(
         }
         viewModelScope.launch {
             if (repository.submitAcademicReview(id, note.trim())) {
+                val pushSent = runCatching {
+                    repository.pushAcademicReviewSubmissionToOwner(id, note.trim())
+                }.getOrDefault(false)
                 _uiState.update { state ->
                     state.copy(
                         assignedAcademicReviews = state.assignedAcademicReviews.map { row ->
@@ -892,6 +895,10 @@ class AdminViewModel @Inject constructor(
                         academicReviewTasksError = null
                     )
                 }
+                _messages.emit(
+                    if (pushSent) "Findings sent to Super Admin."
+                    else "Findings saved. Super Admin inbox updated; push could not be delivered."
+                )
             } else {
                 _uiState.update { it.copy(academicReviewTasksError = "Review could not be submitted. Please retry.") }
             }
@@ -905,6 +912,9 @@ class AdminViewModel @Inject constructor(
                 val moderatorName = _uiState.value.academicReviewModerators
                     .firstOrNull { it["id"]?.toString() == moderatorId }
                     ?.get("full_name")?.toString().orEmpty()
+                val pushSent = runCatching {
+                    repository.pushAcademicReviewAssignment(moderatorId, id)
+                }.getOrDefault(false)
                 _uiState.update { state ->
                     state.copy(
                         academicReviewQueue = state.academicReviewQueue.map { row ->
@@ -919,7 +929,10 @@ class AdminViewModel @Inject constructor(
                         monitorError = null
                     )
                 }
-                _messages.emit("Review assigned to ${moderatorName.ifBlank { "moderator" }}")
+                _messages.emit(
+                    if (pushSent) "Review assigned to ${moderatorName.ifBlank { "moderator" }}."
+                    else "Review assigned. In-app notification saved; push could not be delivered."
+                )
             } else {
                 _uiState.update { it.copy(monitorError = "Moderator assignment was rejected by the server.") }
             }
