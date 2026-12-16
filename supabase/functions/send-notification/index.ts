@@ -149,7 +149,7 @@ async function sendFcmMessage(
   title: string,
   body: string,
   data: Record<string, string>
-): Promise<boolean> {
+): Promise<{ delivered: boolean; unregistered: boolean }> {
   try {
     const category = data.category || "notice";
     const channelId = category === "announcement"
@@ -176,7 +176,9 @@ async function sendFcmMessage(
           notification: {
             channel_id: channelId,
             sound: "default",
+            ...(data.dedupe_key ? { tag: data.dedupe_key } : {}),
           },
+          ...(data.dedupe_key ? { collapse_key: data.dedupe_key } : {}),
         },
         apns: {
           payload: {
@@ -204,13 +206,28 @@ async function sendFcmMessage(
       // Log the FCM error body (never the registration token) so invalid
       // credentials, disabled APIs and stale device tokens are distinguishable.
       const errorText = await response.text();
-      console.error("FCM send rejected:", response.status, errorText.slice(0, 1000));
-      return false;
+      let errorPayload: Record<string, any> = {};
+      try {
+        const parsed = JSON.parse(errorText);
+        if (parsed && typeof parsed === "object") errorPayload = parsed;
+      } catch {
+        // Keep the bounded raw error for diagnostics below.
+      }
+      const fcmError = errorPayload.error ?? {};
+      const details = Array.isArray(fcmError.details) ? fcmError.details : [];
+      const unregistered = details.some((detail: any) => detail?.errorCode === "UNREGISTERED") ||
+        /NotRegistered|UNREGISTERED/i.test(String(fcmError.message ?? errorText));
+      if (unregistered) {
+        console.warn("FCM rejected an unregistered device token; it will be deactivated.");
+      } else {
+        console.error("FCM send rejected:", response.status, errorText.slice(0, 1000));
+      }
+      return { delivered: false, unregistered };
     }
-    return true;
+    return { delivered: true, unregistered: false };
   } catch (error) {
     console.error("FCM send error:", error);
-    return false;
+    return { delivered: false, unregistered: false };
   }
 }
 
@@ -553,22 +570,57 @@ serve(async (req) => {
       category: category || "notice",
       target_type: target_type || "",
       target_id: target_id || "",
+      ...(typeof body.dedupe_key === "string" ? { dedupe_key: body.dedupe_key } : {}),
     };
 
     let sentCount = 0;
     let failedCount = 0;
+    let invalidTokenCount = 0;
     for (let offset = 0; offset < tokens.length; offset += 100) {
       const batch = tokens.slice(offset, offset + 100);
       const results = await Promise.allSettled(
-        batch.map((t) => sendFcmMessage(fcmToken, t.fcm_token, title, notificationBody, dataPayload))
+        batch.map(async (device) => ({
+          device,
+          result: await sendFcmMessage(fcmToken, device.fcm_token, title, notificationBody, dataPayload),
+        }))
       );
       for (const result of results) {
-        if (result.status === "fulfilled" && result.value === true) sentCount++;
-        else failedCount++;
+        if (result.status !== "fulfilled") {
+          failedCount++;
+          continue;
+        }
+        const { device, result: delivery } = result.value;
+        if (delivery.delivered) {
+          sentCount++;
+          continue;
+        }
+        if (delivery.unregistered) {
+          const { error: deactivateError } = await supabase
+            .from("device_tokens")
+            .update({ is_active: false, updated_at: Date.now() })
+            .eq("user_id", device.user_id)
+            .eq("fcm_token", device.fcm_token);
+          if (deactivateError) {
+            console.error("Could not deactivate unregistered FCM token:", deactivateError.message);
+            failedCount++;
+          } else {
+            invalidTokenCount++;
+          }
+          continue;
+        }
+        failedCount++;
       }
     }
 
-    return new Response(JSON.stringify({ ok: true, message: `Sent ${sentCount}/${tokens.length} notifications`, sent: sentCount, failed: failedCount, total: tokens.length }), {
+    const allDeliveriesResolved = failedCount === 0;
+    return new Response(JSON.stringify({
+      ok: allDeliveriesResolved,
+      message: `Sent ${sentCount}/${tokens.length} notifications`,
+      sent: sentCount,
+      failed: failedCount,
+      invalid_tokens: invalidTokenCount,
+      total: tokens.length,
+    }), {
       status: 200,
       headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
     });
