@@ -149,7 +149,7 @@ jobs:
 
           SIGNATURE="$RUNNER_TEMP/campusone-release-signature.txt"
           "$APKSIGNER" verify --verbose --print-certs "$APK" | tee "$SIGNATURE"
-          for scheme in "v2 scheme (APK Signature Scheme v2)" "v3 scheme (APK Signature Scheme v3)"; do
+          for scheme in "v1 scheme (JAR signing)" "v2 scheme (APK Signature Scheme v2)" "v3 scheme (APK Signature Scheme v3)"; do
             grep -Fq "Verified using $scheme: true" "$SIGNATURE" || {
               echo "::error::APK is missing required $scheme signature."
               exit 1
@@ -196,6 +196,20 @@ jobs:
 
       - name: Run unit tests
         run: gradle testDebugUnitTest
+
+      # Install the exact release APK on a clean Android emulator before publishing it.
+      # This catches package-manager rejection that ZIP/signature checks alone cannot catch.
+      - name: Smoke-test APK installation on Android 15 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            adb install -r app/build/outputs/apk/release/app-release.apk
+            adb shell pm path in.campusone.app
 
       - name: Upload signed release APK
         uses: actions/upload-artifact@v7
