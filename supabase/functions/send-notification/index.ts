@@ -208,23 +208,36 @@ serve(async (req) => {
   }
 
   try {
-    // Get the authorization header
+    // The gateway JWT check is disabled for this service endpoint so new
+    // sb_secret_* API keys can be supplied in the apikey header. Authenticate
+    // the worker here, before doing any database work. Ordinary app callers
+    // still need a valid Supabase user JWT in Authorization.
     const authHeader = req.headers.get("Authorization");
-    if (!authHeader) {
-      return new Response(JSON.stringify({ ok: false, error: "Missing authorization header" }), {
+    const token = authHeader?.replace(/^Bearer\\s+/i, "") ?? "";
+    const apiKey = req.headers.get("apikey") ?? "";
+    let configuredSecretKeys: string[] = [];
+    try {
+      const parsedSecretKeys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}");
+      if (parsedSecretKeys && typeof parsedSecretKeys === "object" && !Array.isArray(parsedSecretKeys)) {
+        configuredSecretKeys = Object.values(parsedSecretKeys)
+          .filter((value): value is string => typeof value === "string" && value.length > 0);
+      }
+    } catch {
+      // Fail closed for new API keys; the legacy service-role credential remains supported.
+      configuredSecretKeys = [];
+    }
+    const trustedKeys = new Set([supabaseServiceKey, ...configuredSecretKeys].filter(Boolean));
+    const isTrustedServer = trustedKeys.has(apiKey) || trustedKeys.has(token);
+    if (!authHeader && !isTrustedServer) {
+      return new Response(JSON.stringify({ ok: false, error: "Missing authorization or trusted API key" }), {
         status: 401,
         headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
       });
     }
 
-    // Create a Supabase client with the service role key
+    // Create a Supabase client with the service role key for recipient lookup and inbox persistence.
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-    // Verify the user's JWT and require Admin/Moderator notification privileges
-    const token = authHeader.replace("Bearer ", "");
-    // Trusted GitHub Actions ingestion may invoke this function with the
-    // service-role JWT. The secret is never shipped to Android or exposed to users.
-    const isTrustedServer = token === supabaseServiceKey;
     const authResult = isTrustedServer
       ? { data: { user: null }, error: null }
       : await supabase.auth.getUser(token);
