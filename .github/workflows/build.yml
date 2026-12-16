@@ -5,6 +5,8 @@ on:
   push:
     branches: [main, phase-3]
   pull_request:
+    # Re-verify every PR revision and any reopened release-readiness PR.
+    types: [opened, synchronize, reopened]
     branches: [main, feat/university-intelligence-content-moderation]
 
 permissions:
