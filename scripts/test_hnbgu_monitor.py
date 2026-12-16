@@ -9,7 +9,7 @@ from hnbgu_content_router import validate_academic_content
 from hnbgu_monitor import normalize_monitor_item_row, save_monitor_items
 
 from hnbgu_monitor import (
-    allowed_url, build_notice_payload, canonical_url, classify, classify_content, PDF_SESSION,
+    allowed_url, build_notice_payload, canonical_url, classify, classify_content, DISCOVERY_SEEDS, PDF_SESSION,
     contains_devanagari, hide_legacy_hindi_auto_notices, is_hindi_locale_url, is_video_url, extract_sitemap_locations, find_pdf_link, is_academic_document_candidate,
     is_academic_scan_reusable, hide_existing_notice, is_navigation_only_label, is_calendar_event_candidate, is_listing_source_page, is_relevant_source, is_recent_source_item, source_item_key, should_hold_document_for_review, should_suppress_notice_feed, build_live_progress_payload, build_structured_failure_review, is_student_academic_document_candidate,
     parse_date, parse_source_page, dispatch_pending_notifications, publish_notice, build_notification_digest_payload, publish_structured_academic_content, source_version_fingerprint, SESSION, run, upload_pdf, should_retry_private_pdf_attachment,
@@ -17,6 +17,11 @@ from hnbgu_monitor import (
 
 
 class HnbguMonitorTests(unittest.TestCase):
+    def test_source_discovery_does_not_probe_the_known_missing_sitemap_endpoint(self):
+        self.assertNotIn("https://www.hnbgu.ac.in/sitemap.xml", DISCOVERY_SEEDS)
+        self.assertIn("https://www.hnbgu.ac.in/index.php/sitemap", DISCOVERY_SEEDS)
+        self.assertIn("https://www.hnbgu.ac.in/", DISCOVERY_SEEDS)
+
     def test_notification_worker_sends_secret_api_key_without_bearer_jwt(self):
         class FakeResponse:
             ok = True
@@ -580,7 +585,7 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertIn("Audience review required", result["scope"])
         self.assertNotIn("bsc_micro", result["audience"].get("courseIds", []))
 
-    def test_failed_academic_scan_cache_expires_after_one_monitor_interval(self):
+    def test_failed_academic_scan_cache_uses_six_hour_backoff(self):
         now = 3_000_000
         cached_failure = {
             "source_version": "source-v2",
@@ -590,7 +595,7 @@ class HnbguMonitorTests(unittest.TestCase):
         expired_failure = {
             "source_version": "source-v2",
             "status": "FAILED",
-            "scanned_at": now - 21 * 60 * 1000,
+            "scanned_at": now - 6 * 60 * 60 * 1000 - 1,
         }
         self.assertTrue(is_academic_scan_reusable(cached_failure, "source-v2", now_ms=now))
         self.assertFalse(is_academic_scan_reusable(expired_failure, "source-v2", now_ms=now))
@@ -608,12 +613,12 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertTrue(kwargs["json"]["is_hidden"])
         self.assertFalse(kwargs["json"]["notify_students"])
 
-    def test_academic_scan_cache_reuses_success_and_retries_failure_after_interval(self):
+    def test_academic_scan_cache_reuses_success_and_backs_off_failed_scans(self):
         now = 2_000_000
         parsed = {"source_version": "v1", "status": "PARSED", "scanned_at": now - 1000}
         no_match = {"source_version": "v1", "status": "NO_MATCH", "scanned_at": now - 1000}
         recent_failure = {"source_version": "v1", "status": "FAILED", "scanned_at": now - 60_000}
-        old_failure = {"source_version": "v1", "status": "FAILED", "scanned_at": now - 25 * 60_000}
+        old_failure = {"source_version": "v1", "status": "FAILED", "scanned_at": now - 6 * 60 * 60_000 - 1}
         self.assertTrue(is_academic_scan_reusable(parsed, "v1", now_ms=now))
         self.assertTrue(is_academic_scan_reusable(no_match, "v1", now_ms=now))
         self.assertTrue(is_academic_scan_reusable(recent_failure, "v1", now_ms=now))
