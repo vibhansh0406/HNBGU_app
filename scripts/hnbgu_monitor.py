@@ -1400,22 +1400,54 @@ def download_pdf(url: str) -> bytes | None:
         response.close()
 
 
-def upload_pdf(api_url: str, service_key: str, data: bytes) -> str:
+STORAGE_UPLOAD_MAX_ATTEMPTS = 4
+STORAGE_UPLOAD_RETRYABLE_STATUS = {408, 425, 429, 500, 502, 503, 504, 520, 522, 524}
+
+
+def upload_pdf(api_url: str, service_key: str, data: bytes) -> tuple[str, str]:
+    """Upload a content-addressed PDF with bounded retries for transient storage failures."""
     digest = hashlib.sha256(data).hexdigest()
     path = f"official/{digest}.pdf"
-    response = SESSION.post(
-        f"{api_url}/storage/v1/object/{BUCKET}/{path}",
-        headers={
-            "apikey": service_key,
-            "Authorization": f"Bearer {service_key}",
-            "Content-Type": "application/pdf",
-            "x-upsert": "true",
-        },
-        data=data,
-        timeout=120,
-    )
-    response.raise_for_status()
-    return f"{api_url}/storage/v1/object/authenticated/{BUCKET}/{path}", digest
+    url = f"{api_url}/storage/v1/object/{BUCKET}/{path}"
+    headers = {
+        "apikey": service_key,
+        "Authorization": f"Bearer {service_key}",
+        "Content-Type": "application/pdf",
+        "x-upsert": "true",
+    }
+
+    for attempt in range(STORAGE_UPLOAD_MAX_ATTEMPTS):
+        try:
+            response = SESSION.post(
+                url,
+                headers=headers,
+                data=data,
+                timeout=120,
+            )
+            if response.status_code in STORAGE_UPLOAD_RETRYABLE_STATUS:
+                if attempt == STORAGE_UPLOAD_MAX_ATTEMPTS - 1:
+                    response.raise_for_status()
+                print(
+                    f"WARNING transient storage upload HTTP {response.status_code}; "
+                    f"retrying attempt {attempt + 2}/{STORAGE_UPLOAD_MAX_ATTEMPTS}"
+                )
+                response.close()
+                time.sleep(2 ** attempt)
+                continue
+
+            # Permanent client/auth errors are raised immediately, without retries.
+            response.raise_for_status()
+            return f"{api_url}/storage/v1/object/authenticated/{BUCKET}/{path}", digest
+        except (requests.exceptions.ConnectionError, requests.exceptions.Timeout) as exc:
+            if attempt == STORAGE_UPLOAD_MAX_ATTEMPTS - 1:
+                raise
+            print(
+                f"WARNING transient storage connection failure ({type(exc).__name__}); "
+                f"retrying attempt {attempt + 2}/{STORAGE_UPLOAD_MAX_ATTEMPTS}"
+            )
+            time.sleep(2 ** attempt)
+
+    raise RuntimeError("Private PDF storage upload exhausted retry attempts.")
 
 
 def build_notice_payload(item: dict, source_key: str, attachment_url: str,
