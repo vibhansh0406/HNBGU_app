@@ -184,16 +184,7 @@ fun FlagshipAppHeader(
                         fontWeight = FontWeight.Bold,
                         color = FlagshipBrand
                     )
-                    Spacer(Modifier.width(6.dp))
-                    Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = C1Radius.pill) {
-                        Text(
-                            "HNBGU",
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
+
                 }
                 collapsedTitle?.let { title ->
                     Text(
@@ -230,34 +221,41 @@ fun FlagshipAppHeader(
                 }
             }
             if (showNotifications) {
-                AnimatedVisibility(
-                    visible = unreadCount > 0,
-                    enter = scaleIn(spring(dampingRatio = 0.45f)) + fadeIn(),
-                    exit = scaleOut() + fadeOut()
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .padding(4.dp)
-                            .widthIn(min = 16.dp).heightIn(min = 16.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.error),
-                        contentAlignment = Alignment.Center
+                Box(modifier = Modifier.size(C1Height.touch)) {
+                    IconButton(
+                        onClick = onNotifications,
+                        modifier = Modifier.fillMaxSize()
                     ) {
-                        Text(
-                            text = if (unreadCount > 9) "9+" else unreadCount.toString(),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onError,
-                            fontWeight = FontWeight.Bold
+                        Icon(
+                            Icons.Default.Notifications,
+                            contentDescription = notificationsLabel,
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(23.dp)
                         )
                     }
-                }
-                IconButton(onClick = onNotifications, modifier = Modifier.size(C1Height.touch)) {
-                    Icon(
-                        Icons.Default.Notifications,
-                        contentDescription = notificationsLabel,
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(23.dp)
-                    )
+                    AnimatedVisibility(
+                        visible = unreadCount > 0,
+                        modifier = Modifier.align(Alignment.TopEnd),
+                        enter = scaleIn(spring(dampingRatio = 0.45f)) + fadeIn(),
+                        exit = scaleOut() + fadeOut()
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .padding(top = 2.dp, end = 2.dp)
+                                .widthIn(min = 18.dp)
+                                .heightIn(min = 18.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.error),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (unreadCount > 99) "99+" else unreadCount.toString(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onError,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
                 }
             }
             IconButton(
