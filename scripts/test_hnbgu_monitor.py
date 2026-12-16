@@ -635,12 +635,19 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertTrue(is_academic_scan_reusable(review, "v1", now_ms=now))
         self.assertTrue(is_academic_scan_reusable(calendar, "v1", now_ms=now))
 
-    def test_calendar_ai_only_runs_for_actual_calendar_documents(self):
+    def test_calendar_ai_includes_hnbgu_academic_events_not_titled_calendar(self):
         self.assertTrue(is_calendar_event_candidate("HNBGU Academic Calendar 2026-27"))
         self.assertTrue(is_calendar_event_candidate("Holiday List for University"))
-        self.assertFalse(is_calendar_event_candidate("Final Date Sheet of Odd Semester Professional Courses"))
+        self.assertTrue(is_calendar_event_candidate("Final Date Sheet of Odd Semester Professional Courses"))
+        self.assertTrue(is_calendar_event_candidate("Commencement of classes for B.Tech 1st Semester"))
+        self.assertTrue(is_calendar_event_candidate("Commencement of B.Ed First Semester"))
+        self.assertTrue(is_calendar_event_candidate("B.Ed/M.Ed IV Semester session commencement"))
+        self.assertTrue(is_calendar_event_candidate(
+            "Revised examination time table", "https://www.hnbgu.ac.in/main-examination"
+        ))
         self.assertFalse(is_calendar_event_candidate("Assignment Submission Deadline Semester 2"))
         self.assertFalse(is_calendar_event_candidate("BSc CS Semester 1 Syllabus"))
+        self.assertFalse(is_calendar_event_candidate("Faculty recruitment interview schedule"))
 
     def test_exam_form_exam_center_and_internal_assessment_documents_are_ai_candidates(self):
         self.assertTrue(is_student_academic_document_candidate(
