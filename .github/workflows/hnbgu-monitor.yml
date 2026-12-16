@@ -50,6 +50,16 @@ jobs:
           cache: pip
       - name: Install monitor dependencies
         run: |
+          set -euo pipefail
+          # Ubuntu hosted runners may include an optional Microsoft package feed
+          # that intermittently returns 403. It is not needed by this monitor;
+          # disable only that feed so Ubuntu's official package indexes still update.
+          for source in /etc/apt/sources.list.d/*; do
+            if [ -f "$source" ] && grep -qi 'packages.microsoft.com' "$source"; then
+              echo "Disabling unavailable optional package feed: $source"
+              sudo mv "$source" "$source.disabled"
+            fi
+          done
           sudo apt-get update
           sudo apt-get install -y tesseract-ocr
           python -m pip install --disable-pip-version-check requests beautifulsoup4 pypdf pdfplumber pymupdf pytesseract
