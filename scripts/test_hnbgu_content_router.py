@@ -140,6 +140,7 @@ class AcademicContentValidationTests(unittest.TestCase):
         self.assertEqual(len(result["exams"]), 1)
         self.assertEqual(result["exams"][0]["audience"]["courseIds"], ["bba"])
         self.assertEqual(result["exams"][0]["audience"]["semesters"], [7])
+        self.assertEqual(result["exams"][0]["room_or_center"], "")
         self.assertEqual(result["review"], [])
 
     def test_numeric_semester_not_present_for_course_stays_in_review(self):
@@ -175,6 +176,7 @@ class AcademicContentValidationTests(unittest.TestCase):
             "date": "2026-12-16",
             "time": "02.00PM to 05.00PM",
             "subject_code": "937145",
+            "venue": "09-01-2027",
             "confidence": 0.96,
         }]}
         result = validate_academic_content(
