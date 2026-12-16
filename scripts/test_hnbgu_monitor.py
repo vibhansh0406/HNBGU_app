@@ -686,6 +686,15 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertTrue(routed["audience_review_required"])
         self.assertEqual(routed["scope"], classification["scope"])
 
+    def test_faculty_recruitment_exam_schedule_stays_out_of_student_reference_routing(self):
+        title = "Faculty Recruitment Exam Schedule"
+        classification = classify_content(title, "")
+        routed = apply_official_reference_routing(
+            classification, title, "https://www.hnbgu.ac.in/recruitment-exam-schedule.pdf"
+        )
+        self.assertEqual(routed["audience_review_required"], classification["audience_review_required"])
+        self.assertEqual(routed["scope"], classification["scope"])
+
     def test_reference_routing_does_not_override_unrelated_staff_notice_review(self):
         title = "Recruitment of Assistant Registrar"
         classification = classify_content(title, "")
