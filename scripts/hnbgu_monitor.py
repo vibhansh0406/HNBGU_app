@@ -1655,9 +1655,9 @@ def dispatch_pending_notifications(api_url: str, service_key: str) -> tuple[int,
         try:
             push = SESSION.post(
                 f"{api_url}/functions/v1/send-notification",
-                # Supabase sb_secret_* keys are API keys, not JWTs. Keep the worker
-                # credential in apikey only; send-notification validates it itself.
-                headers={"apikey": service_key, "Content-Type": "application/json"},
+                # Legacy service_role is a project-signed JWT; the Edge Gateway
+                # verifies it, then the function recognizes its verified role claim.
+                headers={**supabase_headers(service_key), "Authorization": f"Bearer {service_key}"},
                 json=row["payload"],
                 timeout=90,
             )
