@@ -2921,10 +2921,21 @@ def validate_sources() -> int:
         failures += 1
         print(f"ERROR validating dynamic discovery: {exc}")
     source_pages = list(dict.fromkeys(source_pages))[:25]
-    print(f"Validating {len(source_pages)} fixed/discovered source pages (bounded CI smoke test)")
+    print(f"Validating {len(source_pages)} fixed/discovered source pages concurrently (bounded CI smoke test)")
+    # Match production's bounded parallel fetch strategy; sequential CI validation
+    # can otherwise spend many minutes waiting on unrelated slow university pages.
+    with ThreadPoolExecutor(max_workers=SOURCE_FETCH_WORKERS) as executor:
+        page_futures = {
+            source_page: executor.submit(
+                parse_source_page,
+                source_page,
+                allow_anchor_fallback=source_page not in SOURCES,
+            )
+            for source_page in source_pages
+        }
     for source_page in source_pages:
         try:
-            items = parse_source_page(source_page, allow_anchor_fallback=source_page not in SOURCES)
+            items = page_futures[source_page].result()
             page_links = sum(1 for item in items if item["source_link"])
             discovered += len(items)
             linked += page_links
