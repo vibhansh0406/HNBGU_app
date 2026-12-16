@@ -70,7 +70,7 @@ jobs:
       - name: Validate live official HNBGU listing pages (read-only)
         if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.mode == 'diagnostic')
         working-directory: scripts
-        run: python hnbgu_monitor.py --validate-sources
+        run: timeout 90s python hnbgu_monitor.py --validate-sources
       - name: Validate production ingestion configuration
         if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'production')
         env:
