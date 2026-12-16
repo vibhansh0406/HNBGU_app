@@ -248,6 +248,32 @@ def is_deterministic_calendar_document(title: str, source_url: str = "") -> bool
     ))
 
 
+def apply_official_reference_routing(classification: dict, title: str, source_url: str = "") -> dict:
+    """Keep official date-sheet/holiday/exam-centre PDFs visible without urgent pushes.
+
+    Their calendar rows are separately parsed and audience-scoped; the PDF itself
+    remains available as an official reference in the student notice feed.
+    """
+    result = dict(classification)
+    if not (
+        is_deterministic_calendar_document(title, source_url)
+        or is_exam_center_document(title, source_url)
+    ):
+        return result
+    audience = result.get("audience") or {"isEntireUniversity": True}
+    result["audience"] = audience
+    result["audience_review_required"] = False
+    result["audience_review_reason"] = ""
+    result["scope"] = "Official HNBGU reference"
+    result["notify"] = False
+    result["important"] = False
+    result["notify_reason"] = "Urgent push suppressed; the official PDF remains in the normal updates digest."
+    result["routing_reason"] = (
+        "Official reference PDF is visible in notices; individual calendar events retain their verified course/semester audience."
+    )
+    return result
+
+
 def is_calendar_event_candidate(title: str, source_url: str = "") -> bool:
     """Select official documents likely to contain dated university/student events.
 
@@ -2384,6 +2410,9 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                 classification = classify_content(
                     item["title"],
                     pdf_text + " " + item["source_page_url"] + " " + item["source_link"],
+                )
+                classification = apply_official_reference_routing(
+                    classification, item["title"], item["source_link"] or item["source_page_url"]
                 )
                 # Historical backfills and records without a verifiable publish date
                 # remain silent. The feed still receives them normally.
