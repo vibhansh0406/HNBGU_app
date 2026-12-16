@@ -154,6 +154,10 @@ def _has_course_semester_evidence(source: str, course_ids: list[str], semester: 
             window = normalized_source[max(0, match.start() - 100):min(len(normalized_source), match.end() + 240)]
             if semester_marker.search(window):
                 return True
+            # Some tabular HNBGU PDFs use compact headings such as "BBA VII"
+            # or "B.Sc. (IT) II Sem." rather than "BBA Semester VII".
+            if _semester_after_course_heading(normalized_source[match.end():match.end() + 80]) == semester:
+                return True
     return False
 
 def _validated_scope(item: dict, title: str, source: str):
