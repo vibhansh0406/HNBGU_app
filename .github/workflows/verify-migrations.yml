@@ -80,8 +80,7 @@ jobs:
             supabase/migrations/20261216060329_sync_fingerprint.sql \
             supabase/migrations/20261216060332_sync_fingerprint_tombstones.sql \
             supabase/migrations/20261216060431_university_content_moderation_followup.sql \
-            supabase/migrations/20261216060439_hnbgu_monitor_terminal_followup.sql \
-          do
+            supabase/migrations/20261216060439_hnbgu_monitor_terminal_followup.sql; do
             echo "Applying $f"
             psql "$DB" -v ON_ERROR_STOP=1 -f "$f"
           done
