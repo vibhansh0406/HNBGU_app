@@ -175,6 +175,21 @@ class AcademicDocumentTests(unittest.TestCase):
         )
         self.assertEqual(events, [])
 
+    def test_incidental_holiday_mention_does_not_turn_exam_date_sheet_into_holidays(self):
+        events = parse_tables_to_events(
+            [[["Date", "Day", "Paper"], ["19-12-2026", "Saturday", "Financial Management"]]],
+            "Final Date Sheet Professional Courses",
+            "date-sheet-holiday-footnote",
+            "https://hnbgu.ac.in/files/final-date-sheet.pdf",
+            "https://hnbgu.ac.in/examination",
+            "c" * 64,
+            page_text="Students should check the university holiday notice before travel.",
+            table_contexts=["BBA Third Semester"],
+        )
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["event_type"], "EXAM")
+        self.assertEqual(events[0]["course_code"], "bba")
+
     def test_holiday_is_university_wide(self):
         events = parse_tables_to_events(
             [[["Date", "Occasion"], ["25/12/2026", "Christmas Day"]]],
