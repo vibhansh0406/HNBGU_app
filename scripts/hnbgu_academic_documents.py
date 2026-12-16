@@ -232,7 +232,7 @@ def course_scope(value: str, context: str = "") -> tuple[list[str], str] | None:
 
     # Anthropology is explicitly shared by the M.Sc. and M.A. cohort.
     if re.search(r"\banthropology\b", text, re.I) and re.search(
-        r"\b(?:m\.?\s*sc\.?\s*/\s*m\.?\s*a\.?|msc\s*/\s*ma|m\.?\s*a\.?\s*/\s*m\.?\s*sc\.?)\b",
+        r"(?:m\.?\s*sc\.?\s*/\s*m\.?\s*a\.?|msc\s*/\s*ma|m\.?\s*a\.?\s*/\s*m\.?\s*sc\.?)",
         text,
         re.I,
     ):
@@ -285,6 +285,13 @@ def course_scope(value: str, context: str = "") -> tuple[list[str], str] | None:
         for pattern, ids, name in PG_COURSE_RULES:
             if pattern.search(table_context):
                 return list(ids), name
+
+    if re.search(r"\bB\.?\s*A\.?\s*[-/]?\s*B\.?\s*Ed\.?\b", text, re.I):
+        return ["ba_bed"], "B.A.-B.Ed. Integrated"
+    if re.search(r"\bB\.?\s*Sc\.?\s*[-/]?\s*B\.?\s*Ed\.?\b", text, re.I):
+        return ["bsc_bed"], "B.Sc.-B.Ed. Integrated"
+    if re.search(r"\bB\.?\s*Com\.?\s*[-/]?\s*B\.?\s*Ed\.?\b", text, re.I):
+        return ["bcom_bed"], "B.Com.-B.Ed. Integrated"
 
     # Only interpret branch abbreviations as B.Tech. when the programme itself
     # is explicitly named. Bare "(CSE/IT)" also appears in BCA/B.Sc. IT sheets.
