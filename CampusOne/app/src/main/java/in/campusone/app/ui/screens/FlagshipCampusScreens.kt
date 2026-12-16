@@ -92,7 +92,7 @@ private val CampusPageBorder: Color
     @Composable get() = MaterialTheme.colorScheme.outlineVariant
 
 @Composable
-fun FlagshipCampusCommunityOverview(
+fun FlagshipCampusHubOverview(
     uiState: StudyAndCampusUiState,
     onBack: () -> Unit,
     onOpenEvents: () -> Unit,
@@ -107,7 +107,7 @@ fun FlagshipCampusCommunityOverview(
     val contacts = uiState.directoryContacts
     Column(modifier = Modifier.fillMaxSize().background(CampusPageCanvas)) {
         FlagshipSubHeader(
-            title = "Campus & Community",
+            title = "Campus Hub",
             onBack = onBack,
             subtitle = "Birla & Chauras campus life and utilities"
         )
