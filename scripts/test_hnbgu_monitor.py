@@ -1160,10 +1160,10 @@ class HnbguMonitorTests(unittest.TestCase):
     def test_monitor_item_rows_strip_postgres_incompatible_null_bytes(self):
         normalized = normalize_monitor_item_row({
             "run_id": "run-uuid",
-            "title": "Recorded\\x00 lecture",
-            "audience": {"course": "B.Sc.\\x00 Botany"},
-            "ai_response": "model\\x00 output",
-            "extracted_events": [{"title": "Exam\\x00 date"}],
+            "title": "Recorded\x00 lecture",
+            "audience": {"course": "B.Sc.\x00 Botany"},
+            "ai_response": "model\x00 output",
+            "extracted_events": [{"title": "Exam\x00 date"}],
         })
         self.assertEqual(normalized["title"], "Recorded lecture")
         self.assertEqual(normalized["audience"]["course"], "B.Sc. Botany")
