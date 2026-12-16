@@ -45,6 +45,7 @@ SOURCES = (
     "https://www.hnbgu.ac.in/index.php/main-examination",
     "https://www.hnbgu.ac.in/index.php/professional-examination",
     "https://www.hnbgu.ac.in/index.php/academic-calendar",
+    "https://hnbgu.ac.in/admission-prospectus",
     *(f"https://www.hnbgu.ac.in/notification-circulars?page={page}" for page in range(3)),
     *(f"https://www.hnbgu.ac.in/appointment?page={page}" for page in range(3)),
     "https://www.hnbgu.ac.in/allwhatsnew",
