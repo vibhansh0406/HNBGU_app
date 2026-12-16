@@ -72,6 +72,9 @@ fun SuperAdminMonitorTerminalScreen(
             else -> state.monitorItems
         }
     }
+    val reviewNeedsAssignment = state.academicReviewQueue.count { it.text("task_status").ifBlank { "UNASSIGNED" } == "UNASSIGNED" }
+    val reviewInProgress = state.academicReviewQueue.count { it.text("task_status") in setOf("ASSIGNED", "IN_REVIEW") }
+    val reviewSubmitted = state.academicReviewQueue.count { it.text("task_status") == "SUBMITTED" }
 
     LaunchedEffect(selectedRunId) {
         viewModel.refreshMonitorTerminal(selectedRunId.takeIf { it.isNotBlank() })
@@ -263,6 +266,16 @@ fun SuperAdminMonitorTerminalScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+        }
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                ReviewQueueMetric("Unassigned", reviewNeedsAssignment, MaterialTheme.colorScheme.errorContainer, Modifier.weight(1f))
+                ReviewQueueMetric("With moderators", reviewInProgress, MaterialTheme.colorScheme.secondaryContainer, Modifier.weight(1f))
+                ReviewQueueMetric("Submitted", reviewSubmitted, MaterialTheme.colorScheme.tertiaryContainer, Modifier.weight(1f))
             }
         }
         if (state.academicReviewQueue.isEmpty()) {
@@ -464,6 +477,27 @@ private fun DocumentTraceCard(item: Map<String, Any>) {
 }
 
 @Composable
+private fun ReviewQueueMetric(
+    label: String,
+    count: Int,
+    containerColor: androidx.compose.ui.graphics.Color,
+    modifier: Modifier = Modifier
+) {
+    ElevatedCard(
+        modifier = modifier,
+        colors = CardDefaults.elevatedCardColors(containerColor = containerColor)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(count.toString(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
 private fun AcademicReviewCard(
     item: Map<String, Any>,
     moderators: List<Map<String, Any>>,
@@ -504,6 +538,15 @@ private fun AcademicReviewCard(
             }
             TraceField("AI / review reason", item.text("reason"))
             TraceField("Original source", item.text("source_url"))
+            TraceField("Extraction status", payload["extraction_status"]?.toString().orEmpty())
+            TraceField(
+                "AI provider / model",
+                listOf(payload["ai_provider"]?.toString().orEmpty(), payload["ai_model"]?.toString().orEmpty())
+                    .filter { it.isNotBlank() }.joinToString(" / ")
+            )
+            TraceField("Extraction failure", payload["failure_reason"]?.toString().orEmpty())
+            val attempts = payload["ai_attempts"]?.toString().orEmpty()
+            if (attempts.isNotBlank() && attempts != "[]") TraceField("AI fallback attempts", attempts.take(1200))
             val preview = payload["pdf_text_preview"]?.toString().orEmpty()
             if (preview.isNotBlank()) {
                 TraceField("Extracted document text", preview.take(2600))
@@ -513,6 +556,8 @@ private fun AcademicReviewCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+            val aiResponse = payload["ai_response"]?.toString().orEmpty()
+            if (aiResponse.isNotBlank()) TraceField("AI response preview", aiResponse.take(1400))
             val response = item["moderator_response"]?.toString().orEmpty()
             if (response.isNotBlank() && response != "{}") {
                 TraceField("Moderator verification data", response.take(1600))
