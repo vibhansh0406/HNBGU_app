@@ -39,6 +39,8 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import `in`.campusone.app.ui.viewmodel.AdminViewModel
+import `in`.campusone.app.ui.components.CampusVideoPlayer
+import `in`.campusone.app.ui.components.campusVideoEmbedUrl
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -71,7 +73,7 @@ fun SuperAdminMonitorTerminalScreen(
     LaunchedEffect(selectedRunId) {
         viewModel.refreshMonitorTerminal(selectedRunId.takeIf { it.isNotBlank() })
         while (isActive) {
-            delay(15_000)
+            delay(30_000)
             viewModel.refreshMonitorTerminal(selectedRunId.takeIf { it.isNotBlank() })
         }
     }
@@ -90,7 +92,7 @@ fun SuperAdminMonitorTerminalScreen(
                 Column(modifier = Modifier.weight(1f)) {
                     Text("HNBGU Monitor", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text(
-                        "Execution terminal · auto-refresh every 15 seconds",
+                        "Execution terminal · auto-refresh every 30 seconds",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -110,7 +112,7 @@ fun SuperAdminMonitorTerminalScreen(
                     colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
                 ) {
                     Text(
-                        "Telemetry read failed: $error",
+                        if (error.startsWith("Details unavailable:")) "Some monitor details could not load: ${error.removePrefix("Details unavailable: ")}" else "Monitor telemetry unavailable: $error",
                         modifier = Modifier.padding(14.dp),
                         color = MaterialTheme.colorScheme.onErrorContainer
                     )
@@ -391,6 +393,8 @@ private fun TerminalLine(time: String, stage: String, level: String, message: St
 @Composable
 private fun DocumentTraceCard(item: Map<String, Any>) {
     val decision = item.text("decision")
+    val sourceUrl = item.text("source_url").ifBlank { item.text("document_url") }
+    val videoUrl = remember(sourceUrl) { sourceUrl.takeIf { campusVideoEmbedUrl(it) != null } }
     ElevatedCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.Top) {
@@ -415,11 +419,12 @@ private fun DocumentTraceCard(item: Map<String, Any>) {
             TraceField("Push decision", item.text("notify_reason"))
             TraceField("Audience JSON", item["audience"]?.toString().orEmpty())
             TraceField("Source page", item.text("source_page_url"))
-            TraceField("Document URL", item.text("document_url").ifBlank { item.text("source_url") })
-            if (item.int("pdf_bytes") > 0) TraceField("PDF", "${item.int("pdf_bytes")} bytes · ${item.text("source_hash").take(18)}")
-            if (item.text("pdf_text_preview").isNotBlank()) {
-                TraceField("Extracted PDF text preview", item.text("pdf_text_preview").take(1200))
+            if (sourceUrl.isNotBlank()) TraceField(if (videoUrl != null) "Video source" else "Document URL", sourceUrl)
+            if (videoUrl != null) {
+                Text("VIDEO PREVIEW", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                CampusVideoPlayer(sourceUrl = videoUrl)
             }
+            if (item.int("pdf_bytes") > 0) TraceField("PDF", "${item.int("pdf_bytes")} bytes · ${item.text("source_hash").take(18)}")
             HorizontalDivider()
             Text("ACADEMIC CALENDAR / AI TRACE", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
             TraceField("AI status", item.text("ai_status").ifBlank { "Not recorded" })
@@ -427,9 +432,6 @@ private fun DocumentTraceCard(item: Map<String, Any>) {
             if (item["ai_attempts"]?.toString()?.let { it.isNotBlank() && it != "[]" } == true) {
                 TraceField("Provider / model fallback attempts", item["ai_attempts"]?.toString().orEmpty().take(1800))
             }
-            if (item.text("ai_response").isNotBlank()) TraceField("Model response", item.text("ai_response").take(2200))
-            val extracted = item["extracted_events"]?.toString().orEmpty()
-            if (extracted.isNotBlank() && extracted != "[]") TraceField("Validated event rows", extracted.take(2200))
             if (item.text("result_reason").isNotBlank()) TraceField("Decision", item.text("result_reason"))
             if (item.text("error").isNotBlank()) TraceField("Error", item.text("error"), isError = true)
         }
