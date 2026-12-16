@@ -1157,8 +1157,18 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertEqual(len(post.call_args_list[1].kwargs["json"]), 1)
         self.assertEqual(len(post.call_args_list[2].kwargs["json"]), 1)
 
-
-
+    def test_monitor_item_rows_strip_postgres_incompatible_null_bytes(self):
+        normalized = normalize_monitor_item_row({
+            "run_id": "run-uuid",
+            "title": "Recorded\\x00 lecture",
+            "audience": {"course": "B.Sc.\\x00 Botany"},
+            "ai_response": "model\\x00 output",
+            "extracted_events": [{"title": "Exam\\x00 date"}],
+        })
+        self.assertEqual(normalized["title"], "Recorded lecture")
+        self.assertEqual(normalized["audience"]["course"], "B.Sc. Botany")
+        self.assertEqual(normalized["ai_response"], "model output")
+        self.assertEqual(normalized["extracted_events"][0]["title"], "Exam date")
 
     def test_youtube_video_links_are_excluded_from_notice_rows(self):
         row = BeautifulSoup(
@@ -1167,6 +1177,9 @@ class HnbguMonitorTests(unittest.TestCase):
             "html.parser",
         ).tr
         self.assertTrue(is_video_url("https://youtu.be/abc123"))
+        self.assertTrue(is_video_url("https://vimeo.com/123456789"))
+        self.assertTrue(is_video_url("https://www.dailymotion.com/video/x8abcde"))
+        self.assertTrue(is_video_url("https://dai.ly/x8abcde"))
         self.assertEqual(find_pdf_link(row, "https://www.hnbgu.ac.in/notification-circulars"), "")
 
         class FakeResponse:
