@@ -303,7 +303,7 @@ def _event_payload(source_document_key, source_url, source_page_url, source_hash
         "event_date": event_date,
         # Present only on revised timetables that explicitly label a prior date.
         # The SQL publish RPC uses this to remove the superseded exam event atomically.
-        "supersedes_date": supersedes_date or "",
+        "supersedes_date": supersedes_date,
         "event_type": event_type,
         "audience": audience_for(ids or None, semester, all_courses=all_courses),
         "course_code": ids[0] if len(ids) == 1 else "",
