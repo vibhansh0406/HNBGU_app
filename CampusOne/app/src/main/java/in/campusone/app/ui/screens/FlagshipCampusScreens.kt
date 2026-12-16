@@ -636,9 +636,18 @@ fun FlagshipCampusDirectoryScreen(
                 else -> contact.category.equals(category, true)
             }) &&
             (query.isBlank() || listOf(contact.name, contact.designation, contact.department, contact.officeLocation, contact.phone, contact.email).any { it.contains(query, true) })
-    }.sortedWith(compareByDescending<DirectoryContactEntity> { it.isEmergencyOrImportant }.thenBy { it.department }.thenBy { it.name })
-    val emergency = filtered.filter { it.isEmergencyOrImportant }
-    val regular = filtered.filterNot { it.isEmergencyOrImportant }
+    }.sortedWith(
+        compareByDescending<DirectoryContactEntity> { it.isEmergencyOrImportant && it.phone.isNotBlank() }
+            .thenByDescending { it.phone.isNotBlank() }
+            .thenByDescending { it.isEmergencyOrImportant }
+            .thenBy { it.department }
+            .thenBy { it.name }
+    )
+    // The first section is reserved for genuinely actionable priority contacts:
+    // an official priority designation plus a published phone number.
+    val emergency = filtered.filter { it.isEmergencyOrImportant && it.phone.isNotBlank() }
+    val priorityIds = emergency.mapTo(mutableSetOf()) { it.id }
+    val regular = filtered.filterNot { it.id in priorityIds }
     val grouped = regular.groupBy { it.department }
 
     Column(modifier = Modifier.fillMaxSize().background(CampusPageCanvas)) {
