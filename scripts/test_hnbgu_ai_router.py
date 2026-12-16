@@ -2,7 +2,7 @@ import os
 import unittest
 from unittest.mock import patch
 
-from hnbgu_ai_router import chat_completion, has_configured_provider_key, PROVIDERS
+from hnbgu_ai_router import AIProviderError, chat_completion, has_configured_provider_key, PROVIDERS
 
 
 class FakeResponse:
@@ -19,6 +19,7 @@ class FakeSession:
     def __init__(self, post_responses, catalogue=None):
         self.post_responses = list(post_responses)
         self.posted_models = []
+        self.posted_payloads = []
         self.catalogue = catalogue
 
     def get(self, *args, **kwargs):
@@ -30,6 +31,7 @@ class FakeSession:
     def post(self, url, **kwargs):
         model = kwargs["json"]["model"]
         self.posted_models.append((url, model))
+        self.posted_payloads.append(dict(kwargs.get("json") or {}))
         return self.post_responses.pop(0)
 
 
@@ -41,6 +43,57 @@ class AIRouterTests(unittest.TestCase):
             "HNBGU_GROQ_MODELS", "HNBGU_OPENROUTER_MODELS", "HNBGU_CLOUDFLARE_MODELS",
         ):
             os.environ.pop(key, None)
+
+    def test_groq_gpt_oss_uses_current_token_parameter_and_hides_reasoning(self):
+        os.environ.update({
+            "HNBGU_AI_PROVIDER_ORDER": "groq",
+            "GROQ_API_KEY": "test-groq",
+            "HNBGU_GROQ_MODELS": "openai/gpt-oss-120b",
+        })
+        session = FakeSession([
+            FakeResponse(200, {"choices": [{"message": {"content": '{"events":[]}'}}]}),
+        ])
+        result = chat_completion(
+            [{"role": "user", "content": "return JSON"}],
+            max_tokens=2400,
+            response_format={"type": "json_object"},
+            session=session,
+        )
+        payload = session.posted_payloads[0]
+        self.assertEqual(result["_campusone_ai_provider"], "groq")
+        self.assertEqual(payload["max_completion_tokens"], 2400)
+        self.assertNotIn("max_tokens", payload)
+        self.assertIs(payload["include_reasoning"], False)
+        self.assertEqual(payload["response_format"], {"type": "json_object"})
+
+    def test_non_groq_provider_keeps_openai_compatible_max_tokens(self):
+        os.environ.update({
+            "HNBGU_AI_PROVIDER_ORDER": "openrouter",
+            "OPENROUTER_API_KEY": "test-openrouter",
+            "HNBGU_OPENROUTER_MODELS": "router-model",
+        })
+        session = FakeSession([
+            FakeResponse(200, {"choices": [{"message": {"content": "{}"}}]}),
+        ])
+        chat_completion([{"role": "user", "content": "test"}], max_tokens=1234, session=session)
+        payload = session.posted_payloads[0]
+        self.assertEqual(payload["max_tokens"], 1234)
+        self.assertNotIn("max_completion_tokens", payload)
+
+    def test_groq_error_message_is_saved_for_diagnostics(self):
+        os.environ.update({
+            "HNBGU_AI_PROVIDER_ORDER": "groq",
+            "GROQ_API_KEY": "test-groq",
+            "HNBGU_GROQ_MODELS": "llama-3.3-70b-versatile",
+        })
+        session = FakeSession([
+            FakeResponse(400, {"error": {"code": "invalid_request", "message": "Unsupported parameter: max_tokens"}}, text='{"error":{"code":"invalid_request","message":"Unsupported parameter: max_tokens"}}'),
+        ])
+        with self.assertRaises(AIProviderError) as raised:
+            chat_completion([{"role": "user", "content": "test"}], session=session)
+        attempt = next(row for row in raised.exception.attempts if row.get("provider") == "groq" and row.get("model") == "llama-3.3-70b-versatile")
+        self.assertEqual(attempt["error_code"], "invalid_request")
+        self.assertIn("Unsupported parameter", attempt["error_message"])
 
     def test_retired_model_is_skipped_and_next_model_is_used(self):
         os.environ.update({

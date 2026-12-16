@@ -229,8 +229,18 @@ def chat_completion(
                 "model": model,
                 "messages": messages,
                 "temperature": temperature,
-                "max_tokens": max_tokens,
             }
+            # Groq's current API prefers max_completion_tokens. Keep the
+            # OpenAI-compatible max_tokens field for the other providers.
+            if provider.name == "groq":
+                payload["max_completion_tokens"] = max_tokens
+                # GPT-OSS includes reasoning by default; suppress the separate
+                # reasoning field so callers only need to parse final content.
+                # include_reasoning and reasoning_format are mutually exclusive.
+                if model.startswith("openai/gpt-oss-"):
+                    payload["include_reasoning"] = False
+            else:
+                payload["max_tokens"] = max_tokens
             if response_format:
                 payload["response_format"] = response_format
             try:
@@ -254,6 +264,9 @@ def chat_completion(
                     if not isinstance(content, str) or not content.strip():
                         attempt["status"] = "EMPTY_CONTENT"
                         attempt["http_status"] = 200
+                        finish_reason = choices[0].get("finish_reason") if choices and isinstance(choices[0], dict) else None
+                        if finish_reason:
+                            attempt["finish_reason"] = str(finish_reason)[:80]
                         failures.append(f"{provider.name}/{model}: empty chat content")
                         continue
                     if response_format and response_format.get("type") == "json_object":
@@ -274,6 +287,23 @@ def chat_completion(
                     return result
 
                 body = response.text[:1200]
+                # Preserve a bounded, credential-safe provider error summary in
+                # telemetry. This lets us distinguish schema errors from quota
+                # and retired-model failures without logging prompts or secrets.
+                try:
+                    error_payload = response.json()
+                except (ValueError, TypeError):
+                    error_payload = {}
+                provider_error = error_payload.get("error", {}) if isinstance(error_payload, dict) else {}
+                if isinstance(provider_error, dict):
+                    error_code = provider_error.get("code")
+                    error_message = str(provider_error.get("message") or "")
+                    error_message = re.sub(r"(?i)bearer\s+[^\s,;]+", "Bearer [redacted]", error_message)
+                    error_message = re.sub(r"gsk_[A-Za-z0-9_-]+", "[redacted]", error_message)
+                    if error_code:
+                        attempt["error_code"] = str(error_code)[:100]
+                    if error_message:
+                        attempt["error_message"] = error_message[:300]
                 # Some OpenAI-compatible endpoints/models do not implement JSON
                 # response_format. Retry that same model once; the extraction
                 # prompt still requires strict JSON and the caller validates it.
