@@ -853,6 +853,9 @@ class AdminRepository @Inject constructor(
         return supabaseSync.uploadDirectory(item.collegeId, listOf(row))
     }
 
+    suspend fun deleteDirectoryContactRemote(id: String): Boolean =
+        supabaseSync.deleteDirectoryContactRemote(id)
+
     suspend fun deleteDirectoryContacts(ids: List<String>) =
         campusLifeDao.deleteDirectoryContacts(ids)
 
