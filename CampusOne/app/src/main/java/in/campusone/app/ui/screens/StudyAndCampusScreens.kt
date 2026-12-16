@@ -308,10 +308,12 @@ private fun MoreHubBody(
         if (!adminState.identity.isOwner && activeScreen.name.startsWith("SUPER_ADMIN")) {
             onNavigate(MoreSubScreen.HUB)
         }
-        if (activeScreen.name.startsWith("ADMIN_") &&
-            (adminState.identity.isOwner ||
-                (uiState.profile.role != UserRole.ADMIN &&
-                    !(uiState.profile.role == UserRole.MODERATOR && uiState.profile.isModeratorApproved)))) {
+        if (
+            activeScreen.name.startsWith("ADMIN_") &&
+            !adminState.identity.isOwner &&
+            uiState.profile.role != UserRole.ADMIN &&
+            !(uiState.profile.role == UserRole.MODERATOR && uiState.profile.isModeratorApproved)
+        ) {
             onNavigate(MoreSubScreen.HUB)
         }
     }
@@ -763,7 +765,9 @@ private fun MoreHubBody(
 MoreSubScreen.ADMIN_PANEL -> AdminHubScreen(
                         uiState = adminViewModel.uiState.value,
                         viewModel = adminViewModel,
-                        onBack = { onNavigate(MoreSubScreen.HUB) },
+                        onBack = {
+                            onNavigate(if (isSuperAdmin) MoreSubScreen.SUPER_ADMIN else MoreSubScreen.HUB)
+                        },
                         onManageModerators = { onNavigate(MoreSubScreen.ADMIN_MODERATORS) },
                         onNavigate = { route ->
                             onNavigate(when (route) {
@@ -832,6 +836,7 @@ MoreSubScreen.ADMIN_PANEL -> AdminHubScreen(
                                 SuperAdminSection.ANALYTICS -> MoreSubScreen.SUPER_ADMIN_ANALYTICS
                                 SuperAdminSection.ACADEMIC -> MoreSubScreen.SUPER_ADMIN_ACADEMIC
                                 SuperAdminSection.MONITOR -> MoreSubScreen.SUPER_ADMIN_MONITOR
+                                SuperAdminSection.OPERATIONS -> MoreSubScreen.ADMIN_PANEL
                                 SuperAdminSection.OVERVIEW -> MoreSubScreen.SUPER_ADMIN
                             })
                         }
