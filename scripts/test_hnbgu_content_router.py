@@ -54,7 +54,7 @@ class AcademicContentValidationTests(unittest.TestCase):
             "title": "Cell Biology practical record",
             "description": "Submit the practical record.",
             "due_date": "2026-12-20",
-            "course": "Master of Science",
+            "course": "Ph.D. Botany",
             "semester": 2,
             "subject": "Cell Biology",
             "confidence": 0.99,

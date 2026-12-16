@@ -22,6 +22,18 @@ BTECH_BRANCH_RULES = (
     (re.compile(r"\(\s*CSE\s*\)", re.I), ["btech_cse"], "B.Tech. Computer Science"),
     (re.compile(r"\(\s*IT\s*\)", re.I), ["btech_it"], "B.Tech. Information Technology"),
 )
+# Postgraduate programmes have their own cohort IDs. A subject name after the
+# programme (for example, "M.Sc. Botany") must never route the paper to B.Sc.
+PG_COURSE_RULES = (
+    (re.compile(r"\bM\.?\s*A\.?\s*(?:/|&|and)\s*M\.?\s*Sc\.?\b", re.I), ["ma", "msc"], "M.A. / M.Sc. programmes"),
+    (re.compile(r"\b(?:m\.?\s*a\.?|master\s+of\s+arts)\b", re.I), ["ma"], "All M.A. programmes"),
+    (re.compile(r"\b(?:m\.?\s*sc\.?|master\s+of\s+science)\b", re.I), ["msc"], "All M.Sc. programmes"),
+    (re.compile(r"\b(?:m\.?\s*com\.?|master\s+of\s+commerce)\b", re.I), ["mcom"], "All M.Com. programmes"),
+    (re.compile(r"\b(?:m\.?\s*b\.?\s*a\.?|master\s+of\s+business\s+administration)\b", re.I), ["mba"], "MBA"),
+    (re.compile(r"\b(?:m\.?\s*c\.?\s*a\.?|master\s+of\s+computer\s+applications)\b", re.I), ["mca"], "MCA"),
+    (re.compile(r"\b(?:m\.?\s*tech\.?|master\s+of\s+technology)\b", re.I), ["mtech"], "M.Tech."),
+    (re.compile(r"\b(?:m\.?\s*ed\.?|master\s+of\s+education)\b", re.I), ["med"], "M.Ed."),
+)
 COURSE_RULES = (
     # Engineering/professional course patterns must precede generic subject names;
     # otherwise "B.Tech Computer Science" could be mistaken for B.Sc. CS.
@@ -54,6 +66,7 @@ COURSE_RULES = (
     (re.compile(r"\b(yogic\s*science|yoga\s*science)\b", re.I), ["bsc_yogic"], "B.Sc. Yogic Science"),
     (re.compile(r"\b(forestry)\b", re.I), ["bsc_forestry"], "B.Sc. Forestry"),
     (re.compile(r"\b(horticulture)\b", re.I), ["bsc_horti"], "B.Sc. Horticulture"),
+    (re.compile(r"\b(?:b\.?\s*c\.?\s*a\.?|bachelor\s+of\s+computer\s+applications)\b", re.I), ["bca"], "BCA"),
     (re.compile(r"\b(b\.?\s*com\.?|bachelor\s*of\s*commerce)\b", re.I), ["bcom"], "B.Com."),
     (re.compile(r"\b(b\.?\s*b\.?\s*a\.?|business\s*administration)\b", re.I), ["bba"], "BBA"),
     (re.compile(r"\b(b\.?\s*ed\.?|bachelor\s*of\s*education)\b", re.I), ["bed"], "B.Ed."),
@@ -204,18 +217,24 @@ def course_scope(value: str) -> tuple[list[str], str] | None:
     # verified CampusOne catalogue. Do not silently send those rows to B.Sc. CS.
     if re.search(r"\bB\.?\s*Sc\.?\s*\(?\s*CS\s*\)?\s*/\s*B\.?\s*Sc\.?\s*\(?\s*IT\s*\)?\b", text, re.I):
         return None
-    # Do not map postgraduate or unsupported programmes to undergraduate IDs.
-    if re.search(r"\b(ba\s*llb|b\.?\s*a\.?\s*ll\.?\s*b\.?|m\.?\s*(?:sc|a|com|tech|ca|pharm)|mba|mca|ph\.?d|postgraduate|pg|b\.?\s*d\.?\s*s\.?|m\.?\s*d\.?\s*s\.?)\b", text, re.I):
+    # Route recognised postgraduate programmes to their own profile IDs.
+    # Keep law, doctoral and unknown PG programmes fail-closed until their
+    # programme IDs are present in the student catalogue.
+    for pattern, ids, name in PG_COURSE_RULES:
+        if pattern.search(text):
+            return list(ids), name
+    if re.search(r"\b(?:ba\s*llb|b\.?\s*a\.?\s*ll\.?\s*b\.?|ph\.?d|postgraduate|pg|b\.?\s*d\.?\s*s\.?|m\.?\s*d\.?\s*s\.?)\b", text, re.I):
         return None
     has_generic_btech = re.search(
         r"\b(?:b\.?\s*tech\.?|bachelor\s+of\s+technology)(?=\s|$|[.,;:])",
         text, re.I,
     )
-    has_other_undergraduate_programme = re.search(
-        r"\b(?:b\.?\s*(?:sc|a|com|ed|pharm|h\.?m|p\.?ed|lib|ca)\.?|b\.?\s*b\.?\s*a\.?|m\.?\s*ed\.?)\b",
+    has_other_programme = re.search(
+        r"\b(?:b\.?\s*(?:sc|a|com|ed|pharm|h\.?m|p\.?ed|lib|ca|c\.?)\.?|b\.?\s*b\.?\s*a\.?|"
+        r"m\.?\s*(?:a|sc|com|tech|ed|ca|pharm)\.?|m\.?\s*b\.?\s*a\.?)\b",
         text, re.I,
     )
-    if has_generic_btech and has_other_undergraduate_programme:
+    if has_generic_btech and has_other_programme:
         return None
     for pattern, ids, name in COURSE_RULES:
         if pattern.search(text):
@@ -272,7 +291,10 @@ def audience_for(course_ids: list[str] | None, semester: int | None, all_courses
 
 def event_type_for(document_title: str, row_text: str) -> str:
     source = (document_title + " " + row_text).lower()
-    if any(word in source for word in ("holiday", "university closed", "gazetted holiday", "public holiday")):
+    if any(word in source for word in (
+        "holiday", "university closed", "gazetted holiday", "public holiday",
+        "winter break", "summer break", "semester break", "vacation",
+    )):
         return "HOLIDAY"
     if any(word in source for word in ("date sheet", "datesheet", "examination schedule", "exam schedule", "main examination")):
         return "EXAM"
@@ -283,7 +305,7 @@ def event_type_for(document_title: str, row_text: str) -> str:
 
 def _event_payload(source_document_key, source_url, source_page_url, source_hash,
                    event_date, title, description, event_type, course_ids, course_name, semester,
-                   all_courses: bool = False):
+                   all_courses: bool = False, supersedes_date: str | None = None):
     title = normalize_cell(title)
     description = normalize_cell(description)
     if not title or title in {"-", "—", "–", "NA", "N/A"}:
@@ -298,6 +320,9 @@ def _event_payload(source_document_key, source_url, source_page_url, source_hash
         "title": title[:240],
         "description": description[:3000],
         "event_date": event_date,
+        # Present only on revised timetables that explicitly label a prior date.
+        # The SQL publish RPC uses this to remove the superseded exam event atomically.
+        "supersedes_date": supersedes_date,
         "event_type": event_type,
         "audience": audience_for(ids or None, semester, all_courses=all_courses),
         "course_code": ids[0] if len(ids) == 1 else "",
@@ -352,7 +377,16 @@ def parse_tables_to_events(tables, document_title, source_document_key, source_u
         )) and table_scope is None
 
         rows = [[normalize_cell(cell) for cell in (row or [])] for row in table]
+        # Revised HNBGU schedules explicitly label the old date column. Keep it
+        # as supersession metadata, never as a second exam date.
+        previous_date_columns = {
+            index
+            for header_row in rows[:5]
+            for index, cell in enumerate(header_row)
+            if re.search(r"\bprevious\s+date\b", cell, re.I)
+        }
         column_scopes = {}
+        column_contexts = {}
         for header_row in rows[:5]:
             candidates = {
                 i: course_scope(cell)
@@ -361,6 +395,9 @@ def parse_tables_to_events(tables, document_title, source_document_key, source_u
             }
             if candidates:
                 column_scopes = {i: scope for i, scope in candidates.items() if scope is not None}
+                column_contexts = {
+                    i: cell for i, cell in enumerate(header_row) if i in column_scopes
+                }
                 break
 
         current_date = None
@@ -371,6 +408,10 @@ def parse_tables_to_events(tables, document_title, source_document_key, source_u
                 for parsed in dates_in_text(cell)
             ]
             first_date = next((parsed for index, parsed in date_cells if index == 0), None)
+            previous_date = next(
+                (parsed for index, parsed in date_cells if index in previous_date_columns),
+                None,
+            )
             if first_date:
                 current_date = first_date
                 effective_date = first_date
@@ -393,10 +434,10 @@ def parse_tables_to_events(tables, document_title, source_document_key, source_u
                     if base_scope and base_scope[1] == "All B.Tech. programmes":
                         scope = btech_branch_scope(cell) or base_scope
                     elif header_scope:
-                        if len(header_scope[0]) > 1 and cell_scope and len(cell_scope[0]) == 1:
-                            scope = cell_scope
-                        else:
-                            scope = header_scope
+                        # The official timetable's programme column is the audience.
+                        # Do not narrow a B.Sc. column to the paper's subject: common,
+                        # elective and multidisciplinary papers can span departments.
+                        scope = header_scope
                     else:
                         scope = cell_scope or table_scope or document_scope
                     course_ids, course_name = scope if scope else ([], "")
@@ -412,7 +453,9 @@ def parse_tables_to_events(tables, document_title, source_document_key, source_u
                     if kind == "EXAM" and not course_ids and not all_courses:
                         continue
                     semester = (
-                        semester_from_text(table_context + " " + cell + " " + document_title)
+                        semester_from_text(
+                            table_context + " " + column_contexts.get(col, "") + " " + cell + " " + document_title
+                        )
                         or table_semester
                         or document_semester
                     )
@@ -436,7 +479,7 @@ def parse_tables_to_events(tables, document_title, source_document_key, source_u
                             effective_date, title,
                             f"{course_name or 'HNBGU'}{f' · Semester {semester}' if semester else ''}",
                             kind, course_ids, course_name, semester,
-                            all_courses=all_courses,
+                            all_courses=all_courses, supersedes_date=previous_date,
                         )
                         if event:
                             events.append(event)
@@ -486,6 +529,10 @@ def parse_tables_to_events(tables, document_title, source_document_key, source_u
                     or table_semester
                     or document_semester
                 )
+                range_dates = dates_in_text(row[col]) if col < len(row) else [parsed_date]
+                range_index = range_dates.index(parsed_date) if parsed_date in range_dates else 0
+                if len(range_dates) > 1:
+                    label = f"{label} · {'starts' if range_index == 0 else 'ends'}"
                 title = f"Exam · {label}" if kind == "EXAM" else label
                 event = _event_payload(
                     source_document_key, source_url, source_page_url, source_hash,

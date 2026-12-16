@@ -114,6 +114,23 @@ def validate_ai_events(
         elif not re.search(r"[\u0900-\u097f]", title) or title.casefold() not in source_lower:
             continue
 
+        event_context = " ".join((
+            normalize_cell(item.get("course")), title, description,
+        )).casefold()
+        has_masters_context = bool(re.search(
+            r"\b(master\s+of\s+arts|m\.?\s*a\.?)\b", event_context
+        ))
+        explicit_course_scope = course_scope(normalize_cell(item.get("course")))
+        if (
+            explicit_course_scope
+            and all(course_id.startswith("bsc_") for course_id in explicit_course_scope[0])
+            and has_masters_context
+        ):
+            # The AI's explicit course field says B.Sc., but the row description
+            # identifies an M.A. paper. Do not let the document-wide title's
+            # mixed UG/PG text silently override this row-level contradiction.
+            continue
+
         combined_scope = " ".join((
             document_title,
             normalize_cell(item.get("course")),
