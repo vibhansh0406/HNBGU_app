@@ -20,36 +20,16 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: 3.5.0
-      - name: Ensure supabase/config.toml
-        run: test -f supabase/config.toml || supabase init --force
-      - name: Isolate local database port
+      - name: Ensure Supabase project config
         run: |
           set -euo pipefail
-          python - <<'PY'
-          from pathlib import Path
-
-          path = Path("supabase/config.toml")
-          lines = path.read_text().splitlines()
-          in_db = False
-          updated = False
-          for index, line in enumerate(lines):
-              stripped = line.strip()
-              if stripped == "[db]":
-                  in_db = True
-                  continue
-              if stripped.startswith("[") and stripped.endswith("]"):
-                  in_db = False
-              if in_db and stripped.startswith("port ="):
-                  prefix = line[:len(line) - len(line.lstrip())]
-                  lines[index] = f"{prefix}port = 55322"
-                  updated = True
-                  break
-          if not updated:
-              raise SystemExit("Could not locate [db].port in supabase/config.toml")
-          path.write_text("\n".join(lines) + "\n")
-          print("Local Supabase DB port set to 55322")
-          PY
+          if [ ! -f supabase/config.jsonc ] && [ ! -f supabase/config.json ] && [ ! -f supabase/config.toml ]; then
+            supabase init --force
+          fi
+          test -f supabase/config.jsonc -o -f supabase/config.json -o -f supabase/config.toml
       - name: Start local stack without replaying migrations
+        env:
+          SUPABASE_DB_PORT: "55322"
         run: |
           set -euo pipefail
           mv supabase/migrations /tmp/campusone-migrations
