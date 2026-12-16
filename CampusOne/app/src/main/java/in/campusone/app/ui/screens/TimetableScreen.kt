@@ -464,7 +464,7 @@ private fun AcademicCalendarMonthGrid(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            if (month != currentMonth) {
+            if (selectedDateText != today.toString()) {
                 TextButton(
                     onClick = {
                         visibleMonthText = currentMonth.toString()
@@ -711,7 +711,16 @@ private fun AcademicCalendarMonthGrid(
                 )
             }
             upcoming.forEachIndexed { index, event ->
-                AcademicCalendarUpcomingRow(event = event)
+                AcademicCalendarUpcomingRow(
+                    event = event,
+                    onClick = {
+                        val dateKey = event.eventDateIso.take(10)
+                        runCatching { LocalDate.parse(dateKey) }.getOrNull()?.let { date ->
+                            selectedDateText = date.toString()
+                            visibleMonthText = java.time.YearMonth.from(date).toString()
+                        }
+                    }
+                )
                 if (index != upcoming.lastIndex) {
                     Box(
                         modifier = Modifier.fillMaxWidth().height(1.dp)
@@ -863,7 +872,10 @@ private fun AcademicCalendarAgendaRow(event: AcademicCalendarEventEntity) {
 }
 
 @Composable
-private fun AcademicCalendarUpcomingRow(event: AcademicCalendarEventEntity) {
+private fun AcademicCalendarUpcomingRow(
+    event: AcademicCalendarEventEntity,
+    onClick: () -> Unit
+) {
     val date = runCatching { LocalDate.parse(event.eventDateIso) }.getOrNull()
     val type = event.eventType.uppercase()
     val accent = calendarEventColor(type)
@@ -873,7 +885,10 @@ private fun AcademicCalendarUpcomingRow(event: AcademicCalendarEventEntity) {
     ).joinToString(" · ").ifBlank { "University-wide" }
 
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 11.dp),
+        modifier = Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(9.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 11.dp, horizontal = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
