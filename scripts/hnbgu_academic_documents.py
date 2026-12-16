@@ -200,6 +200,18 @@ def dates_in_text(value: str) -> list[str]:
 
 PG_MIXED_GROUP_NAME = "M.Sc./LL.M./M.Com./M.Ed./M.P.Ed."
 PG_MIXED_GROUP_IDS = ["msc", "llm", "mcom", "med", "mped"]
+PG_COURSE_RULES = (
+    (re.compile(r"\b(m\.?\s*tech\.?|master\s+of\s+technology)\b", re.I), ["mtech"], "M.Tech."),
+    (re.compile(r"\b(m\.?\s*pharm\.?|master\s+of\s+pharmacy)\b", re.I), ["mpharm"], "M.Pharm."),
+    (re.compile(r"\b(m\.?\s*p\.?\s*ed\.?|master\s+of\s+physical\s+education)\b", re.I), ["mped"], "M.P.Ed."),
+    (re.compile(r"\b(m\.?\s*ed\.?|master\s+of\s+education)\b", re.I), ["med"], "M.Ed."),
+    (re.compile(r"\b(ll\.?\s*m\.?|master\s+of\s*laws)\b", re.I), ["llm"], "LL.M."),
+    (re.compile(r"\b(m\.?\s*com\.?|master\s+of\s+commerce)\b", re.I), ["mcom"], "M.Com."),
+    (re.compile(r"\b(m\.?\s*c\.?\s*a\.?|master\s+of\s+computer\s+applications)\b", re.I), ["mca"], "MCA"),
+    (re.compile(r"\b(m\.?\s*b\.?\s*a\.?|master\s+of\s+business\s+administration)\b", re.I), ["mba"], "MBA"),
+    (re.compile(r"\b(m\.?\s*sc\.?|master\s+of\s*science)\b", re.I), ["msc"], "M.Sc."),
+    (re.compile(r"\b(m\.?\s*a\.?|master\s+of\s*arts)\b", re.I), ["ma"], "M.A."),
+)
 
 
 def _is_mixed_pg_heading(value: str) -> bool:
@@ -218,8 +230,7 @@ def course_scope(value: str, context: str = "") -> tuple[list[str], str] | None:
     text = normalize_cell(value)
     table_context = normalize_cell(context)
 
-    # Anthropology is explicitly shared by the M.Sc. and M.A. cohort in the
-    # official postgraduate timetable.
+    # Anthropology is explicitly shared by the M.Sc. and M.A. cohort.
     if re.search(r"\banthropology\b", text, re.I) and re.search(
         r"\b(?:m\.?\s*sc\.?\s*/\s*m\.?\s*a\.?|msc\s*/\s*ma|m\.?\s*a\.?\s*/\s*m\.?\s*sc\.?)\b",
         text,
@@ -232,8 +243,8 @@ def course_scope(value: str, context: str = "") -> tuple[list[str], str] | None:
 
     if _is_mixed_pg_heading(table_context):
         # Explicit programme labels in the row are the strongest evidence.
-        for pattern, ids, name in COURSE_RULES:
-            if pattern.search(text) and ids[0] in {"llm", "mcom", "med", "mped", "msc", "ma"}:
+        for pattern, ids, name in PG_COURSE_RULES:
+            if pattern.search(text):
                 return list(ids), name
         # Verified M.Sc. subject names used by the official mixed PG table.
         if re.search(
@@ -255,13 +266,24 @@ def course_scope(value: str, context: str = "") -> tuple[list[str], str] | None:
             return ["mped"], "M.P.Ed."
         return None
 
+    # Unsupported postgraduate programmes remain fail-closed before subject
+    # names such as Botany or Microbiology can match an undergraduate rule.
+    if re.search(
+        r"\b(?:ba\s*llb|b\.?\s*a\.?\s*ll\.?\s*b\.?|b\.?\s*d\.?\s*s\.?|m\.?\s*d\.?\s*s\.?|ph\.?d|postgraduate|pg)\b",
+        text,
+        re.I,
+    ):
+        return None
+
+    for pattern, ids, name in PG_COURSE_RULES:
+        if pattern.search(text):
+            return list(ids), name
+
     # Subject rows inherit a single-programme page heading, such as "M.Sc.
     # Third Semester". Mixed-programme headings are deliberately handled above.
     if table_context:
-        for pattern, ids, name in COURSE_RULES:
-            if pattern.search(table_context) and ids[0] in {
-                "ma", "msc", "mcom", "mba", "mca", "mtech", "mpharm", "med", "mped", "llm"
-            }:
+        for pattern, ids, name in PG_COURSE_RULES:
+            if pattern.search(table_context):
                 return list(ids), name
 
     # Only interpret branch abbreviations as B.Tech. when the programme itself
@@ -278,7 +300,6 @@ def course_scope(value: str, context: str = "") -> tuple[list[str], str] | None:
     # verified CampusOne catalogue. Do not silently send those rows to B.Sc. CS.
     if re.search(r"\bB\.?\s*Sc\.?\s*\(?\s*CS\s*\)?\s*/\s*B\.?\s*Sc\.?\s*\(?\s*IT\s*\)?\b", text, re.I):
         return None
-
     has_generic_btech = re.search(
         r"\b(?:b\.?\s*tech\.?|bachelor\s+of\s+technology)(?=\s|$|[.,;:])",
         text, re.I,
@@ -294,11 +315,8 @@ def course_scope(value: str, context: str = "") -> tuple[list[str], str] | None:
             return list(ids), name
     if re.search(r"\b(b\.?\s*sc\.?|bsc|bachelor\s+of\s+science)\b", text, re.I):
         return BSC_COURSES.copy(), "All B.Sc. programmes"
-    if re.search(r"\b(b\.?\s*a\.?|ba|bachelor\s+of\s+arts)\b", text, re.I):
+    if re.search(r"\b(b\.?\s*a\.?|ba|bachelor\s+of\s*arts)\b", text, re.I):
         return ["ba_hons"], "B.A."
-    # Unknown PG programmes (including BDS/MDS and PhD) fail closed.
-    if re.search(r"\b(ba\s*llb|b\.?\s*a\.?\s*ll\.?\s*b\.?|m\.?\s*(?:ds|d|s)\.?|ph\.?d|postgraduate|pg)\b", text, re.I):
-        return None
     return None
 
 
