@@ -43,6 +43,19 @@ object HnbguAcademicCatalog {
         "bhm" to "BHM & Catering Technology",
         "bed" to "B.Ed.",
         "bped" to "B.P.Ed.",
-        "blib" to "B.Lib.I.Sc."
+        "blib" to "B.Lib.I.Sc.",
+        "ba_bed" to "B.A.-B.Ed. Integrated",
+        "bsc_bed" to "B.Sc.-B.Ed. Integrated",
+        "bcom_bed" to "B.Com.-B.Ed. Integrated",
+        "ma" to "M.A. (Postgraduate)",
+        "msc" to "M.Sc. (Postgraduate)",
+        "mcom" to "M.Com.",
+        "mba" to "MBA",
+        "mca" to "MCA",
+        "mtech" to "M.Tech.",
+        "mpharm" to "M.Pharm.",
+        "med" to "M.Ed.",
+        "mped" to "M.P.Ed.",
+        "llm" to "LL.M."
     )
 }
