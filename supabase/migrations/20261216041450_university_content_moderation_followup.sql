@@ -272,6 +272,13 @@ declare
   v_college_id text;
   v_uses_new_audience boolean;
 begin
+  -- HNBGU_AUTO notifications are delivered by the idempotent digest outbox.
+  -- Do not resolve a synthetic ingestion author to a user profile or fan out
+  -- one inbox row per recipient from this manual-notice trigger.
+  if coalesce(new.source_origin, '') = 'HNBGU_AUTO' then
+    return null;
+  end if;
+
   v_author_id := case
     when new.author_uid ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
       then new.author_uid::uuid
