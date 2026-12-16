@@ -231,5 +231,56 @@ class AiCalendarValidationTests(unittest.TestCase):
         self.assertEqual(by_title["Data Structures"]["semester"], 5)
 
 
+
+    def test_bare_computer_science_row_in_mixed_bsc_btech_document_is_not_guessed(self):
+        source = (
+            "Combined B.Sc. and B.Tech. examination schedule. "
+            "Computer Science Semester III Algorithms examination on 15/12/2026."
+        )
+        events = validate_ai_events(
+            [{
+                "date": "2026-12-15",
+                "title": "Algorithms",
+                "description": "Computer Science Semester III examination",
+                "event_type": "EXAM",
+                "course": "Computer Science",
+                "semester": 3,
+                "confidence": 0.96,
+            }],
+            source,
+            "Combined B.Sc. and B.Tech Date Sheet",
+            "ambiguous-cs-doc",
+            "https://www.hnbgu.ac.in/date-sheet.pdf",
+            "https://www.hnbgu.ac.in/examination",
+            "8" * 64,
+        )
+        self.assertEqual(events, [])
+
+    def test_bare_computer_science_row_uses_explicit_btech_document_heading(self):
+        source = (
+            "B.Tech Computer Science Date Sheet. "
+            "Computer Science Semester V Algorithms examination on 15/12/2026."
+        )
+        events = validate_ai_events(
+            [{
+                "date": "2026-12-15",
+                "title": "Algorithms",
+                "description": "Computer Science Semester V examination",
+                "event_type": "EXAM",
+                "course": "Computer Science",
+                "semester": 5,
+                "confidence": 0.96,
+            }],
+            source,
+            "B.Tech Computer Science Date Sheet",
+            "btech-cs-doc",
+            "https://www.hnbgu.ac.in/date-sheet.pdf",
+            "https://www.hnbgu.ac.in/examination",
+            "7" * 64,
+        )
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["audience"]["courseIds"], ["btech_cse"])
+        self.assertEqual(events[0]["semester"], 5)
+
 if __name__ == "__main__":
     unittest.main()
