@@ -877,6 +877,9 @@ MoreSubScreen.ADMIN_PANEL -> AdminHubScreen(
                         viewModel = adminViewModel,
                         onBack = { onNavigate(MoreSubScreen.SUPER_ADMIN) }
                     )
+                    // The deep-link guard above immediately redirects this placeholder
+                    // to the owner monitor or the approved Moderator review portal.
+                    MoreSubScreen.ACADEMIC_REVIEW_TASKS -> Unit
                     MoreSubScreen.HUB -> Unit
                 }
             }
