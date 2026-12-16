@@ -461,6 +461,7 @@ fun CampusOneRoot(
     val noticeUnavailableMessage = stringResource(R.string.notice_no_longer_available)
     val noticeLoadFailedMessage = stringResource(R.string.notice_load_failed)
     val noticesRefreshing by coreViewModel.noticesRefreshing.collectAsStateWithLifecycle()
+    val timetableRefreshing by coreViewModel.timetableRefreshing.collectAsStateWithLifecycle()
     val unreadNotifications by communityViewModel.unreadNotificationCount.collectAsStateWithLifecycle()
 
     // Handle FCM notification tap navigation
@@ -713,6 +714,7 @@ fun CampusOneRoot(
                                 uiState = coreState,
                                 onUpdateReminderMinutes = coreViewModel::updateReminderLeadMinutes,
                                 onRefresh = coreViewModel::refreshTimetable,
+                                isRefreshing = timetableRefreshing,
                                 onOpenNotifications = {
                                     pendingMoreScreen = MoreSubScreen.NOTIFICATIONS
                                     currentTab = BottomNavTab.MORE
