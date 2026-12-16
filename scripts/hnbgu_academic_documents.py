@@ -352,10 +352,6 @@ def _clean_calendar_label(value: str) -> str:
         r"^(?:(?:s[.]? *n[.]?|sr[.]? *no[.]?|no[.]?) *)?[0-9]{1,3}[.)]? *",
         "", value, flags=re.I,
     )
-    value = re.sub(
-        r"[ |,:-]*(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)$",
-        "", value, flags=re.I,
-    )
     return normalize_cell(value).strip(" |:;,-")
 
 def parse_text_calendar_rows(page_text: str, document_title: str, source_document_key: str,
