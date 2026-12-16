@@ -33,6 +33,8 @@ import `in`.campusone.app.domain.model.AudienceTarget
 import `in`.campusone.app.domain.model.UserProfile
 import `in`.campusone.app.domain.model.UserRole
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -748,18 +750,40 @@ class AdminViewModel @Inject constructor(
                 val requested = runId ?: _uiState.value.monitorSelectedRunId
                 val selectedId = requested.takeIf { id -> id.isNotBlank() && runs.any { it["id"] == id } }
                     ?: runs.firstOrNull()?.get("id")?.toString().orEmpty()
-                val events = if (selectedId.isNotBlank()) repository.loadHnbguMonitorEvents(selectedId) else emptyList()
-                val items = if (selectedId.isNotBlank()) repository.loadHnbguMonitorItems(selectedId) else emptyList()
-                val reviewQueue = repository.loadAcademicReviewQueue()
-                _uiState.update {
-                    it.copy(
+
+                // These panels are independent. A slow item trace must not blank the
+                // runner status or block event history from rendering.
+                val (eventsResult, itemsResult, reviewResult) = supervisorScope {
+                    val events = async {
+                        runCatching {
+                            if (selectedId.isNotBlank()) repository.loadHnbguMonitorEvents(selectedId)
+                            else emptyList()
+                        }
+                    }
+                    val items = async {
+                        runCatching {
+                            if (selectedId.isNotBlank()) repository.loadHnbguMonitorItems(selectedId)
+                            else emptyList()
+                        }
+                    }
+                    val review = async { runCatching { repository.loadAcademicReviewQueue() } }
+                    Triple(events.await(), items.await(), review.await())
+                }
+                val warnings = listOfNotNull(
+                    eventsResult.exceptionOrNull()?.message?.let { "Event history: $it" },
+                    itemsResult.exceptionOrNull()?.message?.let { "Document traces: $it" },
+                    reviewResult.exceptionOrNull()?.message?.let { "Review queue: $it" }
+                )
+                _uiState.update { current ->
+                    current.copy(
                         monitorRuns = runs,
-                        monitorEvents = events,
-                        monitorItems = items,
-                        academicReviewQueue = reviewQueue,
+                        monitorEvents = eventsResult.getOrElse { current.monitorEvents },
+                        monitorItems = itemsResult.getOrElse { current.monitorItems },
+                        academicReviewQueue = reviewResult.getOrElse { current.academicReviewQueue },
                         monitorSelectedRunId = selectedId,
                         monitorLoading = false,
-                        monitorError = null,
+                        monitorError = warnings.takeIf { it.isNotEmpty() }
+                            ?.joinToString(" · ")?.let { "Details unavailable: $it" },
                         monitorLastRefreshAt = System.currentTimeMillis()
                     )
                 }
