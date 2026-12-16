@@ -28,7 +28,6 @@ from hnbgu_content_router import extract_academic_content
 
 BASE_DOMAIN = "hnbgu.ac.in"
 DISCOVERY_SEEDS = (
-    "https://www.hnbgu.ac.in/sitemap.xml",
     "https://www.hnbgu.ac.in/index.php/sitemap",
     "https://www.hnbgu.ac.in/",
 )
@@ -1765,7 +1764,9 @@ def record_academic_scan(api_url: str, service_key: str, source_key: str,
 
 
 
-ACADEMIC_SCAN_FAILED_RETRY_MS = 20 * 60 * 1000
+# Quota exhaustion can persist beyond one 20-minute monitor cycle.
+# Back off failed AI extraction for six hours; changed source versions still run immediately.
+ACADEMIC_SCAN_FAILED_RETRY_MS = 6 * 60 * 60 * 1000
 
 
 def is_academic_scan_reusable(
