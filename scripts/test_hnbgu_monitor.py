@@ -9,7 +9,7 @@ from hnbgu_content_router import validate_academic_content
 from hnbgu_monitor import normalize_monitor_item_row, save_monitor_items
 
 from hnbgu_monitor import (
-    allowed_url, build_notice_payload, canonical_url, classify, classify_content, DISCOVERY_SEEDS, PDF_SESSION,
+    allowed_url, build_notice_payload, canonical_url, classify, classify_content, DISCOVERY_SEEDS, SOURCES, PDF_SESSION,
     contains_devanagari, hide_legacy_hindi_auto_notices, is_hindi_locale_url, is_video_url, extract_sitemap_locations, find_pdf_link, is_academic_document_candidate,
     is_academic_scan_reusable, hide_existing_notice, is_navigation_only_label, is_calendar_event_candidate, is_exam_center_document, is_deterministic_calendar_document, apply_official_reference_routing, is_listing_source_page, is_relevant_source, is_recent_source_item, source_item_key, should_hold_document_for_review, should_suppress_notice_feed, build_live_progress_payload, build_structured_failure_review, is_student_academic_document_candidate,
     parse_date, parse_source_page, dispatch_pending_notifications, publish_notice, build_notification_digest_payload, publish_structured_academic_content, source_version_fingerprint, SESSION, run, upload_pdf, should_retry_private_pdf_attachment,
@@ -21,6 +21,21 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertNotIn("https://www.hnbgu.ac.in/sitemap.xml", DISCOVERY_SEEDS)
         self.assertIn("https://www.hnbgu.ac.in/index.php/sitemap", DISCOVERY_SEEDS)
         self.assertIn("https://www.hnbgu.ac.in/", DISCOVERY_SEEDS)
+
+    def test_admission_prospectus_is_a_fixed_deterministic_calendar_source(self):
+        title = "Admission Prospectus 2026-27"
+        url = "https://www.hnbgu.ac.in/sites/default/files/2026-06/HNB%20pros%2026-27.pdf"
+        self.assertTrue(is_calendar_event_candidate(title, url))
+        self.assertTrue(is_deterministic_calendar_document(title, url))
+        self.assertIn("https://hnbgu.ac.in/admission-prospectus", SOURCES)
+        self.assertGreater(
+            SOURCES.index("https://hnbgu.ac.in/admission-prospectus"),
+            SOURCES.index("https://www.hnbgu.ac.in/index.php/academic-calendar"),
+        )
+        self.assertGreater(
+            SOURCES.index("https://www.hnbgu.ac.in/allwhatsnew"),
+            SOURCES.index("https://hnbgu.ac.in/admission-prospectus"),
+        )
 
     def test_notification_worker_sends_secret_api_key_without_bearer_jwt(self):
         class FakeResponse:
