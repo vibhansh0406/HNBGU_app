@@ -9,7 +9,7 @@ from hnbgu_content_router import validate_academic_content
 from hnbgu_monitor import normalize_monitor_item_row, save_monitor_items
 
 from hnbgu_monitor import (
-    allowed_url, build_notice_payload, canonical_url, classify, classify_content, PDF_SESSION,
+    allowed_url, build_notice_payload, canonical_url, classify, classify_content, DISCOVERY_SEEDS, PDF_SESSION,
     contains_devanagari, hide_legacy_hindi_auto_notices, is_hindi_locale_url, is_video_url, extract_sitemap_locations, find_pdf_link, is_academic_document_candidate,
     is_academic_scan_reusable, hide_existing_notice, is_navigation_only_label, is_calendar_event_candidate, is_listing_source_page, is_relevant_source, is_recent_source_item, source_item_key, should_hold_document_for_review, should_suppress_notice_feed, build_live_progress_payload, build_structured_failure_review, is_student_academic_document_candidate,
     parse_date, parse_source_page, dispatch_pending_notifications, publish_notice, build_notification_digest_payload, publish_structured_academic_content, source_version_fingerprint, SESSION, run, upload_pdf, should_retry_private_pdf_attachment,
@@ -17,6 +17,11 @@ from hnbgu_monitor import (
 
 
 class HnbguMonitorTests(unittest.TestCase):
+    def test_source_discovery_does_not_probe_the_known_missing_sitemap_endpoint(self):
+        self.assertNotIn("https://www.hnbgu.ac.in/sitemap.xml", DISCOVERY_SEEDS)
+        self.assertIn("https://www.hnbgu.ac.in/index.php/sitemap", DISCOVERY_SEEDS)
+        self.assertIn("https://www.hnbgu.ac.in/", DISCOVERY_SEEDS)
+
     def test_notification_worker_sends_secret_api_key_without_bearer_jwt(self):
         class FakeResponse:
             ok = True
