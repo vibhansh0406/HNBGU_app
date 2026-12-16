@@ -12,7 +12,7 @@ from hnbgu_monitor import (
     allowed_url, build_notice_payload, canonical_url, classify, classify_content, PDF_SESSION,
     contains_devanagari, hide_legacy_hindi_auto_notices, is_hindi_locale_url, is_video_url, extract_sitemap_locations, find_pdf_link, is_academic_document_candidate,
     is_academic_scan_reusable, hide_existing_notice, is_navigation_only_label, is_calendar_event_candidate, is_listing_source_page, is_relevant_source, is_recent_source_item, source_item_key, should_hold_document_for_review, should_suppress_notice_feed, build_live_progress_payload, build_structured_failure_review, is_student_academic_document_candidate,
-    parse_date, parse_source_page, dispatch_pending_notifications, publish_notice, build_notification_digest_payload, publish_structured_academic_content, source_version_fingerprint, SESSION, run, upload_pdf,
+    parse_date, parse_source_page, dispatch_pending_notifications, publish_notice, build_notification_digest_payload, publish_structured_academic_content, source_version_fingerprint, SESSION, run, upload_pdf, should_retry_private_pdf_attachment,
 )
 
 
@@ -1142,6 +1142,34 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertTrue(url.endswith(f"/official/{digest}.pdf"))
         self.assertEqual(post.call_count, 2)
         sleep.assert_called_once_with(1)
+
+
+    def test_missing_private_pdf_attachment_is_retried_from_external_link_fallback(self):
+        pdf_url = "https://hnbgu.ac.in/sites/default/files/2026-12/exam%20answer%20key.pdf?download=1"
+        previous = {
+            "attachment_url": pdf_url,
+            "attachment_type": "LINK",
+        }
+        self.assertTrue(should_retry_private_pdf_attachment(pdf_url, previous))
+
+    def test_private_pdf_attachment_is_not_retried_when_already_uploaded(self):
+        pdf_url = "https://hnbgu.ac.in/sites/default/files/2026-12/exam-answer-key.pdf"
+        previous = {
+            "attachment_url": "https://project.supabase.co/storage/v1/object/authenticated/hnbgu-official-documents/official/abc.pdf",
+            "attachment_type": "PDF",
+        }
+        self.assertFalse(should_retry_private_pdf_attachment(pdf_url, previous))
+
+    def test_missing_attachment_url_is_retried_and_non_pdf_external_links_are_not(self):
+        self.assertTrue(should_retry_private_pdf_attachment(
+            "https://hnbgu.ac.in/sites/default/files/document.pdf",
+            {"attachment_url": "", "attachment_type": "NONE"},
+        ))
+        self.assertFalse(should_retry_private_pdf_attachment(
+            "https://hnbgu.ac.in/results/entrance-result",
+            {"attachment_url": "https://hnbgu.ac.in/results/entrance-result", "attachment_type": "LINK"},
+        ))
+        self.assertFalse(should_retry_private_pdf_attachment("", {"attachment_url": "", "attachment_type": "NONE"}))
 
 if __name__ == "__main__":
     unittest.main()

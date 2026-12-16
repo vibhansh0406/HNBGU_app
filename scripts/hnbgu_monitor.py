@@ -1351,7 +1351,7 @@ def existing_sources(api_url: str, service_key: str) -> dict[str, dict[str, str]
         headers=supabase_headers(service_key),
         params={
             "source_origin": "eq.HNBGU_AUTO",
-            "select": "source_key,title,category,priority,notify_students,source_last_updated,source_url,source_page_url,attachment_url,source_hash,audience",
+            "select": "source_key,title,category,priority,notify_students,source_last_updated,source_url,source_page_url,attachment_url,attachment_type,source_hash,audience",
         },
         timeout=30,
     )
@@ -1360,6 +1360,7 @@ def existing_sources(api_url: str, service_key: str) -> dict[str, dict[str, str]
         row["source_key"]: {
             "last_updated": row.get("source_last_updated", ""),
             "attachment_url": row.get("attachment_url", ""),
+            "attachment_type": row.get("attachment_type", ""),
             "source_hash": row.get("source_hash", ""),
             "audience": row.get("audience") or {},
             "title": row.get("title", ""),
@@ -1371,6 +1372,18 @@ def existing_sources(api_url: str, service_key: str) -> dict[str, dict[str, str]
         }
         for row in response.json() if row.get("source_key")
     }
+
+def should_retry_private_pdf_attachment(linked_url: str, previous: dict | None) -> bool:
+    """Retry PDF sources whose published record still only points to the external URL."""
+    if not linked_url or not previous:
+        return False
+    if not previous.get("attachment_url"):
+        return True
+
+    attachment_type = str(previous.get("attachment_type") or "").strip().upper()
+    parsed_path = unquote(urlparse(linked_url).path or "").lower()
+    return attachment_type != "PDF" and parsed_path.endswith(".pdf")
+
 
 def download_pdf(url: str) -> bytes | None:
     if not allowed_url(url):
@@ -2028,7 +2041,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                 previous = known.get(source_key, {})
                 has_published_date = bool(item["source_last_updated"].strip())
                 same_version = previous.get("last_updated") == item["source_last_updated"]
-                needs_document_retry = bool(linked and previous and not previous.get("attachment_url"))
+                needs_document_retry = should_retry_private_pdf_attachment(linked, previous)
                 academic_candidate = is_calendar_event_candidate(item["title"], linked)
                 scan_entry = scanned_documents.get(source_key, {}) if scanned_documents is not None else {}
                 same_academic_source_version = is_academic_scan_reusable(
