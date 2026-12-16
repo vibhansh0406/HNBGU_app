@@ -1,10 +1,10 @@
-package \`in\`.campusone.app.ui.viewmodel
+package `in`.campusone.app.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import \`in\`.campusone.app.data.repository.PushTestNotificationRepository
-import \`in\`.campusone.app.data.repository.PushTestRunResult
+import `in`.campusone.app.data.repository.PushTestNotificationRepository
+import `in`.campusone.app.data.repository.PushTestRunResult
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
