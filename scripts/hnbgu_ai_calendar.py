@@ -131,17 +131,27 @@ def validate_ai_events(
             # mixed UG/PG text silently override this row-level contradiction.
             continue
 
-        combined_scope = " ".join((
-            document_title,
-            normalize_cell(item.get("course")),
-            title,
-            description,
-        ))
-        scope = course_scope(combined_scope)
-        # Prefer the event's own row/context. A multi-semester PDF may contain
-        # several semesters; using the first document-wide match would misroute
-        # every later event into the wrong cohort.
-        semester = semester_from_text(combined_scope)
+        # Prefer the event row over a mixed document heading. A document may
+        # contain B.Sc. and B.Tech tables (or several departments) on one page;
+        # the first programme in the PDF title must never capture every row.
+        ambiguous_overlap = (
+            any(term in event_context for term in ("computer science", "information technology"))
+            and not re.search(
+                r"\b(?:b\.?\s*sc\.?|bachelor\s+of\s+science|"
+                r"b\.?\s*tech\.?|bachelor\s+of\s+technology|"
+                r"computer\s+science\s+engineering)\b",
+                event_context,
+                re.I,
+            )
+        )
+        scope = None if ambiguous_overlap else course_scope(event_context)
+        if scope is None:
+            # A document heading is a safe fallback only when it identifies one
+            # supported programme by itself. Mixed/ambiguous headings fail closed.
+            scope = course_scope(normalize_cell(document_title))
+        # The row's semester outranks the document title. The global fallback is
+        # allowed only when the entire source contains a single semester.
+        semester = semester_from_text(event_context)
         source_semesters = _semester_values(source_text)
         if semester is None:
             candidate = item.get("semester")
@@ -152,9 +162,9 @@ def validate_ai_events(
             if len(source_semesters) == 1:
                 semester = next(iter(source_semesters))
             elif len(source_semesters) > 1:
-                # When the PDF contains multiple semesters, require the specific
-                # event's own row/context to name its semester; an AI-only guess
-                # is not enough to choose a cohort.
+                # When the PDF contains multiple semesters, require the event's
+                # own source-backed row to name its semester. Do not trust an
+                # unsupported model guess or a mixed document heading.
                 semester = None
             elif candidate in source_semesters:
                 semester = candidate

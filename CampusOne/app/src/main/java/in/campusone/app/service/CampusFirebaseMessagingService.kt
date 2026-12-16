@@ -23,6 +23,7 @@ import `in`.campusone.app.R
 import `in`.campusone.app.data.remote.AuthManager
 import `in`.campusone.app.data.remote.SupabaseSyncRepository
 import `in`.campusone.app.data.preferences.UserPreferencesRepository
+import `in`.campusone.app.worker.CampusNoticeRealtimeSyncWorker
 import javax.inject.Inject
 
 /** Notification channel IDs for CampusOne notification categories. */
@@ -181,6 +182,12 @@ class CampusFirebaseMessagingService : FirebaseMessagingService() {
         super.onMessageReceived(remoteMessage)
 
         val data = remoteMessage.data
+        // The ingestion backend publishes validated calendar rows before it
+        // dispatches the notice digest. Refresh Room immediately on that push,
+        // independently of whether this user muted the notification category.
+        if (data["target_type"].equals("NOTICE", ignoreCase = true)) {
+            CampusNoticeRealtimeSyncWorker.enqueue(applicationContext)
+        }
         // Server sends data-only messages. Complete rendering before this FCM
         // callback returns; a detached coroutine can be killed with the service
         // process and silently drop the heads-up notification.

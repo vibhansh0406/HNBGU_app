@@ -15,6 +15,7 @@ import `in`.campusone.app.data.local.dao.AttendanceDao
 import `in`.campusone.app.data.local.dao.CampusLifeDao
 import `in`.campusone.app.data.local.dao.CommunityDao
 import `in`.campusone.app.data.local.dao.NoticeDao
+import `in`.campusone.app.data.local.dao.NoticeReadStateDao
 import `in`.campusone.app.data.local.dao.StudyDao
 import `in`.campusone.app.data.local.dao.TimetableDao
 import javax.inject.Singleton
@@ -153,6 +154,23 @@ object AppModule {
         }
     }
 
+    val MIGRATION_8_9 = object : Migration(8, 9) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("""
+                CREATE TABLE IF NOT EXISTS `notice_read_states` (
+                    `noticeId` TEXT NOT NULL,
+                    `userId` TEXT NOT NULL,
+                    `readAtMillis` INTEGER NOT NULL,
+                    PRIMARY KEY(`noticeId`, `userId`)
+                )
+            """.trimIndent())
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_notice_read_states_userId` " +
+                    "ON `notice_read_states` (`userId`)"
+            )
+        }
+    }
+
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): CampusOneDatabase {
@@ -161,7 +179,7 @@ object AppModule {
             CampusOneDatabase::class.java,
             "campusone_offline.db"
         )
-            .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+            .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
             // Versions 1-2 predate schema tracking (pre-launch builds), so only those
             // may reset the local DB. Every shipped version from 3 onward has an
             // explicit, data-preserving migration. A BLANKET fallback would wipe
@@ -183,6 +201,9 @@ object AppModule {
 
     @Provides
     fun provideNoticeDao(db: CampusOneDatabase): NoticeDao = db.noticeDao()
+
+    @Provides
+    fun provideNoticeReadStateDao(db: CampusOneDatabase): NoticeReadStateDao = db.noticeReadStateDao()
 
     @Provides
     fun provideStudyDao(db: CampusOneDatabase): StudyDao = db.studyDao()
