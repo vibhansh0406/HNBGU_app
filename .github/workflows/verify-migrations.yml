@@ -50,11 +50,14 @@ jobs:
             supabase/migrations/202612150001_hnbgu_academic_intelligence.sql \
             supabase/migrations/20261215082536_fix_hnbgu_auto_notice_student_visibility.sql \
             supabase/migrations/202612160001_university_content_moderation.sql \
-            supabase/migrations/202612160002_hnbgu_notification_digest_outbox.sql \
+            supabase/migrations/20261216041038_hnbgu_notification_digest_outbox.sql \
             supabase/migrations/202612160003_hnbgu_monitor_terminal.sql \
             supabase/migrations/202612160004_hnbgu_monitor_ai_attempts.sql \
             supabase/migrations/202612160005_official_academic_content_routing.sql \
-            supabase/migrations/202612160006_monitor_structured_ai_telemetry.sql; do
+            supabase/migrations/202612160006_monitor_structured_ai_telemetry.sql \\
+            supabase/migrations/202612160007_academic_scan_retry_statuses.sql \\
+            supabase/migrations/20261216041038_hnbgu_notification_digest_outbox.sql \\
+            supabase/migrations/20261216041301_harden_notice_helper_rpc_grants.sql; do
             echo "Applying $f"
             psql "$DB" -v ON_ERROR_STOP=1 -f "$f"
           done
@@ -79,7 +82,8 @@ jobs:
           check "bucket study-resources is PRIVATE"       "select coalesce((select not public from storage.buckets where id='study-resources'), false)"
           check "notice author helper exists" "select to_regprocedure('public.campusone_notice_author_college(text,uuid)') is not null"
           check "notice author helper grants" "select has_function_privilege('authenticated', 'public.campusone_notice_author_college(text,uuid)', 'EXECUTE') and not has_function_privilege('anon', 'public.campusone_notice_author_college(text,uuid)', 'EXECUTE')"
-          check "HNBGU notification outbox" "select to_regclass('public.hnbgu_notification_outbox') is not null"
+          check "notice delete trigger function is not RPC-callable" "select not has_function_privilege('anon','public.campusone_delete_notice_notifications()','EXECUTE') and not has_function_privilege('authenticated','public.campusone_delete_notice_notifications()','EXECUTE') and exists(select 1 from pg_trigger where tgfoid='public.campusone_delete_notice_notifications()'::regprocedure and not tgisinternal)"
+          check "HNBGU notification outbox" "select to_regclass('public.hnbgu_notification_outbox') is not null and (select relrowsecurity from pg_class where oid='public.hnbgu_notification_outbox'::regclass) and has_table_privilege('service_role','public.hnbgu_notification_outbox','SELECT') and not has_table_privilege('anon','public.hnbgu_notification_outbox','SELECT') and not has_table_privilege('authenticated','public.hnbgu_notification_outbox','SELECT')"
           check "HNBGU monitor runs table" "select to_regclass('public.hnbgu_monitor_runs') is not null"
           check "HNBGU monitor run events table" "select to_regclass('public.hnbgu_monitor_run_events') is not null"
           check "HNBGU monitor run items table" "select to_regclass('public.hnbgu_monitor_run_items') is not null"
