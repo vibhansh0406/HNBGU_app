@@ -63,10 +63,9 @@ jobs:
             TAG="$IN_TAG"; CODE="$IN_CODE"; MIN="$IN_MIN"; NOTES="$IN_NOTES"; DOWN="$IN_DOWN"
           else
             if [ "$RUN_NAME" = "Publish CampusOne v1.1.5" ]; then
-              # v1.1.5's APK was built with the legacy release formula:
-              # 1*1,000,000 + 1*1,000 + 5 = 1,001,005.
-              # The old 300002 announcement value did not match the actual APK.
-              TAG="v1.1.5"; CODE=1001005
+              # The published v1.1.5 release manifest records its APK versionCode as 300002.
+              # Keep the app announcement aligned with the immutable published APK.
+              TAG="v1.1.5"; CODE=300002
             else
               TAG="$RUN_TAG"
               VERSION_NAME="${TAG#v}"
