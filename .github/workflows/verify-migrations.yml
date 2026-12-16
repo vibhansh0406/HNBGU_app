@@ -49,23 +49,30 @@ jobs:
             supabase/migrations/20261129042149_timetable_and_community_delete_tombstones.sql \
             supabase/migrations/202612010001_universal_audience_targeting.sql \
             supabase/migrations/202612010002_timetable_audience_targeting.sql \
-            supabase/migrations/202612050001_sync_fingerprint.sql \
-            supabase/migrations/202612050002_fix_notice_feed_rls.sql \
-            supabase/migrations/202612050003_notice_delete_notifications.sql \
-            supabase/migrations/202612060001_app_config_and_release_announce.sql \
-            supabase/migrations/202612070001_storage_insert_least_privilege.sql \
-            supabase/migrations/202612070002_sync_fingerprint_tombstones.sql \
-            supabase/migrations/202612140001_hnbgu_source_ingestion.sql \
-            supabase/migrations/202612150001_hnbgu_academic_intelligence.sql \
+            supabase/migrations/20261202151925_202612020001_restore_audience_scope_helpers.sql \
+            supabase/migrations/20261202151928_202612020002_moderator_unrestricted_content_scope.sql \
+            supabase/migrations/20261202152021_202612020003_harden_audience_guard_privileges.sql \
+            supabase/migrations/20261202152044_202612020004_restrict_internal_section_key_helper.sql \
+            supabase/migrations/20261214185433_hnbgu_official_source_ingestion.sql \
+            supabase/migrations/20261214190527_fix_content_tombstone_uuid_cast.sql \
+            supabase/migrations/20261215050833_university_content_moderation.sql \
             supabase/migrations/20261215082536_fix_hnbgu_auto_notice_student_visibility.sql \
-            supabase/migrations/202612160001_university_content_moderation.sql \
-            supabase/migrations/202612160003_hnbgu_monitor_terminal.sql \
-            supabase/migrations/202612160004_hnbgu_monitor_ai_attempts.sql \
-            supabase/migrations/202612160005_official_academic_content_routing.sql \
-            supabase/migrations/202612160006_monitor_structured_ai_telemetry.sql \
-            supabase/migrations/202612160007_academic_scan_retry_statuses.sql \
+            supabase/migrations/20261215102053_hnbgu_monitor_terminal.sql \
+            supabase/migrations/20261215102653_hnbgu_monitor_ai_attempts.sql \
+            supabase/migrations/20261215111637_hnbgu_academic_intelligence.sql \
+            supabase/migrations/20261215140636_official_academic_content_routing.sql \
+            supabase/migrations/20261215140644_monitor_structured_ai_telemetry.sql \
+            supabase/migrations/20261215174226_academic_scan_retry_statuses.sql \
             supabase/migrations/20261216041038_hnbgu_notification_digest_outbox.sql \
-            supabase/migrations/20261216041301_harden_notice_helper_rpc_grants.sql; do
+            supabase/migrations/20261216041301_harden_notice_helper_rpc_grants.sql \
+            supabase/migrations/20261216041400_admin_assign_moderator_scope.sql \
+            supabase/migrations/20261216041410_notice_delete_notifications.sql \
+            supabase/migrations/20261216041420_app_config_and_release_announce.sql \
+            supabase/migrations/20261216041430_storage_insert_least_privilege.sql \
+            supabase/migrations/20261216041435_sync_fingerprint.sql \
+            supabase/migrations/20261216041440_sync_fingerprint_tombstones.sql \
+            supabase/migrations/20261216041450_university_content_moderation_followup.sql \
+            supabase/migrations/20261216041460_hnbgu_monitor_terminal_followup.sql; do
             echo "Applying $f"
             psql "$DB" -v ON_ERROR_STOP=1 -f "$f"
           done
@@ -84,6 +91,11 @@ jobs:
           check "rpc campusone_publish_timetable 8 args"  "select to_regprocedure('public.campusone_publish_timetable(text,text,integer,text,text,text,jsonb,jsonb)') is not null"
           check "rpc campusone_sync_fingerprint"          "select to_regprocedure('public.campusone_sync_fingerprint(text,text)') is not null"
           check "rpc deleted content fingerprint"         "select to_regprocedure('public.campusone_deleted_content_fingerprint(text,text)') is not null"
+          check "rpc admin set moderator scope"            "select to_regprocedure('public.admin_set_moderator_scope(uuid,text)') is not null"
+          check "rpc admin list moderators"                 "select to_regprocedure('public.admin_list_moderators()') is not null"
+          check "release announcement RPC"                  "select to_regprocedure('public.campusone_announce_release(integer,text,text,text,integer,boolean)') is not null"
+          check "HNBGU_AUTO global notice visibility preserved" "select position('HNBGU_AUTO' in coalesce((select qual from pg_policies where schemaname='public' and tablename='notices' and policyname='notices_select_scoped'),'')) > 0"
+          check "study resource storage uploads are path-restricted" "select exists(select 1 from pg_policies where schemaname='storage' and tablename='objects' and policyname='campusone_storage_insert' and with_check like '%resources/%' and position('notices/' in with_check) > 0) and not exists(select 1 from pg_policies where schemaname='storage' and tablename='objects' and policyname='campusone_storage_insert_authenticated')"
           check "table community_posts"                   "select to_regclass('public.community_posts') is not null"
           check "table timetable_imports"                 "select to_regclass('public.timetable_imports') is not null"
           check "rpc campusone_app_config"                "select to_regprocedure('public.campusone_app_config()') is not null"

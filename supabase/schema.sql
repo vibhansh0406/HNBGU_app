@@ -2949,3 +2949,20 @@ alter default privileges in schema public revoke all on tables from anon;
 alter default privileges in schema public revoke all on sequences from anon;
 alter default privileges in schema public revoke execute on functions from anon;
 alter default privileges in schema public revoke truncate, references, trigger on tables from authenticated;
+
+-- The live schema includes this trigger-only function. Keep it in the clean
+-- baseline because the later hardening migration revokes its RPC privileges
+-- before the idempotent notice-delete migration reattaches the trigger.
+create or replace function public.campusone_delete_notice_notifications()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  delete from public.notifications
+  where target_type = 'NOTICE'
+    and target_id = old.id::text;
+  return old;
+end;
+$$;
