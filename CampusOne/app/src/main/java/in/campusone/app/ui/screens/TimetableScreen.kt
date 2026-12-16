@@ -26,6 +26,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Icon
@@ -167,6 +169,7 @@ fun TimetableScreen(
                         title = "Academic timetable",
                         subtitle = scopeLabel.ifBlank { "Your published weekly class plan" }
                     )
+                    if (selectedTab == 0) {
                     FlagshipCard(containerColor = MaterialTheme.colorScheme.primaryContainer) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -189,6 +192,7 @@ fun TimetableScreen(
                             }
                             Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(30.dp))
                         }
+                    }
                     }
                 }
             }
