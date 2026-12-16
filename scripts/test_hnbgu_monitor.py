@@ -708,6 +708,21 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertTrue(is_exam_center_document(title, url))
         self.assertFalse(is_calendar_event_candidate(title, url))
 
+    def test_revised_date_sheet_pdf_filename_matches_examination_dates_row(self):
+        html = '''
+        <table><tr>
+          <td>3</td>
+          <td>Revised Examination Dates from 16 to 18 December 2026</td>
+          <td><a href="/sites/default/files/2026-12/Revised%20Date%20Sheet%20%28Odd%20Semester%29%202026.pdf">File</a></td>
+          <td>13/12/2026</td>
+        </tr></table>
+        '''
+        row = BeautifulSoup(html, "html.parser").select_one("tr")
+        self.assertEqual(
+            find_pdf_link(row, "https://www.hnbgu.ac.in/allwhatsnew"),
+            "https://www.hnbgu.ac.in/sites/default/files/2026-12/Revised%20Date%20Sheet%20%28Odd%20Semester%29%202026.pdf",
+        )
+
     def test_revised_examination_dates_are_calendar_and_student_reference_candidates(self):
         title = "Revised Examination Dates from 16 to 18 December 2026"
         url = "https://www.hnbgu.ac.in/files/revised-examination-dates.pdf"
