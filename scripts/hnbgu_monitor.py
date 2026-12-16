@@ -260,6 +260,12 @@ def apply_official_reference_routing(classification: dict, title: str, source_ur
         or is_exam_center_document(title, source_url)
     ):
         return result
+    review_reason = str(result.get("audience_review_reason") or "").casefold()
+    # Never override the explicit safeguards for postgraduate/clinical or staff
+    # documents; only mixed UG reference PDFs and semester-only exam-centre lists
+    # receive the safe, non-urgent student-feed route.
+    if any(term in review_reason for term in ("postgraduate", "clinical", "staff", "governance", "recruitment")):
+        return result
     audience = result.get("audience") or {"isEntireUniversity": True}
     result["audience"] = audience
     result["audience_review_required"] = False
