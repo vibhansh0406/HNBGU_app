@@ -326,6 +326,91 @@ def _is_day_label(value: str) -> bool:
     ))
 
 
+def _text_date_matches(value: str):
+    """Return non-overlapping date tokens with their source offsets."""
+    matches = []
+    for pattern in DATE_PATTERNS:
+        matches.extend(pattern.finditer(value or ""))
+    matches.sort(key=lambda match: (match.start(), -(match.end() - match.start())))
+    selected = []
+    last_end = -1
+    for match in matches:
+        if match.start() < last_end:
+            continue
+        selected.append(match)
+        last_end = match.end()
+    return selected
+
+
+def _clean_calendar_label(value: str) -> str:
+    value = normalize_cell(value).strip(" |:;,-")
+    value = re.sub(
+        r"^(?:(?:s\.?\s*n\.?|sr\.?\s*no\.?|no\.?)\s*)?\d{1,3}[.)]?\s*",
+        "", value, flags=re.I,
+    )
+    value = re.sub(
+        r"^(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\\b[\\s|,:-]*",
+        "", value, flags=re.I,
+    )
+    value = re.sub(
+        r"[\\s|,:-]*(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)$",
+        "", value, flags=re.I,
+    )
+    return normalize_cell(value).strip(" |:;,-")
+
+
+def parse_text_calendar_rows(page_text: str, document_title: str, source_document_key: str,
+                             source_url: str, source_page_url: str, source_hash: str) -> list[dict]:
+    """Fallback for source PDFs whose visual tables have no detectable grid.
+
+    Holiday rows are safe to route university-wide because the official source
+    explicitly identifies them as university holidays. Exam rows are deliberately
+    not inferred here: they require a positively mapped course and semester.
+    """
+    evidence = (document_title + " " + source_url).casefold()
+    holiday_document = any(term in evidence for term in (
+        "holiday list", "gazette and restricted holiday", "gazetted holidays",
+    ))
+    if not holiday_document:
+        return []
+
+    events = {}
+    for raw_line in (page_text or "").splitlines():
+        line = normalize_cell(raw_line)
+        if not line or len(line) > 1600:
+            continue
+        matches = _text_date_matches(line)
+        if not matches:
+            continue
+        for index, match in enumerate(matches):
+            parsed = dates_in_text(match.group(0))
+            if not parsed:
+                continue
+            previous_end = matches[index - 1].end() if index else 0
+            segment = line[previous_end:match.start()]
+            following_end = matches[index + 1].start() if index + 1 < len(matches) else len(line)
+            suffix = line[match.end():following_end]
+            title = _clean_calendar_label(segment)
+            if not title or title.casefold() in {
+                "s n holiday", "s.n holiday", "holiday", "date", "day", "s.n", "sr no",
+            }:
+                title = _clean_calendar_label(suffix)
+            if not title or title.casefold() in {
+                "s n holiday", "s.n holiday", "holiday", "date", "day", "s.n", "sr no",
+            }:
+                continue
+            if not re.search(r"[A-Za-z]", title):
+                continue
+            event = _event_payload(
+                source_document_key, source_url, source_page_url, source_hash,
+                parsed[0], title, "Official HNBGU university holiday",
+                "HOLIDAY", [], "HNBGU", None,
+            )
+            if event:
+                events[event["source_key"]] = event
+    return list(events.values())
+
+
 def parse_tables_to_events(tables, document_title, source_document_key, source_url,
                            source_page_url, source_hash, page_text="", table_contexts=None) -> list[dict]:
     events: list[dict] = []
@@ -496,6 +581,16 @@ def parse_tables_to_events(tables, document_title, source_document_key, source_u
                 )
                 if event:
                     events.append(event)
+
+    # Some official HNBGU PDFs are visually tabular but have no detectable
+    # ruling/grid, so pdfplumber returns no tables. Use the extracted page text
+    # for explicitly-labelled university holiday lists; never infer exam scope.
+    if page_text and ("holiday" in document_title.casefold() or "holiday" in str(source_url).casefold()):
+        for event in parse_text_calendar_rows(
+            page_text, document_title, source_document_key, source_url,
+            source_page_url, source_hash,
+        ):
+            events.append(event)
 
     unique = {event["source_key"]: event for event in events}
     return list(unique.values())
