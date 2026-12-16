@@ -28,7 +28,6 @@ from hnbgu_content_router import extract_academic_content
 
 BASE_DOMAIN = "hnbgu.ac.in"
 DISCOVERY_SEEDS = (
-    "https://www.hnbgu.ac.in/sitemap.xml",
     "https://www.hnbgu.ac.in/index.php/sitemap",
     "https://www.hnbgu.ac.in/",
 )
