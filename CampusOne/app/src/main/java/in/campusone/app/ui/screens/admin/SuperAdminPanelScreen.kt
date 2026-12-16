@@ -56,7 +56,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import `in`.campusone.app.R
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import `in`.campusone.app.data.repository.AdminPermission
 import `in`.campusone.app.domain.model.UserRole
@@ -80,7 +82,8 @@ enum class SuperAdminSection(val route: String) {
     AUDIT("AUDIT"),
     ANALYTICS("ANALYTICS"),
     ACADEMIC("ACADEMIC"),
-    MONITOR("MONITOR")
+    MONITOR("MONITOR"),
+    PUSH_TEST("PUSH_TEST")
 }
 
 /**
@@ -288,6 +291,13 @@ fun SuperAdminPanelScreen(
                             icon = Icons.Default.History,
                             tint = primary,
                             onClick = { onOpenSection(SuperAdminSection.MONITOR) }
+                        ),
+                        SectionItem(
+                            title = stringResource(R.string.push_test_menu_title),
+                            subtitle = stringResource(R.string.push_test_menu_subtitle),
+                            icon = Icons.Default.Campaign,
+                            tint = secondary,
+                            onClick = { onOpenSection(SuperAdminSection.PUSH_TEST) }
                         )
                     )
                 )
