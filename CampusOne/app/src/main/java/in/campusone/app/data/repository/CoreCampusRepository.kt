@@ -359,15 +359,25 @@ class CoreCampusRepository @Inject constructor(
                 }
             val readIds = noticeDao.getReadNoticeIds(sectionKey).toSet()
             noticeDao.replaceSectionNotices(sectionKey, remoteNotices.map { map ->
+                val storedAttachmentUrl = (map["attachment_url"] as? String)?.takeIf { it.isNotBlank() }
+                val officialFallbackUrl = sequenceOf(
+                    map["source_url"] as? String,
+                    map["source_page_url"] as? String
+                ).firstOrNull { !it.isNullOrBlank() }
+                val resolvedAttachmentUrl = storedAttachmentUrl ?: officialFallbackUrl
+                val storedAttachmentType = runCatchingDefault({
+                    AttachmentType.valueOf(map["attachment_type"] as? String ?: "NONE")
+                }, AttachmentType.NONE)
+                val resolvedAttachmentType = if (
+                    storedAttachmentType == AttachmentType.NONE && resolvedAttachmentUrl != null
+                ) AttachmentType.LINK else storedAttachmentType
                 NoticeEntity(
                     id = map["id"] as? String ?: "notice_${System.currentTimeMillis()}",
                     sectionKey = sectionKey,
                     title = map["title"] as? String ?: "",
                     body = map["body"] as? String ?: "",
-                    attachmentUrl = map["attachment_url"] as? String?,
-                    attachmentType = runCatchingDefault({
-                        AttachmentType.valueOf(map["attachment_type"] as? String ?: "NONE")
-                    }, AttachmentType.NONE),
+                    attachmentUrl = resolvedAttachmentUrl,
+                    attachmentType = resolvedAttachmentType,
                     isPinned = map["is_pinned"] == true,
                     isHidden = map["is_hidden"] == true,
                     category = map["category"] as? String ?: "GENERAL",

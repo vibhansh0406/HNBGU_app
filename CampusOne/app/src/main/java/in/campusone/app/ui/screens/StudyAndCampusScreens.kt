@@ -208,8 +208,7 @@ import java.util.Locale
 
 enum class MoreSubScreen {
     HUB,
-    CAMPUS_COMMUNITY,
-    COMMUNITY,
+    CAMPUS_HUB,
     NOTIFICATIONS,
     PROFILE,
     SETTINGS,
@@ -236,6 +235,7 @@ enum class MoreSubScreen {
     SUPER_ADMIN_USERS,
     SUPER_ADMIN_ROLES,
     SUPER_ADMIN_CONTENT,
+    SUPER_ADMIN_DIRECTORY,
     SUPER_ADMIN_MODERATION,
     SUPER_ADMIN_SETTINGS,
     SUPER_ADMIN_AUDIT,
@@ -262,6 +262,7 @@ private val screenParent: Map<MoreSubScreen, MoreSubScreen> = mapOf(
     MoreSubScreen.SUPER_ADMIN_USERS to MoreSubScreen.SUPER_ADMIN,
     MoreSubScreen.SUPER_ADMIN_ROLES to MoreSubScreen.SUPER_ADMIN,
     MoreSubScreen.SUPER_ADMIN_CONTENT to MoreSubScreen.SUPER_ADMIN,
+    MoreSubScreen.SUPER_ADMIN_DIRECTORY to MoreSubScreen.SUPER_ADMIN,
     MoreSubScreen.SUPER_ADMIN_MODERATION to MoreSubScreen.SUPER_ADMIN,
     MoreSubScreen.SUPER_ADMIN_SETTINGS to MoreSubScreen.SUPER_ADMIN,
     MoreSubScreen.SUPER_ADMIN_AUDIT to MoreSubScreen.SUPER_ADMIN,
@@ -286,8 +287,6 @@ private fun MoreHubBody(
     communityViewModel: CommunityViewModel = hiltViewModel(),
     coreViewModel: CoreViewModel = hiltViewModel(),
     onNotificationNavigate: (targetType: String, targetId: String) -> Unit = { _, _ -> },
-    focusPostId: String? = null,
-    onFocusPostConsumed: () -> Unit = {},
     focusAssignmentId: String? = null,
     onFocusAssignmentConsumed: () -> Unit = {}
 ) {
@@ -300,7 +299,6 @@ private fun MoreHubBody(
     val isAdminOrStaff = uiState.profile.role == UserRole.ADMIN ||
         (uiState.profile.role == UserRole.MODERATOR && uiState.profile.isModeratorApproved)
     val adminState by adminViewModel.uiState.collectAsStateWithLifecycle()
-    val communityState by communityViewModel.uiState.collectAsStateWithLifecycle()
     val coreState by coreViewModel.uiState.collectAsStateWithLifecycle()
     val isSuperAdmin = adminState.identity.isOwner
 
@@ -321,15 +319,6 @@ private fun MoreHubBody(
         moderatorViewModel.init()
     }
 
-    if (activeScreen == MoreSubScreen.COMMUNITY) {
-        CommunityHubScreen(
-            viewModel = communityViewModel,
-            onBack = { onNavigate(MoreSubScreen.HUB) },
-            onOpenNotifications = { onNavigate(MoreSubScreen.NOTIFICATIONS) },
-            onOpenProfile = { onNavigate(MoreSubScreen.PROFILE) }
-        )
-        return
-    }
     if (activeScreen == MoreSubScreen.NOTIFICATIONS) {
         FlagshipNotificationsScreen(
             viewModel = communityViewModel,
@@ -356,8 +345,8 @@ private fun MoreHubBody(
         return
     }
 
-    if (activeScreen == MoreSubScreen.CAMPUS_COMMUNITY) {
-        FlagshipCampusCommunityOverview(
+    if (activeScreen == MoreSubScreen.CAMPUS_HUB) {
+        FlagshipCampusHubOverview(
             uiState = uiState,
             onBack = { onNavigate(MoreSubScreen.HUB) },
             onOpenEvents = { onNavigate(MoreSubScreen.EVENTS_CLUBS) },
@@ -486,11 +475,6 @@ private fun MoreHubBody(
                 HubTileGrid(
                     tint = MaterialTheme.colorScheme.secondary,
                     items = listOf(
-                        HubTileItem(
-                            title = stringResource(R.string.community_title),
-                            subtitle = pluralStringResource(R.plurals.hub_tile_posts, communityState.posts.size, communityState.posts.size),
-                            icon = Icons.Default.Forum
-                        ) { onNavigate(MoreSubScreen.COMMUNITY) },
                         HubTileItem(
                             title = stringResource(R.string.events_clubs),
                             subtitle = pluralStringResource(R.plurals.hub_tile_events, uiState.events.size, uiState.events.size),
@@ -702,6 +686,7 @@ private fun MoreHubBody(
             MoreSubScreen.SUPER_ADMIN_USERS -> "User Management"
             MoreSubScreen.SUPER_ADMIN_ROLES -> "Role Management"
             MoreSubScreen.SUPER_ADMIN_CONTENT -> "Content Governance"
+            MoreSubScreen.SUPER_ADMIN_DIRECTORY -> "Campus Directory"
             MoreSubScreen.SUPER_ADMIN_MODERATION -> "Platform Moderation"
             MoreSubScreen.SUPER_ADMIN_SETTINGS -> "Platform Settings"
             MoreSubScreen.SUPER_ADMIN_AUDIT -> "Audit Log"
@@ -733,8 +718,7 @@ private fun MoreHubBody(
                     .padding(innerPadding)
             ) {
                 when (activeScreen) {
-                    MoreSubScreen.CAMPUS_COMMUNITY,
-                    MoreSubScreen.COMMUNITY,
+                    MoreSubScreen.CAMPUS_HUB,
                     MoreSubScreen.NOTIFICATIONS,
                     MoreSubScreen.PROFILE -> Unit
                     MoreSubScreen.NOTES_PYQ -> NotesAndPyqScreen(
@@ -826,6 +810,7 @@ MoreSubScreen.ADMIN_PANEL -> AdminHubScreen(
                                 SuperAdminSection.USERS -> MoreSubScreen.SUPER_ADMIN_USERS
                                 SuperAdminSection.ROLES -> MoreSubScreen.SUPER_ADMIN_ROLES
                                 SuperAdminSection.CONTENT -> MoreSubScreen.SUPER_ADMIN_CONTENT
+                                SuperAdminSection.DIRECTORY -> MoreSubScreen.SUPER_ADMIN_DIRECTORY
                                 SuperAdminSection.MODERATION -> MoreSubScreen.SUPER_ADMIN_MODERATION
                                 SuperAdminSection.SETTINGS -> MoreSubScreen.SUPER_ADMIN_SETTINGS
                                 SuperAdminSection.AUDIT -> MoreSubScreen.SUPER_ADMIN_AUDIT
@@ -844,6 +829,11 @@ MoreSubScreen.ADMIN_PANEL -> AdminHubScreen(
                     )
                     MoreSubScreen.SUPER_ADMIN_CONTENT -> SuperAdminContentScreen(
                         adminState, adminViewModel, onBack = { onNavigate(MoreSubScreen.SUPER_ADMIN) }
+                    )
+                    MoreSubScreen.SUPER_ADMIN_DIRECTORY -> AdminDirectoryScreen(
+                        uiState = adminState,
+                        viewModel = adminViewModel,
+                        onBack = { onNavigate(MoreSubScreen.SUPER_ADMIN) }
                     )
                     MoreSubScreen.SUPER_ADMIN_MODERATION -> SuperAdminModerationScreen(
                         adminState, adminViewModel, onBack = { onNavigate(MoreSubScreen.SUPER_ADMIN) }
@@ -887,8 +877,6 @@ fun MoreHubScreen(
     communityViewModel: CommunityViewModel = hiltViewModel(),
     coreViewModel: CoreViewModel = hiltViewModel(),
     onNotificationNavigate: (targetType: String, targetId: String) -> Unit = { _, _ -> },
-    focusPostId: String? = null,
-    onFocusPostConsumed: () -> Unit = {},
     focusAssignmentId: String? = null,
     onFocusAssignmentConsumed: () -> Unit = {}
 ) {
@@ -898,13 +886,6 @@ fun MoreHubScreen(
         if (deepLink != null) {
             activeScreen = deepLink
             onDeepLinkConsumed()
-        }
-    }
-    LaunchedEffect(focusPostId) {
-        if (focusPostId != null) {
-            activeScreen = MoreSubScreen.COMMUNITY
-            communityViewModel.openPost(focusPostId)
-            onFocusPostConsumed()
         }
     }
     BackHandler(enabled = activeScreen != MoreSubScreen.HUB) {
@@ -931,8 +912,6 @@ fun MoreHubScreen(
             communityViewModel = communityViewModel,
             coreViewModel = coreViewModel,
             onNotificationNavigate = onNotificationNavigate,
-            focusPostId = focusPostId,
-            onFocusPostConsumed = onFocusPostConsumed,
             focusAssignmentId = focusAssignmentId,
             onFocusAssignmentConsumed = onFocusAssignmentConsumed
         )

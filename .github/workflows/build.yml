@@ -101,8 +101,10 @@ jobs:
 
       - name: Assign monotonic CI preview version
         run: |
-          VERSION_CODE=$((200000 + GITHUB_RUN_NUMBER))
-          VERSION_NAME="1.0.0-ci.${GITHUB_RUN_NUMBER}"
+          # Permanent release build 1.1.5 uses versionCode 300002.
+          # PR builds must remain installable as in-place upgrades on existing devices.
+          VERSION_CODE=$((400000 + GITHUB_RUN_NUMBER))
+          VERSION_NAME="1.2.0-ci.${GITHUB_RUN_NUMBER}"
           echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
           echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
 

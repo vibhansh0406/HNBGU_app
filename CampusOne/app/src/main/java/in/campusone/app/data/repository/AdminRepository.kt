@@ -829,6 +829,33 @@ class AdminRepository @Inject constructor(
     suspend fun upsertDirectory(items: List<DirectoryContactEntity>) =
         campusLifeDao.upsertDirectory(items)
 
+    suspend fun publishDirectoryContactRemote(item: DirectoryContactEntity): Boolean {
+        val phone = item.phone.trim()
+        val email = item.email.trim()
+        val priority = item.isEmergencyOrImportant && phone.isNotBlank()
+        val row = mapOf<String, Any>(
+            "id" to item.id,
+            "college_id" to item.collegeId,
+            "name" to item.name.trim(),
+            "category" to item.category,
+            "role" to item.designation,
+            "designation" to item.designation,
+            "department" to item.department,
+            "phone" to phone,
+            "email" to email,
+            "location" to item.officeLocation,
+            "office_location" to item.officeLocation,
+            "office_hours" to item.officeHours,
+            "is_emergency_or_important" to item.isEmergencyOrImportant,
+            "sort_priority" to if (priority) 10 else if (phone.isNotBlank()) 20 else 100,
+            "is_verified" to (phone.isNotBlank() || email.isNotBlank())
+        )
+        return supabaseSync.uploadDirectory(item.collegeId, listOf(row))
+    }
+
+    suspend fun deleteDirectoryContactRemote(id: String): Boolean =
+        supabaseSync.deleteDirectoryContactRemote(id)
+
     suspend fun deleteDirectoryContacts(ids: List<String>) =
         campusLifeDao.deleteDirectoryContacts(ids)
 

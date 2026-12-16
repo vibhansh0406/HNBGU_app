@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.automirrored.filled.FactCheck
 import androidx.compose.material.icons.filled.Group
@@ -75,6 +76,7 @@ enum class SuperAdminSection(val route: String) {
     USERS("USERS"),
     ROLES("ROLES"),
     CONTENT("CONTENT"),
+    DIRECTORY("DIRECTORY"),
     MODERATION("MODERATION"),
     SETTINGS("SETTINGS"),
     AUDIT("AUDIT"),
@@ -224,6 +226,13 @@ fun SuperAdminPanelScreen(
                             icon = Icons.Default.Description,
                             tint = tertiary,
                             onClick = { onOpenSection(SuperAdminSection.CONTENT) }
+                        ),
+                        SectionItem(
+                            title = "Campus Directory",
+                            subtitle = "${state.directory.size} contacts • add, edit and remove official contacts",
+                            icon = Icons.Default.Contacts,
+                            tint = secondary,
+                            onClick = { onOpenSection(SuperAdminSection.DIRECTORY) }
                         )
                     )
                 )

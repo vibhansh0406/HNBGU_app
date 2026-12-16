@@ -858,8 +858,15 @@ class SupabaseSyncRepository @Inject constructor(
     suspend fun deleteEventRemote(id: String): Boolean =
         adminModerateContent("EVENT", id, "DELETE")
 
-    suspend fun deleteDirectoryContactRemote(id: String): Boolean =
-        adminModerateContent("DIRECTORY_CONTACT", id, "DELETE")
+    suspend fun deleteDirectoryContactRemote(id: String): Boolean {
+        if (!isSyncedEnabled()) return false
+        val result = supabaseClient.rpc(
+            "campusone_delete_directory_contact",
+            mapOf("p_contact_id" to id)
+        )
+        if (!result.isSuccess) logFailure("directory delete", result.error)
+        return result.isSuccess
+    }
 
     suspend fun deleteSubjectRemote(id: String): Boolean =
         adminModerateContent("SUBJECT", id, "DELETE")
@@ -887,9 +894,11 @@ class SupabaseSyncRepository @Inject constructor(
     // =========================================================================
     // DIRECTORY SYNC
     // =========================================================================
-    suspend fun uploadDirectory(collegeId: String, contacts: List<Map<String, Any>>) {
-        if (!isSyncedEnabled() || contacts.isEmpty()) return
-        supabaseClient.from("directory_contacts").upsert(contacts)
+    suspend fun uploadDirectory(collegeId: String, contacts: List<Map<String, Any>>): Boolean {
+        if (!isSyncedEnabled() || contacts.isEmpty()) return false
+        val result = supabaseClient.from("directory_contacts").upsert(contacts)
+        if (!result.isSuccess) logFailure("directory upload", result.error)
+        return result.isSuccess
     }
 
     suspend fun downloadDirectory(collegeId: String): List<Map<String, Any>> {
@@ -898,6 +907,11 @@ class SupabaseSyncRepository @Inject constructor(
             .select("*")
             .eq("college_id", collegeId)
             .execute()
+        if (!result.isSuccess) {
+            logFailure("directory download", result.error)
+            noteDownloadFailure(result)
+            return emptyList()
+        }
         return result.data as? List<Map<String, Any>> ?: emptyList()
     }
 

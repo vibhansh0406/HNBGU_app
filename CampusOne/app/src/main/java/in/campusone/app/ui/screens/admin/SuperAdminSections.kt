@@ -37,6 +37,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -136,14 +137,14 @@ fun SuperAdminUsersScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
-                actions = {
-                    IconButton(onClick = { viewModel.refreshRemoteData() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh")
-                    }
-                }
             )
         }
     ) { padding ->
+        PullToRefreshBox(
+            isRefreshing = uiState.remoteLoading,
+            onRefresh = viewModel::refreshRemoteData,
+            modifier = Modifier.fillMaxSize()
+        ) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -241,6 +242,7 @@ fun SuperAdminUsersScreen(
             }
 
             item { Spacer(modifier = Modifier.height(24.dp)) }
+        }
         }
     }
 
@@ -552,14 +554,14 @@ fun SuperAdminRolesScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
-                actions = {
-                    IconButton(onClick = { viewModel.refreshRemoteData() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh")
-                    }
-                }
             )
         }
     ) { padding ->
+        PullToRefreshBox(
+            isRefreshing = uiState.remoteLoading,
+            onRefresh = viewModel::refreshRemoteData,
+            modifier = Modifier.fillMaxSize()
+        ) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -626,6 +628,7 @@ fun SuperAdminRolesScreen(
             }
 
             item { Spacer(modifier = Modifier.height(24.dp)) }
+        }
         }
     }
 }
@@ -795,14 +798,14 @@ fun SuperAdminContentScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
-                actions = {
-                    IconButton(onClick = { viewModel.refreshRemoteData() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh")
-                    }
-                }
             )
         }
     ) { padding ->
+        PullToRefreshBox(
+            isRefreshing = uiState.remoteLoading,
+            onRefresh = viewModel::refreshRemoteData,
+            modifier = Modifier.fillMaxSize()
+        ) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -1094,6 +1097,7 @@ fun SuperAdminContentScreen(
 
             item { Spacer(modifier = Modifier.height(24.dp)) }
         }
+        }
     }
 
     FloatingActionButton(
@@ -1383,14 +1387,14 @@ fun SuperAdminModerationScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
-                actions = {
-                    IconButton(onClick = { viewModel.refreshRemoteData() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh")
-                    }
-                }
             )
         }
     ) { padding ->
+        PullToRefreshBox(
+            isRefreshing = uiState.remoteLoading,
+            onRefresh = viewModel::refreshRemoteData,
+            modifier = Modifier.fillMaxSize()
+        ) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -1483,6 +1487,7 @@ fun SuperAdminModerationScreen(
 
             item { Spacer(modifier = Modifier.height(24.dp)) }
         }
+        }
     }
 
     uiState.reportPreview?.let { preview ->
@@ -1522,6 +1527,11 @@ fun SuperAdminSettingsScreen(
             )
         }
     ) { padding ->
+        PullToRefreshBox(
+            isRefreshing = uiState.remoteLoading,
+            onRefresh = viewModel::refreshRemoteData,
+            modifier = Modifier.fillMaxSize()
+        ) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -1646,6 +1656,7 @@ fun SuperAdminSettingsScreen(
 
             item { Spacer(modifier = Modifier.height(24.dp)) }
         }
+        }
     }
 
     if (confirmMaintenance) {
@@ -1729,14 +1740,14 @@ fun SuperAdminAuditScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
-                actions = {
-                    IconButton(onClick = { viewModel.refreshRemoteData() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh")
-                    }
-                }
             )
         }
     ) { padding ->
+        PullToRefreshBox(
+            isRefreshing = uiState.remoteLoading,
+            onRefresh = viewModel::refreshRemoteData,
+            modifier = Modifier.fillMaxSize()
+        ) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -1768,6 +1779,7 @@ fun SuperAdminAuditScreen(
             }
 
             item { Spacer(modifier = Modifier.height(24.dp)) }
+        }
         }
     }
 }
@@ -1850,14 +1862,14 @@ fun SuperAdminAcademicScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
-                actions = {
-                    IconButton(onClick = { viewModel.refreshRemoteData() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh")
-                    }
-                }
             )
         }
     ) { padding ->
+        PullToRefreshBox(
+            isRefreshing = uiState.remoteLoading,
+            onRefresh = viewModel::refreshRemoteData,
+            modifier = Modifier.fillMaxSize()
+        ) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -1951,6 +1963,7 @@ fun SuperAdminAcademicScreen(
             }
 
             item { Spacer(modifier = Modifier.height(24.dp)) }
+        }
         }
     }
 

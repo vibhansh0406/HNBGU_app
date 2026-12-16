@@ -453,7 +453,6 @@ fun CampusOneRoot(
     var currentTab by rememberSaveable { mutableStateOf(BottomNavTab.HOME) }
     var pendingMoreScreen by rememberSaveable { mutableStateOf<MoreSubScreen?>(null) }
     var paletteOpen by rememberSaveable { mutableStateOf(false) }
-    var pendingCommunityPostId by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingAssignmentId by rememberSaveable { mutableStateOf<String?>(null) }
     var lastNotificationNavAt by remember { mutableLongStateOf(0L) }
     val noticesSyncError by coreViewModel.noticesSyncError.collectAsStateWithLifecycle()
@@ -462,6 +461,7 @@ fun CampusOneRoot(
     val noticeUnavailableMessage = stringResource(R.string.notice_no_longer_available)
     val noticeLoadFailedMessage = stringResource(R.string.notice_load_failed)
     val noticesRefreshing by coreViewModel.noticesRefreshing.collectAsStateWithLifecycle()
+    val timetableRefreshing by coreViewModel.timetableRefreshing.collectAsStateWithLifecycle()
     val unreadNotifications by communityViewModel.unreadNotificationCount.collectAsStateWithLifecycle()
 
     // Handle FCM notification tap navigation
@@ -497,8 +497,7 @@ fun CampusOneRoot(
                     currentTab = BottomNavTab.MORE
                 }
                 "POST" -> {
-                    pendingCommunityPostId = targetId
-                    pendingMoreScreen = MoreSubScreen.COMMUNITY
+                    pendingMoreScreen = MoreSubScreen.HUB
                     currentTab = BottomNavTab.MORE
                 }
                 "ADMIN" -> {
@@ -715,6 +714,7 @@ fun CampusOneRoot(
                                 uiState = coreState,
                                 onUpdateReminderMinutes = coreViewModel::updateReminderLeadMinutes,
                                 onRefresh = coreViewModel::refreshTimetable,
+                                isRefreshing = timetableRefreshing,
                                 onOpenNotifications = {
                                     pendingMoreScreen = MoreSubScreen.NOTIFICATIONS
                                     currentTab = BottomNavTab.MORE
@@ -775,8 +775,7 @@ fun CampusOneRoot(
                                             currentTab = BottomNavTab.MORE
                                         }
                                         "POST" -> {
-                                            pendingCommunityPostId = targetId
-                                            pendingMoreScreen = MoreSubScreen.COMMUNITY
+                                            pendingMoreScreen = MoreSubScreen.HUB
                                             currentTab = BottomNavTab.MORE
                                         }
                                         "ADMIN" -> {
@@ -793,8 +792,6 @@ fun CampusOneRoot(
                                         }
                                     }
                                 },
-                                focusPostId = pendingCommunityPostId,
-                                onFocusPostConsumed = { pendingCommunityPostId = null },
                                 focusAssignmentId = pendingAssignmentId,
                                 onFocusAssignmentConsumed = { pendingAssignmentId = null }
                             )

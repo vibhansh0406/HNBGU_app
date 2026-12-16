@@ -1,4 +1,5 @@
 import unittest
+from hnbgu_academic_documents import course_scope
 
 from hnbgu_academic_documents import (
     course_scope, dates_in_text, extract_academic_events, extract_pdf_text_with_ocr,
@@ -146,7 +147,7 @@ class AcademicDocumentTests(unittest.TestCase):
         self.assertEqual(by_name["B.Com."]["audience"]["courseIds"], ["bcom"])
         self.assertTrue(all(event["event_type"] == "EXAM" for event in events))
 
-    def test_bsc_subject_label_narrows_generic_bsc_column(self):
+    def test_bsc_subject_label_keeps_the_full_official_bsc_column_scope(self):
         events = parse_tables_to_events(
             [[["Date", "B.Sc-III Sem"],
               ["15/12/2026", "Botany Plant Physiology"]]],
@@ -157,14 +158,70 @@ class AcademicDocumentTests(unittest.TestCase):
             "e" * 64,
         )
         self.assertEqual(len(events), 1)
-        self.assertEqual(events[0]["audience"]["courseIds"], ["bsc_bot"])
+        self.assertEqual(events[0]["audience"]["courseIds"], [
+            "bsc_cs", "bsc_life", "bsc_phy", "bsc_chem", "bsc_math", "bsc_bot",
+            "bsc_zoo", "bsc_micro", "bsc_biochem", "bsc_biotech", "bsc_geology",
+            "bsc_stats", "bsc_geog", "bsc_anthro", "bsc_econ", "bsc_defence",
+            "bsc_yogic", "bsc_forestry", "bsc_horti",
+        ])
+        self.assertEqual(events[0]["course_name"], "All B.Sc. programmes")
+
+
+    def test_revised_date_sheet_uses_new_date_and_separates_ba_bsc_columns(self):
+        events = parse_tables_to_events(
+            [[
+                ["Date & Day", "Previous Date & Day", "B.A. III Sem", "B.Sc. III Sem", "B.Com. III Sem"],
+                ["11/01/2027 Monday", "16/12/2026 Wednesday", "Economics", "Microbiology", "Accounting"],
+                ["12/01/2027 Tuesday", "17/12/2026 Thursday", "Home Science", "Zoology", "Business Law"],
+            ]],
+            "Revised Date Sheet Odd Semester 2026-27",
+            "revised-date-sheet",
+            "https://www.hnbgu.ac.in/revised-date-sheet.pdf",
+            "https://www.hnbgu.ac.in/allwhatsnew",
+            "f" * 64,
+        )
+        self.assertEqual(len(events), 6)
+        ba = next(e for e in events if e["title"] == "Exam · Economics")
+        bsc = next(e for e in events if e["title"] == "Exam · Microbiology")
+        bcom = next(e for e in events if e["title"] == "Exam · Accounting")
+        self.assertEqual(ba["event_date"], "2027-01-11")
+        self.assertEqual(ba["supersedes_date"], "2026-12-16")
+        self.assertEqual(ba["audience"]["courseIds"], ["ba_hons"])
+        self.assertEqual(ba["semester"], 3)
+        self.assertEqual(bsc["event_date"], "2027-01-11")
+        self.assertEqual(bsc["supersedes_date"], "2026-12-16")
+        self.assertEqual(bsc["audience"]["courseIds"][0], "bsc_cs")
+        self.assertEqual(len(bsc["audience"]["courseIds"]), 19)
+        self.assertEqual(bsc["semester"], 3)
+        self.assertEqual(bcom["audience"]["courseIds"], ["bcom"])
+        self.assertEqual(bcom["semester"], 3)
+
+    def test_university_prospectus_calendar_is_shared_and_breaks_are_labelled(self):
+        events = parse_tables_to_events(
+            [[
+                ["Activity", "Schedule"],
+                ["Commencement of academic session", "13/07/2026"],
+                ["Winter Break", "01/01/2027 to 16/01/2027"],
+            ]],
+            "HNBGU Admission Prospectus 2026-27",
+            "prospectus-calendar",
+            "https://www.hnbgu.ac.in/prospectus-2026-27.pdf",
+            "https://www.hnbgu.ac.in/admission-prospectus",
+            "a" * 64,
+        )
+        self.assertEqual(len(events), 3)
+        self.assertTrue(all(e["audience"]["isEntireUniversity"] for e in events))
+        winter = [e for e in events if e["title"].startswith("Winter Break")]
+        self.assertEqual({e["event_date"] for e in winter}, {"2027-01-01", "2027-01-16"})
+        self.assertEqual({e["event_type"] for e in winter}, {"HOLIDAY"})
+        self.assertEqual({e["title"] for e in winter}, {"Winter Break · starts", "Winter Break · ends"})
 
     def test_bds_mds_programmes_are_not_mapped_to_overlapping_ug_subjects(self):
         self.assertIsNone(course_scope("BDS Microbiology"))
         self.assertIsNone(course_scope("M.D.S. Microbiology"))
         self.assertIsNone(course_scope("B.D.S. Oral Surgery"))
 
-    def test_postgraduate_botany_is_not_routed_to_bsc_botany(self):
+    def test_postgraduate_botany_is_routed_to_msc_not_bsc_botany(self):
         events = parse_tables_to_events(
             [[["Date", "Paper"], ["15/12/2026", "M.Sc. Botany Paper I"]]],
             "M.Sc. Botany Semester II Examination Date Sheet",
@@ -173,7 +230,63 @@ class AcademicDocumentTests(unittest.TestCase):
             "https://www.hnbgu.ac.in/main-examination",
             "f" * 64,
         )
-        self.assertEqual(events, [])
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["audience"]["courseIds"], ["msc"])
+        self.assertNotIn("bsc_bot", events[0]["audience"]["courseIds"])
+
+
+    def test_supported_postgraduate_programmes_receive_distinct_scopes(self):
+        expected = {
+            "M.A. Third Semester": (["ma"], "M.A."),
+            "M.Sc. Third Semester": (["msc"], "M.Sc."),
+            "M.Com. Third Semester": (["mcom"], "M.Com."),
+            "MBA Third Semester": (["mba"], "MBA"),
+            "MCA Third Semester": (["mca"], "MCA"),
+            "M.Tech. Third Semester": (["mtech"], "M.Tech."),
+            "M.Ed. Third Semester": (["med"], "M.Ed."),
+            "M.P.Ed. Third Semester": (["mped"], "M.P.Ed."),
+            "LL.M. Third Semester": (["llm"], "LL.M."),
+            "M.Pharm. Third Semester": (["mpharm"], "M.Pharm."),
+        }
+        for heading, scope in expected.items():
+            with self.subTest(heading=heading):
+                self.assertEqual(course_scope(heading), scope)
+
+    def test_combined_postgraduate_date_sheet_routes_only_the_identified_programme(self):
+        events = parse_tables_to_events(
+            [[
+                ["Date", "M.Sc./LL.M./M.Com./M.Ed./M.P.Ed. Third Semester"],
+                ["11/01/2027", "Botany"],
+                ["12/01/2027", "Constitutional Law"],
+                ["13/01/2027", "Advanced Accounting"],
+                ["14/01/2027", "Teacher Education"],
+                ["15/01/2027", "Sports Science"],
+                ["16/01/2027", "Unmapped interdisciplinary paper"],
+            ]],
+            "Final Date Sheet M.Sc./LL.M./M.Com./M.Ed./M.P.Ed. Third Semester",
+            "mixed-postgraduate-date-sheet",
+            "https://www.hnbgu.ac.in/pg-date-sheet.pdf",
+            "https://www.hnbgu.ac.in/main-examination",
+            "d" * 64,
+            table_contexts=["M.Sc./LL.M./M.Com./M.Ed./M.P.Ed. Third Semester"],
+        )
+        scopes_by_title = {
+            event["title"]: event["audience"]["courseIds"]
+            for event in events
+        }
+        self.assertEqual(scopes_by_title["Exam · Botany"], ["msc"])
+        self.assertEqual(scopes_by_title["Exam · Constitutional Law"], ["llm"])
+        self.assertEqual(scopes_by_title["Exam · Advanced Accounting"], ["mcom"])
+        self.assertEqual(scopes_by_title["Exam · Teacher Education"], ["med"])
+        self.assertEqual(scopes_by_title["Exam · Sports Science"], ["mped"])
+        self.assertNotIn("Exam · Unmapped interdisciplinary paper", scopes_by_title)
+
+    def test_anthropology_msc_ma_shared_paper_targets_both_pg_cohorts_only(self):
+        scope = course_scope(
+            "Anthropology (M.Sc./M.A.)",
+            "M.Sc./LL.M./M.Com./M.Ed./M.P.Ed. Third Semester",
+        )
+        self.assertEqual(scope[0], ["msc", "ma"])
 
     def test_incidental_holiday_mention_does_not_turn_exam_date_sheet_into_holidays(self):
         events = parse_tables_to_events(

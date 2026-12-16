@@ -83,7 +83,6 @@ class CommunityViewModel @Inject constructor(
             prefs.userProfile.distinctUntilChangedBy { it.uid }.collect { profile ->
                 _uiState.update { it.copy(profile = profile) }
                 if (profile.uid.isNotBlank()) {
-                    refreshFeed(showLoading = true)
                     refreshNotifications()
                 }
             }

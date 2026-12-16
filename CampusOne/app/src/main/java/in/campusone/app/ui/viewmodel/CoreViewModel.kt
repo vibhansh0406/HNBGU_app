@@ -95,6 +95,9 @@ class CoreViewModel @Inject constructor(
     private val _noticesRefreshing = MutableStateFlow(false)
     val noticesRefreshing: StateFlow<Boolean> = _noticesRefreshing.asStateFlow()
 
+    private val _timetableRefreshing = MutableStateFlow(false)
+    val timetableRefreshing: StateFlow<Boolean> = _timetableRefreshing.asStateFlow()
+
     private val _avatarUrl = MutableStateFlow(authManager.currentUserAvatarUrl())
 
     val introSeen: StateFlow<Boolean?> = prefs.hasSeenIntro
@@ -610,12 +613,17 @@ class CoreViewModel @Inject constructor(
     }
 
     fun refreshTimetable() {
+        if (_timetableRefreshing.value) return
         viewModelScope.launch {
-            val sectionKey = prefs.userProfile.first().sectionKey
-            val result = repository.ensureSeededForSection(sectionKey, forceRefresh = true)
-            _noticesSyncError.value = result.isFailure
-            if (result.isFailure) {
-                _uiMessages.emit("Could not refresh timetable. Check your connection.")
+            _timetableRefreshing.value = true
+            try {
+                val sectionKey = prefs.userProfile.first().sectionKey
+                val result = repository.ensureSeededForSection(sectionKey, forceRefresh = true)
+                if (result.isFailure) {
+                    _uiMessages.emit("Could not refresh timetable. Check your connection.")
+                }
+            } finally {
+                _timetableRefreshing.value = false
             }
         }
     }
