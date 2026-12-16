@@ -79,9 +79,9 @@ class AcademicDocumentTests(unittest.TestCase):
             "https://hnbgu.ac.in/notifications",
             "c" * 64,
             page_text=(
-                "Gazetted Holidays\\n"
+                "Gazetted Holidays\n"
                 "01 Republic Day 26-01-2027 Tuesday\\n"
-                "Restricted Hotidays\\n"
+                "Restricted Hotidays\n"
                 "01 New Year's Day 01-01-2027 Friday"
             ),
         )
