@@ -2206,7 +2206,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
             linked = str(item.get("source_link") or "").strip()
             source_key = source_item_key(item)
             item_record = {
-                "run_id": run_id, "title": item.get("title", ""),
+                "run_id": run_id, "source_key": source_key, "title": item.get("title", ""),
                 "source_page_url": item.get("source_page_url", ""),
                 "source_url": item.get("source_link", ""),
                 "published_at_text": item.get("source_last_updated", ""),
