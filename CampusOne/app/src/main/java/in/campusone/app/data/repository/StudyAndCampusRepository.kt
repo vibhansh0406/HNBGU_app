@@ -267,7 +267,7 @@ class StudyAndCampusRepository @Inject constructor(
                         officeLocation = map["office_location"] as? String ?: map["location"] as? String ?: "",
                         officeHours = map["office_hours"] as? String ?: "",
                         isEmergencyOrImportant = map["is_emergency_or_important"] as? Boolean
-                            ?: ((map["category"] as? String) in setOf("IMPORTANT_OFFICE", "EMERGENCY", "HOSTEL_MEDICAL"))
+                            ?: (((map["category"] as? String)?.uppercase() ?: "") in setOf("IMPORTANT_OFFICE", "EMERGENCY", "HOSTEL_MEDICAL"))
                     )
                 })
             }
