@@ -1,0 +1,30 @@
+name: Supabase Edge Function Type Check
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/functions/**'
+      - '.github/workflows/supabase-functions-check.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/functions/**'
+      - '.github/workflows/supabase-functions-check.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check deployed Edge Functions
+        run: |
+          set -euo pipefail
+          deno check supabase/functions/register-device-token/index.ts
+          deno check supabase/functions/send-notification/index.ts
