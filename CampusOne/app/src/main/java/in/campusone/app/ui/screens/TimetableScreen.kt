@@ -598,7 +598,7 @@ private fun AcademicCalendarMonthGrid(
                                             .width(if (eventTypes.size == 1) 15.dp else 5.dp)
                                             .height(3.dp)
                                             .clip(RoundedCornerShape(3.dp))
-                                            .background(if (isSelected) MaterialTheme.colorScheme.primary else calendarEventColor(type))
+                                            .background(calendarEventColor(type))
                                     )
                                 }
                             }
