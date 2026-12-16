@@ -585,7 +585,7 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertIn("Audience review required", result["scope"])
         self.assertNotIn("bsc_micro", result["audience"].get("courseIds", []))
 
-    def test_failed_academic_scan_cache_expires_after_one_monitor_interval(self):
+    def test_failed_academic_scan_cache_uses_six_hour_backoff(self):
         now = 3_000_000
         cached_failure = {
             "source_version": "source-v2",
@@ -595,7 +595,7 @@ class HnbguMonitorTests(unittest.TestCase):
         expired_failure = {
             "source_version": "source-v2",
             "status": "FAILED",
-            "scanned_at": now - 21 * 60 * 1000,
+            "scanned_at": now - 6 * 60 * 60 * 1000 - 1,
         }
         self.assertTrue(is_academic_scan_reusable(cached_failure, "source-v2", now_ms=now))
         self.assertFalse(is_academic_scan_reusable(expired_failure, "source-v2", now_ms=now))
@@ -613,12 +613,12 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertTrue(kwargs["json"]["is_hidden"])
         self.assertFalse(kwargs["json"]["notify_students"])
 
-    def test_academic_scan_cache_reuses_success_and_retries_failure_after_interval(self):
+    def test_academic_scan_cache_reuses_success_and_backs_off_failed_scans(self):
         now = 2_000_000
         parsed = {"source_version": "v1", "status": "PARSED", "scanned_at": now - 1000}
         no_match = {"source_version": "v1", "status": "NO_MATCH", "scanned_at": now - 1000}
         recent_failure = {"source_version": "v1", "status": "FAILED", "scanned_at": now - 60_000}
-        old_failure = {"source_version": "v1", "status": "FAILED", "scanned_at": now - 25 * 60_000}
+        old_failure = {"source_version": "v1", "status": "FAILED", "scanned_at": now - 6 * 60 * 60_000 - 1}
         self.assertTrue(is_academic_scan_reusable(parsed, "v1", now_ms=now))
         self.assertTrue(is_academic_scan_reusable(no_match, "v1", now_ms=now))
         self.assertTrue(is_academic_scan_reusable(recent_failure, "v1", now_ms=now))
