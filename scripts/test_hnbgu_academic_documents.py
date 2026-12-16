@@ -112,6 +112,14 @@ class AcademicDocumentTests(unittest.TestCase):
             "Bachelor of Hotel Management": "bhm",
             "B.P.Ed": "bped",
             "B.Lib": "blib",
+            "BCA": "bca",
+            "M.A. English": "ma",
+            "M.Sc. Botany": "msc",
+            "M.Com.": "mcom",
+            "MBA": "mba",
+            "MCA": "mca",
+            "M.Tech.": "mtech",
+            "M.Ed.": "med",
             "B.Sc Computer Science": "bsc_cs",
         }
         for label, course_id in expected.items():
@@ -145,6 +153,26 @@ class AcademicDocumentTests(unittest.TestCase):
         self.assertEqual(by_name["B.Sc. Life Sciences"]["audience"]["courseIds"], ["bsc_life"])
         self.assertEqual(by_name["B.Com."]["audience"]["courseIds"], ["bcom"])
         self.assertTrue(all(event["event_type"] == "EXAM" for event in events))
+
+    def test_all_programme_columns_are_kept_in_separate_cohorts(self):
+        events = parse_tables_to_events(
+            [[["Date", "B.A. III Sem", "B.Sc. III Sem", "B.Tech. III Sem", "M.A. III Sem", "M.Sc. III Sem"],
+              ["15/12/2026", "History Paper", "Botany Paper", "Engineering Paper", "English Paper", "Chemistry Paper"]]],
+            "Final Date Sheet Odd Semester 2026-27",
+            "all-programmes-date-sheet",
+            "https://www.hnbgu.ac.in/file.pdf",
+            "https://www.hnbgu.ac.in/main-examination",
+            "d" * 64,
+        )
+        self.assertEqual(len(events), 5)
+        by_name = {event["course_name"]: event for event in events}
+        self.assertEqual(by_name["B.A."]["audience"]["courseIds"], ["ba_hons"])
+        self.assertEqual(len(by_name["All B.Sc. programmes"]["audience"]["courseIds"]), len(BSC_COURSES))
+        self.assertEqual(set(by_name["All B.Tech. programmes"]["audience"]["courseIds"]), {
+            "btech_cse", "btech_ece", "btech_it", "btech_me", "btech_ie"
+        })
+        self.assertEqual(by_name["All M.A. programmes"]["audience"]["courseIds"], ["ma"])
+        self.assertEqual(by_name["All M.Sc. programmes"]["audience"]["courseIds"], ["msc"])
 
     def test_bsc_subject_label_keeps_the_full_official_bsc_column_scope(self):
         events = parse_tables_to_events(
@@ -220,7 +248,7 @@ class AcademicDocumentTests(unittest.TestCase):
         self.assertIsNone(course_scope("M.D.S. Microbiology"))
         self.assertIsNone(course_scope("B.D.S. Oral Surgery"))
 
-    def test_postgraduate_botany_is_not_routed_to_bsc_botany(self):
+    def test_postgraduate_botany_uses_the_msc_cohort_not_bsc_botany(self):
         events = parse_tables_to_events(
             [[["Date", "Paper"], ["15/12/2026", "M.Sc. Botany Paper I"]]],
             "M.Sc. Botany Semester II Examination Date Sheet",
@@ -229,7 +257,10 @@ class AcademicDocumentTests(unittest.TestCase):
             "https://www.hnbgu.ac.in/main-examination",
             "f" * 64,
         )
-        self.assertEqual(events, [])
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["course_code"], "msc")
+        self.assertEqual(events[0]["course_name"], "All M.Sc. programmes")
+        self.assertEqual(events[0]["audience"]["courseIds"], ["msc"])
 
     def test_incidental_holiday_mention_does_not_turn_exam_date_sheet_into_holidays(self):
         events = parse_tables_to_events(
@@ -348,14 +379,17 @@ class AcademicDocumentTests(unittest.TestCase):
             "b" * 64,
             table_contexts=["BCA Third Semester"],
         )
-        self.assertEqual(events, [])
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["course_code"], "bca")
+        self.assertEqual(events[0]["audience"]["courseIds"], ["bca"])
+        self.assertNotIn("btech_cse", events[0]["audience"]["courseIds"])
 
     def test_bba_integrated_mba_shared_heading_maps_only_supported_bba_cohort(self):
         self.assertEqual(
             course_scope("BBA/Integrated MBA Third Semester"),
             (["bba"], "BBA (shared BBA / Integrated MBA paper)"),
         )
-        self.assertIsNone(course_scope("MBA (IB) Third Semester"))
+        self.assertEqual(course_scope("MBA (IB) Third Semester"), (["mba"], "MBA"))
 
     def test_extract_academic_events_uses_nearest_table_section_heading(self):
         from unittest.mock import patch
