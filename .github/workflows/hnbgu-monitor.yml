@@ -34,7 +34,7 @@ permissions:
   contents: read
 
 concurrency:
-  # PR and development pushes run tests/source validation only. AI/PDF ingestion
+  # PRs and main/development pushes run tests/source validation only. AI/PDF ingestion
   # runs only on scheduled production cycles or an explicit production dispatch.
   group: ${{ github.event_name == 'pull_request' && format('hnbgu-monitor-validation-{0}', github.event.pull_request.number) || 'hnbgu-official-monitor' }}
   cancel-in-progress: false
@@ -67,10 +67,14 @@ jobs:
       - name: Test monitor logic
         working-directory: scripts
         run: python -m unittest -v test_hnbgu_monitor.py test_hnbgu_academic_documents.py test_hnbgu_ai_calendar.py test_hnbgu_ai_router.py test_hnbgu_content_router.py
-      - name: Validate live official HNBGU listing pages (read-only)
-        if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'diagnostic')
+      - name: Advisory live official HNBGU source health (read-only)
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.mode == 'diagnostic')
+        continue-on-error: true
         working-directory: scripts
-        run: python hnbgu_monitor.py --validate-sources
+        # HNBGU is an external dependency. Temporary university/network outages
+        # stay visible as an advisory, but cannot block parser/unit or Android CI.
+        # Scheduled production ingestion remains a separate strict health gate.
+        run: timeout 90s python hnbgu_monitor.py --validate-sources
       - name: Validate production ingestion configuration
         if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'production')
         env:
@@ -86,7 +90,8 @@ jobs:
           test -n "$SUPABASE_SERVICE_ROLE_KEY" || { echo "::error::Missing GitHub secret SUPABASE_SERVICE_ROLE_KEY"; exit 1; }
           case "$SUPABASE_URL" in https://*) ;; *) echo "::error::SUPABASE_URL must be an HTTPS Supabase project URL"; exit 1 ;; esac
       - name: Fetch and publish official HNBGU notices
-        # AI/PDF ingestion is restricted to the 20-minute schedule or an explicit production dispatch. Main pushes run tests only.
+        # AI/PDF ingestion is restricted to the schedule or an explicit production dispatch.
+        # Main pushes run tests and read-only source validation only.
         if: vars.CAMPUSONE_HNBGU_INGESTION_PAUSED != 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'production'))
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}

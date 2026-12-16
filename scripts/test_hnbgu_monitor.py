@@ -12,7 +12,7 @@ from hnbgu_monitor import (
     allowed_url, build_notice_payload, canonical_url, classify, classify_content, DISCOVERY_SEEDS, PDF_SESSION,
     contains_devanagari, hide_legacy_hindi_auto_notices, is_hindi_locale_url, is_video_url, extract_sitemap_locations, find_pdf_link, is_academic_document_candidate,
     is_academic_scan_reusable, hide_existing_notice, is_navigation_only_label, is_calendar_event_candidate, is_exam_center_document, is_deterministic_calendar_document, apply_official_reference_routing, is_listing_source_page, is_relevant_source, is_recent_source_item, source_item_key, should_hold_document_for_review, should_suppress_notice_feed, build_live_progress_payload, build_structured_failure_review, is_student_academic_document_candidate,
-    parse_date, parse_source_page, dispatch_pending_notifications, publish_notice, build_notification_digest_payload, publish_structured_academic_content, source_version_fingerprint, SESSION, run, upload_pdf, should_retry_private_pdf_attachment,
+    parse_date, parse_source_page, dispatch_pending_notifications, publish_notice, build_notification_digest_payload, publish_structured_academic_content, source_version_fingerprint, SESSION, validate_sources, run, upload_pdf, should_retry_private_pdf_attachment,
 )
 
 
@@ -1284,5 +1284,17 @@ class HnbguMonitorTests(unittest.TestCase):
         ))
         self.assertFalse(should_retry_private_pdf_attachment("", {"attachment_url": "", "attachment_type": "NONE"}))
 
+
+    def test_source_validation_uses_fast_fixed_feeds_without_recursive_discovery(self):
+        from unittest.mock import patch
+
+        with patch("hnbgu_monitor.SOURCES", ("https://www.hnbgu.ac.in/allwhatsnew",)):
+            with patch("hnbgu_monitor.discover_source_pages", side_effect=AssertionError("CI must not crawl sitemaps")):
+                with patch("hnbgu_monitor.parse_source_page", return_value=[{
+                    "source_link": "https://www.hnbgu.ac.in/notice.pdf"
+                }]) as parse_page:
+                    self.assertEqual(validate_sources(), 0)
+
+        self.assertTrue(parse_page.call_args.kwargs["validation"])
 if __name__ == "__main__":
     unittest.main()

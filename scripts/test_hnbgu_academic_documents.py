@@ -7,6 +7,101 @@ from hnbgu_academic_documents import (
 
 
 class AcademicDocumentTests(unittest.TestCase):
+    def test_extract_academic_events_uses_monitor_ocr_text_when_pdf_has_no_native_text(self):
+        from unittest.mock import patch
+
+        class FakePage:
+            def extract_text(self, layout=True):
+                return ""
+            def find_tables(self):
+                return []
+
+        class FakePdf:
+            pages = [FakePage()]
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+
+        fake_pdfplumber = type("PdfModule", (), {
+            "open": staticmethod(lambda _: FakePdf())
+        })()
+        with patch.dict("sys.modules", {"pdfplumber": fake_pdfplumber}):
+            events = extract_academic_events(
+                b"%PDF-test",
+                "Office Order Gazette and Restricted Holiday List Year 2027",
+                "holiday-list-2027",
+                "https://hnbgu.ac.in/holiday-list-2027.pdf",
+                "https://hnbgu.ac.in/notifications",
+                page_text="01 Republic Day 26-01-2027 Tuesday",
+            )
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["title"], "Republic Day")
+        self.assertEqual(events[0]["event_date"], "2027-01-26")
+
+    def test_official_holiday_text_rows_parse_without_pdf_table_grid(self):
+        events = parse_tables_to_events(
+            [],
+            "Office Order No. 721 (Gazette and Restricted Holiday List Year 2027)",
+            "holiday-list-2027",
+            "https://hnbgu.ac.in/holiday-list-2027.pdf",
+            "https://hnbgu.ac.in/notifications",
+            "c" * 64,
+            page_text=(
+                "S.N Holiday Date Day\n"
+                "01 Republic Day 26-01-2027 Tuesday\n"
+                "02 Holi 23-03-2027 Tuesday\n"
+                "03 Good Friday 26-03-2027 Friday\n"
+                "04 Mahavir Jayanti 19-04-2027 Monday\n"
+                "05 Buddha Purnima 20-05-2027 Thursday\n"
+                "06 Independence Day 15-08-2027 Sunday\n"
+                "07 Diwali 29-10-2027 Friday\n"
+                "08 Christmas Day 25-12-2027 Saturday\n"
+                "09 Bad OCR row 1-O-O3-2021 Wednesday\n"
+                "10 Republic Day 26-01-2027 Tuesday 11 Holi 23-03-2027 Tuesday 12 New Year Day 01-01-2027 Monday"
+            ),
+        )
+        by_title = {event["title"]: event for event in events}
+        self.assertEqual(len(events), 9, [event["title"] for event in events])
+        self.assertEqual(by_title["Republic Day"]["event_date"], "2027-01-26")
+        self.assertEqual(by_title["Holi"]["event_date"], "2027-03-23")
+        self.assertEqual(by_title["Christmas Day"]["event_date"], "2027-12-25")
+        self.assertEqual(by_title["New Year Day"]["event_date"], "2027-01-01")
+        self.assertTrue(all(event["event_type"] == "HOLIDAY" for event in events))
+        self.assertTrue(all(event["audience"]["isEntireUniversity"] for event in events))
+
+    def test_restricted_holiday_rows_are_not_described_as_university_closures(self):
+        events = parse_tables_to_events(
+            [],
+            "Office Order No. 721 Gazette and Restricted Holiday List Year 2027",
+            "holiday-list-2027",
+            "https://hnbgu.ac.in/holiday-list-2027.pdf",
+            "https://hnbgu.ac.in/notifications",
+            "c" * 64,
+            page_text=(
+                "Gazetted Holidays\n"
+                "01 Republic Day 26-01-2027 Tuesday\n"
+                "Restricted Hotidays\n"
+                "01 New Year's Day 01-01-2027 Friday"
+            ),
+        )
+        by_title = {event["title"]: event for event in events}
+        self.assertIn("Official HNBGU gazetted", by_title["Republic Day"]["description"])
+        self.assertIn("optional observance", by_title["New Year's Day"]["description"])
+        self.assertIn("not confirmation of university closure", by_title["New Year's Day"]["description"])
+
+    def test_holiday_text_fallback_deduplicates_existing_table_rows(self):
+        table_events = parse_tables_to_events(
+            [[["Date", "Holiday"], ["26-01-2027", "Republic Day"]]],
+            "Official Gazette and Restricted Holiday List 2027",
+            "holiday-list-2027",
+            "https://hnbgu.ac.in/holiday-list-2027.pdf",
+            "https://hnbgu.ac.in/notifications",
+            "c" * 64,
+            page_text="01 Republic Day 26-01-2027 Tuesday",
+        )
+        self.assertEqual(len(table_events), 1)
+
     def test_dates_are_normalized_and_validated(self):
         self.assertEqual(dates_in_text("15/12/2026 Tuesday"), ["2026-12-15"])
         self.assertEqual(dates_in_text("31/02/2026"), [])
