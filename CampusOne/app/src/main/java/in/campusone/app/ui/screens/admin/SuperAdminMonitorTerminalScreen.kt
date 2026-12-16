@@ -23,6 +23,7 @@ import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -272,7 +273,7 @@ fun SuperAdminMonitorTerminalScreen(
                     item = proposal,
                     moderators = state.academicReviewModerators,
                     onAssign = viewModel::assignAcademicReview,
-                    onResolve = { id -> viewModel.resolveAcademicReview(id, "Verified and handled by Super Admin.") },
+                    onResolve = { id, feedback -> viewModel.resolveAcademicReview(id, feedback) },
                     onDismiss = { viewModel.dismissAcademicReview(proposal.text("id")) }
                 )
             }
@@ -467,11 +468,14 @@ private fun AcademicReviewCard(
     item: Map<String, Any>,
     moderators: List<Map<String, Any>>,
     onAssign: (reviewId: String, moderatorId: String) -> Unit,
-    onResolve: (reviewId: String) -> Unit,
+    onResolve: (reviewId: String, feedback: String) -> Unit,
     onDismiss: () -> Unit
 ) {
     val uriHandler = LocalUriHandler.current
     var moderatorMenuExpanded by remember(item.text("id")) { mutableStateOf(false) }
+    var ownerFeedback by remember(item.text("id")) {
+        mutableStateOf(item.text("owner_feedback"))
+    }
     val payload = item["extracted_payload"] as? Map<*, *> ?: emptyMap<Any, Any>()
     val title = payload["document_title"]?.toString()
         ?.takeIf { it.isNotBlank() }
@@ -583,8 +587,20 @@ private fun AcademicReviewCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 TextButton(onClick = onDismiss) { Text("Dismiss") }
-                if (taskStatus == "SUBMITTED") {
-                    TextButton(onClick = { onResolve(item.text("id")) }) { Text("Mark resolved") }
+            }
+            if (taskStatus == "SUBMITTED") {
+                OutlinedTextField(
+                    value = ownerFeedback,
+                    onValueChange = { ownerFeedback = it.take(1800) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Action taken / feedback for Moderator (optional)") },
+                    minLines = 2,
+                    maxLines = 4
+                )
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = { onResolve(item.text("id"), ownerFeedback.trim()) }) {
+                        Text("Close task and notify Moderator")
+                    }
                 }
             }
         }
