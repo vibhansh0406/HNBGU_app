@@ -345,11 +345,11 @@ def _text_date_matches(value: str):
 def _clean_calendar_label(value: str) -> str:
     value = normalize_cell(value).strip(" |:;,-")
     value = re.sub(
-        r"^(?:(?:s[.]? *n[.]?|sr[.]? *no[.]?|no[.]?) *)?[0-9]{1,3}[.)]? *",
+        r"^(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)[ |,:-]+",
         "", value, flags=re.I,
     )
     value = re.sub(
-        r"^(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)[ |,:-]+",
+        r"^(?:(?:s[.]? *n[.]?|sr[.]? *no[.]?|no[.]?) *)?[0-9]{1,3}[.)]? *",
         "", value, flags=re.I,
     )
     value = re.sub(
