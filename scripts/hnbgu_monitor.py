@@ -1151,8 +1151,17 @@ def parse_source_page(url: str, allow_anchor_fallback: bool = False) -> list[dic
             if not linked and not is_relevant_notice_row(title):
                 continue
             updated = " ".join(cells[-1].get_text(" ", strip=True).split())
+            extra_context = [
+                " ".join(cell.get_text(" ", strip=True).split())
+                for index, cell in enumerate(cells)
+                if index not in {title_index, len(cells) - 1}
+                and " ".join(cell.get_text(" ", strip=True).split())
+                and not " ".join(cell.get_text(" ", strip=True).split()).isdigit()
+            ]
+            description = " · ".join(dict.fromkeys(extra_context))[:1200]
             items.append({
                 "title": title[:500],
+                "description": description,
                 "source_page_url": canonical_url(response.url),
                 "source_link": canonical_url(linked) if linked else "",
                 "source_last_updated": updated,
@@ -1190,8 +1199,11 @@ def parse_source_page(url: str, allow_anchor_fallback: bool = False) -> list[dic
                 continue
             if candidate.rstrip("/") == canonical_url(response.url).rstrip("/"):
                 continue
+            parent_description = " ".join(parent.get_text(" ", strip=True).split()) if parent else ""
+            description = parent_description.replace(title, "", 1).strip(" ·|:-")[:1200]
             items.append({
                 "title": title,
+                "description": description,
                 "source_page_url": canonical_url(response.url),
                 "source_link": canonical_url(candidate),
                 "source_last_updated": "",
@@ -1567,7 +1579,25 @@ def build_notice_payload(item: dict, source_key: str, attachment_url: str,
     if contains_devanagari(item.get("title", "")):
         raise ValueError("Hindi-script source titles are excluded from canonical notice records.")
     is_important = notify if important is None else important
+    source_excerpt = " ".join(str(
+        item.get("description") or item.get("summary") or item.get("excerpt") or ""
+    ).split())[:1200]
+    if source_excerpt:
+        notice_summary = source_excerpt
+    elif attachment_url:
+        notice_summary = "The official PDF copy is attached and available from this notice."
+    elif item.get("source_link"):
+        notice_summary = (
+            "HNBGU listed this notice without a downloadable PDF copy for in-app viewing. "
+            "Open the official source link below for the complete notice and any attachments."
+        )
+    else:
+        notice_summary = (
+            "The HNBGU listing did not include a document link. Open the official notice page "
+            "below to check the full details and any updated attachments."
+        )
     body = (
+        f"{notice_summary}\n\n"
         f"Classification: {'Important' if is_important else 'Moderate'}\n"
         f"Audience: {scope}\n"
         f"Last updated: {item['source_last_updated'] or 'Not specified'}\n"
