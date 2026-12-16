@@ -106,6 +106,261 @@ async function getFcmAccessToken(): Promise<string> {
   return accessToken;
 }
 
+function decodeVerifiedJwtPayload(token: string): Record<string, unknown> {
+  const segment = token.split(".")[1];
+  if (!segment) return {};
+  try {
+    let encoded = segment.replace(/-/g, "+").replace(/_/g, "/");
+    encoded += "=".repeat((4 - encoded.length % 4) % 4);
+    const value = JSON.parse(atob(encoded));
+    return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  } catch {
+    return {};
+  }
+}
+
+async function fetchAllRows<T>(
+  queryForRange: (from: number, to: number) => any
+): Promise<T[]> {
+  const rows: T[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await queryForRange(from, from + 999);
+    if (error) throw new Error(`Paginated recipient query failed: ${error.message}`);
+    const page = (data ?? []) as T[];
+    rows.push(...page);
+    if (rows.length > 20000) {
+      throw new Error("Notification audience exceeds the 20,000-recipient safety limit");
+    }
+    if (page.length < 1000) break;
+  }
+  return rows;
+}
+
+async function fetchStudentIds(
+  queryForRange: (from: number, to: number) => any
+): Promise<string[]> {
+  const rows = await fetchAllRows<{ id: string }>(queryForRange);
+  return [...new Set(rows.map((row) => row.id).filter(Boolean))];
+}
+
+async function sendFcmMessage(
+  accessToken: string,
+  fcmToken: string,
+  title: string,
+  body: string,
+  data: Record<string, string>
+): Promise<boolean> {
+  try {
+    const category = data.category || "notice";
+    const channelId = category === "announcement"
+      ? "campusone_announcements_v2"
+      : category === "exam"
+        ? "campusone_exams_v2"
+        : category === "assignment"
+          ? "campusone_assignments_v2"
+          : category === "study_material"
+            ? "campusone_study_material_v2"
+            : category === "admin_alert"
+              ? "campusone_admin_alerts_v2"
+              : "campusone_notices_v2";
+
+    const message = {
+      message: {
+        token: fcmToken,
+        // Include both notification + data: Android displays it automatically
+        // while the app is backgrounded, and the app handles it itself in foreground.
+        notification: { title, body },
+        data,
+        android: {
+          priority: "HIGH",
+          notification: {
+            channel_id: channelId,
+            sound: "default",
+          },
+        },
+        apns: {
+          payload: {
+            aps: {
+              sound: "default",
+            },
+          },
+        },
+      },
+    };
+
+    const response = await fetch(
+      `https://fcm.googleapis.com/v1/projects/${FCM_PROJECT_ID}/messages:send`,
+      {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(message),
+      }
+    );
+
+    if (!response.ok) {
+      // Log the FCM error body (never the registration token) so invalid
+      // credentials, disabled APIs and stale device tokens are distinguishable.
+      const errorText = await response.text();
+      console.error("FCM send rejected:", response.status, errorText.slice(0, 1000));
+      return false;
+    }
+    return true;
+  } catch (error) {
+    console.error("FCM send error:", error);
+    return false;
+  }
+}
+
+serve(async (req) => {
+  // Handle CORS preflight
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type" } });
+  }
+
+  try {
+    // Supabase Edge Gateway verifies this JWT before the handler runs
+    // (verify_jwt=true). A project service_role key is a signed API JWT, not
+    // an Auth user session; trust its verified role instead of calling getUser.
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader) {
+      return new Response(JSON.stringify({ ok: false, error: "Missing authorization header" }), {
+        status: 401,
+        headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
+      });
+    }
+    const token = authHeader.replace(/^Bearer\s+/i, "");
+    const claims = decodeVerifiedJwtPayload(token);
+    const isTrustedServer = token === supabaseServiceKey ||
+      (claims.role === "service_role" && claims.iss === "supabase");
+
+    const supabase = createClient(supabaseUrl, supabaseServiceKey);
+    const authResult = isTrustedServer
+      ? { data: { user: null }, error: null }
+      : await supabase.auth.getUser(token);
+nd/std@0.177.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+
+// FCM configuration - these must be set as Edge Function secrets
+// Keep this aligned with CampusOne/app/google-services.json. An explicit secret can override it per environment.
+const FCM_PROJECT_ID = Deno.env.get("FCM_PROJECT_ID") || "campusone-67aba";
+const FCM_SERVICE_ACCOUNT_EMAIL = Deno.env.get("FCM_SERVICE_ACCOUNT_EMAIL")!;
+const FCM_PRIVATE_KEY = Deno.env.get("FCM_PRIVATE_KEY") ?? ""; // PEM format private key
+
+// Cache the OAuth2 access token
+let accessToken: string | null = null;
+let tokenExpiry = 0;
+
+function base64Url(value: string): string {
+  const bytes = new TextEncoder().encode(value);
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+}
+
+async function getFcmAccessToken(): Promise<string> {
+  if (!FCM_PROJECT_ID || !FCM_SERVICE_ACCOUNT_EMAIL || !FCM_PRIVATE_KEY) {
+    throw new Error("FCM server credentials are not configured");
+  }
+  const now = Date.now();
+  if (accessToken && now < tokenExpiry - 60000) {
+    return accessToken;
+  }
+
+  // Generate JWT for Google OAuth2
+  const header = { alg: "RS256", typ: "JWT" };
+  const nowSec = Math.floor(now / 1000);
+  const payload = {
+    iss: FCM_SERVICE_ACCOUNT_EMAIL,
+    sub: FCM_SERVICE_ACCOUNT_EMAIL,
+    aud: "https://oauth2.googleapis.com/token",
+    iat: nowSec,
+    exp: nowSec + 3600,
+    scope: "https://www.googleapis.com/auth/firebase.messaging",
+  };
+
+  const encoder = new TextEncoder();
+  const headerB64 = base64Url(JSON.stringify(header));
+  const payloadB64 = base64Url(JSON.stringify(payload));
+  const signingInput = `${headerB64}.${payloadB64}`;
+
+  // Sign with the private key (PKCS#8 PKCS#8 PEM)
+  // Accept PEM values pasted with real newlines, escaped newlines, or
+  // JSON-style surrounding quotes. Strip PEM boundaries and whitespace
+  // before base64 decoding; never log the private key itself.
+  const normalizedPrivateKey = FCM_PRIVATE_KEY.trim()
+    .replace(/^["']|["']$/g, "")
+    .replace(/\\r\\n/g, "\n")
+    .replace(/\\n/g, "\n")
+    .replace(/\\r/g, "\n");
+  const keyData = normalizedPrivateKey
+    .replace(/-----BEGIN [^-]+-----/g, "")
+    .replace(/-----END [^-]+-----/g, "")
+    .replace(/\s/g, "");
+  if (!keyData || !/^[A-Za-z0-9+/]+={0,2}$/.test(keyData)) {
+    throw new Error("FCM_PRIVATE_KEY is not valid PEM/base64; re-save the Google service-account private_key secret");
+  }
+  let keyBytes: Uint8Array;
+  try {
+    keyBytes = Uint8Array.from(atob(keyData), (c) => c.charCodeAt(0));
+  } catch {
+    throw new Error("FCM_PRIVATE_KEY base64 decoding failed; re-save the unquoted PEM private_key from Firebase service account JSON");
+  }
+
+  const cryptoKey = await crypto.subtle.importKey(
+    "pkcs8",
+    keyBytes,
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+
+  const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", cryptoKey, encoder.encode(signingInput));
+  const signatureBytes = new Uint8Array(signature);
+  let signatureBinary = "";
+  for (const byte of signatureBytes) signatureBinary += String.fromCharCode(byte);
+  const signatureB64 = btoa(signatureBinary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+
+  const jwt = `${signingInput}.${signatureB64}`;
+
+  // Exchange JWT for access token
+  const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion: jwt,
+    }),
+  });
+
+  const tokenData = await tokenResponse.json();
+  if (!tokenResponse.ok || !tokenData.access_token) {
+    throw new Error("Google OAuth token exchange failed: " + (tokenData.error ?? tokenResponse.status));
+  }
+  accessToken = tokenData.access_token;
+  tokenExpiry = now + (tokenData.expires_in || 3600) * 1000;
+
+  return accessToken;
+}
+
+function decodeVerifiedJwtPayload(token: string): Record<string, unknown> {
+  const segment = token.split(".")[1];
+  if (!segment) return {};
+  try {
+    let encoded = segment.replace(/-/g, "+").replace(/_/g, "/");
+    encoded += "=".repeat((4 - encoded.length % 4) % 4);
+    const value = JSON.parse(atob(encoded));
+    return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  } catch {
+    return {};
+  }
+}
+
 async function fetchAllRows<T>(
   queryForRange: (from: number, to: number) => any
 ): Promise<T[]> {
