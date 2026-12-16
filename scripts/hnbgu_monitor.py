@@ -2700,6 +2700,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     })
                 ai_trace: dict = {"status": "NOT_INVOKED", "reason": "No academic PDF extraction was needed for this item."}
                 extracted_events: list[dict] = []
+                calendar_extraction_failed = False
                 if data and calendar_candidate and scanned_documents is None:
                     ai_trace = {
                         "status": "SKIPPED_SCAN_INDEX_UNAVAILABLE",
@@ -2787,6 +2788,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                                                "provider": ai_trace.get("provider", ""),
                                                "model": ai_trace.get("model", "")})
                     except Exception as exc:
+                        calendar_extraction_failed = True
                         ai_trace.update({"status": "FAILED", "reason": str(exc)[:700]})
                         print(f"WARNING academic table extraction failed for {item['title']}: {exc}")
                         if not dry_run:
@@ -2810,7 +2812,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                                       level="WARNING", details={"title": item["title"]})
                 calendar_review_queued = 0
                 calendar_review_reason = ""
-                if calendar_candidate and not extracted_events:
+                if calendar_candidate and (not extracted_events or calendar_extraction_failed):
                     if pdf_fetch_failed:
                         calendar_review_reason = "The official PDF could not be downloaded. Moderator verification from the source page is required."
                     elif not data:
