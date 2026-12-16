@@ -213,7 +213,7 @@ serve(async (req) => {
     // the worker here, before doing any database work. Ordinary app callers
     // still need a valid Supabase user JWT in Authorization.
     const authHeader = req.headers.get("Authorization");
-    const token = authHeader?.replace(/^Bearer\\s+/i, "") ?? "";
+    const token = authHeader?.replace(/^Bearer\s+/i, "") ?? "";
     const apiKey = req.headers.get("apikey") ?? "";
     let configuredSecretKeys: string[] = [];
     try {
