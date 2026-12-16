@@ -17,6 +17,24 @@ from hnbgu_monitor import (
 
 
 class HnbguMonitorTests(unittest.TestCase):
+    def test_generic_notice_uses_bsc_pdf_context_for_notice_audience(self):
+        result = classify_content(
+            "Notice",
+            "B.Sc. Botany Semester III examination date sheet. "
+            "Plant Physiology examination on 15/12/2026."
+        )
+        self.assertEqual(result["audience"]["courseIds"], ["bsc_bot"])
+        self.assertEqual(result["audience"]["semesters"], [3])
+
+    def test_generic_notice_uses_btech_pdf_context_for_notice_audience(self):
+        result = classify_content(
+            "Notice",
+            "B.Tech CSE Semester V examination date sheet. "
+            "Data Structures examination on 15/12/2026."
+        )
+        self.assertEqual(result["audience"]["courseIds"], ["btech_cse"])
+        self.assertEqual(result["audience"]["semesters"], [5])
+
     def test_generic_notice_title_with_dated_academic_pdf_text_is_calendar_candidate(self):
         self.assertTrue(is_academic_event_text_candidate(
             "Notice",
