@@ -784,6 +784,10 @@ fun CampusOneRoot(
                                             pendingMoreScreen = MoreSubScreen.SUPER_ADMIN_MODERATION
                                             currentTab = BottomNavTab.MORE
                                         }
+                                        "ACADEMIC_REVIEW" -> {
+                                            pendingMoreScreen = MoreSubScreen.ACADEMIC_REVIEW_TASKS
+                                            currentTab = BottomNavTab.MORE
+                                        }
                                         "ROLE_REQUEST" -> {
                                             pendingMoreScreen = MoreSubScreen.SUPER_ADMIN_ROLES
                                             currentTab = BottomNavTab.MORE
