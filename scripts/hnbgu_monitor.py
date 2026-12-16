@@ -2811,11 +2811,14 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                 calendar_review_queued = 0
                 calendar_review_reason = ""
                 if calendar_candidate and not extracted_events:
-                    calendar_review_reason = (
-                        str(ai_trace.get("reason") or "The PDF could not be read for calendar extraction.")
-                        if pdf_fetch_failed or not data
-                        else str(ai_trace.get("reason") or "No validated calendar events were returned by the parser or AI provider.")
-                    )
+                    if pdf_fetch_failed:
+                        calendar_review_reason = "The official PDF could not be downloaded. Moderator verification from the source page is required."
+                    elif not data:
+                        calendar_review_reason = "No readable PDF copy was available for calendar extraction. Moderator must inspect the official source page."
+                    else:
+                        calendar_review_reason = str(
+                            ai_trace.get("reason") or "No validated calendar events were returned by the parser or AI provider."
+                        )
                     calendar_review = build_calendar_failure_review(
                         source_key=source_key,
                         source_url=item["source_link"] or item["source_page_url"],
