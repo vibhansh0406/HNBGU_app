@@ -199,6 +199,11 @@ private class HttpSupabaseQueryBuilder(
         return this
     }
 
+    override fun gte(column: String, value: Any): SupabaseQueryBuilder {
+        filters.add("${encode(column)}=gte.${encode(value.toString())}")
+        return this
+    }
+
     override fun or(filter: String): SupabaseQueryBuilder {
         filters.add("or=(${encode(filter)})")
         return this
@@ -219,9 +224,16 @@ private class HttpSupabaseQueryBuilder(
         return this
     }
 
-    override suspend fun upsert(data: Map<String, Any>): SupabaseResponse = doUpsert(listOf(data))
+    override suspend fun upsert(data: Map<String, Any>): SupabaseResponse =
+        doUpsert(listOf(data), "id")
 
-    override suspend fun upsert(data: List<Map<String, Any>>): SupabaseResponse = doUpsert(data)
+    override suspend fun upsert(data: List<Map<String, Any>>): SupabaseResponse =
+        doUpsert(data, "id")
+
+    override suspend fun upsert(
+        data: List<Map<String, Any>>,
+        onConflict: String
+    ): SupabaseResponse = doUpsert(data, onConflict)
 
     override suspend fun insert(data: Map<String, Any>): SupabaseResponse =
         doWrite("POST", data)
@@ -264,10 +276,12 @@ private class HttpSupabaseQueryBuilder(
         }
     }
 
-    private suspend fun doUpsert(data: List<Map<String, Any>>): SupabaseResponse =
-        withContext(Dispatchers.IO) {
+    private suspend fun doUpsert(
+        data: List<Map<String, Any>>,
+        onConflict: String
+    ): SupabaseResponse = withContext(Dispatchers.IO) {
             if (data.isEmpty()) return@withContext SupabaseResponse(null)
-            val fullUrl = "$baseUrl/$table?${buildQuery()}&on_conflict=id"
+            val fullUrl = "$baseUrl/$table?${buildQuery()}&on_conflict=${encode(onConflict)}"
             val conn = URL(fullUrl).openConnection() as HttpURLConnection
             try {
                 conn.requestMethod = "POST"
