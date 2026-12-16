@@ -2348,7 +2348,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                 # handling; do not spend model quota extracting the same facts twice.
                 structured_candidate = bool(
                     data
-                    and not academic_candidate
+                    and not calendar_candidate
                     and not exam_center_document
                     and is_student_academic_document_candidate(item.get("title", ""), pdf_text)
                 )
