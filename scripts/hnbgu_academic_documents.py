@@ -332,7 +332,9 @@ def parse_tables_to_events(tables, document_title, source_document_key, source_u
     # Do not derive a single course from an entire mixed-programme PDF page.
     document_scope = course_scope(document_title)
     document_semester = semester_from_text(document_title)
-    holiday_document = "holiday" in document_title.lower() or "holiday" in page_text[:8000].lower()
+    # A stray mention of "holiday" in a date-sheet footer must not turn exam rows
+    # into holiday events. Use only the document title/source URL as document type evidence.
+    holiday_document = "holiday" in document_title.lower() or "holiday" in str(source_url).lower()
 
     for table_index, table in enumerate(tables):
         if not table:
@@ -402,7 +404,7 @@ def parse_tables_to_events(tables, document_title, source_document_key, source_u
                         course_ids, course_name = [], "All Courses"
                     if table_has_unmapped_postgraduate_programme and not scope and not all_courses and not holiday_document:
                         continue
-                    if holiday_document and kind != "EXAM":
+                    if holiday_document:
                         kind = "HOLIDAY"
                         holiday_scope = scope or document_scope
                         course_ids, course_name = holiday_scope if holiday_scope else ([], "HNBGU")
@@ -425,6 +427,7 @@ def parse_tables_to_events(tables, document_title, source_document_key, source_u
                             or subject in {"-", "—", "–"}
                             or _is_day_label(subject)
                             or re.match(r"^(?:time|date|day|paper)\b", subject, re.I)
+                            or subject.casefold() == "all courses"
                         ):
                             continue
                         title = f"Exam · {subject}" if kind == "EXAM" else subject
@@ -463,7 +466,7 @@ def parse_tables_to_events(tables, document_title, source_document_key, source_u
                     course_ids, course_name = [], "All Courses"
                 if table_has_unmapped_postgraduate_programme and not scope and not all_courses and not holiday_document:
                     continue
-                if holiday_document and kind != "EXAM":
+                if holiday_document:
                     kind = "HOLIDAY"
                     holiday_scope = scope or document_scope
                     course_ids, course_name = holiday_scope if holiday_scope else ([], "HNBGU")
