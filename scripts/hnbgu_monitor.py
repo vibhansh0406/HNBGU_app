@@ -104,6 +104,12 @@ def is_video_url(url: str) -> bool:
     return (parsed.path or "").lower().endswith((".mp4", ".m3u8", ".webm", ".mov"))
 
 
+def is_hindi_locale_url(url: str) -> bool:
+    """Recognize the university's Hindi-localized URL namespace."""
+    path = (urlparse((url or "").strip()).path or "").lower()
+    return bool(re.search(r"(?:^|/)hi(?:/|$)", path))
+
+
 def contains_devanagari(value: str) -> bool:
     """Keep Hindi-language source titles out of canonical English notice records."""
     return bool(re.search("[\\u0900-\\u097f]", value or ""))
@@ -131,7 +137,7 @@ def fetch(url: str, timeout: int = 35) -> requests.Response:
 
 def is_relevant_source(url: str, label: str = "") -> bool:
     """Accept real university information listings, not generic profile pages."""
-    if is_video_url(url):
+    if is_video_url(url) or is_hindi_locale_url(url):
         return False
     parsed = urlparse(url)
     path = (parsed.path or "").lower().replace("_", "-")
@@ -1014,6 +1020,8 @@ def pdf_from_landing_page(url: str) -> str:
 
 
 def parse_source_page(url: str, allow_anchor_fallback: bool = False) -> list[dict]:
+    if is_hindi_locale_url(url):
+        return []
     response = fetch(url)
     try:
         soup = BeautifulSoup(response.text, "html.parser")
@@ -1418,6 +1426,8 @@ def build_notice_payload(item: dict, source_key: str, attachment_url: str,
                          scope: str = "Entire HNBGU") -> dict:
     if is_video_url(item.get("source_link", "")) or is_video_url(attachment_url):
         raise ValueError("YouTube/video URLs cannot be published as university notices.")
+    if is_hindi_locale_url(item.get("source_page_url", "")) or is_hindi_locale_url(item.get("source_link", "")):
+        raise ValueError("Hindi-localized HNBGU source URLs are excluded from canonical notice records.")
     if contains_devanagari(item.get("title", "")):
         raise ValueError("Hindi-script source titles are excluded from canonical notice records.")
     is_important = notify if important is None else important
@@ -1876,9 +1886,9 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                 "decision": "SKIPPED", "created_at": monitor_now_ms(),
             }
             try:
-                if is_video_url(linked):
+                if is_video_url(linked) or is_hindi_locale_url(linked) or is_hindi_locale_url(item.get("source_page_url", "")):
                     item_record["decision"] = "SKIPPED"
-                    item_record["result_reason"] = "YouTube/video destination excluded from official notice ingestion."
+                    item_record["result_reason"] = "YouTube/video or Hindi-localized destination excluded from official notice ingestion."
                     item_rows.append(item_record)
                     skipped += 1
                     continue
