@@ -184,6 +184,17 @@ def course_scope(value: str) -> tuple[list[str], str] | None:
     # Do not map postgraduate programmes to undergraduate course IDs.
     if re.search(r"\b(ba\s*llb|b\.?\s*a\.?\s*ll\.?\s*b\.?|m\.?\s*(?:sc|a|com|tech)|mba|ph\.?d|postgraduate|pg|b\.?\s*d\.?\s*s\.?|m\.?\s*d\.?\s*s\.?)\b", text, re.I):
         return None
+    # Do not route a mixed-programme document to only the first matching cohort.
+    has_generic_btech = re.search(
+        r"\b(?:b\.?\s*tech\.?|bachelor\s+of\s+technology)(?=\s|$|[.,;:])",
+        text, re.I,
+    )
+    has_other_undergraduate_programme = re.search(
+        r"\b(?:b\.?\s*(?:sc|a|com|ed|pharm|h\.?m|p\.?ed|lib)\.?|m\.?\s*ed\.?)\b",
+        text, re.I,
+    )
+    if has_generic_btech and has_other_undergraduate_programme:
+        return None
     for pattern, ids, name in COURSE_RULES:
         if pattern.search(text):
             return list(ids), name
