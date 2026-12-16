@@ -220,12 +220,23 @@ CALENDAR_EVENT_KEYWORDS = (
     "academic calendar", "university calendar", "holiday list", "holiday notice",
     "academic schedule", "semester schedule", "campus event calendar",
     "commencement schedule", "academic events calendar",
+    # HNBGU publishes dated academic events as ordinary notices/date sheets,
+    # not always under a page or filename containing the word "calendar".
+    "commencement of classes", "commencement of academic session",
+    "class commencement", "date sheet", "datesheet", "date-sheet",
+    "examination schedule", "exam schedule", "examination time table",
+    "exam time table", "time table", "timetable", "semester examination schedule",
 )
 
 
 def is_calendar_event_candidate(title: str, source_url: str = "") -> bool:
-    """Only invoke calendar extraction for documents whose primary purpose is a calendar."""
+    """Select official documents likely to contain dated university/student events.
+
+    Do not require the literal word 'calendar': HNBGU commonly publishes
+    commencement dates and examination schedules as ordinary notices.
+    """
     evidence = " ".join((title or "", source_url or "")).casefold().replace("_", " ")
+    evidence = re.sub(r"[-_/]+", " ", evidence)
     return any(keyword in evidence for keyword in CALENDAR_EVENT_KEYWORDS)
 
 def is_academic_document_candidate(title: str, source_url: str = "") -> bool:
