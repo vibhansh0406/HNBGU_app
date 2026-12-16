@@ -363,7 +363,7 @@ private class HttpSupabaseQueryBuilder(
     private fun parseJson(json: String): Any? {
         if (json.isBlank()) return null
         return try {
-            JSONArray(json).toListAny()
+            JSONArray(json).toMapList()
         } catch (_: Exception) {
             try {
                 JSONObject(json).toMapAny()
@@ -384,7 +384,8 @@ private class HttpSupabaseQueryBuilder(
         return map as Map<String, Any>
     }
 
-    private fun JSONArray.toListAny(): List<Map<String, Any>> {
+    /** Decode a top-level PostgREST row array. */
+    private fun JSONArray.toMapList(): List<Map<String, Any>> {
         val list = mutableListOf<Map<String, Any>>()
         for (i in 0 until length()) {
             val value = opt(i)
@@ -393,10 +394,14 @@ private class HttpSupabaseQueryBuilder(
         return list
     }
 
+    /** Preserve primitives and nested objects inside JSONB arrays (provider/model lists, etc.). */
+    private fun JSONArray.toAnyList(): List<Any?> =
+        (0 until length()).map { index -> convertJsonValue(opt(index)) }
+
     private fun convertJsonValue(value: Any?): Any? = when (value) {
         null, JSONObject.NULL -> null
         is JSONObject -> value.toMapAny()
-        is JSONArray -> value.toListAny()
+        is JSONArray -> value.toAnyList()
         else -> value
     }
 }
