@@ -39,13 +39,15 @@ SOURCE_KEYWORDS = (
     "syllabus", "vacancy", "selection", "interview",
 )
 SOURCES = (
-    "https://www.hnbgu.ac.in/allwhatsnew",
+    # Process base examination tables before the latest "What's New" revisions.
+    # Revised date sheets then supersede matching dates from the original schedule.
     "https://www.hnbgu.ac.in/main-examination",
     "https://www.hnbgu.ac.in/index.php/main-examination",
     "https://www.hnbgu.ac.in/index.php/professional-examination",
     "https://www.hnbgu.ac.in/index.php/academic-calendar",
     *(f"https://www.hnbgu.ac.in/notification-circulars?page={page}" for page in range(3)),
     *(f"https://www.hnbgu.ac.in/appointment?page={page}" for page in range(3)),
+    "https://www.hnbgu.ac.in/allwhatsnew",
 )
 BUCKET = "hnbgu-official-documents"
 MAX_PDF_BYTES = 24 * 1024 * 1024
@@ -217,7 +219,8 @@ def is_listing_source_page(url: str, label: str = "") -> bool:
 
 
 CALENDAR_EVENT_KEYWORDS = (
-    "academic calendar", "university calendar", "holiday list", "holiday notice",
+    "academic calendar", "university calendar", "admission prospectus", "prospectus 2026",
+    "holiday list", "holiday notice",
     "academic schedule", "semester schedule", "campus event calendar",
     "commencement schedule", "academic events calendar",
     # HNBGU publishes dated academic events as ordinary notices/date sheets,
@@ -228,7 +231,7 @@ CALENDAR_EVENT_KEYWORDS = (
     "examination time table", "exam time table", "time table", "timetable", "semester examination schedule",
 )
 
-ACADEMIC_DOCUMENT_PARSER_VERSION = "2026-12-16-sectioned-tables-v1"
+ACADEMIC_DOCUMENT_PARSER_VERSION = "2026-12-16-ba-bsc-revised-calendar-v2"
 
 
 def is_exam_center_document(title: str, source_url: str = "") -> bool:
@@ -243,6 +246,7 @@ def is_deterministic_calendar_document(title: str, source_url: str = "") -> bool
     evidence = re.sub(r"[-_/]+", " ", evidence)
     return any(keyword in evidence for keyword in (
         "date sheet", "datesheet", "examination schedule", "exam schedule",
+        "admission prospectus", "prospectus 2026",
         "examination dates", "exam dates",
         "examination time table", "exam time table", "time table", "timetable",
         "holiday list", "gazette and restricted holiday",
