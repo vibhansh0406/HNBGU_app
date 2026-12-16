@@ -370,29 +370,20 @@ private fun AcademicCalendarMonthGrid(
     var visibleMonthText by rememberSaveable { mutableStateOf(currentMonth.toString()) }
     var selectedDateText by rememberSaveable { mutableStateOf(today.toString()) }
     val month = remember(visibleMonthText) { java.time.YearMonth.parse(visibleMonthText) }
-
-    LaunchedEffect(today.toString(), visibleMonthText) {
-        if (month == currentMonth && selectedDateText.isBlank()) {
-            selectedDateText = today.toString()
-        }
-    }
-
     val days = month.lengthOfMonth()
     val leading = month.atDay(1).dayOfWeek.value - 1
     val rows = (leading + days + 6) / 7
+
     val monthEvents = remember(events, visibleMonthText) {
-        events.filter { it.eventDateIso.startsWith(visibleMonthText) }
-            .sortedBy { it.eventDateIso }
+        events.filter { it.eventDateIso.startsWith(visibleMonthText) }.sortedBy { it.eventDateIso }
     }
     val byDate = remember(monthEvents) { monthEvents.groupBy { it.eventDateIso } }
     val selectedDate = remember(selectedDateText) {
         runCatching { LocalDate.parse(selectedDateText) }.getOrNull()
     }
     val selectedEvents = byDate[selectedDateText].orEmpty()
-    val upcoming = remember(events, today, selectedDateText) {
-        events.filter {
-            it.eventDateIso >= today.toString() && it.eventDateIso != selectedDateText
-        }.sortedBy { it.eventDateIso }.take(3)
+    val upcoming = remember(events, selectedDateText) {
+        events.filter { it.eventDateIso > selectedDateText }.sortedBy { it.eventDateIso }.take(3)
     }
     val examCount = monthEvents.count { it.eventType.equals("EXAM", true) }
     val deadlineCount = monthEvents.count { it.eventType.equals("DEADLINE", true) }
@@ -417,366 +408,353 @@ private fun AcademicCalendarMonthGrid(
                     },
                     onDragEnd = {
                         when {
-                            drag > 72f -> moveMonth(-1)
-                            drag < -72f -> moveMonth(1)
+                            drag > 64f -> moveMonth(-1)
+                            drag < -64f -> moveMonth(1)
                         }
                         drag = 0f
                     }
                 )
             },
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(0.dp)
     ) {
-        C1SurfaceCard(
-            modifier = Modifier.fillMaxWidth(),
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentPadding = PaddingValues(18.dp)
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 19.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
+            Text(
+                "ACADEMIC CALENDAR",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.25.sp
+            )
+            Text(
+                "Academic dates",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            if (scopeLabel.isNotBlank()) {
+                Text(
+                    scopeLabel,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 13.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(1.dp)
             ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    Text(
-                        "ACADEMIC PLANNER",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f),
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.1.sp
-                    )
-                    Text(
-                        "Your academic year, at a glance",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    Text(
-                        scopeLabel.ifBlank { "University-wide academic dates" },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
+                Text(
+                    month.format(DateTimeFormatter.ofPattern("MMMM", locale)),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Text(
+                    month.year.toString(),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (month != currentMonth) {
+                TextButton(
+                    onClick = {
+                        visibleMonthText = currentMonth.toString()
+                        selectedDateText = today.toString()
+                    },
+                    contentPadding = PaddingValues(horizontal = 9.dp, vertical = 4.dp)
+                ) { Text("Today", fontWeight = FontWeight.SemiBold) }
+            }
+            Surface(
+                modifier = Modifier.size(36.dp).clickable { moveMonth(-1) },
+                shape = RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.62f)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Default.ChevronLeft,
+                        contentDescription = "Previous month",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(21.dp)
                     )
                 }
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.08f)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(1.dp)
-                    ) {
-                        Text(
-                            today.dayOfMonth.toString(),
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                        Text(
-                            today.format(DateTimeFormatter.ofPattern("MMM", locale)).uppercase(locale),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
+            }
+            Spacer(Modifier.width(7.dp))
+            Surface(
+                modifier = Modifier.size(36.dp).clickable { moveMonth(1) },
+                shape = RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.62f)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Default.ChevronRight,
+                        contentDescription = "Next month",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(21.dp)
+                    )
                 }
             }
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.fillMaxWidth().padding(bottom = 13.dp),
+            horizontalArrangement = Arrangement.spacedBy(17.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            CalendarMetricTile(
-                label = "Exams",
-                count = examCount,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.weight(1f)
-            )
-            CalendarMetricTile(
-                label = "Deadlines",
-                count = deadlineCount,
-                color = MaterialTheme.colorScheme.tertiary,
-                modifier = Modifier.weight(1f)
-            )
-            CalendarMetricTile(
-                label = "Holidays",
-                count = holidayCount,
-                color = Color(0xFFE6B93F),
-                modifier = Modifier.weight(1f)
-            )
+            CalendarCountLabel("EXAMS", examCount, MaterialTheme.colorScheme.error)
+            CalendarCountLabel("DEADLINES", deadlineCount, MaterialTheme.colorScheme.tertiary)
+            CalendarCountLabel("HOLIDAYS", holidayCount, Color(0xFFE6B93F))
         }
 
-        C1SurfaceCard(
-            modifier = Modifier.fillMaxWidth(),
-            containerColor = MaterialTheme.colorScheme.surface,
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp)
+        Box(
+            modifier = Modifier.fillMaxWidth().height(1.dp)
+                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f))
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 9.dp, bottom = 5.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
+            listOf("M", "T", "W", "T", "F", "S", "S").forEachIndexed { index, day ->
+                Box(
+                    modifier = Modifier.weight(1f).height(24.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(
-                            month.format(DateTimeFormatter.ofPattern("MMMM", locale)),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            month.year.toString(),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    if (month != currentMonth) {
-                        TextButton(onClick = {
-                            visibleMonthText = currentMonth.toString()
-                            selectedDateText = today.toString()
-                        }) {
-                            Text("Today")
-                        }
-                    }
-                    IconButton(onClick = { moveMonth(-1) }) {
-                        Icon(
-                            Icons.Default.ChevronLeft,
-                            contentDescription = "Previous month",
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                    IconButton(onClick = { moveMonth(1) }) {
-                        Icon(
-                            Icons.Default.ChevronRight,
-                            contentDescription = "Next month",
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
+                    Text(
+                        day,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (index >= 5) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f)
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
+            }
+        }
 
-                val weekdays = listOf("M", "T", "W", "T", "F", "S", "S")
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    weekdays.forEachIndexed { index, label ->
-                        Box(
-                            modifier = Modifier.weight(1f).height(26.dp),
-                            contentAlignment = Alignment.Center
+        repeat(rows) { week ->
+            Row(modifier = Modifier.fillMaxWidth()) {
+                repeat(7) { weekday ->
+                    val number = week * 7 + weekday - leading + 1
+                    if (number !in 1..days) {
+                        Box(modifier = Modifier.weight(1f).height(48.dp))
+                    } else {
+                        val date = month.atDay(number)
+                        val key = date.toString()
+                        val isSelected = selectedDateText == key
+                        val isToday = today == date
+                        val eventTypes = byDate[key].orEmpty()
+                            .map { it.eventType.uppercase() }.distinct().take(3)
+                        val circleColor by animateColorAsState(
+                            targetValue = when {
+                                isSelected -> MaterialTheme.colorScheme.primary
+                                isToday -> MaterialTheme.colorScheme.secondaryContainer
+                                else -> Color.Transparent
+                            },
+                            animationSpec = tween(150),
+                            label = "calendar-selected-date"
+                        )
+                        val numberColor by animateColorAsState(
+                            targetValue = when {
+                                isSelected -> MaterialTheme.colorScheme.onPrimary
+                                isToday -> MaterialTheme.colorScheme.onSecondaryContainer
+                                else -> MaterialTheme.colorScheme.onSurface
+                            },
+                            animationSpec = tween(150),
+                            label = "calendar-date-number"
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f).height(48.dp)
+                                .clickable { selectedDateText = key },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Top
                         ) {
-                            Text(
-                                label,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (index >= 5) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
-
-                repeat(rows) { week ->
-                    Row(modifier = Modifier.fillMaxWidth()) {
-                        repeat(7) { weekday ->
-                            val number = week * 7 + weekday - leading + 1
-                            if (number !in 1..days) {
-                                Box(modifier = Modifier.weight(1f).height(52.dp))
-                            } else {
-                                val date = month.atDay(number)
-                                val key = date.toString()
-                                val isSelected = selectedDateText == key
-                                val isToday = today == date
-                                val hasEvents = byDate[key].orEmpty()
-                                val bgTarget = when {
-                                    isSelected -> MaterialTheme.colorScheme.primary
-                                    isToday -> MaterialTheme.colorScheme.secondaryContainer
-                                    else -> MaterialTheme.colorScheme.surface
-                                }
-                                val fgTarget = when {
-                                    isSelected -> MaterialTheme.colorScheme.onPrimary
-                                    isToday -> MaterialTheme.colorScheme.onSecondaryContainer
-                                    else -> MaterialTheme.colorScheme.onSurface
-                                }
-                                val dayBackground by animateColorAsState(
-                                    targetValue = bgTarget,
-                                    animationSpec = tween(160),
-                                    label = "academic-day-background"
+                            Box(
+                                modifier = Modifier.padding(top = 1.dp).size(34.dp)
+                                    .clip(RoundedCornerShape(50)).background(circleColor),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    number.toString(),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = numberColor,
+                                    fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Medium
                                 )
-                                val dayForeground by animateColorAsState(
-                                    targetValue = fgTarget,
-                                    animationSpec = tween(160),
-                                    label = "academic-day-foreground"
-                                )
-                                val eventTypes = hasEvents.map { it.eventType.uppercase() }
-                                    .distinct().take(3)
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .padding(horizontal = 1.dp, vertical = 1.dp)
-                                        .height(50.dp)
-                                        .clip(RoundedCornerShape(11.dp))
-                                        .background(dayBackground)
-                                        .clickable { selectedDateText = key }
-                                        .padding(vertical = 3.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.SpaceBetween
-                                ) {
+                            }
+                            Row(
+                                modifier = Modifier.padding(top = 4.dp).height(3.dp),
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                eventTypes.forEach { type ->
                                     Box(
-                                        modifier = Modifier.size(29.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            number.toString(),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = dayForeground,
-                                            fontWeight = if (isSelected || isToday) FontWeight.ExtraBold
-                                            else FontWeight.Medium
-                                        )
-                                    }
-                                    Row(
-                                        modifier = Modifier.height(4.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(2.dp)
-                                    ) {
-                                        eventTypes.forEach { type ->
-                                            val markerColor = when (type) {
-                                                "EXAM" -> MaterialTheme.colorScheme.error
-                                                "HOLIDAY" -> Color(0xFFE6B93F)
-                                                "DEADLINE" -> MaterialTheme.colorScheme.tertiary
-                                                else -> MaterialTheme.colorScheme.secondary
-                                            }
-                                            Box(
-                                                modifier = Modifier
-                                                    .width(if (eventTypes.size == 1) 18.dp else 8.dp)
-                                                    .height(3.dp)
-                                                    .clip(RoundedCornerShape(4.dp))
-                                                    .background(
-                                                        if (isSelected) MaterialTheme.colorScheme.onPrimary
-                                                        else markerColor
-                                                    )
-                                            )
-                                        }
-                                    }
+                                        modifier = Modifier
+                                            .width(if (eventTypes.size == 1) 15.dp else 5.dp)
+                                            .height(3.dp)
+                                            .clip(RoundedCornerShape(3.dp))
+                                            .background(if (isSelected) MaterialTheme.colorScheme.primary else calendarEventColor(type))
+                                    )
                                 }
                             }
                         }
                     }
                 }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    CalendarLegendItem("Exam", MaterialTheme.colorScheme.error)
-                    CalendarLegendItem("Deadline", MaterialTheme.colorScheme.tertiary)
-                    CalendarLegendItem("Holiday", Color(0xFFE6B93F))
-                }
             }
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            modifier = Modifier.fillMaxWidth().padding(top = 9.dp, bottom = 17.dp),
+            horizontalArrangement = Arrangement.spacedBy(13.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            CalendarLegendItem("Exam", MaterialTheme.colorScheme.error)
+            CalendarLegendItem("Deadline", MaterialTheme.colorScheme.tertiary)
+            CalendarLegendItem("Holiday", Color(0xFFE6B93F))
+        }
+
+        Box(
+            modifier = Modifier.fillMaxWidth().height(1.dp)
+                .background(MaterialTheme.colorScheme.outlineVariant)
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 17.dp, bottom = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(13.dp)
+        ) {
+            Column(
+                modifier = Modifier.width(54.dp),
+                verticalArrangement = Arrangement.spacedBy(0.dp)
+            ) {
                 Text(
-                    "Day agenda",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    selectedDate?.dayOfMonth?.toString() ?: "—",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    selectedDate?.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", locale))
-                        ?: "Choose a date",
-                    style = MaterialTheme.typography.bodySmall,
+                    selectedDate?.format(DateTimeFormatter.ofPattern("MMM", locale))?.uppercase(locale).orEmpty(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    selectedDate?.format(DateTimeFormatter.ofPattern("EEEE", locale))?.uppercase(locale)
+                        ?: "SELECT A DATE",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    selectedDate?.format(DateTimeFormatter.ofPattern("d MMMM yyyy", locale)).orEmpty(),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onBackground
                 )
             }
             if (selectedEvents.isNotEmpty()) {
-                C1StatusChip(text = "${selectedEvents.size} events", tone = C1Tone.INFO)
+                Text(
+                    selectedEvents.size.toString() + if (selectedEvents.size == 1) " ITEM" else " ITEMS",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
 
         if (selectedEvents.isEmpty()) {
-            C1SurfaceCard(
-                modifier = Modifier.fillMaxWidth(),
-                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f),
-                contentPadding = PaddingValues(14.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(
-                        Icons.Default.CalendarMonth,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(22.dp)
+            Text(
+                "Nothing scheduled for this date.",
+                modifier = Modifier.padding(bottom = 17.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
+            selectedEvents.forEachIndexed { index, event ->
+                AcademicCalendarAgendaRow(event = event)
+                if (index != selectedEvents.lastIndex) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(start = 13.dp).height(1.dp)
+                            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f))
                     )
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("Nothing scheduled on this date", fontWeight = FontWeight.SemiBold)
-                        Text(
-                            "Select another day or check the upcoming academic dates below.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
                 }
             }
-        } else {
-            selectedEvents.forEach { AcademicCalendarEventCard(it) }
         }
 
         if (upcoming.isNotEmpty()) {
-            Text(
-                "Coming up",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-            upcoming.forEach { AcademicCalendarEventCard(it) }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    "UP NEXT",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp
+                )
+                Text(
+                    "Upcoming dates",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            upcoming.forEachIndexed { index, event ->
+                AcademicCalendarUpcomingRow(event = event)
+                if (index != upcoming.lastIndex) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().height(1.dp)
+                            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+                    )
+                }
+            }
         }
+
         if (events.isEmpty()) {
             C1EmptyState(
                 icon = Icons.Default.CalendarMonth,
                 title = "No academic dates yet",
                 message = "Official exam dates, deadlines and holidays will appear here once verified.",
-                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+                modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp)
             )
         }
     }
 }
 
 @Composable
-private fun CalendarMetricTile(
-    label: String,
-    count: Int,
-    color: Color,
-    modifier: Modifier = Modifier
-) {
-    C1SurfaceCard(
-        modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.surface,
-        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 11.dp)
+private fun CalendarCountLabel(label: String, count: Int, color: Color) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Box(
-                    modifier = Modifier.size(7.dp).clip(RoundedCornerShape(50)).background(color)
-                )
-                Text(
-                    label,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
-                )
-            }
+        Box(
+            modifier = Modifier.width(3.dp).height(15.dp)
+                .clip(RoundedCornerShape(2.dp)).background(color)
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
             Text(
                 count.toString(),
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 9.sp,
+                letterSpacing = 0.35.sp
             )
         }
     }
@@ -790,111 +768,156 @@ private fun CalendarLegendItem(label: String, color: Color) {
     ) {
         Box(
             modifier = Modifier.width(13.dp).height(3.dp)
-                .clip(RoundedCornerShape(4.dp)).background(color)
+                .clip(RoundedCornerShape(3.dp)).background(color)
         )
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+private fun calendarEventColor(type: String): Color = when (type.uppercase()) {
+    "EXAM" -> Color(0xFFB42318)
+    "DEADLINE" -> Color(0xFFB97937)
+    "HOLIDAY" -> Color(0xFFE6B93F)
+    else -> Color(0xFF476C78)
+}
+
+@Composable
+private fun AcademicCalendarAgendaRow(event: AcademicCalendarEventEntity) {
+    val type = event.eventType.uppercase()
+    val holiday = type == "HOLIDAY"
+    val accent = calendarEventColor(type)
+    val scope = listOfNotNull(
+        event.courseName.takeIf { it.isNotBlank() },
+        event.semester?.let { "Semester " + it }
+    ).joinToString(" · ").ifBlank { "University-wide" }
+
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Box(
+            modifier = Modifier.padding(top = 3.dp).width(3.dp).height(43.dp)
+                .clip(RoundedCornerShape(3.dp)).background(accent)
+        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    type.replace('_', ' '),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = accent,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.45.sp
+                )
+                Text(
+                    if (event.isOfficial) "HNBGU OFFICIAL" else "CAMPUS",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            if (holiday) {
+                Surface(color = Color(0xFF25291F), shape = RoundedCornerShape(5.dp)) {
+                    Text(
+                        event.title,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.Yellow
+                    )
+                }
+            } else {
+                Text(
+                    event.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+            }
+            Text(
+                scope,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (event.description.isNotBlank()) {
+                Text(
+                    event.description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
     }
 }
 
 @Composable
-private fun AcademicCalendarEventCard(event: AcademicCalendarEventEntity) {
+private fun AcademicCalendarUpcomingRow(event: AcademicCalendarEventEntity) {
     val date = runCatching { LocalDate.parse(event.eventDateIso) }.getOrNull()
-    val day = date?.dayOfMonth?.toString() ?: "—"
-    val month = date?.format(DateTimeFormatter.ofPattern("MMM", Locale.getDefault()))?.uppercase(Locale.getDefault()) ?: ""
-    val semester = event.semester?.let { "Semester $it" }
-    val scope = listOfNotNull(event.courseName.takeIf { it.isNotBlank() }, semester)
-        .joinToString(" · ").ifBlank { "University-wide" }
     val type = event.eventType.uppercase()
-    val holiday = type == "HOLIDAY"
-    val accent = when (type) {
-        "EXAM" -> MaterialTheme.colorScheme.error
-        "HOLIDAY" -> Color(0xFFE6B93F)
-        "DEADLINE" -> MaterialTheme.colorScheme.tertiary
-        else -> MaterialTheme.colorScheme.secondary
-    }
+    val accent = calendarEventColor(type)
+    val scope = listOfNotNull(
+        event.courseName.takeIf { it.isNotBlank() },
+        event.semester?.let { "Sem " + it }
+    ).joinToString(" · ").ifBlank { "University-wide" }
 
-    C1SurfaceCard(
-        modifier = Modifier.fillMaxWidth(),
-        containerColor = MaterialTheme.colorScheme.surface,
-        contentPadding = PaddingValues(13.dp)
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 11.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.Top
+        Column(
+            modifier = Modifier.width(43.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Column(
-                    modifier = Modifier.width(48.dp).padding(vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(1.dp)
-                ) {
-                    Text(day, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text(month, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        type.replace('_', ' '),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = accent
-                    )
-                    Text(
-                        if (event.isOfficial) "OFFICIAL" else "CAMPUS",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                if (holiday) {
-                    Surface(
-                        color = Color(0xFF25291F),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            event.title,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.Yellow,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
-                        )
-                    }
-                } else {
-                    Text(
-                        event.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-                Text(
-                    scope,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (event.description.isNotBlank()) {
-                    Text(
-                        event.description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
+            Text(
+                date?.dayOfMonth?.toString() ?: "—",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                date?.format(DateTimeFormatter.ofPattern("MMM", Locale.getDefault()))?.uppercase(Locale.getDefault()).orEmpty(),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.Bold
+            )
         }
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Text(
+                event.title,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2
+            )
+            Text(
+                scope,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Text(
+            type.replace('_', ' '),
+            style = MaterialTheme.typography.labelSmall,
+            color = accent,
+            fontWeight = FontWeight.Bold
+        )
     }
 }
 
