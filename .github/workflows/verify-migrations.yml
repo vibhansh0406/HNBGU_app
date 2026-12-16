@@ -72,7 +72,15 @@ jobs:
             supabase/migrations/20261216041435_sync_fingerprint.sql \
             supabase/migrations/20261216041440_sync_fingerprint_tombstones.sql \
             supabase/migrations/20261216041450_university_content_moderation_followup.sql \
-            supabase/migrations/20261216041460_hnbgu_monitor_terminal_followup.sql; do
+            supabase/migrations/20261216041460_hnbgu_monitor_terminal_followup.sql \
+            supabase/migrations/20261216060257_campusone_admin_moderator_scope_and_roster.sql \
+            supabase/migrations/20261216060322_notice_delete_notifications.sql \
+            supabase/migrations/20261216060324_app_config_and_release_announce.sql \
+            supabase/migrations/20261216060327_storage_insert_least_privilege.sql \
+            supabase/migrations/20261216060329_sync_fingerprint.sql \
+            supabase/migrations/20261216060332_sync_fingerprint_tombstones.sql \
+            supabase/migrations/20261216060431_university_content_moderation_followup.sql \
+            supabase/migrations/20261216060439_hnbgu_monitor_terminal_followup.sql; do
             echo "Applying $f"
             psql "$DB" -v ON_ERROR_STOP=1 -f "$f"
           done

@@ -1401,7 +1401,8 @@ def build_notice_payload(item: dict, source_key: str, attachment_url: str,
 
 def publish_notice(api_url: str, service_key: str, item: dict, source_key: str,
                    attachment_url: str, source_hash: str, created_at: int,
-                   classification: dict) -> None:
+                   classification: dict) -> str:
+    """Upsert an official notice and return its database ID for digest deep links."""
     payload = build_notice_payload(
         item,
         source_key,
@@ -1416,12 +1417,53 @@ def publish_notice(api_url: str, service_key: str, item: dict, source_key: str,
     )
     response = SESSION.post(
         f"{api_url}/rest/v1/notices",
-        params={"on_conflict": "source_key"},
-        headers={**supabase_headers(service_key), "Prefer": "resolution=merge-duplicates,return=minimal"},
+        params={"on_conflict": "source_key", "select": "id"},
+        headers={**supabase_headers(service_key), "Prefer": "resolution=merge-duplicates,return=representation"},
         json=payload,
         timeout=45,
     )
     response.raise_for_status()
+    try:
+        rows = response.json()
+    except (ValueError, TypeError):
+        rows = []
+    notice_id = rows[0].get("id") if isinstance(rows, list) and rows and isinstance(rows[0], dict) else None
+    if not notice_id:
+        raise RuntimeError(f"Notice upsert did not return an ID for source {source_key[:16]}")
+    return str(notice_id)
+
+
+def build_notification_digest_payload(kind: str, bucket: dict, digest_key: str, *,
+                                      require_notice_id: bool = True) -> dict:
+    """Build a deduplicated inbox + push digest linked to a real published notice."""
+    items = bucket.get("items") or []
+    if not items:
+        raise ValueError("Notification digest cannot be empty")
+    notice_id = next((str(item.get("notice_id") or "").strip() for item in items
+                      if str(item.get("notice_id") or "").strip()), "")
+    if require_notice_id and not notice_id:
+        raise ValueError("Notification digest requires a published notice ID")
+    if kind == "urgent":
+        title = f"HNBGU: {len(items)} important update" + ("s" if len(items) != 1 else "")
+        category = "exam" if any(item.get("category") == "EXAM" for item in items) else "announcement"
+    else:
+        title = f"HNBGU: {len(items)} new updates"
+        category = "announcement"
+    names = [str(item.get("title") or "") for item in items[:3] if item.get("title")]
+    body = " • ".join(names)
+    if len(items) > 3:
+        body += f" • and {len(items) - 3} more. Open CampusOne for details."
+    return {
+        "section_key": "global",
+        "audience_target": bucket["audience"],
+        "title": title[:120],
+        "body": body[:1200],
+        "category": category,
+        "target_type": "NOTICE",
+        "target_id": notice_id,
+        "persist_inbox": True,
+        "dedupe_key": digest_key,
+    }
 
 
 
@@ -1613,6 +1655,8 @@ def dispatch_pending_notifications(api_url: str, service_key: str) -> tuple[int,
         try:
             push = SESSION.post(
                 f"{api_url}/functions/v1/send-notification",
+                # Legacy service_role is a project-signed JWT; the Edge Gateway
+                # verifies it, then the function recognizes its verified role claim.
                 headers={**supabase_headers(service_key), "Authorization": f"Bearer {service_key}"},
                 json=row["payload"],
                 timeout=90,
@@ -2143,6 +2187,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                                 f"Could not hide previous student notice: {str(hide_exc)[:350]}",
                                 level="ERROR", details={"source_key": source_key},
                             )
+                notice_id = ""
                 if hold_for_review:
                     monitor_event(api_url, service_key, run_id, "notice-routing",
                                   "Student-facing notice suppressed; academic document requires private manual review.",
@@ -2155,7 +2200,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                                            )[:400]})
                 elif not route_only_document:
                     if not dry_run:
-                        publish_notice(
+                        notice_id = publish_notice(
                             api_url, service_key, item, source_key, attachment_url,
                             source_hash, created_at, publish_classification,
                         )
@@ -2181,6 +2226,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     )
                     bucket["items"].append({
                         "source_key": source_key,
+                        "notice_id": notice_id,
                         "title": item["title"],
                         "category": classification["category"],
                         "source_url": item["source_link"] or item["source_page_url"],
@@ -2461,34 +2507,25 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
         digest_key = hashlib.sha256(
             (kind + "|" + audience_json + "|" + "|".join(source_keys)).encode("utf-8")
         ).hexdigest()[:32]
-        if kind == "urgent":
-            title = f"HNBGU: {len(items_for_audience)} important update" + ("s" if len(items_for_audience) != 1 else "")
-            category = "exam" if any(item["category"] == "EXAM" for item in items_for_audience) else "announcement"
-            persist_inbox = False  # the notice insert trigger already creates the inbox rows
-        else:
-            title = f"HNBGU: {len(items_for_audience)} new updates"
-            category = "announcement"
-            persist_inbox = True
-        names = [item["title"] for item in items_for_audience[:3]]
-        body = " • ".join(names)
-        if len(items_for_audience) > 3:
-            body += f" • and {len(items_for_audience) - 3} more. Open CampusOne for details."
-        payload = {
-            "section_key": "global",
-            "audience_target": bucket["audience"],
-            "title": title[:120],
-            "body": body[:1200],
-            "category": category,
-            "target_type": "NOTICE",
-            "target_id": "",
-            "persist_inbox": persist_inbox,
-            "dedupe_key": digest_key,
-        }
+        try:
+            payload = build_notification_digest_payload(
+                kind, bucket, digest_key, require_notice_id=not dry_run,
+            )
+        except ValueError as exc:
+            errors += 1
+            metrics["errors_count"] = errors
+            monitor_event(
+                api_url, service_key, run_id, "notification",
+                f"Digest not queued because its notice deep link is incomplete: {str(exc)[:300]}",
+                level="ERROR",
+                details={"kind": kind, "item_count": len(items_for_audience)},
+            )
+            continue
         if dry_run:
             metrics["notifications_queued"] += 1
             monitor_event(api_url, service_key, run_id, "notification",
                           f"Diagnostic: would queue {kind} digest for {len(items_for_audience)} items.",
-                          details={"audience": bucket["audience"], "title": title, "item_count": len(items_for_audience)})
+                          details={"audience": bucket["audience"], "title": payload["title"], "item_count": len(items_for_audience)})
         else:
             try:
                 enqueue_notification(api_url, service_key, f"hnbgu_{kind}_{digest_key}", payload)

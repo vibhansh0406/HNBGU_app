@@ -106,6 +106,19 @@ async function getFcmAccessToken(): Promise<string> {
   return accessToken;
 }
 
+function decodeVerifiedJwtPayload(token: string): Record<string, unknown> {
+  const segment = token.split(".")[1];
+  if (!segment) return {};
+  try {
+    let encoded = segment.replace(/-/g, "+").replace(/_/g, "/");
+    encoded += "=".repeat((4 - encoded.length % 4) % 4);
+    const value = JSON.parse(atob(encoded));
+    return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  } catch {
+    return {};
+  }
+}
+
 async function fetchAllRows<T>(
   queryForRange: (from: number, to: number) => any
 ): Promise<T[]> {
@@ -208,7 +221,9 @@ serve(async (req) => {
   }
 
   try {
-    // Get the authorization header
+    // Supabase Edge Gateway verifies this JWT before the handler runs
+    // (verify_jwt=true). A project service_role key is a signed API JWT, not
+    // an Auth user session; trust its verified role instead of calling getUser.
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) {
       return new Response(JSON.stringify({ ok: false, error: "Missing authorization header" }), {
@@ -216,15 +231,12 @@ serve(async (req) => {
         headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
       });
     }
+    const token = authHeader.replace(/^Bearer\s+/i, "");
+    const claims = decodeVerifiedJwtPayload(token);
+    const isTrustedServer = token === supabaseServiceKey ||
+      (claims.role === "service_role" && claims.iss === "supabase");
 
-    // Create a Supabase client with the service role key
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
-
-    // Verify the user's JWT and require Admin/Moderator notification privileges
-    const token = authHeader.replace("Bearer ", "");
-    // Trusted GitHub Actions ingestion may invoke this function with the
-    // service-role JWT. The secret is never shipped to Android or exposed to users.
-    const isTrustedServer = token === supabaseServiceKey;
     const authResult = isTrustedServer
       ? { data: { user: null }, error: null }
       : await supabase.auth.getUser(token);
