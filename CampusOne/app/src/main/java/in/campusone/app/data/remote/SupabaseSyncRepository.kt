@@ -65,8 +65,11 @@ class SupabaseSyncRepository @Inject constructor(
     companion object {
         /** Upper bound on rows pulled for any admin listing. */
         const val ADMIN_PAGE_LIMIT = 500
+        /** Keep a rolling one-year notice archive on student devices. */
+        const val NOTICE_HISTORY_DAYS = 365
         /** Cap for the notice feed pulled per sync (newest first). */
         const val NOTICE_DOWNLOAD_LIMIT = 300
+        private const val HISTORY_DAY_MILLIS = 86_400_000L
         private const val TAG = "CampusOneSync"
         private val LEGACY_NOTICE_COLUMNS = setOf(
             "id", "section_key", "title", "body", "attachment_url",
@@ -512,6 +515,7 @@ class SupabaseSyncRepository @Inject constructor(
         val result = supabaseClient.from("notices")
             .select("*")
             .or("section_key.eq.$sectionKey,section_key.eq.global")
+            .gte("created_at", System.currentTimeMillis() - NOTICE_HISTORY_DAYS * HISTORY_DAY_MILLIS)
             .order("created_at", ascending = false)
             .limit(NOTICE_DOWNLOAD_LIMIT)
             .execute()
@@ -1045,13 +1049,46 @@ class SupabaseSyncRepository @Inject constructor(
         )
 
     // =========================================================================
+    // NOTICE READ-STATE SYNC
+    // =========================================================================
+    suspend fun downloadReadNoticeIds(uid: String): Result<Set<String>> {
+        if (!isSyncedEnabled() || uid != currentUserId) {
+            return Result.failure(IllegalStateException("Notice read-state requires the active signed-in user"))
+        }
+        val result = supabaseClient.from("notice_reads")
+            .select("notice_id")
+            .eq("user_id", uid)
+            .execute()
+        if (!result.isSuccess) {
+            logFailure("notice read-state download", result.error)
+            return Result.failure(IllegalStateException(safeError(result.error)))
+        }
+        val ids = (result.data as? List<Map<String, Any>>)
+            .orEmpty()
+            .mapNotNull { it["notice_id"]?.toString()?.takeIf(String::isNotBlank) }
+            .toSet()
+        return Result.success(ids)
+    }
+
+    suspend fun uploadReadNoticeIds(uid: String, noticeIds: Collection<String>): Boolean {
+        if (!isSyncedEnabled() || uid != currentUserId) return false
+        val ids = noticeIds.map(String::trim).filter(String::isNotBlank).distinct()
+        if (ids.isEmpty()) return true
+        val rows = ids.map { id -> mapOf<String, Any>("notice_id" to id, "user_id" to uid) }
+        val result = supabaseClient.from("notice_reads").upsert(rows)
+        if (!result.isSuccess) logFailure("notice read-state upload", result.error)
+        return result.isSuccess
+    }
+
+    // =========================================================================
     // NOTIFICATIONS SYNC
     // =========================================================================
-    suspend fun downloadNotifications(uid: String, limit: Int = 200): List<Map<String, Any>> {
+    suspend fun downloadNotifications(uid: String, limit: Int = 500): List<Map<String, Any>> {
         if (!isSyncedEnabled()) return emptyList()
         val result = supabaseClient.from("notifications")
             .select("*")
             .eq("user_id", uid)
+            .gte("created_at", System.currentTimeMillis() - NOTICE_HISTORY_DAYS * HISTORY_DAY_MILLIS)
             .order("created_at", ascending = false)
             .limit(limit)
             .execute()
