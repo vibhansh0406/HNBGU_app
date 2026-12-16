@@ -698,10 +698,9 @@ private fun NoticeDetail(
                             )
                         }
                     }
-                    Text(
-                        text = notice.title,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold
+                    NoticeLocalizedContent(
+                        title = notice.title,
+                        body = notice.body
                     )
                     Text(
                         text = "${notice.authorName} · ${notice.authorRole.name}",
@@ -716,12 +715,6 @@ private fun NoticeDetail(
                 }
             }
 
-            item {
-                Text(
-                    text = notice.body,
-                    style = MaterialTheme.typography.bodyLarge
-                )
-            }
 
             if (!notice.attachmentUrl.isNullOrBlank()) {
                 if (notice.attachmentType == AttachmentType.IMAGE) {
