@@ -92,6 +92,23 @@ def allowed_url(url: str) -> bool:
     )
 
 
+VIDEO_HOSTS = ("youtube.com", "youtu.be", "youtube-nocookie.com")
+
+
+def is_video_url(url: str) -> bool:
+    """Identify video destinations that must never become student notices."""
+    parsed = urlparse((url or "").strip())
+    host = (parsed.hostname or "").lower()
+    if any(host == domain or host.endswith("." + domain) for domain in VIDEO_HOSTS):
+        return True
+    return (parsed.path or "").lower().endswith((".mp4", ".m3u8", ".webm", ".mov"))
+
+
+def contains_devanagari(value: str) -> bool:
+    """Keep Hindi-language source titles out of canonical English notice records."""
+    return bool(re.search("[\\u0900-\\u097f]", value or ""))
+
+
 def canonical_url(url: str) -> str:
     parsed = urlparse(url)
     host = (parsed.hostname or "").lower()
@@ -114,6 +131,8 @@ def fetch(url: str, timeout: int = 35) -> requests.Response:
 
 def is_relevant_source(url: str, label: str = "") -> bool:
     """Accept real university information listings, not generic profile pages."""
+    if is_video_url(url):
+        return False
     parsed = urlparse(url)
     path = (parsed.path or "").lower().replace("_", "-")
     label_text = " ".join((label or "").lower().split())
@@ -176,7 +195,11 @@ def is_navigation_only_label(title: str) -> bool:
 
 def is_relevant_notice_row(title: str) -> bool:
     normalized = " ".join((title or "").casefold().split())
-    return len(normalized) >= 4 and any(term in normalized for term in NOTICE_ROW_KEYWORDS)
+    return (
+        len(normalized) >= 4
+        and not contains_devanagari(title)
+        and any(term in normalized for term in NOTICE_ROW_KEYWORDS)
+    )
 
 
 def is_listing_source_page(url: str, label: str = "") -> bool:
@@ -937,6 +960,8 @@ def find_pdf_link(row, page_url: str) -> str:
         if "\u2026" in decoded_href or "..." in decoded_href:
             continue
         candidate = urljoin(page_url, href)
+        if is_video_url(candidate):
+            continue
         # External result portals may be linked from official HNBGU pages.
         # Preserve HTTPS destinations, but never crawl or download them.
         parsed_candidate = urlparse(candidate)
@@ -1005,6 +1030,7 @@ def parse_source_page(url: str, allow_anchor_fallback: bool = False) -> list[dic
                 is_navigation_only_label(title)
                 or len(title) < 4
                 or not re.search(r"[A-Za-z\u0900-\u097f]", title)
+                or contains_devanagari(title)
                 or normalized_title in {
                     "title", "sr. no.", "sr.no.", "s. no.", "s.no.",
                     "sl. no.", "sl.no.", "serial number", "s no",
@@ -1012,6 +1038,14 @@ def parse_source_page(url: str, allow_anchor_fallback: bool = False) -> list[dic
             ):
                 continue
             linked = find_pdf_link(row, response.url)
+            has_video_link = any(
+                is_video_url(urljoin(response.url, anchor.get("href", "")))
+                for anchor in row.select("a[href]")
+            )
+            # A YouTube-only row is not an official notice, even when its
+            # surrounding label contains words such as "notice" or "lecture".
+            if not linked and has_video_link:
+                continue
             # Skip navigation/service rows such as "Hindi", "Sports Board" and
             # "UCCPS". Keep linked documents even when their title is unusually
             # short, but require a meaningful academic/admin title otherwise.
@@ -1048,7 +1082,12 @@ def parse_source_page(url: str, allow_anchor_fallback: bool = False) -> list[dic
             parent = anchor.find_parent(["tr", "li", "article"])
             context = " ".join(parent.get_text(" ", strip=True).split()) if parent else label
             title = (context or label).strip()[:500]
-            if not title or not is_relevant_source(candidate, label + " " + title):
+            if (
+                not title
+                or contains_devanagari(title)
+                or is_video_url(candidate)
+                or not is_relevant_source(candidate, label + " " + title)
+            ):
                 continue
             if candidate.rstrip("/") == canonical_url(response.url).rstrip("/"):
                 continue
@@ -1377,6 +1416,10 @@ def build_notice_payload(item: dict, source_key: str, attachment_url: str,
                          audience: dict | None = None,
                          important: bool | None = None,
                          scope: str = "Entire HNBGU") -> dict:
+    if is_video_url(item.get("source_link", "")) or is_video_url(attachment_url):
+        raise ValueError("YouTube/video URLs cannot be published as university notices.")
+    if contains_devanagari(item.get("title", "")):
+        raise ValueError("Hindi-script source titles are excluded from canonical notice records.")
     is_important = notify if important is None else important
     body = (
         f"Classification: {'Important' if is_important else 'Moderate'}\n"
@@ -1833,6 +1876,18 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                 "decision": "SKIPPED", "created_at": monitor_now_ms(),
             }
             try:
+                if is_video_url(linked):
+                    item_record["decision"] = "SKIPPED"
+                    item_record["result_reason"] = "YouTube/video destination excluded from official notice ingestion."
+                    item_rows.append(item_record)
+                    skipped += 1
+                    continue
+                if contains_devanagari(item.get("title", "")):
+                    item_record["decision"] = "SKIPPED"
+                    item_record["result_reason"] = "Hindi-script source title excluded; canonical notices remain English for app-selected translation."
+                    item_rows.append(item_record)
+                    skipped += 1
+                    continue
                 if is_archived_source_item(item):
                     item_record["decision"] = "SKIPPED"
                     item_rows.append(item_record)
