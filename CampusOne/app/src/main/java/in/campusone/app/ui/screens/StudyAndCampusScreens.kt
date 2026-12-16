@@ -344,7 +344,7 @@ private fun MoreHubBody(
     }
 
     if (activeScreen == MoreSubScreen.CAMPUS_HUB) {
-        FlagshipCampusCommunityOverview(
+        FlagshipCampusHubOverview(
             uiState = uiState,
             onBack = { onNavigate(MoreSubScreen.HUB) },
             onOpenEvents = { onNavigate(MoreSubScreen.EVENTS_CLUBS) },
