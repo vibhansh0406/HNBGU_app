@@ -224,8 +224,8 @@ CALENDAR_EVENT_KEYWORDS = (
     # not always under a page or filename containing the word "calendar".
     "commencement of classes", "commencement of academic session",
     "class commencement", "date sheet", "datesheet", "date-sheet",
-    "examination schedule", "exam schedule", "examination time table",
-    "exam time table", "time table", "timetable", "semester examination schedule",
+    "examination schedule", "exam schedule", "examination dates", "exam dates",
+    "examination time table", "exam time table", "time table", "timetable", "semester examination schedule",
 )
 
 ACADEMIC_DOCUMENT_PARSER_VERSION = "2026-12-16-sectioned-tables-v1"
@@ -243,6 +243,7 @@ def is_deterministic_calendar_document(title: str, source_url: str = "") -> bool
     evidence = re.sub(r"[-_/]+", " ", evidence)
     return any(keyword in evidence for keyword in (
         "date sheet", "datesheet", "examination schedule", "exam schedule",
+        "examination dates", "exam dates",
         "examination time table", "exam time table", "time table", "timetable",
         "holiday list", "gazette and restricted holiday",
     ))
@@ -1057,12 +1058,24 @@ def find_pdf_link(row, page_url: str) -> str:
         row_text = " ".join(row.get_text(" ", strip=True).lower().split())
         if is_pdf:
             filename = unquote(path.rsplit("/", 1)[-1]).lower()
-            filename_tokens = set(re.findall(r"[a-z]{4,}", filename))
+            def normalized_document_tokens(value: str) -> set[str]:
+                tokens = set(re.findall(r"[a-z]{4,}", value))
+                normalized = set()
+                for token in tokens:
+                    if token in {"examination", "examinations"}:
+                        normalized.add("exam")
+                    elif token.endswith("s") and len(token) > 4:
+                        normalized.add(token[:-1])
+                    else:
+                        normalized.add(token)
+                return normalized
+
+            filename_tokens = normalized_document_tokens(filename)
             filename_tokens -= {
                 "list", "file", "document", "download", "official", "final",
                 "revised", "updated", "notice", "order", "university", "hnbgu",
             }
-            row_tokens = set(re.findall(r"[a-z]{4,}", row_text + " " + label))
+            row_tokens = normalized_document_tokens(row_text + " " + label)
             if len(filename_tokens) >= 2 and not (filename_tokens & row_tokens):
                 continue
         action_label = any(word in label for word in ("download", "view", "file", "click here", "read more", "details"))
