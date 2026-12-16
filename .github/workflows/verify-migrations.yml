@@ -95,6 +95,7 @@ jobs:
           check "rpc admin list moderators"                 "select to_regprocedure('public.admin_list_moderators()') is not null"
           check "release announcement RPC"                  "select to_regprocedure('public.campusone_announce_release(integer,text,text,text,integer,boolean)') is not null"
           check "HNBGU_AUTO global notice visibility preserved" "select position('HNBGU_AUTO' in coalesce((select qual from pg_policies where schemaname='public' and tablename='notices' and policyname='notices_select_scoped'),'')) > 0"
+          check "HNBGU_AUTO notice trigger uses digest outbox only" "select position('HNBGU_AUTO' in pg_get_functiondef('public.campusone_notice_notify()'::regprocedure)) > 0"
           check "study resource storage uploads are path-restricted" "select exists(select 1 from pg_policies where schemaname='storage' and tablename='objects' and policyname='campusone_storage_insert' and with_check like '%resources/%' and position('notices/' in with_check) > 0) and not exists(select 1 from pg_policies where schemaname='storage' and tablename='objects' and policyname='campusone_storage_insert_authenticated')"
           check "table community_posts"                   "select to_regclass('public.community_posts') is not null"
           check "table timetable_imports"                 "select to_regclass('public.timetable_imports') is not null"
