@@ -26,3 +26,7 @@ drop trigger if exists notices_delete_notifications on public.notices;
 create trigger notices_delete_notifications
 after delete on public.notices
 for each row execute function public.campusone_delete_notice_notifications();
+
+-- The function is trigger-only and must not be callable through PostgREST.
+revoke execute on function public.campusone_delete_notice_notifications()
+  from public, anon, authenticated, service_role;

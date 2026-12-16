@@ -1,0 +1,1 @@
+revoke execute on function public.campusone_own_section_key() from public, anon, authenticated;
