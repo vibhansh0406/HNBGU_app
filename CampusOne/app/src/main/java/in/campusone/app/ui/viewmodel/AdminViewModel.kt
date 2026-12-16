@@ -702,13 +702,28 @@ class AdminViewModel @Inject constructor(
     // =========================================================================
     fun saveDirectoryContact(contact: DirectoryContactEntity) {
         viewModelScope.launch {
+            if (!_uiState.value.can(AdminPermission.MANAGE_DIRECTORY)) {
+                _messages.emit("Your account cannot manage the campus directory.")
+                return@launch
+            }
+            val published = runCatching {
+                repository.publishDirectoryContactRemote(contact)
+            }.getOrDefault(false)
+            if (!published) {
+                _messages.emit("Directory contact was not published. Check your connection and directory permissions.")
+                return@launch
+            }
             repository.upsertDirectory(listOf(contact))
-            _messages.emit("Directory contact saved: ${contact.name}")
+            _messages.emit("Directory contact published: ${contact.name}")
         }
     }
 
     fun deleteDirectoryContact(id: String) {
         viewModelScope.launch {
+            if (!_uiState.value.can(AdminPermission.MANAGE_DIRECTORY)) {
+                _messages.emit("Your account cannot manage the campus directory.")
+                return@launch
+            }
             deleteSharedContent("DIRECTORY_CONTACT", id, "Directory contact deleted") {
                 repository.deleteDirectoryContact(id)
             }
