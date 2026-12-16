@@ -658,7 +658,7 @@ private fun AcademicCalendarMonthGrid(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    selectedDate?.format(DateTimeFormatter.ofPattern("d MMMM yyyy", locale)).orEmpty(),
+                    selectedDate?.format(DateTimeFormatter.ofPattern("MMMM yyyy", locale)).orEmpty(),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onBackground
