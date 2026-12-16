@@ -220,7 +220,7 @@ class AcademicDocumentTests(unittest.TestCase):
         self.assertIsNone(course_scope("M.D.S. Microbiology"))
         self.assertIsNone(course_scope("B.D.S. Oral Surgery"))
 
-    def test_postgraduate_botany_is_not_routed_to_bsc_botany(self):
+    def test_postgraduate_botany_is_routed_to_msc_not_bsc_botany(self):
         events = parse_tables_to_events(
             [[["Date", "Paper"], ["15/12/2026", "M.Sc. Botany Paper I"]]],
             "M.Sc. Botany Semester II Examination Date Sheet",
@@ -229,7 +229,63 @@ class AcademicDocumentTests(unittest.TestCase):
             "https://www.hnbgu.ac.in/main-examination",
             "f" * 64,
         )
-        self.assertEqual(events, [])
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["audience"]["courseIds"], ["msc"])
+        self.assertNotIn("bsc_bot", events[0]["audience"]["courseIds"])
+
+
+    def test_supported_postgraduate_programmes_receive_distinct_scopes(self):
+        expected = {
+            "M.A. Third Semester": (["ma"], "M.A."),
+            "M.Sc. Third Semester": (["msc"], "M.Sc."),
+            "M.Com. Third Semester": (["mcom"], "M.Com."),
+            "MBA Third Semester": (["mba"], "MBA"),
+            "MCA Third Semester": (["mca"], "MCA"),
+            "M.Tech. Third Semester": (["mtech"], "M.Tech."),
+            "M.Ed. Third Semester": (["med"], "M.Ed."),
+            "M.P.Ed. Third Semester": (["mped"], "M.P.Ed."),
+            "LL.M. Third Semester": (["llm"], "LL.M."),
+            "M.Pharm. Third Semester": (["mpharm"], "M.Pharm."),
+        }
+        for heading, scope in expected.items():
+            with self.subTest(heading=heading):
+                self.assertEqual(course_scope(heading), scope)
+
+    def test_combined_postgraduate_date_sheet_routes_only_the_identified_programme(self):
+        events = parse_tables_to_events(
+            [[
+                ["Date", "M.Sc./LL.M./M.Com./M.Ed./M.P.Ed. Third Semester"],
+                ["11/01/2027", "Botany"],
+                ["12/01/2027", "Constitutional Law"],
+                ["13/01/2027", "Advanced Accounting"],
+                ["14/01/2027", "Teacher Education"],
+                ["15/01/2027", "Sports Science"],
+                ["16/01/2027", "Unmapped interdisciplinary paper"],
+            ]],
+            "Final Date Sheet M.Sc./LL.M./M.Com./M.Ed./M.P.Ed. Third Semester",
+            "mixed-postgraduate-date-sheet",
+            "https://www.hnbgu.ac.in/pg-date-sheet.pdf",
+            "https://www.hnbgu.ac.in/main-examination",
+            "d" * 64,
+            table_contexts=["M.Sc./LL.M./M.Com./M.Ed./M.P.Ed. Third Semester"],
+        )
+        scopes_by_title = {
+            event["title"]: event["audience"]["courseIds"]
+            for event in events
+        }
+        self.assertEqual(scopes_by_title["Exam · Botany"], ["msc"])
+        self.assertEqual(scopes_by_title["Exam · Constitutional Law"], ["llm"])
+        self.assertEqual(scopes_by_title["Exam · Advanced Accounting"], ["mcom"])
+        self.assertEqual(scopes_by_title["Exam · Teacher Education"], ["med"])
+        self.assertEqual(scopes_by_title["Exam · Sports Science"], ["mped"])
+        self.assertNotIn("Exam · Unmapped interdisciplinary paper", scopes_by_title)
+
+    def test_anthropology_msc_ma_shared_paper_targets_both_pg_cohorts_only(self):
+        scope = course_scope(
+            "Anthropology (M.Sc./M.A.)",
+            "M.Sc./LL.M./M.Com./M.Ed./M.P.Ed. Third Semester",
+        )
+        self.assertEqual(scope[0], ["msc", "ma"])
 
     def test_incidental_holiday_mention_does_not_turn_exam_date_sheet_into_holidays(self):
         events = parse_tables_to_events(
