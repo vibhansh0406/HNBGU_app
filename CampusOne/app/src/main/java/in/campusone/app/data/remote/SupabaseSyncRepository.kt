@@ -859,7 +859,7 @@ class SupabaseSyncRepository @Inject constructor(
         adminModerateContent("EVENT", id, "DELETE")
 
     suspend fun deleteDirectoryContactRemote(id: String): Boolean =
-        adminModerateContent("DIRECTORY_CONTACT", id, "DELETE")
+        callAdmin("campusone_delete_directory_contact", mapOf("p_contact_id" to id))
 
     suspend fun deleteSubjectRemote(id: String): Boolean =
         adminModerateContent("SUBJECT", id, "DELETE")
@@ -900,6 +900,11 @@ class SupabaseSyncRepository @Inject constructor(
             .select("*")
             .eq("college_id", collegeId)
             .execute()
+        if (!result.isSuccess) {
+            logFailure("directory download", result.error)
+            noteDownloadFailure(result)
+            return emptyList()
+        }
         return result.data as? List<Map<String, Any>> ?: emptyList()
     }
 
