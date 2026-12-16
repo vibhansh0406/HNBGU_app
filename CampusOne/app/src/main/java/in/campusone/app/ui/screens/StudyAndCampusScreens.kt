@@ -208,8 +208,7 @@ import java.util.Locale
 
 enum class MoreSubScreen {
     HUB,
-    CAMPUS_COMMUNITY,
-    COMMUNITY,
+    CAMPUS_HUB,
     NOTIFICATIONS,
     PROFILE,
     SETTINGS,
@@ -286,8 +285,6 @@ private fun MoreHubBody(
     communityViewModel: CommunityViewModel = hiltViewModel(),
     coreViewModel: CoreViewModel = hiltViewModel(),
     onNotificationNavigate: (targetType: String, targetId: String) -> Unit = { _, _ -> },
-    focusPostId: String? = null,
-    onFocusPostConsumed: () -> Unit = {},
     focusAssignmentId: String? = null,
     onFocusAssignmentConsumed: () -> Unit = {}
 ) {
@@ -300,7 +297,6 @@ private fun MoreHubBody(
     val isAdminOrStaff = uiState.profile.role == UserRole.ADMIN ||
         (uiState.profile.role == UserRole.MODERATOR && uiState.profile.isModeratorApproved)
     val adminState by adminViewModel.uiState.collectAsStateWithLifecycle()
-    val communityState by communityViewModel.uiState.collectAsStateWithLifecycle()
     val coreState by coreViewModel.uiState.collectAsStateWithLifecycle()
     val isSuperAdmin = adminState.identity.isOwner
 
@@ -321,15 +317,6 @@ private fun MoreHubBody(
         moderatorViewModel.init()
     }
 
-    if (activeScreen == MoreSubScreen.COMMUNITY) {
-        CommunityHubScreen(
-            viewModel = communityViewModel,
-            onBack = { onNavigate(MoreSubScreen.HUB) },
-            onOpenNotifications = { onNavigate(MoreSubScreen.NOTIFICATIONS) },
-            onOpenProfile = { onNavigate(MoreSubScreen.PROFILE) }
-        )
-        return
-    }
     if (activeScreen == MoreSubScreen.NOTIFICATIONS) {
         FlagshipNotificationsScreen(
             viewModel = communityViewModel,
@@ -356,7 +343,7 @@ private fun MoreHubBody(
         return
     }
 
-    if (activeScreen == MoreSubScreen.CAMPUS_COMMUNITY) {
+    if (activeScreen == MoreSubScreen.CAMPUS_HUB) {
         FlagshipCampusCommunityOverview(
             uiState = uiState,
             onBack = { onNavigate(MoreSubScreen.HUB) },
@@ -486,11 +473,6 @@ private fun MoreHubBody(
                 HubTileGrid(
                     tint = MaterialTheme.colorScheme.secondary,
                     items = listOf(
-                        HubTileItem(
-                            title = stringResource(R.string.community_title),
-                            subtitle = pluralStringResource(R.plurals.hub_tile_posts, communityState.posts.size, communityState.posts.size),
-                            icon = Icons.Default.Forum
-                        ) { onNavigate(MoreSubScreen.COMMUNITY) },
                         HubTileItem(
                             title = stringResource(R.string.events_clubs),
                             subtitle = pluralStringResource(R.plurals.hub_tile_events, uiState.events.size, uiState.events.size),
@@ -733,8 +715,7 @@ private fun MoreHubBody(
                     .padding(innerPadding)
             ) {
                 when (activeScreen) {
-                    MoreSubScreen.CAMPUS_COMMUNITY,
-                    MoreSubScreen.COMMUNITY,
+                    MoreSubScreen.CAMPUS_HUB,
                     MoreSubScreen.NOTIFICATIONS,
                     MoreSubScreen.PROFILE -> Unit
                     MoreSubScreen.NOTES_PYQ -> NotesAndPyqScreen(
@@ -887,8 +868,6 @@ fun MoreHubScreen(
     communityViewModel: CommunityViewModel = hiltViewModel(),
     coreViewModel: CoreViewModel = hiltViewModel(),
     onNotificationNavigate: (targetType: String, targetId: String) -> Unit = { _, _ -> },
-    focusPostId: String? = null,
-    onFocusPostConsumed: () -> Unit = {},
     focusAssignmentId: String? = null,
     onFocusAssignmentConsumed: () -> Unit = {}
 ) {
@@ -898,13 +877,6 @@ fun MoreHubScreen(
         if (deepLink != null) {
             activeScreen = deepLink
             onDeepLinkConsumed()
-        }
-    }
-    LaunchedEffect(focusPostId) {
-        if (focusPostId != null) {
-            activeScreen = MoreSubScreen.COMMUNITY
-            communityViewModel.openPost(focusPostId)
-            onFocusPostConsumed()
         }
     }
     BackHandler(enabled = activeScreen != MoreSubScreen.HUB) {
@@ -931,8 +903,6 @@ fun MoreHubScreen(
             communityViewModel = communityViewModel,
             coreViewModel = coreViewModel,
             onNotificationNavigate = onNotificationNavigate,
-            focusPostId = focusPostId,
-            onFocusPostConsumed = onFocusPostConsumed,
             focusAssignmentId = focusAssignmentId,
             onFocusAssignmentConsumed = onFocusAssignmentConsumed
         )
