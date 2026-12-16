@@ -130,6 +130,7 @@ class AcademicDocumentTests(unittest.TestCase):
         )
         # Branch-specific labels must continue to resolve to a single branch.
         self.assertEqual(course_scope("B.Tech Computer Science")[0], ["btech_cse"])
+        self.assertIsNone(course_scope("Commencement of B.Tech and B.Ed classes"))
 
     def test_ba_bsc_bcom_columns_are_separated(self):
         events = parse_tables_to_events(
