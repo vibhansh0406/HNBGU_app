@@ -228,6 +228,62 @@ CALENDAR_EVENT_KEYWORDS = (
     "exam time table", "time table", "timetable", "semester examination schedule",
 )
 
+ACADEMIC_DOCUMENT_PARSER_VERSION = "2026-12-16-sectioned-tables-v1"
+
+
+def is_exam_center_document(title: str, source_url: str = "") -> bool:
+    evidence = " ".join((title or "", source_url or "")).casefold().replace("_", " ")
+    evidence = re.sub(r"[-_/]+", " ", evidence)
+    return bool(re.search(r"\bexam(?:ination)?\s+cent(?:er|re)\b", evidence))
+
+
+def is_deterministic_calendar_document(title: str, source_url: str = "") -> bool:
+    """Date sheets and holiday tables are parsed from source tables, never guessed by AI."""
+    evidence = " ".join((title or "", source_url or "")).casefold().replace("_", " ")
+    evidence = re.sub(r"[-_/]+", " ", evidence)
+    return any(keyword in evidence for keyword in (
+        "date sheet", "datesheet", "examination schedule", "exam schedule",
+        "examination time table", "exam time table", "time table", "timetable",
+        "holiday list", "gazette and restricted holiday",
+    ))
+
+
+def apply_official_reference_routing(classification: dict, title: str, source_url: str = "") -> dict:
+    """Keep official date-sheet/holiday/exam-centre PDFs visible without urgent pushes.
+
+    Their calendar rows are separately parsed and audience-scoped; the PDF itself
+    remains available as an official reference in the student notice feed.
+    """
+    result = dict(classification)
+    if not (
+        is_deterministic_calendar_document(title, source_url)
+        or is_exam_center_document(title, source_url)
+    ):
+        return result
+    review_reason = str(result.get("audience_review_reason") or "").casefold()
+    reference_evidence = " ".join((title or "", source_url or "")).casefold()
+    # Never override the explicit safeguards for postgraduate/clinical or staff
+    # documents; only mixed UG reference PDFs and semester-only exam-centre lists
+    # receive the safe, non-urgent student-feed route.
+    if any(term in review_reason for term in ("postgraduate", "clinical", "staff", "governance", "recruitment")):
+        return result
+    if re.search(r"\b(recruitment|faculty|staff|interview|appointment|selection|tender|quotation)\b", reference_evidence):
+        return result
+    audience = result.get("audience") or {"isEntireUniversity": True}
+    result["audience"] = audience
+    result["audience_review_required"] = False
+    result["audience_review_reason"] = ""
+    result["scope"] = "Official HNBGU reference"
+    result["notify"] = False
+    result["important"] = False
+    result["priority"] = "NORMAL"
+    result["importance_reason"] = "Official reference PDF; no urgent alert."
+    result["notify_reason"] = "Urgent push suppressed; the official PDF remains in the normal updates digest."
+    result["routing_reason"] = (
+        "Official reference PDF is visible in notices; individual calendar events retain their verified course/semester audience."
+    )
+    return result
+
 
 def is_calendar_event_candidate(title: str, source_url: str = "") -> bool:
     """Select official documents likely to contain dated university/student events.
@@ -237,6 +293,9 @@ def is_calendar_event_candidate(title: str, source_url: str = "") -> bool:
     """
     evidence = " ".join((title or "", source_url or "")).casefold().replace("_", " ")
     evidence = re.sub(r"[-_/]+", " ", evidence)
+    # Exam-centre allocations are notices, not dated academic events.
+    if is_exam_center_document(title, source_url):
+        return False
     if any(keyword in evidence for keyword in CALENDAR_EVENT_KEYWORDS):
         return True
     # "Commencement of B.Ed First Semester" and similar official HNBGU
@@ -253,15 +312,16 @@ def is_academic_document_candidate(title: str, source_url: str = "") -> bool:
     return any(keyword in evidence for keyword in ACADEMIC_DOCUMENT_KEYWORDS)
 
 
-def source_version_fingerprint(item: dict) -> str:
-    """Stable listing-version key for an official document, independent of feed order."""
-    return hashlib.sha256(
-        "\n".join((
-            str(item.get("title", "")),
-            str(item.get("source_last_updated", "")),
-            canonical_url(item["source_link"]) if item.get("source_link") else "",
-        )).encode("utf-8")
-    ).hexdigest()
+def source_version_fingerprint(item: dict, *, parser_versioned: bool = False) -> str:
+    """Stable source version; parser-versioned documents are rescanned after parser changes."""
+    parts = [
+        str(item.get("title", "")),
+        str(item.get("source_last_updated", "")),
+        canonical_url(item["source_link"]) if item.get("source_link") else "",
+    ]
+    if parser_versioned:
+        parts.append(ACADEMIC_DOCUMENT_PARSER_VERSION)
+    return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()
 
 
 
@@ -2057,12 +2117,15 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     item_rows.append(item_record)
                     skipped += 1
                     continue
-                item_fingerprint = source_version_fingerprint(item)
+                academic_candidate = is_calendar_event_candidate(item["title"], linked)
+                exam_center_document = is_exam_center_document(item["title"], linked)
+                item_fingerprint = source_version_fingerprint(
+                    item, parser_versioned=academic_candidate or exam_center_document
+                )
                 previous = known.get(source_key, {})
                 has_published_date = bool(item["source_last_updated"].strip())
                 same_version = previous.get("last_updated") == item["source_last_updated"]
                 needs_document_retry = should_retry_private_pdf_attachment(linked, previous)
-                academic_candidate = is_calendar_event_candidate(item["title"], linked)
                 scan_entry = scanned_documents.get(source_key, {}) if scanned_documents is not None else {}
                 same_academic_source_version = is_academic_scan_reusable(
                     scan_entry, item_fingerprint
@@ -2209,8 +2272,13 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                 structured_content: dict = {"assignments": [], "exams": [], "syllabus_topics": [], "review": []}
                 structured_trace: dict = {"status": "NOT_INVOKED", "reason": "Document did not match an academic structured-content candidate."}
                 structured_result = {"assignments": 0, "exams": 0, "syllabus_topics": 0, "review": 0}
+                # Date sheets/calendar tables and exam-centre lists have deterministic
+                # handling; do not spend model quota extracting the same facts twice.
                 structured_candidate = bool(
-                    data and is_student_academic_document_candidate(item.get("title", ""), pdf_text)
+                    data
+                    and not academic_candidate
+                    and not exam_center_document
+                    and is_student_academic_document_candidate(item.get("title", ""), pdf_text)
                 )
                 if structured_candidate:
                     try:
@@ -2354,6 +2422,9 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     item["title"],
                     pdf_text + " " + item["source_page_url"] + " " + item["source_link"],
                 )
+                classification = apply_official_reference_routing(
+                    classification, item["title"], item["source_link"] or item["source_page_url"]
+                )
                 # Historical backfills and records without a verifiable publish date
                 # remain silent. The feed still receives them normally.
                 recent_for_push = is_recent_source_item(item["source_last_updated"])
@@ -2486,6 +2557,11 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                             ai_trace = {
                                 "status": "NOT_NEEDED_DETERMINISTIC_FOUND",
                                 "reason": "The deterministic PDF/table parser already extracted validated academic events.",
+                            }
+                        elif is_deterministic_calendar_document(item["title"], official_source_url):
+                            ai_trace = {
+                                "status": "NOT_INVOKED_DETERMINISTIC_ONLY",
+                                "reason": "Date-sheet/timetable/holiday tables are source-parsed only; AI fallback is disabled to avoid guessed dates and quota use.",
                             }
                         else:
                             ai_trace = {"status": "NOT_INVOKED", "reason": "Deterministic parser found no calendar event; checking AI fallback."}
@@ -2845,10 +2921,21 @@ def validate_sources() -> int:
         failures += 1
         print(f"ERROR validating dynamic discovery: {exc}")
     source_pages = list(dict.fromkeys(source_pages))[:25]
-    print(f"Validating {len(source_pages)} fixed/discovered source pages (bounded CI smoke test)")
+    print(f"Validating {len(source_pages)} fixed/discovered source pages concurrently (bounded CI smoke test)")
+    # Match production's bounded parallel fetch strategy; sequential CI validation
+    # can otherwise spend many minutes waiting on unrelated slow university pages.
+    with ThreadPoolExecutor(max_workers=SOURCE_FETCH_WORKERS) as executor:
+        page_futures = {
+            source_page: executor.submit(
+                parse_source_page,
+                source_page,
+                allow_anchor_fallback=source_page not in SOURCES,
+            )
+            for source_page in source_pages
+        }
     for source_page in source_pages:
         try:
-            items = parse_source_page(source_page, allow_anchor_fallback=source_page not in SOURCES)
+            items = page_futures[source_page].result()
             page_links = sum(1 for item in items if item["source_link"])
             discovered += len(items)
             linked += page_links

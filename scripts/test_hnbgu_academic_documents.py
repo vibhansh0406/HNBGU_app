@@ -1,7 +1,7 @@
 import unittest
 
 from hnbgu_academic_documents import (
-    course_scope, dates_in_text, extract_pdf_text_with_ocr,
+    course_scope, dates_in_text, extract_academic_events, extract_pdf_text_with_ocr,
     parse_tables_to_events, semester_from_text,
 )
 
@@ -175,6 +175,21 @@ class AcademicDocumentTests(unittest.TestCase):
         )
         self.assertEqual(events, [])
 
+    def test_incidental_holiday_mention_does_not_turn_exam_date_sheet_into_holidays(self):
+        events = parse_tables_to_events(
+            [[["Date", "Day", "Paper"], ["19-12-2026", "Saturday", "Financial Management"]]],
+            "Final Date Sheet Professional Courses",
+            "date-sheet-holiday-footnote",
+            "https://hnbgu.ac.in/files/final-date-sheet.pdf",
+            "https://hnbgu.ac.in/examination",
+            "c" * 64,
+            page_text="Students should check the university holiday notice before travel.",
+            table_contexts=["BBA Third Semester"],
+        )
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["event_type"], "EXAM")
+        self.assertEqual(events[0]["course_code"], "bba")
+
     def test_holiday_is_university_wide(self):
         events = parse_tables_to_events(
             [[["Date", "Occasion"], ["25/12/2026", "Christmas Day"]]],
@@ -213,6 +228,116 @@ class AcademicDocumentTests(unittest.TestCase):
                 "https://hnbgu.ac.in/main-examination", "d" * 64)
         self.assertEqual(parse_tables_to_events(*args)[0]["source_key"],
                          parse_tables_to_events(*args)[0]["source_key"])
+
+    def test_sectioned_professional_date_sheet_maps_only_verified_course_scopes(self):
+        tables = [
+            [["Date", "Day", "Paper"], ["19-12-2026", "Saturday", "Financial Management"]],
+            [["Date", "Day", "Paper"], ["21-12-2026", "Monday", "Food and Beverage Service Management"]],
+            [["Date", "Day", "Paper"], ["19-12-2026", "Saturday", "Advertising in Digital Era"]],
+            [["Date", "Day", "Paper"], ["22-12-2026", "Tuesday", "Diet and Nutrition - III"]],
+            [["Date", "Day", "Paper"],
+             ["19-12-2026", "Saturday", "Electronic Circuits (ECE/IE)"],
+             ["", "", "Solid Mechanics (ME)"],
+             ["", "", "Computer Based Numerical Techniques (CSE/IT)"],
+             ["30-12-2026", "Wednesday", "Mathematics III (All Branch)"]],
+            [["Date", "Day", "Paper"], ["21-12-2026", "Monday", "Indian Knowledge System (All Courses)"]],
+        ]
+        contexts = [
+            "BBA/Integrated MBA Third Semester",
+            "BHM Fifth Semester",
+            "B.A.(Honours) Journalism and mass Comm. Third Semester",
+            "B.Sc in Yogic Science Third Semester",
+            "B.Tech Third Semester",
+            "Third Semester",
+        ]
+        events = parse_tables_to_events(
+            tables,
+            "Final Date Sheet Odd Semester Professional Courses 2026-27",
+            "professional-date-sheet",
+            "https://hnbgu.ac.in/professional-date-sheet.pdf",
+            "https://hnbgu.ac.in/examination",
+            "a" * 64,
+            page_text="This mixed PDF also contains MBA, MCA and M.Sc. sections.",
+            table_contexts=contexts,
+        )
+        by_title = {event["title"]: event for event in events}
+        bba = next(event for event in events if event["course_code"] == "bba")
+        self.assertEqual(bba["semester"], 3)
+        self.assertEqual(bba["audience"]["courseIds"], ["bba"])
+        self.assertTrue(any(event["course_code"] == "bhm" for event in events))
+        self.assertTrue(any(event["course_code"] == "ba_jmc" for event in events))
+        self.assertTrue(any(event["course_code"] == "bsc_yogic" for event in events))
+        ece_ie = next(event for event in events if event["course_name"] == "B.Tech. ECE/IE")
+        self.assertEqual(ece_ie["audience"]["courseIds"], ["btech_ece", "btech_ie"])
+        mechanical = next(event for event in events if event["course_code"] == "btech_me")
+        self.assertEqual(mechanical["event_date"], "2026-12-19")
+        cse_it = next(event for event in events if event["course_name"] == "B.Tech. CSE/IT")
+        self.assertEqual(cse_it["audience"]["courseIds"], ["btech_cse", "btech_it"])
+        all_branches = next(event for event in events if event["course_name"] == "All B.Tech. programmes")
+        self.assertEqual(len(all_branches["audience"]["courseIds"]), 5)
+        common = next(event for event in events if event["course_name"] == "All Courses")
+        self.assertTrue(common["audience"]["allCourses"])
+        self.assertFalse(common["audience"]["isEntireUniversity"])
+        self.assertEqual(common["audience"]["semesters"], [3])
+        self.assertFalse(any("Saturday" in event["title"] or "Monday" in event["title"] for event in events))
+
+    def test_bare_cse_it_labels_do_not_leak_bca_or_bsc_it_rows_to_btech(self):
+        self.assertIsNone(course_scope("B.Sc. (CS)/B.Sc. (IT) Seventh Semester"))
+        events = parse_tables_to_events(
+            [[["Date", "Day", "Paper"], ["19-12-2026", "Saturday", "Computer Networks (CSE/IT)"]]],
+            "Final Date Sheet Odd Semester Professional Courses",
+            "bca-date-sheet",
+            "https://hnbgu.ac.in/professional-date-sheet.pdf",
+            "https://hnbgu.ac.in/examination",
+            "b" * 64,
+            table_contexts=["BCA Third Semester"],
+        )
+        self.assertEqual(events, [])
+
+    def test_bba_integrated_mba_shared_heading_maps_only_supported_bba_cohort(self):
+        self.assertEqual(
+            course_scope("BBA/Integrated MBA Third Semester"),
+            (["bba"], "BBA (shared BBA / Integrated MBA paper)"),
+        )
+        self.assertIsNone(course_scope("MBA (IB) Third Semester"))
+
+    def test_extract_academic_events_uses_nearest_table_section_heading(self):
+        from unittest.mock import patch
+
+        class FakeTable:
+            bbox = (0, 100, 500, 300)
+            def extract(self):
+                return [["Date", "Day", "Paper"], ["21-12-2026", "Monday", "Financial Management"]]
+
+        class FakePage:
+            def extract_text(self, layout=True):
+                return "BBA Fifth Semester"
+            def extract_text_lines(self, layout=True):
+                return [{"text": "BBA Fifth Semester", "top": 60, "bottom": 80}]
+            def find_tables(self):
+                return [FakeTable()]
+
+        class FakePdf:
+            pages = [FakePage()]
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+
+        fake_pdfplumber = type("PdfModule", (), {
+            "open": staticmethod(lambda _: FakePdf())
+        })()
+        with patch.dict("sys.modules", {"pdfplumber": fake_pdfplumber}):
+            events = extract_academic_events(
+                b"%PDF-test",
+                "Final Date Sheet Odd Semester",
+                "sectioned-pdf",
+                "https://hnbgu.ac.in/date-sheet.pdf",
+                "https://hnbgu.ac.in/examination",
+            )
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["course_code"], "bba")
+        self.assertEqual(events[0]["semester"], 5)
 
 
 if __name__ == "__main__":
