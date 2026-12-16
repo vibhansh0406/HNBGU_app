@@ -21,6 +21,7 @@ COURSE_RULES = (
     (re.compile(r"\b(b\.?\s*tech\.?\s*it|information\s*technology)\b", re.I), ["btech_it"], "B.Tech. Information Technology"),
     (re.compile(r"\b(b\.?\s*tech\.?\s*me|mechanical\s*engineering)\b", re.I), ["btech_me"], "B.Tech. Mechanical Engineering"),
     (re.compile(r"\b(b\.?\s*tech\.?\s*ie|instrumentation\s*engineering)\b", re.I), ["btech_ie"], "B.Tech. Instrumentation Engineering"),
+    (re.compile(r"\b(b\.?\s*tech\.?|bachelor\s+of\s+technology)\b", re.I), ["btech_cse", "btech_ece", "btech_it", "btech_me", "btech_ie"], "All B.Tech. programmes"),
     (re.compile(r"\b(b\.?\s*pharm(?:acy)?|pharmacy)\b", re.I), ["bpharm"], "B.Pharm."),
     (re.compile(r"\b(b\.?\s*h\.?\s*m\.?|hotel\s*management)\b", re.I), ["bhm"], "BHM"),
     (re.compile(r"\b(b\.?\s*p\.?\s*ed\.?|physical\s*education)\b", re.I), ["bped"], "B.P.Ed."),
