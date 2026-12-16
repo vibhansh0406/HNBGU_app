@@ -140,6 +140,29 @@ async function fetchAllRows<T>(
   return rows;
 }
 
+
+type NotificationRecipientProfile = {
+  id: string;
+  role: string;
+  college_id: string;
+  college_name: string | null;
+  course_id: string | null;
+  semester: number | null;
+  section: string | null;
+  verified_role: boolean | null;
+  is_moderator_approved: boolean | null;
+  is_suspended: boolean | null;
+};
+
+function isEligibleNoticeRecipient(profile: NotificationRecipientProfile): boolean {
+  if (!profile.id || profile.is_suspended === true) return false;
+  return profile.role === "STUDENT" ||
+    profile.role === "SUPER_ADMIN" ||
+    (profile.role === "ADMIN" && profile.verified_role === true) ||
+    (profile.role === "MODERATOR" && profile.is_moderator_approved === true) ||
+    (profile.role === "CR" && profile.verified_role === true);
+}
+
 async function fetchStudentIds(
   queryForRange: (from: number, to: number) => any
 ): Promise<string[]> {
@@ -385,24 +408,29 @@ serve(async (req) => {
         });
       }
 
-      const studentRows = await fetchAllRows<{
-        id: string; college_name: string | null; course_id: string | null;
-        semester: number | null; section: string | null;
-      }>((from, to) => {
+      // Resolve the selected academic audience from trusted profile data.
+      // Students and verified CRs must match every selected academic dimension.
+      // Approved Moderators receive notices for their selected campus, while
+      // Admin/Super Admin receive the operational copy for the college.
+      const recipientRows = await fetchAllRows<NotificationRecipientProfile>((from, to) => {
         let query = supabase.from("profiles")
-          .select("id, college_name, course_id, semester, section")
-          .eq("role", "STUDENT");
-        if (!isTrustedServer) query = query.eq("college_id", profile?.college_id ?? "");
+          .select("id, role, college_id, college_name, course_id, semester, section, verified_role, is_moderator_approved, is_suspended")
+          .eq("college_id", isTrustedServer ? "hnbgu" : (profile?.college_id ?? ""));
         return query.order("id", { ascending: true }).range(from, to);
       });
 
-      targetUserIds = studentRows.filter((student) => {
-        const campusMatch = allCampuses || campuses.includes(String(student.college_name ?? ""));
-        const courseMatch = allCourses || courseIds.includes(String(student.course_id ?? ""));
-        const semesterMatch = allSemesters || semesters.includes(Number(student.semester));
-        const sectionMatch = allSections || sections.includes(String(student.section ?? "").toUpperCase());
+      targetUserIds = recipientRows.filter((recipient) => {
+        if (!isEligibleNoticeRecipient(recipient)) return false;
+        const campusMatch = allCampuses || campuses.includes(String(recipient.college_name ?? ""));
+
+        if (recipient.role === "SUPER_ADMIN" || recipient.role === "ADMIN") return true;
+        if (recipient.role === "MODERATOR") return isEntireUniversity || campusMatch;
+
+        const courseMatch = allCourses || courseIds.includes(String(recipient.course_id ?? ""));
+        const semesterMatch = allSemesters || semesters.includes(Number(recipient.semester));
+        const sectionMatch = allSections || sections.includes(String(recipient.section ?? "").toUpperCase());
         return isEntireUniversity || (campusMatch && courseMatch && semesterMatch && sectionMatch);
-      }).map((student) => student.id);
+      }).map((recipient) => recipient.id);
     } else {
       // Legacy clients can only use the exact section path for Moderators.
       // In particular, "global" must never become an implicit campus broadcast.
@@ -445,17 +473,21 @@ serve(async (req) => {
           headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
         });
       }
-      targetUserIds = await fetchStudentIds((from, to) =>
+      const sectionRecipients = await fetchAllRows<NotificationRecipientProfile>((from, to) =>
         supabase.from("profiles")
-          .select("id")
-          .eq("role", "STUDENT")
+          .select("id, role, college_id, college_name, course_id, semester, section, verified_role, is_moderator_approved, is_suspended")
           .eq("college_id", collegeId)
-          .eq("course_id", courseId)
-          .eq("semester", Number(semesterText))
-          .eq("section", section)
           .order("id", { ascending: true })
           .range(from, to)
       );
+      targetUserIds = sectionRecipients.filter((recipient) => {
+        if (!isEligibleNoticeRecipient(recipient)) return false;
+        if (recipient.role === "SUPER_ADMIN" || recipient.role === "ADMIN" || recipient.role === "MODERATOR") return true;
+        return (recipient.role === "STUDENT" || recipient.role === "CR") &&
+          recipient.course_id === courseId &&
+          Number(recipient.semester) === Number(semesterText) &&
+          String(recipient.section ?? "").toUpperCase() === section.toUpperCase();
+      }).map((recipient) => recipient.id);
       if (targetUserIds.length === 0) {
         return new Response(JSON.stringify({ ok: true, message: "No users in target section", sent: 0, total: 0 }), {
           status: 200,
@@ -468,14 +500,16 @@ serve(async (req) => {
     // user_ids list is also intersected with student profiles in the sender's
     // college, so this function cannot target staff accounts or arbitrary users.
     if (section_key === "global") {
-      targetUserIds = await fetchStudentIds((from, to) =>
+      const collegeRecipients = await fetchAllRows<NotificationRecipientProfile>((from, to) =>
         supabase.from("profiles")
-          .select("id")
-          .eq("role", "STUDENT")
-          .eq("college_id", profile?.college_id ?? "")
+          .select("id, role, college_id, college_name, course_id, semester, section, verified_role, is_moderator_approved, is_suspended")
+          .eq("college_id", isTrustedServer ? "hnbgu" : (profile?.college_id ?? ""))
           .order("id", { ascending: true })
           .range(from, to)
       );
+      targetUserIds = collegeRecipients
+        .filter(isEligibleNoticeRecipient)
+        .map((recipient) => recipient.id);
     } else if (targetUserIds !== null) {
       const validatedIds = new Set<string>();
       for (let offset = 0; offset < targetUserIds.length; offset += 500) {
