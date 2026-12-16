@@ -60,6 +60,69 @@ def _semester_value(value: Any) -> int | None:
     return semester_from_text(text) or semester_from_text("Semester " + text)
 
 
+
+def _semester_after_course_heading(value: str) -> int | None:
+    """Read a semester token immediately following a source course heading."""
+    text = normalize_cell(value)[:80]
+    explicit = semester_from_text(text)
+    if explicit is not None:
+        return explicit
+    match = re.match(
+        r"\s*(?:[-–—:/,()]*)\s*(1[0-2]|[1-9]|i{1,3}|iv|v|vi|vii|viii|first|second|third|fourth|fifth|sixth|seventh|eighth|1st|2nd|3rd|4th|5th|6th|7th|8th)\b",
+        text,
+        re.I,
+    )
+    return _semester_value(match.group(1)) if match else None
+
+
+_UNMAPPED_COURSE_HEADING = re.compile(
+    r"\b(?:M\s*\.?\s*B\s*\.?\s*A|MBA|M\s*\.?\s*SC|M\s*\.?\s*A|M\s*\.?\s*COM|"
+    r"BDS|MDS|B\s*\.?\s*SC\s*\.?\s*\(?\s*IT\s*\)?|BSC\s*IT|B\s*\.?\s*TECH)\b",
+    re.I,
+)
+
+
+def _scope_from_source_subject_code(item: dict, source: str):
+    """Recover scope only from a unique subject-code row with a nearby mapped course heading."""
+    code = normalize_cell(item.get("subject_code") or item.get("paper_code"))
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9./_-]{2,24}", code):
+        return None
+    matches = list(re.finditer(rf"(?<![A-Za-z0-9]){re.escape(code)}(?![A-Za-z0-9])", source, re.I))
+    if not matches:
+        return None
+
+    inferred = []
+    for code_match in matches:
+        prefix_start = max(0, code_match.start() - 220)
+        prefix = source[prefix_start:code_match.start()]
+        heading_events = []
+
+        for pattern, ids, name in COURSE_RULES:
+            for match in pattern.finditer(prefix):
+                if code_match.start() - (prefix_start + match.start()) > 220:
+                    continue
+                if list(ids) == list(BSC_COURSES):
+                    heading_events.append((match.start(), None))
+                    continue
+                semester = _semester_after_course_heading(prefix[match.end():])
+                heading_events.append((match.start(), (list(ids), name, semester)))
+
+        for match in _UNMAPPED_COURSE_HEADING.finditer(prefix):
+            heading_events.append((match.start(), None))
+
+        if not heading_events:
+            return None
+        _position, selected = max(heading_events, key=lambda entry: entry[0])
+        if selected is None or selected[2] is None:
+            return None
+        inferred.append(selected)
+
+    signatures = {(tuple(ids), name, semester) for ids, name, semester in inferred}
+    if len(signatures) != 1:
+        return None
+    ids, name, semester = inferred[0]
+    return (ids, name), semester
+
 def _has_course_semester_evidence(source: str, course_ids: list[str], semester: int) -> bool:
     """Require the mapped course and exact semester label to occur together in source text."""
     semester_words = {
@@ -105,10 +168,25 @@ def _validated_scope(item: dict, title: str, source: str):
     if scope[1] == "All B.Sc. programmes":
         return None
     semester = _semester_value(item.get("semester")) or semester_from_text(context)
-    # Numeric semester values from the model are accepted only when the same
-    # mapped course and exact semester are evidenced together in the source.
-    # This supports multi-semester date sheets without broad cohort guessing.
-    if semester is None or not _has_course_semester_evidence(source + " " + title, scope[0], semester):
+    # Some HNBGU date sheets expose course/semester in the row heading but the
+    # AI omits those two fields. Recover them only from a unique subject-code
+    # anchor and the nearest explicitly mapped course+semester heading.
+    inferred = _scope_from_source_subject_code(item, source)
+    if inferred is not None:
+        inferred_scope, inferred_semester = inferred
+        if scope is not None and list(scope[0]) != list(inferred_scope[0]):
+            return None
+        if semester is not None and semester != inferred_semester:
+            return None
+        if scope is None:
+            scope = inferred_scope
+        if semester is None:
+            semester = inferred_semester
+    if scope is None or semester is None:
+        return None
+    if scope[1] == "All B.Sc. programmes":
+        return None
+    if not _has_course_semester_evidence(source + " " + title, scope[0], semester):
         return None
     return scope, semester
 
