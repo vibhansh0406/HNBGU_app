@@ -107,7 +107,7 @@ async function getFcmAccessToken(): Promise<string> {
   accessToken = tokenData.access_token;
   tokenExpiry = now + (tokenData.expires_in || 3600) * 1000;
 
-  return accessToken;
+  return accessToken!;
 }
 
 function decodeVerifiedJwtPayload(token: string): Record<string, unknown> {
