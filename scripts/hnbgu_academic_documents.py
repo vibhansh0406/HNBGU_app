@@ -616,7 +616,8 @@ def _table_section_context(page, table_top: float) -> str:
 
 
 def extract_academic_events(pdf_bytes: bytes, document_title: str, source_document_key: str,
-                            source_url: str, source_page_url: str, max_pages: int = 80) -> list[dict]:
+                            source_url: str, source_page_url: str, max_pages: int = 80,
+                            page_text: str = "") -> list[dict]:
     if not pdf_bytes:
         return []
     try:
@@ -655,7 +656,11 @@ def extract_academic_events(pdf_bytes: bytes, document_title: str, source_docume
                     page_contexts = []
             tables.extend(page_tables)
             table_contexts.extend(page_contexts)
+    # The monitor already performs bounded OCR for sparse pages before this
+    # call. Reuse that text rather than repeating OCR or losing scanned holiday
+    # tables when pdfplumber cannot extract a native text layer.
+    combined_page_text = "\n".join(part for part in (page_text, "\n".join(page_texts)) if part)
     return parse_tables_to_events(
         tables, document_title, source_document_key, source_url, source_page_url,
-        digest, "\n".join(page_texts), table_contexts=table_contexts,
+        digest, combined_page_text, table_contexts=table_contexts,
     )
