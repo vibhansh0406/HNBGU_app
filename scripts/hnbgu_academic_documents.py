@@ -390,10 +390,13 @@ def parse_tables_to_events(tables, document_title, source_document_key, source_u
                     base_scope = table_scope or document_scope
                     if base_scope and base_scope[1] == "All B.Tech. programmes":
                         scope = btech_branch_scope(cell) or base_scope
-                    elif header_scope and len(header_scope[0]) > 1 and cell_scope and len(cell_scope[0]) == 1:
-                        scope = cell_scope
+                    elif header_scope:
+                        if len(header_scope[0]) > 1 and cell_scope and len(cell_scope[0]) == 1:
+                            scope = cell_scope
+                        else:
+                            scope = header_scope
                     else:
-                        scope = cell_scope or header_scope or table_scope or document_scope
+                        scope = cell_scope or table_scope or document_scope
                     course_ids, course_name = scope if scope else ([], "")
                     if all_courses:
                         course_ids, course_name = [], "All Courses"
@@ -448,10 +451,13 @@ def parse_tables_to_events(tables, document_title, source_document_key, source_u
                 base_scope = table_scope or document_scope
                 if base_scope and base_scope[1] == "All B.Tech. programmes":
                     scope = btech_branch_scope(row_text) or base_scope
-                elif header_scope and len(header_scope[0]) > 1 and row_scope and len(row_scope[0]) == 1:
-                    scope = row_scope
+                elif header_scope:
+                    if len(header_scope[0]) > 1 and row_scope and len(row_scope[0]) == 1:
+                        scope = row_scope
+                    else:
+                        scope = header_scope
                 else:
-                    scope = row_scope or header_scope or table_scope or document_scope
+                    scope = row_scope or table_scope or document_scope
                 course_ids, course_name = scope if scope else ([], "")
                 if all_courses:
                     course_ids, course_name = [], "All Courses"
