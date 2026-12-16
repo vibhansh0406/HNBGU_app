@@ -299,8 +299,11 @@ private fun RunnerStatusCard(run: Map<String, Any>?, refreshAt: Long) {
     val displayStatus = when {
         status == "RUNNING" && age > 15 * 60 * 1000 -> "STALE HEARTBEAT"
         status == "RUNNING" -> "RUNNING"
+        status == "FAILED" -> "FAILED"
+        status == "PARTIAL" -> "PARTIAL"
+        status == "SUCCESS" -> "SUCCESS"
         age > 35 * 60 * 1000 -> "LATE / NO RECENT RUN"
-        else -> status
+        else -> status.ifBlank { "UNKNOWN" }
     }
     val trigger = run.text("trigger_type").uppercase()
     val aiProviders = (run["ai_providers_configured"] as? List<*>)
