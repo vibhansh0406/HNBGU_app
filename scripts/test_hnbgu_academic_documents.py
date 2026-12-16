@@ -88,7 +88,7 @@ class AcademicDocumentTests(unittest.TestCase):
         by_title = {event["title"]: event for event in events}
         self.assertIn("Official HNBGU gazetted", by_title["Republic Day"]["description"])
         self.assertIn("optional observance", by_title["New Year's Day"]["description"])
-        self.assertNotIn("university closure", by_title["New Year's Day"]["description"])
+        self.assertIn("not confirmation of university closure", by_title["New Year's Day"]["description"])
 
     def test_holiday_text_fallback_deduplicates_existing_table_rows(self):
         table_events = parse_tables_to_events(
