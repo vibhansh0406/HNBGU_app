@@ -50,6 +50,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.data.local.entity.AssignmentEntity
@@ -137,7 +138,10 @@ fun SuperAdminUsersScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { viewModel.refreshRemoteData() }) {
+                    IconButton(onClick = {
+                        viewModel.refreshRemoteData()
+                        viewModel.refreshAssignedAcademicReviews()
+                    }) {
                         Icon(Icons.Default.Refresh, contentDescription = "Refresh")
                     }
                 }
@@ -728,6 +732,110 @@ private fun RoleRequestCard(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = onApprove) { Text("Approve") }
                 TextButton(onClick = onReject) { Text("Reject") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AssignedAcademicReviewCard(
+    item: Map<String, Any>,
+    onStart: () -> Unit,
+    onSubmit: (String) -> Unit
+) {
+    val uriHandler = LocalUriHandler.current
+    val payload = item["extracted_payload"] as? Map<*, *> ?: emptyMap<Any, Any>()
+    val title = payload["document_title"]?.toString()
+        ?.takeIf { it.isNotBlank() }
+        ?: item["proposed_category"]?.toString().orEmpty().ifBlank { "Academic document" }
+    val status = item["task_status"]?.toString().orEmpty()
+    val preview = payload["pdf_text_preview"]?.toString().orEmpty()
+    val sourceUrl = item["source_url"]?.toString().orEmpty()
+    var note by remember(item["id"]) {
+        mutableStateOf(item["moderator_note"]?.toString().orEmpty())
+    }
+
+    C1SurfaceCard(
+        modifier = Modifier.fillMaxWidth(),
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(
+                        "${item["proposed_category"]?.toString().orEmpty()} · ${status.replace('_', ' ')}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Text(
+                    "AI REVIEW",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Text(
+                item["reason"]?.toString().orEmpty(),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (sourceUrl.startsWith("https://")) {
+                TextButton(onClick = { runCatching { uriHandler.openUri(sourceUrl) } }) {
+                    Text("Open official source")
+                }
+            }
+            if (preview.isNotBlank()) {
+                Text("SOURCE TEXT PREVIEW", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                Text(
+                    preview.take(2400),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            when (status) {
+                "SUBMITTED" -> {
+                    Text("Your findings have been sent to Super Admin.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.secondary,
+                        fontWeight = FontWeight.SemiBold)
+                }
+                "RESOLVED" -> {
+                    Text("This task is closed.", style = MaterialTheme.typography.bodySmall)
+                }
+                else -> {
+                    if (status == "ASSIGNED") {
+                        TextButton(onClick = onStart) { Text("Start review") }
+                    }
+                    OutlinedTextField(
+                        value = note,
+                        onValueChange = { note = it.take(4000) },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Verified course, semester, dates and recommendation") },
+                        minLines = 3,
+                        maxLines = 7
+                    )
+                    Text(
+                        "Check the source PDF yourself. Note what should be added, corrected or ignored.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton(
+                            onClick = { onSubmit(note) },
+                            enabled = note.trim().length >= 8
+                        ) { Text("Send findings to Super Admin") }
+                    }
+                }
             }
         }
     }
@@ -1374,6 +1482,10 @@ fun SuperAdminModerationScreen(
     viewModel: AdminViewModel,
     onBack: () -> Unit
 ) {
+    val isModerator = uiState.profile.role == UserRole.MODERATOR && uiState.profile.isModeratorApproved
+    LaunchedEffect(uiState.profile.uid, isModerator) {
+        if (isModerator) viewModel.refreshAssignedAcademicReviews()
+    }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -1399,6 +1511,54 @@ fun SuperAdminModerationScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(vertical = 16.dp)
         ) {
+            if (isModerator) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            "Academic documents assigned to you",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = extendedColors.brandForeground
+                        )
+                        Text(
+                            "Verify the original source, course and semester. Your findings go to Super Admin; nothing is published automatically.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                uiState.academicReviewTasksError?.let { error ->
+                    item { Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                }
+                if (uiState.academicReviewTasksLoading && uiState.assignedAcademicReviews.isEmpty()) {
+                    item { Text("Loading assigned academic reviews…", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                } else if (uiState.assignedAcademicReviews.isEmpty()) {
+                    item {
+                        C1SurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("No assigned academic review tasks", fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    "New AI extraction failures assigned to your course will appear here.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    items(uiState.assignedAcademicReviews, key = { it["id"]?.toString().orEmpty() }) { task ->
+                        AssignedAcademicReviewCard(
+                            item = task,
+                            onStart = { viewModel.startAcademicReview(task["id"]?.toString().orEmpty()) },
+                            onSubmit = { note ->
+                                viewModel.submitAcademicReview(task["id"]?.toString().orEmpty(), note)
+                            }
+                        )
+                    }
+                }
+                item { HorizontalDivider() }
+            }
+
             item {
                 Text(
                     text = "Reported content (${uiState.flaggedContent.size})",
