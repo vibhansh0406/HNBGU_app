@@ -65,6 +65,8 @@ class CommunityViewModel @Inject constructor(
     private val _messages = MutableSharedFlow<String>()
     val messages = _messages.asSharedFlow()
 
+    private val selectedPostId = MutableStateFlow<String?>(null)
+
 
     val unreadNotificationCount: StateFlow<Int> = prefs.userProfile
         .distinctUntilChangedBy { it.uid }
