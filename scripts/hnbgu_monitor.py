@@ -92,6 +92,29 @@ def allowed_url(url: str) -> bool:
     )
 
 
+VIDEO_HOSTS = ("youtube.com", "youtu.be", "youtube-nocookie.com")
+
+
+def is_video_url(url: str) -> bool:
+    """Identify video destinations that must never become student notices."""
+    parsed = urlparse((url or "").strip())
+    host = (parsed.hostname or "").lower()
+    if any(host == domain or host.endswith("." + domain) for domain in VIDEO_HOSTS):
+        return True
+    return (parsed.path or "").lower().endswith((".mp4", ".m3u8", ".webm", ".mov"))
+
+
+def is_hindi_locale_url(url: str) -> bool:
+    """Recognize the university's Hindi-localized URL namespace."""
+    path = (urlparse((url or "").strip()).path or "").lower()
+    return bool(re.search(r"(?:^|/)hi(?:/|$)", path))
+
+
+def contains_devanagari(value: str) -> bool:
+    """Keep Hindi-language source titles out of canonical English notice records."""
+    return bool(re.search("[\\u0900-\\u097f]", value or ""))
+
+
 def canonical_url(url: str) -> str:
     parsed = urlparse(url)
     host = (parsed.hostname or "").lower()
@@ -114,6 +137,8 @@ def fetch(url: str, timeout: int = 35) -> requests.Response:
 
 def is_relevant_source(url: str, label: str = "") -> bool:
     """Accept real university information listings, not generic profile pages."""
+    if is_video_url(url) or is_hindi_locale_url(url):
+        return False
     parsed = urlparse(url)
     path = (parsed.path or "").lower().replace("_", "-")
     label_text = " ".join((label or "").lower().split())
@@ -176,7 +201,11 @@ def is_navigation_only_label(title: str) -> bool:
 
 def is_relevant_notice_row(title: str) -> bool:
     normalized = " ".join((title or "").casefold().split())
-    return len(normalized) >= 4 and any(term in normalized for term in NOTICE_ROW_KEYWORDS)
+    return (
+        len(normalized) >= 4
+        and not contains_devanagari(title)
+        and any(term in normalized for term in NOTICE_ROW_KEYWORDS)
+    )
 
 
 def is_listing_source_page(url: str, label: str = "") -> bool:
@@ -937,6 +966,8 @@ def find_pdf_link(row, page_url: str) -> str:
         if "\u2026" in decoded_href or "..." in decoded_href:
             continue
         candidate = urljoin(page_url, href)
+        if is_video_url(candidate):
+            continue
         # External result portals may be linked from official HNBGU pages.
         # Preserve HTTPS destinations, but never crawl or download them.
         parsed_candidate = urlparse(candidate)
@@ -989,6 +1020,8 @@ def pdf_from_landing_page(url: str) -> str:
 
 
 def parse_source_page(url: str, allow_anchor_fallback: bool = False) -> list[dict]:
+    if is_hindi_locale_url(url):
+        return []
     response = fetch(url)
     try:
         soup = BeautifulSoup(response.text, "html.parser")
@@ -1005,6 +1038,7 @@ def parse_source_page(url: str, allow_anchor_fallback: bool = False) -> list[dic
                 is_navigation_only_label(title)
                 or len(title) < 4
                 or not re.search(r"[A-Za-z\u0900-\u097f]", title)
+                or contains_devanagari(title)
                 or normalized_title in {
                     "title", "sr. no.", "sr.no.", "s. no.", "s.no.",
                     "sl. no.", "sl.no.", "serial number", "s no",
@@ -1012,6 +1046,14 @@ def parse_source_page(url: str, allow_anchor_fallback: bool = False) -> list[dic
             ):
                 continue
             linked = find_pdf_link(row, response.url)
+            has_video_link = any(
+                is_video_url(urljoin(response.url, anchor.get("href", "")))
+                for anchor in row.select("a[href]")
+            )
+            # A YouTube-only row is not an official notice, even when its
+            # surrounding label contains words such as "notice" or "lecture".
+            if not linked and has_video_link:
+                continue
             # Skip navigation/service rows such as "Hindi", "Sports Board" and
             # "UCCPS". Keep linked documents even when their title is unusually
             # short, but require a meaningful academic/admin title otherwise.
@@ -1048,7 +1090,12 @@ def parse_source_page(url: str, allow_anchor_fallback: bool = False) -> list[dic
             parent = anchor.find_parent(["tr", "li", "article"])
             context = " ".join(parent.get_text(" ", strip=True).split()) if parent else label
             title = (context or label).strip()[:500]
-            if not title or not is_relevant_source(candidate, label + " " + title):
+            if (
+                not title
+                or contains_devanagari(title)
+                or is_video_url(candidate)
+                or not is_relevant_source(candidate, label + " " + title)
+            ):
                 continue
             if candidate.rstrip("/") == canonical_url(response.url).rstrip("/"):
                 continue
@@ -1377,6 +1424,12 @@ def build_notice_payload(item: dict, source_key: str, attachment_url: str,
                          audience: dict | None = None,
                          important: bool | None = None,
                          scope: str = "Entire HNBGU") -> dict:
+    if is_video_url(item.get("source_link", "")) or is_video_url(attachment_url):
+        raise ValueError("YouTube/video URLs cannot be published as university notices.")
+    if is_hindi_locale_url(item.get("source_page_url", "")) or is_hindi_locale_url(item.get("source_link", "")):
+        raise ValueError("Hindi-localized HNBGU source URLs are excluded from canonical notice records.")
+    if contains_devanagari(item.get("title", "")):
+        raise ValueError("Hindi-script source titles are excluded from canonical notice records.")
     is_important = notify if important is None else important
     body = (
         f"Classification: {'Important' if is_important else 'Moderate'}\n"
@@ -1481,6 +1534,76 @@ def build_notification_digest_payload(kind: str, bucket: dict, digest_key: str, 
     }
 
 
+
+
+def hide_legacy_hindi_auto_notices(api_url: str, service_key: str) -> int:
+    """Hide old HNBGU_AUTO records sourced from Hindi pages or Hindi-script titles.
+
+    Uses the trusted service-role REST path so the notices audience guard sees the
+    same server identity as the production monitor. Rows are hidden, never deleted.
+    """
+    table_url = f"{api_url}/rest/v1/notices"
+    headers = supabase_headers(service_key)
+    matching_ids: list[str] = []
+    offset = 0
+    page_size = 500
+
+    while True:
+        response = SESSION.get(
+            table_url,
+            headers=headers,
+            params={
+                "select": "id,title,source_page_url,source_url,attachment_url",
+                "source_origin": "eq.HNBGU_AUTO",
+                "is_hidden": "eq.false",
+                "order": "id.asc",
+                "limit": page_size,
+                "offset": offset,
+            },
+            timeout=30,
+        )
+        response.raise_for_status()
+        rows = response.json()
+        if not isinstance(rows, list):
+            raise RuntimeError("Supabase notices query returned an unexpected payload")
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            if (
+                contains_devanagari(str(row.get("title") or ""))
+                or is_hindi_locale_url(str(row.get("source_page_url") or ""))
+                or is_hindi_locale_url(str(row.get("source_url") or ""))
+                or is_hindi_locale_url(str(row.get("attachment_url") or ""))
+            ):
+                row_id = str(row.get("id") or "").strip()
+                if row_id:
+                    matching_ids.append(row_id)
+        if len(rows) < page_size:
+            break
+        offset += len(rows)
+
+    hidden = 0
+    for start in range(0, len(matching_ids), 50):
+        batch = matching_ids[start:start + 50]
+        response = SESSION.patch(
+            table_url,
+            params={
+                "source_origin": "eq.HNBGU_AUTO",
+                "is_hidden": "eq.false",
+                "id": f"in.({','.join(batch)})",
+            },
+            headers={**headers, "Prefer": "return=minimal"},
+            json={
+                "is_hidden": True,
+                "notify_students": False,
+                "updated_at": monitor_now_ms(),
+            },
+            timeout=30,
+        )
+        response.raise_for_status()
+        hidden += len(batch)
+
+    return hidden
 
 
 def hide_existing_notice(api_url: str, service_key: str, source_key: str) -> None:
@@ -1768,6 +1891,25 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
     monitor_event(api_url, service_key, run_id, "database",
                   f"Loaded {len(known)} existing official notice identities for deduplication.",
                   details={"known_notice_count": len(known), "dry_run": dry_run})
+    if not dry_run:
+        try:
+            hidden_legacy = hide_legacy_hindi_auto_notices(api_url, service_key)
+            if hidden_legacy:
+                monitor_event(
+                    api_url, service_key, run_id, "data_quality",
+                    f"Hidden {hidden_legacy} legacy Hindi/localized HNBGU notice records; rows were preserved and student notifications disabled.",
+                    details={"legacy_hindi_notices_hidden": hidden_legacy},
+                )
+        except Exception as exc:
+            errors += 1
+            metrics["errors_count"] = errors
+            print(f"WARNING legacy Hindi notice cleanup will retry next production run: {exc}")
+            monitor_event(
+                api_url, service_key, run_id, "data_quality",
+                f"Legacy Hindi notice cleanup failed and will retry next production run: {str(exc)[:500]}",
+                level="ERROR",
+            )
+            monitor_update_run(api_url, service_key, run_id, {"errors_count": errors})
 
     # Fixed high-value listings remain guaranteed; new sections discovered in
     # the HNBGU sitemap/homepage are added without editing a static URL list.
@@ -1833,6 +1975,18 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                 "decision": "SKIPPED", "created_at": monitor_now_ms(),
             }
             try:
+                if is_video_url(linked) or is_hindi_locale_url(linked) or is_hindi_locale_url(item.get("source_page_url", "")):
+                    item_record["decision"] = "SKIPPED"
+                    item_record["result_reason"] = "YouTube/video or Hindi-localized destination excluded from official notice ingestion."
+                    item_rows.append(item_record)
+                    skipped += 1
+                    continue
+                if contains_devanagari(item.get("title", "")):
+                    item_record["decision"] = "SKIPPED"
+                    item_record["result_reason"] = "Hindi-script source title excluded; canonical notices remain English for app-selected translation."
+                    item_rows.append(item_record)
+                    skipped += 1
+                    continue
                 if is_archived_source_item(item):
                     item_record["decision"] = "SKIPPED"
                     item_rows.append(item_record)

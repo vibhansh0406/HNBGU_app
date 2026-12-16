@@ -53,6 +53,13 @@ MODEL_ERROR_MARKERS = (
     "model has been deprecated", "decommissioned", "no such model",
 )
 
+# Process-scoped caches: each GitHub Actions monitor run starts fresh. A quota/auth
+# failure cools down the whole provider for the rest of that run; removed model IDs
+# and provider catalogues are also remembered so every PDF does not repeat them.
+_MODEL_CANDIDATE_CACHE: dict[str, list[str]] = {}
+_RETIRED_MODELS: dict[str, set[str]] = {}
+_PROVIDER_COOLDOWNS: dict[str, str] = {}
+
 
 class AIProviderError(RuntimeError):
     def __init__(self, message: str, attempts: list[dict] | None = None):
@@ -162,26 +169,33 @@ def _rank_live_models(models: set[str], provider_name: str) -> list[str]:
 
 
 def _candidate_models(provider: Provider, api_key: str, session: requests.Session) -> list[str]:
-    configured = _models_for(provider)
-    if not provider.catalogue_supported:
-        return configured
-    live = _discover_models(provider, api_key, session)
-    if live is None:
-        # Catalogue endpoints are not always available; keep known-good IDs usable.
-        return configured
-    if provider.name == "openrouter":
-        # Only free IDs and the free router alias may ever be attempted.
-        free_ids = {model for model in live if model.endswith(":free")}
-        discovered = _rank_live_models(free_ids, provider.name)
-        preferred = ["openrouter/free"] + discovered
-        return list(dict.fromkeys(preferred + [m for m in configured if m == "openrouter/free" or m.endswith(":free")]))[:8]
+    if provider.name not in _MODEL_CANDIDATE_CACHE:
+        configured = _models_for(provider)
+        if not provider.catalogue_supported:
+            candidates = configured
+        else:
+            live = _discover_models(provider, api_key, session)
+            if live is None:
+                # Catalogue endpoints are not always available; keep known-good IDs usable.
+                candidates = configured
+            elif provider.name == "openrouter":
+                # Only free IDs and the free router alias may ever be attempted.
+                free_ids = {model for model in live if model.endswith(":free")}
+                discovered = _rank_live_models(free_ids, provider.name)
+                preferred = ["openrouter/free"] + discovered
+                candidates = list(dict.fromkeys(
+                    preferred + [m for m in configured if m == "openrouter/free" or m.endswith(":free")]
+                ))[:8]
+            else:
+                # Prefer the live catalogue; configured IDs remain a fallback.
+                discovered = _rank_live_models(live, provider.name)
+                candidates = list(dict.fromkeys(
+                    discovered + [model for model in configured if model not in live]
+                ))[:8]
+        _MODEL_CANDIDATE_CACHE[provider.name] = list(candidates)
 
-    # Prefer the live catalogue over static IDs. This automatically picks up newly
-    # released provider models on the next scheduled run; configured IDs remain a
-    # fallback if the catalogue is incomplete or the new model is incompatible.
-    discovered = _rank_live_models(live, provider.name)
-    candidates = discovered + [model for model in configured if model not in live]
-    return list(dict.fromkeys(candidates))[:8]
+    retired = _RETIRED_MODELS.get(provider.name, set())
+    return [model for model in _MODEL_CANDIDATE_CACHE[provider.name] if model not in retired]
 
 
 def _is_model_error(status: int, body: str) -> bool:
@@ -206,6 +220,13 @@ def chat_completion(
 
     for provider_name in _provider_order():
         provider = PROVIDERS[provider_name]
+        cooldown_reason = _PROVIDER_COOLDOWNS.get(provider.name)
+        if cooldown_reason:
+            attempt_log.append({
+                "provider": provider.name, "model": "",
+                "status": "SKIPPED_PROVIDER_COOLDOWN", "reason": cooldown_reason,
+            })
+            continue
         api_key = os.getenv(provider.key_env, "").strip()
         if not api_key:
             attempt_log.append({"provider": provider.name, "model": "", "status": "SKIPPED_NO_KEY"})
@@ -352,24 +373,17 @@ def chat_completion(
                 attempt["status"] = f"HTTP_{response.status_code}"
                 attempt["http_status"] = response.status_code
                 failures.append(f"{provider.name}/{model}: HTTP {response.status_code}")
-                # Invalid credentials/account permissions won't improve by trying
-                # every model on this same provider; move to the next provider.
+                # Quota and account errors are provider-scoped, not model-scoped.
+                # Stop immediately and use the next independent provider. Retrying
+                # sibling models here would waste calls against the same exhausted key.
                 if response.status_code in (401, 402, 403, 429):
-                    if (
-                        provider.name == "openrouter"
-                        and model == "openrouter/free"
-                        and response.status_code == 429
-                    ):
-                        failures.append("openrouter/free router alias rate-limited; trying direct free model IDs")
-                        continue
-                    # Free-tier throttling can be model-specific. Try one alternate
-                    # model on Groq/OpenRouter before cooling down the provider.
-                    if response.status_code == 429 and provider.name in ("groq", "openrouter") and model_index == 0:
-                        failures.append(f"{provider.name}/{model}: HTTP 429; trying one alternate model")
-                        continue
+                    _PROVIDER_COOLDOWNS[provider.name] = f"HTTP_{response.status_code}"
                     break
-                # Model removed/deprecated: immediately try the next model.
-                if _is_model_error(response.status_code, body) or response.status_code in TRANSIENT_STATUS:
+                # Remember dead model IDs for the rest of this monitor execution.
+                if _is_model_error(response.status_code, body):
+                    _RETIRED_MODELS.setdefault(provider.name, set()).add(model)
+                    continue
+                if response.status_code in TRANSIENT_STATUS:
                     continue
                 # Other request/schema errors are provider-level for this attempt.
                 break
@@ -388,6 +402,8 @@ def chat_completion(
 
     if attempted == 0 and any(row.get("status") == "SKIPPED_MISSING_ACCOUNT_ID" for row in attempt_log):
         raise AIProviderError("Cloudflare token is configured but CLOUDFLARE_ACCOUNT_ID is missing.", attempt_log)
+    if attempted == 0 and any(row.get("status") == "SKIPPED_PROVIDER_COOLDOWN" for row in attempt_log):
+        raise AIProviderError("All configured AI providers are in cooldown for this monitor run.", attempt_log)
     if attempted == 0:
         raise AIProviderError(
             "No AI provider key is configured. Add at least one supported provider key "
