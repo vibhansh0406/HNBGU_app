@@ -67,9 +67,13 @@ jobs:
       - name: Test monitor logic
         working-directory: scripts
         run: python -m unittest -v test_hnbgu_monitor.py test_hnbgu_academic_documents.py test_hnbgu_ai_calendar.py test_hnbgu_ai_router.py test_hnbgu_content_router.py
-      - name: Validate live official HNBGU listing pages (read-only)
+      - name: Advisory live official HNBGU source health (read-only)
         if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.mode == 'diagnostic')
+        continue-on-error: true
         working-directory: scripts
+        # HNBGU is an external dependency. Temporary university/network outages
+        # stay visible as an advisory, but cannot block parser/unit or Android CI.
+        # Scheduled production ingestion remains a separate strict health gate.
         run: timeout 90s python hnbgu_monitor.py --validate-sources
       - name: Validate production ingestion configuration
         if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'production')
