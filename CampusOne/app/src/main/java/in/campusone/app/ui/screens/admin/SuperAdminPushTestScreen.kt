@@ -1,4 +1,4 @@
-package \`in\`.campusone.app.ui.screens.admin
+package `in`.campusone.app.ui.screens.admin
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -39,10 +39,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import \`in\`.campusone.app.R
-import \`in\`.campusone.app.ui.theme.C1Spacing
-import \`in\`.campusone.app.ui.viewmodel.AdminViewModel
-import \`in\`.campusone.app.ui.viewmodel.SuperAdminPushTestViewModel
+import `in`.campusone.app.R
+import `in`.campusone.app.ui.theme.C1Spacing
+import `in`.campusone.app.ui.viewmodel.AdminViewModel
+import `in`.campusone.app.ui.viewmodel.SuperAdminPushTestViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
