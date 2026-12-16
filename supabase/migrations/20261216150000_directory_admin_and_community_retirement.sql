@@ -91,7 +91,7 @@ begin
       '{}'::jsonb,
       'DENIED'
     );
-    return jsonb_build_object('ok', false, 'error', 'Directory management permission required');
+    raise exception using errcode = '42501', message = 'Directory management permission required';
   end if;
 
   select college_id into v_college_id
@@ -100,7 +100,7 @@ begin
    for update;
 
   if not found then
-    return jsonb_build_object('ok', false, 'error', 'Directory contact not found');
+    raise exception using errcode = 'P0002', message = 'Directory contact not found';
   end if;
 
   delete from public.directory_contacts where id = p_contact_id;
