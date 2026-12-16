@@ -1536,6 +1536,76 @@ def build_notification_digest_payload(kind: str, bucket: dict, digest_key: str, 
 
 
 
+def hide_legacy_hindi_auto_notices(api_url: str, service_key: str) -> int:
+    """Hide old HNBGU_AUTO records sourced from Hindi pages or Hindi-script titles.
+
+    Uses the trusted service-role REST path so the notices audience guard sees the
+    same server identity as the production monitor. Rows are hidden, never deleted.
+    """
+    table_url = f"{api_url}/rest/v1/notices"
+    headers = supabase_headers(service_key)
+    matching_ids: list[str] = []
+    offset = 0
+    page_size = 500
+
+    while True:
+        response = SESSION.get(
+            table_url,
+            headers=headers,
+            params={
+                "select": "id,title,source_page_url,source_url,attachment_url",
+                "source_origin": "eq.HNBGU_AUTO",
+                "is_hidden": "eq.false",
+                "order": "id.asc",
+                "limit": page_size,
+                "offset": offset,
+            },
+            timeout=30,
+        )
+        response.raise_for_status()
+        rows = response.json()
+        if not isinstance(rows, list):
+            raise RuntimeError("Supabase notices query returned an unexpected payload")
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            if (
+                contains_devanagari(str(row.get("title") or ""))
+                or is_hindi_locale_url(str(row.get("source_page_url") or ""))
+                or is_hindi_locale_url(str(row.get("source_url") or ""))
+                or is_hindi_locale_url(str(row.get("attachment_url") or ""))
+            ):
+                row_id = str(row.get("id") or "").strip()
+                if row_id:
+                    matching_ids.append(row_id)
+        if len(rows) < page_size:
+            break
+        offset += len(rows)
+
+    hidden = 0
+    for start in range(0, len(matching_ids), 50):
+        batch = matching_ids[start:start + 50]
+        response = SESSION.patch(
+            table_url,
+            params={
+                "source_origin": "eq.HNBGU_AUTO",
+                "is_hidden": "eq.false",
+                "id": f"in.({','.join(batch)})",
+            },
+            headers={**headers, "Prefer": "return=minimal"},
+            json={
+                "is_hidden": True,
+                "notify_students": False,
+                "updated_at": monitor_now_ms(),
+            },
+            timeout=30,
+        )
+        response.raise_for_status()
+        hidden += len(batch)
+
+    return hidden
+
+
 def hide_existing_notice(api_url: str, service_key: str, source_key: str) -> None:
     """Hide a previously published notice after it is routed or held for private review."""
     if not source_key:
@@ -1821,6 +1891,25 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
     monitor_event(api_url, service_key, run_id, "database",
                   f"Loaded {len(known)} existing official notice identities for deduplication.",
                   details={"known_notice_count": len(known), "dry_run": dry_run})
+    if not dry_run:
+        try:
+            hidden_legacy = hide_legacy_hindi_auto_notices(api_url, service_key)
+            if hidden_legacy:
+                monitor_event(
+                    api_url, service_key, run_id, "data_quality",
+                    f"Hidden {hidden_legacy} legacy Hindi/localized HNBGU notice records; rows were preserved and student notifications disabled.",
+                    details={"legacy_hindi_notices_hidden": hidden_legacy},
+                )
+        except Exception as exc:
+            errors += 1
+            metrics["errors_count"] = errors
+            print(f"WARNING legacy Hindi notice cleanup will retry next production run: {exc}")
+            monitor_event(
+                api_url, service_key, run_id, "data_quality",
+                f"Legacy Hindi notice cleanup failed and will retry next production run: {str(exc)[:500]}",
+                level="ERROR",
+            )
+            monitor_update_run(api_url, service_key, run_id, {"errors_count": errors})
 
     # Fixed high-value listings remain guaranteed; new sections discovered in
     # the HNBGU sitemap/homepage are added without editing a static URL list.
