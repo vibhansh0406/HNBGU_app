@@ -460,6 +460,47 @@ def build_structured_failure_review(
     }
 
 
+def build_calendar_failure_review(
+    source_key: str,
+    source_url: str,
+    source_hash: str,
+    title: str,
+    reason: str,
+    pdf_text: str = "",
+    ai_trace: dict | None = None,
+) -> dict:
+    """Create an idempotent moderator task when calendar extraction yields no verified events."""
+    review_id = hashlib.sha256(
+        f"{source_key}|{source_hash}|calendar-human-review".encode("utf-8")
+    ).hexdigest()[:32]
+    trace = ai_trace or {}
+    failure_reason = (reason or "No verified calendar events were extracted.")[:700]
+    return {
+        "id": f"hnbgu_calendar_review_{review_id}",
+        "source_document_key": source_key,
+        "source_url": source_url,
+        "source_hash": source_hash,
+        "proposed_category": "ACADEMIC_CALENDAR",
+        "confidence": 0,
+        "reason": (
+            "Calendar extraction did not produce a verified event. A Moderator must inspect "
+            "the official source and report dates, course and semester scope. "
+            + failure_reason
+        )[:500],
+        "extracted_payload": {
+            "document_title": title[:500],
+            "extraction_status": str(trace.get("status") or "NEEDS_REVIEW")[:80],
+            "review_kind": "ACADEMIC_CALENDAR",
+            "failure_reason": failure_reason,
+            "pdf_text_preview": (pdf_text or "")[:8000],
+            "ai_provider": str(trace.get("provider") or "")[:120],
+            "ai_model": str(trace.get("model") or "")[:160],
+            "ai_attempts": trace.get("attempts") or [],
+            "ai_response": str(trace.get("response") or "")[:4000],
+        },
+    }
+
+
 def should_hold_document_for_review(*, structured_candidate: bool, ai_status: str) -> bool:
     """Fail closed for academic PDFs when structured extraction did not complete."""
     return bool(structured_candidate and ai_status == "FAILED")
@@ -2712,7 +2753,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                                 api_url, service_key, source_key, extracted_events
                             )
                             scan_status = (
-                                "FAILED" if ai_trace.get("status") == "FAILED"
+                                "FAILED" if ai_trace.get("status") == "FAILED" or calendar_review_queued
                                 else ("CALENDAR_PARSED" if inserted else "CALENDAR_NO_MATCH")
                             )
                             record_academic_scan(
@@ -2767,6 +2808,64 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                         monitor_event(api_url, service_key, run_id, "calendar",
                                       f"Calendar extraction failed; retry deferred: {str(exc)[:400]}",
                                       level="WARNING", details={"title": item["title"]})
+                calendar_review_queued = 0
+                calendar_review_reason = ""
+                if calendar_candidate and not extracted_events:
+                    calendar_review_reason = (
+                        str(ai_trace.get("reason") or "The PDF could not be read for calendar extraction.")
+                        if pdf_fetch_failed or not data
+                        else str(ai_trace.get("reason") or "No validated calendar events were returned by the parser or AI provider.")
+                    )
+                    calendar_review = build_calendar_failure_review(
+                        source_key=source_key,
+                        source_url=item["source_link"] or item["source_page_url"],
+                        source_hash=source_hash,
+                        title=item["title"],
+                        reason=calendar_review_reason,
+                        pdf_text=pdf_text,
+                        ai_trace=ai_trace,
+                    )
+                    if dry_run:
+                        calendar_review_queued = 1
+                    else:
+                        persisted_review = publish_structured_academic_content(
+                            api_url,
+                            service_key,
+                            source_key,
+                            {
+                                "assignments": [],
+                                "exams": [],
+                                "syllabus_topics": [],
+                                "review": [calendar_review],
+                            },
+                            replace_records=False,
+                        )
+                        calendar_review_queued = int(persisted_review.get("review", 0) or 0)
+                        if persisted_review.get("review_error"):
+                            errors += 1
+                            metrics["errors_count"] = errors
+                            monitor_event(
+                                api_url, service_key, run_id, "calendar-review",
+                                "Calendar extraction failed and the human-review task could not be saved.",
+                                level="ERROR",
+                                details={"title": item["title"], "error": persisted_review["review_error"][:400]},
+                            )
+                    monitor_event(
+                        api_url, service_key, run_id, "calendar-review",
+                        "Calendar extraction needs a human check; the source has been queued privately for Moderator review."
+                        if calendar_review_queued else
+                        "Calendar extraction needs a human check; diagnostic mode would queue a Moderator review task.",
+                        level="WARNING",
+                        details={
+                            "title": item["title"],
+                            "review_kind": "ACADEMIC_CALENDAR",
+                            "review_queued": bool(calendar_review_queued),
+                            "ai_status": ai_trace.get("status", ""),
+                            "provider": ai_trace.get("provider", ""),
+                            "model": ai_trace.get("model", ""),
+                        },
+                    )
+
                 decision = "UPDATED" if previous else "NEW"
                 if not route_only_document and not hold_for_review:
                     if decision == "NEW":
