@@ -367,6 +367,7 @@ def parse_tables_to_events(tables, document_title, source_document_key, source_u
             if re.search(r"\bprevious\s+date\b", cell, re.I)
         }
         column_scopes = {}
+        column_contexts = {}
         for header_row in rows[:5]:
             candidates = {
                 i: course_scope(cell)
@@ -375,6 +376,9 @@ def parse_tables_to_events(tables, document_title, source_document_key, source_u
             }
             if candidates:
                 column_scopes = {i: scope for i, scope in candidates.items() if scope is not None}
+                column_contexts = {
+                    i: cell for i, cell in enumerate(header_row) if i in column_scopes
+                }
                 break
 
         current_date = None
@@ -430,7 +434,9 @@ def parse_tables_to_events(tables, document_title, source_document_key, source_u
                     if kind == "EXAM" and not course_ids and not all_courses:
                         continue
                     semester = (
-                        semester_from_text(table_context + " " + cell + " " + document_title)
+                        semester_from_text(
+                            table_context + " " + column_contexts.get(col, "") + " " + cell + " " + document_title
+                        )
                         or table_semester
                         or document_semester
                     )
