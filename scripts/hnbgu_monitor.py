@@ -1058,12 +1058,24 @@ def find_pdf_link(row, page_url: str) -> str:
         row_text = " ".join(row.get_text(" ", strip=True).lower().split())
         if is_pdf:
             filename = unquote(path.rsplit("/", 1)[-1]).lower()
-            filename_tokens = set(re.findall(r"[a-z]{4,}", filename))
+            def normalized_document_tokens(value: str) -> set[str]:
+                tokens = set(re.findall(r"[a-z]{4,}", value))
+                normalized = set()
+                for token in tokens:
+                    if token in {"examination", "examinations"}:
+                        normalized.add("exam")
+                    elif token.endswith("s") and len(token) > 4:
+                        normalized.add(token[:-1])
+                    else:
+                        normalized.add(token)
+                return normalized
+
+            filename_tokens = normalized_document_tokens(filename)
             filename_tokens -= {
                 "list", "file", "document", "download", "official", "final",
                 "revised", "updated", "notice", "order", "university", "hnbgu",
             }
-            row_tokens = set(re.findall(r"[a-z]{4,}", row_text + " " + label))
+            row_tokens = normalized_document_tokens(row_text + " " + label)
             if len(filename_tokens) >= 2 and not (filename_tokens & row_tokens):
                 continue
         action_label = any(word in label for word in ("download", "view", "file", "click here", "read more", "details"))
