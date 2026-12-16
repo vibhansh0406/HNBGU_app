@@ -25,6 +25,7 @@ interface SupabaseQueryBuilder {
     fun or(filter: String): SupabaseQueryBuilder
     fun order(column: String, ascending: Boolean): SupabaseQueryBuilder
     fun limit(count: Int): SupabaseQueryBuilder
+    fun readTimeout(timeoutMillis: Int): SupabaseQueryBuilder
     fun single(): SupabaseQueryBuilder
     suspend fun upsert(data: Map<String, Any>): SupabaseResponse
     suspend fun upsert(data: List<Map<String, Any>>): SupabaseResponse
