@@ -68,8 +68,8 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
           set -euo pipefail
-          if [[ "${{ vars.CAMPUSONE_HNBGU_INGESTION_ENABLED }}" != "true" ]]; then
-            echo "Production ingestion is intentionally disabled; configuration validation only."
+          if [[ "${{ vars.CAMPUSONE_HNBGU_INGESTION_ENABLED }}" == "false" ]]; then
+            echo "Production ingestion is explicitly disabled by the repository kill-switch."
             exit 0
           fi
           test -n "$SUPABASE_URL" || { echo "::error::Missing GitHub secret SUPABASE_URL"; exit 1; }
@@ -103,7 +103,7 @@ jobs:
         run: python scripts/hnbgu_monitor.py --dry-run
       - name: Fetch and publish official HNBGU notices
         # Scheduled production ingestion is enabled only after the private-document APK rollout.
-        if: vars.CAMPUSONE_HNBGU_INGESTION_ENABLED == 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'production'))
+        if: vars.CAMPUSONE_HNBGU_INGESTION_ENABLED != 'false' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'production'))
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
