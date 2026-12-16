@@ -232,7 +232,7 @@ CALENDAR_EVENT_KEYWORDS = (
     "examination time table", "exam time table", "time table", "timetable", "semester examination schedule",
 )
 
-ACADEMIC_DOCUMENT_PARSER_VERSION = "2026-12-17-content-aware-notice-calendar-v4"
+ACADEMIC_DOCUMENT_PARSER_VERSION = "2026-12-17-content-aware-notice-calendar-v5"
 
 
 def is_exam_center_document(title: str, source_url: str = "") -> bool:
