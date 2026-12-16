@@ -1193,7 +1193,11 @@ class HnbguMonitorTests(unittest.TestCase):
                 pass
 
         with patch("hnbgu_monitor.fetch", return_value=FakeResponse()):
-            self.assertEqual(parse_source_page(FakeResponse.url), [])
+            parsed = parse_source_page(FakeResponse.url)
+        self.assertEqual(len(parsed), 1)
+        self.assertEqual(parsed[0]["title"], "Notice: Recorded Lecture")
+        self.assertEqual(parsed[0]["source_link"], "https://www.youtube.com/watch?v=abc123")
+        self.assertTrue(is_video_url(parsed[0]["source_link"]))
 
     def test_hindi_script_notice_titles_are_not_added_to_canonical_feed(self):
         self.assertTrue(contains_devanagari("प्रवेश परीक्षा सूचना"))
