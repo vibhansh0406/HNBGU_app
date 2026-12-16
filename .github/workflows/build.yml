@@ -5,6 +5,8 @@ on:
   push:
     branches: [main, phase-3]
   pull_request:
+    # Re-verify every PR revision and any reopened release-readiness PR.
+    types: [opened, synchronize, reopened]
     branches: [main, feat/university-intelligence-content-moderation]
 
 permissions:
@@ -99,10 +101,58 @@ jobs:
           python -m pip install --disable-pip-version-check requests beautifulsoup4
           python scripts/test_hnbgu_monitor.py -v
 
-      - name: Assign monotonic CI preview version
+      - name: Assign upgrade-safe CI preview version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
         run: |
-          VERSION_CODE=$((200000 + GITHUB_RUN_NUMBER))
-          VERSION_NAME="1.0.0-ci.${GITHUB_RUN_NUMBER}"
+          set -euo pipefail
+
+          # A preview must be newer than the latest installed stable release,
+          # but remain below the next stable patch release. The release workflow
+          # reserves 999 versionCode slots between patch releases for this purpose.
+          LATEST_RELEASE_TAG="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
+          if [[ ! "$LATEST_RELEASE_TAG" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            echo "::error::Could not resolve the latest stable CampusOne release tag."
+            exit 1
+          fi
+
+          VERSION_NAME="${LATEST_RELEASE_TAG#v}-ci.${GITHUB_RUN_NUMBER}"
+          IFS='.' read -r MAJOR MINOR PATCH <<< "${LATEST_RELEASE_TAG#v}"
+          MAJOR_NUM=$((10#$MAJOR))
+          MINOR_NUM=$((10#$MINOR))
+          PATCH_NUM=$((10#$PATCH))
+          if (( MAJOR_NUM > 20 || MINOR_NUM > 99 || PATCH_NUM > 999 )); then
+            echo "::error::Latest release version is outside the supported Android versionCode range."
+            exit 1
+          fi
+
+          VERSION_BASE=$((MAJOR_NUM * 100000000 + MINOR_NUM * 1000000 + PATCH_NUM * 1000))
+          PREVIEW_SLOT=$((GITHUB_RUN_NUMBER % 999 + 1))
+          VERSION_CODE=$((VERSION_BASE + PREVIEW_SLOT))
+
+          # Read the real installed-release version from its published manifest.
+          gh release download "$LATEST_RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern "CampusOne-${LATEST_RELEASE_TAG}-manifest.txt" \
+            --dir "$RUNNER_TEMP" --clobber
+          LATEST_MANIFEST="$RUNNER_TEMP/CampusOne-${LATEST_RELEASE_TAG}-manifest.txt"
+          LATEST_RELEASE_CODE="$(awk -F': ' '$1 == "Version code" {print $2}' "$LATEST_MANIFEST")"
+          if [[ ! "$LATEST_RELEASE_CODE" =~ ^[0-9]+$ ]]; then
+            echo "::error::Latest release manifest has no valid Version code."
+            exit 1
+          fi
+          if (( VERSION_CODE <= LATEST_RELEASE_CODE )); then
+            echo "::error::Preview versionCode $VERSION_CODE would downgrade latest release $LATEST_RELEASE_CODE."
+            exit 1
+          fi
+          NEXT_PATCH_BASE=$((VERSION_BASE + 1000))
+          if (( VERSION_CODE >= NEXT_PATCH_BASE )); then
+            echo "::error::Preview versionCode leaves no upgrade path to the next stable patch release."
+            exit 1
+          fi
+
+          echo "Building update-safe preview: release=$LATEST_RELEASE_TAG stableCode=$LATEST_RELEASE_CODE previewCode=$VERSION_CODE"
           echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
           echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
 
@@ -194,7 +244,7 @@ jobs:
       - name: Upload signed release APK
         uses: actions/upload-artifact@v7
         with:
-          name: campusone-pr11-release-apk-${{ github.sha }}
+          name: campusone-verified-release-apk-${{ github.sha }}
           path: CampusOne/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 7

@@ -200,6 +200,7 @@ import `in`.campusone.app.ui.screens.admin.SuperAdminSection
 import `in`.campusone.app.ui.screens.admin.SuperAdminSettingsScreen
 import `in`.campusone.app.ui.screens.admin.SuperAdminUsersScreen
 import `in`.campusone.app.ui.screens.admin.SuperAdminMonitorTerminalScreen
+import `in`.campusone.app.ui.screens.admin.SuperAdminPushTestScreen
 import `in`.campusone.app.ui.viewmodel.ModeratorViewModel
 import java.io.File
 import java.text.SimpleDateFormat
@@ -241,7 +242,8 @@ enum class MoreSubScreen {
     SUPER_ADMIN_AUDIT,
     SUPER_ADMIN_ANALYTICS,
     SUPER_ADMIN_ACADEMIC,
-    SUPER_ADMIN_MONITOR
+    SUPER_ADMIN_MONITOR,
+    SUPER_ADMIN_PUSH_TEST
 }
 
 private val requestableRoles = listOf(UserRole.CR)
@@ -267,7 +269,8 @@ private val screenParent: Map<MoreSubScreen, MoreSubScreen> = mapOf(
     MoreSubScreen.SUPER_ADMIN_AUDIT to MoreSubScreen.SUPER_ADMIN,
     MoreSubScreen.SUPER_ADMIN_ANALYTICS to MoreSubScreen.SUPER_ADMIN,
     MoreSubScreen.SUPER_ADMIN_ACADEMIC to MoreSubScreen.SUPER_ADMIN,
-    MoreSubScreen.SUPER_ADMIN_MONITOR to MoreSubScreen.SUPER_ADMIN
+    MoreSubScreen.SUPER_ADMIN_MONITOR to MoreSubScreen.SUPER_ADMIN,
+    MoreSubScreen.SUPER_ADMIN_PUSH_TEST to MoreSubScreen.SUPER_ADMIN
 )
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -832,6 +835,7 @@ MoreSubScreen.ADMIN_PANEL -> AdminHubScreen(
                                 SuperAdminSection.ANALYTICS -> MoreSubScreen.SUPER_ADMIN_ANALYTICS
                                 SuperAdminSection.ACADEMIC -> MoreSubScreen.SUPER_ADMIN_ACADEMIC
                                 SuperAdminSection.MONITOR -> MoreSubScreen.SUPER_ADMIN_MONITOR
+                                SuperAdminSection.PUSH_TEST -> MoreSubScreen.SUPER_ADMIN_PUSH_TEST
                                 SuperAdminSection.OVERVIEW -> MoreSubScreen.SUPER_ADMIN
                             })
                         }
@@ -863,6 +867,10 @@ MoreSubScreen.ADMIN_PANEL -> AdminHubScreen(
                     MoreSubScreen.SUPER_ADMIN_MONITOR -> SuperAdminMonitorTerminalScreen(
                         state = adminState,
                         viewModel = adminViewModel,
+                        onBack = { onNavigate(MoreSubScreen.SUPER_ADMIN) }
+                    )
+                    MoreSubScreen.SUPER_ADMIN_PUSH_TEST -> SuperAdminPushTestScreen(
+                        adminState = adminState,
                         onBack = { onNavigate(MoreSubScreen.SUPER_ADMIN) }
                     )
                     MoreSubScreen.HUB -> Unit
