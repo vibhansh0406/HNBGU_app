@@ -377,13 +377,15 @@ private fun AcademicCalendarMonthGrid(
     val monthEvents = remember(events, visibleMonthText) {
         events.filter { it.eventDateIso.startsWith(visibleMonthText) }.sortedBy { it.eventDateIso }
     }
-    val byDate = remember(monthEvents) { monthEvents.groupBy { it.eventDateIso } }
+    val byDate = remember(monthEvents) { monthEvents.groupBy { it.eventDateIso.take(10) } }
     val selectedDate = remember(selectedDateText) {
         runCatching { LocalDate.parse(selectedDateText) }.getOrNull()
     }
     val selectedEvents = byDate[selectedDateText].orEmpty()
     val upcoming = remember(events, selectedDateText) {
-        events.filter { it.eventDateIso > selectedDateText }.sortedBy { it.eventDateIso }.take(3)
+        events.filter { it.eventDateIso.take(10) > selectedDateText }
+            .sortedBy { it.eventDateIso }
+            .take(3)
     }
     val examCount = monthEvents.count { it.eventType.equals("EXAM", true) }
     val deadlineCount = monthEvents.count { it.eventType.equals("DEADLINE", true) }
