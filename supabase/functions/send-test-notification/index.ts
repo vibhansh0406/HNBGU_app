@@ -139,7 +139,7 @@ async function sendOne(
             title,
             body,
             category: "admin_alert",
-            target_type: "NOTICE",
+            target_type: "PUSH_TEST",
             target_id: "campusone-push-test-" + sequence,
             test_run: String(runBucket),
             test_sequence: String(sequence),
