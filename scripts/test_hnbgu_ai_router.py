@@ -87,7 +87,7 @@ class AIRouterTests(unittest.TestCase):
             "HNBGU_GROQ_MODELS": "llama-3.3-70b-versatile",
         })
         session = FakeSession([
-            FakeResponse(400, {"error": {"code": "invalid_request", "message": "Unsupported parameter: max_tokens"}}),
+            FakeResponse(400, {"error": {"code": "invalid_request", "message": "Unsupported parameter: max_tokens"}}, text='{"error":{"code":"invalid_request","message":"Unsupported parameter: max_tokens"}}'),
         ])
         with self.assertRaises(AIProviderError) as raised:
             chat_completion([{"role": "user", "content": "test"}], session=session)
