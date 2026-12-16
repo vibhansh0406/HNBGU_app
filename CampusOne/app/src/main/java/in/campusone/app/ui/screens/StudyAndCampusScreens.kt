@@ -303,7 +303,15 @@ private fun MoreHubBody(
     val coreState by coreViewModel.uiState.collectAsStateWithLifecycle()
     val isSuperAdmin = adminState.identity.isOwner
 
-    androidx.compose.runtime.LaunchedEffect(activeScreen, adminState.identity.isOwner, uiState.profile.role) {
+    androidx.compose.runtime.LaunchedEffect(
+        activeScreen,
+        adminState.identityLoaded,
+        adminState.identity.isOwner,
+        uiState.profile.role
+    ) {
+        if (activeScreen == MoreSubScreen.ACADEMIC_REVIEW_TASKS && !adminState.identityLoaded) {
+            return@LaunchedEffect
+        }
         if (activeScreen == MoreSubScreen.ACADEMIC_REVIEW_TASKS) {
             when {
                 adminState.identity.isOwner -> onNavigate(MoreSubScreen.SUPER_ADMIN_MONITOR)
