@@ -65,11 +65,14 @@ jobs:
           MAJOR_NUM=$((10#$MAJOR))
           MINOR_NUM=$((10#$MINOR))
           PATCH_NUM=$((10#$PATCH))
-          if (( MAJOR_NUM > 2099 || MINOR_NUM > 999 || PATCH_NUM > 999 )); then
+          # Reserve 1..999 versionCode slots after every stable patch for
+          # signed CI previews. The next stable patch starts at the next 1000 block,
+          # so users can always update from a preview to the next official release.
+          if (( MAJOR_NUM > 20 || MINOR_NUM > 99 || PATCH_NUM > 999 )); then
             echo "::error::Version segments exceed the supported Android versionCode range."
             exit 1
           fi
-          VERSION_CODE=$((MAJOR_NUM * 1000000 + MINOR_NUM * 1000 + PATCH_NUM))
+          VERSION_CODE=$((MAJOR_NUM * 100000000 + MINOR_NUM * 1000000 + PATCH_NUM * 1000))
           {
             echo "VERSION_NAME=$VERSION_NAME"
             echo "VERSION_CODE=$VERSION_CODE"
