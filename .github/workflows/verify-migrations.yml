@@ -80,7 +80,8 @@ jobs:
             supabase/migrations/20261216060329_sync_fingerprint.sql \
             supabase/migrations/20261216060332_sync_fingerprint_tombstones.sql \
             supabase/migrations/20261216060431_university_content_moderation_followup.sql \
-            supabase/migrations/20261216060439_hnbgu_monitor_terminal_followup.sql; do
+            supabase/migrations/20261216060439_hnbgu_monitor_terminal_followup.sql \
+            supabase/migrations/20261216130000_academic_calendar_superseded_dates.sql; do
             echo "Applying $f"
             psql "$DB" -v ON_ERROR_STOP=1 -f "$f"
           done
@@ -123,6 +124,7 @@ jobs:
           check "HNBGU scan index service-role-only access" "select has_table_privilege('service_role','public.academic_document_scans','SELECT') and not has_table_privilege('authenticated','public.academic_document_scans','SELECT') and not has_table_privilege('anon','public.academic_document_scans','SELECT')"
           check "HNBGU academic events read-only for authenticated" "select has_table_privilege('authenticated','public.academic_calendar_events','SELECT') and not has_table_privilege('authenticated','public.academic_calendar_events','INSERT')"
           check "HNBGU academic replace RPC service-role-only" "select has_function_privilege('service_role','public.campusone_replace_academic_document_events(text,jsonb)','EXECUTE') and not has_function_privilege('authenticated','public.campusone_replace_academic_document_events(text,jsonb)','EXECUTE')"
+          check "HNBGU revised date RPC consumes superseded dates" "select position('supersedes_date' in pg_get_functiondef('public.campusone_replace_academic_document_events(text,jsonb)'::regprocedure)) > 0 and has_function_privilege('service_role','public.campusone_replace_academic_document_events(text,jsonb)','EXECUTE') and not has_function_privilege('authenticated','public.campusone_replace_academic_document_events(text,jsonb)','EXECUTE')"
           check "HNBGU monitor RLS + owner-only read policies" "select (select relrowsecurity from pg_class where oid='public.hnbgu_monitor_runs'::regclass) and exists(select 1 from pg_policies where schemaname='public' and tablename='hnbgu_monitor_runs' and policyname='hnbgu_monitor_runs_owner_read')"
           check "monitor telemetry authenticated read-only grants" "select has_table_privilege('authenticated','public.hnbgu_monitor_runs','SELECT') and not has_table_privilege('authenticated','public.hnbgu_monitor_runs','INSERT')"
           check "official academic routing RPC" "select to_regprocedure('public.campusone_publish_academic_content(text,jsonb,jsonb,jsonb)') is not null"
