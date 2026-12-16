@@ -304,9 +304,9 @@ private fun RunnerStatusCard(run: Map<String, Any>?, refreshAt: Long) {
     }
     val trigger = run.text("trigger_type").uppercase()
     val aiProviders = (run["ai_providers_configured"] as? List<*>)
-        ?.mapNotNull { it?.toString()?.takeIf(String::isNotBlank) }.orEmpty()
+        ?.mapNotNull { it?.toString()?.takeIf { value -> value.isNotBlank() } }.orEmpty()
     val aiModels = (run["ai_models_used"] as? List<*>)
-        ?.mapNotNull { it?.toString()?.takeIf(String::isNotBlank) }.orEmpty()
+        ?.mapNotNull { it?.toString()?.takeIf { value -> value.isNotBlank() } }.orEmpty()
     val validationRun = trigger in setOf("PUSH", "PULL_REQUEST")
     val providersLabel = when {
         aiProviders.isNotEmpty() -> aiProviders.joinToString()
