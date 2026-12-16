@@ -1262,14 +1262,13 @@ class HnbguMonitorTests(unittest.TestCase):
     def test_source_validation_uses_fast_fixed_feeds_without_recursive_discovery(self):
         from unittest.mock import patch
 
-        with patch("hnbgu_monitor.SOURCES", ("https://www.hnbgu.ac.in/allwhatsnew",)), \\
-             patch("hnbgu_monitor.discover_source_pages", side_effect=AssertionError("CI must not crawl sitemaps")), \\
-             patch("hnbgu_monitor.parse_source_page", return_value=[{
-                 "source_link": "https://www.hnbgu.ac.in/notice.pdf"
-             }]) as parse_page:
-            self.assertEqual(validate_sources(), 0)
+        with patch("hnbgu_monitor.SOURCES", ("https://www.hnbgu.ac.in/allwhatsnew",)):
+            with patch("hnbgu_monitor.discover_source_pages", side_effect=AssertionError("CI must not crawl sitemaps")):
+                with patch("hnbgu_monitor.parse_source_page", return_value=[{
+                    "source_link": "https://www.hnbgu.ac.in/notice.pdf"
+                }]) as parse_page:
+                    self.assertEqual(validate_sources(), 0)
 
         self.assertTrue(parse_page.call_args.kwargs["validation"])
-
 if __name__ == "__main__":
     unittest.main()
