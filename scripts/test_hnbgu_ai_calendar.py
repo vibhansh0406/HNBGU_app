@@ -195,5 +195,41 @@ class AiCalendarValidationTests(unittest.TestCase):
         self.assertEqual(events, [])
 
 
+    def test_mixed_bsc_and_btech_document_routes_each_row_to_its_own_programme(self):
+        source = (
+            "Combined B.Sc. and B.Tech. date sheet. "
+            "B.Sc. Botany Semester III Plant Physiology on 15/12/2026. "
+            "B.Tech CSE Semester V Data Structures on 18/12/2026."
+        )
+        events = validate_ai_events(
+            [
+                {
+                    "date": "2026-12-15", "title": "Plant Physiology",
+                    "description": "B.Sc. Botany Semester III examination",
+                    "event_type": "EXAM", "course": "Botany",
+                    "semester": 3, "confidence": 0.96,
+                },
+                {
+                    "date": "2026-12-18", "title": "Data Structures",
+                    "description": "B.Tech CSE Semester V examination",
+                    "event_type": "EXAM", "course": "B.Tech CSE",
+                    "semester": 5, "confidence": 0.97,
+                },
+            ],
+            source,
+            "Combined B.Sc. and B.Tech Date Sheet",
+            "mixed-ug-doc",
+            "https://www.hnbgu.ac.in/date-sheet.pdf",
+            "https://www.hnbgu.ac.in/examination",
+            "9" * 64,
+        )
+        self.assertEqual(len(events), 2)
+        by_title = {event["title"]: event for event in events}
+        self.assertEqual(by_title["Plant Physiology"]["audience"]["courseIds"], ["bsc_bot"])
+        self.assertEqual(by_title["Plant Physiology"]["semester"], 3)
+        self.assertEqual(by_title["Data Structures"]["audience"]["courseIds"], ["btech_cse"])
+        self.assertEqual(by_title["Data Structures"]["semester"], 5)
+
+
 if __name__ == "__main__":
     unittest.main()
