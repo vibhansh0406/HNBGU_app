@@ -370,10 +370,16 @@ def parse_text_calendar_rows(page_text: str, document_title: str, source_documen
         return []
 
     events = {}
+    restricted_section = False
     for raw_line in (page_text or "").splitlines():
         line = normalize_cell(raw_line)
         if not line or len(line) > 1600:
             continue
+        section_text = line.casefold()
+        if "restricted" in section_text and ("holiday" in section_text or "hotiday" in section_text):
+            restricted_section = True
+        elif "gazetted" in section_text and ("holiday" in section_text or "hotiday" in section_text):
+            restricted_section = False
         matches = _text_date_matches(line)
         if not matches:
             continue
@@ -398,7 +404,12 @@ def parse_text_calendar_rows(page_text: str, document_title: str, source_documen
                 continue
             event = _event_payload(
                 source_document_key, source_url, source_page_url, source_hash,
-                parsed[0], title, "Official HNBGU university holiday",
+                parsed[0], title,
+                (
+                    "Official HNBGU restricted holiday listing; optional observance, not confirmation of university closure."
+                    if restricted_section else
+                    "Official HNBGU gazetted university holiday."
+                ),
                 "HOLIDAY", [], "HNBGU", None,
             )
             if event:
