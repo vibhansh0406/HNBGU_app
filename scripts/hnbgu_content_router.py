@@ -13,7 +13,7 @@ from typing import Any
 
 from hnbgu_ai_router import AIProviderError, chat_completion, has_configured_provider_key
 from hnbgu_academic_documents import (
-    audience_for, course_scope, dates_in_text, extract_pdf_text_with_ocr,
+    COURSE_RULES, audience_for, course_scope, dates_in_text, extract_pdf_text_with_ocr,
     normalize_cell, semester_from_text,
 )
 
@@ -42,6 +42,56 @@ def _date_epoch(value: str) -> int:
     return int(datetime(parsed.year, parsed.month, parsed.day, tzinfo=timezone.utc).timestamp() * 1000)
 
 
+
+def _semester_value(value: Any) -> int | None:
+    """Parse the structured model's explicit semester field without guessing."""
+    if isinstance(value, bool) or value is None:
+        return None
+    if isinstance(value, int):
+        return value if 1 <= value <= 8 else None
+    if isinstance(value, float) and value.is_integer():
+        number = int(value)
+        return number if 1 <= number <= 8 else None
+    text = normalize_cell(value)
+    if text.isdigit():
+        number = int(text)
+        return number if 1 <= number <= 8 else None
+    return semester_from_text(text) or semester_from_text("Semester " + text)
+
+
+def _has_course_semester_evidence(source: str, course_ids: list[str], semester: int) -> bool:
+    """Require the mapped course and exact semester label to occur together in source text."""
+    semester_words = {
+        1: ("1", "1st", "first", "i"),
+        2: ("2", "2nd", "second", "ii"),
+        3: ("3", "3rd", "third", "iii"),
+        4: ("4", "4th", "fourth", "iv"),
+        5: ("5", "5th", "fifth", "v"),
+        6: ("6", "6th", "sixth", "vi"),
+        7: ("7", "7th", "seventh", "vii"),
+        8: ("8", "8th", "eighth", "viii"),
+    }
+    alternatives = "|".join(semester_words.get(semester, ()))
+    if not alternatives:
+        return False
+    semester_marker = re.compile(
+        rf"\b(?:semester|sem\.?)\s*(?:{alternatives})\b"
+        rf"|\b(?:{alternatives})\s*(?:semester|sem\.?)\b",
+        re.I,
+    )
+    normalized_source = source or ""
+    for pattern, ids, _name in COURSE_RULES:
+        if list(ids) != list(course_ids):
+            continue
+        for match in pattern.finditer(normalized_source):
+            # University PDFs place a course heading beside its semester label;
+            # inspect a bounded window so another programme's semester cannot
+            # accidentally authorize this row.
+            window = normalized_source[max(0, match.start() - 100):min(len(normalized_source), match.end() + 240)]
+            if semester_marker.search(window):
+                return True
+    return False
+
 def _validated_scope(item: dict, title: str, source: str):
     context = " ".join((title, normalize_cell(item.get("course")),
                         normalize_cell(item.get("semester")), normalize_cell(item.get("subject")),
@@ -53,21 +103,11 @@ def _validated_scope(item: dict, title: str, source: str):
     # broadcast course work or syllabus to that catalogue-wide cohort.
     if scope[1] == "All B.Sc. programmes":
         return None
-    semester = semester_from_text(context)
-    # If the source is multi-semester, a document-level semester is not enough.
-    source_semesters = set()
-    import re
-    roman = {"i":1,"ii":2,"iii":3,"iv":4,"v":5,"vi":6,"vii":7,"viii":8}
-    for m in re.finditer(r"\b(?:semester|sem\.?)\s*(1[0-2]|[1-9]|i{1,3}|iv|v|vi|vii|viii)\b", source, re.I):
-        raw=m.group(1).lower()
-        source_semesters.add(int(raw) if raw.isdigit() else roman.get(raw,0))
-    source_semesters.discard(0)
-    if len(source_semesters) > 1 and semester is None:
-        return None
-    if semester is None and len(source_semesters) == 1:
-        semester = next(iter(source_semesters))
-    # Never publish cohort-specific work or curriculum without a verified semester.
-    if semester is None:
+    semester = _semester_value(item.get("semester")) or semester_from_text(context)
+    # Numeric semester values from the model are accepted only when the same
+    # mapped course and exact semester are evidenced together in the source.
+    # This supports multi-semester date sheets without broad cohort guessing.
+    if semester is None or not _has_course_semester_evidence(source + " " + title, scope[0], semester):
         return None
     return scope, semester
 
