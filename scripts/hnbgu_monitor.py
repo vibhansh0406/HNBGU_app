@@ -248,7 +248,7 @@ CALENDAR_EVENT_KEYWORDS = (
     "exam time table", "time table", "timetable", "semester examination schedule",
 )
 
-ACADEMIC_DOCUMENT_PARSER_VERSION = "2026-12-16-holiday-ocr-text-v3"
+ACADEMIC_DOCUMENT_PARSER_VERSION = "2026-12-16-holiday-ocr-text-v4"
 
 
 def is_exam_center_document(title: str, source_url: str = "") -> bool:
