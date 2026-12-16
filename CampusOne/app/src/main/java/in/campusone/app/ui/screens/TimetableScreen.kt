@@ -371,9 +371,15 @@ fun TimetableScreen(
 private fun AcademicCalendarMonthGrid(events: List<AcademicCalendarEventEntity>) {
     val locale = Locale.getDefault()
     val today = LocalDate.now()
-    var visibleMonthText by rememberSaveable { mutableStateOf(java.time.YearMonth.now().toString()) }
+    val currentMonth = java.time.YearMonth.from(today)
+    var visibleMonthText by rememberSaveable { mutableStateOf(currentMonth.toString()) }
     var selectedDateText by rememberSaveable { mutableStateOf(today.toString()) }
     val month = remember(visibleMonthText) { java.time.YearMonth.parse(visibleMonthText) }
+
+    // Restore today's selection when this calendar is reopened on the current month.
+    LaunchedEffect(today, visibleMonthText) {
+        if (month == currentMonth) selectedDateText = today.toString()
+    }
     val days = month.lengthOfMonth()
     val leading = month.atDay(1).dayOfWeek.value - 1
     val rows = (leading + days + 6) / 7
@@ -394,7 +400,8 @@ private fun AcademicCalendarMonthGrid(events: List<AcademicCalendarEventEntity>)
     fun moveMonth(delta: Long) {
         val next = month.plusMonths(delta)
         visibleMonthText = next.toString()
-        selectedDateText = next.atDay((selectedDate?.dayOfMonth ?: 1).coerceAtMost(next.lengthOfMonth())).toString()
+        // Only today's real calendar date gets the today highlight. Other months start unselected.
+        selectedDateText = if (next == currentMonth) today.toString() else ""
     }
 
     Column(
@@ -423,13 +430,7 @@ private fun AcademicCalendarMonthGrid(events: List<AcademicCalendarEventEntity>)
                         Text(month.atDay(1).format(DateTimeFormatter.ofPattern("MMMM yyyy", locale)),
                             style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        Text(
-                            if (monthEvents.isEmpty()) "No dated updates this month"
-                            else "${monthEvents.size} dated updates in your programme",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
-                        )
-                    }
+                     }
                     IconButton(onClick = { moveMonth(-1) }) {
                         Icon(Icons.Default.ChevronLeft, contentDescription = "Previous month",
                             tint = MaterialTheme.colorScheme.onPrimaryContainer)
@@ -518,25 +519,19 @@ private fun AcademicCalendarMonthGrid(events: List<AcademicCalendarEventEntity>)
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(if (selectedEvents.isNotEmpty()) "ON THIS DAY" else "COMING UP",
-                style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.secondary)
-            Text(
-                if (selectedEvents.isNotEmpty())
-                    selectedDate?.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", locale)) ?: selectedDateText
-                else "Your next academic dates",
-                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold
-            )
-        }
+        Text(
+            if (selectedEvents.isNotEmpty())
+                selectedDate?.format(DateTimeFormatter.ofPattern("d MMMM", locale)) ?: "Selected date"
+            else "Upcoming events",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold
+        )
         if (agenda.isEmpty()) {
-            C1SurfaceCard(Modifier.fillMaxWidth()) {
-                Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                    Text("Nothing scheduled", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    Text("New official dates for your programme will appear here when they are published.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
+            Text(
+                "No upcoming events",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         } else {
             agenda.forEach { AcademicCalendarEventCard(it) }
         }
@@ -605,9 +600,7 @@ private fun AcademicCalendarEventCard(event: AcademicCalendarEventEntity) {
                     Text(event.description, style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Text("SOURCE-VERIFIED ACADEMIC DATE", style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold)
-            }
+             }
         }
     }
 }
