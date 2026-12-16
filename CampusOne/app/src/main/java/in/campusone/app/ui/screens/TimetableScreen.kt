@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.PullToRefreshBox
 import androidx.compose.material3.MaterialTheme
@@ -509,7 +510,7 @@ private fun MonthlyAcademicCalendar(
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(50.dp)
-                                    .clip(C1Radius.medium)
+                                    .clip(MaterialTheme.shapes.small)
                                     .background(
                                         when {
                                             day == null -> MaterialTheme.colorScheme.surface
