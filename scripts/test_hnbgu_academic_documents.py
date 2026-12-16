@@ -70,6 +70,26 @@ class AcademicDocumentTests(unittest.TestCase):
         self.assertTrue(all(event["event_type"] == "HOLIDAY" for event in events))
         self.assertTrue(all(event["audience"]["isEntireUniversity"] for event in events))
 
+    def test_restricted_holiday_rows_are_not_described_as_university_closures(self):
+        events = parse_tables_to_events(
+            [],
+            "Office Order No. 721 Gazette and Restricted Holiday List Year 2027",
+            "holiday-list-2027",
+            "https://hnbgu.ac.in/holiday-list-2027.pdf",
+            "https://hnbgu.ac.in/notifications",
+            "c" * 64,
+            page_text=(
+                "Gazetted Holidays\\n"
+                "01 Republic Day 26-01-2027 Tuesday\\n"
+                "Restricted Hotidays\\n"
+                "01 New Year's Day 01-01-2027 Friday"
+            ),
+        )
+        by_title = {event["title"]: event for event in events}
+        self.assertIn("Official HNBGU gazetted", by_title["Republic Day"]["description"])
+        self.assertIn("optional observance", by_title["New Year's Day"]["description"])
+        self.assertNotIn("university closure", by_title["New Year's Day"]["description"])
+
     def test_holiday_text_fallback_deduplicates_existing_table_rows(self):
         table_events = parse_tables_to_events(
             [[["Date", "Holiday"], ["26-01-2027", "Republic Day"]]],
