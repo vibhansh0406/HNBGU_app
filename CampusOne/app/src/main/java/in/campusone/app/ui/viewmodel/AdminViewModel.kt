@@ -777,8 +777,12 @@ class AdminViewModel @Inject constructor(
                 _uiState.update { current ->
                     current.copy(
                         monitorRuns = runs,
-                        monitorEvents = eventsResult.getOrElse { current.monitorEvents },
-                        monitorItems = itemsResult.getOrElse { current.monitorItems },
+                        monitorEvents = eventsResult.getOrElse {
+                            if (current.monitorSelectedRunId == selectedId) current.monitorEvents else emptyList()
+                        },
+                        monitorItems = itemsResult.getOrElse {
+                            if (current.monitorSelectedRunId == selectedId) current.monitorItems else emptyList()
+                        },
                         academicReviewQueue = reviewResult.getOrElse { current.academicReviewQueue },
                         monitorSelectedRunId = selectedId,
                         monitorLoading = false,
