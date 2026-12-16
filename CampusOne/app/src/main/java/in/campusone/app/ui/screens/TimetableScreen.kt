@@ -362,6 +362,7 @@ fun TimetableScreen(
     }
 }
 
+}
 
 @Composable
 private fun AcademicCalendarMonthGrid(events: List<AcademicCalendarEventEntity>) {
