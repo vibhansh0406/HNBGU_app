@@ -190,7 +190,7 @@ def course_scope(value: str) -> tuple[list[str], str] | None:
         text, re.I,
     )
     has_other_undergraduate_programme = re.search(
-        r"\b(?:b\.?\s*(?:sc|a|com|ed|pharm|h\.?m|p\.?ed|lib)\.?|m\.?\s*ed\.?)\b",
+        r"\b(?:b\.?\s*(?:sc|a|com|ed|pharm|h\.?m|p\.?ed|lib|ca)\.?|b\.?\s*b\.?\s*a\.?|m\.?\s*ed\.?)\b",
         text, re.I,
     )
     if has_generic_btech and has_other_undergraduate_programme:
