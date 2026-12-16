@@ -16,15 +16,15 @@ class AcademicDocumentTests(unittest.TestCase):
             "https://hnbgu.ac.in/notifications",
             "c" * 64,
             page_text=(
-                "S.N Holiday Date Day\\n"
-                "01 Republic Day 26-01-2027 Tuesday\\n"
-                "02 Holi 23-03-2027 Tuesday\\n"
-                "03 Good Friday 26-03-2027 Friday\\n"
-                "04 Mahavir Jayanti 19-04-2027 Monday\\n"
-                "05 Buddha Purnima 20-05-2027 Thursday\\n"
-                "06 Independence Day 15-08-2027 Sunday\\n"
-                "07 Diwali 29-10-2027 Friday\\n"
-                "08 Christmas Day 25-12-2027 Saturday\\n"
+                "S.N Holiday Date Day\n"
+                "01 Republic Day 26-01-2027 Tuesday\n"
+                "02 Holi 23-03-2027 Tuesday\n"
+                "03 Good Friday 26-03-2027 Friday\n"
+                "04 Mahavir Jayanti 19-04-2027 Monday\n"
+                "05 Buddha Purnima 20-05-2027 Thursday\n"
+                "06 Independence Day 15-08-2027 Sunday\n"
+                "07 Diwali 29-10-2027 Friday\n"
+                "08 Christmas Day 25-12-2027 Saturday\n"
                 "09 Bad OCR row 1-O-O3-2021 Wednesday"
             ),
         )
