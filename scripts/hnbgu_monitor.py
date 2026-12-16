@@ -1164,13 +1164,34 @@ def parse_source_page(url: str, allow_anchor_fallback: bool = False) -> list[dic
             ):
                 continue
             linked = find_pdf_link(row, response.url)
-            has_video_link = any(
-                is_video_url(urljoin(response.url, anchor.get("href", "")))
+            video_link = next((
+                urljoin(response.url, anchor.get("href", ""))
                 for anchor in row.select("a[href]")
-            )
-            # A YouTube-only row is not an official notice, even when its
-            # surrounding label contains words such as "notice" or "lecture".
-            if not linked and has_video_link:
+                if is_video_url(urljoin(response.url, anchor.get("href", "")))
+                and urlparse(urljoin(response.url, anchor.get("href", ""))).scheme == "https"
+                and urlparse(urljoin(response.url, anchor.get("href", ""))).hostname
+            ), "")
+            # Keep a video-only row in the private monitor trace so the admin
+            # terminal can preview it. The processing loop marks it SKIPPED
+            # before classification, notice writes or notification dispatch.
+            if not linked and video_link:
+                updated = " ".join(cells[-1].get_text(" ", strip=True).split())
+                extra_context = [
+                    " ".join(cell.get_text(" ", strip=True).split())
+                    for index, cell in enumerate(cells)
+                    if index not in {title_index, len(cells) - 1}
+                    and " ".join(cell.get_text(" ", strip=True).split())
+                    and not " ".join(cell.get_text(" ", strip=True).split()).isdigit()
+                ]
+                items.append({
+                    "title": title[:500],
+                    "description": " · ".join(dict.fromkeys(extra_context))[:1200],
+                    "source_page_url": canonical_url(response.url),
+                    "source_link": canonical_url(video_link),
+                    "source_last_updated": updated,
+                })
+                if len(items) >= MAX_ITEMS_PER_SOURCE:
+                    break
                 continue
             # Skip navigation/service rows such as "Hindi", "Sports Board" and
             # "UCCPS". Keep linked documents even when their title is unusually
@@ -1220,8 +1241,15 @@ def parse_source_page(url: str, allow_anchor_fallback: bool = False) -> list[dic
             if (
                 not title
                 or contains_devanagari(title)
-                or is_video_url(candidate)
-                or not is_relevant_source(candidate, label + " " + title)
+                or (not is_video_url(candidate) and not is_relevant_source(candidate, label + " " + title))
+                or (is_video_url(candidate) and not (
+                    is_relevant_notice_row(title)
+                    or any(term in (label + " " + title).lower() for term in (
+                        "lecture", "recorded", "class", "webinar", "workshop",
+                        "training", "orientation", "course", "examination", "exam",
+                        "admission", "syllabus", "notice", "circular", "result",
+                    ))
+                ))
             ):
                 continue
             if candidate.rstrip("/") == canonical_url(response.url).rstrip("/"):
