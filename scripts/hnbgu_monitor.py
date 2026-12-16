@@ -1426,7 +1426,7 @@ MONITOR_RUN_ITEM_DEFAULTS = {
 def sanitize_postgres_value(value):
     """Remove PostgreSQL-incompatible NUL characters from text, including nested JSON."""
     if isinstance(value, str):
-        return value.replace("\\x00", "")
+        return value.replace("\x00", "")
     if isinstance(value, dict):
         return {
             sanitize_postgres_value(key): sanitize_postgres_value(item)
