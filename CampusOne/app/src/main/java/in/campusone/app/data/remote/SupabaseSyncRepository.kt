@@ -1099,62 +1099,87 @@ class SupabaseSyncRepository @Inject constructor(
         audienceTarget: AudienceTarget? = null
     ): Boolean {
         val edgeUrl = authManager.config.edgeFunctionUrl.trimEnd('/')
-        val sessionToken = authManager.currentSession()?.accessToken ?: run {
-            Log.w(TAG, "FCM broadcast skipped: no active Supabase session")
-            return false
-        }
         if (edgeUrl.isBlank()) {
             Log.e(TAG, "FCM broadcast skipped: Edge Functions URL is blank")
+            return false
+        }
+
+        // Refresh a near-expiry session before opening the connection.
+        if (!authManager.ensureFreshToken()) {
+            Log.w(TAG, "FCM broadcast skipped: Supabase session could not be refreshed")
+            return false
+        }
+        val initialToken = authManager.currentSession()?.accessToken?.takeIf { it.isNotBlank() } ?: run {
+            Log.w(TAG, "FCM broadcast skipped: no active Supabase session")
             return false
         }
 
         // HttpURLConnection is blocking. Admin publish actions can run from
         // the UI coroutine, so the entire request must execute on IO.
         return withContext(Dispatchers.IO) {
-            var connection: HttpURLConnection? = null
-            try {
-                val conn = (URL("$edgeUrl/send-notification").openConnection() as HttpURLConnection).apply {
-                    requestMethod = "POST"
-                    setRequestProperty("apikey", authManager.config.anonKey)
-                    setRequestProperty("Authorization", "Bearer $sessionToken")
-                    setRequestProperty("Content-Type", "application/json")
-                    connectTimeout = 15000
-                    readTimeout = 30000
-                    doOutput = true
-                }
-                connection = conn
-                val payload = org.json.JSONObject()
-                    .put("title", title)
-                    .put("body", body)
-                    .put("category", category)
-                    .put("target_type", targetType)
-                    .put("target_id", targetId)
-                    .put("section_key", sectionKey)
-                    .apply { audienceTarget?.let { put("audience_target", org.json.JSONObject(it.toRemoteObject())) } }
+            val payload = org.json.JSONObject()
+                .put("title", title)
+                .put("body", body)
+                .put("category", category)
+                .put("target_type", targetType)
+                .put("target_id", targetId)
+                .put("section_key", sectionKey)
+                .apply { audienceTarget?.let { put("audience_target", org.json.JSONObject(it.toRemoteObject())) } }
+                .toString()
+                .toByteArray(StandardCharsets.UTF_8)
 
-                conn.outputStream.use {
-                    it.write(payload.toString().toByteArray(StandardCharsets.UTF_8))
-                }
-                val code = conn.responseCode
-                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-                val response = stream?.use { it.readBytes().toString(StandardCharsets.UTF_8) }.orEmpty()
-                val parsed = runCatching { org.json.JSONObject(response) }.getOrNull()
-                val sent = parsed?.optInt("sent", 0) ?: 0
-                val success = code in 200..299 && parsed?.optBoolean("ok", false) == true && sent > 0
+            var sessionToken = initialToken
+            var attempt = 0
+            while (attempt < 2) {
+                var connection: HttpURLConnection? = null
+                try {
+                    val conn = (URL("$edgeUrl/send-notification").openConnection() as HttpURLConnection).apply {
+                        requestMethod = "POST"
+                        setRequestProperty("apikey", authManager.config.anonKey)
+                        setRequestProperty("Authorization", "Bearer $sessionToken")
+                        setRequestProperty("Content-Type", "application/json")
+                        connectTimeout = 15000
+                        readTimeout = 30000
+                        doOutput = true
+                    }
+                    connection = conn
+                    conn.outputStream.use { it.write(payload) }
+                    val code = conn.responseCode
+                    val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                    val response = stream?.use { it.readBytes().toString(StandardCharsets.UTF_8) }.orEmpty()
 
-                if (success) {
-                    Log.i(TAG, "FCM broadcast accepted: sent=$sent")
-                } else {
-                    // Response is safe to log: it contains server diagnostics, never device tokens.
-                    Log.e(TAG, "FCM broadcast rejected: HTTP $code; response=$response")
+                    // A 401 is rejected before the Edge Function can resolve the audience.
+                    // Refresh once and retry with the new access token; never retry other
+                    // errors or resend after a successful response.
+                    if (code == HttpURLConnection.HTTP_UNAUTHORIZED && attempt == 0) {
+                        conn.disconnect()
+                        connection = null
+                        val refreshedToken = authManager.refreshAccessToken()
+                        if (!refreshedToken.isNullOrBlank()) {
+                            sessionToken = refreshedToken
+                            attempt++
+                            continue
+                        }
+                    }
+
+                    val parsed = runCatching { org.json.JSONObject(response) }.getOrNull()
+                    val sent = parsed?.optInt("sent", 0) ?: 0
+                    val success = code in 200..299 && parsed?.optBoolean("ok", false) == true && sent > 0
+                    if (success) {
+                        Log.i(TAG, "FCM broadcast accepted: sent=$sent")
+                    } else {
+                        // Response is safe to log: it contains server diagnostics, never device tokens.
+                        Log.e(TAG, "FCM broadcast rejected: HTTP $code; response=$response")
+                    }
+                    return@withContext success
+                } catch (error: Exception) {
+                    Log.e(TAG, "FCM broadcast request failed", error)
+                    return@withContext false
+                } finally {
+                    connection?.disconnect()
                 }
-                success
-            } catch (error: Exception) {
-                Log.e(TAG, "FCM broadcast request failed", error)
-                false
-            } finally {
-                connection?.disconnect()
             }
+            false
         }
     }
 
