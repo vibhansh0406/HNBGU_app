@@ -62,8 +62,9 @@ declare
   v_now bigint := (extract(epoch from now()) * 1000)::bigint;
   v_title text;
   v_status text;
+  v_task_status text;
   v_moderator_name text;
-  v_scope text;
+  v_moderator_scope text;
   v_moderator_college text;
 begin
   if not public.campusone_is_owner() then
@@ -74,19 +75,19 @@ begin
   end if;
 
   select q.extracted_payload ->> 'document_title', q.status, q.task_status
-    into v_title, v_status, v_scope
+    into v_title, v_status, v_task_status
     from public.academic_content_review_queue q
    where q.id = p_review_id
    for update;
   if not found then
     raise exception 'Academic review item not found';
   end if;
-  if v_status <> 'PENDING' or v_scope = 'RESOLVED' then
+  if v_status <> 'PENDING' or v_task_status = 'RESOLVED' then
     raise exception 'This academic review item is no longer assignable';
   end if;
 
   select p.full_name, p.course_name, p.college_id
-    into v_moderator_name, v_scope, v_moderator_college
+    into v_moderator_name, v_moderator_scope, v_moderator_college
     from public.profiles p
    where p.id = p_moderator_id
      and p.role = 'MODERATOR'
@@ -138,7 +139,7 @@ begin
     'review_id', p_review_id,
     'assigned_to', p_moderator_id,
     'moderator_name', v_moderator_name,
-    'moderator_scope', v_scope
+    'moderator_scope', v_moderator_scope
   );
 end;
 $$;
