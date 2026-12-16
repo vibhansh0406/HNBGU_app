@@ -27,7 +27,7 @@ async function getFcmAccessToken(): Promise<string> {
   }
   const now = Date.now();
   if (accessToken && now < tokenExpiry - 60000) {
-    return accessToken;
+    return accessToken!;
   }
 
   // Generate JWT for Google OAuth2
@@ -70,9 +70,13 @@ async function getFcmAccessToken(): Promise<string> {
     throw new Error("FCM_PRIVATE_KEY base64 decoding failed; re-save the unquoted PEM private_key from Firebase service account JSON");
   }
 
+  // Copy into a definite ArrayBuffer; Deno 2's DOM types distinguish
+  // ArrayBuffer from the broader ArrayBufferLike typed-array backing store.
+  const keyBuffer = new ArrayBuffer(keyBytes.byteLength);
+  new Uint8Array(keyBuffer).set(keyBytes);
   const cryptoKey = await crypto.subtle.importKey(
     "pkcs8",
-    keyBytes,
+    keyBuffer,
     { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
     false,
     ["sign"]
