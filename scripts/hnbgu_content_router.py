@@ -165,11 +165,9 @@ def _validated_scope(item: dict, title: str, source: str):
                         normalize_cell(item.get("semester")), normalize_cell(item.get("subject")),
                         normalize_cell(item.get("title")), normalize_cell(item.get("description"))))
     scope = course_scope(context)
-    if scope is None:
-        return None
     # A generic "B.Sc." label expands to many unrelated programmes; never
     # broadcast course work or syllabus to that catalogue-wide cohort.
-    if scope[1] == "All B.Sc. programmes":
+    if scope is not None and scope[1] == "All B.Sc. programmes":
         return None
     semester = _semester_value(item.get("semester")) or semester_from_text(context)
     # Some HNBGU date sheets expose course/semester in the row heading but the
