@@ -1075,7 +1075,10 @@ class SupabaseSyncRepository @Inject constructor(
         val ids = noticeIds.map(String::trim).filter(String::isNotBlank).distinct()
         if (ids.isEmpty()) return true
         val rows = ids.map { id -> mapOf<String, Any>("notice_id" to id, "user_id" to uid) }
-        val result = supabaseClient.from("notice_reads").upsert(rows)
+        val result = supabaseClient.from("notice_reads").upsert(
+            rows,
+            onConflict = "notice_id,user_id"
+        )
         if (!result.isSuccess) logFailure("notice read-state upload", result.error)
         return result.isSuccess
     }
