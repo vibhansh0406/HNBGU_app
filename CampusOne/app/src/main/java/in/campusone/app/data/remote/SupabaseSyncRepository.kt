@@ -887,9 +887,11 @@ class SupabaseSyncRepository @Inject constructor(
     // =========================================================================
     // DIRECTORY SYNC
     // =========================================================================
-    suspend fun uploadDirectory(collegeId: String, contacts: List<Map<String, Any>>) {
-        if (!isSyncedEnabled() || contacts.isEmpty()) return
-        supabaseClient.from("directory_contacts").upsert(contacts)
+    suspend fun uploadDirectory(collegeId: String, contacts: List<Map<String, Any>>): Boolean {
+        if (!isSyncedEnabled() || contacts.isEmpty()) return false
+        val result = supabaseClient.from("directory_contacts").upsert(contacts)
+        if (!result.isSuccess) logFailure("directory upload", result.error)
+        return result.isSuccess
     }
 
     suspend fun downloadDirectory(collegeId: String): List<Map<String, Any>> {
