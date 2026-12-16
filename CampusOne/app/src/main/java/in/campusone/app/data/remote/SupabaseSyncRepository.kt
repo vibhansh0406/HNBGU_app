@@ -858,8 +858,15 @@ class SupabaseSyncRepository @Inject constructor(
     suspend fun deleteEventRemote(id: String): Boolean =
         adminModerateContent("EVENT", id, "DELETE")
 
-    suspend fun deleteDirectoryContactRemote(id: String): Boolean =
-        callAdmin("campusone_delete_directory_contact", mapOf("p_contact_id" to id))
+    suspend fun deleteDirectoryContactRemote(id: String): Boolean {
+        if (!isSyncedEnabled()) return false
+        val result = supabaseClient.rpc(
+            "campusone_delete_directory_contact",
+            mapOf("p_contact_id" to id)
+        )
+        if (!result.isSuccess) logFailure("directory delete", result.error)
+        return result.isSuccess
+    }
 
     suspend fun deleteSubjectRemote(id: String): Boolean =
         adminModerateContent("SUBJECT", id, "DELETE")
