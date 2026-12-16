@@ -22,7 +22,7 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 from bs4 import BeautifulSoup
-from hnbgu_academic_documents import extract_academic_events, extract_pdf_text_with_ocr
+from hnbgu_academic_documents import dates_in_text, extract_academic_events, extract_pdf_text_with_ocr
 from hnbgu_ai_calendar import extract_events_with_ai
 from hnbgu_content_router import extract_academic_content
 
@@ -232,7 +232,7 @@ CALENDAR_EVENT_KEYWORDS = (
     "examination time table", "exam time table", "time table", "timetable", "semester examination schedule",
 )
 
-ACADEMIC_DOCUMENT_PARSER_VERSION = "2026-12-16-all-programmes-calendar-backfill-v3"
+ACADEMIC_DOCUMENT_PARSER_VERSION = "2026-12-17-content-aware-notice-calendar-v4"
 
 
 def is_exam_center_document(title: str, source_url: str = "") -> bool:
@@ -316,6 +316,22 @@ def is_academic_document_candidate(title: str, source_url: str = "") -> bool:
     """Restrict calendar extraction to documents likely to contain academic dates."""
     evidence = " ".join((title or "", source_url or "")).lower().replace("_", " ")
     return any(keyword in evidence for keyword in ACADEMIC_DOCUMENT_KEYWORDS)
+
+ACADEMIC_EVENT_TEXT_KEYWORDS = (
+    "exam", "examination", "date sheet", "datesheet", "timetable", "time table",
+    "semester", "commencement", "academic session", "classes begin", "class begin",
+    "holiday", "vacation", "last date", "deadline", "submission", "registration",
+    "admission", "internal assessment", "practical", "assignment", "project",
+    "entrance", "counselling", "counseling", "result",
+)
+
+
+def is_academic_event_text_candidate(title: str, source_text: str) -> bool:
+    """Detect dated academic content even when the listing title is only 'Notice'."""
+    text = " ".join((title or "", source_text or "")).casefold()
+    if not dates_in_text(source_text or ""):
+        return False
+    return any(keyword in text for keyword in ACADEMIC_EVENT_TEXT_KEYWORDS)
 
 
 def source_version_fingerprint(item: dict, *, parser_versioned: bool = False) -> str:
@@ -2168,7 +2184,9 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                 academic_candidate = is_calendar_event_candidate(item["title"], linked)
                 exam_center_document = is_exam_center_document(item["title"], linked)
                 item_fingerprint = source_version_fingerprint(
-                    item, parser_versioned=academic_candidate or exam_center_document
+                    # Recheck prior generic-title PDFs once after the parser change;
+                    # their academic context is only knowable after extracting the PDF.
+                    item, parser_versioned=bool(linked)
                 )
                 previous = known.get(source_key, {})
                 has_published_date = bool(item["source_last_updated"].strip())
@@ -2317,6 +2335,12 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                                           level="ERROR", details={"title": item["title"], "document_url": linked})
                 source_hash = content_hash or current_source_hash
                 pdf_text = extract_pdf_text(data) if data else ""
+                # Listing titles are often generic (e.g. "Notice"). Inspect the
+                # extracted source text too so dated academic notices enter the
+                # same validated calendar pipeline.
+                calendar_candidate = academic_candidate or is_academic_event_text_candidate(
+                    item.get("title", ""), pdf_text
+                )
                 structured_content: dict = {"assignments": [], "exams": [], "syllabus_topics": [], "review": []}
                 structured_trace: dict = {"status": "NOT_INVOKED", "reason": "Document did not match an academic structured-content candidate."}
                 structured_result = {"assignments": 0, "exams": 0, "syllabus_topics": 0, "review": 0}
@@ -2446,7 +2470,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     and not same_academic_source_version and not pdf_fetch_failed
                     and (
                         not data
-                        or (not academic_candidate and not structured_candidate)
+                        or (not calendar_candidate and not structured_candidate)
                     )
                 ):
                     scan_status = "NO_MATCH"
@@ -2586,12 +2610,12 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     })
                 ai_trace: dict = {"status": "NOT_INVOKED", "reason": "No academic PDF extraction was needed for this item."}
                 extracted_events: list[dict] = []
-                if data and academic_candidate and scanned_documents is None:
+                if data and calendar_candidate and scanned_documents is None:
                     ai_trace = {
                         "status": "SKIPPED_SCAN_INDEX_UNAVAILABLE",
                         "reason": "Supabase academic_document_scans could not be read; automatic event extraction was skipped to avoid duplicate writes.",
                     }
-                if scanned_documents is not None and data and academic_candidate:
+                if scanned_documents is not None and data and calendar_candidate:
                     try:
                         official_source_url = item["source_link"] or item["source_page_url"]
                         extracted_events = extract_academic_events(
