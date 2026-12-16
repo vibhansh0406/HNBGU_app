@@ -63,8 +63,10 @@ jobs:
             TAG="$IN_TAG"; CODE="$IN_CODE"; MIN="$IN_MIN"; NOTES="$IN_NOTES"; DOWN="$IN_DOWN"
           else
             if [ "$RUN_NAME" = "Publish CampusOne v1.1.5" ]; then
-              # The one-time v1.1.5 workflow used run number 2.
-              TAG="v1.1.5"; CODE=300002
+              # v1.1.5's APK was built with the legacy release formula:
+              # 1*1,000,000 + 1*1,000 + 5 = 1,001,005.
+              # The old 300002 announcement value did not match the actual APK.
+              TAG="v1.1.5"; CODE=1001005
             else
               TAG="$RUN_TAG"
               VERSION_NAME="${TAG#v}"
@@ -72,11 +74,11 @@ jobs:
               MAJOR_NUM=$((10#$MAJOR))
               MINOR_NUM=$((10#$MINOR))
               PATCH_NUM=$((10#$PATCH))
-              if (( MAJOR_NUM > 2099 || MINOR_NUM > 999 || PATCH_NUM > 999 )); then
+              if (( MAJOR_NUM > 20 || MINOR_NUM > 99 || PATCH_NUM > 999 )); then
                 echo "::error::Version segments exceed the supported Android versionCode range."
                 exit 1
               fi
-              CODE=$((MAJOR_NUM * 1000000 + MINOR_NUM * 1000 + PATCH_NUM))
+              CODE=$((MAJOR_NUM * 100000000 + MINOR_NUM * 1000000 + PATCH_NUM * 1000))
             fi
             MIN=""; NOTES=""; DOWN="false"
           fi
