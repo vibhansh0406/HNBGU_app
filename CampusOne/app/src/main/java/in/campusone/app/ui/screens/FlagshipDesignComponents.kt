@@ -40,6 +40,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -184,16 +186,7 @@ fun FlagshipAppHeader(
                         fontWeight = FontWeight.Bold,
                         color = FlagshipBrand
                     )
-                    Spacer(Modifier.width(6.dp))
-                    Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = C1Radius.pill) {
-                        Text(
-                            "HNBGU",
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
+
                 }
                 collapsedTitle?.let { title ->
                     Text(
@@ -230,34 +223,27 @@ fun FlagshipAppHeader(
                 }
             }
             if (showNotifications) {
-                AnimatedVisibility(
-                    visible = unreadCount > 0,
-                    enter = scaleIn(spring(dampingRatio = 0.45f)) + fadeIn(),
-                    exit = scaleOut() + fadeOut()
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .padding(4.dp)
-                            .widthIn(min = 16.dp).heightIn(min = 16.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.error),
-                        contentAlignment = Alignment.Center
+                IconButton(onClick = onNotifications, modifier = Modifier.size(C1Height.touch)) {
+                    BadgedBox(
+                        badge = {
+                            if (unreadCount > 0) {
+                                Badge {
+                                    Text(
+                                        text = if (unreadCount > 99) "99+" else unreadCount.toString(),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
                     ) {
-                        Text(
-                            text = if (unreadCount > 9) "9+" else unreadCount.toString(),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onError,
-                            fontWeight = FontWeight.Bold
+                        Icon(
+                            Icons.Default.Notifications,
+                            contentDescription = if (unreadCount > 0) "$notificationsLabel, $unreadCount unread" else notificationsLabel,
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(23.dp)
                         )
                     }
-                }
-                IconButton(onClick = onNotifications, modifier = Modifier.size(C1Height.touch)) {
-                    Icon(
-                        Icons.Default.Notifications,
-                        contentDescription = notificationsLabel,
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(23.dp)
-                    )
                 }
             }
             IconButton(
