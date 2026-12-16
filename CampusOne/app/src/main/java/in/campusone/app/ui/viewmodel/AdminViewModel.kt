@@ -724,9 +724,15 @@ class AdminViewModel @Inject constructor(
                 _messages.emit("Your account cannot manage the campus directory.")
                 return@launch
             }
-            deleteSharedContent("DIRECTORY_CONTACT", id, "Directory contact deleted") {
-                repository.deleteDirectoryContact(id)
+            val deleted = runCatching {
+                repository.deleteDirectoryContactRemote(id)
+            }.getOrDefault(false)
+            if (!deleted) {
+                _messages.emit("Directory contact was not deleted. Check your directory permissions and retry.")
+                return@launch
             }
+            repository.deleteDirectoryContact(id)
+            _messages.emit("Directory contact deleted")
         }
     }
 
