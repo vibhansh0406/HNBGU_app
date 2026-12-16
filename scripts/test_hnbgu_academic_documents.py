@@ -62,7 +62,7 @@ class AcademicDocumentTests(unittest.TestCase):
             ),
         )
         by_title = {event["title"]: event for event in events}
-        self.assertEqual(len(events), 9)
+        self.assertEqual(len(events), 9, [event["title"] for event in events])
         self.assertEqual(by_title["Republic Day"]["event_date"], "2027-01-26")
         self.assertEqual(by_title["Holi"]["event_date"], "2027-03-23")
         self.assertEqual(by_title["Christmas Day"]["event_date"], "2027-12-25")
