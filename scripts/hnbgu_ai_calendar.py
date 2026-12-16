@@ -134,7 +134,17 @@ def validate_ai_events(
         # Prefer the event row over a mixed document heading. A document may
         # contain B.Sc. and B.Tech tables (or several departments) on one page;
         # the first programme in the PDF title must never capture every row.
-        scope = course_scope(event_context)
+        ambiguous_overlap = (
+            any(term in event_context for term in ("computer science", "information technology"))
+            and not re.search(
+                r"\\b(?:b\\.?\\s*sc\\.?|bachelor\\s+of\\s+science|"
+                r"b\\.?\\s*tech\\.?|bachelor\\s+of\\s+technology|"
+                r"computer\\s+science\\s+engineering)\\b",
+                event_context,
+                re.I,
+            )
+        )
+        scope = None if ambiguous_overlap else course_scope(event_context)
         if scope is None:
             # A document heading is a safe fallback only when it identifies one
             # supported programme by itself. Mixed/ambiguous headings fail closed.
