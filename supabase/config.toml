@@ -1,4 +1,4 @@
 project_id = "eorgwoncslexxzauziwi"
 
 [functions.send-notification]
-verify_jwt = false
+verify_jwt = true
