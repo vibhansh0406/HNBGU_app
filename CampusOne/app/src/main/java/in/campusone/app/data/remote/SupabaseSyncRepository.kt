@@ -301,21 +301,84 @@ class SupabaseSyncRepository @Inject constructor(
         return result.data as? List<Map<String, Any>> ?: emptyList()
     }
 
-    /** Owner-only queue for ambiguous official academic extraction proposals (enforced by RLS). */
-    suspend fun downloadAcademicReviewQueue(limit: Int = 30): List<Map<String, Any>> {
+    /** Super Admin review queue. The full extraction preview is kept private behind owner RLS. */
+    suspend fun downloadAcademicReviewQueue(limit: Int = 24): List<Map<String, Any>> {
         if (!isSyncedEnabled()) return emptyList()
         val result = supabaseClient.from("academic_content_review_queue")
-            .select("id,status,proposed_category,reason,confidence,source_url,created_at")
+            .select("id,status,source_document_key,source_url,source_hash,proposed_category,confidence,reason,extracted_payload,created_at,updated_at,assigned_to,assigned_by,assigned_at,task_status,moderator_note,moderator_response,started_at,submitted_at,owner_feedback,resolved_at,resolved_by")
             .eq("status", "PENDING")
+            .neq("task_status", "RESOLVED")
             .order("created_at", ascending = false)
-            .limit(limit.coerceIn(1, 100))
+            .limit(limit.coerceIn(1, 60))
             .readTimeout(45_000)
             .execute()
         if (!result.isSuccess) throw IllegalStateException(result.error ?: "Academic review queue query failed")
         return result.data as? List<Map<String, Any>> ?: emptyList()
     }
 
-    /** Dismiss an uncertain proposal. Approval is deliberately not exposed: it must be revalidated against the source PDF. */
+    /** Assigned moderator view. RLS independently restricts every row to the signed-in moderator. */
+    suspend fun downloadAssignedAcademicReviews(userId: String, limit: Int = 40): List<Map<String, Any>> {
+        if (!isSyncedEnabled() || userId.isBlank() || currentUserId != userId) return emptyList()
+        val result = supabaseClient.from("academic_content_review_queue")
+            .select("id,status,source_document_key,source_url,source_hash,proposed_category,confidence,reason,extracted_payload,created_at,assigned_at,task_status,moderator_note,moderator_response,started_at,submitted_at,owner_feedback")
+            .eq("assigned_to", userId)
+            .eq("status", "PENDING")
+            .neq("task_status", "RESOLVED")
+            .order("created_at", ascending = false)
+            .limit(limit.coerceIn(1, 60))
+            .readTimeout(45_000)
+            .execute()
+        if (!result.isSuccess) throw IllegalStateException(result.error ?: "Assigned academic review query failed")
+        return result.data as? List<Map<String, Any>> ?: emptyList()
+    }
+
+    suspend fun downloadAcademicReviewModerators(): List<Map<String, Any>> =
+        adminListModerators().filter { row ->
+            row["role"]?.toString()?.equals("MODERATOR", ignoreCase = true) == true &&
+                row["is_moderator_approved"] == true &&
+                row["is_suspended"] != true &&
+                row["college_id"]?.toString() == "hnbgu"
+        }
+
+    suspend fun assignAcademicReview(id: String, moderatorId: String): Boolean =
+        academicReviewRpc(
+            "campusone_assign_academic_review",
+            mapOf("p_review_id" to id, "p_moderator_id" to moderatorId)
+        )
+
+    suspend fun startAcademicReview(id: String): Boolean =
+        academicReviewRpc("campusone_start_academic_review", mapOf("p_review_id" to id))
+
+    suspend fun submitAcademicReview(
+        id: String,
+        moderatorNote: String,
+        moderatorResponse: Map<String, Any> = emptyMap()
+    ): Boolean = academicReviewRpc(
+        "campusone_submit_academic_review",
+        mapOf(
+            "p_review_id" to id,
+            "p_moderator_note" to moderatorNote,
+            "p_moderator_response" to moderatorResponse
+        )
+    )
+
+    suspend fun resolveAcademicReview(id: String, ownerFeedback: String = ""): Boolean =
+        academicReviewRpc(
+            "campusone_resolve_academic_review",
+            mapOf("p_review_id" to id, "p_owner_feedback" to ownerFeedback)
+        )
+
+    private suspend fun academicReviewRpc(function: String, args: Map<String, Any>): Boolean {
+        if (!isSyncedEnabled()) return false
+        val result = supabaseClient.rpc(function, args)
+        if (!result.isSuccess) {
+            logFailure("academic review $function", result.error)
+            return false
+        }
+        return (result.data as? Map<*, *>)?.get("ok") == true
+    }
+
+    /** Dismiss an uncertain proposal. This is distinct from completing a moderator task. */
     suspend fun dismissAcademicReview(id: String): Boolean {
         if (!isSyncedEnabled() || id.isBlank()) return false
         val result = supabaseClient.from("academic_content_review_queue")
@@ -1140,7 +1203,8 @@ class SupabaseSyncRepository @Inject constructor(
         targetType: String,
         targetId: String,
         sectionKey: String,
-        audienceTarget: AudienceTarget? = null
+        audienceTarget: AudienceTarget? = null,
+        userIds: List<String>? = null
     ): Boolean {
         val edgeUrl = authManager.config.edgeFunctionUrl.trimEnd('/')
         if (edgeUrl.isBlank()) {
@@ -1167,8 +1231,11 @@ class SupabaseSyncRepository @Inject constructor(
                 .put("category", category)
                 .put("target_type", targetType)
                 .put("target_id", targetId)
-                .put("section_key", sectionKey)
-                .apply { audienceTarget?.let { put("audience_target", org.json.JSONObject(it.toRemoteObject())) } }
+                .apply {
+                    if (sectionKey.isNotBlank()) put("section_key", sectionKey)
+                    audienceTarget?.let { put("audience_target", org.json.JSONObject(it.toRemoteObject())) }
+                    userIds?.let { ids -> put("user_ids", org.json.JSONArray(ids)) }
+                }
                 .toString()
                 .toByteArray(StandardCharsets.UTF_8)
 

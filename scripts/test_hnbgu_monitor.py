@@ -11,7 +11,7 @@ from hnbgu_monitor import normalize_monitor_item_row, save_monitor_items
 from hnbgu_monitor import (
     allowed_url, build_notice_payload, canonical_url, classify, classify_content, DISCOVERY_SEEDS, SOURCES, PDF_SESSION,
     contains_devanagari, hide_legacy_hindi_auto_notices, is_hindi_locale_url, is_video_url, extract_sitemap_locations, find_pdf_link, is_academic_document_candidate, is_academic_event_text_candidate,
-    is_academic_scan_reusable, hide_existing_notice, is_navigation_only_label, is_calendar_event_candidate, is_exam_center_document, is_deterministic_calendar_document, apply_official_reference_routing, is_listing_source_page, is_relevant_source, is_recent_source_item, source_item_key, should_hold_document_for_review, should_suppress_notice_feed, build_live_progress_payload, build_structured_failure_review, is_student_academic_document_candidate,
+    is_academic_scan_reusable, hide_existing_notice, is_navigation_only_label, is_calendar_event_candidate, is_exam_center_document, is_deterministic_calendar_document, apply_official_reference_routing, is_listing_source_page, is_relevant_source, is_recent_source_item, source_item_key, should_hold_document_for_review, should_suppress_notice_feed, build_live_progress_payload, build_structured_failure_review, build_calendar_failure_review, sanitize_postgres_value, is_student_academic_document_candidate,
     parse_date, parse_source_page, dispatch_pending_notifications, publish_notice, build_notification_digest_payload, publish_structured_academic_content, source_version_fingerprint, SESSION, run, upload_pdf, should_retry_private_pdf_attachment,
 )
 
@@ -270,6 +270,60 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertFalse(should_hold_document_for_review(
             structured_candidate=True, ai_status="VALIDATED"
         ))
+
+    def test_calendar_ai_failure_creates_idempotent_moderator_review_task(self):
+        record_a = build_calendar_failure_review(
+            "calendar-source-1",
+            "https://hnbgu.ac.in/exam-calendar.pdf",
+            "calendar-hash",
+            "Examination Schedule",
+            "All AI providers exhausted their quotas.",
+            "B.Sc. Botany Semester III\\nPlant Physiology exam on 18/12/2026",
+            {"status": "FAILED", "provider": "Groq", "model": "test-model", "attempts": [{"status": "429"}]},
+        )
+        record_b = build_calendar_failure_review(
+            "calendar-source-1",
+            "https://hnbgu.ac.in/exam-calendar.pdf",
+            "calendar-hash",
+            "Examination Schedule",
+            "All AI providers exhausted their quotas.",
+            "B.Sc. Botany Semester III\\nPlant Physiology exam on 18/12/2026",
+            {"status": "FAILED", "provider": "Groq", "model": "test-model", "attempts": [{"status": "429"}]},
+        )
+        self.assertEqual(record_a["id"], record_b["id"])
+        self.assertTrue(record_a["id"].startswith("hnbgu_calendar_review_"))
+        self.assertEqual(record_a["proposed_category"], "ACADEMIC_CALENDAR")
+        self.assertEqual(record_a["confidence"], 0)
+        self.assertIn("Moderator", record_a["reason"])
+        self.assertEqual(record_a["extracted_payload"]["review_kind"], "ACADEMIC_CALENDAR")
+        self.assertEqual(record_a["extracted_payload"]["ai_provider"], "Groq")
+        self.assertIn("B.Sc. Botany", record_a["extracted_payload"]["pdf_text_preview"])
+
+    def test_calendar_review_payload_sanitizes_postgres_nul_bytes(self):
+        review = build_calendar_failure_review(
+            "calendar-source-null",
+            "https://hnbgu.ac.in/exam-calendar.pdf",
+            "calendar-null-hash",
+            "Academic Calendar",
+            "AI returned unreadable content.",
+            "B.Sc. Botany\x00 Semester III",
+            {"status": "FAILED", "response": "invalid\x00 response"},
+        )
+        with patch("hnbgu_monitor.SESSION.post") as post:
+            post.return_value.raise_for_status.return_value = None
+            result = publish_structured_academic_content(
+                "https://supabase.example",
+                "service-role",
+                "calendar-source-null",
+                {"assignments": [], "exams": [], "syllabus_topics": [], "review": [review]},
+                replace_records=False,
+            )
+        self.assertEqual(result["review"], 1)
+        row = post.call_args.kwargs["json"][0]
+        self.assertNotIn("\x00", row["extracted_payload"]["pdf_text_preview"])
+        self.assertNotIn("\x00", row["extracted_payload"]["ai_response"])
+        nested = sanitize_postgres_value({"a": ["left\x00right"]})
+        self.assertEqual(nested, {"a": ["leftright"]})
 
     def test_private_ai_failure_review_does_not_replace_previous_validated_records(self):
         class FakeResponse:

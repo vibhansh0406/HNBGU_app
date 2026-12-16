@@ -445,6 +445,63 @@ class AdminRepository @Inject constructor(
     suspend fun loadAcademicReviewQueue(): List<Map<String, Any>> =
         supabaseSync.downloadAcademicReviewQueue()
 
+    suspend fun loadAcademicReviewModerators(): List<Map<String, Any>> =
+        supabaseSync.downloadAcademicReviewModerators()
+
+    suspend fun loadAssignedAcademicReviews(uid: String): List<Map<String, Any>> =
+        supabaseSync.downloadAssignedAcademicReviews(uid)
+
+    suspend fun assignAcademicReview(id: String, moderatorId: String): Boolean =
+        supabaseSync.assignAcademicReview(id, moderatorId)
+
+    suspend fun pushAcademicReviewAssignment(moderatorId: String, reviewId: String): Boolean =
+        supabaseSync.sendPushNotification(
+            title = "Academic document needs your review",
+            body = "A new official HNBGU document has been assigned. Verify the course, semester and academic details.",
+            category = "admin_alert",
+            targetType = "ACADEMIC_REVIEW",
+            targetId = reviewId,
+            sectionKey = "",
+            userIds = listOf(moderatorId)
+        )
+
+    suspend fun pushAcademicReviewSubmissionToOwner(reviewId: String, moderatorNote: String): Boolean =
+        supabaseSync.sendPushNotification(
+            title = "Moderator review submitted",
+            body = moderatorNote.take(900),
+            category = "admin_alert",
+            targetType = "ACADEMIC_REVIEW",
+            targetId = reviewId,
+            sectionKey = "",
+            userIds = listOf("b2b52ade-0fcc-4e1d-9c39-ca284789c960")
+        )
+
+    suspend fun pushAcademicReviewResolutionToModerator(
+        moderatorId: String,
+        reviewId: String,
+        ownerFeedback: String
+    ): Boolean = supabaseSync.sendPushNotification(
+        title = "Academic review task closed",
+        body = ownerFeedback.take(900).ifBlank { "Super Admin has closed the academic review task." },
+        category = "admin_alert",
+        targetType = "ACADEMIC_REVIEW",
+        targetId = reviewId,
+        sectionKey = "",
+        userIds = listOf(moderatorId)
+    )
+
+    suspend fun startAcademicReview(id: String): Boolean =
+        supabaseSync.startAcademicReview(id)
+
+    suspend fun submitAcademicReview(
+        id: String,
+        moderatorNote: String,
+        moderatorResponse: Map<String, Any> = emptyMap()
+    ): Boolean = supabaseSync.submitAcademicReview(id, moderatorNote, moderatorResponse)
+
+    suspend fun resolveAcademicReview(id: String, ownerFeedback: String = ""): Boolean =
+        supabaseSync.resolveAcademicReview(id, ownerFeedback)
+
     suspend fun dismissAcademicReview(id: String): Boolean =
         supabaseSync.dismissAcademicReview(id)
 
