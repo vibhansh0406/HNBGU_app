@@ -8,7 +8,7 @@ from hnbgu_monitor import normalize_monitor_item_row, save_monitor_items
 
 from hnbgu_monitor import (
     allowed_url, build_notice_payload, canonical_url, classify, classify_content, PDF_SESSION,
-    extract_sitemap_locations, find_pdf_link, is_academic_document_candidate,
+    contains_devanagari, is_video_url, extract_sitemap_locations, find_pdf_link, is_academic_document_candidate,
     is_academic_scan_reusable, hide_existing_notice, is_navigation_only_label, is_calendar_event_candidate, is_listing_source_page, is_relevant_source, is_recent_source_item, source_item_key, should_hold_document_for_review, should_suppress_notice_feed, build_live_progress_payload, build_structured_failure_review, is_student_academic_document_candidate,
     parse_date, parse_source_page, dispatch_pending_notifications, publish_notice, build_notification_digest_payload, publish_structured_academic_content, source_version_fingerprint, SESSION, run,
 )
@@ -958,6 +958,64 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertEqual(len(post.call_args_list[2].kwargs["json"]), 1)
 
 
+
+
+    def test_youtube_video_links_are_excluded_from_notice_rows(self):
+        row = BeautifulSoup(
+            '<tr><td>Notice: Recorded Lecture</td>'
+            '<td><a href="https://www.youtube.com/watch?v=abc123">Watch Video</a></td></tr>',
+            "html.parser",
+        ).tr
+        self.assertTrue(is_video_url("https://youtu.be/abc123"))
+        self.assertEqual(find_pdf_link(row, "https://www.hnbgu.ac.in/notification-circulars"), "")
+
+        class FakeResponse:
+            url = "https://www.hnbgu.ac.in/notification-circulars"
+            text = (
+                '<html><table><tr><td>Notice: Recorded Lecture</td>'
+                '<td><a href="https://www.youtube.com/watch?v=abc123">Watch Video</a></td>'
+                '</tr></table></html>'
+            )
+            def close(self):
+                pass
+
+        with patch("hnbgu_monitor.fetch", return_value=FakeResponse()):
+            self.assertEqual(parse_source_page(FakeResponse.url), [])
+
+    def test_hindi_script_notice_titles_are_not_added_to_canonical_feed(self):
+        self.assertTrue(contains_devanagari("प्रवेश परीक्षा सूचना"))
+        self.assertFalse(contains_devanagari("B.Sc. Life Science Date Sheet"))
+
+        class FakeResponse:
+            url = "https://www.hnbgu.ac.in/notification-circulars"
+            text = (
+                '<html><table>'
+                '<tr><td>प्रवेश परीक्षा सूचना</td><td><a href="/hindi-notice.pdf">Download</a></td></tr>'
+                '<tr><td>Revised Examination Date Sheet</td><td><a href="/date-sheet.pdf">Download</a></td></tr>'
+                '</table></html>'
+            )
+            def close(self):
+                pass
+
+        with patch("hnbgu_monitor.fetch", return_value=FakeResponse()):
+            items = parse_source_page(FakeResponse.url)
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]["title"], "Revised Examination Date Sheet")
+
+    def test_notice_payload_refuses_video_and_hindi_source_content(self):
+        base = {
+            "title": "Official update",
+            "source_link": "https://www.youtube.com/watch?v=abc123",
+            "source_page_url": "https://www.hnbgu.ac.in/notification-circulars",
+            "source_last_updated": "16/12/2026",
+        }
+        with self.assertRaisesRegex(ValueError, "YouTube/video"):
+            build_notice_payload(base, "a" * 64, "", "b" * 64, 1, "GENERAL", False)
+
+        base["source_link"] = ""
+        base["title"] = "सूचना और आदेश"
+        with self.assertRaisesRegex(ValueError, "Hindi-script"):
+            build_notice_payload(base, "a" * 64, "", "b" * 64, 1, "GENERAL", False)
 
 if __name__ == "__main__":
     unittest.main()
