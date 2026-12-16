@@ -242,9 +242,9 @@ def is_calendar_event_candidate(title: str, source_url: str = "") -> bool:
     # "Commencement of B.Ed First Semester" and similar official HNBGU
     # notices omit both "calendar" and the phrase "commencement of classes".
     return bool(
-        re.search(r"\\bcommencement\\b", evidence)
-        and re.search(r"\\b(classes?|semester|academic session|course)\\b", evidence)
-        and not re.search(r"\\b(interview|recruitment|appointment|selection)\\b", evidence)
+        re.search(r"\bcommencement\\b", evidence)
+        and re.search(r"\b(classes?|semester|academic session|course)\\b", evidence)
+        and not re.search(r"\b(interview|recruitment|appointment|selection)\\b", evidence)
     )
 
 def is_academic_document_candidate(title: str, source_url: str = "") -> bool:
