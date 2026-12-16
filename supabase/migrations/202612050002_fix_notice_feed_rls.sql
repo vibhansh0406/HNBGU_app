@@ -54,8 +54,8 @@ using (
               and s.section_key = p.college_id || '_' || p.course_id || '_sem' || p.semester || '_sec' || p.section
           ))
           and (coalesce(jsonb_array_length(notices.audience->'sessions'),0)=0 or (
-            nullif(p.academic_session, '') is not null
-            and (notices.audience->'sessions') ? p.academic_session
+            nullif(to_jsonb(p)->>'academic_session', '') is not null
+            and (notices.audience->'sessions') ? (to_jsonb(p)->>'academic_session')
           ))
         )
       )

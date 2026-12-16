@@ -20,9 +20,16 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: 3.5.0
-      - name: Ensure supabase/config.toml
-        run: test -f supabase/config.toml || supabase init --force
+      - name: Ensure Supabase project config
+        run: |
+          set -euo pipefail
+          if [ ! -f supabase/config.jsonc ] && [ ! -f supabase/config.json ] && [ ! -f supabase/config.toml ]; then
+            supabase init --force
+          fi
+          test -f supabase/config.jsonc -o -f supabase/config.json -o -f supabase/config.toml
       - name: Start local stack without replaying migrations
+        env:
+          SUPABASE_DB_PORT: "55322"
         run: |
           set -euo pipefail
           mv supabase/migrations /tmp/campusone-migrations
@@ -31,18 +38,20 @@ jobs:
       - name: Load historical schema baseline
         run: |
           set -euo pipefail
-          DB="postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+          DB="postgresql://postgres:postgres@127.0.0.1:55322/postgres"
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/schema.sql
       - name: Apply recovered and post-baseline migrations
         run: |
           set -euo pipefail
-          DB="postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+          DB="postgresql://postgres:postgres@127.0.0.1:55322/postgres"
           for f in \
             supabase/migrations/20261129040533_campusone_global_delete_tombstones_and_write_policies.sql \
             supabase/migrations/20261129042149_timetable_and_community_delete_tombstones.sql \
             supabase/migrations/202612010001_universal_audience_targeting.sql \
             supabase/migrations/202612010002_timetable_audience_targeting.sql \
             supabase/migrations/202612050001_sync_fingerprint.sql \
+            supabase/migrations/202612050002_fix_notice_feed_rls.sql \
+            supabase/migrations/202612050003_notice_delete_notifications.sql \
             supabase/migrations/202612060001_app_config_and_release_announce.sql \
             supabase/migrations/202612070001_storage_insert_least_privilege.sql \
             supabase/migrations/202612070002_sync_fingerprint_tombstones.sql \
@@ -50,18 +59,20 @@ jobs:
             supabase/migrations/202612150001_hnbgu_academic_intelligence.sql \
             supabase/migrations/20261215082536_fix_hnbgu_auto_notice_student_visibility.sql \
             supabase/migrations/202612160001_university_content_moderation.sql \
-            supabase/migrations/202612160002_hnbgu_notification_digest_outbox.sql \
             supabase/migrations/202612160003_hnbgu_monitor_terminal.sql \
             supabase/migrations/202612160004_hnbgu_monitor_ai_attempts.sql \
             supabase/migrations/202612160005_official_academic_content_routing.sql \
-            supabase/migrations/202612160006_monitor_structured_ai_telemetry.sql; do
+            supabase/migrations/202612160006_monitor_structured_ai_telemetry.sql \
+            supabase/migrations/202612160007_academic_scan_retry_statuses.sql \
+            supabase/migrations/20261216041038_hnbgu_notification_digest_outbox.sql \
+            supabase/migrations/20261216041301_harden_notice_helper_rpc_grants.sql; do
             echo "Applying $f"
             psql "$DB" -v ON_ERROR_STOP=1 -f "$f"
           done
       - name: Assert required objects
         run: |
           set -euo pipefail
-          DB="postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+          DB="postgresql://postgres:postgres@127.0.0.1:55322/postgres"
           q() { psql "$DB" -tA -v ON_ERROR_STOP=1 -c "$1"; }
           fail=0
           check() { if [ "$(q "$2")" != "t" ]; then echo "::error::MISSING/WRONG: $1"; fail=1; else echo "ok: $1"; fi; }
@@ -79,7 +90,8 @@ jobs:
           check "bucket study-resources is PRIVATE"       "select coalesce((select not public from storage.buckets where id='study-resources'), false)"
           check "notice author helper exists" "select to_regprocedure('public.campusone_notice_author_college(text,uuid)') is not null"
           check "notice author helper grants" "select has_function_privilege('authenticated', 'public.campusone_notice_author_college(text,uuid)', 'EXECUTE') and not has_function_privilege('anon', 'public.campusone_notice_author_college(text,uuid)', 'EXECUTE')"
-          check "HNBGU notification outbox" "select to_regclass('public.hnbgu_notification_outbox') is not null"
+          check "notice delete trigger function is not RPC-callable" "select not has_function_privilege('anon','public.campusone_delete_notice_notifications()','EXECUTE') and not has_function_privilege('authenticated','public.campusone_delete_notice_notifications()','EXECUTE') and exists(select 1 from pg_trigger where tgfoid='public.campusone_delete_notice_notifications()'::regprocedure and not tgisinternal)"
+          check "HNBGU notification outbox" "select to_regclass('public.hnbgu_notification_outbox') is not null and (select relrowsecurity from pg_class where oid='public.hnbgu_notification_outbox'::regclass) and has_table_privilege('service_role','public.hnbgu_notification_outbox','SELECT') and not has_table_privilege('anon','public.hnbgu_notification_outbox','SELECT') and not has_table_privilege('authenticated','public.hnbgu_notification_outbox','SELECT')"
           check "HNBGU monitor runs table" "select to_regclass('public.hnbgu_monitor_runs') is not null"
           check "HNBGU monitor run events table" "select to_regclass('public.hnbgu_monitor_run_events') is not null"
           check "HNBGU monitor run items table" "select to_regclass('public.hnbgu_monitor_run_items') is not null"
