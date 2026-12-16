@@ -663,6 +663,7 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertTrue(routed["audience"])
         self.assertFalse(routed["notify"])
         self.assertFalse(routed["important"])
+        self.assertEqual(routed["priority"], "NORMAL")
         self.assertEqual(routed["scope"], "Official HNBGU reference")
 
     def test_exam_centre_reference_is_visible_without_calendar_ai_or_urgent_push(self):
