@@ -1231,8 +1231,8 @@ class SupabaseSyncRepository @Inject constructor(
                 .put("category", category)
                 .put("target_type", targetType)
                 .put("target_id", targetId)
-                .put("section_key", sectionKey)
                 .apply {
+                    if (sectionKey.isNotBlank()) put("section_key", sectionKey)
                     audienceTarget?.let { put("audience_target", org.json.JSONObject(it.toRemoteObject())) }
                     userIds?.let { ids -> put("user_ids", org.json.JSONArray(ids)) }
                 }
