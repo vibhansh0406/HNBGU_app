@@ -747,7 +747,7 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
         title_text, flags=re.IGNORECASE,
     ))
     mixed_btech_programmes = bool(re.search(
-        r"\b(?:b\.?\s*(?:sc|a|com|ed|pharm|h\.?m|p\.?ed|lib)\.?|m\.?\s*ed\.?)\b",
+        r"\b(?:b\.?\s*(?:sc|a|com|ed|pharm|h\.?m|p\.?ed|lib|ca)\.?|b\.?\s*b\.?\s*a\.?|m\.?\s*ed\.?)\b",
         title_text, flags=re.IGNORECASE,
     ))
     specific_btech = any(course_id in BTECH_COURSE_IDS for course_id in matched_courses)
