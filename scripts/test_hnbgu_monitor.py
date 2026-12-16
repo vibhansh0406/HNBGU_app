@@ -1,5 +1,7 @@
+import hashlib
 import unittest
 
+import requests
 from unittest.mock import patch
 
 from bs4 import BeautifulSoup
@@ -10,7 +12,7 @@ from hnbgu_monitor import (
     allowed_url, build_notice_payload, canonical_url, classify, classify_content, PDF_SESSION,
     contains_devanagari, hide_legacy_hindi_auto_notices, is_hindi_locale_url, is_video_url, extract_sitemap_locations, find_pdf_link, is_academic_document_candidate,
     is_academic_scan_reusable, hide_existing_notice, is_navigation_only_label, is_calendar_event_candidate, is_listing_source_page, is_relevant_source, is_recent_source_item, source_item_key, should_hold_document_for_review, should_suppress_notice_feed, build_live_progress_payload, build_structured_failure_review, is_student_academic_document_candidate,
-    parse_date, parse_source_page, dispatch_pending_notifications, publish_notice, build_notification_digest_payload, publish_structured_academic_content, source_version_fingerprint, SESSION, run,
+    parse_date, parse_source_page, dispatch_pending_notifications, publish_notice, build_notification_digest_payload, publish_structured_academic_content, source_version_fingerprint, SESSION, run, upload_pdf,
 )
 
 
@@ -1071,6 +1073,75 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertEqual(
             patch_rows.call_args.kwargs["json"]["notify_students"], False
         )
+
+
+    def test_upload_pdf_retries_transient_520_and_reuses_idempotent_path(self):
+        class FakeResponse:
+            def __init__(self, status_code):
+                self.status_code = status_code
+                self.closed = False
+            def raise_for_status(self):
+                if self.status_code >= 400:
+                    raise RuntimeError(f"HTTP {self.status_code}")
+            def close(self):
+                self.closed = True
+
+        transient = FakeResponse(520)
+        success = FakeResponse(200)
+        pdf_bytes = b"%PDF-1.7 test-content"
+        with patch("hnbgu_monitor.SESSION.post", side_effect=[transient, success]) as post, \\
+             patch("hnbgu_monitor.time.sleep") as sleep:
+            attachment_url, digest = upload_pdf(
+                "https://project.supabase.co", "service-role-test", pdf_bytes
+            )
+
+        expected_digest = hashlib.sha256(pdf_bytes).hexdigest()
+        expected_path = f"official/{expected_digest}.pdf"
+        self.assertEqual(digest, expected_digest)
+        self.assertTrue(attachment_url.endswith(
+            f"/storage/v1/object/authenticated/hnbgu-official-documents/{expected_path}"
+        ))
+        self.assertEqual(post.call_count, 2)
+        self.assertEqual(post.call_args_list[0].kwargs["data"], pdf_bytes)
+        self.assertEqual(post.call_args_list[0].args, post.call_args_list[1].args)
+        self.assertEqual(post.call_args_list[0].kwargs["headers"], post.call_args_list[1].kwargs["headers"])
+        self.assertEqual(post.call_args_list[0].kwargs["headers"]["x-upsert"], "true")
+        self.assertTrue(transient.closed)
+        sleep.assert_called_once_with(1)
+
+    def test_upload_pdf_does_not_retry_permanent_forbidden_response(self):
+        class ForbiddenResponse:
+            status_code = 403
+            def raise_for_status(self):
+                raise RuntimeError("HTTP 403 Forbidden")
+            def close(self):
+                pass
+
+        with patch("hnbgu_monitor.SESSION.post", return_value=ForbiddenResponse()) as post, \\
+             patch("hnbgu_monitor.time.sleep") as sleep:
+            with self.assertRaisesRegex(RuntimeError, "403"):
+                upload_pdf("https://project.supabase.co", "service-role-test", b"%PDF-test")
+
+        post.assert_called_once()
+        sleep.assert_not_called()
+
+    def test_upload_pdf_retries_connection_reset(self):
+        class SuccessResponse:
+            status_code = 200
+            def raise_for_status(self):
+                return None
+            def close(self):
+                pass
+
+        with patch(
+            "hnbgu_monitor.SESSION.post",
+            side_effect=[requests.exceptions.ConnectionError("connection reset"), SuccessResponse()],
+        ) as post, patch("hnbgu_monitor.time.sleep") as sleep:
+            url, digest = upload_pdf("https://project.supabase.co", "service-role-test", b"%PDF-test")
+
+        self.assertTrue(url.endswith(f"/official/{digest}.pdf"))
+        self.assertEqual(post.call_count, 2)
+        sleep.assert_called_once_with(1)
 
 if __name__ == "__main__":
     unittest.main()
