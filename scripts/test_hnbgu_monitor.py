@@ -676,6 +676,16 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertTrue(routed["audience"])
         self.assertFalse(routed["notify"])
 
+    def test_postgraduate_date_sheet_stays_in_private_review(self):
+        title = "M.Sc. Botany Date Sheet Third Semester"
+        classification = classify_content(title, "M.Sc Botany examination schedule")
+        self.assertTrue(classification["audience_review_required"])
+        routed = apply_official_reference_routing(
+            classification, title, "https://www.hnbgu.ac.in/files/msc-botany-date-sheet.pdf"
+        )
+        self.assertTrue(routed["audience_review_required"])
+        self.assertEqual(routed["scope"], classification["scope"])
+
     def test_reference_routing_does_not_override_unrelated_staff_notice_review(self):
         title = "Recruitment of Assistant Registrar"
         classification = classify_content(title, "")
