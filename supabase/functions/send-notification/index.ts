@@ -529,18 +529,37 @@ serve(async (req) => {
       const validatedIds = new Set<string>();
       for (let offset = 0; offset < targetUserIds.length; offset += 500) {
         const idBatch = targetUserIds.slice(offset, offset + 500);
-        // Explicit user_ids are never expanded into a broadcast. Trusted
-        // server calls may target explicitly named profiles; an authenticated
-        // SUPER_ADMIN may target only their own profile. All other callers
-        // remain restricted to student profiles in their own college.
-        const mayTargetExplicitProfiles = isTrustedServer ||
-          (profile?.role === "SUPER_ADMIN" && idBatch.every((id) => id === user?.id));
         const ids = await fetchStudentIds((from, to) => {
           let query = supabase.from("profiles").select("id").in("id", idBatch);
-          if (!mayTargetExplicitProfiles) {
-            query = query
-              .eq("role", "STUDENT")
-              .eq("college_id", profile?.college_id ?? "");
+          if (target_type === "ACADEMIC_REVIEW") {
+            // Academic review tasks are the only client-initiated explicit staff
+            // notification. Super Admin may target approved HNBGU Moderators only;
+            // an approved Moderator may send the return update only to the owner.
+            if (profile?.role === "SUPER_ADMIN") {
+              query = query
+                .eq("role", "MODERATOR")
+                .eq("college_id", profile?.college_id ?? "")
+                .eq("is_moderator_approved", true)
+                .eq("is_suspended", false);
+            } else if (isApprovedModerator) {
+              query = query
+                .eq("id", "b2b52ade-0fcc-4e1d-9c39-ca284789c960")
+                .eq("role", "SUPER_ADMIN")
+                .eq("college_id", profile?.college_id ?? "")
+                .eq("is_suspended", false);
+            } else if (!isTrustedServer) {
+              query = query.eq("id", "__no_allowed_academic_review_recipient__");
+            }
+          } else {
+            // Existing explicit-user rules remain unchanged for every other
+            // notification type; no caller can turn this into a broader broadcast.
+            const mayTargetExplicitProfiles = isTrustedServer ||
+              (profile?.role === "SUPER_ADMIN" && idBatch.every((id) => id === user?.id));
+            if (!mayTargetExplicitProfiles) {
+              query = query
+                .eq("role", "STUDENT")
+                .eq("college_id", profile?.college_id ?? "");
+            }
           }
           return query.order("id", { ascending: true }).range(from, to);
         });
