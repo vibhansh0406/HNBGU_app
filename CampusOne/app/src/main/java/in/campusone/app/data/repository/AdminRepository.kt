@@ -445,6 +445,27 @@ class AdminRepository @Inject constructor(
     suspend fun loadAcademicReviewQueue(): List<Map<String, Any>> =
         supabaseSync.downloadAcademicReviewQueue()
 
+    suspend fun loadAcademicReviewModerators(): List<Map<String, Any>> =
+        supabaseSync.downloadAcademicReviewModerators()
+
+    suspend fun loadAssignedAcademicReviews(uid: String): List<Map<String, Any>> =
+        supabaseSync.downloadAssignedAcademicReviews(uid)
+
+    suspend fun assignAcademicReview(id: String, moderatorId: String): Boolean =
+        supabaseSync.assignAcademicReview(id, moderatorId)
+
+    suspend fun startAcademicReview(id: String): Boolean =
+        supabaseSync.startAcademicReview(id)
+
+    suspend fun submitAcademicReview(
+        id: String,
+        moderatorNote: String,
+        moderatorResponse: Map<String, Any> = emptyMap()
+    ): Boolean = supabaseSync.submitAcademicReview(id, moderatorNote, moderatorResponse)
+
+    suspend fun resolveAcademicReview(id: String, ownerFeedback: String = ""): Boolean =
+        supabaseSync.resolveAcademicReview(id, ownerFeedback)
+
     suspend fun dismissAcademicReview(id: String): Boolean =
         supabaseSync.dismissAcademicReview(id)
 
