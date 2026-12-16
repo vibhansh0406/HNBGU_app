@@ -327,7 +327,9 @@ class CoreCampusRepository @Inject constructor(
         val events = result.getOrThrow().mapNotNull { map ->
             val eventDate = map["event_date"] as? String ?: return@mapNotNull null
             val audience = AudienceTarget.fromRemote(map["audience"])
-            if (audience?.isValid() == true && !audience.matches(profile)) return@mapNotNull null
+            // Calendar rows must carry a valid audience. Missing or malformed
+            // scope is withheld rather than shown across unrelated programmes.
+            if (audience?.isValid() != true || !audience.matches(profile)) return@mapNotNull null
             AcademicCalendarEventEntity(
                 id = map["source_key"] as? String ?: map["id"] as? String ?: return@mapNotNull null,
                 sectionKey = profile.sectionKey,
