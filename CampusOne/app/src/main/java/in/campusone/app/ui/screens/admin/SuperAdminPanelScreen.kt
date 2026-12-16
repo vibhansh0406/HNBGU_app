@@ -75,6 +75,7 @@ enum class SuperAdminSection(val route: String) {
     USERS("USERS"),
     ROLES("ROLES"),
     CONTENT("CONTENT"),
+    DIRECTORY("DIRECTORY"),
     MODERATION("MODERATION"),
     SETTINGS("SETTINGS"),
     AUDIT("AUDIT"),
@@ -224,6 +225,13 @@ fun SuperAdminPanelScreen(
                             icon = Icons.Default.Description,
                             tint = tertiary,
                             onClick = { onOpenSection(SuperAdminSection.CONTENT) }
+                        ),
+                        SectionItem(
+                            title = "Campus Directory",
+                            subtitle = "${state.directory.size} contacts • add, edit and remove official contacts",
+                            icon = Icons.Default.Contacts,
+                            tint = secondary,
+                            onClick = { onOpenSection(SuperAdminSection.DIRECTORY) }
                         )
                     )
                 )
