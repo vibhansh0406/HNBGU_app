@@ -106,6 +106,17 @@ data class NoticeEntity(
     val isHidden: Boolean = false
 )
 
+@Entity(
+    tableName = "notice_read_states",
+    primaryKeys = ["noticeId", "userId"],
+    indices = [Index(value = ["userId"])]
+)
+data class NoticeReadStateEntity(
+    val noticeId: String,
+    val userId: String,
+    val readAtMillis: Long
+)
+
 fun NoticeEntity.toRemoteMap(): Map<String, Any> = mapOf<String, Any>(
     "id" to id,
     "section_key" to sectionKey,
