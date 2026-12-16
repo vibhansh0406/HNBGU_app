@@ -8,7 +8,7 @@ from hnbgu_monitor import normalize_monitor_item_row, save_monitor_items
 
 from hnbgu_monitor import (
     allowed_url, build_notice_payload, canonical_url, classify, classify_content, PDF_SESSION,
-    contains_devanagari, is_video_url, extract_sitemap_locations, find_pdf_link, is_academic_document_candidate,
+    contains_devanagari, is_hindi_locale_url, is_video_url, extract_sitemap_locations, find_pdf_link, is_academic_document_candidate,
     is_academic_scan_reusable, hide_existing_notice, is_navigation_only_label, is_calendar_event_candidate, is_listing_source_page, is_relevant_source, is_recent_source_item, source_item_key, should_hold_document_for_review, should_suppress_notice_feed, build_live_progress_payload, build_structured_failure_review, is_student_academic_document_candidate,
     parse_date, parse_source_page, dispatch_pending_notifications, publish_notice, build_notification_digest_payload, publish_structured_academic_content, source_version_fingerprint, SESSION, run,
 )
@@ -1016,6 +1016,25 @@ class HnbguMonitorTests(unittest.TestCase):
         base["title"] = "सूचना और आदेश"
         with self.assertRaisesRegex(ValueError, "Hindi-script"):
             build_notice_payload(base, "a" * 64, "", "b" * 64, 1, "GENERAL", False)
+
+
+    def test_hindi_localized_hnbgu_pages_are_never_crawled_or_published(self):
+        self.assertTrue(is_hindi_locale_url("https://hnbgu.ac.in/hi/notification-circulars"))
+        self.assertTrue(is_hindi_locale_url("https://hnbgu.ac.in/index.php/hi/academic-calendar"))
+        self.assertFalse(is_hindi_locale_url("https://hnbgu.ac.in/notification-circulars"))
+
+        with patch("hnbgu_monitor.fetch") as fetch_mock:
+            self.assertEqual(parse_source_page("https://hnbgu.ac.in/hi/notification-circulars"), [])
+            fetch_mock.assert_not_called()
+
+        localized_item = {
+            "title": "English text copied from a Hindi page",
+            "source_link": "https://hnbgu.ac.in/sites/default/files/file.pdf",
+            "source_page_url": "https://hnbgu.ac.in/hi/notification-circulars",
+            "source_last_updated": "16/12/2026",
+        }
+        with self.assertRaisesRegex(ValueError, "Hindi-localized"):
+            build_notice_payload(localized_item, "a" * 64, "", "b" * 64, 1, "GENERAL", False)
 
 if __name__ == "__main__":
     unittest.main()
