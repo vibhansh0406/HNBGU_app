@@ -224,8 +224,8 @@ CALENDAR_EVENT_KEYWORDS = (
     # not always under a page or filename containing the word "calendar".
     "commencement of classes", "commencement of academic session",
     "class commencement", "date sheet", "datesheet", "date-sheet",
-    "examination schedule", "exam schedule", "examination time table",
-    "exam time table", "time table", "timetable", "semester examination schedule",
+    "examination schedule", "exam schedule", "examination dates", "exam dates",
+    "examination time table", "exam time table", "time table", "timetable", "semester examination schedule",
 )
 
 ACADEMIC_DOCUMENT_PARSER_VERSION = "2026-12-16-sectioned-tables-v1"
@@ -243,6 +243,7 @@ def is_deterministic_calendar_document(title: str, source_url: str = "") -> bool
     evidence = re.sub(r"[-_/]+", " ", evidence)
     return any(keyword in evidence for keyword in (
         "date sheet", "datesheet", "examination schedule", "exam schedule",
+        "examination dates", "exam dates",
         "examination time table", "exam time table", "time table", "timetable",
         "holiday list", "gazette and restricted holiday",
     ))
