@@ -789,6 +789,37 @@ private fun AssignedAcademicReviewCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            Text(
+                "AI status: ${payload["extraction_status"]?.toString().orEmpty().ifBlank { "Needs manual verification" }}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.SemiBold
+            )
+            val provider = payload["ai_provider"]?.toString().orEmpty()
+            val model = payload["ai_model"]?.toString().orEmpty()
+            if (provider.isNotBlank() || model.isNotBlank()) {
+                Text(
+                    "Provider / model: ${listOf(provider, model).filter { it.isNotBlank() }.joinToString(" / ")}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            val failureReason = payload["failure_reason"]?.toString().orEmpty()
+            if (failureReason.isNotBlank()) {
+                Text(
+                    failureReason,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+            val attempts = payload["ai_attempts"]?.toString().orEmpty()
+            if (attempts.isNotBlank() && attempts != "[]") {
+                Text(
+                    "Fallback attempts: ${attempts.take(800)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             if (sourceUrl.startsWith("https://")) {
                 TextButton(onClick = { runCatching { uriHandler.openUri(sourceUrl) } }) {
                     Text("Open official source")
