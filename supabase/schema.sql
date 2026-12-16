@@ -215,6 +215,7 @@ create table if not exists public.notices (
   attachment_type text not null default 'NONE',
   is_pinned boolean not null default false,
   author_uid text not null default '',
+  posted_by uuid,
   author_name text not null default '',
   author_role text not null default 'CR',
   created_at bigint not null default 0,
