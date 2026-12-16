@@ -395,7 +395,6 @@ class CoreCampusRepository @Inject constructor(
                         remoteSection == "global" || remoteSection == sectionKey
                     }
                 }
-            val readIds = noticeDao.getReadNoticeIds(sectionKey).toSet()
             noticeDao.replaceSectionNotices(sectionKey, remoteNotices.map { map ->
                 NoticeEntity(
                     id = map["id"] as? String ?: "notice_${System.currentTimeMillis()}",
