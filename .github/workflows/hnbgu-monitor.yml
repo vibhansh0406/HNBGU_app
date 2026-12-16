@@ -33,10 +33,10 @@ permissions:
   contents: read
 
 concurrency:
-  # One lock covers scheduled production runs and PR diagnostics. They share
-  # free-tier AI quotas and must not compete or create avoidable HTTP 429s.
-  group: hnbgu-official-monitor
-  cancel-in-progress: false
+  # PR validation has its own short-lived lock; it must not block the scheduled
+  # production monitor. New commits supersede older validation for that PR.
+  group: ${{ github.event_name == 'pull_request' && format('hnbgu-pr-{0}', github.event.pull_request.number) || 'hnbgu-official-monitor' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   monitor:
