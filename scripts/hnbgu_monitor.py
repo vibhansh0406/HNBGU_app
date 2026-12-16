@@ -232,7 +232,7 @@ CALENDAR_EVENT_KEYWORDS = (
     "examination time table", "exam time table", "time table", "timetable", "semester examination schedule",
 )
 
-ACADEMIC_DOCUMENT_PARSER_VERSION = "2026-12-16-ba-bsc-revised-calendar-v2"
+ACADEMIC_DOCUMENT_PARSER_VERSION = "2026-12-16-all-programmes-calendar-backfill-v3"
 
 
 def is_exam_center_document(title: str, source_url: str = "") -> bool:
