@@ -175,15 +175,19 @@ class CoreCampusRepository @Inject constructor(
         if (!supabaseSync.isSyncedEnabled()) return Result.success(Unit)
         return syncMutex.withLock {
             val now = System.currentTimeMillis()
+            // The throttle is account-scoped as well as section-scoped. Switching
+            // students in the same section must still restore that student's
+            // read history immediately.
+            val syncIdentityKey = "${authManager.currentUserId().orEmpty()}:$sectionKey"
             if (!forceRefresh &&
-                sectionKey == lastSyncSectionKey &&
+                syncIdentityKey == lastSyncSectionKey &&
                 now - lastSyncAtMillis < SYNC_THROTTLE_MILLIS
             ) {
                 return@withLock Result.success(Unit)
             }
             runCatching { seedSectionData(sectionKey, forceRefresh) }.also {
                 lastSyncAtMillis = System.currentTimeMillis()
-                lastSyncSectionKey = sectionKey
+                lastSyncSectionKey = syncIdentityKey
             }
         }
     }
