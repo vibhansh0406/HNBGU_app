@@ -6,6 +6,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import `in`.campusone.app.data.local.dao.AcademicCalendarDao
 import `in`.campusone.app.data.local.dao.AttendanceDao
 import `in`.campusone.app.data.local.dao.NoticeDao
+import `in`.campusone.app.data.local.dao.NoticeReadStateDao
 import `in`.campusone.app.data.local.dao.TimetableDao
 import `in`.campusone.app.data.remote.AuthManager
 import `in`.campusone.app.data.remote.FileStore
@@ -17,6 +18,7 @@ import `in`.campusone.app.data.sync.SyncStateStore
 import `in`.campusone.app.data.local.entity.AcademicCalendarEventEntity
 import `in`.campusone.app.data.local.entity.AttendanceLogEntity
 import `in`.campusone.app.data.local.entity.NoticeEntity
+import `in`.campusone.app.data.local.entity.NoticeReadStateEntity
 import `in`.campusone.app.data.local.entity.SubjectEntity
 import `in`.campusone.app.data.local.entity.TimetableSlotEntity
 import `in`.campusone.app.data.preferences.UserPreferencesRepository
@@ -34,6 +36,8 @@ import `in`.campusone.app.util.TimestampUtils
 import `in`.campusone.app.util.security.SecurityUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -50,6 +54,7 @@ class CoreCampusRepository @Inject constructor(
     private val timetableDao: TimetableDao,
     private val academicCalendarDao: AcademicCalendarDao,
     private val noticeDao: NoticeDao,
+    private val noticeReadStateDao: NoticeReadStateDao,
     private val prefs: UserPreferencesRepository,
     private val supabaseClient: SupabaseClient,
     private val supabaseSync: SupabaseSyncRepository,
@@ -345,6 +350,23 @@ class CoreCampusRepository @Inject constructor(
         // a device could wipe its cached notices even though nothing was deleted.
         val noticesResult = supabaseSync.downloadSectionAndGlobalNotices(sectionKey)
         if (noticesResult.isFailure) return false
+        val userId = authManager.currentUserId()?.takeIf { it.isNotBlank() } ?: return false
+        val cloudReadResult = supabaseSync.downloadReadNoticeIds(userId)
+        if (cloudReadResult.isFailure) return false
+        val cloudReadIds = cloudReadResult.getOrThrow()
+        val localReadIds = noticeReadStateDao.getReadNoticeIds(userId).toSet()
+        val readIds = cloudReadIds + localReadIds
+        // Merge offline reads into the cloud rather than letting a sync reset them.
+        val pendingCloudReads = localReadIds - cloudReadIds
+        if (pendingCloudReads.isNotEmpty()) {
+            supabaseSync.uploadReadNoticeIds(userId, pendingCloudReads)
+        }
+        if (cloudReadIds.isNotEmpty()) {
+            val now = System.currentTimeMillis()
+            noticeReadStateDao.upsertReadStates(
+                cloudReadIds.map { NoticeReadStateEntity(it, userId, now) }
+            )
+        }
         run {
             val profile = prefs.userProfile.first()
             val remoteNotices = noticesResult.getOrThrow()
@@ -383,7 +405,9 @@ class CoreCampusRepository @Inject constructor(
                         }, UserRole.CR)
                     },
                     createdAtMillis = TimestampUtils.toEpochMillis(map["created_at"]) ?: System.currentTimeMillis(),
-                    isRead = map["is_read"] == true || map["id"] in readIds,
+                    // Read state is per-user and comes from notice_reads, never the
+                    // shared notices.is_read column.
+                    isRead = map["id"] in readIds,
                     audienceJson = AudienceTarget.fromRemote(map["audience"])?.toJson()
                 )
             })
@@ -610,40 +634,71 @@ class CoreCampusRepository @Inject constructor(
         }
     }
 
-    fun observeNotices(sectionKey: String): Flow<List<NoticeItem>> {
-        return noticeDao.observeNotices(sectionKey).combine(prefs.userProfile) { list, _ ->
-            list.map { entity ->
-                NoticeItem(
-                    id = entity.id,
-                    sectionKey = entity.sectionKey,
-                    title = entity.title,
-                    body = entity.body,
-                    attachmentUrl = entity.attachmentUrl,
-                    attachmentType = entity.attachmentType,
-                    isPinned = entity.isPinned,
-                    category = entity.category,
-                    priority = entity.priority,
-                    isOfficial = entity.isOfficial,
-                    isHidden = entity.isHidden,
-                    authorUid = entity.authorUid,
-                    authorName = entity.authorName,
-                    authorRole = entity.authorRole,
-                    createdAtMillis = entity.createdAtMillis,
-                    isRead = entity.isRead
-                )
+    fun observeNotices(sectionKey: String): Flow<List<NoticeItem>> =
+        prefs.userProfile.flatMapLatest {
+            val userId = authManager.currentUserId().orEmpty()
+            combine(
+                noticeDao.observeNotices(sectionKey),
+                noticeReadStateDao.observeReadNoticeIds(userId)
+            ) { list, readIds ->
+                val readSet = readIds.toSet()
+                list.map { entity ->
+                    NoticeItem(
+                        id = entity.id,
+                        sectionKey = entity.sectionKey,
+                        title = entity.title,
+                        body = entity.body,
+                        attachmentUrl = entity.attachmentUrl,
+                        attachmentType = entity.attachmentType,
+                        isPinned = entity.isPinned,
+                        category = entity.category,
+                        priority = entity.priority,
+                        isOfficial = entity.isOfficial,
+                        isHidden = entity.isHidden,
+                        authorUid = entity.authorUid,
+                        authorName = entity.authorName,
+                        authorRole = entity.authorRole,
+                        createdAtMillis = entity.createdAtMillis,
+                        isRead = entity.id in readSet
+                    )
+                }
             }
         }
-    }
 
     fun observeUnreadNoticeCount(sectionKey: String): Flow<Int> =
-        noticeDao.observeUnreadCount(sectionKey)
+        prefs.userProfile.flatMapLatest {
+            val userId = authManager.currentUserId().orEmpty()
+            combine(
+                noticeDao.observeNotices(sectionKey),
+                noticeReadStateDao.observeReadNoticeIds(userId)
+            ) { notices, readIds ->
+                val readSet = readIds.toSet()
+                notices.count { it.id !in readSet }
+            }
+        }
 
     suspend fun markNoticeRead(noticeId: String) {
+        val userId = authManager.currentUserId()?.takeIf { it.isNotBlank() } ?: return
+        val now = System.currentTimeMillis()
+        noticeReadStateDao.upsertReadStates(
+            listOf(NoticeReadStateEntity(noticeId, userId, now))
+        )
+        // Keep the legacy local flag aligned for older consumers; UI state uses
+        // the new user-scoped table exclusively.
         noticeDao.markNoticeAsRead(noticeId)
+        supabaseSync.uploadReadNoticeIds(userId, listOf(noticeId))
     }
 
     suspend fun markAllNoticesRead(sectionKey: String) {
+        val userId = authManager.currentUserId()?.takeIf { it.isNotBlank() } ?: return
+        val ids = noticeDao.getVisibleNoticeIds(sectionKey)
+        if (ids.isEmpty()) return
+        val now = System.currentTimeMillis()
+        noticeReadStateDao.upsertReadStates(
+            ids.map { NoticeReadStateEntity(it, userId, now) }
+        )
         noticeDao.markAllAsRead(sectionKey)
+        supabaseSync.uploadReadNoticeIds(userId, ids)
     }
 
     /**
