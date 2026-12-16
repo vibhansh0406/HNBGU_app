@@ -1333,7 +1333,7 @@ def monitor_event(api_url: str, service_key: str, run_id: str | None,
         return
     payload = {
         "run_id": run_id, "level": level, "stage": stage,
-        "message": str(message)[:1000], "details": details or {},
+        "message": str(message)[:1000], "details": sanitize_postgres_value(details or {}),
         "created_at": monitor_now_ms(),
     }
     try:
@@ -1929,7 +1929,7 @@ def publish_academic_events(
     response = SESSION.post(
         f"{api_url}/rest/v1/rpc/campusone_replace_academic_document_events",
         headers=supabase_headers(service_key),
-        json={"p_source_document_key": source_document_key, "p_events": events},
+        json=sanitize_postgres_value({"p_source_document_key": source_document_key, "p_events": events}),
         timeout=60,
     )
     response.raise_for_status()
@@ -1947,8 +1947,12 @@ def publish_structured_academic_content(api_url: str, service_key: str, source_d
         response = SESSION.post(
             f"{api_url}/rest/v1/rpc/campusone_publish_academic_content",
             headers=supabase_headers(service_key),
-            json={"p_source_document_key": source_document_key,
-                  "p_assignments": assignments, "p_exams": exams, "p_syllabus_topics": topics},
+            json=sanitize_postgres_value({
+                "p_source_document_key": source_document_key,
+                "p_assignments": assignments,
+                "p_exams": exams,
+                "p_syllabus_topics": topics,
+            }),
             timeout=90,
         )
         response.raise_for_status()
@@ -1964,7 +1968,7 @@ def publish_structured_academic_content(api_url: str, service_key: str, source_d
                 f"{api_url}/rest/v1/academic_content_review_queue",
                 params={"on_conflict": "id"},
                 headers={**supabase_headers(service_key), "Prefer": "resolution=merge-duplicates,return=minimal"},
-                json=batch, timeout=45,
+                json=sanitize_postgres_value(batch), timeout=45,
             )
             response.raise_for_status()
             published["review"] += len(batch)
