@@ -2753,7 +2753,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                                 api_url, service_key, source_key, extracted_events
                             )
                             scan_status = (
-                                "FAILED" if ai_trace.get("status") == "FAILED" or calendar_review_queued
+                                "FAILED" if ai_trace.get("status") == "FAILED" or (calendar_candidate and not extracted_events)
                                 else ("CALENDAR_PARSED" if inserted else "CALENDAR_NO_MATCH")
                             )
                             record_academic_scan(
