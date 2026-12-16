@@ -80,7 +80,8 @@ enum class SuperAdminSection(val route: String) {
     AUDIT("AUDIT"),
     ANALYTICS("ANALYTICS"),
     ACADEMIC("ACADEMIC"),
-    MONITOR("MONITOR")
+    MONITOR("MONITOR"),
+    OPERATIONS("OPERATIONS")
 }
 
 /**
@@ -224,6 +225,22 @@ fun SuperAdminPanelScreen(
                             icon = Icons.Default.Description,
                             tint = tertiary,
                             onClick = { onOpenSection(SuperAdminSection.CONTENT) }
+                        )
+                    )
+                )
+            }
+
+            item {
+                SectionGroup(
+                    title = "CAMPUS OPERATIONS",
+                    subtitle = "Full access to the operational Admin Portal",
+                    items = listOf(
+                        SectionItem(
+                            title = "Full Admin Operations",
+                            subtitle = "Notices, assignments, exams, timetable, events, directory and all campus tools",
+                            icon = Icons.Default.School,
+                            tint = primary,
+                            onClick = { onOpenSection(SuperAdminSection.OPERATIONS) }
                         )
                     )
                 )
