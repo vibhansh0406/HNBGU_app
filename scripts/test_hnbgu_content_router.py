@@ -163,5 +163,65 @@ class AcademicContentValidationTests(unittest.TestCase):
         self.assertEqual(len(result["review"]), 1)
 
 
+    def test_source_subject_code_recovers_explicit_bba_semester_heading(self):
+        source = (
+            "Revised Date Sheet. Old Date & Time. "
+            "BBA VII 937145 Business Policy & Strategies "
+            "16/12/2026 02.00PM to 05.00PM. "
+            "B.Sc (IT) II Sem 613111 Data Structure 16/12/2026."
+        )
+        raw = {"exams": [{
+            "exam_title": "Business Policy & Strategies",
+            "date": "2026-12-16",
+            "time": "02.00PM to 05.00PM",
+            "subject_code": "937145",
+            "confidence": 0.96,
+        }]}
+        result = validate_academic_content(
+            raw, source, "Revised Date Sheet for Professional Courses",
+            "source-doc-bba-vii", "https://www.hnbgu.ac.in/revised.pdf", "hash-bba-vii",
+        )
+        self.assertEqual(len(result["exams"]), 1)
+        self.assertEqual(result["exams"][0]["audience"]["courseIds"], ["bba"])
+        self.assertEqual(result["exams"][0]["audience"]["semesters"], [7])
+        self.assertEqual(result["review"], [])
+
+    def test_unmapped_bsc_it_row_is_not_inferred_as_previous_bba_heading(self):
+        source = (
+            "BBA VII 937145 Business Policy & Strategies 16/12/2026. "
+            "B.Sc (IT) II Sem 613111 Data Structure 16/12/2026."
+        )
+        raw = {"exams": [{
+            "exam_title": "Data Structure",
+            "date": "2026-12-16",
+            "subject_code": "613111",
+            "confidence": 0.97,
+        }]}
+        result = validate_academic_content(
+            raw, source, "Revised Date Sheet for Professional Courses",
+            "source-doc-bsc-it", "https://www.hnbgu.ac.in/revised.pdf", "hash-bsc-it",
+        )
+        self.assertEqual(result["exams"], [])
+        self.assertEqual(len(result["review"]), 1)
+
+    def test_unmapped_mba_row_does_not_inherit_previous_bba_scope(self):
+        source = (
+            "BBA VII 937145 Business Policy & Strategies 16/12/2026. "
+            "MBA (IB) III Semester 933176 Financial Derivative and Risk Management 19/12/2026."
+        )
+        raw = {"exams": [{
+            "exam_title": "Financial Derivative and Risk Management",
+            "date": "2026-12-19",
+            "subject_code": "933176",
+            "confidence": 0.97,
+        }]}
+        result = validate_academic_content(
+            raw, source, "Professional Courses Date Sheet",
+            "source-doc-mba", "https://www.hnbgu.ac.in/revised.pdf", "hash-mba",
+        )
+        self.assertEqual(result["exams"], [])
+        self.assertEqual(len(result["review"]), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
