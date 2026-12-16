@@ -7,6 +7,7 @@ Low-confidence or ambiguous proposals are returned for review, never published.
 from __future__ import annotations
 
 import hashlib
+import re
 import json
 from datetime import date, datetime, timezone
 from typing import Any
