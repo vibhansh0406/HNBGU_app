@@ -301,7 +301,8 @@ begin
       v_moderator_id,
       'ACADEMIC_REVIEW',
       'Academic review task closed',
-      coalesce(nullif(v_title, ''), 'Your reviewed document') || ' has been closed by Super Admin.',
+      coalesce(nullif(v_title, ''), 'Your reviewed document') || ' has been closed by Super Admin. '
+        || coalesce(nullif(left(btrim(p_owner_feedback), 700), ''), 'No additional feedback was added.'),
       'ACADEMIC_REVIEW',
       p_review_id,
       false,
