@@ -830,6 +830,7 @@ MoreSubScreen.ADMIN_PANEL -> AdminHubScreen(
                         adminState, adminViewModel, onBack = { onNavigate(MoreSubScreen.SUPER_ADMIN) }
                     )
                     MoreSubScreen.HUB -> Unit
+                    else -> Unit
                 }
             }
         }
