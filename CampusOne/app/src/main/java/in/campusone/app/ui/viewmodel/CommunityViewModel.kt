@@ -93,6 +93,7 @@ class CommunityViewModel @Inject constructor(
                     _uiState.update { it.copy(notifications = notifications) }
                 }
             }
+        }
     }
 
     fun selectMode(mode: CommunityMode) {
