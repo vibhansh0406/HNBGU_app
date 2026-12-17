@@ -456,4 +456,27 @@
     <string name="att2_increase">%1$s बढ़ाएं</string>
     <string name="notice_view_pdf">PDF देखें</string>
     <string name="notice_loading_pdf">PDF लोड हो रहा है…</string>
+    <!-- Timetable > Academic calendar -->
+    <string name="cal_title">शैक्षणिक तिथियाँ</string>
+    <string name="cal_today">आज</string>
+    <string name="cal_prev_month">पिछला महीना</string>
+    <string name="cal_next_month">अगला महीना</string>
+    <string name="cal_filter_all">सभी</string>
+    <string name="cal_type_exam">परीक्षाएँ</string>
+    <string name="cal_type_deadline">अंतिम तिथियाँ</string>
+    <string name="cal_type_holiday">छुट्टियाँ</string>
+    <string name="cal_type_other">अन्य</string>
+    <string name="cal_nothing_scheduled">इस तारीख़ को कुछ निर्धारित नहीं है।</string>
+    <string name="cal_up_next">आगे आने वाली</string>
+    <string name="cal_official">HNBGU आधिकारिक</string>
+    <string name="cal_campus">कैम्पस</string>
+    <string name="cal_university_wide">पूरे विश्वविद्यालय के लिए</string>
+    <string name="cal_semester">सेमेस्टर %1$d</string>
+    <string name="cal_rel_today">आज</string>
+    <string name="cal_rel_tomorrow">कल</string>
+    <string name="cal_rel_in_days">%1$d दिन बाद</string>
+    <string name="cal_empty_title">अभी कोई शैक्षणिक तिथि नहीं</string>
+    <string name="cal_empty_message">सत्यापित होने के बाद परीक्षा, अंतिम तिथियाँ और छुट्टियाँ यहाँ दिखेंगी।</string>
+    <plurals name="cal_item_count"><item quantity="one">%1$d आइटम</item><item quantity="other">%1$d आइटम</item></plurals>
+    <plurals name="cal_event_count"><item quantity="one">%1$d इवेंट</item><item quantity="other">%1$d इवेंट</item></plurals>
 </resources>
