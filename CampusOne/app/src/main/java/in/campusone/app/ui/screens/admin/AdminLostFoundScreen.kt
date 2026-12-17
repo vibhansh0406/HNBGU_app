@@ -1,4 +1,6 @@
 package `in`.campusone.app.ui.screens.admin
+import androidx.compose.ui.res.stringResource
+import `in`.campusone.app.R
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -57,7 +59,7 @@ fun AdminLostFoundScreen(
     Scaffold(
         topBar = {
             C1AppBar(
-                title = "Lost & Found",
+                title = stringResource(R.string.campus_lf_title),
                 onBack = onBack
             )
         },
@@ -91,7 +93,7 @@ fun AdminLostFoundScreen(
                             Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                                 if (!item.isResolved) {
                                     C1Button(
-                                        text = "Resolve",
+                                        text = stringResource(R.string.admin_resolve),
                                         onClick = { viewModel.resolveLostFound(item.id) },
                                         intent = C1ButtonIntent.PRIMARY
                                     )
@@ -114,9 +116,9 @@ fun AdminLostFoundScreen(
 
     if (pendingDelete != null) {
         C1Dialog(
-            title = "Delete Lost & Found item?",
+            title = stringResource(R.string.admin_delete_lf_title),
             onDismiss = { pendingDelete = null },
-            confirmLabel = "Delete",
+            confirmLabel = stringResource(R.string.action_delete),
             onConfirm = {
                 pendingDelete?.let { viewModel.deleteLostFound(it.id) }
                 pendingDelete = null

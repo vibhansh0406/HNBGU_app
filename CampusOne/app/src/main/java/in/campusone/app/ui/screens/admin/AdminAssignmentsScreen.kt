@@ -1,4 +1,6 @@
 package `in`.campusone.app.ui.screens.admin
+import androidx.compose.ui.res.stringResource
+import `in`.campusone.app.R
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -39,7 +41,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import `in`.campusone.app.R
 import `in`.campusone.app.data.local.entity.AssignmentEntity
 import `in`.campusone.app.domain.model.AudienceTarget
 import `in`.campusone.app.domain.model.UserRole
@@ -94,7 +95,7 @@ fun AdminAssignmentsScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             C1AppBar(
-                title = "Manage Assignments",
+                title = stringResource(R.string.admin_manage_assignments),
                 onBack = onBack
             )
         },
@@ -263,7 +264,7 @@ private fun AssignmentDialog(
     onSave: () -> Unit
 ) {
     C1Dialog(
-        title = "Assignment",
+        title = stringResource(R.string.admin_assignment_dialog),
         onDismiss = onDismiss,
         confirmLabel = "Save",
         onConfirm = onSave,
@@ -275,21 +276,21 @@ private fun AssignmentDialog(
                 C1TextField(
                     value = subjectTag,
                     onValueChange = onSubjectTagChange,
-                    label = "Subject Tag (e.g. OS • CS302)",
+                    label = stringResource(R.string.admin_subject_tag_hint),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 C1TextField(
                     value = title,
                     onValueChange = onTitleChange,
-                    label = "Title",
+                    label = stringResource(R.string.admin_title_field),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 C1TextField(
                     value = description,
                     onValueChange = onDescriptionChange,
-                    label = "Description",
+                    label = stringResource(R.string.campus_field_description),
                     singleLine = false,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -302,10 +303,10 @@ private fun AssignmentDialog(
                         lockedCourseId = lockedCourseId
                     )
                 } else {
-                    Text("Audience: Your assigned academic section", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.admin_audience_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                    Text("Priority", style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.admin_priority), style = MaterialTheme.typography.bodyMedium)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
                         listOf("HIGH", "MEDIUM", "LOW").forEach { p ->
                             `in`.campusone.app.ui.components.C1FilterChip(
@@ -319,7 +320,7 @@ private fun AssignmentDialog(
                 C1TextField(
                     value = dueDate,
                     onValueChange = onDueDateChange,
-                    label = "Due Date (e.g. In 3 days • 05:00 PM)",
+                    label = stringResource(R.string.admin_due_hint),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )

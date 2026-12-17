@@ -1,4 +1,6 @@
 package `in`.campusone.app.ui.screens.admin
+import androidx.compose.ui.res.stringResource
+import `in`.campusone.app.R
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -46,7 +48,7 @@ fun AdminDirectoryScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Campus Directory") },
+                title = { Text(stringResource(R.string.campus_directory_title)) },
                 navigationIcon = {
                     C1IconButton(onClick = onBack, contentDescription = "Back") {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)

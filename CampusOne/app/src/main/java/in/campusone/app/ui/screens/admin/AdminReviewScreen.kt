@@ -1,4 +1,6 @@
 package `in`.campusone.app.ui.screens.admin
+import androidx.compose.ui.res.stringResource
+import `in`.campusone.app.R
 import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.components.C1ButtonIntent
 import `in`.campusone.app.ui.components.C1IconButton
@@ -42,7 +44,7 @@ fun AdminReviewScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Review Center") },
+                title = { Text(stringResource(R.string.admin_review_center)) },
                 navigationIcon = {
                     C1IconButton(onClick = onBack, contentDescription = "Back") {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
@@ -62,14 +64,14 @@ fun AdminReviewScreen(
             item {
                 Column {
                     Text(
-                        text = "Reported content",
+                        text = stringResource(R.string.admin_reported_content),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                         color = extendedColors.brandForeground
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Review resources, clubs and events reported by students or moderators.",
+                        text = stringResource(R.string.admin_review_hint),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -79,7 +81,7 @@ fun AdminReviewScreen(
             if (uiState.flaggedContent.isEmpty()) {
                 item {
                     Text(
-                        text = "Nothing to review. The queue is clear.",
+                        text = stringResource(R.string.admin_review_empty),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -130,12 +132,12 @@ private fun ReviewCard(
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 C1Button(
-                    text = "Keep visible",
+                    text = stringResource(R.string.admin_keep_visible),
                     onClick = onKeep,
                     intent = C1ButtonIntent.GHOST
                 )
                 C1Button(
-                    text = "Hide",
+                    text = stringResource(R.string.attendance_hide),
                     onClick = onHide,
                     intent = C1ButtonIntent.GHOST
                 )
