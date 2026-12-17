@@ -514,4 +514,28 @@
     <string name="att2_increase">Increase %1$s</string>
     <string name="notice_view_pdf">View PDF</string>
     <string name="notice_loading_pdf">Loading PDF…</string>
+
+    <!-- Timetable > Academic calendar -->
+    <string name="cal_title">Academic dates</string>
+    <string name="cal_today">Today</string>
+    <string name="cal_prev_month">Previous month</string>
+    <string name="cal_next_month">Next month</string>
+    <string name="cal_filter_all">All</string>
+    <string name="cal_type_exam">Exams</string>
+    <string name="cal_type_deadline">Deadlines</string>
+    <string name="cal_type_holiday">Holidays</string>
+    <string name="cal_type_other">Other</string>
+    <string name="cal_nothing_scheduled">Nothing scheduled for this date.</string>
+    <string name="cal_up_next">Up next</string>
+    <string name="cal_official">HNBGU official</string>
+    <string name="cal_campus">Campus</string>
+    <string name="cal_university_wide">University-wide</string>
+    <string name="cal_semester">Semester %1$d</string>
+    <string name="cal_rel_today">Today</string>
+    <string name="cal_rel_tomorrow">Tomorrow</string>
+    <string name="cal_rel_in_days">In %1$d days</string>
+    <string name="cal_empty_title">No academic dates yet</string>
+    <string name="cal_empty_message">Official exam dates, deadlines and holidays will appear here once verified.</string>
+    <plurals name="cal_item_count"><item quantity="one">%1$d item</item><item quantity="other">%1$d items</item></plurals>
+    <plurals name="cal_event_count"><item quantity="one">%1$d event</item><item quantity="other">%1$d events</item></plurals>
 </resources>
