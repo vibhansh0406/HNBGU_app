@@ -1,4 +1,6 @@
 package `in`.campusone.app.ui.screens.admin
+import `in`.campusone.app.ui.components.C1IconButton
+import `in`.campusone.app.ui.components.C1ListRow
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,7 +27,6 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -34,7 +35,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import `in`.campusone.app.R
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.theme.C1Height
 import `in`.campusone.app.ui.theme.extendedColors
@@ -72,8 +75,8 @@ fun AdminHubScreen(
             TopAppBar(
                 title = { Text(title) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    C1IconButton(onClick = onBack, contentDescription = stringResource(R.string.action_back)) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
                     }
                 }
             )
@@ -99,27 +102,18 @@ fun AdminHubScreen(
                     items = visibleActions,
                     key = { it.route }
                 ) { action ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(onClick = { onNavigate(action.route) })
-                            .height(C1Height.listRow)
-                    ) {
-                        Icon(
-                            imageVector = actionIcon(action.route),
-                            contentDescription = action.label,
-                            tint = extendedColors.brandForeground,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        androidx.compose.foundation.layout.Spacer(
-                            modifier = Modifier.width(C1Spacing.md)
-                        )
-                        Text(
-                            text = action.label,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
+                    C1ListRow(
+                        title = stringResource(action.labelRes),
+                        leading = {
+                            Icon(
+                                imageVector = actionIcon(action.route),
+                                contentDescription = stringResource(action.labelRes),
+                                tint = extendedColors.brandForeground,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        },
+                        onClick = { onNavigate(action.route) }
+                    )
                 }
             }
         }
@@ -127,23 +121,23 @@ fun AdminHubScreen(
 }
 
 private val adminActions = listOf(
-    AdminAction(route = "SUBJECTS", label = "Subjects", permission = null),
-    AdminAction(route = "TIMETABLE", label = "Timetable", permission = AdminPermission.MANAGE_TIMETABLE),
-    AdminAction(route = "NOTICES", label = "Notices", permission = AdminPermission.MANAGE_NOTICES),
-    AdminAction(route = "ASSIGNMENTS", label = "Assignments", permission = null),
-    AdminAction(route = "EXAMS", label = "Exams", permission = null),
-    AdminAction(route = "CLUBS", label = "Clubs", permission = null),
-    AdminAction(route = "EVENTS", label = "Events", permission = AdminPermission.MANAGE_EVENTS),
-    AdminAction(route = "LOST_FOUND", label = "Lost & Found", permission = null),
-    AdminAction(route = "DIRECTORY", label = "Directory", permission = null),
-    AdminAction(route = "USERS", label = "Users", permission = AdminPermission.VIEW_USERS),
-    AdminAction(route = "REVIEW", label = "Reports & Review", permission = AdminPermission.MODERATE_REPORTS),
-    AdminAction(route = "HELP", label = "Help Center", permission = null)
+    AdminAction(route = "SUBJECTS", labelRes = R.string.admin_hub_subjects, permission = null),
+    AdminAction(route = "TIMETABLE", labelRes = R.string.admin_hub_timetable, permission = AdminPermission.MANAGE_TIMETABLE),
+    AdminAction(route = "NOTICES", labelRes = R.string.admin_hub_notices, permission = AdminPermission.MANAGE_NOTICES),
+    AdminAction(route = "ASSIGNMENTS", labelRes = R.string.admin_hub_assignments, permission = null),
+    AdminAction(route = "EXAMS", labelRes = R.string.admin_hub_exams, permission = null),
+    AdminAction(route = "CLUBS", labelRes = R.string.admin_hub_clubs, permission = null),
+    AdminAction(route = "EVENTS", labelRes = R.string.admin_hub_events, permission = AdminPermission.MANAGE_EVENTS),
+    AdminAction(route = "LOST_FOUND", labelRes = R.string.admin_hub_lost_found, permission = null),
+    AdminAction(route = "DIRECTORY", labelRes = R.string.admin_hub_directory, permission = null),
+    AdminAction(route = "USERS", labelRes = R.string.admin_hub_users, permission = AdminPermission.VIEW_USERS),
+    AdminAction(route = "REVIEW", labelRes = R.string.admin_hub_review, permission = AdminPermission.MODERATE_REPORTS),
+    AdminAction(route = "HELP", labelRes = R.string.admin_hub_help, permission = null)
 )
 
 private data class AdminAction(
     val route: String,
-    val label: String,
+    @androidx.annotation.StringRes val labelRes: Int,
     val permission: AdminPermission?
 )
 

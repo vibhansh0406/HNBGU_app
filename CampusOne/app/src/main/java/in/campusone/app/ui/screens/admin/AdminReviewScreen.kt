@@ -1,4 +1,9 @@
 package `in`.campusone.app.ui.screens.admin
+import androidx.compose.ui.res.stringResource
+import `in`.campusone.app.R
+import `in`.campusone.app.ui.components.C1Button
+import `in`.campusone.app.ui.components.C1ButtonIntent
+import `in`.campusone.app.ui.components.C1IconButton
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,11 +21,9 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -41,10 +44,10 @@ fun AdminReviewScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Review Center") },
+                title = { Text(stringResource(R.string.admin_review_center)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    C1IconButton(onClick = onBack, contentDescription = "Back") {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
                     }
                 }
             )
@@ -61,14 +64,14 @@ fun AdminReviewScreen(
             item {
                 Column {
                     Text(
-                        text = "Reported content",
+                        text = stringResource(R.string.admin_reported_content),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                         color = extendedColors.brandForeground
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Review resources, clubs and events reported by students or moderators.",
+                        text = stringResource(R.string.admin_review_hint),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -78,7 +81,7 @@ fun AdminReviewScreen(
             if (uiState.flaggedContent.isEmpty()) {
                 item {
                     Text(
-                        text = "Nothing to review. The queue is clear.",
+                        text = stringResource(R.string.admin_review_empty),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -128,8 +131,16 @@ private fun ReviewCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = onKeep) { Text("Keep visible") }
-                TextButton(onClick = onHide) { Text("Hide") }
+                C1Button(
+                    text = stringResource(R.string.admin_keep_visible),
+                    onClick = onKeep,
+                    intent = C1ButtonIntent.GHOST
+                )
+                C1Button(
+                    text = stringResource(R.string.attendance_hide),
+                    onClick = onHide,
+                    intent = C1ButtonIntent.GHOST
+                )
             }
         }
     }

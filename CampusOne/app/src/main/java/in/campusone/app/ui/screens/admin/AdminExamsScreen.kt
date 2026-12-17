@@ -1,4 +1,6 @@
 package `in`.campusone.app.ui.screens.admin
+import androidx.compose.ui.res.stringResource
+import `in`.campusone.app.R
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -8,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -15,14 +18,11 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,14 +33,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import `in`.campusone.app.R
 import `in`.campusone.app.data.local.entity.ExamEntity
 import `in`.campusone.app.ui.components.C1AppBar
-import `in`.campusone.app.ui.components.C1Button
-import `in`.campusone.app.ui.components.C1ButtonIntent
+import `in`.campusone.app.ui.components.C1Dialog
 import `in`.campusone.app.ui.components.C1ElevatedCard
+import `in`.campusone.app.ui.components.C1Fab
 import `in`.campusone.app.ui.components.C1TextField
 import `in`.campusone.app.ui.components.C1Tone
+import `in`.campusone.app.ui.components.C1IconButton
+import `in`.campusone.app.ui.components.rememberIsScrollingUp
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.theme.extendedColors
 import `in`.campusone.app.ui.viewmodel.AdminViewModel
@@ -64,30 +65,35 @@ fun AdminExamsScreen(
     var examDate by rememberSaveable { mutableStateOf("") }
     var examTime by rememberSaveable { mutableStateOf("") }
     var venue by rememberSaveable { mutableStateOf("") }
+    val listState = rememberLazyListState()
 
     Scaffold(
         topBar = {
             C1AppBar(
-                title = "Manage Exams",
+                title = stringResource(R.string.admin_manage_exams),
                 onBack = onBack
             )
         },
         floatingActionButton = {
-            androidx.compose.material3.FloatingActionButton(onClick = {
-                editingExam = null
-                subjectCode = ""
-                subjectName = ""
-                examTitle = ""
-                examDate = ""
-                examTime = ""
-                venue = ""
-                showDialog = true
-            }) {
-                Icon(Icons.Default.Add, contentDescription = "Add Exam")
-            }
+            C1Fab(
+                onClick = {
+                    editingExam = null
+                    subjectCode = ""
+                    subjectName = ""
+                    examTitle = ""
+                    examDate = ""
+                    examTime = ""
+                    venue = ""
+                    showDialog = true
+                },
+                icon = Icons.Default.Add,
+                contentDescription = "Add Exam",
+                visible = listState.rememberIsScrollingUp()
+            )
         }
     ) { padding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = C1Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
         ) {
@@ -115,7 +121,7 @@ fun AdminExamsScreen(
                             Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = extendedColors.brandForeground)
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                            IconButton(onClick = {
+                            C1IconButton(onClick = {
                                 editingExam = exam
                                 subjectCode = exam.subjectCode
                                 subjectName = exam.subjectName
@@ -124,11 +130,11 @@ fun AdminExamsScreen(
                                 examTime = exam.examTimeFormatted
                                 venue = exam.roomOrCenter
                                 showDialog = true
-                            }) {
-                                Icon(Icons.Default.Edit, contentDescription = "Edit")
+                            }, contentDescription = "Edit") {
+                                Icon(Icons.Default.Edit, contentDescription = null)
                             }
-                            IconButton(onClick = { viewModel.deleteExam(exam.id) }) {
-                                Icon(Icons.Default.Delete, contentDescription = "Delete")
+                            C1IconButton(onClick = { viewModel.deleteExam(exam.id) }, contentDescription = "Delete") {
+                                Icon(Icons.Default.Delete, contentDescription = null)
                             }
                         }
                     }
@@ -193,71 +199,59 @@ private fun ExamDialog(
     onDismiss: () -> Unit,
     onSave: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Exam", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) },
-        text = {
+    C1Dialog(
+        title = stringResource(R.string.admin_exam_dialog),
+        onDismiss = onDismiss,
+        confirmLabel = "Save",
+        onConfirm = onSave,
+        dismissLabel = "Cancel",
+        confirmEnabled = subjectCode.isNotBlank() && subjectName.isNotBlank(),
+        dismissOnClickOutside = false,
+        content = {
             Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                 C1TextField(
                     value = subjectCode,
                     onValueChange = onSubjectCodeChange,
-                    label = "Subject Code",
+                    label = stringResource(R.string.exams_field_subject_code),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 C1TextField(
                     value = subjectName,
                     onValueChange = onSubjectNameChange,
-                    label = "Subject Name",
+                    label = stringResource(R.string.exams_field_subject_name),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 C1TextField(
                     value = examTitle,
                     onValueChange = onExamTitleChange,
-                    label = "Exam Title",
+                    label = stringResource(R.string.admin_exam_title_field),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 C1TextField(
                     value = examDate,
                     onValueChange = onExamDateChange,
-                    label = "Date (YYYY-MM-DD)",
+                    label = stringResource(R.string.admin_exam_date_field),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 C1TextField(
                     value = examTime,
                     onValueChange = onExamTimeChange,
-                    label = "Time",
+                    label = stringResource(R.string.admin_time_field),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 C1TextField(
                     value = venue,
                     onValueChange = onVenueChange,
-                    label = "Venue / Hall",
+                    label = stringResource(R.string.admin_venue_hall),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-        },
-        confirmButton = {
-            C1Button(
-                text = "Save",
-                onClick = onSave,
-                intent = C1ButtonIntent.PRIMARY,
-                enabled = subjectCode.isNotBlank() && subjectName.isNotBlank(),
-                modifier = Modifier.fillMaxWidth()
-            )
-        },
-        dismissButton = {
-            C1Button(
-                text = "Cancel",
-                onClick = onDismiss,
-                intent = C1ButtonIntent.GHOST,
-                modifier = Modifier.fillMaxWidth()
-            )
         }
     )
 }

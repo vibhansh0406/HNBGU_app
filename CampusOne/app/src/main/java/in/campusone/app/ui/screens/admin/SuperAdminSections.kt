@@ -10,14 +10,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -26,21 +23,18 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -71,6 +65,9 @@ import `in`.campusone.app.domain.model.AudienceTarget
 import `in`.campusone.app.domain.model.UserRole
 import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.components.C1ButtonIntent
+import `in`.campusone.app.ui.components.C1IconButton
+import `in`.campusone.app.ui.components.C1Dialog
+import `in`.campusone.app.ui.components.C1Fab
 import `in`.campusone.app.ui.components.AudienceTargetingSelector
 import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.C1TextField
@@ -113,19 +110,21 @@ fun SuperAdminUsersScreen(
     val canManageUsers = uiState.identity.can(AdminPermission.MANAGE_USERS)
     val canManageRoles = uiState.identity.can(AdminPermission.MANAGE_ROLES)
 
-    val filtered = uiState.users.filter { user ->
-        val matchesQuery = query.isBlank() ||
-            user.name.contains(query, ignoreCase = true) ||
-            user.email.contains(query, ignoreCase = true) ||
-            user.collegeName.contains(query, ignoreCase = true) ||
-            user.courseName.contains(query, ignoreCase = true)
-        val matchesRole = roleFilter == null || user.role == roleFilter
-        val matchesStatus = when (statusFilter) {
-            "ACTIVE" -> !user.isSuspended
-            "SUSPENDED" -> user.isSuspended
-            else -> true
+    val filtered = remember(uiState.users, query, roleFilter, statusFilter) {
+        uiState.users.filter { user ->
+            val matchesQuery = query.isBlank() ||
+                user.name.contains(query, ignoreCase = true) ||
+                user.email.contains(query, ignoreCase = true) ||
+                user.collegeName.contains(query, ignoreCase = true) ||
+                user.courseName.contains(query, ignoreCase = true)
+            val matchesRole = roleFilter == null || user.role == roleFilter
+            val matchesStatus = when (statusFilter) {
+                "ACTIVE" -> !user.isSuspended
+                "SUSPENDED" -> user.isSuspended
+                else -> true
+            }
+            matchesQuery && matchesRole && matchesStatus
         }
-        matchesQuery && matchesRole && matchesStatus
     }
 
     Scaffold(
@@ -133,16 +132,16 @@ fun SuperAdminUsersScreen(
             TopAppBar(
                 title = { Text("User management") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    C1IconButton(onClick = onBack, contentDescription = "Back") {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
                     }
                 },
                 actions = {
-                    IconButton(onClick = {
+C1IconButton(onClick = {
                         viewModel.refreshRemoteData()
                         viewModel.refreshAssignedAcademicReviews()
-                    }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh")
+                    }, contentDescription = "Refresh") {
+                        Icon(Icons.Default.Refresh, contentDescription = null)
                     }
                 }
             )
@@ -267,10 +266,19 @@ fun SuperAdminUsersScreen(
     }
 
     confirmSuspend?.let { user ->
-        AlertDialog(
-            onDismissRequest = { confirmSuspend = null },
-            title = { Text(if (user.isSuspended) "Reactivate account?" else "Suspend account?") },
-            text = {
+        C1Dialog(
+            title = if (user.isSuspended) "Reactivate account?" else "Suspend account?",
+            onDismiss = { confirmSuspend = null },
+            confirmLabel = if (user.isSuspended) "Reactivate" else "Suspend",
+            onConfirm = {
+                viewModel.setUserSuspended(user.uid, !user.isSuspended)
+                confirmSuspend = null
+                selected = null
+            },
+            confirmIntent = if (user.isSuspended) C1ButtonIntent.PRIMARY else C1ButtonIntent.DANGER,
+            dismissLabel = "Cancel",
+            dismissOnClickOutside = false,
+            content = {
                 Text(
                     if (user.isSuspended) {
                         "${user.email} will regain access with the STUDENT role."
@@ -279,39 +287,28 @@ fun SuperAdminUsersScreen(
                             "This is recorded in the audit log."
                     }
                 )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.setUserSuspended(user.uid, !user.isSuspended)
-                    confirmSuspend = null
-                    selected = null
-                }) { Text(if (user.isSuspended) "Reactivate" else "Suspend") }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmSuspend = null }) { Text("Cancel") }
             }
         )
     }
 
     confirmRemove?.let { user ->
-        AlertDialog(
-            onDismissRequest = { confirmRemove = null },
-            title = { Text("Remove user?") },
-            text = {
+        C1Dialog(
+            title = "Remove user?",
+            onDismiss = { confirmRemove = null },
+            confirmLabel = "Remove",
+            onConfirm = {
+                viewModel.removeUser(user.uid)
+                confirmRemove = null
+                selected = null
+            },
+            confirmIntent = C1ButtonIntent.DANGER,
+            dismissLabel = "Cancel",
+            dismissOnClickOutside = false,
+            content = {
                 Text(
                     "This deletes the profile row for ${user.email}. " +
                         "Their local device data is untouched. This cannot be undone."
                 )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.removeUser(user.uid)
-                    confirmRemove = null
-                    selected = null
-                }) { Text("Remove") }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmRemove = null }) { Text("Cancel") }
             }
         )
     }
@@ -412,16 +409,16 @@ private fun UserDetailDialog(
 
     LaunchedEffect(user.uid) { onLoadAttendance() }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(user.name.ifBlank { user.email }) },
-        text = {
-            Column(
-                modifier = Modifier
-                    .heightIn(max = 440.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
+    C1Dialog(
+        title = user.name.ifBlank { user.email },
+        onDismiss = onDismiss,
+        confirmLabel = "Save role",
+        onConfirm = { onRoleChange(selectedRole) },
+        confirmEnabled = canManageRoles && !locked && selectedRole != user.role,
+        dismissLabel = "Close",
+        dismissOnClickOutside = false,
+        content = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = user.email,
                     style = MaterialTheme.typography.bodySmall,
@@ -510,26 +507,20 @@ private fun UserDetailDialog(
                 if (canManageUsers && !locked) {
                     HorizontalDivider()
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = onSuspend) {
-                            Text(if (user.isSuspended) "Reactivate" else "Suspend")
-                        }
-                        TextButton(onClick = onRemove) {
-                            Icon(Icons.Default.Delete, contentDescription = null)
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Remove")
-                        }
+                        C1Button(
+                            text = if (user.isSuspended) "Reactivate" else "Suspend",
+                            onClick = onSuspend,
+                            intent = C1ButtonIntent.GHOST
+                        )
+                        C1Button(
+                            text = "Remove",
+                            onClick = onRemove,
+                            intent = C1ButtonIntent.DANGER,
+                            icon = { Icon(Icons.Default.Delete, contentDescription = null) }
+                        )
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onRoleChange(selectedRole) },
-                enabled = canManageRoles && !locked && selectedRole != user.role
-            ) { Text("Save role") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
         }
     )
 }
@@ -544,21 +535,21 @@ fun SuperAdminRolesScreen(
     viewModel: AdminViewModel,
     onBack: () -> Unit
 ) {
-    val pending = uiState.roleRequests.filter { it.status == "PENDING" }
-    val reviewed = uiState.roleRequests.filter { it.status != "PENDING" }
+    val pending = remember(uiState.roleRequests) { uiState.roleRequests.filter { it.status == "PENDING" } }
+    val reviewed = remember(uiState.roleRequests) { uiState.roleRequests.filter { it.status != "PENDING" } }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Roles & permissions") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    C1IconButton(onClick = onBack, contentDescription = "Back") {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
                     }
                 },
                 actions = {
-                    IconButton(onClick = { viewModel.refreshRemoteData() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh")
+                    C1IconButton(onClick = { viewModel.refreshRemoteData() }, contentDescription = "Refresh") {
+                        Icon(Icons.Default.Refresh, contentDescription = null)
                     }
                 }
             )
@@ -730,8 +721,16 @@ private fun RoleRequestCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = onApprove) { Text("Approve") }
-                TextButton(onClick = onReject) { Text("Reject") }
+                C1Button(
+                    text = "Approve",
+                    onClick = onApprove,
+                    intent = C1ButtonIntent.PRIMARY
+                )
+                C1Button(
+                    text = "Reject",
+                    onClick = onReject,
+                    intent = C1ButtonIntent.GHOST
+                )
             }
         }
     }
@@ -930,13 +929,13 @@ fun SuperAdminContentScreen(
             TopAppBar(
                 title = { Text("Content management") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    C1IconButton(onClick = onBack, contentDescription = "Back") {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
                     }
                 },
                 actions = {
-                    IconButton(onClick = { viewModel.refreshRemoteData() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh")
+                    C1IconButton(onClick = { viewModel.refreshRemoteData() }, contentDescription = "Refresh") {
+                        Icon(Icons.Default.Refresh, contentDescription = null)
                     }
                 }
             )
@@ -1046,20 +1045,22 @@ fun SuperAdminContentScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     SectionHeader("Study resources", "Notes, PYQs and study materials")
-                    TextButton(onClick = {
-                        editingResource = null
-                        resourceTitle = ""
-                        resourceSubjectId = ""
-                        resourceSubjectName = ""
-                        resourceCategory = "NOTES"
-                        resourceFileUrl = ""
-                        resourceFileType = "PDF"
-                        resourceSemester = 1
-                        resourceAudience = AudienceTarget.initialFor(uiState.profile)
-                        showResourceDialog = true
-                    }) {
-                        Text("Add resource")
-                    }
+                    C1Button(
+                        onClick = {
+                            editingResource = null
+                            resourceTitle = ""
+                            resourceSubjectId = ""
+                            resourceSubjectName = ""
+                            resourceCategory = "NOTES"
+                            resourceFileUrl = ""
+                            resourceFileType = "PDF"
+                            resourceSemester = 1
+                            resourceAudience = AudienceTarget.initialFor(uiState.profile)
+                            showResourceDialog = true
+                        },
+                        text = "Add resource",
+                        intent = C1ButtonIntent.PRIMARY
+                    )
                 }
             }
             item {
@@ -1098,20 +1099,22 @@ fun SuperAdminContentScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     SectionHeader("Assignments", "Published course assignments")
-                    TextButton(onClick = {
-                        editingAssignment = null
-                        assignmentTitle = ""
-                        assignmentSubjectId = ""
-                        assignmentSubjectTag = ""
-                        assignmentDescription = ""
-                        assignmentPriority = "MEDIUM"
-                        assignmentDueDate = ""
-                        assignmentAudience = AudienceTarget.initialFor(uiState.profile)
-                        showAssignmentDialog = true
-                    }) {
-                        Text("Add assignment")
-                    }
-                }
+                    C1Button(
+                        onClick = {
+                            editingAssignment = null
+                            assignmentTitle = ""
+                            assignmentSubjectId = ""
+                            assignmentSubjectTag = ""
+                            assignmentDescription = ""
+                            assignmentPriority = "MEDIUM"
+                            assignmentDueDate = ""
+                            assignmentAudience = AudienceTarget.initialFor(uiState.profile)
+                            showAssignmentDialog = true
+                        },
+                        text = "Add assignment",
+                        intent = C1ButtonIntent.PRIMARY
+                    )
+            }
             }
             item {
                 if (uiState.assignments.isEmpty()) {
@@ -1148,19 +1151,21 @@ fun SuperAdminContentScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     SectionHeader("Exams", "Scheduled examinations")
-                    TextButton(onClick = {
-                        editingExam = null
-                        examTitle = ""
-                        examSubjectName = ""
-                        examSubjectCode = ""
-                        examDate = ""
-                        examTime = "10:00 AM – 01:00 PM"
-                        examRoom = ""
-                        showExamDialog = true
-                    }) {
-                        Text("Add exam")
-                    }
-                }
+                    C1Button(
+                        onClick = {
+                            editingExam = null
+                            examTitle = ""
+                            examSubjectName = ""
+                            examSubjectCode = ""
+                            examDate = ""
+                            examTime = "10:00 AM – 01:00 PM"
+                            examRoom = ""
+                            showExamDialog = true
+                        },
+                        text = "Add exam",
+                        intent = C1ButtonIntent.PRIMARY
+                    )
+            }
             }
             item {
                 if (uiState.exams.isEmpty()) {
@@ -1196,16 +1201,18 @@ fun SuperAdminContentScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     SectionHeader("Syllabus", "Unit-wise topic breakdown")
-                    TextButton(onClick = {
-                        editingSyllabus = null
-                        syllabusTopicTitle = ""
-                        syllabusSubjectName = ""
-                        syllabusUnitNumber = 1
-                        showSyllabusDialog = true
-                    }) {
-                        Text("Add topic")
-                    }
-                }
+                    C1Button(
+                        onClick = {
+                            editingSyllabus = null
+                            syllabusTopicTitle = ""
+                            syllabusSubjectName = ""
+                            syllabusUnitNumber = 1
+                            showSyllabusDialog = true
+                        },
+                        text = "Add topic",
+                        intent = C1ButtonIntent.PRIMARY
+                    )
+            }
             }
             item {
                 if (uiState.syllabusTopics.isEmpty()) {
@@ -1235,7 +1242,7 @@ fun SuperAdminContentScreen(
         }
     }
 
-    FloatingActionButton(
+    C1Fab(
         onClick = {
             editingNotice = null
             noticeTitle = ""
@@ -1245,25 +1252,24 @@ fun SuperAdminContentScreen(
             noticePinned = false
             noticeOfficial = false
             showNoticeDialog = true
-        }
-    ) {
-        Icon(Icons.Default.Add, contentDescription = "Add notice")
-    }
+        },
+        icon = Icons.Default.Add,
+        contentDescription = "Add notice"
+    )
 
     pendingDelete?.let { item ->
-        AlertDialog(
-            onDismissRequest = { pendingDelete = null },
-            title = { Text("Delete permanently?") },
-            text = { Text("${item.title} will be removed from the database.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.moderateFlagged(item, "DELETE")
-                    pendingDelete = null
-                }) { Text("Delete") }
+        C1Dialog(
+            title = "Delete permanently?",
+            onDismiss = { pendingDelete = null },
+            confirmLabel = "Delete",
+            onConfirm = {
+                viewModel.moderateFlagged(item, "DELETE")
+                pendingDelete = null
             },
-            dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) { Text("Cancel") }
-            }
+            confirmIntent = C1ButtonIntent.DANGER,
+            dismissLabel = "Cancel",
+            dismissOnClickOutside = false,
+            content = { Text("${item.title} will be removed from the database.") }
         )
     }
 
@@ -1495,9 +1501,21 @@ private fun FlaggedRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = onHide) { Text("Hide") }
-                TextButton(onClick = onRestore) { Text("Restore") }
-                TextButton(onClick = onDelete) { Text("Delete") }
+                C1Button(
+                    text = "Hide",
+                    onClick = onHide,
+                    intent = C1ButtonIntent.GHOST
+                )
+                C1Button(
+                    text = "Restore",
+                    onClick = onRestore,
+                    intent = C1ButtonIntent.GHOST
+                )
+                C1Button(
+                    text = "Delete",
+                    onClick = onDelete,
+                    intent = C1ButtonIntent.DANGER
+                )
             }
         }
     }
@@ -1522,13 +1540,13 @@ fun SuperAdminModerationScreen(
             TopAppBar(
                 title = { Text("Reports & moderation") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    C1IconButton(onClick = onBack, contentDescription = "Back") {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
                     }
                 },
                 actions = {
-                    IconButton(onClick = { viewModel.refreshRemoteData() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh")
+                    C1IconButton(onClick = { viewModel.refreshRemoteData() }, contentDescription = "Refresh") {
+                        Icon(Icons.Default.Refresh, contentDescription = null)
                     }
                 }
             )
@@ -1653,18 +1671,26 @@ fun SuperAdminModerationScreen(
                             )
                             if (report.status == "PENDING") {
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    TextButton(onClick = { viewModel.loadReportPreview(report) }) {
-                                        Text("Preview")
-                                    }
-                                    TextButton(onClick = { viewModel.moderateReport(report, "HIDE") }) {
-                                        Text("Hide")
-                                    }
-                                    TextButton(onClick = { viewModel.moderateReport(report, "DELETE") }) {
-                                        Text("Delete")
-                                    }
-                                    TextButton(onClick = { viewModel.moderateReport(report, "DISMISS") }) {
-                                        Text("Dismiss")
-                                    }
+                                    C1Button(
+                                        text = "Preview",
+                                        onClick = { viewModel.loadReportPreview(report) },
+                                        intent = C1ButtonIntent.GHOST
+                                    )
+                                    C1Button(
+                                        text = "Hide",
+                                        onClick = { viewModel.moderateReport(report, "HIDE") },
+                                        intent = C1ButtonIntent.GHOST
+                                    )
+                                    C1Button(
+                                        text = "Delete",
+                                        onClick = { viewModel.moderateReport(report, "DELETE") },
+                                        intent = C1ButtonIntent.DANGER
+                                    )
+                                    C1Button(
+                                        text = "Dismiss",
+                                        onClick = { viewModel.moderateReport(report, "DISMISS") },
+                                        intent = C1ButtonIntent.GHOST
+                                    )
                                 }
                             }
                         }
@@ -1677,13 +1703,13 @@ fun SuperAdminModerationScreen(
     }
 
     uiState.reportPreview?.let { preview ->
-        AlertDialog(
-            onDismissRequest = viewModel::clearReportPreview,
-            title = { Text(preview.title) },
-            text = { Text(preview.body) },
-            confirmButton = {
-                TextButton(onClick = viewModel::clearReportPreview) { Text("Close") }
-            }
+        C1Dialog(
+            title = preview.title,
+            onDismiss = viewModel::clearReportPreview,
+            confirmLabel = "Close",
+            onConfirm = viewModel::clearReportPreview,
+            dismissLabel = null,
+            content = { Text(preview.body) }
         )
     }
 }
@@ -1706,8 +1732,8 @@ fun SuperAdminSettingsScreen(
             TopAppBar(
                 title = { Text("Platform controls") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    C1IconButton(onClick = onBack, contentDescription = "Back") {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
                     }
                 }
             )
@@ -1824,14 +1850,18 @@ fun SuperAdminSettingsScreen(
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(
+                    C1Button(
+                        text = "Discard",
                         onClick = { draft = uiState.settings },
+                        intent = C1ButtonIntent.GHOST,
                         modifier = Modifier.weight(1f)
-                    ) { Text("Discard") }
-                    TextButton(
+                    )
+                    C1Button(
+                        text = "Save changes",
                         onClick = { viewModel.saveSettings(draft) },
+                        intent = C1ButtonIntent.PRIMARY,
                         modifier = Modifier.weight(1f)
-                    ) { Text("Save changes") }
+                    )
                 }
             }
 
@@ -1840,23 +1870,22 @@ fun SuperAdminSettingsScreen(
     }
 
     if (confirmMaintenance) {
-        AlertDialog(
-            onDismissRequest = { confirmMaintenance = false },
-            title = { Text("Enable maintenance mode?") },
-            text = {
+        C1Dialog(
+            title = "Enable maintenance mode?",
+            onDismiss = { confirmMaintenance = false },
+            confirmLabel = "Enable",
+            onConfirm = {
+                draft = draft.copy(maintenanceMode = true)
+                confirmMaintenance = false
+            },
+            confirmIntent = C1ButtonIntent.DANGER,
+            dismissLabel = "Cancel",
+            dismissOnClickOutside = false,
+            content = {
                 Text(
                     "Maintenance mode blocks writes for every user, including you. " +
                         "You can turn it off again from this panel."
                 )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    draft = draft.copy(maintenanceMode = true)
-                    confirmMaintenance = false
-                }) { Text("Enable") }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmMaintenance = false }) { Text("Cancel") }
             }
         )
     }
@@ -1916,13 +1945,13 @@ fun SuperAdminAuditScreen(
             TopAppBar(
                 title = { Text("Audit logs") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    C1IconButton(onClick = onBack, contentDescription = "Back") {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
                     }
                 },
                 actions = {
-                    IconButton(onClick = { viewModel.refreshRemoteData() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh")
+                    C1IconButton(onClick = { viewModel.refreshRemoteData() }, contentDescription = "Refresh") {
+                        Icon(Icons.Default.Refresh, contentDescription = null)
                     }
                 }
             )
@@ -2037,13 +2066,13 @@ fun SuperAdminAcademicScreen(
             TopAppBar(
                 title = { Text("Academic structure") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    C1IconButton(onClick = onBack, contentDescription = "Back") {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
                     }
                 },
                 actions = {
-                    IconButton(onClick = { viewModel.refreshRemoteData() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh")
+                    C1IconButton(onClick = { viewModel.refreshRemoteData() }, contentDescription = "Refresh") {
+                        Icon(Icons.Default.Refresh, contentDescription = null)
                     }
                 }
             )
@@ -2145,7 +2174,7 @@ fun SuperAdminAcademicScreen(
         }
     }
 
-    FloatingActionButton(
+    C1Fab(
         onClick = {
             editingSubject = null
             subjectName = ""
@@ -2153,10 +2182,10 @@ fun SuperAdminAcademicScreen(
             credits = 4
             isElective = false
             showSubjectDialog = true
-        }
-    ) {
-        Icon(Icons.Default.Add, contentDescription = "Add subject")
-    }
+        },
+        icon = Icons.Default.Add,
+        contentDescription = "Add subject"
+    )
 
     if (showSubjectDialog) {
         SubjectDialog(
@@ -2241,11 +2270,11 @@ private fun SubjectRow(
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    IconButton(onClick = onEdit) {
-                        Icon(Icons.Default.Edit, contentDescription = "Edit subject")
+                    C1IconButton(onClick = onEdit, contentDescription = "Edit subject") {
+                        Icon(Icons.Default.Edit, contentDescription = null)
                     }
-                    IconButton(onClick = { onDelete(subject.subjectId) }) {
-                        Icon(Icons.Default.Delete, contentDescription = "Delete subject")
+                    C1IconButton(onClick = { onDelete(subject.subjectId) }, contentDescription = "Delete subject") {
+                        Icon(Icons.Default.Delete, contentDescription = null)
                     }
                 }
             }
@@ -2307,10 +2336,15 @@ private fun SubjectDialog(
     onDismiss: () -> Unit,
     onSave: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Subject") },
-        text = {
+    C1Dialog(
+        title = "Subject",
+        onDismiss = onDismiss,
+        confirmLabel = "Save",
+        onConfirm = onSave,
+        confirmEnabled = subjectName.isNotBlank() && subjectCode.isNotBlank(),
+        dismissLabel = "Cancel",
+        dismissOnClickOutside = false,
+        content = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 C1TextField(
                     value = subjectName,
@@ -2341,20 +2375,6 @@ private fun SubjectDialog(
                     Text("Elective", style = MaterialTheme.typography.bodyMedium)
                 }
             }
-        },
-        confirmButton = {
-            C1Button(
-                text = "Save",
-                onClick = onSave,
-                enabled = subjectName.isNotBlank() && subjectCode.isNotBlank()
-            )
-        },
-        dismissButton = {
-            C1Button(
-                text = "Cancel",
-                onClick = onDismiss,
-                intent = C1ButtonIntent.GHOST
-            )
         }
     )
 }
@@ -2394,11 +2414,11 @@ private fun NoticeRow(
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    IconButton(onClick = onEdit) {
-                        Icon(Icons.Default.Edit, contentDescription = "Edit notice")
+                    C1IconButton(onClick = onEdit, contentDescription = "Edit notice") {
+                        Icon(Icons.Default.Edit, contentDescription = null)
                     }
-                    IconButton(onClick = { onDelete(notice.id) }) {
-                        Icon(Icons.Default.Delete, contentDescription = "Delete notice")
+                    C1IconButton(onClick = { onDelete(notice.id) }, contentDescription = "Delete notice") {
+                        Icon(Icons.Default.Delete, contentDescription = null)
                     }
                 }
             }
@@ -2425,14 +2445,16 @@ private fun NoticeDialog(
     onDismiss: () -> Unit,
     onSave: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (title.isNotBlank()) "Edit Notice" else "Add Notice") },
-        text = {
-            Column(
-                modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+    C1Dialog(
+        title = if (title.isNotBlank()) "Edit Notice" else "Add Notice",
+        onDismiss = onDismiss,
+        confirmLabel = "Publish notice",
+        onConfirm = onSave,
+        confirmEnabled = title.isNotBlank() && body.isNotBlank(),
+        dismissLabel = "Cancel",
+        dismissOnClickOutside = false,
+        content = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 C1TextField(
                     value = title,
                     onValueChange = onTitleChange,
@@ -2478,20 +2500,6 @@ private fun NoticeDialog(
                     Text("Official announcement", style = MaterialTheme.typography.bodyMedium)
                 }
             }
-        },
-        confirmButton = {
-            C1Button(
-                text = "Publish notice",
-                onClick = onSave,
-                enabled = title.isNotBlank() && body.isNotBlank()
-            )
-        },
-        dismissButton = {
-            C1Button(
-                text = "Cancel",
-                onClick = onDismiss,
-                intent = C1ButtonIntent.GHOST
-            )
         }
     )
 }
@@ -2530,11 +2538,11 @@ private fun ResourceRow(
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    IconButton(onClick = onEdit) {
-                        Icon(Icons.Default.Edit, contentDescription = "Edit resource")
+                    C1IconButton(onClick = onEdit, contentDescription = "Edit resource") {
+                        Icon(Icons.Default.Edit, contentDescription = null)
                     }
-                    IconButton(onClick = { onDelete(resource.id) }) {
-                        Icon(Icons.Default.Delete, contentDescription = "Delete resource")
+                    C1IconButton(onClick = { onDelete(resource.id) }, contentDescription = "Delete resource") {
+                        Icon(Icons.Default.Delete, contentDescription = null)
                     }
                 }
             }
@@ -2563,14 +2571,16 @@ private fun ResourceDialog(
     onDismiss: () -> Unit,
     onSave: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (title.isNotBlank()) "Edit Resource" else "Add Resource") },
-        text = {
-            Column(
-                modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+    C1Dialog(
+        title = if (title.isNotBlank()) "Edit Resource" else "Add Resource",
+        onDismiss = onDismiss,
+        confirmLabel = "Save resource",
+        onConfirm = onSave,
+        confirmEnabled = title.isNotBlank() && subjectId.isNotBlank() && fileUrl.isNotBlank(),
+        dismissLabel = "Cancel",
+        dismissOnClickOutside = false,
+        content = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 C1TextField(
                     value = title,
                     onValueChange = onTitleChange,
@@ -2626,20 +2636,6 @@ private fun ResourceDialog(
                     )
                 }
             }
-        },
-        confirmButton = {
-            C1Button(
-                text = "Save resource",
-                onClick = onSave,
-                enabled = title.isNotBlank() && subjectId.isNotBlank() && fileUrl.isNotBlank()
-            )
-        },
-        dismissButton = {
-            C1Button(
-                text = "Cancel",
-                onClick = onDismiss,
-                intent = C1ButtonIntent.GHOST
-            )
         }
     )
 }
@@ -2681,11 +2677,11 @@ private fun AssignmentRow(
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    IconButton(onClick = onEdit) {
-                        Icon(Icons.Default.Edit, contentDescription = "Edit assignment")
+                    C1IconButton(onClick = onEdit, contentDescription = "Edit assignment") {
+                        Icon(Icons.Default.Edit, contentDescription = null)
                     }
-                    IconButton(onClick = { onDelete(assignment.id) }) {
-                        Icon(Icons.Default.Delete, contentDescription = "Delete assignment")
+                    C1IconButton(onClick = { onDelete(assignment.id) }, contentDescription = "Delete assignment") {
+                        Icon(Icons.Default.Delete, contentDescription = null)
                     }
                 }
             }
@@ -2727,11 +2723,11 @@ private fun ExamRow(
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    IconButton(onClick = onEdit) {
-                        Icon(Icons.Default.Edit, contentDescription = "Edit exam")
+                    C1IconButton(onClick = onEdit, contentDescription = "Edit exam") {
+                        Icon(Icons.Default.Edit, contentDescription = null)
                     }
-                    IconButton(onClick = { onDelete(exam.id) }) {
-                        Icon(Icons.Default.Delete, contentDescription = "Delete exam")
+                    C1IconButton(onClick = { onDelete(exam.id) }, contentDescription = "Delete exam") {
+                        Icon(Icons.Default.Delete, contentDescription = null)
                     }
                 }
             }
@@ -2768,11 +2764,11 @@ private fun SyllabusRow(
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    IconButton(onClick = onEdit) {
-                        Icon(Icons.Default.Edit, contentDescription = "Edit syllabus topic")
+                    C1IconButton(onClick = onEdit, contentDescription = "Edit syllabus topic") {
+                        Icon(Icons.Default.Edit, contentDescription = null)
                     }
-                    IconButton(onClick = { onDelete(topic.id) }) {
-                        Icon(Icons.Default.Delete, contentDescription = "Delete syllabus topic")
+                    C1IconButton(onClick = { onDelete(topic.id) }, contentDescription = "Delete syllabus topic") {
+                        Icon(Icons.Default.Delete, contentDescription = null)
                     }
                 }
             }
@@ -2799,14 +2795,16 @@ private fun AssignmentDialog(
     onDismiss: () -> Unit,
     onSave: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (title.isNotBlank()) "Edit Assignment" else "Add Assignment") },
-        text = {
-            Column(
-                modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+    C1Dialog(
+        title = if (title.isNotBlank()) "Edit Assignment" else "Add Assignment",
+        onDismiss = onDismiss,
+        confirmLabel = "Save assignment",
+        onConfirm = onSave,
+        confirmEnabled = title.isNotBlank() && subjectId.isNotBlank(),
+        dismissLabel = "Cancel",
+        dismissOnClickOutside = false,
+        content = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 C1TextField(
                     value = title,
                     onValueChange = onTitleChange,
@@ -2852,20 +2850,6 @@ private fun AssignmentDialog(
                     )
                 }
             }
-        },
-        confirmButton = {
-            C1Button(
-                text = "Save assignment",
-                onClick = onSave,
-                enabled = title.isNotBlank() && subjectId.isNotBlank()
-            )
-        },
-        dismissButton = {
-            C1Button(
-                text = "Cancel",
-                onClick = onDismiss,
-                intent = C1ButtonIntent.GHOST
-            )
         }
     )
 }
@@ -2887,14 +2871,16 @@ private fun ExamDialog(
     onDismiss: () -> Unit,
     onSave: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (title.isNotBlank()) "Edit Exam" else "Add Exam") },
-        text = {
-            Column(
-                modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+    C1Dialog(
+        title = if (title.isNotBlank()) "Edit Exam" else "Add Exam",
+        onDismiss = onDismiss,
+        confirmLabel = "Save exam",
+        onConfirm = onSave,
+        confirmEnabled = title.isNotBlank() && subjectName.isNotBlank(),
+        dismissLabel = "Cancel",
+        dismissOnClickOutside = false,
+        content = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 C1TextField(
                     value = title,
                     onValueChange = onTitleChange,
@@ -2940,20 +2926,6 @@ private fun ExamDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-        },
-        confirmButton = {
-            C1Button(
-                text = "Save exam",
-                onClick = onSave,
-                enabled = title.isNotBlank() && subjectName.isNotBlank()
-            )
-        },
-        dismissButton = {
-            C1Button(
-                text = "Cancel",
-                onClick = onDismiss,
-                intent = C1ButtonIntent.GHOST
-            )
         }
     )
 }
@@ -2969,14 +2941,16 @@ private fun SyllabusDialog(
     onDismiss: () -> Unit,
     onSave: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (topicTitle.isNotBlank()) "Edit Syllabus Topic" else "Add Syllabus Topic") },
-        text = {
-            Column(
-                modifier = Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+    C1Dialog(
+        title = if (topicTitle.isNotBlank()) "Edit Syllabus Topic" else "Add Syllabus Topic",
+        onDismiss = onDismiss,
+        confirmLabel = "Save topic",
+        onConfirm = onSave,
+        confirmEnabled = topicTitle.isNotBlank() && subjectName.isNotBlank(),
+        dismissLabel = "Cancel",
+        dismissOnClickOutside = false,
+        content = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 C1TextField(
                     value = topicTitle,
                     onValueChange = onTopicTitleChange,
@@ -2999,20 +2973,6 @@ private fun SyllabusDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-        },
-        confirmButton = {
-            C1Button(
-                text = "Save topic",
-                onClick = onSave,
-                enabled = topicTitle.isNotBlank() && subjectName.isNotBlank()
-            )
-        },
-        dismissButton = {
-            C1Button(
-                text = "Cancel",
-                onClick = onDismiss,
-                intent = C1ButtonIntent.GHOST
-            )
         }
     )
 }

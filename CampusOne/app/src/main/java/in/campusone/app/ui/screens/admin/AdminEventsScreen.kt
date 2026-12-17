@@ -1,4 +1,6 @@
 package `in`.campusone.app.ui.screens.admin
+import androidx.compose.ui.res.stringResource
+import `in`.campusone.app.R
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -7,23 +9,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -43,9 +40,11 @@ import `in`.campusone.app.data.repository.AdminPermission
 import `in`.campusone.app.domain.model.AudienceTarget
 import `in`.campusone.app.domain.model.UserRole
 import `in`.campusone.app.ui.components.AudienceTargetingSelector
-import `in`.campusone.app.ui.components.C1Button
-import `in`.campusone.app.ui.components.C1ButtonIntent
+import `in`.campusone.app.ui.components.C1Dialog
+import `in`.campusone.app.ui.components.C1Fab
 import `in`.campusone.app.ui.components.C1TextField
+import `in`.campusone.app.ui.components.C1IconButton
+import `in`.campusone.app.ui.components.rememberIsScrollingUp
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.theme.extendedColors
 import `in`.campusone.app.ui.viewmodel.AdminViewModel
@@ -85,21 +84,22 @@ fun AdminEventsScreen(
         uiState.profile.courseId,
         uiState.profile.collegeName
     ) { mutableStateOf(initialAudienceTarget) }
+    val listState = rememberLazyListState()
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Manage Events") },
+                title = { Text(stringResource(R.string.admin_manage_events)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    C1IconButton(onClick = onBack, contentDescription = "Back") {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
                     }
                 }
             )
         },
         floatingActionButton = {
             if (canManageEvents) {
-                FloatingActionButton(
+                C1Fab(
                     onClick = {
                         clubName = "CampusOne"
                         category = "TECH"
@@ -109,14 +109,16 @@ fun AdminEventsScreen(
                         eventDate = ""
                         audienceTarget = initialAudienceTarget
                         showDialog = true
-                    }
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = "Add Event")
-                }
+                    },
+                    icon = Icons.Default.Add,
+                    contentDescription = "Add Event",
+                    visible = listState.rememberIsScrollingUp()
+                )
             }
         }
     ) { padding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = C1Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
         ) {
@@ -150,8 +152,8 @@ fun AdminEventsScreen(
                                     checked = event.isApproved,
                                     onCheckedChange = { viewModel.approveEvent(event.id) }
                                 )
-                                IconButton(onClick = { viewModel.deleteEvent(event.id) }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Delete")
+                                C1IconButton(onClick = { viewModel.deleteEvent(event.id) }, contentDescription = "Delete") {
+                                    Icon(Icons.Default.Delete, contentDescription = null)
                                 }
                             }
                         }
@@ -162,20 +164,41 @@ fun AdminEventsScreen(
     }
 
     if (showDialog) {
-        AlertDialog(
-            onDismissRequest = { showDialog = false },
-            title = { Text("Add Campus Event") },
-            text = {
-                Column(
-                    modifier = Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
-                ) {
-                    C1TextField(value = clubName, onValueChange = { clubName = it }, label = "Club / Organizer", singleLine = true)
-                    C1TextField(value = title, onValueChange = { title = it }, label = "Event Title", singleLine = true)
-                    C1TextField(value = description, onValueChange = { description = it }, label = "Description", singleLine = false)
-                    C1TextField(value = venue, onValueChange = { venue = it }, label = "Venue", singleLine = true)
-                    C1TextField(value = eventDate, onValueChange = { eventDate = it }, label = "Event Date / Time", singleLine = true)
-                    C1TextField(value = category, onValueChange = { category = it }, label = "Category (TECH / CULTURAL / SPORTS / WORKSHOP)", singleLine = true)
+        C1Dialog(
+            title = stringResource(R.string.admin_add_event),
+            onDismiss = { showDialog = false },
+            confirmLabel = "Publish Event",
+            onConfirm = {
+                val now = System.currentTimeMillis()
+                val event = CampusEventEntity(
+                    id = java.util.UUID.randomUUID().toString(),
+                    collegeId = uiState.collegeId,
+                    clubId = "club_gdsc_hnbgu",
+                    clubName = clubName.ifBlank { "CampusOne" },
+                    category = category.ifBlank { "TECH" },
+                    title = title.trim(),
+                    description = description.trim(),
+                    venue = venue.trim(),
+                    eventDateFormatted = eventDate.trim(),
+                    eventEpochMillis = now,
+                    isApproved = true,
+                    updatedAtMillis = now,
+                    audienceJson = audienceTarget.toJson()
+                )
+                viewModel.saveEvent(event)
+                showDialog = false
+            },
+            dismissLabel = "Cancel",
+            confirmEnabled = title.isNotBlank() && venue.isNotBlank() && eventDate.isNotBlank(),
+            dismissOnClickOutside = false,
+            content = {
+                Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                    C1TextField(value = clubName, onValueChange = { clubName = it }, label = stringResource(R.string.admin_club_organizer), singleLine = true)
+                    C1TextField(value = title, onValueChange = { title = it }, label = stringResource(R.string.campus_field_event_title), singleLine = true)
+                    C1TextField(value = description, onValueChange = { description = it }, label = stringResource(R.string.campus_field_description), singleLine = false)
+                    C1TextField(value = venue, onValueChange = { venue = it }, label = stringResource(R.string.campus_field_venue), singleLine = true)
+                    C1TextField(value = eventDate, onValueChange = { eventDate = it }, label = stringResource(R.string.admin_event_datetime), singleLine = true)
+                    C1TextField(value = category, onValueChange = { category = it }, label = stringResource(R.string.admin_field_category_events), singleLine = true)
                     if (canChooseAudience) {
                         AudienceTargetingSelector(
                             value = audienceTarget,
@@ -192,40 +215,6 @@ fun AdminEventsScreen(
                         )
                     }
                 }
-            },
-            confirmButton = {
-                C1Button(
-                    text = "Publish Event",
-                    onClick = {
-                        val now = System.currentTimeMillis()
-                        val event = CampusEventEntity(
-                            id = java.util.UUID.randomUUID().toString(),
-                            collegeId = uiState.collegeId,
-                            clubId = "club_gdsc_hnbgu",
-                            clubName = clubName.ifBlank { "CampusOne" },
-                            category = category.ifBlank { "TECH" },
-                            title = title.trim(),
-                            description = description.trim(),
-                            venue = venue.trim(),
-                            eventDateFormatted = eventDate.trim(),
-                            eventEpochMillis = now,
-                            isApproved = true,
-                            updatedAtMillis = now,
-                            audienceJson = audienceTarget.toJson()
-                        )
-                        viewModel.saveEvent(event)
-                        showDialog = false
-                    },
-                    intent = C1ButtonIntent.PRIMARY,
-                    enabled = title.isNotBlank() && venue.isNotBlank() && eventDate.isNotBlank()
-                )
-            },
-            dismissButton = {
-                C1Button(
-                    text = "Cancel",
-                    onClick = { showDialog = false },
-                    intent = C1ButtonIntent.GHOST
-                )
             }
         )
     }

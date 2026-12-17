@@ -497,8 +497,6 @@ fun CampusOneRoot(
                     currentTab = BottomNavTab.MORE
                 }
                 "POST" -> {
-                    // Community posts are no longer available; keep old push links
-                    // inside the notification inbox rather than opening a dead route.
                     pendingMoreScreen = MoreSubScreen.NOTIFICATIONS
                     currentTab = BottomNavTab.MORE
                 }

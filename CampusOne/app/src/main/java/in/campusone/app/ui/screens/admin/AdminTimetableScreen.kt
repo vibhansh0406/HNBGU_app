@@ -1,5 +1,6 @@
 package `in`.campusone.app.ui.screens.admin
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -24,13 +25,13 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.R
 import `in`.campusone.app.data.local.entity.TimetableSlotEntity
@@ -49,15 +51,22 @@ import `in`.campusone.app.domain.model.UserRole
 import `in`.campusone.app.ui.components.AudienceTargetingSelector
 import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.components.C1ButtonIntent
+import `in`.campusone.app.ui.components.C1Column
+import `in`.campusone.app.ui.components.C1ColumnAlign
+import `in`.campusone.app.ui.components.C1DataTable
+import `in`.campusone.app.ui.components.C1IconButton
 import `in`.campusone.app.ui.components.C1EmptyState
 import `in`.campusone.app.ui.components.C1SurfaceCard
+import `in`.campusone.app.ui.components.C1SuccessCheck
 import `in`.campusone.app.ui.components.C1TextField
+import `in`.campusone.app.ui.motion.rememberC1Haptics
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.theme.extendedColors
 import `in`.campusone.app.ui.viewmodel.AdminViewModel
 import `in`.campusone.app.ui.viewmodel.AdminViewModel.AdminUiState
 import `in`.campusone.app.util.TimetableCsvParser
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -77,6 +86,16 @@ fun AdminTimetableScreen(
     var showHistoryDialog by rememberSaveable { mutableStateOf(false) }
     var historyImports by rememberSaveable { mutableStateOf<List<Map<String, Any>>>(emptyList()) }
     var historyLoading by rememberSaveable { mutableStateOf(false) }
+    var showPublished by remember { mutableStateOf(false) }
+    val haptics = rememberC1Haptics()
+    LaunchedEffect(Unit) {
+        vm.successMessages.collect {
+            haptics.confirm()
+            showPublished = true
+            delay(2600)
+            showPublished = false
+        }
+    }
 
     val profile = uiState.profile
     val courseCode = profile.courseId
@@ -133,8 +152,8 @@ fun AdminTimetableScreen(
             TopAppBar(
                 title = { Text("Timetable Management") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    C1IconButton(onClick = onBack, contentDescription = "Back") {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
                     }
                 }
             )
@@ -144,6 +163,24 @@ fun AdminTimetableScreen(
             modifier = Modifier.fillMaxSize().padding(innerPadding),
             verticalArrangement = Arrangement.spacedBy(C1Spacing.lg)
         ) {
+            AnimatedVisibility(visible = showPublished) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)
+                ) {
+                    C1SuccessCheck(
+                        diameter = 28.dp,
+                        contentDescription = stringResource(R.string.success_done)
+                    )
+                    Text(
+                        text = stringResource(R.string.timetable_published),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
             // Scope header
             C1SurfaceCard(
                 modifier = Modifier.fillMaxWidth(),
@@ -252,8 +289,8 @@ fun AdminTimetableScreen(
                                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                     Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                                        IconButton(onClick = { vm.deleteTimetableSlot(slot.id, uiState.sectionKey) }) {
-                                            Icon(Icons.Default.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
+                                        C1IconButton(onClick = { vm.deleteTimetableSlot(slot.id, uiState.sectionKey) }, contentDescription = "Delete") {
+                                            Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                                         }
                                     }
                                 }
@@ -338,38 +375,45 @@ fun AdminTimetableScreen(
                         message = "Published timetables will appear here."
                     )
                 } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)
-                    ) {
-                        items(historyImports, key = { it["id"] as String }) { imp ->
-                            C1SurfaceCard(
-                                modifier = Modifier.fillMaxWidth(),
-                                containerColor = MaterialTheme.colorScheme.surface
-                            ) {
-                                Column(modifier = Modifier.padding(C1Spacing.md)) {
-                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Column {
-                                            Text(imp["file_name"] as? String ?: "Unknown", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                                            Text(
-                                                "Course: ${imp["course_code"]} · Sem ${imp["semester"]} · Sec ${imp["section"]} · ${imp["row_count"]} rows",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                            Text(
-                                                "Published: ${SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()).format(Date((imp["created_at"] as? Number)?.toLong() ?: 0L))}",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                        IconButton(onClick = { deleteImport(imp["id"] as String) }) {
-                                            Icon(Icons.Default.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
-                                        }
-                                    }
+                    val importRows = historyImports.map { imp ->
+                        val published = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault())
+                            .format(Date((imp["created_at"] as? Number)?.toLong() ?: 0L))
+                        listOf(
+                            imp["file_name"] as? String ?: "Unknown",
+                            "${imp["course_code"]} · Sem ${imp["semester"]} · Sec ${imp["section"]} · ${imp["row_count"]} rows",
+                            published
+                        )
+                    }
+                    C1DataTable(
+                        columns = listOf(
+                            C1Column(stringResource(R.string.timetable_imports_file), weight = 1.2f, minWidth = 112.dp),
+                            C1Column(stringResource(R.string.timetable_imports_scope), weight = 1.5f, minWidth = 128.dp),
+                            C1Column(stringResource(R.string.timetable_imports_published), weight = 1.3f, minWidth = 120.dp),
+                            C1Column("", minWidth = 48.dp, align = C1ColumnAlign.End)
+                        ),
+                        rows = importRows,
+                        modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                        cell = { rowIndex, columnIndex, text ->
+                            if (columnIndex == 3) {
+                                val importId = historyImports.getOrNull(rowIndex)?.get("id") as? String
+                                C1IconButton(
+                                    onClick = { importId?.let { deleteImport(it) } },
+                                    contentDescription = stringResource(R.string.action_delete)
+                                ) {
+                                    Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                                 }
+                            } else {
+                                Text(
+                                    text = text,
+                                    style = if (columnIndex == 0) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
+                                    fontWeight = if (columnIndex == 0) FontWeight.Medium else null,
+                                    color = if (columnIndex == 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
-                    }
+                    )
                 }
                 C1Button(text = "Close", onClick = { showHistoryDialog = false }, intent = C1ButtonIntent.GHOST)
             }

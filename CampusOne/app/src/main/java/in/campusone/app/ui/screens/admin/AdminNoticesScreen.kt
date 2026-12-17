@@ -11,11 +11,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -24,19 +22,14 @@ import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PushPin
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -58,8 +51,12 @@ import `in`.campusone.app.ui.components.AudienceTargetingSelector
 import `in`.campusone.app.ui.viewmodel.AdminViewModel
 import `in`.campusone.app.ui.viewmodel.AdminViewModel.AdminUiState
 import `in`.campusone.app.ui.components.C1Button
+import `in`.campusone.app.ui.components.C1Dialog
+import `in`.campusone.app.ui.components.C1Fab
 import `in`.campusone.app.ui.components.C1ButtonIntent
+import `in`.campusone.app.ui.components.C1IconButton
 import `in`.campusone.app.ui.components.C1TextField
+import `in`.campusone.app.ui.components.rememberIsScrollingUp
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.theme.extendedColors
 import java.text.SimpleDateFormat
@@ -123,19 +120,21 @@ fun AdminNoticesScreen(
         }
     }
 
+    val listState = rememberLazyListState()
+
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Manage Notices") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    C1IconButton(onClick = onBack, contentDescription = "Back") {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
                     }
                 }
             )
         },
         floatingActionButton = {
-            FloatingActionButton(
+            C1Fab(
                 onClick = {
                     editingNotice = null
                     title = ""
@@ -149,13 +148,15 @@ fun AdminNoticesScreen(
                     audienceTarget = initialAudienceTarget
                     attachmentUploadError = null
                     showDialog = true
-                }
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "Add notice")
-            }
+                },
+                icon = Icons.Default.Add,
+                contentDescription = "Add notice",
+                visible = listState.rememberIsScrollingUp()
+            )
         }
     ) { padding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = C1Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
         ) {
@@ -205,7 +206,7 @@ fun AdminNoticesScreen(
                         }
                         if (!notice.isOfficial || canManageOfficialNotices) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                            IconButton(onClick = {
+                            C1IconButton(onClick = {
                                 editingNotice = notice
                                 title = notice.title
                                 body = notice.body
@@ -218,18 +219,18 @@ fun AdminNoticesScreen(
                                 audienceTarget = AudienceTarget.fromJson(notice.audienceJson) ?: initialAudienceTarget
                                 attachmentUploadError = null
                                 showDialog = true
-                            }) {
-                                Icon(Icons.Default.Edit, contentDescription = "Edit")
+                            }, contentDescription = "Edit") {
+                                Icon(Icons.Default.Edit, contentDescription = null)
                             }
-                            IconButton(onClick = {
+                            C1IconButton(onClick = {
                                 viewModel.deleteNoticeRemote(notice.id)
-                            }) {
-                                Icon(Icons.Default.Delete, contentDescription = "Delete from cloud")
+                            }, contentDescription = "Delete from cloud") {
+                                Icon(Icons.Default.Delete, contentDescription = null)
                             }
-                            IconButton(onClick = {
+                            C1IconButton(onClick = {
                                 viewModel.publishNotice(notice)
-                            }) {
-                                Icon(Icons.Default.CloudUpload, contentDescription = "Sync to cloud")
+                            }, contentDescription = "Sync to cloud") {
+                                Icon(Icons.Default.CloudUpload, contentDescription = null)
                             }
                         }
                         }
@@ -336,14 +337,16 @@ private fun NoticeDialog(
     onDismiss: () -> Unit,
     onSave: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (title.isNotBlank()) "Edit Notice" else "Add Notice") },
-        text = {
-            Column(
-                modifier = Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
-            ) {
+    C1Dialog(
+        title = if (title.isNotBlank()) "Edit Notice" else "Add Notice",
+        onDismiss = onDismiss,
+        confirmLabel = "Publish notice",
+        onConfirm = onSave,
+        dismissLabel = "Cancel",
+        confirmEnabled = title.isNotBlank() && body.isNotBlank() && !isUploadingAttachment,
+        dismissOnClickOutside = false,
+        content = {
+            Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                 C1TextField(
                     value = title,
                     onValueChange = onTitleChange,
@@ -437,20 +440,6 @@ private fun NoticeDialog(
                     }
                 }
             }
-        },
-        confirmButton = {
-            C1Button(
-                text = "Publish notice",
-                onClick = onSave,
-                enabled = title.isNotBlank() && body.isNotBlank() && !isUploadingAttachment
-            )
-        },
-        dismissButton = {
-            C1Button(
-                text = "Cancel",
-                onClick = onDismiss,
-                intent = C1ButtonIntent.GHOST
-            )
         }
     )
 }

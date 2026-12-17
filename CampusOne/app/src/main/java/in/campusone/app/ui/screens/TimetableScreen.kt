@@ -24,6 +24,7 @@ import `in`.campusone.app.ui.theme.C1Motion
 import `in`.campusone.app.ui.theme.extendedColors
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 import `in`.campusone.app.ui.theme.c1ScreenBackground
@@ -116,40 +117,51 @@ fun TimetableScreen(
     onOpenProfile: () -> Unit = {}
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var today by remember { mutableStateOf(LocalDate.now()) }
+    var dayManuallyPicked by rememberSaveable { mutableStateOf(false) }
     var selectedDayOfWeek by rememberSaveable {
-        mutableIntStateOf(LocalDate.now().dayOfWeek.value)
+        mutableIntStateOf(today.dayOfWeek.value)
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(60_000)
+            val current = LocalDate.now()
+            if (current != today) {
+                today = current
+                if (!dayManuallyPicked) selectedDayOfWeek = current.dayOfWeek.value
+            }
+        }
     }
 
     val locale = Locale.getDefault()
-    val todayLabel = remember { LocalDate.now().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)) }
+    val todayLabel = remember(today, locale) { today.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)) }
     val availableDays: List<Int> = uiState.allTimetableSlots
         .map { it.dayOfWeek }
         .filter { it in 1..7 }
         .distinct()
         .sorted()
-    val scopeLabel = remember(uiState.profile) {
+    val semesterScope = stringResource(R.string.timetable_scope_semester, uiState.profile.semester)
+    val sectionScope = stringResource(R.string.timetable_scope_section, uiState.profile.section)
+    val scopeLabel = remember(uiState.profile, semesterScope, sectionScope) {
         listOfNotNull(
             uiState.profile.courseName.takeIf { it.isNotBlank() },
-            uiState.profile.semester.takeIf { it > 0 }?.let { "Semester $it" },
-            uiState.profile.section.takeIf { it.isNotBlank() }?.let { "Section $it" }
+            uiState.profile.semester.takeIf { it > 0 }?.let { semesterScope },
+            uiState.profile.section.takeIf { it.isNotBlank() }?.let { sectionScope }
         ).joinToString(" · ")
     }
     val listState = rememberLazyListState()
 
-    LaunchedEffect(availableDays.size, availableDays.hashCode()) {
+    LaunchedEffect(availableDays) {
         if (availableDays.isNotEmpty() && selectedDayOfWeek !in availableDays) {
             selectedDayOfWeek = availableDays.first()
         }
     }
 
-    Scaffold(
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .c1ScreenBackground()
-                .padding(innerPadding)
-        ) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .c1ScreenBackground()
+    ) {
             FlagshipAppHeader(
                 campusName = uiState.profile.collegeName,
                 userName = uiState.profile.name,
@@ -169,7 +181,7 @@ fun TimetableScreen(
                     edgePadding = C1Spacing.sm,
                     divider = {}
                 ) {
-                    listOf("Today", "Schedule", "Weekly", "Grid", "Calendar").forEachIndexed { index, label ->
+                    listOf(stringResource(R.string.timetable_tab_today), stringResource(R.string.timetable_tab_schedule), stringResource(R.string.timetable_tab_weekly), stringResource(R.string.timetable_tab_grid), stringResource(R.string.timetable_tab_calendar)).forEachIndexed { index, label ->
                         Tab(
                             selected = selectedTab == index,
                             onClick = { selectedTab = index },
@@ -313,7 +325,7 @@ fun TimetableScreen(
                                 availableDays.forEach { dayNum ->
                                     `in`.campusone.app.ui.components.C1FilterChip(
                                         selected = selectedDayOfWeek == dayNum,
-                                        onClick = { selectedDayOfWeek = dayNum },
+                                        onClick = { dayManuallyPicked = true; selectedDayOfWeek = dayNum },
                                         label = DayOfWeek.of(dayNum)
                                             .getDisplayName(JavaTextStyle.SHORT, locale)
                                     )
@@ -379,7 +391,6 @@ fun TimetableScreen(
                     }
                 }
             }
-        }
     }
 }
 
