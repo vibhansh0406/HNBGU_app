@@ -122,4 +122,33 @@ class TimetableEngineTest {
         assertEquals(SlotLiveState.UP_NEXT, evaluated[0].state)
         assertEquals(10L, evaluated[0].minutesUntilStart)
     }
+    @Test
+    fun `boundary changes from upcoming to live to completed without zero minute labels`() {
+        val start = LocalDateTime.of(2026, 10, 26, 9, 0)
+        val before = start.minusSeconds(1)
+        assertEquals(1L, TimetableEngine.findNextOrOngoingClass(mondaySlots, before)?.minutesUntilStart)
+        assertEquals(1L, TimetableEngine.evaluateTodaySchedule(mondaySlots, before).first().minutesUntilStart)
+        assertEquals(SlotLiveState.ONGOING, TimetableEngine.evaluateTodaySchedule(mondaySlots, start).first().state)
+        val end = start.plusHours(1)
+        assertEquals(1L, TimetableEngine.evaluateTodaySchedule(mondaySlots, end.minusSeconds(1)).first().minutesRemaining)
+        assertEquals(SlotLiveState.COMPLETED, TimetableEngine.evaluateTodaySchedule(mondaySlots, end).first().state)
+    }
+
+    @Test
+    fun `ignore inverted ranges and other electives in both summaries`() {
+        val now = LocalDateTime.of(2026, 10, 26, 8, 30)
+        val slots = listOf(mondaySlots[0].copy(endTime = "08:40"), mondaySlots[1].copy(isElective = true), mondaySlots[2])
+        val selected = setOf("CS303")
+        assertEquals("CS303", TimetableEngine.findNextOrOngoingClass(slots, now, selected)?.slot?.subjectId)
+        assertEquals("CS303", TimetableEngine.evaluateTodaySchedule(slots, now, selected).single().slot.subjectId)
+    }
+
+    @Test
+    fun `exam badges use local dates even minutes apart at midnight`() {
+        val zone = java.time.ZoneId.of("Asia/Kolkata")
+        val midnight = LocalDateTime.of(2026, 12, 18, 0, 0).atZone(zone).toInstant().toEpochMilli()
+        assertEquals(1L, calendarDaysUntil(midnight, midnight - 1, zone))
+        assertEquals(-1L, calendarDaysUntil(midnight - 1, midnight, zone))
+        assertEquals(0L, calendarDaysUntil(midnight, midnight + 55_000_000L, zone))
+    }
 }
