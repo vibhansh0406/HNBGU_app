@@ -219,8 +219,6 @@ fun MoreHubScreen(
     }
     LaunchedEffect(focusPostId) {
         if (focusPostId != null) {
-            activeScreen = MoreSubScreen.COMMUNITY
-            communityViewModel.openPost(focusPostId)
             onFocusPostConsumed()
         }
     }
@@ -303,7 +301,6 @@ private fun MoreHubBody(
     // Owner/Admin uses only the Super Admin portal. Moderators use the normal Admin Portal.
     val isAdminOrStaff = uiState.profile.role == `in`.campusone.app.domain.model.UserRole.MODERATOR
     val adminState by adminViewModel.uiState.collectAsStateWithLifecycle()
-    val communityState by communityViewModel.uiState.collectAsStateWithLifecycle()
     val coreState by coreViewModel.uiState.collectAsStateWithLifecycle()
     val isSuperAdmin = adminState.identity.isOwner
     val adminFeedbackHost = remember { SnackbarHostState() }
@@ -326,24 +323,14 @@ private fun MoreHubBody(
         moderatorViewModel.init()
     }
 
-    if (activeScreen == MoreSubScreen.COMMUNITY) {
-        CommunityHubScreen(
-            viewModel = communityViewModel,
-            onBack = { onNavigate(MoreSubScreen.HUB) },
-            onOpenNotifications = { onNavigate(MoreSubScreen.NOTIFICATIONS) },
-            onOpenProfile = { onNavigate(MoreSubScreen.PROFILE) }
-        )
-        return
-    }
     if (activeScreen == MoreSubScreen.NOTIFICATIONS) {
-        FlagshipNotificationsScreen(
+        NotificationsScreen(
             viewModel = communityViewModel,
             onBack = { onNavigate(MoreSubScreen.HUB) },
             onNavigate = { targetType, targetId ->
                 onNavigate(MoreSubScreen.HUB)
                 onNotificationNavigate(targetType, targetId)
-            },
-            onOpenProfile = { onNavigate(MoreSubScreen.PROFILE) }
+            }
         )
         return
     }
@@ -404,7 +391,7 @@ private fun MoreHubBody(
         return
     }
 
-    if (activeScreen == MoreSubScreen.HUB) {
+    if (activeScreen == MoreSubScreen.HUB || activeScreen == MoreSubScreen.COMMUNITY) {
         val ws = windowSize
         val profile = coreState.profile
         val greeting = when {
@@ -491,11 +478,6 @@ private fun MoreHubBody(
                 HubTileGrid(
                     tint = MaterialTheme.colorScheme.secondary,
                     items = listOf(
-                        HubTileItem(
-                            title = stringResource(R.string.community_title),
-                            subtitle = pluralStringResource(R.plurals.hub_tile_posts, communityState.posts.size, communityState.posts.size),
-                            icon = Icons.Default.Forum
-                        ) { onNavigate(MoreSubScreen.COMMUNITY) },
                         HubTileItem(
                             title = stringResource(R.string.events_clubs),
                             subtitle = pluralStringResource(R.plurals.hub_tile_events, uiState.events.size, uiState.events.size),
@@ -730,7 +712,6 @@ private fun MoreHubBody(
             ) {
                 when (activeScreen) {
                     MoreSubScreen.CAMPUS_COMMUNITY,
-                    MoreSubScreen.COMMUNITY,
                     MoreSubScreen.NOTIFICATIONS,
                     MoreSubScreen.PROFILE -> Unit
                     MoreSubScreen.NOTES_PYQ -> NotesAndPyqScreen(uiState, viewModel)
@@ -741,9 +722,6 @@ private fun MoreHubBody(
                         onFocusConsumed = onFocusAssignmentConsumed
                     )
                     MoreSubScreen.EXAMS_SYLLABUS -> ExamsAndSyllabusScreen(uiState, viewModel)
-                    MoreSubScreen.EVENTS_CLUBS -> EventsAndClubsScreen(uiState, viewModel)
-                    MoreSubScreen.LOST_FOUND -> LostAndFoundScreen(uiState, viewModel)
-                    MoreSubScreen.DIRECTORY -> CampusDirectoryScreen(uiState, viewModel)
                     MoreSubScreen.SETTINGS -> SettingsScreen(
                         profile = coreState.profile,
                         onSignOut = onSignOut,
@@ -754,6 +732,7 @@ private fun MoreHubBody(
 MoreSubScreen.ADMIN_PANEL -> AdminHubScreen(
                         uiState = adminViewModel.uiState.value,
                         viewModel = adminViewModel,
+                        title = stringResource(R.string.hub_administration_title),
                         onBack = { onNavigate(MoreSubScreen.HUB) },
                         onManageModerators = { onNavigate(MoreSubScreen.ADMIN_MODERATORS) },
                         onNavigate = { route ->

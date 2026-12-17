@@ -113,7 +113,6 @@ import `in`.campusone.app.ui.components.C1NavDestination
 import `in`.campusone.app.domain.model.UserRole
 import `in`.campusone.app.ui.screens.AnnouncementBanner
 import `in`.campusone.app.ui.screens.AppGate
-import `in`.campusone.app.ui.screens.AttendanceScreen
 import `in`.campusone.app.ui.screens.FeatureUnavailableScreen
 import `in`.campusone.app.ui.screens.MaintenanceScreen
 import `in`.campusone.app.ui.screens.BrandSplash
@@ -460,7 +459,7 @@ fun CampusOneRoot(
                 }
                 "POST" -> {
                     pendingCommunityPostId = targetId
-                    pendingMoreScreen = MoreSubScreen.COMMUNITY
+                    pendingMoreScreen = MoreSubScreen.HUB
                     currentTab = BottomNavTab.MORE
                 }
                 "ADMIN" -> {
@@ -734,7 +733,7 @@ fun CampusOneRoot(
                                         }
                                         "POST" -> {
                                             pendingCommunityPostId = targetId
-                                            pendingMoreScreen = MoreSubScreen.COMMUNITY
+                                            pendingMoreScreen = MoreSubScreen.HUB
                                             currentTab = BottomNavTab.MORE
                                         }
                                         "ADMIN" -> {

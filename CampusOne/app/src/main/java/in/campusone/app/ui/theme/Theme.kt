@@ -158,7 +158,8 @@ fun CampusOneTheme(
         LocalComponentColors provides LightComponentColors,
         LocalGlassColors provides LightGlassColors,
         LocalReducedMotion provides reducedMotion,
-        LocalWindowSize provides windowSize
+        LocalWindowSize provides windowSize,
+        LocalSpacing provides spacingFor(windowSize)
     ) {
         MaterialTheme(
             colorScheme = LightColorScheme,
@@ -204,3 +205,10 @@ val LocalWindowSize = staticCompositionLocalOf { C1WindowSize.COMPACT }
 /** Convenience accessor for window size inside composables. */
 val windowSize: C1WindowSize
     @Composable get() = LocalWindowSize.current
+
+/** Adaptive spacing for the current window size class. */
+val LocalSpacing = staticCompositionLocalOf { spacingFor(C1WindowSize.COMPACT) }
+
+/** Convenience accessor for adaptive spacing inside composables. */
+val spacing: C1SpacingValues
+    @Composable get() = LocalSpacing.current

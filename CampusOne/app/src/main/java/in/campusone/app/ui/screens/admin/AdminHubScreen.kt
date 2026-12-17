@@ -35,7 +35,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import `in`.campusone.app.R
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.theme.C1Height
 import `in`.campusone.app.ui.theme.extendedColors
@@ -73,7 +75,7 @@ fun AdminHubScreen(
             TopAppBar(
                 title = { Text(title) },
                 navigationIcon = {
-                    C1IconButton(onClick = onBack, contentDescription = "Back") {
+                    C1IconButton(onClick = onBack, contentDescription = stringResource(R.string.action_back)) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
                     }
                 }
@@ -101,11 +103,11 @@ fun AdminHubScreen(
                     key = { it.route }
                 ) { action ->
                     C1ListRow(
-                        title = action.label,
+                        title = stringResource(action.labelRes),
                         leading = {
                             Icon(
                                 imageVector = actionIcon(action.route),
-                                contentDescription = action.label,
+                                contentDescription = stringResource(action.labelRes),
                                 tint = extendedColors.brandForeground,
                                 modifier = Modifier.size(24.dp)
                             )
@@ -119,23 +121,23 @@ fun AdminHubScreen(
 }
 
 private val adminActions = listOf(
-    AdminAction(route = "SUBJECTS", label = "Subjects", permission = null),
-    AdminAction(route = "TIMETABLE", label = "Timetable", permission = AdminPermission.MANAGE_TIMETABLE),
-    AdminAction(route = "NOTICES", label = "Notices", permission = AdminPermission.MANAGE_NOTICES),
-    AdminAction(route = "ASSIGNMENTS", label = "Assignments", permission = null),
-    AdminAction(route = "EXAMS", label = "Exams", permission = null),
-    AdminAction(route = "CLUBS", label = "Clubs", permission = null),
-    AdminAction(route = "EVENTS", label = "Events", permission = AdminPermission.MANAGE_EVENTS),
-    AdminAction(route = "LOST_FOUND", label = "Lost & Found", permission = null),
-    AdminAction(route = "DIRECTORY", label = "Directory", permission = null),
-    AdminAction(route = "USERS", label = "Users", permission = AdminPermission.VIEW_USERS),
-    AdminAction(route = "REVIEW", label = "Reports & Review", permission = AdminPermission.MODERATE_REPORTS),
-    AdminAction(route = "HELP", label = "Help Center", permission = null)
+    AdminAction(route = "SUBJECTS", labelRes = R.string.admin_hub_subjects, permission = null),
+    AdminAction(route = "TIMETABLE", labelRes = R.string.admin_hub_timetable, permission = AdminPermission.MANAGE_TIMETABLE),
+    AdminAction(route = "NOTICES", labelRes = R.string.admin_hub_notices, permission = AdminPermission.MANAGE_NOTICES),
+    AdminAction(route = "ASSIGNMENTS", labelRes = R.string.admin_hub_assignments, permission = null),
+    AdminAction(route = "EXAMS", labelRes = R.string.admin_hub_exams, permission = null),
+    AdminAction(route = "CLUBS", labelRes = R.string.admin_hub_clubs, permission = null),
+    AdminAction(route = "EVENTS", labelRes = R.string.admin_hub_events, permission = AdminPermission.MANAGE_EVENTS),
+    AdminAction(route = "LOST_FOUND", labelRes = R.string.admin_hub_lost_found, permission = null),
+    AdminAction(route = "DIRECTORY", labelRes = R.string.admin_hub_directory, permission = null),
+    AdminAction(route = "USERS", labelRes = R.string.admin_hub_users, permission = AdminPermission.VIEW_USERS),
+    AdminAction(route = "REVIEW", labelRes = R.string.admin_hub_review, permission = AdminPermission.MODERATE_REPORTS),
+    AdminAction(route = "HELP", labelRes = R.string.admin_hub_help, permission = null)
 )
 
 private data class AdminAction(
     val route: String,
-    val label: String,
+    @androidx.annotation.StringRes val labelRes: Int,
     val permission: AdminPermission?
 )
 

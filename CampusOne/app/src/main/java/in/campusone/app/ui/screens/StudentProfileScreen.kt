@@ -129,7 +129,7 @@ fun StudentProfileScreen(
         FlagshipSubHeader(
             title = stringResource(R.string.profile_title),
             onBack = onBack,
-            subtitle = "Keep your academic details correct across devices"
+            subtitle = stringResource(R.string.profile_academic_subtitle)
         )
         C1SurfaceCard(containerColor = MaterialTheme.colorScheme.surface) {
             Row(
@@ -146,7 +146,7 @@ fun StudentProfileScreen(
                     fontSize = 24
                 )
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                    Text(profile.name.ifBlank { "CampusOne student" }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(profile.name.ifBlank { stringResource(R.string.profile_default_name) }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(profile.email, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     C1StatusChip(
                         text = profile.role.name.lowercase().replaceFirstChar { it.uppercase() },
@@ -157,8 +157,8 @@ fun StudentProfileScreen(
         }
 
         C1SectionHeader(
-            title = "Academic profile",
-            subtitle = "Correct these details any time. Saved changes sync to your Google-linked account."
+            title = stringResource(R.string.profile_academic_title),
+            subtitle = stringResource(R.string.profile_academic_note)
         )
         C1TextField(
             value = name,
@@ -167,13 +167,13 @@ fun StudentProfileScreen(
             modifier = Modifier.fillMaxWidth()
         )
         StudentProfileDropdownField(
-            label = "Campus",
+            label = stringResource(R.string.profile_campus),
             selectedValue = campus,
             options = HnbguAcademicCatalog.campuses.map { it to it },
             onSelected = { campus = it }
         )
         StudentProfileDropdownField(
-            label = "Course",
+            label = stringResource(R.string.profile_course),
             selectedValue = courseId,
             options = courseOptions,
             onSelected = { id ->
@@ -182,7 +182,7 @@ fun StudentProfileScreen(
             }
         )
         Text(
-            "Semester",
+            stringResource(R.string.profile_semester),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -191,18 +191,18 @@ fun StudentProfileScreen(
                 FilterChip(
                     selected = semester == value.toString(),
                     onClick = { semester = value.toString() },
-                    label = { Text("Sem $value") }
+                    label = { Text(stringResource(R.string.profile_sem_short, value)) }
                 )
             }
         }
         StudentProfileDropdownField(
-            label = "Section",
+            label = stringResource(R.string.profile_section),
             selectedValue = section,
-            options = listOf("A" to "Section A", "B" to "Section B", "C" to "Section C"),
+            options = listOf("A", "B", "C").map { letter -> letter to stringResource(R.string.profile_section) + " " + letter },
             onSelected = { section = it }
         )
         C1Button(
-            text = "Save profile changes",
+            text = stringResource(R.string.profile_save),
             onClick = {
                 onSaveProfile(
                     profile.copy(

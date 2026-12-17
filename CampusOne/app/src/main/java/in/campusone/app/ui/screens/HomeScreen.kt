@@ -44,10 +44,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -113,6 +115,14 @@ fun HomeScreen(
     val ws = windowSize
     val isCompact = ws == C1WindowSize.COMPACT
 
+    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(60_000)
+            nowMillis = System.currentTimeMillis()
+        }
+    }
+
     val homeListState = androidx.compose.foundation.lazy.rememberLazyListState()
     Column(
         modifier = Modifier
@@ -168,10 +178,11 @@ fun HomeScreen(
                     onRetryRefresh = onRetryRefresh
                 )
             }
-            if (campusEvents.any { it.isApproved && it.eventEpochMillis >= System.currentTimeMillis() }) {
+            if (campusEvents.any { it.isApproved && it.eventEpochMillis >= nowMillis }) {
                 item(key = "campus_buzz") {
                     CampusBuzzSection(
                         events = campusEvents,
+                        nowMillis = nowMillis,
                         onOpenEvents = { onOpenMore(MoreSubScreen.EVENTS_CLUBS) }
                     )
                 }
@@ -181,6 +192,7 @@ fun HomeScreen(
                     AtAGlanceSection(
                         deadlines = nextThreeDeadlines,
                         exam = nextUpcomingExam,
+                        nowMillis = nowMillis,
                         onOpenMore = onOpenMore
                     )
                 }
@@ -198,11 +210,11 @@ private fun HomeHeader(
 ) {
     val firstName = uiState.profile.name.trim().substringBefore(" ").ifBlank { "Student" }
     val academicYear = when {
-        uiState.profile.semester in 1..2 -> "1st Year"
-        uiState.profile.semester in 3..4 -> "2nd Year"
-        uiState.profile.semester in 5..6 -> "3rd Year"
-        uiState.profile.semester in 7..8 -> "4th Year"
-        else -> "${uiState.profile.semester}th Year"
+        uiState.profile.semester in 1..2 -> stringResource(R.string.home_year_1)
+        uiState.profile.semester in 3..4 -> stringResource(R.string.home_year_2)
+        uiState.profile.semester in 5..6 -> stringResource(R.string.home_year_3)
+        uiState.profile.semester in 7..8 -> stringResource(R.string.home_year_4)
+        else -> stringResource(R.string.home_year_generic, uiState.profile.semester)
     }
 
     Row(
@@ -227,7 +239,12 @@ private fun HomeHeader(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = "${uiState.profile.courseName} • Semester ${uiState.profile.semester} • Section ${uiState.profile.section}",
+                text = stringResource(
+                    R.string.home_academic_summary,
+                    uiState.profile.courseName,
+                    uiState.profile.semester,
+                    uiState.profile.section
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -487,19 +504,20 @@ private fun TodaySchedulePreview(
 @Composable
 private fun CampusBuzzSection(
     events: List<CampusEventEntity>,
+    nowMillis: Long,
     onOpenEvents: () -> Unit
 ) {
-    val upcoming = remember(events) {
-        events.filter { it.isApproved && it.eventEpochMillis >= System.currentTimeMillis() }
+    val upcoming = remember(events, nowMillis) {
+        events.filter { it.isApproved && it.eventEpochMillis >= nowMillis }
             .sortedBy { it.eventEpochMillis }
             .take(2)
     }
     if (upcoming.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
         FlagshipSectionTitle(
-            title = "Campus buzz",
-            subtitle = "Verified events from your campus",
-            action = "Explore all",
+            title = stringResource(R.string.home_campus_buzz_title),
+            subtitle = stringResource(R.string.home_campus_buzz_subtitle),
+            action = stringResource(R.string.home_campus_buzz_action),
             onAction = onOpenEvents
         )
         upcoming.forEach { event ->
@@ -836,6 +854,7 @@ private fun NoticePreview(
 private fun AtAGlanceSection(
     deadlines: List<AssignmentEntity>,
     exam: ExamEntity?,
+    nowMillis: Long,
     onOpenMore: (MoreSubScreen) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
@@ -902,7 +921,7 @@ private fun AtAGlanceSection(
         }
 
         if (exam != null) {
-            val daysLeft = ((exam.examDateEpochMillis - System.currentTimeMillis()) / 86_400_000L)
+            val daysLeft = ((exam.examDateEpochMillis - nowMillis) / 86_400_000L)
                 .coerceAtLeast(0L)
             val countdown = when {
                 daysLeft == 0L -> stringResource(R.string.due_today)

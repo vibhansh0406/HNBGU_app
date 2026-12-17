@@ -68,11 +68,13 @@ fun AdminUsersScreen(
     var selectedUid by rememberSaveable { mutableStateOf<String?>(null) }
     var removeUid by rememberSaveable { mutableStateOf<String?>(null) }
 
-    val pendingRequests = uiState.roleRequests.filter { it.status == "PENDING" }
-    val filteredUsers = uiState.users.filter { user ->
-        query.isBlank() ||
-            user.name.contains(query, ignoreCase = true) ||
-            user.email.contains(query, ignoreCase = true)
+    val pendingRequests = remember(uiState.roleRequests) { uiState.roleRequests.filter { it.status == "PENDING" } }
+    val filteredUsers = remember(uiState.users, query) {
+        uiState.users.filter { user ->
+            query.isBlank() ||
+                user.name.contains(query, ignoreCase = true) ||
+                user.email.contains(query, ignoreCase = true)
+        }
     }
 
     Scaffold(

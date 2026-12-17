@@ -96,6 +96,7 @@ import `in`.campusone.app.ui.components.C1StatusChip
 import `in`.campusone.app.ui.components.C1TextField
 import `in`.campusone.app.ui.components.C1Tone
 import `in`.campusone.app.ui.theme.C1Radius
+import `in`.campusone.app.ui.theme.C1Height
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.theme.extendedColors
 import `in`.campusone.app.ui.viewmodel.CoreUiState
@@ -166,17 +167,21 @@ fun NoticeBoardScreen(
         uiState.profile.role == UserRole.ADMIN ||
         uiState.profile.role == UserRole.MODERATOR
 
-    val searched = uiState.notices.filter { notice ->
-        query.isBlank() ||
-            notice.title.contains(query, ignoreCase = true) ||
-            notice.body.contains(query, ignoreCase = true) ||
-            notice.authorName.contains(query, ignoreCase = true)
-    }.filter { selectedCategory == null || it.category == selectedCategory }
-    val displayedNotices = when (filter) {
-        NoticeFilter.ALL -> searched
-        NoticeFilter.PINNED -> searched.filter { it.isPinned }
-        NoticeFilter.UNREAD -> searched.filter { !it.isRead }
-        NoticeFilter.OFFICIAL -> searched.filter { it.isOfficial }
+    val searched = remember(uiState.notices, query, selectedCategory) {
+        uiState.notices.filter { notice ->
+            query.isBlank() ||
+                notice.title.contains(query, ignoreCase = true) ||
+                notice.body.contains(query, ignoreCase = true) ||
+                notice.authorName.contains(query, ignoreCase = true)
+        }.filter { selectedCategory == null || it.category == selectedCategory }
+    }
+    val displayedNotices = remember(searched, filter) {
+        when (filter) {
+            NoticeFilter.ALL -> searched
+            NoticeFilter.PINNED -> searched.filter { it.isPinned }
+            NoticeFilter.UNREAD -> searched.filter { !it.isRead }
+            NoticeFilter.OFFICIAL -> searched.filter { it.isOfficial }
+        }
     }
 
     NoticeSharedHost(targetId = selectedNoticeId) { openId ->
@@ -233,7 +238,7 @@ fun NoticeBoardScreen(
                 start = C1Spacing.lg,
                 end = C1Spacing.lg,
                 top = C1Spacing.lg,
-                bottom = 96.dp
+                bottom = C1Height.touch * 2
             ),
             verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
         ) {
@@ -242,7 +247,12 @@ fun NoticeBoardScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
                     FlagshipPageTitle(
                         title = stringResource(R.string.notices_title),
-                        subtitle = "${uiState.profile.courseName} · Sem ${uiState.profile.semester} · Section ${uiState.profile.section}",
+                        subtitle = stringResource(
+                            R.string.notices_subtitle,
+                            uiState.profile.courseName,
+                            uiState.profile.semester,
+                            uiState.profile.section
+                        ),
                         trailing = if (uiState.unreadNoticeCount > 0) {
                             {
                                 C1Button(
@@ -256,12 +266,12 @@ fun NoticeBoardScreen(
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                         FlagshipPill(
-                            text = "${uiState.unreadNoticeCount} unread",
+                            text = stringResource(R.string.notices_unread_count, uiState.unreadNoticeCount),
                             background = if (uiState.unreadNoticeCount > 0) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                             foreground = if (uiState.unreadNoticeCount > 0) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         FlagshipPill(
-                            text = "${uiState.notices.size} updates",
+                            text = stringResource(R.string.notices_updates_count, uiState.notices.size),
                             background = MaterialTheme.colorScheme.surfaceVariant,
                             foreground = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -852,7 +862,7 @@ private fun PostNoticeDialog(
                     style = MaterialTheme.typography.labelLarge
                 )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                    items(noticeCategories) { option ->
+                    items(noticeCategories, key = { it }, contentType = { "category" }) { option ->
                         FilterChip(
                             selected = category == option,
                             onClick = { category = option },
@@ -865,7 +875,7 @@ private fun PostNoticeDialog(
                     style = MaterialTheme.typography.labelLarge
                 )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                    items(noticePriorities) { option ->
+                    items(noticePriorities, key = { it }, contentType = { "priority" }) { option ->
                         FilterChip(
                             selected = priority == option,
                             onClick = { priority = option },
