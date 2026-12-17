@@ -701,15 +701,10 @@
     <string name="hub_signout_sub">इस डिवाइस से Google और Supabase से साइन आउट करें</string>
     <string name="hub_community_sub">%1$d पोस्ट • कैंपस फ़ीड और चर्चाएँ</string>
     <string name="admin_dashboard">एडमिन डैशबोर्ड</string>
-    <string name="admin_manage_assignments">असाइनमेंट प्रबंधित करें</string>
-    <string name="admin_manage_clubs">क्लब प्रबंधित करें</string>
     <string name="admin_manage_directory">डायरेक्टरी प्रबंधित करें</string>
-    <string name="admin_manage_events">इवेंट्स प्रबंधित करें</string>
-    <string name="admin_manage_exams">परीक्षाएं प्रबंधित करें</string>
     <string name="admin_manage_lost_found">खोया-पाया प्रबंधित करें</string>
     <string name="admin_manage_moderators">मॉडरेटर प्रबंधित करें</string>
     <string name="admin_manage_notices">सूचनाएं प्रबंधित करें</string>
-    <string name="admin_manage_subjects">विषय प्रबंधित करें</string>
     <string name="admin_manage_timetable">टाइमटेबल प्रबंधित करें</string>
     <string name="admin_manage_users">उपयोगकर्ता प्रबंधित करें</string>
     <string name="admin_panel">एडमिन पैनल</string>
