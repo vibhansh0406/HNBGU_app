@@ -1,23 +1,30 @@
 # CampusOne
 
-CampusOne is a campus management application for HNB Garhwal University (HNBGU) students, faculty, and administrators. It provides a unified platform for academic resources, attendance tracking, timetables, notices, assignments, exams, syllabus tracking, campus events, clubs, lost & found, and campus directory services.
+CampusOne is a campus management application built independently by students for HNB Garhwal University (HNBGU), Birla and Chauras campuses. It is not an official university product. It provides a unified platform for academic resources, attendance tracking, timetables, notices, assignments, exams, syllabus tracking, campus events, clubs, lost & found, and campus directory services.
 
 ## Core Features
+
+`PRODUCT.md` defines the current product scope. Main-branch capabilities may be newer than the latest published APK. GPA/SGPA/CGPA tools and the Community feed are retired and must not be marketed or reintroduced; legacy code and archived records do not constitute active features.
 
 ### Student Features
 - **Dashboard**: Personalized greeting, year/semester info, next class preview, attendance summary, today's schedule, announcements, upcoming deadlines
 - **Attendance**: Overall and subject-level attendance with percentages, 4-week rhythm heatmap, attendance simulator, subject-level marking
+- **Academic Calendar**: Monthly academic dates, holidays and exam schedules, scoped to the relevant programme when verified.
 - **Timetable**: Today's view and weekly view with current/upcoming/completed class states, subject, timing, room details
 - **Notices**: Institution-wide announcements with categories, priorities, pinned/official flags, search and filter
 - **Notes & PYQ Vault**: Academic resource library with category/subject/semester filtering, search, offline download, upvoting, bookmarking
 - **Assignments & Submissions**: Deadline tracking with pending/overdue/completed states, priority indicators, completion tracking
 - **Exams & Syllabus**: Exam schedule with dates/venues/rooms, syllabus topic tracking with completion progress
-- **Community**: Campus feed with posts, comments, likes, reporting, and moderation
 - **Events & Clubs**: Verified campus events with RSVP, approved societies with follow/unfollow
 - **Lost & Found**: Item reporting with category/location, claim requests with private contact protocol
 - **Campus Directory**: University offices, faculty, and support contacts with search, category filtering, emergency contacts
 - **Notifications**: Dedicated notifications page with unread/read states, time-based grouping
 - **Profile & Settings**: Academic profile editing, language preference (English/Hindi), notification controls, light theme
+
+### Academic intelligence
+- Scheduled official HNBGU notice discovery, source-linked documents, duplicate suppression and audience-aware routing.
+- Conditional multi-provider AI extraction with deterministic parsing and private Moderator review for uncertain results.
+- Super Admin monitor telemetry and review assignments. Availability depends on source and provider health; delivery is not guaranteed in real time.
 
 ### Super Admin Features (Owner-only)
 - **Overview Dashboard**: Live metrics from backend data (users, notices, resources, events, reports)
@@ -80,6 +87,13 @@ Release builds use the permanent release keystore configured in GitHub Actions s
 - **ViewModel Layer**: Hilt ViewModels with StateFlow UI state
 - **Data Layer**: Repository pattern with Room (local) and Supabase Sync (remote)
 - **Security**: Server-side role authorization via Supabase SECURITY DEFINER functions, RLS policies, append-only audit logs
+
+## Public website and releases
+
+- Website: https://campusone-hnbgu.vercel.app/
+- APK: https://github.com/vibhansh0406/HNBGU_app/releases/latest
+- Studio: VEDA LAB. Android 8.0+ (API 26).
+- Verify published release assets before announcing a version. Preview APKs are not public releases.
 
 ## License
 
