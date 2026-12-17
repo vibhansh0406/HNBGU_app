@@ -1,6 +1,6 @@
 # AGENTS.md — CampusOne (HNBGU) instructions for coding agents
 
-Read `PRODUCT.md` (who/why) and `DESIGN.md` (tokens, motion, depth) before touching UI. Both are the source of truth.
+Read `PRODUCT.md` (who/why) and `DESIGN.md` (tokens, motion, depth) before touching UI. PRODUCT.md is the source of product truth; DESIGN.md defines visual rules.
 
 ## Hard constraints
 - Native Android: Kotlin, Compose, Hilt, Room, WorkManager, DataStore. minSdk 26, target/compile 35.
@@ -42,3 +42,13 @@ Read `PRODUCT.md` (who/why) and `DESIGN.md` (tokens, motion, depth) before touch
 - Glass is bottom navigation only. Sheets, palette, pills, illustrations and rows stay solid.
 - One tilt surface and one idle animation per screen at most. Respect `LocalReducedMotion`. No blur on scrolling content.
 - Light is primary; always verify the dark counterpart before finishing.
+
+
+## Product truth and retired features (mandatory)
+- PRODUCT.md is the canonical product scope. Read it before creating any app UI, website, marketing copy, feature list, screenshots, or release notes. README files summarize it; historical docs, old branches, legacy database tables, dormant screens and tests are not evidence of an active feature.
+- GPA/SGPA/CGPA calculators and grade planners, Community/social feed (posts/comments/likes), Teacher and Club Admin roles are retired/out of scope. Never advertise, restore, link to, generate demos for, or add navigation to them unless the owner explicitly reverses this decision. Events & Clubs remains a separate supported campus-life module.
+- Verify current navigation, backend permissions and the exact published release before claiming a capability is live. Distinguish main, preview and public APK; never claim a new release is published based on a commit alone.
+- Explain automatic HNBGU ingestion accurately: scheduled discovery, source validation, audience routing, conditional AI, private review for uncertain results. Do not promise real-time or guaranteed 20-minute delivery, official endorsement, or complete AI accuracy.
+- Public-facing copy: independent student-built Android app by VEDA LAB for HNBGU; never invent statistics, screenshots, testimonials, affiliation or privacy guarantees. Use actual release data and label illustrative examples as sample data.
+- Preserve published APK download, GitHub release link and existing Early Access/review destinations. Website edits must not change app/backend behavior or publish an Android release.
+- Before finishing a public-facing edit, scan active docs, navigation, marketing copy, demos, metadata, alt text and translations for retired features and unsupported claims. Historical changelogs and retained legacy implementation may remain clearly historical.
