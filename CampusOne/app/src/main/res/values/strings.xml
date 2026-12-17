@@ -681,11 +681,6 @@
     <string name="admin_hub_users">Users</string>
     <string name="admin_hub_review">Reports &amp; Review</string>
     <string name="admin_hub_help">Help Center</string>
-    <string name="admin_manage_clubs">Manage Clubs</string>
-    <string name="admin_manage_subjects">Manage Subjects</string>
-    <string name="admin_manage_exams">Manage Exams</string>
-    <string name="admin_manage_events">Manage Events</string>
-    <string name="admin_manage_assignments">Manage Assignments</string>
     <string name="admin_resolve">Resolve</string>
     <string name="admin_delete_lf_title">Delete Lost &amp; Found item?</string>
     <string name="admin_review_center">Review Center</string>
