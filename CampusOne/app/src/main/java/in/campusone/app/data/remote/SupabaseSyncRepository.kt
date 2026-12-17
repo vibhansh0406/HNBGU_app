@@ -65,8 +65,11 @@ class SupabaseSyncRepository @Inject constructor(
     companion object {
         /** Upper bound on rows pulled for any admin listing. */
         const val ADMIN_PAGE_LIMIT = 500
+        /** Keep a rolling one-year notice archive on student devices. */
+        const val NOTICE_HISTORY_DAYS = 365
         /** Cap for the notice feed pulled per sync (newest first). */
         const val NOTICE_DOWNLOAD_LIMIT = 300
+        private const val HISTORY_DAY_MILLIS = 86_400_000L
         private const val TAG = "CampusOneSync"
         private val LEGACY_NOTICE_COLUMNS = setOf(
             "id", "section_key", "title", "body", "attachment_url",
@@ -254,6 +257,139 @@ class SupabaseSyncRepository @Inject constructor(
             .limit(limit)
             .execute()
         return result.data as? List<Map<String, Any>> ?: emptyList()
+    }
+
+    /**
+     * Owner-only monitor telemetry. Database RLS is the final authority; a modified
+     * APK cannot read these rows unless the authenticated caller is the owner.
+     */
+    suspend fun downloadHnbguMonitorRuns(limit: Int = 12): List<Map<String, Any>> {
+        if (!isSyncedEnabled()) return emptyList()
+        val result = supabaseClient.from("hnbgu_monitor_runs")
+            .select("id,status,trigger_type,workflow_run_id,workflow_run_number,workflow_name,workflow_url,commit_sha,started_at,finished_at,heartbeat_at,sources_total,pages_ok,pages_failed,records_discovered,notices_new,notices_updated,notices_unchanged,pdfs_downloaded,pdfs_failed,academic_scans,academic_events,notifications_queued,notifications_sent,notifications_failed,errors_count,ai_providers_configured,ai_models_used,summary,last_error")
+            .order("started_at", ascending = false)
+            .limit(limit.coerceIn(1, 50))
+            .readTimeout(45_000)
+            .execute()
+        if (!result.isSuccess) throw IllegalStateException(result.error ?: "Monitor run query failed")
+        return result.data as? List<Map<String, Any>> ?: emptyList()
+    }
+
+    suspend fun downloadHnbguMonitorEvents(runId: String, limit: Int = 80): List<Map<String, Any>> {
+        if (!isSyncedEnabled()) return emptyList()
+        val result = supabaseClient.from("hnbgu_monitor_run_events")
+            .select("id,run_id,level,stage,message,created_at")
+            .eq("run_id", runId)
+            .order("created_at", ascending = true)
+            .limit(limit.coerceIn(1, 160))
+            .readTimeout(45_000)
+            .execute()
+        if (!result.isSuccess) throw IllegalStateException(result.error ?: "Monitor event query failed")
+        return result.data as? List<Map<String, Any>> ?: emptyList()
+    }
+
+    suspend fun downloadHnbguMonitorItems(runId: String, limit: Int = 40): List<Map<String, Any>> {
+        if (!isSyncedEnabled()) return emptyList()
+        val result = supabaseClient.from("hnbgu_monitor_run_items")
+            .select("id,run_id,source_key,title,source_page_url,source_url,document_url,published_at_text,decision,category,importance,notify_students,audience,audience_scope,routing_reason,importance_reason,notify_reason,source_hash,pdf_bytes,ai_status,ai_provider,ai_model,result_reason,error,created_at")
+            .eq("run_id", runId)
+            .order("created_at", ascending = false)
+            .limit(limit.coerceIn(1, 120))
+            .readTimeout(45_000)
+            .execute()
+        if (!result.isSuccess) throw IllegalStateException(result.error ?: "Monitor item query failed")
+        return result.data as? List<Map<String, Any>> ?: emptyList()
+    }
+
+    /** Super Admin review queue. The full extraction preview is kept private behind owner RLS. */
+    suspend fun downloadAcademicReviewQueue(limit: Int = 24): List<Map<String, Any>> {
+        if (!isSyncedEnabled()) return emptyList()
+        val result = supabaseClient.from("academic_content_review_queue")
+            .select("id,status,source_document_key,source_url,source_hash,proposed_category,confidence,reason,extracted_payload,created_at,updated_at,assigned_to,assigned_by,assigned_at,task_status,moderator_note,moderator_response,started_at,submitted_at,owner_feedback,resolved_at,resolved_by")
+            .eq("status", "PENDING")
+            .neq("task_status", "RESOLVED")
+            .order("created_at", ascending = false)
+            .limit(limit.coerceIn(1, 60))
+            .readTimeout(45_000)
+            .execute()
+        if (!result.isSuccess) throw IllegalStateException(result.error ?: "Academic review queue query failed")
+        return result.data as? List<Map<String, Any>> ?: emptyList()
+    }
+
+    /** Assigned moderator view. RLS independently restricts every row to the signed-in moderator. */
+    suspend fun downloadAssignedAcademicReviews(userId: String, limit: Int = 40): List<Map<String, Any>> {
+        if (!isSyncedEnabled() || userId.isBlank() || currentUserId != userId) return emptyList()
+        val result = supabaseClient.from("academic_content_review_queue")
+            .select("id,status,source_document_key,source_url,source_hash,proposed_category,confidence,reason,extracted_payload,created_at,assigned_at,task_status,moderator_note,moderator_response,started_at,submitted_at,owner_feedback")
+            .eq("assigned_to", userId)
+            .eq("status", "PENDING")
+            .neq("task_status", "RESOLVED")
+            .order("created_at", ascending = false)
+            .limit(limit.coerceIn(1, 60))
+            .readTimeout(45_000)
+            .execute()
+        if (!result.isSuccess) throw IllegalStateException(result.error ?: "Assigned academic review query failed")
+        return result.data as? List<Map<String, Any>> ?: emptyList()
+    }
+
+    suspend fun downloadAcademicReviewModerators(): List<Map<String, Any>> =
+        adminListModerators().filter { row ->
+            row["role"]?.toString()?.equals("MODERATOR", ignoreCase = true) == true &&
+                row["is_moderator_approved"] == true &&
+                row["is_suspended"] != true &&
+                row["college_id"]?.toString() == "hnbgu"
+        }
+
+    suspend fun assignAcademicReview(id: String, moderatorId: String): Boolean =
+        academicReviewRpc(
+            "campusone_assign_academic_review",
+            mapOf("p_review_id" to id, "p_moderator_id" to moderatorId)
+        )
+
+    suspend fun startAcademicReview(id: String): Boolean =
+        academicReviewRpc("campusone_start_academic_review", mapOf("p_review_id" to id))
+
+    suspend fun submitAcademicReview(
+        id: String,
+        moderatorNote: String,
+        moderatorResponse: Map<String, Any> = emptyMap()
+    ): Boolean = academicReviewRpc(
+        "campusone_submit_academic_review",
+        mapOf(
+            "p_review_id" to id,
+            "p_moderator_note" to moderatorNote,
+            "p_moderator_response" to moderatorResponse
+        )
+    )
+
+    suspend fun resolveAcademicReview(id: String, ownerFeedback: String = ""): Boolean =
+        academicReviewRpc(
+            "campusone_resolve_academic_review",
+            mapOf("p_review_id" to id, "p_owner_feedback" to ownerFeedback)
+        )
+
+    private suspend fun academicReviewRpc(function: String, args: Map<String, Any>): Boolean {
+        if (!isSyncedEnabled()) return false
+        val result = supabaseClient.rpc(function, args)
+        if (!result.isSuccess) {
+            logFailure("academic review $function", result.error)
+            return false
+        }
+        return (result.data as? Map<*, *>)?.get("ok") == true
+    }
+
+    /** Dismiss an uncertain proposal. This is distinct from completing a moderator task. */
+    suspend fun dismissAcademicReview(id: String): Boolean {
+        if (!isSyncedEnabled() || id.isBlank()) return false
+        val result = supabaseClient.from("academic_content_review_queue")
+            .eq("id", id)
+            .eq("status", "PENDING")
+            .update(mapOf("status" to "REJECTED", "updated_at" to System.currentTimeMillis()))
+        if (!result.isSuccess) {
+            logFailure("academic review dismissal", result.error)
+            return false
+        }
+        return true
     }
 
     suspend fun downloadContentReports(): List<Map<String, Any>> {
@@ -446,6 +582,7 @@ class SupabaseSyncRepository @Inject constructor(
         val result = supabaseClient.from("notices")
             .select("*")
             .or("section_key.eq.$sectionKey,section_key.eq.global")
+            .gte("created_at", System.currentTimeMillis() - NOTICE_HISTORY_DAYS * HISTORY_DAY_MILLIS)
             .order("created_at", ascending = false)
             .limit(NOTICE_DOWNLOAD_LIMIT)
             .execute()
@@ -468,6 +605,23 @@ class SupabaseSyncRepository @Inject constructor(
     // =========================================================================
     // TIMETABLE SYNC
     // =========================================================================
+    /**
+     * Fetch date-specific official examinations, holidays and academic events.
+     * Server RLS scopes the rows before they reach this client.
+     */
+    suspend fun downloadAcademicCalendarEvents(): Result<List<Map<String, Any>>> {
+        if (!isSyncedEnabled()) return Result.success(emptyList())
+        val result = supabaseClient.from("academic_calendar_events")
+            .select("*")
+            .order("event_date", ascending = true)
+            .execute()
+        if (!result.isSuccess) {
+            logFailure("academic calendar download", result.error)
+            return Result.failure(IllegalStateException(safeError(result.error)))
+        }
+        return Result.success(result.data as? List<Map<String, Any>> ?: emptyList())
+    }
+
     /**
      * Returns the published timetable for exactly one student scope. A Result is
      * used so callers can distinguish "no timetable published" (success, empty)
@@ -658,8 +812,21 @@ class SupabaseSyncRepository @Inject constructor(
         if (!isSyncedEnabled()) return emptyList()
         val result = supabaseClient.from("exams")
             .select("*")
-            .eq("section_key", sectionKey)
+            .or("section_key.eq.$sectionKey,section_key.eq.global")
             .order("exam_date_epoch_millis", ascending = true)
+            .execute()
+        noteDownloadFailure(result)
+        return result.data as? List<Map<String, Any>> ?: emptyList()
+    }
+
+
+    suspend fun downloadSyllabusTopics(sectionKey: String): List<Map<String, Any>> {
+        if (!isSyncedEnabled()) return emptyList()
+        val result = supabaseClient.from("syllabus_topics")
+            .select("*")
+            .or("section_key.eq.$sectionKey,section_key.eq.global")
+            .order("subject_name", ascending = true)
+            .order("unit_number", ascending = true)
             .execute()
         noteDownloadFailure(result)
         return result.data as? List<Map<String, Any>> ?: emptyList()
@@ -949,13 +1116,49 @@ class SupabaseSyncRepository @Inject constructor(
         )
 
     // =========================================================================
+    // NOTICE READ-STATE SYNC
+    // =========================================================================
+    suspend fun downloadReadNoticeIds(uid: String): Result<Set<String>> {
+        if (!isSyncedEnabled() || uid != currentUserId) {
+            return Result.failure(IllegalStateException("Notice read-state requires the active signed-in user"))
+        }
+        val result = supabaseClient.from("notice_reads")
+            .select("notice_id")
+            .eq("user_id", uid)
+            .execute()
+        if (!result.isSuccess) {
+            logFailure("notice read-state download", result.error)
+            return Result.failure(IllegalStateException(safeError(result.error)))
+        }
+        val ids = (result.data as? List<Map<String, Any>>)
+            .orEmpty()
+            .mapNotNull { it["notice_id"]?.toString()?.takeIf(String::isNotBlank) }
+            .toSet()
+        return Result.success(ids)
+    }
+
+    suspend fun uploadReadNoticeIds(uid: String, noticeIds: Collection<String>): Boolean {
+        if (!isSyncedEnabled() || uid != currentUserId) return false
+        val ids = noticeIds.map(String::trim).filter(String::isNotBlank).distinct()
+        if (ids.isEmpty()) return true
+        val rows = ids.map { id -> mapOf<String, Any>("notice_id" to id, "user_id" to uid) }
+        val result = supabaseClient.from("notice_reads").upsert(
+            rows,
+            onConflict = "notice_id,user_id"
+        )
+        if (!result.isSuccess) logFailure("notice read-state upload", result.error)
+        return result.isSuccess
+    }
+
+    // =========================================================================
     // NOTIFICATIONS SYNC
     // =========================================================================
-    suspend fun downloadNotifications(uid: String, limit: Int = 200): List<Map<String, Any>> {
+    suspend fun downloadNotifications(uid: String, limit: Int = 500): List<Map<String, Any>> {
         if (!isSyncedEnabled()) return emptyList()
         val result = supabaseClient.from("notifications")
             .select("*")
             .eq("user_id", uid)
+            .gte("created_at", System.currentTimeMillis() - NOTICE_HISTORY_DAYS * HISTORY_DAY_MILLIS)
             .order("created_at", ascending = false)
             .limit(limit)
             .execute()
@@ -1000,65 +1203,94 @@ class SupabaseSyncRepository @Inject constructor(
         targetType: String,
         targetId: String,
         sectionKey: String,
-        audienceTarget: AudienceTarget? = null
+        audienceTarget: AudienceTarget? = null,
+        userIds: List<String>? = null
     ): Boolean {
         val edgeUrl = authManager.config.edgeFunctionUrl.trimEnd('/')
-        val sessionToken = authManager.currentSession()?.accessToken ?: run {
-            Log.w(TAG, "FCM broadcast skipped: no active Supabase session")
-            return false
-        }
         if (edgeUrl.isBlank()) {
             Log.e(TAG, "FCM broadcast skipped: Edge Functions URL is blank")
+            return false
+        }
+
+        // Refresh a near-expiry session before opening the connection.
+        if (!authManager.ensureFreshToken()) {
+            Log.w(TAG, "FCM broadcast skipped: Supabase session could not be refreshed")
+            return false
+        }
+        val initialToken = authManager.currentSession()?.accessToken?.takeIf { it.isNotBlank() } ?: run {
+            Log.w(TAG, "FCM broadcast skipped: no active Supabase session")
             return false
         }
 
         // HttpURLConnection is blocking. Admin publish actions can run from
         // the UI coroutine, so the entire request must execute on IO.
         return withContext(Dispatchers.IO) {
-            var connection: HttpURLConnection? = null
-            try {
-                val conn = (URL("$edgeUrl/send-notification").openConnection() as HttpURLConnection).apply {
-                    requestMethod = "POST"
-                    setRequestProperty("apikey", authManager.config.anonKey)
-                    setRequestProperty("Authorization", "Bearer $sessionToken")
-                    setRequestProperty("Content-Type", "application/json")
-                    connectTimeout = 15000
-                    readTimeout = 30000
-                    doOutput = true
+            val payload = org.json.JSONObject()
+                .put("title", title)
+                .put("body", body)
+                .put("category", category)
+                .put("target_type", targetType)
+                .put("target_id", targetId)
+                .apply {
+                    if (sectionKey.isNotBlank()) put("section_key", sectionKey)
+                    audienceTarget?.let { put("audience_target", org.json.JSONObject(it.toRemoteObject())) }
+                    userIds?.let { ids -> put("user_ids", org.json.JSONArray(ids)) }
                 }
-                connection = conn
-                val payload = org.json.JSONObject()
-                    .put("title", title)
-                    .put("body", body)
-                    .put("category", category)
-                    .put("target_type", targetType)
-                    .put("target_id", targetId)
-                    .put("section_key", sectionKey)
-                    .apply { audienceTarget?.let { put("audience_target", org.json.JSONObject(it.toRemoteObject())) } }
+                .toString()
+                .toByteArray(StandardCharsets.UTF_8)
 
-                conn.outputStream.use {
-                    it.write(payload.toString().toByteArray(StandardCharsets.UTF_8))
-                }
-                val code = conn.responseCode
-                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-                val response = stream?.use { it.readBytes().toString(StandardCharsets.UTF_8) }.orEmpty()
-                val parsed = runCatching { org.json.JSONObject(response) }.getOrNull()
-                val sent = parsed?.optInt("sent", 0) ?: 0
-                val success = code in 200..299 && parsed?.optBoolean("ok", false) == true && sent > 0
+            var sessionToken = initialToken
+            var attempt = 0
+            while (attempt < 2) {
+                var connection: HttpURLConnection? = null
+                try {
+                    val conn = (URL("$edgeUrl/send-notification").openConnection() as HttpURLConnection).apply {
+                        requestMethod = "POST"
+                        setRequestProperty("apikey", authManager.config.anonKey)
+                        setRequestProperty("Authorization", "Bearer $sessionToken")
+                        setRequestProperty("Content-Type", "application/json")
+                        connectTimeout = 15000
+                        readTimeout = 30000
+                        doOutput = true
+                    }
+                    connection = conn
+                    conn.outputStream.use { it.write(payload) }
+                    val code = conn.responseCode
+                    val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                    val response = stream?.use { it.readBytes().toString(StandardCharsets.UTF_8) }.orEmpty()
 
-                if (success) {
-                    Log.i(TAG, "FCM broadcast accepted: sent=$sent")
-                } else {
-                    // Response is safe to log: it contains server diagnostics, never device tokens.
-                    Log.e(TAG, "FCM broadcast rejected: HTTP $code; response=$response")
+                    // A 401 is rejected before the Edge Function can resolve the audience.
+                    // Refresh once and retry with the new access token; never retry other
+                    // errors or resend after a successful response.
+                    if (code == HttpURLConnection.HTTP_UNAUTHORIZED && attempt == 0) {
+                        conn.disconnect()
+                        connection = null
+                        val refreshedToken = authManager.refreshAccessToken()
+                        if (!refreshedToken.isNullOrBlank()) {
+                            sessionToken = refreshedToken
+                            attempt++
+                            continue
+                        }
+                    }
+
+                    val parsed = runCatching { org.json.JSONObject(response) }.getOrNull()
+                    val sent = parsed?.optInt("sent", 0) ?: 0
+                    val success = code in 200..299 && parsed?.optBoolean("ok", false) == true && sent > 0
+                    if (success) {
+                        Log.i(TAG, "FCM broadcast accepted: sent=$sent")
+                    } else {
+                        // Response is safe to log: it contains server diagnostics, never device tokens.
+                        Log.e(TAG, "FCM broadcast rejected: HTTP $code; response=$response")
+                    }
+                    return@withContext success
+                } catch (error: Exception) {
+                    Log.e(TAG, "FCM broadcast request failed", error)
+                    return@withContext false
+                } finally {
+                    connection?.disconnect()
                 }
-                success
-            } catch (error: Exception) {
-                Log.e(TAG, "FCM broadcast request failed", error)
-                false
-            } finally {
-                connection?.disconnect()
             }
+            false
         }
     }
 

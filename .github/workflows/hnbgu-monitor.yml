@@ -1,0 +1,103 @@
+name: HNBGU Official Notice Monitor
+
+on:
+  push:
+    branches:
+      - feat/university-intelligence-content-moderation
+      - feat/academic-content-auto-routing
+      - main
+      - fix/monitor-error-aggregation-and-idempotent-keys
+    paths:
+      - 'scripts/**'
+      - 'supabase/migrations/**'
+      - '.github/workflows/hnbgu-monitor.yml'
+  pull_request:
+    branches: [main, feat/university-intelligence-content-moderation]
+    paths:
+      - 'scripts/**'
+      - '.github/workflows/hnbgu-monitor.yml'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Run read-only diagnostics or explicitly start production ingestion."
+        required: true
+        type: choice
+        options:
+          - diagnostic
+          - production
+        default: diagnostic
+  schedule:
+    # Keep the 20-minute cadence but stagger away from common top-of-hour load.
+    - cron: "7,27,47 * * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  # PR and development pushes run tests/source validation only. AI/PDF ingestion
+  # runs only on scheduled production cycles or an explicit production dispatch.
+  group: ${{ github.event_name == 'pull_request' && format('hnbgu-monitor-validation-{0}', github.event.pull_request.number) || 'hnbgu-official-monitor' }}
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install monitor dependencies
+        run: |
+          set -euo pipefail
+          # Ubuntu hosted runners may include an optional Microsoft package feed
+          # that intermittently returns 403. It is not needed by this monitor;
+          # disable only that feed so Ubuntu's official package indexes still update.
+          for source in /etc/apt/sources.list.d/*; do
+            if [ -f "$source" ] && grep -qi 'packages.microsoft.com' "$source"; then
+              echo "Disabling unavailable optional package feed: $source"
+              sudo mv "$source" "$source.disabled"
+            fi
+          done
+          sudo apt-get update
+          sudo apt-get install -y tesseract-ocr
+          python -m pip install --disable-pip-version-check requests beautifulsoup4 pypdf pdfplumber pymupdf pytesseract
+      - name: Test monitor logic
+        working-directory: scripts
+        run: python -m unittest -v test_hnbgu_monitor.py test_hnbgu_academic_documents.py test_hnbgu_ai_calendar.py test_hnbgu_ai_router.py test_hnbgu_content_router.py
+      - name: Validate live official HNBGU listing pages (read-only)
+        if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'diagnostic')
+        working-directory: scripts
+        run: python hnbgu_monitor.py --validate-sources
+      - name: Validate production ingestion configuration
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'production')
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ "${{ vars.CAMPUSONE_HNBGU_INGESTION_PAUSED }}" == "true" ]]; then
+            echo "Production ingestion is explicitly paused by the repository kill-switch."
+            exit 0
+          fi
+          test -n "$SUPABASE_URL" || { echo "::error::Missing GitHub secret SUPABASE_URL"; exit 1; }
+          test -n "$SUPABASE_SERVICE_ROLE_KEY" || { echo "::error::Missing GitHub secret SUPABASE_SERVICE_ROLE_KEY"; exit 1; }
+          case "$SUPABASE_URL" in https://*) ;; *) echo "::error::SUPABASE_URL must be an HTTPS Supabase project URL"; exit 1 ;; esac
+      - name: Fetch and publish official HNBGU notices
+        # AI/PDF ingestion is restricted to the 20-minute schedule or an explicit production dispatch. Main pushes run tests only.
+        if: vars.CAMPUSONE_HNBGU_INGESTION_PAUSED != 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'production'))
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          # SambaNova returned HTTP 402 (payment required); do not inject its key in free-tier runs.
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          HNBGU_CLOUDFLARE_MODELS: ${{ vars.HNBGU_CLOUDFLARE_MODELS }}
+          HNBGU_AI_PROVIDER_ORDER: ${{ vars.HNBGU_AI_PROVIDER_ORDER }}
+          HNBGU_GROQ_MODELS: ${{ vars.HNBGU_GROQ_MODELS }}
+          HNBGU_OPENROUTER_MODELS: ${{ vars.HNBGU_OPENROUTER_MODELS }}
+        run: python scripts/hnbgu_monitor.py

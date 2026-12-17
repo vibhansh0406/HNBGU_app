@@ -5,7 +5,7 @@ on:
   push:
     branches: [main, phase-3]
   pull_request:
-    branches: [main]
+    branches: [main, feat/university-intelligence-content-moderation]
 
 permissions:
   contents: read
@@ -22,6 +22,7 @@ defaults:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
 
@@ -88,6 +89,30 @@ jobs:
           echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > app/google-services.json
           test -s app/google-services.json
 
+      - name: Set up Python for ingestion tests
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Test HNBGU ingestion parser and publish payload
+        working-directory: CampusOne/..
+        run: |
+          python -m pip install --disable-pip-version-check requests beautifulsoup4
+          python scripts/test_hnbgu_monitor.py -v
+
+      - name: Assign monotonic CI preview version
+        run: |
+          # Current stable v1.1.5 uses versionCode 300002. Keep CI APKs
+          # installable as updates, while leaving room for the next tagged release.
+          VERSION_CODE=$((400000 + GITHUB_RUN_NUMBER))
+          VERSION_NAME="1.1.6-ci.${GITHUB_RUN_NUMBER}"
+          if (( VERSION_CODE <= 300002 )); then
+            echo "::error::CI APK versionCode must be greater than the current stable release (300002)."
+            exit 1
+          fi
+          echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+
       - name: Build signed release APK
         run: gradle assembleRelease
 
@@ -111,6 +136,8 @@ jobs:
             echo "::error::Unexpected APK package: $PACKAGE"
             exit 1
           }
+          printf '%s\n' "$BADGING" | grep -Fq "versionCode='$VERSION_CODE'"
+          printf '%s\n' "$BADGING" | grep -Fq "versionName='$VERSION_NAME'"
           printf '%s\n' "$BADGING" | grep -Fq "sdkVersion:'26'"
           printf '%s\n' "$BADGING" | grep -Fq "targetSdkVersion:'35'"
           printf '%s\n' "$BADGING" | grep -Eq "^application:.*label='CampusOne'.*icon='"
@@ -123,6 +150,7 @@ jobs:
 
           SIGNATURE="$RUNNER_TEMP/campusone-release-signature.txt"
           "$APKSIGNER" verify --verbose --print-certs "$APK" | tee "$SIGNATURE"
+          # v1/JAR signing is optional for minSdk 26; v2 and v3 are required.
           for scheme in "v2 scheme (APK Signature Scheme v2)" "v3 scheme (APK Signature Scheme v3)"; do
             grep -Fq "Verified using $scheme: true" "$SIGNATURE" || {
               echo "::error::APK is missing required $scheme signature."
@@ -150,11 +178,15 @@ jobs:
             "android.permission.RECEIVE_SMS"
             "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
             "android.permission.BIND_ACCESSIBILITY_SERVICE"
-            "android.permission.REQUEST_INSTALL_PACKAGES"
             "android.permission.QUERY_ALL_PACKAGES"
             "android.permission.MANAGE_EXTERNAL_STORAGE"
             "android.permission.SYSTEM_ALERT_WINDOW"
           )
+          # This APK is distributed directly; Android still requires user approval before installs.
+          grep -Fq "android.permission.REQUEST_INSTALL_PACKAGES" <<< "$MANIFEST_DUMP" || {
+            echo "::error::In-app APK installer permission is missing."
+            exit 1
+          }
           for permission in "${FORBIDDEN[@]}"; do
             if printf '%s\n' "$MANIFEST_DUMP" | grep -Fq "$permission"; then
               echo "::error::Forbidden install-sensitive permission found: $permission"
@@ -174,3 +206,21 @@ jobs:
           path: CampusOne/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 7
+
+      # Install the exact release APK on a clean Android emulator before publishing it.
+      # This catches package-manager rejection that ZIP/signature checks alone cannot catch.
+      - name: Smoke-test APK installation on Android 15 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          # Keep KVM enabled. Disabling hardware acceleration makes the
+          # hosted Linux emulator exit before ADB can see a device.
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: |
+            adb install -r app/build/outputs/apk/release/app-release.apk
+            adb shell pm path in.campusone.app
+

@@ -30,8 +30,24 @@ data class NextClassResult(
 
 object TimetableEngine {
     private val timeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+    private val singleDigitHourFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("H:mm")
 
     fun parseTime(hhMm: String): LocalTime = LocalTime.parse(hhMm.trim(), timeFormatter)
+
+    /**
+     * Never throws. Accepts "09:00" and "9:00"; returns null for a row that was
+     * published with a time this app cannot read, so one bad row cannot take the
+     * whole timetable down.
+     */
+    fun parseTimeOrNull(hhMm: String): LocalTime? {
+        val value = hhMm.trim()
+        return runCatching { LocalTime.parse(value, timeFormatter) }
+            .recoverCatching { LocalTime.parse(value, singleDigitHourFormatter) }
+            .getOrNull()
+    }
+
+    private fun isParsable(slot: TimetableSlot): Boolean =
+        parseTimeOrNull(slot.startTime) != null && parseTimeOrNull(slot.endTime) != null
 
     /**
      * Evaluates today's slots in chronological order and marks COMPLETED, ONGOING,
@@ -48,12 +64,13 @@ object TimetableEngine {
         val filtered = allSlots
             .filter { it.dayOfWeek == todayDayValue }
             .filter { !it.isElective || selectedSubjectIds.isEmpty() || it.subjectId in selectedSubjectIds }
-            .sortedBy { parseTime(it.startTime) }
+            .filter { isParsable(it) }
+            .sortedBy { parseTimeOrNull(it.startTime) ?: LocalTime.MAX }
 
         var upNextAssigned = false
         return filtered.map { slot ->
-            val start = parseTime(slot.startTime)
-            val end = parseTime(slot.endTime)
+            val start = parseTimeOrNull(slot.startTime) ?: LocalTime.MIN
+            val end = parseTimeOrNull(slot.endTime) ?: LocalTime.MAX
 
             when {
                 !currentTime.isBefore(end) -> {
@@ -86,9 +103,9 @@ object TimetableEngine {
         now: LocalDateTime,
         selectedSubjectIds: Set<String> = emptySet()
     ): NextClassResult? {
-        val eligible = allSlots.filter {
-            !it.isElective || selectedSubjectIds.isEmpty() || it.subjectId in selectedSubjectIds
-        }
+        val eligible = allSlots
+            .filter { !it.isElective || selectedSubjectIds.isEmpty() || it.subjectId in selectedSubjectIds }
+            .filter { isParsable(it) }
         if (eligible.isEmpty()) return null
 
         val currentDay = now.dayOfWeek.value
@@ -97,11 +114,11 @@ object TimetableEngine {
         // 1. Check today's remaining or ongoing classes first
         val todaySlots = eligible
             .filter { it.dayOfWeek == currentDay }
-            .sortedBy { parseTime(it.startTime) }
+            .sortedBy { parseTimeOrNull(it.startTime) ?: LocalTime.MAX }
 
         for (slot in todaySlots) {
-            val start = parseTime(slot.startTime)
-            val end = parseTime(slot.endTime)
+            val start = parseTimeOrNull(slot.startTime) ?: continue
+            val end = parseTimeOrNull(slot.endTime) ?: continue
             if (!currentTime.isBefore(start) && currentTime.isBefore(end)) {
                 return NextClassResult(
                     slot = slot,
@@ -125,11 +142,14 @@ object TimetableEngine {
             val targetDay = ((currentDay - 1 + offset) % 7) + 1
             val daySlots = eligible
                 .filter { it.dayOfWeek == targetDay }
-                .sortedBy { parseTime(it.startTime) }
+                .sortedBy { parseTimeOrNull(it.startTime) ?: LocalTime.MAX }
             if (daySlots.isNotEmpty()) {
                 val firstSlot = daySlots.first()
                 val nextDate = now.toLocalDate().plusDays(offset.toLong())
-                val nextDateTime = LocalDateTime.of(nextDate, parseTime(firstSlot.startTime))
+                val nextDateTime = LocalDateTime.of(
+                    nextDate,
+                    parseTimeOrNull(firstSlot.startTime) ?: continue
+                )
                 val mins = Duration.between(now, nextDateTime).toMinutes()
                 return NextClassResult(
                     slot = firstSlot,

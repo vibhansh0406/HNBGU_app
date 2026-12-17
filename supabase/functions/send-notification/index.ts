@@ -27,7 +27,7 @@ async function getFcmAccessToken(): Promise<string> {
   }
   const now = Date.now();
   if (accessToken && now < tokenExpiry - 60000) {
-    return accessToken;
+    return accessToken!;
   }
 
   // Generate JWT for Google OAuth2
@@ -70,9 +70,13 @@ async function getFcmAccessToken(): Promise<string> {
     throw new Error("FCM_PRIVATE_KEY base64 decoding failed; re-save the unquoted PEM private_key from Firebase service account JSON");
   }
 
+  // Copy into a definite ArrayBuffer; Deno 2's DOM types distinguish
+  // ArrayBuffer from the broader ArrayBufferLike typed-array backing store.
+  const keyBuffer = new ArrayBuffer(keyBytes.byteLength);
+  new Uint8Array(keyBuffer).set(keyBytes);
   const cryptoKey = await crypto.subtle.importKey(
     "pkcs8",
-    keyBytes,
+    keyBuffer,
     { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
     false,
     ["sign"]
@@ -103,7 +107,20 @@ async function getFcmAccessToken(): Promise<string> {
   accessToken = tokenData.access_token;
   tokenExpiry = now + (tokenData.expires_in || 3600) * 1000;
 
-  return accessToken;
+  return accessToken!;
+}
+
+function decodeVerifiedJwtPayload(token: string): Record<string, unknown> {
+  const segment = token.split(".")[1];
+  if (!segment) return {};
+  try {
+    let encoded = segment.replace(/-/g, "+").replace(/_/g, "/");
+    encoded += "=".repeat((4 - encoded.length % 4) % 4);
+    const value = JSON.parse(atob(encoded));
+    return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  } catch {
+    return {};
+  }
 }
 
 async function fetchAllRows<T>(
@@ -136,7 +153,7 @@ async function sendFcmMessage(
   title: string,
   body: string,
   data: Record<string, string>
-): Promise<boolean> {
+): Promise<{ delivered: boolean; unregistered: boolean }> {
   try {
     const category = data.category || "notice";
     const channelId = category === "announcement"
@@ -163,7 +180,9 @@ async function sendFcmMessage(
           notification: {
             channel_id: channelId,
             sound: "default",
+            ...(data.dedupe_key ? { tag: data.dedupe_key } : {}),
           },
+          ...(data.dedupe_key ? { collapse_key: data.dedupe_key } : {}),
         },
         apns: {
           payload: {
@@ -191,13 +210,28 @@ async function sendFcmMessage(
       // Log the FCM error body (never the registration token) so invalid
       // credentials, disabled APIs and stale device tokens are distinguishable.
       const errorText = await response.text();
-      console.error("FCM send rejected:", response.status, errorText.slice(0, 1000));
-      return false;
+      let errorPayload: Record<string, any> = {};
+      try {
+        const parsed = JSON.parse(errorText);
+        if (parsed && typeof parsed === "object") errorPayload = parsed;
+      } catch {
+        // Keep the bounded raw error for diagnostics below.
+      }
+      const fcmError = errorPayload.error ?? {};
+      const details = Array.isArray(fcmError.details) ? fcmError.details : [];
+      const unregistered = details.some((detail: any) => detail?.errorCode === "UNREGISTERED") ||
+        /NotRegistered|UNREGISTERED/i.test(String(fcmError.message ?? errorText));
+      if (unregistered) {
+        console.warn("FCM rejected an unregistered device token; it will be deactivated.");
+      } else {
+        console.error("FCM send rejected:", response.status, errorText.slice(0, 1000));
+      }
+      return { delivered: false, unregistered };
     }
-    return true;
+    return { delivered: true, unregistered: false };
   } catch (error) {
     console.error("FCM send error:", error);
-    return false;
+    return { delivered: false, unregistered: false };
   }
 }
 
@@ -208,7 +242,9 @@ serve(async (req) => {
   }
 
   try {
-    // Get the authorization header
+    // Supabase Edge Gateway verifies this JWT before the handler runs
+    // (verify_jwt=true). A project service_role key is a signed API JWT, not
+    // an Auth user session; trust its verified role instead of calling getUser.
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) {
       return new Response(JSON.stringify({ ok: false, error: "Missing authorization header" }), {
@@ -216,36 +252,43 @@ serve(async (req) => {
         headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
       });
     }
+    const token = authHeader.replace(/^Bearer\s+/i, "");
+    const claims = decodeVerifiedJwtPayload(token);
+    const isTrustedServer = token === supabaseServiceKey ||
+      (claims.role === "service_role" && claims.iss === "supabase");
 
-    // Create a Supabase client with the service role key
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
+    const authResult = isTrustedServer
+      ? { data: { user: null }, error: null }
+      : await supabase.auth.getUser(token);
+    const user = authResult.data.user;
+    const authError = authResult.error;
 
-    // Verify the user's JWT and require Admin/Moderator notification privileges
-    const token = authHeader.replace("Bearer ", "");
-    const { data: { user }, error: authError } = await supabase.auth.getUser(token);
-
-    if (authError || !user) {
+    if (!isTrustedServer && (authError || !user)) {
       return new Response(JSON.stringify({ ok: false, error: "Invalid or expired token" }), {
         status: 401,
         headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
       });
     }
 
-    // Only Admin and Moderator roles may use the college-wide push sender.
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role, college_id, college_name, course_id, course_name, semester, section, academic_session, verified_role, is_moderator_approved, moderator_scope, is_suspended")
-      .eq("id", user.id)
-      .single();
+    // Only Admin/approved Moderator/CR or the trusted ingestion worker may send.
+    const profileResult = isTrustedServer
+      ? { data: null }
+      : await supabase
+          .from("profiles")
+          .select("role, college_id, college_name, course_id, course_name, semester, section, verified_role, is_moderator_approved, moderator_scope, is_suspended")
+          .eq("id", user!.id)
+          .single();
+    const profile = profileResult.data;
 
     const isActiveProfile = profile != null && profile.is_suspended !== true;
     const isApprovedModerator = isActiveProfile && profile?.role === "MODERATOR" &&
       profile?.is_moderator_approved === true;
-    const canSendCollegeNotifications = isActiveProfile && (
+    const canSendCollegeNotifications = isTrustedServer || (isActiveProfile && (
       profile?.role === "SUPER_ADMIN" ||
       (profile?.role === "ADMIN" && profile?.verified_role === true) ||
       isApprovedModerator
-    );
+    ));
     const isSectionCr = isActiveProfile && profile?.role === "CR" && profile?.verified_role === true;
     if (!canSendCollegeNotifications && !isSectionCr) {
       return new Response(JSON.stringify({ ok: false, error: "Admin or Moderator access required" }), {
@@ -342,23 +385,47 @@ serve(async (req) => {
         });
       }
 
-      const studentRows = await fetchAllRows<{
-        id: string; college_name: string | null; course_id: string | null;
-        semester: number | null; section: string | null;
-      }>((from, to) => supabase.from("profiles")
-        .select("id, college_name, course_id, semester, section")
-        .eq("role", "STUDENT")
-        .eq("college_id", profile?.college_id ?? "")
-        .order("id", { ascending: true })
-        .range(from, to));
+      const audienceRows = await fetchAllRows<{
+        id: string; role: string; college_id: string | null; college_name: string | null;
+        course_id: string | null; semester: number | null; section: string | null;
+        is_suspended: boolean | null; is_moderator_approved: boolean | null; verified_role: boolean | null;
+      }>((from, to) => {
+        let query = supabase.from("profiles")
+          .select("id, role, college_id, college_name, course_id, semester, section, is_suspended, is_moderator_approved, verified_role")
+          .in("role", ["STUDENT", "MODERATOR", "CR", "SUPER_ADMIN"]);
+        if (!isTrustedServer) query = query.eq("college_id", profile?.college_id ?? "");
+        return query.order("id", { ascending: true }).range(from, to);
+      });
 
-      targetUserIds = studentRows.filter((student) => {
-        const campusMatch = allCampuses || campuses.includes(String(student.college_name ?? ""));
-        const courseMatch = allCourses || courseIds.includes(String(student.course_id ?? ""));
-        const semesterMatch = allSemesters || semesters.includes(Number(student.semester));
-        const sectionMatch = allSections || sections.includes(String(student.section ?? "").toUpperCase());
+      const matchesAcademicScope = (person: typeof audienceRows[number]) => {
+        const campusMatch = allCampuses || campuses.includes(String(person.college_name ?? ""));
+        const courseMatch = allCourses || courseIds.includes(String(person.course_id ?? ""));
+        const semesterMatch = allSemesters || semesters.includes(Number(person.semester));
+        const sectionMatch = allSections || sections.includes(String(person.section ?? "").toUpperCase());
         return isEntireUniversity || (campusMatch && courseMatch && semesterMatch && sectionMatch);
-      }).map((student) => student.id);
+      };
+      const studentIds = audienceRows
+        .filter((person) => person.role === "STUDENT" && person.is_suspended !== true && matchesAcademicScope(person))
+        .map((person) => person.id);
+      const staffIds = audienceRows.filter((person) => {
+        if (person.is_suspended === true) return false;
+        if (person.role === "MODERATOR") {
+          // Moderator/Core Team accounts are campus-wide because moderator_scope
+          // is not currently populated in production. Never include unapproved moderators.
+          return person.is_moderator_approved === true &&
+            (isEntireUniversity || allCampuses || campuses.includes(String(person.college_name ?? "")));
+        }
+        if (person.role === "SUPER_ADMIN") {
+          // Include active Super Admins within the selected university/campus audience.
+          return isEntireUniversity || allCampuses || campuses.includes(String(person.college_name ?? ""));
+        }
+        if (person.role === "CR") {
+          // CRs are included only when their verified section assignment intersects the target.
+          return person.verified_role === true && matchesAcademicScope(person);
+        }
+        return false;
+      }).map((person) => person.id);
+      targetUserIds = [...new Set([...studentIds, ...staffIds])];
     } else {
       // Legacy clients can only use the exact section path for Moderators.
       // In particular, "global" must never become an implicit campus broadcast.
@@ -401,17 +468,35 @@ serve(async (req) => {
           headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
         });
       }
-      targetUserIds = await fetchStudentIds((from, to) =>
+      const sectionAudience = await fetchAllRows<{
+        id: string; role: string; college_name: string | null; course_id: string | null;
+        semester: number | null; section: string | null; is_suspended: boolean | null;
+        is_moderator_approved: boolean | null; verified_role: boolean | null;
+      }>((from, to) =>
         supabase.from("profiles")
-          .select("id")
-          .eq("role", "STUDENT")
+          .select("id, role, college_name, course_id, semester, section, is_suspended, is_moderator_approved, verified_role")
           .eq("college_id", collegeId)
-          .eq("course_id", courseId)
-          .eq("semester", Number(semesterText))
-          .eq("section", section)
+          .in("role", ["STUDENT", "MODERATOR", "CR", "SUPER_ADMIN"])
           .order("id", { ascending: true })
           .range(from, to)
       );
+      const matchingCampuses = new Set(sectionAudience
+        .filter((person) => person.role === "STUDENT" && person.is_suspended !== true &&
+          person.course_id === courseId && Number(person.semester) === Number(semesterText) &&
+          String(person.section ?? "").toUpperCase() === section.toUpperCase())
+        .map((person) => String(person.college_name ?? "")));
+      targetUserIds = sectionAudience.filter((person) => {
+        if (person.is_suspended === true || !matchingCampuses.has(String(person.college_name ?? ""))) return false;
+        if (person.role === "STUDENT") {
+          return person.course_id === courseId && Number(person.semester) === Number(semesterText) &&
+            String(person.section ?? "").toUpperCase() === section.toUpperCase();
+        }
+        if (person.role === "MODERATOR") return person.is_moderator_approved === true;
+        if (person.role === "SUPER_ADMIN") return true;
+        return person.role === "CR" && person.verified_role === true &&
+          person.course_id === courseId && Number(person.semester) === Number(semesterText) &&
+          String(person.section ?? "").toUpperCase() === section.toUpperCase();
+      }).map((person) => person.id);
       if (targetUserIds.length === 0) {
         return new Response(JSON.stringify({ ok: true, message: "No users in target section", sent: 0, total: 0 }), {
           status: 200,
@@ -420,31 +505,64 @@ serve(async (req) => {
       }
     }
 
-    // Resolve college-wide sends to student accounts only. A caller-supplied
-    // user_ids list is also intersected with student profiles in the sender's
-    // college, so this function cannot target staff accounts or arbitrary users.
+    // Resolve college-wide sends to eligible students and approved campus staff.
+    // Explicit user_ids requests are separately constrained and never expanded.
     if (section_key === "global") {
-      targetUserIds = await fetchStudentIds((from, to) =>
+      const collegeAudience = await fetchAllRows<{
+        id: string; role: string; is_suspended: boolean | null;
+        is_moderator_approved: boolean | null; verified_role: boolean | null;
+      }>((from, to) =>
         supabase.from("profiles")
-          .select("id")
-          .eq("role", "STUDENT")
+          .select("id, role, is_suspended, is_moderator_approved, verified_role")
           .eq("college_id", profile?.college_id ?? "")
+          .in("role", ["STUDENT", "MODERATOR", "CR", "SUPER_ADMIN"])
           .order("id", { ascending: true })
           .range(from, to)
       );
+      targetUserIds = collegeAudience.filter((person) =>
+        person.is_suspended !== true &&
+        (person.role === "STUDENT" || person.role === "SUPER_ADMIN" ||
+          (person.role === "MODERATOR" && person.is_moderator_approved === true) ||
+          (person.role === "CR" && person.verified_role === true))
+      ).map((person) => person.id);
     } else if (targetUserIds !== null) {
       const validatedIds = new Set<string>();
       for (let offset = 0; offset < targetUserIds.length; offset += 500) {
         const idBatch = targetUserIds.slice(offset, offset + 500);
-        const ids = await fetchStudentIds((from, to) =>
-          supabase.from("profiles")
-            .select("id")
-            .eq("role", "STUDENT")
-            .eq("college_id", profile?.college_id ?? "")
-            .in("id", idBatch)
-            .order("id", { ascending: true })
-            .range(from, to)
-        );
+        const ids = await fetchStudentIds((from, to) => {
+          let query = supabase.from("profiles").select("id").in("id", idBatch);
+          if (target_type === "ACADEMIC_REVIEW") {
+            // Academic review tasks are the only client-initiated explicit staff
+            // notification. Super Admin may target approved HNBGU Moderators only;
+            // an approved Moderator may send the return update only to the owner.
+            if (profile?.role === "SUPER_ADMIN") {
+              query = query
+                .eq("role", "MODERATOR")
+                .eq("college_id", profile?.college_id ?? "")
+                .eq("is_moderator_approved", true)
+                .eq("is_suspended", false);
+            } else if (isApprovedModerator) {
+              query = query
+                .eq("id", "b2b52ade-0fcc-4e1d-9c39-ca284789c960")
+                .eq("role", "SUPER_ADMIN")
+                .eq("college_id", profile?.college_id ?? "")
+                .eq("is_suspended", false);
+            } else if (!isTrustedServer) {
+              query = query.eq("id", "__no_allowed_academic_review_recipient__");
+            }
+          } else {
+            // Existing explicit-user rules remain unchanged for every other
+            // notification type; no caller can turn this into a broader broadcast.
+            const mayTargetExplicitProfiles = isTrustedServer ||
+              (profile?.role === "SUPER_ADMIN" && idBatch.every((id) => id === user?.id));
+            if (!mayTargetExplicitProfiles) {
+              query = query
+                .eq("role", "STUDENT")
+                .eq("college_id", profile?.college_id ?? "");
+            }
+          }
+          return query.order("id", { ascending: true }).range(from, to);
+        });
         ids.forEach((id) => validatedIds.add(id));
       }
       targetUserIds = [...validatedIds];
@@ -454,6 +572,41 @@ serve(async (req) => {
         headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
       });
     }
+    }
+
+    // Optional durable inbox entry for a grouped digest. The stable key makes
+    // repeated worker attempts idempotent and never creates one inbox row per notice.
+    if (body.persist_inbox === true) {
+      if (!isTrustedServer) {
+        return new Response(JSON.stringify({ ok: false, error: "Only the trusted ingestion worker may persist automated digests." }), {
+          status: 403, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
+        });
+      }
+      const dedupeKey = String(body.dedupe_key || "");
+      if (!/^[a-f0-9]{24,64}$/i.test(dedupeKey)) {
+        return new Response(JSON.stringify({ ok: false, error: "A valid digest dedupe_key is required." }), {
+          status: 400, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
+        });
+      }
+      const createdAt = Date.now();
+      const inboxRows = targetUserIds.map((userId) => ({
+        id: "hnbgu_digest_" + dedupeKey + "_" + userId,
+        user_id: userId,
+        type: "ANNOUNCEMENT",
+        title,
+        body: notificationBody,
+        target_type: target_type || "NOTICE",
+        target_id: target_id || "",
+        is_read: false,
+        created_at: createdAt,
+      }));
+      for (let offset = 0; offset < inboxRows.length; offset += 500) {
+        const { error } = await supabase.from("notifications").upsert(
+          inboxRows.slice(offset, offset + 500),
+          { onConflict: "id", ignoreDuplicates: true },
+        );
+        if (error) throw new Error("Could not persist notification digest: " + error.message);
+      }
     }
 
     // Fetch tokens in bounded user batches and page each query. This avoids
@@ -495,22 +648,57 @@ serve(async (req) => {
       category: category || "notice",
       target_type: target_type || "",
       target_id: target_id || "",
+      ...(typeof body.dedupe_key === "string" ? { dedupe_key: body.dedupe_key } : {}),
     };
 
     let sentCount = 0;
     let failedCount = 0;
+    let invalidTokenCount = 0;
     for (let offset = 0; offset < tokens.length; offset += 100) {
       const batch = tokens.slice(offset, offset + 100);
       const results = await Promise.allSettled(
-        batch.map((t) => sendFcmMessage(fcmToken, t.fcm_token, title, notificationBody, dataPayload))
+        batch.map(async (device) => ({
+          device,
+          result: await sendFcmMessage(fcmToken, device.fcm_token, title, notificationBody, dataPayload),
+        }))
       );
       for (const result of results) {
-        if (result.status === "fulfilled" && result.value === true) sentCount++;
-        else failedCount++;
+        if (result.status !== "fulfilled") {
+          failedCount++;
+          continue;
+        }
+        const { device, result: delivery } = result.value;
+        if (delivery.delivered) {
+          sentCount++;
+          continue;
+        }
+        if (delivery.unregistered) {
+          const { error: deactivateError } = await supabase
+            .from("device_tokens")
+            .update({ is_active: false, updated_at: Date.now() })
+            .eq("user_id", device.user_id)
+            .eq("fcm_token", device.fcm_token);
+          if (deactivateError) {
+            console.error("Could not deactivate unregistered FCM token:", deactivateError.message);
+            failedCount++;
+          } else {
+            invalidTokenCount++;
+          }
+          continue;
+        }
+        failedCount++;
       }
     }
 
-    return new Response(JSON.stringify({ ok: true, message: `Sent ${sentCount}/${tokens.length} notifications`, sent: sentCount, failed: failedCount, total: tokens.length }), {
+    const allDeliveriesResolved = failedCount === 0;
+    return new Response(JSON.stringify({
+      ok: allDeliveriesResolved,
+      message: `Sent ${sentCount}/${tokens.length} notifications`,
+      sent: sentCount,
+      failed: failedCount,
+      invalid_tokens: invalidTokenCount,
+      total: tokens.length,
+    }), {
       status: 200,
       headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
     });

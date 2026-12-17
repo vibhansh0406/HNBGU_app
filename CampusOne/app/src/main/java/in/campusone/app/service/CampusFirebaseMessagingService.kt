@@ -23,6 +23,7 @@ import `in`.campusone.app.R
 import `in`.campusone.app.data.remote.AuthManager
 import `in`.campusone.app.data.remote.SupabaseSyncRepository
 import `in`.campusone.app.data.preferences.UserPreferencesRepository
+import `in`.campusone.app.worker.CampusNoticeRealtimeSyncWorker
 import javax.inject.Inject
 
 /** Notification channel IDs for CampusOne notification categories. */
@@ -51,6 +52,10 @@ object NotificationCategory {
     const val STUDY_MATERIAL = "study_material"
     const val ADMIN_ALERT = "admin_alert"
 }
+
+/** Stable ID used with the digest key so FCM retries replace, rather than stack, notifications. */
+internal fun stableNotificationId(dedupeKey: String): Int =
+    dedupeKey.hashCode() and Int.MAX_VALUE
 
 /**
  * Firebase Messaging Service for CampusOne.
@@ -177,6 +182,12 @@ class CampusFirebaseMessagingService : FirebaseMessagingService() {
         super.onMessageReceived(remoteMessage)
 
         val data = remoteMessage.data
+        // The ingestion backend publishes validated calendar rows before it
+        // dispatches the notice digest. Refresh Room immediately on that push,
+        // independently of whether this user muted the notification category.
+        if (data["target_type"].equals("NOTICE", ignoreCase = true)) {
+            CampusNoticeRealtimeSyncWorker.enqueue(applicationContext)
+        }
         // Server sends data-only messages. Complete rendering before this FCM
         // callback returns; a detached coroutine can be killed with the service
         // process and silently drop the heads-up notification.
@@ -188,12 +199,20 @@ class CampusFirebaseMessagingService : FirebaseMessagingService() {
         runBlocking {
             withContext(Dispatchers.IO) {
                 runCatching {
+                    val title = data["title"] ?: "CampusOne"
+                    val body = data["body"] ?: "New notification"
+                    val category = data["category"] ?: NotificationCategory.NOTICE
+                    val targetType = data["target_type"] ?: ""
+                    val targetId = data["target_id"] ?: ""
+                    val dedupeKey = data["dedupe_key"]?.takeIf { it.isNotBlank() }
+                        ?: if (targetId.isNotBlank()) "$targetType:$targetId" else "$category:$title:$body"
                     showNotificationIfEnabled(
-                        title = data["title"] ?: "CampusOne",
-                        body = data["body"] ?: "New notification",
-                        category = data["category"] ?: NotificationCategory.NOTICE,
-                        targetType = data["target_type"] ?: "",
-                        targetId = data["target_id"] ?: ""
+                        title = title,
+                        body = body,
+                        category = category,
+                        targetType = targetType,
+                        targetId = targetId,
+                        dedupeKey = dedupeKey
                     )
                 }.onFailure { error ->
                     android.util.Log.e("CampusOneFCM", "Failed to display incoming push notification", error)
@@ -207,7 +226,8 @@ class CampusFirebaseMessagingService : FirebaseMessagingService() {
         body: String,
         category: String,
         targetType: String,
-        targetId: String
+        targetId: String,
+        dedupeKey: String
     ) {
         if (!notificationManagerCompat.areNotificationsEnabled()) {
             android.util.Log.w("CampusOneFCM", "Notifications are disabled at Android app level")
@@ -217,7 +237,7 @@ class CampusFirebaseMessagingService : FirebaseMessagingService() {
             android.util.Log.i("CampusOneFCM", "Notification suppressed by in-app category preference: $category")
             return
         }
-        showNotification(title, body, category, targetType, targetId)
+        showNotification(title, body, category, targetType, targetId, dedupeKey)
     }
 
     /** Displays a local notification with deep-link support. */
@@ -226,7 +246,8 @@ class CampusFirebaseMessagingService : FirebaseMessagingService() {
         body: String,
         category: String,
         targetType: String,
-        targetId: String
+        targetId: String,
+        dedupeKey: String
     ) {
         val channelId = when (category) {
             NotificationCategory.ANNOUNCEMENT -> NotificationChannels.ANNOUNCEMENTS
@@ -258,7 +279,7 @@ class CampusFirebaseMessagingService : FirebaseMessagingService() {
             .setContentText(body)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
-            .setOnlyAlertOnce(false)
+            .setOnlyAlertOnce(true)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
@@ -274,7 +295,8 @@ class CampusFirebaseMessagingService : FirebaseMessagingService() {
             .build()
 
         notificationManagerCompat.notify(
-            (System.currentTimeMillis() and 0x7FFFFFFF).toInt(),
+            dedupeKey,
+            stableNotificationId(dedupeKey),
             notification
         )
     }

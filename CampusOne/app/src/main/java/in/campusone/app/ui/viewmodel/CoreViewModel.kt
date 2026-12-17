@@ -3,11 +3,13 @@ package `in`.campusone.app.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import `in`.campusone.app.data.local.entity.AcademicCalendarEventEntity
 import `in`.campusone.app.data.local.entity.AttendanceLogEntity
 import `in`.campusone.app.data.preferences.UserPreferencesRepository
 import `in`.campusone.app.data.remote.AuthManager
 import `in`.campusone.app.data.repository.CoreCampusRepository
 import `in`.campusone.app.domain.model.AttachmentType
+import `in`.campusone.app.domain.model.AttendanceLogItem
 import `in`.campusone.app.domain.model.AudienceTarget
 import `in`.campusone.app.domain.model.AttendanceStatus
 import `in`.campusone.app.domain.model.NoticeItem
@@ -16,6 +18,9 @@ import `in`.campusone.app.domain.model.TimetableSlot
 import `in`.campusone.app.domain.model.UserProfile
 import `in`.campusone.app.domain.model.UserRole
 import `in`.campusone.app.domain.usecase.AttendanceCalculator
+import `in`.campusone.app.domain.usecase.AttendanceCheckIn
+import `in`.campusone.app.domain.usecase.AttendanceMark
+import `in`.campusone.app.domain.usecase.ClassOccurrence
 import `in`.campusone.app.domain.usecase.AttendanceInsight
 import `in`.campusone.app.domain.usecase.NextClassResult
 import `in`.campusone.app.domain.usecase.TimetableEngine
@@ -55,11 +60,16 @@ data class CoreUiState(
     val overallInsight: AttendanceInsight = AttendanceCalculator.calculate(0, 0),
     val subjectInsights: List<SubjectWithInsight> = emptyList(),
     val recentAttendanceLogs: List<AttendanceLogEntity> = emptyList(),
+    /** Individual logs from the last [AttendanceCheckIn.WINDOW_DAYS] days, for check-in and history. */
+    val attendanceWindowLogs: List<AttendanceLogItem> = emptyList(),
+    /** Epoch day of the oldest log ever recorded; null until the first class is marked. */
+    val attendanceTrackingSinceEpochDay: Long? = null,
     val allTimetableSlots: List<TimetableSlot> = emptyList(),
     val todaySchedule: List<EvaluatedSlot> = emptyList(),
     val nextClass: NextClassResult? = null,
     val notices: List<NoticeItem> = emptyList(),
-    val unreadNoticeCount: Int = 0
+    val unreadNoticeCount: Int = 0,
+    val academicCalendarEvents: List<AcademicCalendarEventEntity> = emptyList()
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -84,6 +94,9 @@ class CoreViewModel @Inject constructor(
 
     private val _noticesRefreshing = MutableStateFlow(false)
     val noticesRefreshing: StateFlow<Boolean> = _noticesRefreshing.asStateFlow()
+
+    private val _timetableRefreshing = MutableStateFlow(false)
+    val timetableRefreshing: StateFlow<Boolean> = _timetableRefreshing.asStateFlow()
 
     private val _avatarUrl = MutableStateFlow(authManager.currentUserAvatarUrl())
 
@@ -207,13 +220,22 @@ class CoreViewModel @Inject constructor(
         viewModelScope.launch {
             _noticesSyncError.value = repository.ensureSeededForSection(profile.sectionKey).isFailure
         }
+        val contentStreams = combine(
+            repository.observeTimetable(profile.sectionKey),
+            repository.observeNotices(profile.sectionKey),
+            repository.observeAcademicCalendarEvents(profile.sectionKey)
+        ) { slots, notices, calendarEvents ->
+            Triple(slots, notices, calendarEvents)
+        }
         combine(
             repository.observeSubjectAttendanceSummaries(profile.sectionKey),
             repository.observeAllAttendanceLogs(),
-            repository.observeTimetable(profile.sectionKey),
-            repository.observeNotices(profile.sectionKey),
-            repository.observeUnreadNoticeCount(profile.sectionKey)
-        ) { summaries, logs, slots, notices, unreadCount ->
+            repository.observeUnreadNoticeCount(profile.sectionKey),
+            contentStreams
+        ) { summaries, logs, unreadCount, content ->
+            val slots = content.first
+            val notices = content.second
+            val calendarEvents = content.third
             val targetPct = profile.targetAttendancePct
             val subjectInsights = summaries.map { summary ->
                 SubjectWithInsight(
@@ -237,6 +259,12 @@ class CoreViewModel @Inject constructor(
             )
 
             val now = LocalDateTime.now()
+            val windowStartEpochDay = now.toLocalDate()
+                .minusDays(AttendanceCheckIn.WINDOW_DAYS.toLong()).toEpochDay()
+            val windowLogs = logs
+                .filter { it.dateEpochDay >= windowStartEpochDay }
+                .map { it.toLogItem() }
+            val trackingSince = logs.minOfOrNull { it.dateEpochDay }
             val todayEval = TimetableEngine.evaluateTodaySchedule(slots, now)
             val nextClass = TimetableEngine.findNextOrOngoingClass(slots, now)
 
@@ -248,11 +276,14 @@ class CoreViewModel @Inject constructor(
                 overallInsight = overall,
                 subjectInsights = subjectInsights,
                 recentAttendanceLogs = logs.take(60),
+                attendanceWindowLogs = windowLogs,
+                attendanceTrackingSinceEpochDay = trackingSince,
                 allTimetableSlots = slots,
                 todaySchedule = todayEval,
                 nextClass = nextClass,
                 notices = notices,
-                unreadNoticeCount = unreadCount
+                unreadNoticeCount = unreadCount,
+                academicCalendarEvents = calendarEvents
             )
         }.combine(_avatarUrl) { state, avatarUrl ->
             state.copy(avatarUrl = avatarUrl)
@@ -340,6 +371,80 @@ class CoreViewModel @Inject constructor(
                 status = status
             )
         }
+    }
+
+    /**
+     * Sets, switches or clears (status = null) the attendance of one class.
+     * Old one-per-day "manual" logs that backed this class are replaced by the exact slot log.
+     */
+    fun setOccurrenceStatus(occurrence: ClassOccurrence, status: AttendanceStatus?) {
+        viewModelScope.launch { applyOccurrenceStatus(listOf(occurrence), status) }
+    }
+
+    /** Marks many classes in one go (for example "all present" or a holiday). */
+    fun markOccurrences(occurrences: List<ClassOccurrence>, status: AttendanceStatus) {
+        if (occurrences.isEmpty()) return
+        viewModelScope.launch { applyOccurrenceStatus(occurrences, status) }
+    }
+
+    private suspend fun applyOccurrenceStatus(
+        occurrences: List<ClassOccurrence>,
+        status: AttendanceStatus?
+    ) {
+        if (status == null) {
+            repository.deleteAttendanceLogs(occurrences.mapNotNull { it.backingLogId })
+            return
+        }
+        val ownIds = occurrences.map { it.logId }.toSet()
+        val legacyIds = occurrences.mapNotNull { it.backingLogId }.filter { it !in ownIds }
+        repository.deleteAttendanceLogs(legacyIds)
+        repository.markAttendanceBatch(
+            occurrences.map { AttendanceMark(it.subjectId, it.date, it.slotKey, status) }
+        )
+    }
+
+    /** Records a class that is not on the timetable (extra lecture, makeup, past day). */
+    fun addExtraClass(subjectId: String, date: LocalDate, status: AttendanceStatus) {
+        viewModelScope.launch {
+            repository.markAttendance(
+                subjectId = subjectId,
+                date = date,
+                slotId = AttendanceCheckIn.extraSlotKey(System.currentTimeMillis()),
+                status = status
+            )
+        }
+    }
+
+    /** Records an extra class when the student has no timetable subjects yet. */
+    fun addExtraClassForNewSubject(subjectName: String, date: LocalDate, status: AttendanceStatus) {
+        val name = subjectName.trim()
+        if (name.isBlank()) return
+        viewModelScope.launch {
+            val subjectId = repository.addManualSubject(name)
+            repository.markAttendance(
+                subjectId = subjectId,
+                date = date,
+                slotId = AttendanceCheckIn.extraSlotKey(System.currentTimeMillis()),
+                status = status
+            )
+        }
+    }
+
+    /** Changes the status of an existing log from the subject history. */
+    fun updateAttendanceLog(log: AttendanceLogItem, status: AttendanceStatus) {
+        val date = runCatching { LocalDate.parse(log.dateIso) }.getOrNull() ?: return
+        viewModelScope.launch {
+            repository.markAttendance(
+                subjectId = log.subjectId,
+                date = date,
+                slotId = log.slotId,
+                status = status
+            )
+        }
+    }
+
+    fun deleteAttendanceLog(log: AttendanceLogItem) {
+        viewModelScope.launch { repository.deleteAttendanceLogs(listOf(log.id)) }
     }
 
     fun updateTargetPercentage(targetPct: Int) {
@@ -508,13 +613,31 @@ class CoreViewModel @Inject constructor(
     }
 
     fun refreshTimetable() {
+        if (_timetableRefreshing.value) return
         viewModelScope.launch {
-            val sectionKey = prefs.userProfile.first().sectionKey
-            val result = repository.ensureSeededForSection(sectionKey, forceRefresh = true)
-            _noticesSyncError.value = result.isFailure
-            if (result.isFailure) {
-                _uiMessages.emit("Could not refresh timetable. Check your connection.")
+            _timetableRefreshing.value = true
+            try {
+                val sectionKey = prefs.userProfile.first().sectionKey
+                val result = repository.ensureSeededForSection(sectionKey, forceRefresh = true)
+                _noticesSyncError.value = result.isFailure
+                if (result.isFailure) {
+                    _uiMessages.emit("Could not refresh timetable. Check your connection.")
+                }
+            } finally {
+                _timetableRefreshing.value = false
             }
         }
     }
 }
+
+private fun AttendanceLogEntity.toLogItem() = AttendanceLogItem(
+    id = id,
+    subjectId = subjectId,
+    dateEpochDay = dateEpochDay,
+    dateIso = dateIso,
+    slotId = slotId,
+    status = status,
+    note = note,
+    synced = isSynced,
+    timestampMillis = updatedAtMillis
+)

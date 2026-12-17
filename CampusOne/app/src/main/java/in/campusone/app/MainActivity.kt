@@ -35,7 +35,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.ime
@@ -100,6 +99,8 @@ import com.google.android.gms.auth.api.signin.GoogleSignInAccount
 import com.google.firebase.messaging.FirebaseMessaging
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import `in`.campusone.app.data.config.ApkUpdateManager
+import `in`.campusone.app.data.config.ApkUpdatePhase
 import `in`.campusone.app.data.config.AppConfig
 import `in`.campusone.app.data.config.AppConfigRepository
 import `in`.campusone.app.data.config.UpdatePolicy
@@ -117,7 +118,7 @@ import `in`.campusone.app.ui.screens.FeatureUnavailableScreen
 import `in`.campusone.app.ui.screens.MaintenanceScreen
 import `in`.campusone.app.ui.screens.BrandSplash
 import `in`.campusone.app.ui.screens.BrandSignIn
-import `in`.campusone.app.ui.screens.FlagshipAttendanceScreen
+import `in`.campusone.app.ui.screens.AttendanceHubScreen
 import `in`.campusone.app.ui.screens.HomeScreen
 import `in`.campusone.app.ui.screens.MoreHubScreen
 import `in`.campusone.app.ui.screens.MoreSubScreen
@@ -155,6 +156,8 @@ class MainActivity : AppCompatActivity() {
 
     @Inject
     lateinit var appConfigRepository: AppConfigRepository
+
+    private val apkUpdateManager by lazy(LazyThreadSafetyMode.NONE) { ApkUpdateManager(applicationContext) }
 
     /** Notification target delivered while the app is running (warm start via onNewIntent). */
     private var pendingNotificationTarget by mutableStateOf<Pair<String, String>?>(null)
@@ -273,6 +276,7 @@ class MainActivity : AppCompatActivity() {
             googleSignInLauncher.launch(authManager.getSignInIntent())
         }
         // Handle notification tap intent from onCreate (cold start)
+        handlePackageInstallerIntent(intent)
         pendingNotificationTarget = handleNotificationIntent(intent)
         setContent {
             val config = androidx.compose.ui.platform.LocalConfiguration.current
@@ -284,6 +288,14 @@ class MainActivity : AppCompatActivity() {
             }
             val appConfig by appConfigRepository.config.collectAsStateWithLifecycle()
             val dismissedUpdate by appConfigRepository.dismissedUpdate.collectAsStateWithLifecycle()
+            val updateDownloadState by apkUpdateManager.state.collectAsStateWithLifecycle()
+            LaunchedEffect(Unit) { apkUpdateManager.resume() }
+            LaunchedEffect(updateDownloadState.phase) {
+                while (updateDownloadState.phase == ApkUpdatePhase.DOWNLOADING) {
+                    delay(650)
+                    apkUpdateManager.refreshProgress()
+                }
+            }
             // Debug builds carry versionCode 1; never gate them behind release updates.
             val currentVersionCode = if (BuildConfig.DEBUG) Int.MAX_VALUE else BuildConfig.VERSION_CODE
             val updateStatus = androidx.compose.runtime.remember(appConfig, currentVersionCode) {
@@ -304,7 +316,10 @@ class MainActivity : AppCompatActivity() {
                         status = updateStatus,
                         currentVersionName = BuildConfig.VERSION_NAME,
                         dismissed = dismissedUpdate,
-                        onOpenUpdate = { url -> openUpdateUrl(url) },
+                        downloadState = updateDownloadState,
+                        onStartUpdate = { apkUpdateManager.startDownload(updateStatus.url, updateStatus.versionCode) },
+                        onInstallUpdate = { apkUpdateManager.install() },
+                        onCancelDownload = { apkUpdateManager.cancelDownload() },
                         onDismissUpdate = { code -> appConfigRepository.dismissOptionalUpdate(code) },
                         onRetry = { lifecycleScope.launch { appConfigRepository.refresh(force = true) } }
                     ) { CampusOneRoot(
@@ -336,25 +351,49 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch { appConfigRepository.refresh() }
     }
 
-    /** Opens the GitHub release link in the browser. No install permission is needed or requested. */
-    private fun openUpdateUrl(url: String) {
-        if (!UpdatePolicy.isSafeUpdateUrl(url)) return
-        try {
-            startActivity(
-                Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))
-                    .addCategory(Intent.CATEGORY_BROWSABLE)
-            )
-        } catch (_: android.content.ActivityNotFoundException) {
-            android.widget.Toast.makeText(this, getString(R.string.update_no_browser), android.widget.Toast.LENGTH_LONG).show()
-        }
-    }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        handlePackageInstallerIntent(intent)
         val target = handleNotificationIntent(intent)
         if (target != null) {
             pendingNotificationTarget = target
+        }
+    }
+
+    /** Launch Android's confirmation UI when PackageInstaller requests user action. */
+    private fun handlePackageInstallerIntent(intent: Intent?) {
+        if (intent?.action != "in.campusone.app.UPDATE_INSTALL_STATUS") return
+
+        val confirmationIntent: Intent? = if (Build.VERSION.SDK_INT >= 33) {
+            intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            intent.getParcelableExtra(Intent.EXTRA_INTENT) as? Intent
+        }
+        intent.action = null
+
+        if (confirmationIntent != null) {
+            runCatching { startActivity(confirmationIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                .onFailure { error ->
+                    android.util.Log.e("CampusOneUpdater", "Could not open Android install confirmation", error)
+                    android.widget.Toast.makeText(
+                        this,
+                        "Android could not open the installer. Please retry the update.",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                }
+        } else {
+            val status = intent.getIntExtra(
+                android.content.pm.PackageInstaller.EXTRA_STATUS,
+                android.content.pm.PackageInstaller.STATUS_FAILURE
+            )
+            val statusMessage = intent.getStringExtra(
+                android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE
+            ).orEmpty()
+            apkUpdateManager.handleInstallStatus(status, statusMessage)
+            android.util.Log.i("CampusOneUpdater", "PackageInstaller status: $status $statusMessage")
         }
     }
 
@@ -414,7 +453,6 @@ fun CampusOneRoot(
     var currentTab by rememberSaveable { mutableStateOf(BottomNavTab.HOME) }
     var pendingMoreScreen by rememberSaveable { mutableStateOf<MoreSubScreen?>(null) }
     var paletteOpen by rememberSaveable { mutableStateOf(false) }
-    var pendingCommunityPostId by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingAssignmentId by rememberSaveable { mutableStateOf<String?>(null) }
     var lastNotificationNavAt by remember { mutableLongStateOf(0L) }
     val noticesSyncError by coreViewModel.noticesSyncError.collectAsStateWithLifecycle()
@@ -423,6 +461,7 @@ fun CampusOneRoot(
     val noticeUnavailableMessage = stringResource(R.string.notice_no_longer_available)
     val noticeLoadFailedMessage = stringResource(R.string.notice_load_failed)
     val noticesRefreshing by coreViewModel.noticesRefreshing.collectAsStateWithLifecycle()
+    val timetableRefreshing by coreViewModel.timetableRefreshing.collectAsStateWithLifecycle()
     val unreadNotifications by communityViewModel.unreadNotificationCount.collectAsStateWithLifecycle()
 
     // Handle FCM notification tap navigation
@@ -458,8 +497,7 @@ fun CampusOneRoot(
                     currentTab = BottomNavTab.MORE
                 }
                 "POST" -> {
-                    pendingCommunityPostId = targetId
-                    pendingMoreScreen = MoreSubScreen.HUB
+                    pendingMoreScreen = MoreSubScreen.NOTIFICATIONS
                     currentTab = BottomNavTab.MORE
                 }
                 "ADMIN" -> {
@@ -600,8 +638,7 @@ fun CampusOneRoot(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
-                        // The nav-bar part of the IME inset is already inside innerPadding.
-                        .consumeWindowInsets(PaddingValues(bottom = innerPadding.calculateBottomPadding()))
+                        .consumeWindowInsets(innerPadding)
                         .imePadding()
                 ) {
                 if (appConfig.announcementEnabled && appConfig.announcementBanner.isNotBlank()) {
@@ -655,9 +692,14 @@ fun CampusOneRoot(
                             )
                                 BottomNavTab.ATTENDANCE -> if (!appConfig.featureAttendance && !isStaff) {
                                     FeatureUnavailableScreen(stringResource(R.string.nav_attendance))
-                                } else FlagshipAttendanceScreen(
+                                } else AttendanceHubScreen(
                                 uiState = coreState,
-                                onMarkAttendance = coreViewModel::markAttendance,
+                                onSetStatus = coreViewModel::setOccurrenceStatus,
+                                onMarkMany = coreViewModel::markOccurrences,
+                                onAddExtraClass = coreViewModel::addExtraClass,
+                                onAddExtraClassForNewSubject = coreViewModel::addExtraClassForNewSubject,
+                                onUpdateLog = coreViewModel::updateAttendanceLog,
+                                onDeleteLog = coreViewModel::deleteAttendanceLog,
                                 onTargetPctChange = coreViewModel::updateTargetPercentage,
                                 onOpenNotifications = {
                                     pendingMoreScreen = MoreSubScreen.NOTIFICATIONS
@@ -672,6 +714,7 @@ fun CampusOneRoot(
                                 uiState = coreState,
                                 onUpdateReminderMinutes = coreViewModel::updateReminderLeadMinutes,
                                 onRefresh = coreViewModel::refreshTimetable,
+                                isRefreshing = timetableRefreshing,
                                 onOpenNotifications = {
                                     pendingMoreScreen = MoreSubScreen.NOTIFICATIONS
                                     currentTab = BottomNavTab.MORE
@@ -732,12 +775,15 @@ fun CampusOneRoot(
                                             currentTab = BottomNavTab.MORE
                                         }
                                         "POST" -> {
-                                            pendingCommunityPostId = targetId
-                                            pendingMoreScreen = MoreSubScreen.HUB
+                                            pendingMoreScreen = MoreSubScreen.NOTIFICATIONS
                                             currentTab = BottomNavTab.MORE
                                         }
                                         "ADMIN" -> {
                                             pendingMoreScreen = MoreSubScreen.SUPER_ADMIN_MODERATION
+                                            currentTab = BottomNavTab.MORE
+                                        }
+                                        "ACADEMIC_REVIEW" -> {
+                                            pendingMoreScreen = MoreSubScreen.ACADEMIC_REVIEW_TASKS
                                             currentTab = BottomNavTab.MORE
                                         }
                                         "ROLE_REQUEST" -> {
@@ -750,8 +796,6 @@ fun CampusOneRoot(
                                         }
                                     }
                                 },
-                                focusPostId = pendingCommunityPostId,
-                                onFocusPostConsumed = { pendingCommunityPostId = null },
                                 focusAssignmentId = pendingAssignmentId,
                                 onFocusAssignmentConsumed = { pendingAssignmentId = null }
                             )

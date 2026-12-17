@@ -26,6 +26,7 @@
 - Keep public composable names and existing parameters; new parameters only as optional with defaults.
 - Every new user-facing string goes to `values/strings.xml` AND `values-hi/strings.xml`.
 
+<<<<<<< HEAD
 ## Renovation batch 1 (local, uncommitted — verify via CI `verify`)
 - Owner decision (2026-12-17): GPA screen and other owner-removed sections stay removed; do not restore. Community hub entry still exists in code (`MoreHubScreen.kt:492`) — left live; owner to confirm if it should be removed.
 - Foundation: `C1SpacingValues` + `spacingFor(C1WindowSize)` in `C1DesignSystem.kt`; `LocalSpacing` provided in `CampusOneTheme` (`Theme.kt`), accessor `spacing`. Static `C1Spacing` kept for compat; no repo-wide sweep. New screens should read `LocalSpacing.current`.
@@ -38,3 +39,54 @@
 - Batch 5 (local, uncommitted): Exams — `now` ticker (days-left rolls live), topics counts + `examRows` + `bySubject` remembered, all literals localized (`exams_tab_*`, `exams_schedule_*`, `exams_empty_*`, `exams_past/one_day_left/days_left`, `exams_syllabus_*`, `exams_field_*`, `exams_subject_progress`, en+hi). StudentProfile — header/section/labels/semester chips/save localized (reused `profile_course/semester/section/save`, new `profile_academic_*`, `profile_campus`, `profile_sem_short`, `profile_default_name`); role chip still shows enum name (consistent app-wide, queued). Onboarding — all step titles/notes/field labels+placeholders/email validation localized (`onboarding_verify_*`, `onboarding_setup_*`, `onboarding_student_name`, `onboarding_google_email`, `onboarding_email_invalid`, `onboarding_programme_not_selected`, en+hi); private `ProfileField` keeps raw `OutlinedTextField` (placeholder param not supported by `C1TextField`) — queued with nav-shell batch. Next: FlagshipCampus (Events/LostFound/Directory) — biggest remaining debt (54 raw sp, 53 literals, 75 raw dp, 3 index-keyed chip rows).
 - Batch 6 (local, uncommitted): FlagshipCampus full token pass — all 54 `fontSize` → `MaterialTheme.typography` styles (0 remain app-wide in live screens), layout dp → `C1Spacing`/`pagePadding(windowSize)` tokens, ~55 literals localized (`campus_*` keys en+hi, `attendance_view_all` + `action_cancel` + `due_today`/`in_days` reused). Filters remembered in all 4 screens (overview/events/clubs/LostFound/directory incl. emergency/regular/grouped); 3 chip LazyRows keyed by value + `contentType`; LostFound type chips localized via `when`; RSVP chips get 48dp touch height; dialog fields swapped `OutlinedTextField` → `C1TextField` (added optional `minLines` param to `C1TextField`); search fields keep `OutlinedTextField` (no placeholder support in `C1TextField`) with token shape. Emoji club logos kept as `Text` (`logoEmojiOrUrl` may be URL or emoji). Next: Admin batch → Community → nav-shell (nested Scaffolds) → dead-code deletion commits.
 - Batch 7 (local, uncommitted): Community section REMOVED per owner (2026-12-17): hub tile gone, `CommunityHubScreen` route removed, POST deep links land on More hub (`MoreSubScreen.HUB` in both MainActivity routers), `focusPostId` effect now only consumes, stale `COMMUNITY` saved state renders HUB. `CommunityScreens.kt` + enum value kept dormant (no file deletion). Dead `when` arms removed in MoreHubBody (CampusLife Events/LostFound/Directory arms were unreachable behind early returns). Timetable empty `Scaffold()` wrapper removed. Admin: user-list/role-request filters remembered (SuperAdminSections, AdminUsersScreen); AdminHub action labels localized via `labelRes` (`admin_hub_*` en+hi), Back description + panel title localized. Remaining: admin screen literals (~250 across 14 files, staff-only) + `C1StateHost` adoption in admin, Notes dialog literals (~30), nested Scaffolds in Notes/Assignments/Exams/Notices (nav-shell batch), dead files `AttendanceScreen.kt`/`CampusLifeScreens.kt` (owner decision to delete).
+=======
+## Phase 6 COMPLETE — all three steps committed on branch `feat/ui-phase-6`, plus 1 refine commit
+
+### Commits
+- `68c1b4c` — ui: phase 6.1 predictive back
+- `6e90b13` — ui: phase 6.2 title collapse
+- `42b1432` — ui: phase 6.3 notice shared transition
+- `c347e80` — ui: phase 6 refine - fix missing import and import order
+
+### Refinements made
+- Added missing `import androidx.compose.animation.rememberSharedContentState` in `NoticeSharedTransition.kt`
+- Fixed import order in `NoticeBoardScreen.kt` (`C1LoadingState` before `rememberTitleCollapse`)
+- All files pass brace-balance check (except MainActivity.kt which was already unbalanced per ktscan.py due to backtick package name — pre-existing, not caused by my changes)
+
+## Source files available (attachments, NOT yet in repo)
+- `.andcode-attachments/PredictiveBack.kt` (6.1)
+- `.andcode-attachments/TitleCollapse.kt` (6.2)
+- `.andcode-attachments/NoticeSharedTransition.kt` (6.3) — `NoticeSharedTransition-1.kt` is a duplicate
+- `.andcode-attachments/MoreHubHost.generated.kt` (Phase 4 reference, already applied)
+- `.andcode-attachments/StudyAndCampusScreens.diff` (Phase 4 reference)
+- Phase 4/5 scripts already run: `refactor_more_hub.py`, `animate_items.py`, `copy_cleanup.py`, `attendance_strings.py`
+- **Missing:** Phase 6 Python scripts (`enable_predictive_back.py`, `patch_header_collapse.py`, `refactor_notice_shared.py`) are NOT in attachments.
+
+## Attendance v2 — shipped on `feat/attendance-v2` (untested locally)
+- One record per class: slot key is `t<HHmm>` (duplicates suffixed `_2`), log id stays `subjectId_date_slotId`. Legacy `manual*` logs are matched oldest-first to unmarked classes so history is not lost.
+- `AttendanceCheckIn` (domain, pure) + `AttendanceCheckInTest` cover today's classes, toggling, catch-up and legacy matching.
+- `AttendanceHubScreen` replaces `AttendanceScreen`/`FlagshipAttendanceScreen`: today check-in with Present/Absent/Cancelled (tap again to clear), mark-unmarked-as-present, 7-day catch-up with all-present/holiday, subject history sheet with edit/delete, extra class, 4-week rhythm, what-if planner. All strings `att2_*` in en + hi.
+- Sync: `markAttendanceBatch` writes `isSynced = false`, pushes only when signed in with cloud attendance enabled, marks synced only on server success; deletes queue in DataStore (`pendingAttendanceDeletes`) and flush only with a filter.
+- Not run here: Gradle build, unit tests, device QA. CI must verify `assembleDebug`/`testDebugUnitTest`; manual: font scale 1.3x, 320dp, TalkBack, Hindi.
+
+## Build environment (read-only here)
+- No Java (`java: command not found`), no Android SDK (`sdk.dir=/path/to/your/android/sdk` placeholder, `ANDROID_HOME` empty).
+- `./gradlew assembleDebug` / `lintDebug` / `assembleRelease` **cannot run** in this session.
+- First build expected to need small import/API fixes (per guide). Fix locally, keep design as written.
+
+## Definition of done (from AGENT_GUIDE_P0-3.md §4 + AGENT_GUIDE_P4-6.md Final QA)
+- `assembleDebug` + `lintDebug` pass, no new lint errors; `assembleRelease` (R8) passes.
+- Cold start: ridges rise, mark springs, crossfade into sign-in/Home; no colour flash.
+- Cancel Google picker: button usable again.
+- Home: header/hero/attendance enter once per session; instant on tab return.
+- Ring fills from 0 on first view, target notch shows, no overshoot.
+- Bottom bar: single pill travels, haptic tick, badge pops, TalkBack "Tab, selected".
+- More hub: forward/back transitions; notification deep links land right; admin guard holds.
+- Light/dark, Hindi locale, font scale 1.3x, 360dp: no clipping/overlap; no English on attendance screen.
+- Animator duration scale off: no loops.
+- TalkBack: buttons in non-clickable cards separately focusable.
+- `DESIGN.md` Motion section added (guide §5).
+
+## Next physical action
+Start Phase 6.1: copy `PredictiveBack.kt` into `ui/motion/`, then apply the host wrap (hand-apply since `enable_predictive_back.py` is missing), commit, and report that the build could not be compiled locally (no SDK/Java).
+>>>>>>> origin/main

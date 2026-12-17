@@ -177,3 +177,7 @@ Premium minimalism first. CampusOne ships light-only; the light palette is the o
 | Illustrations | `C1EmptyIllustration` (inside `C1EmptyState`) | Empty states. The only idle loop in the app |
 
 Budgets: no blur or `RenderEffect` on scrolling content; at most one tilt surface and one idle loop per screen; every effect checks `LocalReducedMotion`; glass relies on the solid background, not backdrop blur. Test on a 2 GB RAM Android 8 device profile.
+
+## Attendance
+Hierarchy: overall standing -> today (check-in) -> unmarked past classes -> subjects -> insights.
+One record per class (slot key `tHHmm`). Tapping the selected status clears it. Status colors: present = success container, absent = error container, cancelled = neutral. No per-row cards for lists of classes: one card, dividers between rows.

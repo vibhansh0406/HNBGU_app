@@ -44,7 +44,6 @@ fun rememberAppCommands(
         C1Command("more_notes", stringResource(R.string.cmd_notes), study, Icons.Filled.Description, "pdf study material pyq papers previous year") { onMore(MoreSubScreen.NOTES_PYQ) },
         C1Command("more_assignments", stringResource(R.string.cmd_assignments), study, Icons.AutoMirrored.Filled.Assignment, "homework deadline submission") { onMore(MoreSubScreen.ASSIGNMENTS) },
         C1Command("more_exams", stringResource(R.string.cmd_exams), study, Icons.Filled.Quiz, "exam date syllabus datesheet") { onMore(MoreSubScreen.EXAMS_SYLLABUS) },
-        C1Command("more_community", stringResource(R.string.cmd_community), campus, Icons.Filled.Forum, "feed posts discussion") { onMore(MoreSubScreen.COMMUNITY) },
         C1Command("more_events", stringResource(R.string.cmd_events), campus, Icons.Filled.Event, "club fest meetup") { onMore(MoreSubScreen.EVENTS_CLUBS) },
         C1Command("more_lostfound", stringResource(R.string.cmd_lostfound), campus, Icons.Filled.Search, "lost found missing") { onMore(MoreSubScreen.LOST_FOUND) },
         C1Command("more_directory", stringResource(R.string.cmd_directory), campus, Icons.Filled.Contacts, "hod phone contact helpline proctor") { onMore(MoreSubScreen.DIRECTORY) },

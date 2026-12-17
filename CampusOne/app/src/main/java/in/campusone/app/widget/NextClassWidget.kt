@@ -33,21 +33,9 @@ import java.time.LocalDateTime
 class NextClassWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        // Offline-first fallback using HNBGU default timetable or cached slots
-        val slots = HnbguSeedData.defaultTimetable().map {
-            TimetableSlot(
-                id = it.id,
-                subjectId = it.subjectId,
-                subjectName = it.subjectName,
-                subjectCode = it.subjectCode,
-                teacherName = "",
-                roomNumber = it.roomNumber,
-                dayOfWeek = it.dayOfWeek,
-                startTime = it.startTime,
-                endTime = it.endTime,
-                isElective = it.isElective
-            )
-        }
+        // Offline-first fallback using HNBGU default timetable
+        // Worker updates this with real timetable via GlanceAppWidgetManager
+        val slots = seedTimetable()
         val nextResult = TimetableEngine.findNextOrOngoingClass(slots, LocalDateTime.now())
 
         provideContent {
@@ -55,6 +43,22 @@ class NextClassWidget : GlanceAppWidget() {
                 WidgetContent(nextResult = nextResult)
             }
         }
+    }
+
+    /** Offline fallback for a fresh install with nothing cached yet. */
+    private fun seedTimetable(): List<TimetableSlot> = HnbguSeedData.defaultTimetable().map {
+        TimetableSlot(
+            id = it.id,
+            subjectId = it.subjectId,
+            subjectName = it.subjectName,
+            subjectCode = it.subjectCode,
+            teacherName = "",
+            roomNumber = it.roomNumber,
+            dayOfWeek = it.dayOfWeek,
+            startTime = it.startTime,
+            endTime = it.endTime,
+            isElective = it.isElective
+        )
     }
 
     @Composable
