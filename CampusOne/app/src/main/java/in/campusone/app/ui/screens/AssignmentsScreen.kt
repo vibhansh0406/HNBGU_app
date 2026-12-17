@@ -101,12 +101,17 @@ fun AssignmentsScreen(
             now = System.currentTimeMillis()
         }
     }
-    val endOfToday = now + 24 * 3_600_000L
+    val endOfToday = remember(now) {
+        val zone = java.time.ZoneId.systemDefault()
+        java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate().plusDays(1)
+            .atStartOfDay(zone).toInstant().toEpochMilli() - 1L
+    }
     val isCrOrModerator = uiState.profile.role == UserRole.CR || uiState.profile.role == UserRole.MODERATOR
 
     LaunchedEffect(focusAssignmentId, uiState.assignments) {
         val target = focusAssignmentId?.let { id -> uiState.assignments.firstOrNull { it.id == id } }
         if (target != null) {
+            assignmentQuery = ""
             selectedTab = when {
                 target.isCompleted -> 3
                 target.dueDateEpochMillis < now -> 2

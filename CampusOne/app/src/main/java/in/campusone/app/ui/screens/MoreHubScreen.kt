@@ -310,39 +310,38 @@ private fun MoreHubBody(
         adminViewModel.messages.collect { adminFeedbackHost.showSnackbar(it) }
     }
 
-    androidx.compose.runtime.LaunchedEffect(
-        activeScreen,
-        adminState.identityLoaded,
-        adminState.identity.isOwner,
-        uiState.profile.role
-    ) {
-        if (activeScreen == MoreSubScreen.ACADEMIC_REVIEW_TASKS && !adminState.identityLoaded) {
-            return@LaunchedEffect
-        }
-        if (activeScreen == MoreSubScreen.ACADEMIC_REVIEW_TASKS) {
-            when {
-                adminState.identity.isOwner -> onNavigate(MoreSubScreen.SUPER_ADMIN_MONITOR)
-                uiState.profile.role == UserRole.MODERATOR && uiState.profile.isModeratorApproved ->
-                    onNavigate(MoreSubScreen.ADMIN_MODERATION)
-                else -> onNavigate(MoreSubScreen.HUB)
-            }
-        }
-        if (!adminState.identity.isOwner && activeScreen.name.startsWith("SUPER_ADMIN")) {
-            onNavigate(MoreSubScreen.HUB)
-        }
-        if (
-            activeScreen.name.startsWith("ADMIN_") &&
-            !adminState.identity.isOwner &&
-            uiState.profile.role != UserRole.ADMIN &&
-            !(uiState.profile.role == UserRole.MODERATOR && uiState.profile.isModeratorApproved)
-        ) {
-            onNavigate(MoreSubScreen.HUB)
+    LaunchedEffect(uiState.profile.uid, uiState.profile.sectionKey, uiState.profile.role, uiState.profile.isModeratorApproved) {
+        if (uiState.profile.uid.isNotBlank()) {
+            adminViewModel.init(uiState.profile)
+            moderatorViewModel.init()
         }
     }
 
-    androidx.compose.runtime.LaunchedEffect(uiState.profile) {
-        adminViewModel.init(uiState.profile)
-        moderatorViewModel.init()
+    // A redirect effect alone can compose the restricted screen for one frame.
+    val privileged = activeScreen == MoreSubScreen.ACADEMIC_REVIEW_TASKS ||
+        activeScreen.name.startsWith("SUPER_ADMIN") || activeScreen.name.startsWith("ADMIN_")
+    if (privileged) {
+        if (!adminState.identityLoaded || uiState.profile.uid.isBlank() ||
+            uiState.profile.uid != coreState.profile.uid
+        ) {
+            `in`.campusone.app.ui.components.C1LoadingState()
+            return
+        }
+        val destination = when {
+            adminState.sessionExpired -> MoreSubScreen.HUB
+            activeScreen == MoreSubScreen.ACADEMIC_REVIEW_TASKS -> when {
+                isSuperAdmin -> MoreSubScreen.SUPER_ADMIN_MONITOR
+                uiState.profile.isActiveModerator -> MoreSubScreen.ADMIN_MODERATION
+                else -> MoreSubScreen.HUB
+            }
+            activeScreen.name.startsWith("SUPER_ADMIN") && !isSuperAdmin -> MoreSubScreen.HUB
+            !isSuperAdmin && !isAdminOrStaff -> MoreSubScreen.HUB
+            else -> activeScreen
+        }
+        if (destination != activeScreen) {
+            LaunchedEffect(destination) { onNavigate(destination) }
+            return
+        }
     }
 
     if (activeScreen == MoreSubScreen.NOTIFICATIONS) {
@@ -350,7 +349,6 @@ private fun MoreHubBody(
             viewModel = communityViewModel,
             onBack = { onNavigate(MoreSubScreen.HUB) },
             onNavigate = { targetType, targetId ->
-                onNavigate(MoreSubScreen.HUB)
                 onNotificationNavigate(targetType, targetId)
             }
         )
