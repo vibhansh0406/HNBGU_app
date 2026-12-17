@@ -1,9 +1,11 @@
 package `in`.campusone.app.ui.screens
 
 import `in`.campusone.app.ui.theme.c1ScreenBackground
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,38 +20,38 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.sp
@@ -60,23 +62,45 @@ import `in`.campusone.app.data.local.entity.AcademicCalendarEventEntity
 import `in`.campusone.app.domain.model.TimetableSlot
 import `in`.campusone.app.domain.usecase.EvaluatedSlot
 import `in`.campusone.app.domain.usecase.SlotLiveState
-import `in`.campusone.app.ui.components.C1Button
-import `in`.campusone.app.ui.components.C1ButtonIntent
 import `in`.campusone.app.ui.components.C1EmptyState
 import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.C1StatusChip
 import `in`.campusone.app.ui.components.C1Tone
-import `in`.campusone.app.ui.components.rememberTitleCollapse
 import `in`.campusone.app.ui.theme.C1Radius
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.viewmodel.CoreUiState
 import java.time.DayOfWeek
 import java.time.LocalDate
-import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.format.TextStyle as JavaTextStyle
 import java.util.Locale
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import `in`.campusone.app.ui.components.C1FilterChip
+import `in`.campusone.app.ui.motion.rememberC1Haptics
+import `in`.campusone.app.ui.theme.C1Motion
+import `in`.campusone.app.ui.theme.extendedColors
+import java.time.YearMonth
+import java.time.temporal.ChronoUnit
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -84,22 +108,18 @@ fun TimetableScreen(
     uiState: CoreUiState,
     onUpdateReminderMinutes: (Int) -> Unit,
     onRefresh: () -> Unit,
+    isRefreshing: Boolean = false,
     onOpenNotifications: () -> Unit = {},
-    onOpenProfile: () -> Unit = {},
-    isRefreshing: Boolean = false
+    onOpenProfile: () -> Unit = {}
 ) {
-    // 0 Today · 1 Schedule · 2 Weekly · 3 Grid · 4 Calendar
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var selectedDayOfWeek by rememberSaveable {
         mutableIntStateOf(LocalDate.now().dayOfWeek.value)
     }
 
     val locale = Locale.getDefault()
-    val today = LocalDate.now()
-    val todayLabel = remember(today) {
-        today.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL))
-    }
-    val availableDays = uiState.allTimetableSlots
+    val todayLabel = remember { LocalDate.now().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)) }
+    val availableDays: List<Int> = uiState.allTimetableSlots
         .map { it.dayOfWeek }
         .filter { it in 1..7 }
         .distinct()
@@ -112,7 +132,6 @@ fun TimetableScreen(
         ).joinToString(" · ")
     }
     val listState = rememberLazyListState()
-    val collapseProgress = rememberTitleCollapse(listState)
 
     LaunchedEffect(availableDays.size, availableDays.hashCode()) {
         if (availableDays.isNotEmpty() && selectedDayOfWeek !in availableDays) {
@@ -120,15 +139,8 @@ fun TimetableScreen(
         }
     }
 
-    val slotsByDay = remember(uiState.allTimetableSlots) {
-        uiState.allTimetableSlots
-            .filter { it.dayOfWeek in 1..7 }
-            .groupBy { it.dayOfWeek }
-            .toSortedMap()
-            .mapValues { (_, slots) -> slots.sortedBy { it.startTime } }
-    }
-
-    Scaffold { innerPadding ->
+    Scaffold(
+    ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -142,27 +154,23 @@ fun TimetableScreen(
                 onNotifications = onOpenNotifications,
                 onProfile = onOpenProfile
             )
+            // Tab row
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 color = MaterialTheme.colorScheme.surface,
                 shadowElevation = 0.dp
             ) {
-                TabRow(
+                ScrollableTabRow(
                     selectedTabIndex = selectedTab,
-                    modifier = Modifier.padding(horizontal = C1Spacing.md),
-                    divider = { }
+                    modifier = Modifier.padding(horizontal = C1Spacing.sm),
+                    edgePadding = C1Spacing.sm,
+                    divider = {}
                 ) {
                     listOf("Today", "Schedule", "Weekly", "Grid", "Calendar").forEachIndexed { index, label ->
                         Tab(
                             selected = selectedTab == index,
                             onClick = { selectedTab = index },
-                            text = {
-                                Text(
-                                    label,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    maxLines = 1
-                                )
-                            }
+                            text = { Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
                         )
                     }
                 }
@@ -173,236 +181,191 @@ fun TimetableScreen(
                 onRefresh = onRefresh,
                 modifier = Modifier.fillMaxSize()
             ) {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = C1Spacing.lg),
-                    contentPadding = PaddingValues(top = C1Spacing.lg, bottom = C1Spacing.xxxl),
-                    verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
-                ) {
-                    // Calendar is an independent academic-planning surface. It must
-                    // never show class-day summaries or "No class scheduled today".
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = C1Spacing.lg),
+                contentPadding = PaddingValues(top = C1Spacing.lg, bottom = C1Spacing.xxxl),
+                verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
+            ) {
+            if (selectedTab != 4) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
+                    FlagshipPageTitle(
+                        title = "Academic timetable",
+                        subtitle = scopeLabel.ifBlank { "Your published weekly class plan" }
+                    )
+                    if (selectedTab == 0) {
+                    FlagshipCard(containerColor = MaterialTheme.colorScheme.primaryContainer) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(stringResource(R.string.timetable_today_glance), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                                Text(
+                                    if (uiState.todaySchedule.isEmpty()) "No classes scheduled today" else "${uiState.todaySchedule.size} classes on your plan",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                                Text(
+                                    if (uiState.allTimetableSlots.isEmpty()) "Your timetable will appear here after it is published." else "Class times and venues are shown from your saved timetable.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
+                                )
+                            }
+                            Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(30.dp))
+                        }
+                    }
+                    }
+                }
+            }
+            }
+
+                if (selectedTab != 4) {
+                    item {
+                        ReminderLeadTimeCard(
+                            reminderLeadMinutes = uiState.profile.reminderLeadMinutes,
+                            onUpdateReminderMinutes = onUpdateReminderMinutes
+                        )
+                    }
+                }
+
                     if (selectedTab == 4) {
+                        val calendarEvents = uiState.academicCalendarEvents
+                        item { AcademicCalendarMonthGrid(events = calendarEvents, scopeLabel = scopeLabel) }
+                    } else if (selectedTab == 0) {
                         item {
-                            MonthlyAcademicCalendar(
-                                events = uiState.academicCalendarEvents,
-                                scopeLabel = scopeLabel,
-                                today = today
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = todayLabel,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (uiState.todaySchedule.isNotEmpty()) {
+                                    C1StatusChip(
+                                        text = stringResource(R.string.timetable_classes_today, uiState.todaySchedule.size),
+                                        tone = C1Tone.NEUTRAL
+                                    )
+                                }
+                            }
+                        }
+
+                    if (uiState.todaySchedule.isEmpty()) {
+                        item {
+                            if (uiState.allTimetableSlots.isEmpty()) {
+                                EmptySchedule(
+                                    title = stringResource(R.string.timetable_not_published),
+                                    message = stringResource(R.string.timetable_not_published_hint),
+                                )
+                            } else {
+                                EmptySchedule(
+                                    title = stringResource(R.string.timetable_no_classes_day),
+                                    message = stringResource(R.string.no_more_classes_today)
+                                )
+                            }
+                        }
+                    } else {
+                        items(uiState.todaySchedule, key = { it.slot.id }) { evaluated ->
+                            TimetableSlotCard(slot = evaluated.slot, evaluated = evaluated)
+                        }
+                    }
+                } else if (selectedTab == 1) {
+                    val allSlots = uiState.allTimetableSlots
+                        .sortedWith(compareBy<TimetableSlot> { it.dayOfWeek }.thenBy { it.startTime })
+                    if (allSlots.isEmpty()) {
+                        item {
+                            EmptySchedule(
+                                title = stringResource(R.string.timetable_not_published),
+                                message = stringResource(R.string.timetable_not_published_hint)
                             )
                         }
                     } else {
-                        item {
-                            FlagshipPageTitle(
-                                title = "Academic timetable",
-                                subtitle = scopeLabel.ifBlank { "Your published weekly class plan" }
-                            )
+                        allSlots.groupBy { it.dayOfWeek }.forEach { (day, slots) ->
+                            item(key = "schedule_day_$day") {
+                                Text(
+                                    DayOfWeek.of(day).getDisplayName(JavaTextStyle.FULL, locale),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            items(slots, key = { "schedule_" + it.id }) { slot ->
+                                TimetableSlotCard(slot = slot, evaluated = null)
+                            }
                         }
-
-                        if (selectedTab == 0) {
-                            item {
-                                FlagshipCard(containerColor = MaterialTheme.colorScheme.primaryContainer) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Column(
-                                            modifier = Modifier.weight(1f),
-                                            verticalArrangement = Arrangement.spacedBy(3.dp)
-                                        ) {
-                                            Text(
-                                                stringResource(R.string.timetable_today_glance),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                            Text(
-                                                if (uiState.todaySchedule.isEmpty()) "No classes scheduled today"
-                                                else "\${uiState.todaySchedule.size} classes on your plan",
-                                                style = MaterialTheme.typography.titleMedium,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                                            )
-                                            Text(
-                                                if (uiState.allTimetableSlots.isEmpty()) "Your timetable will appear here after it is published."
-                                                else "Class times and venues are shown from your saved timetable.",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
-                                            )
-                                        }
-                                        Icon(
-                                            Icons.Default.CalendarMonth,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.secondary,
-                                            modifier = Modifier.size(30.dp)
-                                        )
-                                    }
+                    }
+                } else if (selectedTab == 2) {
+                    if (availableDays.isNotEmpty()) {
+                        item {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                                availableDays.forEach { dayNum ->
+                                    `in`.campusone.app.ui.components.C1FilterChip(
+                                        selected = selectedDayOfWeek == dayNum,
+                                        onClick = { selectedDayOfWeek = dayNum },
+                                        label = DayOfWeek.of(dayNum)
+                                            .getDisplayName(JavaTextStyle.SHORT, locale)
+                                    )
                                 }
                             }
                         }
+                    }
 
+                    val daySlots: List<TimetableSlot> = uiState.allTimetableSlots.filter { it.dayOfWeek == selectedDayOfWeek }
+                    if (availableDays.isEmpty()) {
                         item {
-                            ReminderLeadTimeCard(
-                                reminderLeadMinutes = uiState.profile.reminderLeadMinutes,
-                                onUpdateReminderMinutes = onUpdateReminderMinutes
+                            EmptySchedule(
+                                title = stringResource(R.string.timetable_not_published),
+                                message = stringResource(R.string.timetable_not_published_hint),
                             )
                         }
-
-                        when (selectedTab) {
-                            0 -> {
-                                item {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
+                    } else if (daySlots.isEmpty()) {
+                        item {
+                            EmptySchedule(
+                                title = stringResource(R.string.timetable_no_classes_day),
+                                message = stringResource(R.string.timetable_day_empty_hint)
+                            )
+                        }
+                    } else {
+                        items(daySlots, key = { it.id }) { slot ->
+                            TimetableSlotCard(slot = slot, evaluated = null)
+                        }
+                    }
+                } else {
+                    item {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            maxItemsInEachRow = 2,
+                            horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm),
+                            verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
+                        ) {
+                            (1..7).forEach { day ->
+                                val slots = uiState.allTimetableSlots.filter { it.dayOfWeek == day }.sortedBy { it.startTime }
+                                C1SurfaceCard(
+                                    modifier = Modifier.fillMaxWidth(0.48f),
+                                    containerColor = MaterialTheme.colorScheme.surface
+                                ) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
                                         Text(
-                                            text = todayLabel,
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.weight(1f)
+                                            DayOfWeek.of(day).getDisplayName(JavaTextStyle.SHORT, locale),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold
                                         )
-                                        if (uiState.todaySchedule.isNotEmpty()) {
-                                            C1StatusChip(
-                                                text = stringResource(R.string.timetable_classes_today, uiState.todaySchedule.size),
-                                                tone = C1Tone.NEUTRAL
-                                            )
-                                        }
-                                    }
-                                }
-                                if (uiState.todaySchedule.isEmpty()) {
-                                    item {
-                                        if (uiState.allTimetableSlots.isEmpty()) {
-                                            EmptySchedule(
-                                                title = stringResource(R.string.timetable_not_published),
-                                                message = stringResource(R.string.timetable_not_published_hint)
-                                            )
+                                        if (slots.isEmpty()) {
+                                            Text("No classes", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         } else {
-                                            EmptySchedule(
-                                                title = stringResource(R.string.timetable_no_classes_day),
-                                                message = stringResource(R.string.no_more_classes_today)
-                                            )
-                                        }
-                                    }
-                                } else {
-                                    items(uiState.todaySchedule, key = { it.slot.id }) { evaluated ->
-                                        TimetableSlotCard(slot = evaluated.slot, evaluated = evaluated)
-                                    }
-                                }
-                            }
-
-                            1 -> {
-                                if (slotsByDay.isEmpty()) {
-                                    item {
-                                        EmptySchedule(
-                                            title = stringResource(R.string.timetable_not_published),
-                                            message = stringResource(R.string.timetable_not_published_hint)
-                                        )
-                                    }
-                                } else {
-                                    slotsByDay.forEach { (dayNumber, slots) ->
-                                        item(key = "schedule_day_$dayNumber") {
-                                            Text(
-                                                DayOfWeek.of(dayNumber).getDisplayName(JavaTextStyle.FULL, locale),
-                                                style = MaterialTheme.typography.titleMedium,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                        }
-                                        items(slots, key = { it.id }) { slot ->
-                                            TimetableSlotCard(slot = slot, evaluated = null)
-                                        }
-                                    }
-                                }
-                            }
-
-                            2 -> {
-                                if (availableDays.isNotEmpty()) {
-                                    item {
-                                        FlowRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                                            availableDays.forEach { dayNum ->
-                                                \`in\`.campusone.app.ui.components.C1FilterChip(
-                                                    selected = selectedDayOfWeek == dayNum,
-                                                    onClick = { selectedDayOfWeek = dayNum },
-                                                    label = DayOfWeek.of(dayNum).getDisplayName(JavaTextStyle.SHORT, locale)
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                                val daySlots = slotsByDay[selectedDayOfWeek].orEmpty()
-                                if (availableDays.isEmpty()) {
-                                    item {
-                                        EmptySchedule(
-                                            title = stringResource(R.string.timetable_not_published),
-                                            message = stringResource(R.string.timetable_not_published_hint)
-                                        )
-                                    }
-                                } else if (daySlots.isEmpty()) {
-                                    item {
-                                        EmptySchedule(
-                                            title = stringResource(R.string.timetable_no_classes_day),
-                                            message = stringResource(R.string.timetable_day_empty_hint)
-                                        )
-                                    }
-                                } else {
-                                    items(daySlots, key = { it.id }) { slot ->
-                                        TimetableSlotCard(slot = slot, evaluated = null)
-                                    }
-                                }
-                            }
-
-                            3 -> {
-                                if (slotsByDay.isEmpty()) {
-                                    item {
-                                        EmptySchedule(
-                                            title = stringResource(R.string.timetable_not_published),
-                                            message = stringResource(R.string.timetable_not_published_hint)
-                                        )
-                                    }
-                                } else {
-                                    item {
-                                        FlowRow(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            maxItemsInEachRow = 2,
-                                            horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm),
-                                            verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
-                                        ) {
-                                            (1..7).forEach { dayNumber ->
-                                                val slots = slotsByDay[dayNumber].orEmpty()
-                                                C1SurfaceCard(
-                                                    modifier = Modifier.fillMaxWidth(0.48f),
-                                                    containerColor = MaterialTheme.colorScheme.surface
-                                                ) {
-                                                    Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                                                        Text(
-                                                            DayOfWeek.of(dayNumber).getDisplayName(JavaTextStyle.SHORT, locale),
-                                                            fontWeight = FontWeight.Bold,
-                                                            style = MaterialTheme.typography.titleSmall
-                                                        )
-                                                        if (slots.isEmpty()) {
-                                                            Text(
-                                                                "No classes",
-                                                                style = MaterialTheme.typography.bodySmall,
-                                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                            )
-                                                        } else {
-                                                            slots.forEach { slot ->
-                                                                Text(
-                                                                    slot.startTime,
-                                                                    style = MaterialTheme.typography.labelSmall,
-                                                                    color = MaterialTheme.colorScheme.primary,
-                                                                    fontWeight = FontWeight.SemiBold
-                                                                )
-                                                                Text(
-                                                                    slot.subjectName,
-                                                                    style = MaterialTheme.typography.bodySmall,
-                                                                    maxLines = 2
-                                                                )
-                                                            }
-                                                        }
-                                                    }
+                                            slots.forEach { slot ->
+                                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                    Text(slot.startTime + "–" + slot.endTime, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                                                    Text(slot.subjectName, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                                                 }
                                             }
                                         }
@@ -417,182 +380,323 @@ fun TimetableScreen(
     }
 }
 
+}
+
+private const val CALENDAR_PAGE_COUNT = 1200
+private const val CALENDAR_BASE_PAGE = 600
+private val CALENDAR_CELL_HEIGHT = 48.dp
+
+/** Anything outside the three known types is grouped under OTHER. */
+private fun calendarTypeOf(raw: String): String = raw.uppercase().let {
+    if (it == "EXAM" || it == "DEADLINE" || it == "HOLIDAY") it else "OTHER"
+}
+
+@Composable
+private fun calendarTypeColor(type: String): Color = when (type) {
+    "EXAM" -> MaterialTheme.colorScheme.error
+    "DEADLINE" -> MaterialTheme.colorScheme.tertiary
+    "HOLIDAY" -> MaterialTheme.colorScheme.secondary
+    else -> extendedColors.info
+}
+
+@Composable
+private fun calendarTypeLabel(type: String): String = stringResource(
+    when (type) {
+        "EXAM" -> R.string.cal_type_exam
+        "DEADLINE" -> R.string.cal_type_deadline
+        "HOLIDAY" -> R.string.cal_type_holiday
+        else -> R.string.cal_type_other
+    }
+)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MonthlyAcademicCalendar(
+private fun AcademicCalendarMonthGrid(
     events: List<AcademicCalendarEventEntity>,
-    scopeLabel: String,
-    today: LocalDate
+    scopeLabel: String
 ) {
-    var monthKey by rememberSaveable { mutableStateOf(YearMonth.from(today).toString()) }
-    var selectedDateIso by rememberSaveable { mutableStateOf(today.toString()) }
-    val month = YearMonth.parse(monthKey)
     val locale = Locale.getDefault()
-    val eventsByDate = remember(events) { events.groupBy { it.eventDateIso } }
-    val selectedEvents = eventsByDate[selectedDateIso].orEmpty()
-        .sortedWith(compareBy<AcademicCalendarEventEntity>({ it.eventType }, { it.title }))
+    val today = remember { LocalDate.now() }
+    val baseMonth = remember { YearMonth.from(today) }
+    val haptics = rememberC1Haptics()
+    val scope = rememberCoroutineScope()
+    val pagerState = rememberPagerState(
+        initialPage = CALENDAR_BASE_PAGE,
+        pageCount = { CALENDAR_PAGE_COUNT }
+    )
+    var selectedDateText by rememberSaveable { mutableStateOf(today.toString()) }
+    var activeTypesText by rememberSaveable { mutableStateOf("") }
 
-    fun shiftMonth(delta: Long) {
-        val updated = month.plusMonths(delta)
-        monthKey = updated.toString()
-        val selected = runCatching { LocalDate.parse(selectedDateIso) }.getOrDefault(today)
-        if (YearMonth.from(selected) != updated) {
-            selectedDateIso = updated.atDay(1).toString()
+    val visibleMonth = baseMonth.plusMonths((pagerState.currentPage - CALENDAR_BASE_PAGE).toLong())
+    val selectedDate = remember(selectedDateText) {
+        runCatching { LocalDate.parse(selectedDateText) }.getOrNull()
+    }
+
+    // Swiping to another month moves the selection into that month.
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage }.collect { page ->
+            val month = baseMonth.plusMonths((page - CALENDAR_BASE_PAGE).toLong())
+            val selected = runCatching { LocalDate.parse(selectedDateText) }.getOrNull()
+            if (selected == null || YearMonth.from(selected) != month) {
+                selectedDateText = (if (month == baseMonth) today else month.atDay(1)).toString()
+            }
         }
     }
 
-    val firstOffset = month.atDay(1).dayOfWeek.value - 1 // Monday first
-    val cellCount = ((firstOffset + month.lengthOfMonth() + 6) / 7) * 7
-    val days = (0 until cellCount).map { index ->
-        val day = index - firstOffset + 1
-        if (day in 1..month.lengthOfMonth()) month.atDay(day) else null
+    val filtered = remember(events, activeTypesText) {
+        val active = activeTypesText.split(',').filter { it.isNotBlank() }.toSet()
+        if (active.isEmpty()) events else events.filter { calendarTypeOf(it.eventType) in active }
     }
-    val formatter = DateTimeFormatter.ofPattern("MMMM yyyy", locale)
+    val byDate = remember(filtered) { filtered.groupBy { it.eventDateIso.take(10) } }
+    val monthKey = visibleMonth.toString()
+    val typeCounts = remember(events, monthKey) {
+        events.filter { it.eventDateIso.startsWith(monthKey) }
+            .groupingBy { calendarTypeOf(it.eventType) }
+            .eachCount()
+    }
+    val activeTypes = remember(activeTypesText) {
+        activeTypesText.split(',').filter { it.isNotBlank() }.toSet()
+    }
+    val selectedEvents = byDate[selectedDateText].orEmpty()
+    val upcoming = remember(filtered, selectedDateText) {
+        filtered.filter { it.eventDateIso.take(10) > selectedDateText }
+            .sortedBy { it.eventDateIso }
+            .take(3)
+    }
 
-    C1SurfaceCard(modifier = Modifier.fillMaxWidth(), containerColor = MaterialTheme.colorScheme.surface) {
-        Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = { shiftMonth(-1) }) {
-                    Icon(Icons.Default.ChevronLeft, contentDescription = "Previous month")
-                }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(month.format(formatter), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text(
-                        scopeLabel.ifBlank { "University-wide academic dates" },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                IconButton(onClick = { shiftMonth(1) }) {
-                    Icon(Icons.Default.ChevronRight, contentDescription = "Next month")
-                }
+    fun goToPage(page: Int) {
+        scope.launch { pagerState.animateScrollToPage(page.coerceIn(0, CALENDAR_PAGE_COUNT - 1)) }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
+    ) {
+        // Title
+        Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+            Text(
+                stringResource(R.string.cal_title),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            if (scopeLabel.isNotBlank()) {
+                Text(
+                    scopeLabel,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
             }
+        }
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .pointerInput(monthKey) {
-                        var totalDrag = 0f
-                        detectHorizontalDragGestures(
-                            onHorizontalDrag = { _, amount -> totalDrag += amount },
-                            onDragEnd = {
-                                when {
-                                    totalDrag < -70f -> shiftMonth(1)
-                                    totalDrag > 70f -> shiftMonth(-1)
-                                }
-                                totalDrag = 0f
-                            }
-                        )
+        // Month navigation
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                visibleMonth.format(DateTimeFormatter.ofPattern("LLLL yyyy", locale)),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            if (visibleMonth != baseMonth || selectedDateText != today.toString()) {
+                TextButton(
+                    onClick = {
+                        selectedDateText = today.toString()
+                        goToPage(CALENDAR_BASE_PAGE)
+                    }
+                ) { Text(stringResource(R.string.cal_today), fontWeight = FontWeight.SemiBold) }
+            }
+            IconButton(onClick = { goToPage(pagerState.currentPage - 1) }) {
+                Icon(
+                    Icons.Default.ChevronLeft,
+                    contentDescription = stringResource(R.string.cal_prev_month),
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            IconButton(onClick = { goToPage(pagerState.currentPage + 1) }) {
+                Icon(
+                    Icons.Default.ChevronRight,
+                    contentDescription = stringResource(R.string.cal_next_month),
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+
+        // Filters double as legend + monthly counts
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            C1FilterChip(
+                label = stringResource(R.string.cal_filter_all),
+                selected = activeTypes.isEmpty(),
+                onClick = { activeTypesText = "" }
+            )
+            val chipTypes = buildList {
+                add("EXAM"); add("DEADLINE"); add("HOLIDAY")
+                if ((typeCounts["OTHER"] ?: 0) > 0 || "OTHER" in activeTypes) add("OTHER")
+            }
+            chipTypes.forEach { type ->
+                val count = typeCounts[type] ?: 0
+                val dotColor = calendarTypeColor(type)
+                val label = calendarTypeLabel(type)
+                C1FilterChip(
+                    label = if (count > 0) "$label $count" else label,
+                    selected = type in activeTypes,
+                    onClick = {
+                        val next = if (type in activeTypes) activeTypes - type else activeTypes + type
+                        activeTypesText = next.joinToString(",")
                     },
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
+                    leadingIcon = {
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(dotColor))
+                    }
+                )
+            }
+        }
+
+        // Month grid
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = C1Radius.card,
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        ) {
+            Column(modifier = Modifier.padding(horizontal = C1Spacing.sm, vertical = C1Spacing.sm)) {
                 Row(modifier = Modifier.fillMaxWidth()) {
-                    DayOfWeek.values().forEach { day ->
-                        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    for (i in 0 until 7) {
+                        Box(
+                            modifier = Modifier.weight(1f).height(32.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
                             Text(
-                                day.getDisplayName(JavaTextStyle.NARROW, locale),
+                                DayOfWeek.MONDAY.plus(i.toLong())
+                                    .getDisplayName(JavaTextStyle.NARROW, locale),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
                 }
-                days.chunked(7).forEach { week ->
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        week.forEach { day ->
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(50.dp)
-                                    .clip(MaterialTheme.shapes.small)
-                                    .background(
-                                        when {
-                                            day == null -> MaterialTheme.colorScheme.surface
-                                            day.toString() == selectedDateIso -> MaterialTheme.colorScheme.primaryContainer
-                                            day == today -> MaterialTheme.colorScheme.secondaryContainer
-                                            else -> MaterialTheme.colorScheme.surface
-                                        }
-                                    )
-                                    .clickable(enabled = day != null) {
-                                        if (day != null) selectedDateIso = day.toString()
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (day != null) {
-                                    val dayEvents = eventsByDate[day.toString()].orEmpty()
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        Text(
-                                            day.dayOfMonth.toString(),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = if (day.toString() == today.toString() || day.toString() == selectedDateIso) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (day.toString() == selectedDateIso) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                            dayEvents.take(3).forEach { event ->
-                                                val color = when (event.eventType) {
-                                                    "HOLIDAY" -> MaterialTheme.colorScheme.tertiary
-                                                    "EXAM" -> MaterialTheme.colorScheme.primary
-                                                    "DEADLINE" -> MaterialTheme.colorScheme.error
-                                                    else -> MaterialTheme.colorScheme.secondary
-                                                }
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(5.dp)
-                                                        .clip(CircleShape)
-                                                        .background(color)
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier.fillMaxWidth().height(CALENDAR_CELL_HEIGHT * 6)
+                ) { page ->
+                    CalendarMonthPage(
+                        month = baseMonth.plusMonths((page - CALENDAR_BASE_PAGE).toLong()),
+                        today = today,
+                        selectedDateText = selectedDateText,
+                        byDate = byDate,
+                        onSelect = { date ->
+                            haptics.tick()
+                            selectedDateText = date.toString()
                         }
-                    }
+                    )
                 }
             }
+        }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(C1Spacing.md),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                CalendarLegendDot(MaterialTheme.colorScheme.primary, "Exam")
-                CalendarLegendDot(MaterialTheme.colorScheme.tertiary, "Holiday")
-                CalendarLegendDot(MaterialTheme.colorScheme.secondary, "Academic")
-                CalendarLegendDot(MaterialTheme.colorScheme.error, "Deadline")
-            }
-
-            val selectedDate = runCatching { LocalDate.parse(selectedDateIso) }.getOrDefault(today)
-            Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                Text(
-                    selectedDate.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", locale)),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+        // Agenda
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .animateContentSize(tween(C1Motion.normalMillis)),
+            verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
+        ) {
+            if (events.isEmpty()) {
+                C1EmptyState(
+                    icon = Icons.Default.CalendarMonth,
+                    title = stringResource(R.string.cal_empty_title),
+                    message = stringResource(R.string.cal_empty_message),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = C1Spacing.lg)
                 )
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = C1Spacing.xs),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        selectedDate?.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", locale)).orEmpty(),
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    if (selectedEvents.isNotEmpty()) {
+                        C1StatusChip(
+                            text = pluralStringResource(
+                                R.plurals.cal_item_count, selectedEvents.size, selectedEvents.size
+                            ),
+                            tone = C1Tone.NEUTRAL
+                        )
+                    }
+                }
+
                 if (selectedEvents.isEmpty()) {
                     Text(
-                        "No academic events are published for this date.",
+                        stringResource(R.string.cal_nothing_scheduled),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 } else {
-                    selectedEvents.forEach { event -> AcademicCalendarEventCard(event) }
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = C1Radius.card,
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Column {
+                            selectedEvents.forEachIndexed { index, event ->
+                                if (index > 0) {
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                }
+                                AcademicCalendarAgendaRow(event = event)
+                            }
+                        }
+                    }
                 }
-            }
 
-            val upcoming = events.filter { it.eventDateIso > selectedDateIso }
-                .sortedBy { it.eventDateIso }
-                .take(4)
-            if (upcoming.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                    Text("Upcoming academic dates", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    upcoming.forEach { event -> AcademicCalendarEventCard(event) }
+                if (upcoming.isNotEmpty()) {
+                    Text(
+                        stringResource(R.string.cal_up_next),
+                        modifier = Modifier.padding(top = C1Spacing.sm),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = C1Radius.card,
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Column {
+                            upcoming.forEachIndexed { index, event ->
+                                if (index > 0) {
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                }
+                                AcademicCalendarUpcomingRow(
+                                    event = event,
+                                    today = today,
+                                    onClick = {
+                                        val date = runCatching {
+                                            LocalDate.parse(event.eventDateIso.take(10))
+                                        }.getOrNull()
+                                        if (date != null) {
+                                            haptics.tick()
+                                            selectedDateText = date.toString()
+                                            goToPage(
+                                                CALENDAR_BASE_PAGE + ChronoUnit.MONTHS
+                                                    .between(baseMonth, YearMonth.from(date)).toInt()
+                                            )
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -600,43 +704,253 @@ private fun MonthlyAcademicCalendar(
 }
 
 @Composable
-private fun CalendarLegendDot(color: androidx.compose.ui.graphics.Color, label: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Box(Modifier.size(6.dp).clip(CircleShape).background(color))
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun CalendarMonthPage(
+    month: YearMonth,
+    today: LocalDate,
+    selectedDateText: String,
+    byDate: Map<String, List<AcademicCalendarEventEntity>>,
+    onSelect: (LocalDate) -> Unit
+) {
+    val leading = month.atDay(1).dayOfWeek.value - 1 // Monday-first
+    val days = month.lengthOfMonth()
+    // Always 6 rows so the card never changes height between months.
+    Column(modifier = Modifier.fillMaxSize()) {
+        repeat(6) { week ->
+            Row(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                repeat(7) { weekday ->
+                    val number = week * 7 + weekday - leading + 1
+                    if (number !in 1..days) {
+                        Spacer(Modifier.weight(1f).fillMaxHeight())
+                    } else {
+                        val date = month.atDay(number)
+                        CalendarDayCell(
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            date = date,
+                            isToday = date == today,
+                            isSelected = date.toString() == selectedDateText,
+                            dayEvents = byDate[date.toString()].orEmpty(),
+                            onClick = { onSelect(date) }
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
 @Composable
-private fun AcademicCalendarEventCard(event: AcademicCalendarEventEntity) {
-    val parsedDate = runCatching { LocalDate.parse(event.eventDateIso) }.getOrNull()
-    val dateLabel = parsedDate?.format(DateTimeFormatter.ofPattern("EEE, d MMM yyyy", Locale.getDefault()))
-        ?: event.eventDateIso
-    val semesterLabel = event.semester?.let { "Semester " + it }
-    val scope = listOfNotNull(event.courseName.takeIf { it.isNotBlank() }, semesterLabel)
-        .joinToString(" · ").ifBlank { "University-wide" }
-    val tone = when (event.eventType) {
-        "HOLIDAY" -> C1Tone.SUCCESS
-        "EXAM" -> C1Tone.WARNING
-        "DEADLINE" -> C1Tone.DANGER
-        else -> C1Tone.INFO
+private fun CalendarDayCell(
+    date: LocalDate,
+    isToday: Boolean,
+    isSelected: Boolean,
+    dayEvents: List<AcademicCalendarEventEntity>,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val locale = Locale.getDefault()
+    val types = remember(dayEvents) { dayEvents.map { calendarTypeOf(it.eventType) }.distinct() }
+    val dotColors = types.take(3).map { calendarTypeColor(it) }
+    val isHoliday = "HOLIDAY" in types
+    val isWeekend = date.dayOfWeek.value >= 6
+
+    val circleColor by animateColorAsState(
+        targetValue = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+        animationSpec = tween(C1Motion.fastMillis),
+        label = "calendar-selected-date"
+    )
+    val numberColor by animateColorAsState(
+        targetValue = when {
+            isSelected -> MaterialTheme.colorScheme.onPrimary
+            isToday -> MaterialTheme.colorScheme.primary
+            isHoliday -> MaterialTheme.colorScheme.secondary
+            isWeekend -> MaterialTheme.colorScheme.onSurfaceVariant
+            else -> MaterialTheme.colorScheme.onSurface
+        },
+        animationSpec = tween(C1Motion.fastMillis),
+        label = "calendar-date-number"
+    )
+
+    val dateLabel = date.format(DateTimeFormatter.ofPattern("d MMMM", locale))
+    val eventsLabel = if (dayEvents.isEmpty()) null
+    else pluralStringResource(R.plurals.cal_event_count, dayEvents.size, dayEvents.size)
+    val todayLabel = if (isToday) stringResource(R.string.cal_today) else null
+    val description = listOfNotNull(dateLabel, eventsLabel, todayLabel).joinToString(", ")
+
+    Box(
+        modifier = modifier
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics {
+                contentDescription = description
+                selected = isSelected
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier.clearAndSetSemantics { },
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(circleColor)
+                    .then(
+                        if (isToday && !isSelected) {
+                            Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                        } else Modifier
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    date.dayOfMonth.toString(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = numberColor,
+                    fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Medium
+                )
+            }
+            Row(
+                modifier = Modifier.padding(top = 3.dp).height(5.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                dotColors.forEach { color ->
+                    Box(Modifier.size(5.dp).clip(CircleShape).background(color))
+                }
+            }
+        }
     }
-    C1SurfaceCard(modifier = Modifier.fillMaxWidth(), containerColor = MaterialTheme.colorScheme.surface) {
-        Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+}
+
+@Composable
+private fun AcademicCalendarAgendaRow(event: AcademicCalendarEventEntity) {
+    val type = calendarTypeOf(event.eventType)
+    val accent = calendarTypeColor(type)
+    val semesterText = event.semester?.let { stringResource(R.string.cal_semester, it) }
+    val scope = listOfNotNull(event.courseName.takeIf { it.isNotBlank() }, semesterText)
+        .joinToString(" · ")
+        .ifBlank { stringResource(R.string.cal_university_wide) }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min)
+            .padding(horizontal = C1Spacing.md, vertical = C1Spacing.md),
+        horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
+    ) {
+        Box(
+            modifier = Modifier.width(4.dp).fillMaxHeight()
+                .clip(CircleShape).background(accent)
+        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(dateLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
-                C1StatusChip(text = event.eventType.replace('_', ' '), tone = tone)
+                Text(
+                    calendarTypeLabel(type),
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.SemiBold
+                )
+                C1StatusChip(
+                    text = stringResource(
+                        if (event.isOfficial) R.string.cal_official else R.string.cal_campus
+                    ),
+                    tone = if (event.isOfficial) C1Tone.SUCCESS else C1Tone.NEUTRAL
+                )
             }
-            Text(event.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(scope, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                event.title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                scope,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             if (event.description.isNotBlank()) {
-                Text(event.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    event.description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-            if (event.isOfficial) C1StatusChip(text = "Official HNBGU source", tone = C1Tone.SUCCESS)
+        }
+    }
+}
+
+@Composable
+private fun AcademicCalendarUpcomingRow(
+    event: AcademicCalendarEventEntity,
+    today: LocalDate,
+    onClick: () -> Unit
+) {
+    val locale = Locale.getDefault()
+    val date = runCatching { LocalDate.parse(event.eventDateIso.take(10)) }.getOrNull()
+    val type = calendarTypeOf(event.eventType)
+    val accent = calendarTypeColor(type)
+    val daysAway = date?.let { ChronoUnit.DAYS.between(today, it) }
+    val relative = when {
+        daysAway == null -> null
+        daysAway == 0L -> stringResource(R.string.cal_rel_today)
+        daysAway == 1L -> stringResource(R.string.cal_rel_tomorrow)
+        daysAway in 2L..60L -> stringResource(R.string.cal_rel_in_days, daysAway.toInt())
+        else -> null
+    }
+    val typeLabel = calendarTypeLabel(type)
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = C1Spacing.md, vertical = C1Spacing.md),
+        horizontalArrangement = Arrangement.spacedBy(C1Spacing.md),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(
+            modifier = Modifier.width(44.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                date?.dayOfMonth?.toString() ?: "—",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                date?.format(DateTimeFormatter.ofPattern("MMM", locale)).orEmpty(),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)
+        ) {
+            Text(
+                event.title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs + 2.dp)
+            ) {
+                Box(Modifier.size(8.dp).clip(CircleShape).background(accent))
+                Text(
+                    listOfNotNull(typeLabel, relative).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }
@@ -684,8 +998,7 @@ private fun ReminderLeadTimeCard(
 @Composable
 private fun EmptySchedule(
     title: String,
-    message: String,
-    onRefresh: (() -> Unit)? = null
+    message: String
 ) {
     C1SurfaceCard(
         modifier = Modifier.fillMaxWidth(),
@@ -695,8 +1008,8 @@ private fun EmptySchedule(
             icon = Icons.Default.Schedule,
             title = title,
             message = message,
-            actionLabel = onRefresh?.let { stringResource(R.string.action_refresh) },
-            onAction = onRefresh
+            actionLabel = null,
+            onAction = null
         )
     }
 }
