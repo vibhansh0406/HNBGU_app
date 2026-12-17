@@ -814,7 +814,6 @@ class AdminRepository @Inject constructor(
     suspend fun deleteStudyResourceRemote(id: String): Boolean = supabaseSync.deleteStudyResourceRemote(id)
     suspend fun deleteClubRemote(id: String): Boolean = supabaseSync.deleteClubRemote(id)
     suspend fun deleteEventRemote(id: String): Boolean = supabaseSync.deleteEventRemote(id)
-    suspend fun deleteDirectoryContactRemote(id: String): Boolean = supabaseSync.deleteDirectoryContactRemote(id)
     suspend fun adminModerateContent(targetType: String, targetId: String, action: String): Boolean =
         supabaseSync.adminModerateContent(targetType, targetId, action)
 
