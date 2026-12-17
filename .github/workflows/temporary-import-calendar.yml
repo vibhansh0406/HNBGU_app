@@ -1,0 +1,31 @@
+name: Temporary calendar ZIP importer
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/temporary-import-calendar.yml
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Extract ZIP into feature branch
+        run: |
+          git fetch origin feat/calendar-month-redesign
+          git checkout -B calendar-import origin/feat/calendar-month-redesign
+          unzip -o .calendar-upload.zip -d .
+          rm -f .calendar-upload.zip .calendar-upload-trigger .github/workflows/apply-calendar-zip.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add CampusOne/app/src/main/java/in/campusone/app/ui/screens/TimetableScreen.kt
+          git add CampusOne/app/src/main/res/values/strings.xml
+          git add CampusOne/app/src/main/res/values-hi/strings.xml
+          git add -u .calendar-upload.zip .calendar-upload-trigger .github/workflows/apply-calendar-zip.yml
+          git commit -m "Apply calendar month redesign from supplied ZIP"
+          git push origin HEAD:feat/calendar-month-redesign
