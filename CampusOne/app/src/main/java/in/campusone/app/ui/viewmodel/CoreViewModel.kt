@@ -577,7 +577,7 @@ class CoreViewModel @Inject constructor(
     }
 
     fun refreshNotices() {
-        if (_noticesRefreshing.value) return
+        if (_noticesRefreshing.value || _timetableRefreshing.value) return
         viewModelScope.launch {
             _noticesRefreshing.value = true
             try {
@@ -619,7 +619,7 @@ class CoreViewModel @Inject constructor(
     }
 
     fun refreshTimetable() {
-        if (_timetableRefreshing.value) return
+        if (_noticesRefreshing.value || _timetableRefreshing.value) return
         viewModelScope.launch {
             _timetableRefreshing.value = true
             try {

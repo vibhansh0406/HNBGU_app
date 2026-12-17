@@ -883,4 +883,5 @@
     <string name="exam_time_input">शुरू होने का समय (HH:mm)</string>
     <string name="exam_invalid_time">सही तारीख और 24 घंटे के प्रारूप में समय लिखें, जैसे 09:30।</string>
     <string name="sync_saved_content">अपडेट नहीं हो सका। सेव किया हुआ डेटा दिख रहा है।</string>
+    <string name="grid_no_classes">कोई कक्षा नहीं</string>
 </resources>

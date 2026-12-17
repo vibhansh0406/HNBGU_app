@@ -13,27 +13,18 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.foundation.background
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -41,10 +32,7 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Home
@@ -55,23 +43,14 @@ import androidx.compose.material.icons.outlined.Home
 
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -84,17 +63,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.delay
 import com.google.android.gms.auth.api.signin.GoogleSignIn
-import com.google.android.gms.auth.api.signin.GoogleSignInAccount
 import com.google.firebase.messaging.FirebaseMessaging
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -131,7 +106,6 @@ import `in`.campusone.app.ui.viewmodel.CommunityViewModel
 import `in`.campusone.app.ui.viewmodel.CoreViewModel
 import `in`.campusone.app.ui.viewmodel.NoticeNavigationError
 import `in`.campusone.app.ui.viewmodel.StudyAndCampusViewModel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -453,6 +427,7 @@ fun CampusOneRoot(
     val stateHolder = rememberSaveableStateHolder()
     var currentTab by rememberSaveable { mutableStateOf(BottomNavTab.HOME) }
     var pendingMoreScreen by rememberSaveable { mutableStateOf<MoreSubScreen?>(null) }
+    var openCalendar by rememberSaveable { mutableStateOf(false) }
     var paletteOpen by rememberSaveable { mutableStateOf(false) }
     var pendingAssignmentId by rememberSaveable { mutableStateOf<String?>(null) }
     val noticesSyncError by coreViewModel.noticesSyncError.collectAsStateWithLifecycle()
@@ -635,6 +610,17 @@ fun CampusOneRoot(
                                 BottomNavTab.HOME -> HomeScreen(
                                 uiState = coreState,
                                 campusEvents = studyCampusState.events,
+                                studyRefreshError = studyCampusState.dataRefreshError,
+                                refreshing = noticesRefreshing || timetableRefreshing || studyCampusState.isLoading,
+                                onRefresh = {
+                                    coreViewModel.refreshNotices()
+                                    studyCampusViewModel.refreshStudyAndCampus()
+                                    communityViewModel.refreshNotifications()
+                                },
+                                onOpenCalendar = {
+                                    openCalendar = true
+                                    currentTab = BottomNavTab.TIMETABLE
+                                },
                                 nextThreeDeadlines = studyCampusState.nextThreeDeadlines,
                                 nextUpcomingExam = studyCampusState.nextUpcomingExam,
                                 dataRefreshError = noticesSyncError,
@@ -664,6 +650,9 @@ fun CampusOneRoot(
                                     FeatureUnavailableScreen(stringResource(R.string.nav_attendance))
                                 } else AttendanceHubScreen(
                                 uiState = coreState,
+                                onRefresh = coreViewModel::refreshTimetable,
+                                isRefreshing = timetableRefreshing || noticesRefreshing,
+                                refreshError = noticesSyncError,
                                 onSetStatus = coreViewModel::setOccurrenceStatus,
                                 onMarkMany = coreViewModel::markOccurrences,
                                 onAddExtraClass = coreViewModel::addExtraClass,
@@ -682,9 +671,12 @@ fun CampusOneRoot(
                                 )
                                 BottomNavTab.TIMETABLE -> TimetableScreen(
                                 uiState = coreState,
+                                openCalendar = openCalendar,
+                                onCalendarOpened = { openCalendar = false },
+                                refreshError = noticesSyncError,
                                 onUpdateReminderMinutes = coreViewModel::updateReminderLeadMinutes,
                                 onRefresh = coreViewModel::refreshTimetable,
-                                isRefreshing = timetableRefreshing,
+                                isRefreshing = timetableRefreshing || noticesRefreshing,
                                 onOpenNotifications = {
                                     pendingMoreScreen = MoreSubScreen.NOTIFICATIONS
                                     currentTab = BottomNavTab.MORE
@@ -706,7 +698,7 @@ fun CampusOneRoot(
                                 onDownloadNoticeAttachment = coreViewModel::downloadNoticeAttachment,
                                 dataRefreshError = noticesSyncError,
                                 onRetryRefresh = coreViewModel::refreshNotices,
-                                isRefreshing = noticesRefreshing,
+                                isRefreshing = noticesRefreshing || timetableRefreshing,
                                 onRefresh = coreViewModel::refreshNotices,
                                 focusNoticeId = focusedNoticeId,
                                 onFocusConsumed = coreViewModel::clearFocusedNotice,

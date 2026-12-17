@@ -45,7 +45,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -114,6 +113,7 @@ private const val TARGET_STEP_PCT = 5
  * Every class is its own record, so two lectures of one subject on a day work,
  * and tapping the selected status again clears it.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AttendanceHubScreen(
     uiState: CoreUiState,
@@ -123,17 +123,15 @@ fun AttendanceHubScreen(
     onUpdateLog: (AttendanceLogItem, AttendanceStatus) -> Unit,
     onDeleteLog: (AttendanceLogItem) -> Unit,
     onTargetPctChange: (Int) -> Unit,
+    onRefresh: () -> Unit = {},
+    isRefreshing: Boolean = false,
+    refreshError: Boolean = false,
     onOpenNotifications: () -> Unit = {},
     onOpenProfile: () -> Unit = {},
     onAddExtraClassForNewSubject: (subjectName: String, date: LocalDate, status: AttendanceStatus) -> Unit = { _, _, _ -> }
 ) {
     val haptics = rememberC1Haptics()
-    val now by produceState(initialValue = LocalDateTime.now()) {
-        while (true) {
-            delay(60_000L)
-            value = LocalDateTime.now()
-        }
-    }
+    val now = uiState.currentMinute
     val today = now.toLocalDate()
     val target = uiState.profile.targetAttendancePct
     val selectedIds = remember(uiState.profile.selectedSubjectIds) {
@@ -203,6 +201,11 @@ fun AttendanceHubScreen(
                 modifier = Modifier.padding(horizontal = C1Spacing.pagePadding(ws), vertical = C1Spacing.sm)
             )
         }
+        androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = onRefresh,
+            modifier = Modifier.weight(1f)
+        ) {
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().c1ScreenBackground(),
@@ -217,7 +220,9 @@ fun AttendanceHubScreen(
             item(key = "title") {
                 FlagshipPageTitle(stringResource(R.string.attendance_page_title), subtitle)
             }
-
+            if (refreshError) {
+                item(key = "sync") { SavedContentBanner(onRefresh) }
+            }
             item(key = "overview") {
                 OverviewCard(
                     insight = uiState.overallInsight,
@@ -333,6 +338,7 @@ fun AttendanceHubScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+        }
         }
     }
 

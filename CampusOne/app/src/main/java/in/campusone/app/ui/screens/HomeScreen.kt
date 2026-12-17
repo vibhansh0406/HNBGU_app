@@ -3,11 +3,6 @@ package `in`.campusone.app.ui.screens
 import `in`.campusone.app.ui.theme.c1ScreenBackground
 import `in`.campusone.app.ui.motion.c1Tilt
 import `in`.campusone.app.ui.motion.c1ScrollParallax
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,30 +24,19 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Campaign
-import androidx.compose.material.icons.filled.ContactPhone
 import androidx.compose.material.icons.automirrored.filled.EventNote
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.PushPin
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Badge
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
-import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -65,12 +49,10 @@ import `in`.campusone.app.data.local.entity.AssignmentEntity
 import `in`.campusone.app.data.local.entity.CampusEventEntity
 import `in`.campusone.app.data.local.entity.ExamEntity
 import `in`.campusone.app.domain.model.NoticeItem
-import `in`.campusone.app.domain.model.TimetableSlot
 import `in`.campusone.app.domain.usecase.AttendanceHealth
 import `in`.campusone.app.domain.usecase.AttendanceInsight
 import `in`.campusone.app.domain.usecase.SlotLiveState
 import `in`.campusone.app.ui.components.AnimatedAttendanceRing
-import `in`.campusone.app.ui.components.C1Avatar
 import `in`.campusone.app.ui.components.C1Banner
 import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.components.C1ButtonIntent
@@ -81,7 +63,6 @@ import `in`.campusone.app.ui.components.C1SectionHeader
 import `in`.campusone.app.ui.components.C1StatusChip
 import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.C1Tone
-import `in`.campusone.app.ui.theme.C1Motion
 import `in`.campusone.app.ui.theme.C1Radius
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.theme.C1WindowSize
@@ -91,17 +72,20 @@ import `in`.campusone.app.ui.theme.windowSize
 import `in`.campusone.app.ui.viewmodel.CoreUiState
 import java.text.SimpleDateFormat
 import `in`.campusone.app.domain.usecase.calendarDaysUntil
-import java.time.DayOfWeek
-import java.time.format.TextStyle
 import java.util.Date
 import java.util.Locale
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     uiState: CoreUiState,
     nextThreeDeadlines: List<AssignmentEntity> = emptyList(),
     nextUpcomingExam: ExamEntity? = null,
     dataRefreshError: Boolean = false,
+    studyRefreshError: Boolean = false,
+    refreshing: Boolean = false,
+    onRefresh: () -> Unit = {},
+    onOpenCalendar: () -> Unit,
     onOpenProfile: () -> Unit,
     onOpenAttendance: () -> Unit,
     onOpenTimetable: () -> Unit,
@@ -114,15 +98,8 @@ fun HomeScreen(
     unreadNotifications: Int = 0
 ) {
     val ws = windowSize
-    val isCompact = ws == C1WindowSize.COMPACT
-
-    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(60_000)
-            nowMillis = System.currentTimeMillis()
-        }
-    }
+    val wide = ws == C1WindowSize.LARGE || ws == C1WindowSize.EXPANDED
+    val nowMillis = uiState.currentMinute.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
 
     val homeListState = androidx.compose.foundation.lazy.rememberLazyListState()
     Column(
@@ -138,9 +115,14 @@ fun HomeScreen(
             onProfile = onOpenProfile,
             unreadCount = unreadNotifications
         )
+        androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+            isRefreshing = refreshing,
+            onRefresh = onRefresh,
+            modifier = Modifier.weight(1f)
+        ) {
         LazyColumn(
             state = homeListState,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 horizontal = C1Spacing.pagePadding(ws),
                 vertical = C1Spacing.lg
@@ -154,21 +136,47 @@ fun HomeScreen(
                     )
                 }
             }
-            item(key = "hero") {
-                Box(Modifier.sessionEntrance("home.hero", 1).c1ScrollParallax(homeListState, itemIndex = 1).c1Tilt()) {
-                    NextClassHero(uiState = uiState, onOpenTimetable = onOpenTimetable)
+            item(key = "overview") {
+                val hero: @Composable () -> Unit = {
+                    Box(Modifier.sessionEntrance("home.hero", 1).c1ScrollParallax(homeListState, itemIndex = 1).c1Tilt()) {
+                        NextClassHero(uiState = uiState, onOpenTimetable = onOpenTimetable)
+                    }
+                }
+                val standing: @Composable () -> Unit = {
+                    Box(Modifier.sessionEntrance("home.att", 2)) {
+                        AttendanceSummaryCard(uiState.overallInsight, onOpenAttendance)
+                    }
+                }
+                if (wide) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.lg)) {
+                        Box(Modifier.weight(1.2f)) { hero() }
+                        Box(Modifier.weight(1f)) { standing() }
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
+                        hero()
+                        standing()
+                    }
                 }
             }
-            item(key = "att") {
-                Box(Modifier.sessionEntrance("home.att", 2)) {
-                    AttendanceSummaryCard(
-                        insight = uiState.overallInsight,
-                        onClick = onOpenAttendance
+            item(key = "quick_actions") {
+                QuickActionsSection(onOpenMore, onOpenCalendar)
+            }
+            if (studyRefreshError) {
+                item(key = "study_refresh") { SavedContentBanner(onRefresh) }
+            }
+            if (nextThreeDeadlines.isNotEmpty() || nextUpcomingExam != null) {
+                item(key = "at_a_glance") {
+                    AtAGlanceSection(
+                        deadlines = nextThreeDeadlines,
+                        exam = nextUpcomingExam,
+                        nowMillis = nowMillis,
+                        onOpenMore = onOpenMore
                     )
                 }
             }
-            item(key = "today_schedule") {
-                TodaySchedulePreview(uiState = uiState, onOpenTimetable = onOpenTimetable)
+            if (uiState.todaySchedule.any { it.state != SlotLiveState.COMPLETED }) {
+                item(key = "today_schedule") { TodaySchedulePreview(uiState, onOpenTimetable) }
             }
             item(key = "announcements") {
                 AnnouncementsSection(
@@ -188,313 +196,77 @@ fun HomeScreen(
                     )
                 }
             }
-            if (nextThreeDeadlines.isNotEmpty() || nextUpcomingExam != null) {
-                item(key = "at_a_glance") {
-                    AtAGlanceSection(
-                        deadlines = nextThreeDeadlines,
-                        exam = nextUpcomingExam,
-                        nowMillis = nowMillis,
-                        onOpenMore = onOpenMore
-                    )
-                }
-            }
-            item(key = "quick_actions") {
-                QuickActionsSection(onOpenMore = onOpenMore)
-            }
+        }
         }
     }
 }
 
 @Composable
-private fun HomeHeader(
-    uiState: CoreUiState
-) {
-    val firstName = uiState.profile.name.trim().substringBefore(" ").ifBlank { "Student" }
-    val academicYear = when {
-        uiState.profile.semester in 1..2 -> stringResource(R.string.home_year_1)
-        uiState.profile.semester in 3..4 -> stringResource(R.string.home_year_2)
-        uiState.profile.semester in 5..6 -> stringResource(R.string.home_year_3)
-        uiState.profile.semester in 7..8 -> stringResource(R.string.home_year_4)
-        else -> stringResource(R.string.home_year_generic, uiState.profile.semester)
+private fun HomeHeader(uiState: CoreUiState) {
+    val date = uiState.currentMinute.toLocalDate()
+    val locale = Locale.getDefault()
+    val firstName = uiState.profile.name.trim().substringBefore(" ").ifBlank {
+        stringResource(R.string.profile_default_name)
     }
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = stringResource(R.string.home_greeting, firstName),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = academicYear,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = extendedColors.brandForeground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = stringResource(
-                    R.string.home_academic_summary,
-                    uiState.profile.courseName,
-                    uiState.profile.semester,
-                    uiState.profile.section
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
+    Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+        Text(
+            text = remember(date, locale) { date.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMMM", locale)) },
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            text = stringResource(R.string.home_greeting, firstName),
+            style = MaterialTheme.typography.headlineLarge,
+            fontWeight = FontWeight.Bold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = stringResource(R.string.home_academic_summary, uiState.profile.courseName, uiState.profile.semester, uiState.profile.section),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
 @Composable
-private fun NextClassCard(
-    uiState: CoreUiState,
-    onOpenTimetable: () -> Unit
-) {
-    val ws = windowSize
-    val next = uiState.nextClass
-    val heroSlotId = next?.slot?.id
-        ?: uiState.todaySchedule.firstOrNull { it.state == SlotLiveState.ONGOING }?.slot?.id
-    val laterToday = remember(uiState.todaySchedule, heroSlotId) {
-        uiState.todaySchedule
-            .filter { it.state != SlotLiveState.COMPLETED && it.slot.id != heroSlotId }
-            .take(3)
-    }
-
-    C1SurfaceCard(
-        onClick = onOpenTimetable,
-        modifier = Modifier.fillMaxWidth(),
-        containerColor = MaterialTheme.colorScheme.primaryContainer,
-        contentPadding = PaddingValues(C1Spacing.xxl)
-    ) {
-        Column(
-            modifier = Modifier
-                .animateContentSize(
-                    animationSpec = tween(
-                        durationMillis = C1Motion.normalMillis,
-                        easing = C1Motion.emphasizedEasing
-                    )
-                )
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Schedule,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = stringResource(
-                            if (next?.isOngoing == true) R.string.ongoing_class_badge
-                            else R.string.next_class_badge
-                        ),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                }
-                if (next != null) {
-                    Text(
-                        text = when {
-                            !next.isToday -> "${dayShort(next.slot)} ${next.slot.startTime}"
-                            next.isOngoing -> stringResource(R.string.now_label)
-                            else -> stringResource(R.string.starts_in_min, next.minutesUntilStart)
-                        },
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(C1Spacing.md))
-            if (next != null) {
-                Text(
-                    text = next.slot.subjectName,
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(C1Spacing.xs))
-                Text(
-                    text = "${next.slot.startTime} – ${next.slot.endTime} • ${next.slot.roomNumber}",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.9f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            } else {
-                Text(
-                    text = stringResource(R.string.no_more_classes_today),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-                Spacer(modifier = Modifier.height(C1Spacing.xs))
-                Text(
-                    text = stringResource(R.string.home_view_timetable_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                )
-            }
-
-            if (laterToday.isNotEmpty()) {
-                HorizontalDivider(
-                    modifier = Modifier.padding(vertical = C1Spacing.md),
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.14f)
-                )
-                Text(
-                    text = stringResource(R.string.home_later_today),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f)
-                )
-                // Adaptive grid: 1 column on compact, 2+ on larger
-                val cols = if (ws == C1WindowSize.COMPACT) 1 else 2
-                if (cols == 1) {
-                    laterToday.forEach { evaluated ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = C1Spacing.sm),
-                            horizontalArrangement = Arrangement.spacedBy(C1Spacing.md),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = evaluated.slot.startTime,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                            )
-                            Text(
-                                text = evaluated.slot.subjectName,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Text(
-                                text = evaluated.slot.roomNumber,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
-                                maxLines = 1
-                            )
-                        }
-                    }
-                } else {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)
-                    ) {
-                        laterToday.forEach { evaluated ->
-                            Column(
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(
-                                    text = evaluated.slot.startTime,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                                )
-                                Text(
-                                    text = evaluated.slot.subjectName,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = evaluated.slot.roomNumber,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TodaySchedulePreview(
-    uiState: CoreUiState,
-    onOpenTimetable: () -> Unit
-) {
-    val entries = uiState.todaySchedule.take(3)
-    Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
-        FlagshipSectionTitle(
-            title = "Today's schedule",
-            subtitle = if (uiState.todaySchedule.isEmpty()) "Your day at a glance" else "${uiState.todaySchedule.size} scheduled sessions",
-            action = "Full timetable",
+private fun TodaySchedulePreview(uiState: CoreUiState, onOpenTimetable: () -> Unit) {
+    val remaining = uiState.todaySchedule.filter { it.state != SlotLiveState.COMPLETED }
+    Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+        C1SectionHeader(
+            title = stringResource(R.string.timetable_today),
+            actionLabel = stringResource(R.string.home_view_all),
             onAction = onOpenTimetable
         )
-        C1SurfaceCard(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(C1Spacing.md),
-            containerColor = MaterialTheme.colorScheme.surface
-        ) {
-            if (entries.isEmpty()) {
+        C1SurfaceCard(onClick = onOpenTimetable) {
+            remaining.take(3).forEachIndexed { index, entry ->
+                val slot = entry.slot
+                if (index > 0) HorizontalDivider(
+                    modifier = Modifier.padding(vertical = C1Spacing.md),
+                    color = MaterialTheme.colorScheme.outlineVariant
+                )
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = C1Spacing.sm),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
                 ) {
-                    Box(
-                        modifier = Modifier.size(38.dp).clip(C1Radius.md).background(MaterialTheme.colorScheme.surfaceVariant),
-                        contentAlignment = Alignment.Center
-                    ) { Icon(Icons.Default.Schedule, contentDescription = null, tint = MaterialTheme.colorScheme.secondary) }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("No classes scheduled today", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                        Text("Your published weekly timetable is still available.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(modifier = Modifier.weight(0.32f)) {
+                        Text(slot.startTime, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text(slot.endTime, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                }
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                    entries.forEachIndexed { index, evaluated ->
-                        val slot = evaluated.slot
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
-                        ) {
-                            Column(modifier = Modifier.width(76.dp)) {
-                                Text(slot.startTime, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                                Text(slot.endTime, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Box(Modifier.width(3.dp).height(42.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)))
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(slot.subjectName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("${slot.subjectCode} · ${slot.roomNumber}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                            when (evaluated.state) {
-                                SlotLiveState.ONGOING -> FlagshipPill("Live")
-                                SlotLiveState.UP_NEXT -> FlagshipPill("Up next", background = MaterialTheme.colorScheme.tertiaryContainer, foreground = MaterialTheme.colorScheme.onTertiaryContainer)
-                                SlotLiveState.COMPLETED -> FlagshipPill("Done", background = MaterialTheme.colorScheme.surfaceVariant, foreground = MaterialTheme.colorScheme.onSurfaceVariant)
-                                SlotLiveState.UPCOMING_LATER -> FlagshipPill("Later", background = MaterialTheme.colorScheme.surfaceVariant, foreground = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(slot.subjectName, style = MaterialTheme.typography.titleMedium)
+                        val detail = listOf(slot.subjectCode, slot.roomNumber).filter { it.isNotBlank() }.joinToString(" · ")
+                        if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (entry.state == SlotLiveState.ONGOING || entry.state == SlotLiveState.UP_NEXT) {
+                            Text(
+                                text = if (entry.state == SlotLiveState.ONGOING)
+                                    stringResource(R.string.timetable_minutes_left, entry.minutesRemaining ?: 0L)
+                                else stringResource(R.string.next_class_badge),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
                         }
-                        if (index != entries.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 }
             }
@@ -553,8 +325,7 @@ private fun AttendanceSummaryCard(
     C1SurfaceCard(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(C1Spacing.xl),
-        containerColor = MaterialTheme.colorScheme.surface
+        contentPadding = PaddingValues(C1Spacing.lg),
     ) {
         Row(
             modifier = Modifier
@@ -563,7 +334,7 @@ private fun AttendanceSummaryCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = stringResource(R.string.attendance_overall),
+                    text = stringResource(R.string.attendance_overall_label),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
@@ -575,102 +346,39 @@ private fun AttendanceSummaryCard(
                 percentage = insight.currentPercentage,
                 health = insight.health,
                 size = 90.dp,
-                strokeWidth = 10.dp,
-                label = "Overall",
+                strokeWidth = C1Spacing.sm,
                 targetPercentage = insight.targetPercentage
             )
         }
     }
 }
 
-private data class HomeQuickAction(
-    val icon: ImageVector,
-    val labelRes: Int,
-    val descriptionRes: Int,
-    val screen: MoreSubScreen
-)
-
 @Composable
-private fun QuickActionsSection(onOpenMore: (MoreSubScreen) -> Unit) {
-    val ws = windowSize
-    // Keep the phone dashboard compact; widen the grid only when space is available.
-    val cols = when (ws) {
-        C1WindowSize.COMPACT -> 2
-        C1WindowSize.MEDIUM -> 3
-        else -> 4
-    }
-
+private fun QuickActionsSection(onOpenMore: (MoreSubScreen) -> Unit, onOpenCalendar: () -> Unit) {
+    val compact = windowSize == C1WindowSize.COMPACT
     val actions = listOf(
-        HomeQuickAction(Icons.AutoMirrored.Filled.Assignment, R.string.qa_assignments, R.string.qa_assignments_desc, MoreSubScreen.ASSIGNMENTS),
-        HomeQuickAction(Icons.AutoMirrored.Filled.EventNote, R.string.qa_exams, R.string.qa_exams_desc, MoreSubScreen.EXAMS_SYLLABUS),
-        HomeQuickAction(Icons.Filled.MenuBook, R.string.qa_notes, R.string.qa_notes_desc, MoreSubScreen.NOTES_PYQ),
-        HomeQuickAction(Icons.Default.Search, R.string.qa_lost_found, R.string.qa_lost_found_desc, MoreSubScreen.LOST_FOUND),
-        HomeQuickAction(Icons.Default.ContactPhone, R.string.qa_directory, R.string.qa_directory_desc, MoreSubScreen.DIRECTORY)
+        Triple(Icons.Default.CalendarMonth, R.string.timetable_tab_calendar, onOpenCalendar),
+        Triple(Icons.AutoMirrored.Filled.Assignment, R.string.qa_assignments, { onOpenMore(MoreSubScreen.ASSIGNMENTS) }),
+        Triple(Icons.Filled.MenuBook, R.string.qa_notes, { onOpenMore(MoreSubScreen.NOTES_PYQ) }),
+        Triple(Icons.AutoMirrored.Filled.EventNote, R.string.qa_exams, { onOpenMore(MoreSubScreen.EXAMS_SYLLABUS) })
     )
-
-    Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
-        C1SectionHeader(
-            title = stringResource(R.string.home_quick_actions)
-        )
-        actions.chunked(cols).forEach { rowActions ->
-            Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                rowActions.forEach { action ->
-                    QuickActionTile(
-                        action = action,
-                        modifier = Modifier.weight(1f),
-                        onOpenMore = onOpenMore
-                    )
-                }
-                repeat((cols - rowActions.size).coerceAtLeast(0)) {
-                    Spacer(modifier = Modifier.weight(1f))
+    C1SurfaceCard(contentPadding = PaddingValues(C1Spacing.sm)) {
+        actions.chunked(if (compact) 2 else 4).forEachIndexed { index, pair ->
+            if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(Modifier.fillMaxWidth()) {
+                pair.forEach { (icon, label, action) ->
+                    Row(
+                        modifier = Modifier.weight(1f).heightIn(min = C1Spacing.xxxxxl)
+                            .clip(C1Radius.sm).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = action)
+                            .padding(C1Spacing.sm),
+                        horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(C1Spacing.xl))
+                        Text(stringResource(label), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun QuickActionTile(
-    action: HomeQuickAction,
-    modifier: Modifier = Modifier,
-    onOpenMore: (MoreSubScreen) -> Unit
-) {
-    val iconColor = MaterialTheme.colorScheme.secondary
-
-    C1SurfaceCard(
-        modifier = modifier.heightIn(min = 92.dp),
-        onClick = { onOpenMore(action.screen) },
-        contentPadding = PaddingValues(horizontal = C1Spacing.md, vertical = C1Spacing.md),
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(C1Spacing.sm),
-            horizontalAlignment = Alignment.Start
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(C1Radius.tile)
-                    .background(iconColor.copy(alpha = 0.10f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = action.icon,
-                    contentDescription = null,
-                    tint = iconColor,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-            Text(
-                text = stringResource(action.labelRes),
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                minLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
         }
     }
 }
@@ -754,7 +462,8 @@ private fun AnnouncementsSection(
                 }
                 C1SurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
-                    containerColor = MaterialTheme.colorScheme.surface
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentPadding = PaddingValues(0.dp)
                 ) {
                     Column {
                         visibleNotices.forEachIndexed { index, notice ->
@@ -823,29 +532,22 @@ private fun NoticePreview(
             Text(
                 text = dateFormat.format(Date(notice.createdAtMillis)),
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         Text(
             text = notice.title,
             style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
+            fontWeight = if (notice.isRead) FontWeight.Medium else FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
-        Text(
+        if (notice.body.isNotBlank()) Text(
             text = notice.body,
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-        Text(
-            text = "${notice.authorName} • ${notice.authorRole.name}",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-            maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
     }
@@ -990,10 +692,6 @@ private fun priorityTone(priority: String): C1Tone = when (priority.uppercase(Lo
     "MEDIUM" -> C1Tone.WARNING
     else -> C1Tone.NEUTRAL
 }
-
-private fun dayShort(slot: TimetableSlot): String =
-    DayOfWeek.of(slot.dayOfWeek.coerceIn(1, 7))
-        .getDisplayName(TextStyle.SHORT, Locale.getDefault())
 
 @Composable
 fun SmartCalculatorBanner(insight: AttendanceInsight) {

@@ -935,4 +935,5 @@
     <string name="exam_time_input">Start time (HH:mm)</string>
     <string name="exam_invalid_time">Enter a valid date and a 24-hour time, such as 09:30.</string>
     <string name="sync_saved_content">Could not refresh. Showing saved data.</string>
+    <string name="grid_no_classes">No classes</string>
 </resources>
