@@ -1,4 +1,6 @@
 package `in`.campusone.app.ui.screens.admin
+import androidx.compose.ui.res.stringResource
+import `in`.campusone.app.R
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -49,7 +51,7 @@ fun AdminClubsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Manage Clubs") },
+                title = { Text(stringResource(R.string.admin_manage_clubs)) },
                 navigationIcon = {
                     C1IconButton(onClick = onBack, contentDescription = "Back") {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)

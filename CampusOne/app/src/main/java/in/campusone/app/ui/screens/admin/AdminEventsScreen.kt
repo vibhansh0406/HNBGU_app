@@ -1,4 +1,6 @@
 package `in`.campusone.app.ui.screens.admin
+import androidx.compose.ui.res.stringResource
+import `in`.campusone.app.R
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -87,7 +89,7 @@ fun AdminEventsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Manage Events") },
+                title = { Text(stringResource(R.string.admin_manage_events)) },
                 navigationIcon = {
                     C1IconButton(onClick = onBack, contentDescription = "Back") {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
@@ -163,7 +165,7 @@ fun AdminEventsScreen(
 
     if (showDialog) {
         C1Dialog(
-            title = "Add Campus Event",
+            title = stringResource(R.string.admin_add_event),
             onDismiss = { showDialog = false },
             confirmLabel = "Publish Event",
             onConfirm = {
@@ -191,12 +193,12 @@ fun AdminEventsScreen(
             dismissOnClickOutside = false,
             content = {
                 Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                    C1TextField(value = clubName, onValueChange = { clubName = it }, label = "Club / Organizer", singleLine = true)
-                    C1TextField(value = title, onValueChange = { title = it }, label = "Event Title", singleLine = true)
-                    C1TextField(value = description, onValueChange = { description = it }, label = "Description", singleLine = false)
-                    C1TextField(value = venue, onValueChange = { venue = it }, label = "Venue", singleLine = true)
-                    C1TextField(value = eventDate, onValueChange = { eventDate = it }, label = "Event Date / Time", singleLine = true)
-                    C1TextField(value = category, onValueChange = { category = it }, label = "Category (TECH / CULTURAL / SPORTS / WORKSHOP)", singleLine = true)
+                    C1TextField(value = clubName, onValueChange = { clubName = it }, label = stringResource(R.string.admin_club_organizer), singleLine = true)
+                    C1TextField(value = title, onValueChange = { title = it }, label = stringResource(R.string.campus_field_event_title), singleLine = true)
+                    C1TextField(value = description, onValueChange = { description = it }, label = stringResource(R.string.campus_field_description), singleLine = false)
+                    C1TextField(value = venue, onValueChange = { venue = it }, label = stringResource(R.string.campus_field_venue), singleLine = true)
+                    C1TextField(value = eventDate, onValueChange = { eventDate = it }, label = stringResource(R.string.admin_event_datetime), singleLine = true)
+                    C1TextField(value = category, onValueChange = { category = it }, label = stringResource(R.string.admin_field_category_events), singleLine = true)
                     if (canChooseAudience) {
                         AudienceTargetingSelector(
                             value = audienceTarget,

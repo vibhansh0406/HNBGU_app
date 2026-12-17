@@ -82,7 +82,7 @@ fun AdminSubjectsScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text("Manage Subjects", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.admin_manage_subjects), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     C1IconButton(onClick = onBack, contentDescription = "Back") {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
@@ -212,7 +212,7 @@ private fun SubjectDialog(
     onSave: () -> Unit
 ) {
     C1Dialog(
-        title = "Subject",
+        title = stringResource(R.string.admin_subject_dialog),
         onDismiss = onDismiss,
         confirmLabel = "Save",
         onConfirm = onSave,
@@ -221,12 +221,12 @@ private fun SubjectDialog(
         dismissOnClickOutside = false,
         content = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                C1TextField(value = subjectName, onValueChange = onSubjectNameChange, label = "Subject Name", singleLine = true, modifier = Modifier.fillMaxWidth())
-                C1TextField(value = subjectCode, onValueChange = onSubjectCodeChange, label = "Subject Code", singleLine = true, modifier = Modifier.fillMaxWidth())
+                C1TextField(value = subjectName, onValueChange = onSubjectNameChange, label = stringResource(R.string.exams_field_subject_name), singleLine = true, modifier = Modifier.fillMaxWidth())
+                C1TextField(value = subjectCode, onValueChange = onSubjectCodeChange, label = stringResource(R.string.exams_field_subject_code), singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    C1TextField(value = credits.toString(), onValueChange = { onCreditsChange(it.toIntOrNull() ?: 4) }, label = "Credits", singleLine = true, modifier = Modifier.weight(1f))
+                    C1TextField(value = credits.toString(), onValueChange = { onCreditsChange(it.toIntOrNull() ?: 4) }, label = stringResource(R.string.admin_credits), singleLine = true, modifier = Modifier.weight(1f))
                     Checkbox(checked = isElective, onCheckedChange = onElectiveChange)
-                    Text("Elective", style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.admin_elective), style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }

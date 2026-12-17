@@ -1,4 +1,6 @@
 package `in`.campusone.app.ui.screens.admin
+import androidx.compose.ui.res.stringResource
+import `in`.campusone.app.R
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,7 +33,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import `in`.campusone.app.R
 import `in`.campusone.app.data.local.entity.ExamEntity
 import `in`.campusone.app.ui.components.C1AppBar
 import `in`.campusone.app.ui.components.C1Dialog
@@ -69,7 +70,7 @@ fun AdminExamsScreen(
     Scaffold(
         topBar = {
             C1AppBar(
-                title = "Manage Exams",
+                title = stringResource(R.string.admin_manage_exams),
                 onBack = onBack
             )
         },
@@ -199,7 +200,7 @@ private fun ExamDialog(
     onSave: () -> Unit
 ) {
     C1Dialog(
-        title = "Exam",
+        title = stringResource(R.string.admin_exam_dialog),
         onDismiss = onDismiss,
         confirmLabel = "Save",
         onConfirm = onSave,
@@ -211,42 +212,42 @@ private fun ExamDialog(
                 C1TextField(
                     value = subjectCode,
                     onValueChange = onSubjectCodeChange,
-                    label = "Subject Code",
+                    label = stringResource(R.string.exams_field_subject_code),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 C1TextField(
                     value = subjectName,
                     onValueChange = onSubjectNameChange,
-                    label = "Subject Name",
+                    label = stringResource(R.string.exams_field_subject_name),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 C1TextField(
                     value = examTitle,
                     onValueChange = onExamTitleChange,
-                    label = "Exam Title",
+                    label = stringResource(R.string.admin_exam_title_field),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 C1TextField(
                     value = examDate,
                     onValueChange = onExamDateChange,
-                    label = "Date (YYYY-MM-DD)",
+                    label = stringResource(R.string.admin_exam_date_field),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 C1TextField(
                     value = examTime,
                     onValueChange = onExamTimeChange,
-                    label = "Time",
+                    label = stringResource(R.string.admin_time_field),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 C1TextField(
                     value = venue,
                     onValueChange = onVenueChange,
-                    label = "Venue / Hall",
+                    label = stringResource(R.string.admin_venue_hall),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
