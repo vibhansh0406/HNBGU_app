@@ -73,7 +73,7 @@ interface CommunityDao {
         setPostCommentCount(postId, comments.size)
     }
 
-    @Query("SELECT * FROM app_notifications WHERE userId = :userId ORDER BY createdAtMillis DESC LIMIT 200")
+    @Query("SELECT * FROM app_notifications WHERE userId = :userId ORDER BY createdAtMillis DESC LIMIT 500")
     fun observeNotifications(userId: String): Flow<List<AppNotificationEntity>>
 
     @Query("SELECT COUNT(*) FROM app_notifications WHERE userId = :userId AND isRead = 0")
@@ -85,10 +85,17 @@ interface CommunityDao {
     @Query("DELETE FROM app_notifications WHERE userId = :userId")
     suspend fun clearNotificationsForUser(userId: String)
 
+    @Query("SELECT id FROM app_notifications WHERE userId = :userId AND isRead = 1")
+    suspend fun readNotificationIds(userId: String): List<String>
+
     @Transaction
     suspend fun replaceNotifications(userId: String, notifications: List<AppNotificationEntity>) {
+        // Reading is monotonic. An older response may arrive after a local tap or mark-all.
+        val readIds = readNotificationIds(userId).toHashSet()
         clearNotificationsForUser(userId)
-        if (notifications.isNotEmpty()) upsertNotifications(notifications)
+        if (notifications.isNotEmpty()) upsertNotifications(notifications.map {
+            if (it.id in readIds) it.copy(isRead = true) else it
+        })
     }
 
     @Query("UPDATE app_notifications SET isRead = 1 WHERE id = :notificationId AND userId = :userId")

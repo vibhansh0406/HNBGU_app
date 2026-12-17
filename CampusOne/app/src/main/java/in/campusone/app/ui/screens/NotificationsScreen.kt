@@ -44,6 +44,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import `in`.campusone.app.R
 import `in`.campusone.app.domain.model.AppNotification
+import androidx.compose.material.icons.filled.DoneAll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import `in`.campusone.app.ui.components.C1ErrorState
+import `in`.campusone.app.ui.components.C1Banner
+import `in`.campusone.app.ui.components.C1Tone
 import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.components.C1ButtonIntent
 import `in`.campusone.app.ui.components.C1ContentState
@@ -130,7 +136,8 @@ fun NotificationsScreen(
     }
     val grouped = remember(visible, today) { visible.groupBy { notificationGroup(it, today) } }
     val contentState = when {
-        uiState.isLoading && notifications.isEmpty() -> C1ContentState.Loading
+        uiState.inboxRefreshing && notifications.isEmpty() -> C1ContentState.Loading
+        uiState.inboxError && notifications.isEmpty() -> C1ContentState.Error
         notifications.isEmpty() -> C1ContentState.Empty
         else -> C1ContentState.Content
     }
@@ -165,11 +172,12 @@ fun NotificationsScreen(
                     )
                 }
                 if (unread > 0) {
-                    C1Button(
-                        text = stringResource(R.string.notifications_mark_all),
+                    C1IconButton(
                         onClick = viewModel::markAllNotificationsRead,
-                        intent = C1ButtonIntent.GHOST
-                    )
+                        contentDescription = stringResource(R.string.notifications_mark_all)
+                    ) {
+                        Icon(Icons.Default.DoneAll, contentDescription = null)
+                    }
                 }
             }
             if (notifications.isNotEmpty()) {
@@ -206,17 +214,28 @@ fun NotificationsScreen(
                         C1SkeletonRows(rows = 6)
                     }
                 },
+                error = {
+                    C1ErrorState(
+                        title = stringResource(R.string.inbox_refresh_error),
+                        message = stringResource(R.string.campus_refresh_error_hint),
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                        retryLabel = stringResource(R.string.action_retry),
+                        onRetry = viewModel::refreshNotifications
+                    )
+                },
                 empty = {
                     C1EmptyState(
                         icon = Icons.Default.Notifications,
                         title = stringResource(R.string.notifications_empty_title),
                         message = stringResource(R.string.notifications_empty_message),
-                        modifier = Modifier.padding(horizontal = C1Spacing.pagePadding(ws))
+                        actionLabel = stringResource(R.string.action_refresh),
+                        onAction = viewModel::refreshNotifications,
+                        modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = C1Spacing.pagePadding(ws))
                     )
                 }
             ) {
                 PullToRefreshBox(
-                    isRefreshing = uiState.isRefreshing,
+                    isRefreshing = uiState.inboxRefreshing,
                     onRefresh = viewModel::refreshNotifications,
                     modifier = Modifier.fillMaxSize()
                 ) {
@@ -229,6 +248,16 @@ fun NotificationsScreen(
                         ),
                         verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
                     ) {
+                        if (uiState.inboxError) {
+                            item(key = "inbox_sync") {
+                                C1Banner(
+                                    text = stringResource(R.string.inbox_refresh_error),
+                                    tone = C1Tone.WARNING,
+                                    actionLabel = stringResource(R.string.action_retry),
+                                    onAction = viewModel::refreshNotifications
+                                )
+                            }
+                        }
                         if (visible.isEmpty()) {
                             item(key = "filter_empty") {
                                 Text(
