@@ -151,4 +151,11 @@ class TimetableEngineTest {
         assertEquals(-1L, calendarDaysUntil(midnight - 1, midnight, zone))
         assertEquals(0L, calendarDaysUntil(midnight, midnight + 55_000_000L, zone))
     }
+    @Test
+    fun `exam time uses the actual entered date and campus time`() {
+        val expected = java.time.Instant.parse("2026-12-25T04:00:00Z").toEpochMilli()
+        assertEquals(expected, examStartMillis("2026-12-25", "09:30"))
+        assertEquals(null, examStartMillis("2026-02-30", "09:30"))
+        assertEquals(null, examStartMillis("2026-12-25", "25:00"))
+    }
 }
