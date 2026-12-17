@@ -3,7 +3,7 @@ name: Verify CampusOne Android Release Build
 on:
   workflow_dispatch:
   push:
-    branches: [main, phase-3]
+    branches: [main, phase-3, feat/calendar-month-redesign]
   pull_request:
     branches: [main, feat/university-intelligence-content-moderation]
 
