@@ -90,6 +90,7 @@ import `in`.campusone.app.ui.theme.extendedColors
 import `in`.campusone.app.ui.theme.windowSize
 import `in`.campusone.app.ui.viewmodel.CoreUiState
 import java.text.SimpleDateFormat
+import `in`.campusone.app.domain.usecase.calendarDaysUntil
 import java.time.DayOfWeek
 import java.time.format.TextStyle
 import java.util.Date
@@ -921,7 +922,7 @@ private fun AtAGlanceSection(
         }
 
         if (exam != null) {
-            val daysLeft = ((exam.examDateEpochMillis - nowMillis) / 86_400_000L)
+            val daysLeft = calendarDaysUntil(exam.examDateEpochMillis, nowMillis)
                 .coerceAtLeast(0L)
             val countdown = when {
                 daysLeft == 0L -> stringResource(R.string.due_today)

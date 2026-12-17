@@ -27,6 +27,8 @@ import `in`.campusone.app.domain.usecase.GpaCalculator
 import `in`.campusone.app.domain.usecase.GradingScaleType
 import `in`.campusone.app.domain.usecase.TargetCgpaRequirement
 import `in`.campusone.app.util.StudyFileAndPdfHelper
+import `in`.campusone.app.domain.usecase.academicMinutes
+import `in`.campusone.app.domain.usecase.calendarDaysUntil
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -155,23 +157,12 @@ class StudyAndCampusViewModel @Inject constructor(
                 scaleType = scale
             )
 
-            val now = System.currentTimeMillis()
-            val pendingDeadlines = studyPart.c
-                .filter { !it.isCompleted && it.isAddedToPersonalList }
-                .sortedBy { it.dueDateEpochMillis }
-                .take(3)
-            val nextExam = studyPart.d
-                .filter { it.examDateEpochMillis >= now - 86_400_000L }
-                .minByOrNull { it.examDateEpochMillis }
-
             StudyAndCampusUiState(
                 profile = profile,
                 resources = studyPart.a,
                 moderationQueue = studyPart.b,
                 assignments = studyPart.c,
-                nextThreeDeadlines = pendingDeadlines,
                 exams = studyPart.d,
-                nextUpcomingExam = nextExam,
                 syllabusTopics = studyPart.e,
                 gpaScaleType = scale,
                 gpaCourses = courses,
@@ -190,6 +181,16 @@ class StudyAndCampusViewModel @Inject constructor(
                 isLoading = refreshState == StudyRefreshState.LOADING,
                 dataRefreshError = refreshState == StudyRefreshState.ERROR
             )
+        }.combine(academicMinutes()) { state, now ->
+            state.copy(
+                nextThreeDeadlines = state.assignments
+                    .filter { !it.isCompleted && it.isAddedToPersonalList && it.dueDateEpochMillis >= now }
+                    .sortedBy { it.dueDateEpochMillis }
+                    .take(3),
+                nextUpcomingExam = state.exams
+                    .filter { calendarDaysUntil(it.examDateEpochMillis, now) >= 0 }
+                    .minByOrNull { it.examDateEpochMillis }
+            )
         }
     }.stateIn(
         scope = viewModelScope,
@@ -201,6 +202,7 @@ class StudyAndCampusViewModel @Inject constructor(
     // Phase 2 Actions (Notes/PYQ, Assignments, Exams/Syllabus, GPA/PDF)
     // =========================================================================
     fun refreshStudyAndCampus() {
+        if (_studyRefreshState.value == StudyRefreshState.LOADING) return
         val profile = uiState.value.profile
         viewModelScope.launch {
             _studyRefreshState.value = StudyRefreshState.LOADING

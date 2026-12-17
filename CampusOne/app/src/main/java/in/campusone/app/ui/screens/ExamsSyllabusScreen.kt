@@ -1,5 +1,6 @@
 package `in`.campusone.app.ui.screens
 
+import `in`.campusone.app.domain.usecase.calendarDaysUntil
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -169,7 +170,7 @@ fun ExamsAndSyllabusScreen(
                             val daysLeftFormat = stringResource(R.string.exams_days_left)
                             val examRows = remember(uiState.exams, now, pastLabel, todayLabelText, oneDayLabel, daysLeftFormat) {
                                 uiState.exams.map { exam ->
-                                    val daysLeft = (exam.examDateEpochMillis - now) / 86_400_000L
+                                    val daysLeft = calendarDaysUntil(exam.examDateEpochMillis, now)
                                     listOf(
                                         exam.subjectCode,
                                         exam.examTitle,
@@ -203,7 +204,7 @@ fun ExamsAndSyllabusScreen(
                                         1 -> Text(text, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                         2 -> Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                         else -> {
-                                            val daysLeft = exam?.let { (it.examDateEpochMillis - now) / 86_400_000L } ?: -1L
+                                            val daysLeft = exam?.let { calendarDaysUntil(it.examDateEpochMillis, now) } ?: -1L
                                             val soon = daysLeft in 0L..3L
                                             FlagshipPill(
                                                 text = text,
