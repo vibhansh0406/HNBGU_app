@@ -124,6 +124,10 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.coil.compose)
 
+    // On-device notice translation; no AI provider API key or server quota required.
+    implementation("com.google.mlkit:translate:17.0.3")
+    implementation("com.google.mlkit:language-id:17.0.6")
+
     // Material Components (Views)
     implementation(libs.material.views)
 

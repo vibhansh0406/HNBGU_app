@@ -67,6 +67,7 @@ class CommunityViewModel @Inject constructor(
 
     private val selectedPostId = MutableStateFlow<String?>(null)
 
+
     val unreadNotificationCount: StateFlow<Int> = prefs.userProfile
         .distinctUntilChangedBy { it.uid }
         .flatMapLatest { profile ->
@@ -83,24 +84,8 @@ class CommunityViewModel @Inject constructor(
             prefs.userProfile.distinctUntilChangedBy { it.uid }.collect { profile ->
                 _uiState.update { it.copy(profile = profile) }
                 if (profile.uid.isNotBlank()) {
-                    refreshFeed(showLoading = true)
                     refreshNotifications()
                 }
-            }
-        }
-        viewModelScope.launch {
-            repository.observePosts().collect { posts ->
-                _uiState.update {
-                    it.copy(posts = posts, isLoading = false).withVisiblePosts()
-                }
-            }
-        }
-        viewModelScope.launch {
-            selectedPostId.flatMapLatest { postId ->
-                if (postId == null) MutableStateFlow(emptyList())
-                else repository.observeComments(postId)
-            }.collect { comments ->
-                _uiState.update { it.copy(comments = comments) }
             }
         }
         viewModelScope.launch {

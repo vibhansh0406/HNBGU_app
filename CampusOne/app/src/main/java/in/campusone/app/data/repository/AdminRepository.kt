@@ -433,6 +433,78 @@ class AdminRepository @Inject constructor(
             )
         }
 
+    suspend fun loadHnbguMonitorRuns(): List<Map<String, Any>> =
+        supabaseSync.downloadHnbguMonitorRuns()
+
+    suspend fun loadHnbguMonitorEvents(runId: String): List<Map<String, Any>> =
+        supabaseSync.downloadHnbguMonitorEvents(runId)
+
+    suspend fun loadHnbguMonitorItems(runId: String): List<Map<String, Any>> =
+        supabaseSync.downloadHnbguMonitorItems(runId)
+
+    suspend fun loadAcademicReviewQueue(): List<Map<String, Any>> =
+        supabaseSync.downloadAcademicReviewQueue()
+
+    suspend fun loadAcademicReviewModerators(): List<Map<String, Any>> =
+        supabaseSync.downloadAcademicReviewModerators()
+
+    suspend fun loadAssignedAcademicReviews(uid: String): List<Map<String, Any>> =
+        supabaseSync.downloadAssignedAcademicReviews(uid)
+
+    suspend fun assignAcademicReview(id: String, moderatorId: String): Boolean =
+        supabaseSync.assignAcademicReview(id, moderatorId)
+
+    suspend fun pushAcademicReviewAssignment(moderatorId: String, reviewId: String): Boolean =
+        supabaseSync.sendPushNotification(
+            title = "Academic document needs your review",
+            body = "A new official HNBGU document has been assigned. Verify the course, semester and academic details.",
+            category = "admin_alert",
+            targetType = "ACADEMIC_REVIEW",
+            targetId = reviewId,
+            sectionKey = "",
+            userIds = listOf(moderatorId)
+        )
+
+    suspend fun pushAcademicReviewSubmissionToOwner(reviewId: String, moderatorNote: String): Boolean =
+        supabaseSync.sendPushNotification(
+            title = "Moderator review submitted",
+            body = moderatorNote.take(900),
+            category = "admin_alert",
+            targetType = "ACADEMIC_REVIEW",
+            targetId = reviewId,
+            sectionKey = "",
+            userIds = listOf("b2b52ade-0fcc-4e1d-9c39-ca284789c960")
+        )
+
+    suspend fun pushAcademicReviewResolutionToModerator(
+        moderatorId: String,
+        reviewId: String,
+        ownerFeedback: String
+    ): Boolean = supabaseSync.sendPushNotification(
+        title = "Academic review task closed",
+        body = ownerFeedback.take(900).ifBlank { "Super Admin has closed the academic review task." },
+        category = "admin_alert",
+        targetType = "ACADEMIC_REVIEW",
+        targetId = reviewId,
+        sectionKey = "",
+        userIds = listOf(moderatorId)
+    )
+
+    suspend fun startAcademicReview(id: String): Boolean =
+        supabaseSync.startAcademicReview(id)
+
+    suspend fun submitAcademicReview(
+        id: String,
+        moderatorNote: String,
+        moderatorResponse: Map<String, Any> = emptyMap()
+    ): Boolean = supabaseSync.submitAcademicReview(id, moderatorNote, moderatorResponse)
+
+    suspend fun resolveAcademicReview(id: String, ownerFeedback: String = ""): Boolean =
+        supabaseSync.resolveAcademicReview(id, ownerFeedback)
+
+    suspend fun dismissAcademicReview(id: String): Boolean =
+        supabaseSync.dismissAcademicReview(id)
+
     suspend fun loadPlatformSettings(): PlatformSettings =
         PlatformSettings.from(supabaseSync.downloadPlatformSettings())
 
@@ -509,7 +581,7 @@ class AdminRepository @Inject constructor(
     // NOTICES
     // =========================================================================
     fun observeNotices(sectionKey: String): Flow<List<NoticeEntity>> =
-        noticeDao.observeNotices(sectionKey)
+        noticeDao.observeNoticesForModeration(sectionKey)
 
     suspend fun upsertNotices(notices: List<NoticeEntity>) =
         noticeDao.upsertNotices(notices)
@@ -546,6 +618,16 @@ class AdminRepository @Inject constructor(
 
     suspend fun deleteNoticeRemote(noticeId: String): Boolean =
         supabaseSync.deleteNotice(noticeId)
+
+    suspend fun moderateNoticeLocally(noticeId: String, action: String) {
+        when (action) {
+            "HIDE" -> noticeDao.setNoticeHidden(noticeId, true)
+            "RESTORE" -> noticeDao.setNoticeHidden(noticeId, false)
+            "PIN" -> noticeDao.setNoticePinned(noticeId, true)
+            "UNPIN" -> noticeDao.setNoticePinned(noticeId, false)
+            "DELETE" -> noticeDao.deleteNotice(noticeId)
+        }
+    }
 
     // =========================================================================
     // ASSIGNMENTS
@@ -655,7 +737,18 @@ class AdminRepository @Inject constructor(
     // STUDY RESOURCES
     // =========================================================================
     fun observeStudyResources(sectionKey: String): Flow<List<StudyResourceEntity>> =
-        studyDao.observeVisibleResources(sectionKey)
+        studyDao.observeResourcesForModeration(sectionKey)
+
+    suspend fun moderateResourceLocally(resourceId: String, action: String) {
+        when (action) {
+            "HIDE" -> studyDao.setResourceHiddenByCr(resourceId, true)
+            "RESTORE" -> studyDao.setResourceHiddenByCr(resourceId, false)
+            "PIN" -> studyDao.setResourcePinnedByModerator(resourceId, true)
+            "UNPIN" -> studyDao.setResourcePinnedByModerator(resourceId, false)
+            "DISMISS" -> studyDao.dismissReportByCr(resourceId)
+            "DELETE" -> studyDao.deleteResourceByCr(resourceId)
+        }
+    }
 
     suspend fun upsertStudyResources(items: List<StudyResourceEntity>) =
         studyDao.upsertResources(items)
@@ -683,6 +776,7 @@ class AdminRepository @Inject constructor(
             "report_count" to item.reportCount,
             "is_flagged" to item.isFlagged,
             "is_hidden" to item.isHidden,
+            "is_pinned" to item.isPinned,
             "is_approved_by_cr" to item.isApprovedByCr,
             "upload_status" to item.uploadStatus,
             "created_at" to item.createdAtMillis,
@@ -828,6 +922,7 @@ private fun noticeToRemoteMap(notice: NoticeEntity): Map<String, Any> = mapOf<St
     "attachment_url" to notice.attachmentUrl.orEmpty(),
     "attachment_type" to notice.attachmentType.name,
     "is_pinned" to notice.isPinned,
+    "is_hidden" to notice.isHidden,
     "category" to notice.category,
     "priority" to notice.priority,
     "is_official" to notice.isOfficial,

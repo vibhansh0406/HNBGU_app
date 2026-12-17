@@ -173,6 +173,7 @@ import `in`.campusone.app.ui.screens.admin.AdminSubjectsScreen
 import `in`.campusone.app.ui.screens.admin.AdminTimetableScreen
 import `in`.campusone.app.ui.screens.admin.ModeratorManagementScreen
 import `in`.campusone.app.ui.screens.admin.SuperAdminAcademicScreen
+import `in`.campusone.app.ui.screens.admin.SuperAdminMonitorTerminalScreen
 import `in`.campusone.app.ui.screens.admin.SuperAdminAuditScreen
 import `in`.campusone.app.ui.screens.admin.SuperAdminContentScreen
 import `in`.campusone.app.ui.screens.admin.SuperAdminModerationScreen
@@ -299,7 +300,8 @@ private fun MoreHubBody(
     var showLogoutConfirm by rememberSaveable { mutableStateOf(false) }
 
     // Owner/Admin uses only the Super Admin portal. Moderators use the normal Admin Portal.
-    val isAdminOrStaff = uiState.profile.role == `in`.campusone.app.domain.model.UserRole.MODERATOR
+    val isAdminOrStaff = uiState.profile.role == UserRole.ADMIN ||
+        (uiState.profile.role == UserRole.MODERATOR && uiState.profile.isModeratorApproved)
     val adminState by adminViewModel.uiState.collectAsStateWithLifecycle()
     val coreState by coreViewModel.uiState.collectAsStateWithLifecycle()
     val isSuperAdmin = adminState.identity.isOwner
@@ -308,12 +310,32 @@ private fun MoreHubBody(
         adminViewModel.messages.collect { adminFeedbackHost.showSnackbar(it) }
     }
 
-    androidx.compose.runtime.LaunchedEffect(activeScreen, adminState.identity.isOwner, uiState.profile.role) {
+    androidx.compose.runtime.LaunchedEffect(
+        activeScreen,
+        adminState.identityLoaded,
+        adminState.identity.isOwner,
+        uiState.profile.role
+    ) {
+        if (activeScreen == MoreSubScreen.ACADEMIC_REVIEW_TASKS && !adminState.identityLoaded) {
+            return@LaunchedEffect
+        }
+        if (activeScreen == MoreSubScreen.ACADEMIC_REVIEW_TASKS) {
+            when {
+                adminState.identity.isOwner -> onNavigate(MoreSubScreen.SUPER_ADMIN_MONITOR)
+                uiState.profile.role == UserRole.MODERATOR && uiState.profile.isModeratorApproved ->
+                    onNavigate(MoreSubScreen.ADMIN_MODERATION)
+                else -> onNavigate(MoreSubScreen.HUB)
+            }
+        }
         if (!adminState.identity.isOwner && activeScreen.name.startsWith("SUPER_ADMIN")) {
             onNavigate(MoreSubScreen.HUB)
         }
-        if (activeScreen.name.startsWith("ADMIN_") &&
-            (adminState.identity.isOwner || uiState.profile.role != UserRole.MODERATOR)) {
+        if (
+            activeScreen.name.startsWith("ADMIN_") &&
+            !adminState.identity.isOwner &&
+            uiState.profile.role != UserRole.ADMIN &&
+            !(uiState.profile.role == UserRole.MODERATOR && uiState.profile.isModeratorApproved)
+        ) {
             onNavigate(MoreSubScreen.HUB)
         }
     }
@@ -685,6 +707,7 @@ private fun MoreHubBody(
             MoreSubScreen.SUPER_ADMIN_AUDIT -> stringResource(R.string.more_module_audit)
             MoreSubScreen.SUPER_ADMIN_ANALYTICS -> stringResource(R.string.more_module_analytics)
             MoreSubScreen.SUPER_ADMIN_ACADEMIC -> stringResource(R.string.more_module_academic)
+            MoreSubScreen.SUPER_ADMIN_MONITOR -> stringResource(R.string.more_module_monitor)
             else -> activeScreen.name.replace("_", " ")
         }
         val moduleSubtitle = when (activeScreen) {
@@ -714,7 +737,7 @@ private fun MoreHubBody(
                     MoreSubScreen.CAMPUS_COMMUNITY,
                     MoreSubScreen.NOTIFICATIONS,
                     MoreSubScreen.PROFILE -> Unit
-                    MoreSubScreen.NOTES_PYQ -> NotesAndPyqScreen(uiState, viewModel)
+                    MoreSubScreen.NOTES_PYQ -> NotesAndPyqScreen(uiState = uiState, viewModel = viewModel, adminViewModel = adminViewModel, moderationState = adminState)
                     MoreSubScreen.ASSIGNMENTS -> AssignmentsScreen(
                         uiState,
                         viewModel,
@@ -829,6 +852,12 @@ MoreSubScreen.ADMIN_PANEL -> AdminHubScreen(
                     MoreSubScreen.SUPER_ADMIN_ACADEMIC -> SuperAdminAcademicScreen(
                         adminState, adminViewModel, onBack = { onNavigate(MoreSubScreen.SUPER_ADMIN) }
                     )
+                    MoreSubScreen.SUPER_ADMIN_MONITOR -> SuperAdminMonitorTerminalScreen(
+                        state = adminState,
+                        viewModel = adminViewModel,
+                        onBack = { onNavigate(MoreSubScreen.SUPER_ADMIN) }
+                    )
+                    MoreSubScreen.ACADEMIC_REVIEW_TASKS -> Unit
                     MoreSubScreen.HUB -> Unit
                     else -> Unit
                 }

@@ -1,0 +1,318 @@
+package `in`.campusone.app.ui.screens
+
+import android.graphics.Bitmap
+import android.graphics.pdf.PdfRenderer
+import android.net.Uri
+import android.os.ParcelFileDescriptor
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.security.MessageDigest
+
+private class NoticePdfDocument(
+    val file: File,
+    val descriptor: ParcelFileDescriptor,
+    private val renderer: PdfRenderer
+) : AutoCloseable {
+    private val rendererLock = Any()
+    @Volatile private var closed = false
+    // Read once while the renderer is known to be open. UI recomposition must
+    // never call PdfRenderer.pageCount after disposal.
+    private val cachedPageCount = renderer.pageCount
+
+    val pageCount: Int
+        get() = cachedPageCount
+
+    fun renderPage(index: Int): Pair<Bitmap, Int> = synchronized(rendererLock) {
+        check(!closed) { "PDF document is no longer available" }
+        val count = cachedPageCount
+        if (count <= 0) throw IllegalStateException("This PDF contains no pages")
+        val safeIndex = index.coerceIn(0, count - 1)
+        val output = renderer.openPage(safeIndex).use { page ->
+            // Render a little above screen resolution so zoomed text remains readable,
+            // while keeping a hard bitmap-size ceiling to protect older devices.
+            val scale = minOf(2.75f, 2800f / maxOf(page.width, page.height).toFloat())
+            Bitmap.createBitmap(
+                (page.width * scale).toInt().coerceAtLeast(1),
+                (page.height * scale).toInt().coerceAtLeast(1),
+                Bitmap.Config.ARGB_8888
+            ).also { bitmap ->
+                page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+            }
+        }
+        output to count
+    }
+
+    override fun close() {
+        synchronized(rendererLock) {
+            if (closed) return
+            closed = true
+            runCatching { renderer.close() }
+            runCatching { descriptor.close() }
+            runCatching { file.delete() }
+        }
+    }
+}
+
+@Composable
+fun NoticePdfViewerDialog(
+    bytes: ByteArray,
+    title: String,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    var document by remember(bytes) { mutableStateOf<NoticePdfDocument?>(null) }
+    var pageIndex by rememberSaveable(bytes.size) { mutableIntStateOf(0) }
+    var bitmap by remember(bytes) { mutableStateOf<Bitmap?>(null) }
+    var error by remember(bytes) { mutableStateOf<String?>(null) }
+    var loading by remember(bytes) { mutableStateOf(true) }
+    var pageCount by remember(bytes) { mutableIntStateOf(0) }
+    var zoom by remember(bytes) { mutableFloatStateOf(1f) }
+    var panOffset by remember(bytes) { mutableStateOf(Offset.Zero) }
+
+    val saveLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri: Uri? ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                    ?: throw IllegalStateException("Unable to open the selected destination")
+            }
+        }
+    }
+
+    LaunchedEffect(bytes) {
+        loading = true
+        error = null
+        val opened = withContext(Dispatchers.IO) {
+            runCatching {
+                val digest = MessageDigest.getInstance("SHA-256")
+                    .digest(bytes)
+                    .take(8)
+                    .joinToString("") { "%02x".format(it) }
+                val file = File(context.cacheDir, "notice_$digest.pdf")
+                file.writeBytes(bytes)
+                val descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+                NoticePdfDocument(file, descriptor, PdfRenderer(descriptor))
+            }
+        }
+        document = opened.getOrNull()
+        pageCount = opened.getOrNull()?.let { runCatching { it.pageCount }.getOrDefault(0) } ?: 0
+        error = opened.exceptionOrNull()?.message
+        loading = false
+    }
+
+    // Capture the document instance for this effect. Reading the delegated
+    // state inside onDispose would read the *new* document when the key changes,
+    // causing the initial null-key effect to close the freshly opened renderer.
+    val documentForDisposal = document
+    DisposableEffect(documentForDisposal) {
+        onDispose { documentForDisposal?.close() }
+    }
+
+    LaunchedEffect(bytes, pageIndex) {
+        // A different page starts fitted to the available screen area.
+        zoom = 1f
+        panOffset = Offset.Zero
+    }
+
+    LaunchedEffect(document, pageIndex) {
+        val current = document ?: return@LaunchedEffect
+        val rendered = withContext(Dispatchers.IO) {
+            runCatching { current.renderPage(pageIndex).first }
+        }
+        bitmap = rendered.getOrNull()
+        if (rendered.isFailure) error = rendered.exceptionOrNull()?.message
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Close PDF")
+                    }
+                    Text(
+                        text = title,
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2
+                    )
+                    IconButton(onClick = { saveLauncher.launch(title.replace(Regex("[^A-Za-z0-9 _-]"), "_").take(70).trim().ifBlank { "HNBGU_notice" } + ".pdf") }) {
+                        Icon(Icons.Default.Download, contentDescription = "Download PDF")
+                    }
+                }
+
+                Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    when {
+                        loading -> CircularProgressIndicator()
+                        error != null -> Text(
+                            text = "Could not open PDF: $error",
+                            modifier = Modifier.padding(24.dp),
+                            color = MaterialTheme.colorScheme.error
+                        )
+                        bitmap != null -> {
+                            val pageBitmap = bitmap!!
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(8.dp)
+                                    .clipToBounds()
+                                    .pointerInput(pageIndex, pageBitmap) {
+                                        detectTransformGestures { centroid, pan, zoomChange, _ ->
+                                            val oldScale = zoom
+                                            val newScale = (oldScale * zoomChange).coerceIn(1f, 5f)
+                                            val appliedZoom = newScale / oldScale
+                                            val center = Offset(size.width / 2f, size.height / 2f)
+                                            val focusFromCenter = centroid - center
+                                            val proposedOffset =
+                                                (panOffset + focusFromCenter) * appliedZoom -
+                                                    focusFromCenter + pan
+
+                                            // Clamp panning to the actual fitted page bounds, not
+                                            // the blank letterbox area around portrait/landscape PDFs.
+                                            val pageAspect = pageBitmap.width.toFloat() / pageBitmap.height.toFloat()
+                                            val viewportAspect = size.width.toFloat() / size.height.toFloat()
+                                            val fittedWidth = if (pageAspect > viewportAspect) {
+                                                size.width.toFloat()
+                                            } else {
+                                                size.height.toFloat() * pageAspect
+                                            }
+                                            val fittedHeight = if (pageAspect > viewportAspect) {
+                                                size.width.toFloat() / pageAspect
+                                            } else {
+                                                size.height.toFloat()
+                                            }
+                                            val maxX = ((fittedWidth * newScale - size.width) / 2f).coerceAtLeast(0f)
+                                            val maxY = ((fittedHeight * newScale - size.height) / 2f).coerceAtLeast(0f)
+
+                                            zoom = newScale
+                                            panOffset = if (newScale <= 1.001f) {
+                                                Offset.Zero
+                                            } else {
+                                                Offset(
+                                                    x = proposedOffset.x.coerceIn(-maxX, maxX),
+                                                    y = proposedOffset.y.coerceIn(-maxY, maxY)
+                                                )
+                                            }
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Image(
+                                    bitmap = pageBitmap.asImageBitmap(),
+                                    contentDescription = "PDF page ${pageIndex + 1}",
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .graphicsLayer {
+                                            scaleX = zoom
+                                            scaleY = zoom
+                                            translationX = panOffset.x
+                                            translationY = panOffset.y
+                                            transformOrigin = TransformOrigin.Center
+                                        },
+                                    contentScale = ContentScale.Fit
+                                )
+                            }
+                        }
+                        else -> Text("This PDF has no readable pages.")
+                    }
+                }
+
+                if (pageCount > 0) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Page ${pageIndex + 1} of $pageCount", style = MaterialTheme.typography.labelLarge)
+                            Text(
+                                "Pinch to zoom · ${String.format(java.util.Locale.US, "%.1f", zoom)}×",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.TextButton(
+                                onClick = {
+                                    zoom = 1f
+                                    panOffset = Offset.Zero
+                                },
+                                enabled = zoom > 1f
+                            ) { Text("Fit") }
+                            Text(
+                                "Previous",
+                                modifier = Modifier.padding(horizontal = 8.dp),
+                                color = if (pageIndex > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            IconButton(onClick = { pageIndex = (pageIndex - 1).coerceAtLeast(0) }, enabled = pageIndex > 0) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Previous page")
+                            }
+                            IconButton(onClick = { pageIndex = (pageIndex + 1).coerceAtMost(pageCount - 1) }, enabled = pageIndex < pageCount - 1) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Next page", modifier = Modifier.size(20.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

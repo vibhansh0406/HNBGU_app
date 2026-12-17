@@ -49,6 +49,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.core.spring
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -183,16 +184,7 @@ fun FlagshipAppHeader(
                         fontWeight = FontWeight.Bold,
                         color = FlagshipBrand
                     )
-                    Spacer(Modifier.width(6.dp))
-                    Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = C1Radius.pill) {
-                        Text(
-                            "HNBGU",
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
+
                 }
                 collapsedTitle?.let { title ->
                     Text(
@@ -229,34 +221,38 @@ fun FlagshipAppHeader(
                 }
             }
             if (showNotifications) {
-                AnimatedVisibility(
-                    visible = unreadCount > 0,
-                    enter = scaleIn(spring(dampingRatio = 0.45f)) + fadeIn(),
-                    exit = scaleOut() + fadeOut()
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .padding(4.dp)
-                            .widthIn(min = 16.dp).heightIn(min = 16.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.error),
-                        contentAlignment = Alignment.Center
+                Box(modifier = Modifier.size(C1Height.touch)) {
+                    C1IconButton(
+                        onClick = onNotifications,
+                        contentDescription = notificationsLabel,
+                        modifier = Modifier.fillMaxSize()
                     ) {
-                        Text(
-                            text = if (unreadCount > 9) "9+" else unreadCount.toString(),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onError,
-                            fontWeight = FontWeight.Bold
+                        Icon(
+                            Icons.Default.Notifications,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(23.dp)
                         )
                     }
-                }
-                C1IconButton(onClick = onNotifications, contentDescription = notificationsLabel, modifier = Modifier.size(C1Height.touch)) {
-                    Icon(
-                        Icons.Default.Notifications,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(23.dp)
-                    )
+                    if (unreadCount > 0) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(top = C1Spacing.xs, end = C1Spacing.xs)
+                                .widthIn(min = C1Spacing.lg)
+                                .heightIn(min = C1Spacing.lg)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.error),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (unreadCount > 99) "99+" else unreadCount.toString(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onError,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
                 }
             }
             C1IconButton(

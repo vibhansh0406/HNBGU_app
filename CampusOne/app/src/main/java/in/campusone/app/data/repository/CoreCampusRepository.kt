@@ -3,8 +3,10 @@ package `in`.campusone.app.data.repository
 import android.content.Context
 import android.net.Uri
 import dagger.hilt.android.qualifiers.ApplicationContext
+import `in`.campusone.app.data.local.dao.AcademicCalendarDao
 import `in`.campusone.app.data.local.dao.AttendanceDao
 import `in`.campusone.app.data.local.dao.NoticeDao
+import `in`.campusone.app.data.local.dao.NoticeReadStateDao
 import `in`.campusone.app.data.local.dao.TimetableDao
 import `in`.campusone.app.data.remote.AuthManager
 import `in`.campusone.app.data.remote.FileStore
@@ -13,8 +15,10 @@ import `in`.campusone.app.data.remote.SupabaseClient
 import `in`.campusone.app.data.remote.SupabaseSyncRepository
 import `in`.campusone.app.data.sync.SyncPolicy
 import `in`.campusone.app.data.sync.SyncStateStore
+import `in`.campusone.app.data.local.entity.AcademicCalendarEventEntity
 import `in`.campusone.app.data.local.entity.AttendanceLogEntity
 import `in`.campusone.app.data.local.entity.NoticeEntity
+import `in`.campusone.app.data.local.entity.NoticeReadStateEntity
 import `in`.campusone.app.data.local.entity.SubjectEntity
 import `in`.campusone.app.data.local.entity.TimetableSlotEntity
 import `in`.campusone.app.data.preferences.UserPreferencesRepository
@@ -26,12 +30,15 @@ import `in`.campusone.app.domain.model.SubjectAttendanceSummary
 import `in`.campusone.app.domain.model.TimetableSlot
 import `in`.campusone.app.domain.model.UserProfile
 import `in`.campusone.app.domain.model.UserRole
+import `in`.campusone.app.domain.usecase.AttendanceCheckIn
+import `in`.campusone.app.domain.usecase.AttendanceMark
 import `in`.campusone.app.util.TimestampUtils
 import `in`.campusone.app.util.security.SecurityUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -39,12 +46,15 @@ import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 @Singleton
 class CoreCampusRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val attendanceDao: AttendanceDao,
     private val timetableDao: TimetableDao,
+    private val academicCalendarDao: AcademicCalendarDao,
     private val noticeDao: NoticeDao,
+    private val noticeReadStateDao: NoticeReadStateDao,
     private val prefs: UserPreferencesRepository,
     private val supabaseClient: SupabaseClient,
     private val supabaseSync: SupabaseSyncRepository,
@@ -59,6 +69,7 @@ class CoreCampusRepository @Inject constructor(
     }
 
     private val syncMutex = Mutex()
+    private val attendanceMutex = Mutex()
     private var lastSyncAtMillis = 0L
     private var lastSyncSectionKey = ""
 
@@ -164,15 +175,19 @@ class CoreCampusRepository @Inject constructor(
         if (!supabaseSync.isSyncedEnabled()) return Result.success(Unit)
         return syncMutex.withLock {
             val now = System.currentTimeMillis()
+            // The throttle is account-scoped as well as section-scoped. Switching
+            // students in the same section must still restore that student's
+            // read history immediately.
+            val syncIdentityKey = "${authManager.currentUserId().orEmpty()}:$sectionKey"
             if (!forceRefresh &&
-                sectionKey == lastSyncSectionKey &&
+                syncIdentityKey == lastSyncSectionKey &&
                 now - lastSyncAtMillis < SYNC_THROTTLE_MILLIS
             ) {
                 return@withLock Result.success(Unit)
             }
             runCatching { seedSectionData(sectionKey, forceRefresh) }.also {
                 lastSyncAtMillis = System.currentTimeMillis()
-                lastSyncSectionKey = sectionKey
+                lastSyncSectionKey = syncIdentityKey
             }
         }
     }
@@ -194,12 +209,16 @@ class CoreCampusRepository @Inject constructor(
         val timetableKey = "timetable:$uid:$sectionKey"
         val now = System.currentTimeMillis()
 
+        runCatching { authManager.ensureFreshToken() }
+        if (!supabaseSync.isSyncedEnabled()) return
+
+        // Read state is independent of notice content fingerprints. This also
+        // restores reads on an in-place login and retries any offline uploads.
+        syncNoticeReadStates(uid)
+
         if (!forceRefresh &&
             SyncPolicy.withinCheckInterval(now, syncStateStore.lastCheckAt(coreKey))
         ) return
-
-        runCatching { authManager.ensureFreshToken() }
-        if (!supabaseSync.isSyncedEnabled()) return
 
         val serverFingerprint = SyncPolicy.fingerprintOf(
             supabaseSync.fetchSyncFingerprint(sectionKey, profile.collegeId),
@@ -219,6 +238,14 @@ class CoreCampusRepository @Inject constructor(
         // Timetable is independent — its failure must not block notices.
         if (timetableDue && syncTimetable(profile, sectionKey)) {
             syncStateStore.markFullSync(timetableKey, null, now)
+        }
+
+        val calendarKey = "academic-calendar:$uid:$sectionKey"
+        val calendarDue = forceRefresh || SyncPolicy.isOlderThan(
+            now, syncStateStore.lastFullAt(calendarKey), SyncPolicy.ACADEMIC_CALENDAR_MAX_AGE_MILLIS
+        )
+        if (calendarDue && syncAcademicCalendar(profile)) {
+            syncStateStore.markFullSync(calendarKey, null, now)
         }
         if (noticesAction == SyncPolicy.Action.DOWNLOAD) {
             if (syncNotices(sectionKey)) {
@@ -289,6 +316,70 @@ class CoreCampusRepository @Inject constructor(
         return true
     }
 
+    fun observeAcademicCalendarEvents(sectionKey: String): Flow<List<AcademicCalendarEventEntity>> =
+        academicCalendarDao.observeEvents(sectionKey)
+
+    /** Failed downloads leave the last known official calendar intact. */
+    private suspend fun syncAcademicCalendar(profile: UserProfile): Boolean {
+        val result = supabaseSync.downloadAcademicCalendarEvents()
+        if (result.isFailure) return false
+        val now = System.currentTimeMillis()
+        val events = result.getOrThrow().mapNotNull { map ->
+            val eventDate = map["event_date"] as? String ?: return@mapNotNull null
+            val audience = AudienceTarget.fromRemote(map["audience"])
+            // Calendar rows must carry a valid audience. Missing or malformed
+            // scope is withheld rather than shown across unrelated programmes.
+            if (audience?.isValid() != true || !audience.matches(profile)) return@mapNotNull null
+            AcademicCalendarEventEntity(
+                id = map["source_key"] as? String ?: map["id"] as? String ?: return@mapNotNull null,
+                sectionKey = profile.sectionKey,
+                sourceDocumentKey = map["source_document_key"] as? String ?: "",
+                title = map["title"] as? String ?: return@mapNotNull null,
+                description = map["description"] as? String ?: "",
+                eventDateIso = eventDate,
+                eventType = map["event_type"] as? String ?: "ACADEMIC_ACTIVITY",
+                courseCode = map["course_code"] as? String ?: "",
+                courseName = map["course_name"] as? String ?: "",
+                semester = (map["semester"] as? Number)?.toInt(),
+                audienceJson = AudienceTarget.fromRemote(map["audience"])?.toJson(),
+                sourceUrl = map["source_url"] as? String ?: "",
+                sourcePageUrl = map["source_page_url"] as? String ?: "",
+                confidence = (map["confidence"] as? Number)?.toDouble() ?: 0.8,
+                isOfficial = map["is_official"] as? Boolean ?: true,
+                updatedAtMillis = (map["updated_at"] as? Number)?.toLong() ?: now
+            )
+        }
+        academicCalendarDao.replaceSectionEvents(profile.sectionKey, events)
+        return true
+    }
+
+    /**
+     * Reconcile a student's cloud and local read states independently of notice
+     * downloads. Cloud reads restore state after reinstall; local reads are
+     * retried after offline periods without resetting the notice feed.
+     */
+    private suspend fun syncNoticeReadStates(userId: String) {
+        val cloudResult = supabaseSync.downloadReadNoticeIds(userId)
+        if (cloudResult.isFailure) return
+
+        val cloudReadIds = cloudResult.getOrThrow()
+        val localReadIds = noticeReadStateDao.getReadNoticeIds(userId).toSet()
+        val missingLocally = cloudReadIds - localReadIds
+        if (missingLocally.isNotEmpty()) {
+            val now = System.currentTimeMillis()
+            noticeReadStateDao.upsertReadStates(
+                missingLocally.map { NoticeReadStateEntity(it, userId, now) }
+            )
+        }
+
+        val missingInCloud = localReadIds - cloudReadIds
+        if (missingInCloud.isNotEmpty()) {
+            // If the network is still unavailable, the local rows remain and
+            // will be retried during the next sync opportunity.
+            supabaseSync.uploadReadNoticeIds(userId, missingInCloud)
+        }
+    }
+
     /** @return true when the download succeeded and the local feed was replaced. */
     private suspend fun syncNotices(sectionKey: String): Boolean {
         // Replace the local notice feed only when BOTH cloud snapshots succeeded.
@@ -296,6 +387,8 @@ class CoreCampusRepository @Inject constructor(
         // a device could wipe its cached notices even though nothing was deleted.
         val noticesResult = supabaseSync.downloadSectionAndGlobalNotices(sectionKey)
         if (noticesResult.isFailure) return false
+        val userId = authManager.currentUserId()?.takeIf { it.isNotBlank() } ?: return false
+        val readIds = noticeReadStateDao.getReadNoticeIds(userId).toSet()
         run {
             val profile = prefs.userProfile.first()
             val remoteNotices = noticesResult.getOrThrow()
@@ -308,7 +401,6 @@ class CoreCampusRepository @Inject constructor(
                         remoteSection == "global" || remoteSection == sectionKey
                     }
                 }
-            val readIds = noticeDao.getReadNoticeIds(sectionKey).toSet()
             noticeDao.replaceSectionNotices(sectionKey, remoteNotices.map { map ->
                 NoticeEntity(
                     id = map["id"] as? String ?: "notice_${System.currentTimeMillis()}",
@@ -320,6 +412,7 @@ class CoreCampusRepository @Inject constructor(
                         AttachmentType.valueOf(map["attachment_type"] as? String ?: "NONE")
                     }, AttachmentType.NONE),
                     isPinned = map["is_pinned"] == true,
+                    isHidden = map["is_hidden"] == true,
                     category = map["category"] as? String ?: "GENERAL",
                     priority = map["priority"] as? String ?: "NORMAL",
                     isOfficial = map["is_official"] == true,
@@ -333,7 +426,9 @@ class CoreCampusRepository @Inject constructor(
                         }, UserRole.CR)
                     },
                     createdAtMillis = TimestampUtils.toEpochMillis(map["created_at"]) ?: System.currentTimeMillis(),
-                    isRead = map["is_read"] == true || map["id"] in readIds,
+                    // Read state is per-user and comes from notice_reads, never the
+                    // shared notices.is_read column.
+                    isRead = map["id"] in readIds,
                     audienceJson = AudienceTarget.fromRemote(map["audience"])?.toJson()
                 )
             })
@@ -348,8 +443,10 @@ class CoreCampusRepository @Inject constructor(
         if (attendanceDao.getAttendanceLogsSnapshot().isNotEmpty()) return
         val remoteLogs = supabaseSync.downloadAttendanceLogs(uid)
         if (remoteLogs.isEmpty()) return
+        val queuedDeletes = prefs.pendingAttendanceDeletes()
         val entities = remoteLogs.mapNotNull { map ->
             val id = map["id"] as? String ?: return@mapNotNull null
+            if (id in queuedDeletes) return@mapNotNull null
             val subjectId = map["subject_id"] as? String ?: return@mapNotNull null
             val dateIso = map["date_iso"] as? String ?: return@mapNotNull null
             val epochDay = runCatching { LocalDate.parse(dateIso).toEpochDay() }.getOrNull()
@@ -421,34 +518,118 @@ class CoreCampusRepository @Inject constructor(
         status: AttendanceStatus,
         note: String = ""
     ) {
-        val dateIso = date.toString()
-        val deterministicId = "${subjectId}_${dateIso}_${slotId}"
-        val entity = AttendanceLogEntity(
-            id = deterministicId,
-            subjectId = subjectId,
-            dateEpochDay = date.toEpochDay(),
-            dateIso = dateIso,
-            slotId = slotId,
-            status = status,
-            note = note,
-            isSynced = false,
-            updatedAtMillis = System.currentTimeMillis()
+        markAttendanceBatch(listOf(AttendanceMark(subjectId, date, slotId, status)), note)
+    }
+
+    /** Creates a local subject for a class that is not in the published timetable. */
+    suspend fun addManualSubject(name: String): String {
+        val profile = prefs.userProfile.first()
+        val id = "extra_${System.currentTimeMillis()}"
+        attendanceDao.upsertSubjects(
+            listOf(
+                SubjectEntity(
+                    subjectId = id,
+                    sectionKey = profile.sectionKey,
+                    subjectName = name.trim(),
+                    subjectCode = "EXTRA",
+                    teacherName = "",
+                    isElective = false,
+                    isEnrolled = true,
+                    credits = 4
+                )
+            )
         )
-        attendanceDao.upsertAttendanceLog(entity)
+        return id
+    }
+
+    /**
+     * Writes several attendance marks locally in one transaction-sized batch and
+     * pushes them to the cloud with a single request.
+     */
+    suspend fun markAttendanceBatch(marks: List<AttendanceMark>, note: String = "") {
+        if (marks.isEmpty()) return
+        attendanceMutex.withLock {
+            val now = System.currentTimeMillis()
+            val entities = marks.map { mark ->
+                AttendanceLogEntity(
+                    id = AttendanceCheckIn.logId(mark.subjectId, mark.date, mark.slotId),
+                    subjectId = mark.subjectId,
+                    dateEpochDay = mark.date.toEpochDay(),
+                    dateIso = mark.date.toString(),
+                    slotId = mark.slotId,
+                    status = mark.status,
+                    note = note,
+                    isSynced = false,
+                    updatedAtMillis = now
+                )
+            }
+            attendanceDao.upsertAttendanceLogs(entities)
+            // A re-marked class must not be removed from the cloud by an older queued delete.
+            runCatching { prefs.removePendingAttendanceDeletes(entities.map { it.id }) }
+            pushAttendanceLogs(entities)
+        }
+    }
+
+    /**
+     * Clears attendance logs on this device and queues their cloud copies for deletion.
+     * The queue survives offline periods and is flushed on the next sync.
+     */
+    suspend fun deleteAttendanceLogs(ids: List<String>) {
+        val unique = ids.distinct()
+        if (unique.isEmpty()) return
+        attendanceMutex.withLock {
+            unique.forEach { attendanceDao.deleteAttendanceLog(it) }
+            runCatching {
+                if (prefs.userProfile.first().syncAttendanceToCloud) {
+                    prefs.addPendingAttendanceDeletes(unique)
+                }
+            }
+            flushPendingAttendanceDeletes()
+        }
+    }
+
+    /** Deletes queued cloud rows. Stays queued while offline or when cloud sync is off. */
+    suspend fun flushPendingAttendanceDeletes() {
+        attendanceMutex.withLock {
+            runCatching {
+                val pending = prefs.pendingAttendanceDeletes().toList()
+                if (pending.isEmpty()) return@runCatching
+                if (cloudAttendanceUserId() == null) return@runCatching
+                pending.chunked(50).forEach { chunk ->
+                    // Never call delete() without a filter: it would target every row the user owns.
+                    val response = supabaseClient.from("attendance_logs").inArray("id", chunk).delete()
+                    if (response.isSuccess) prefs.removePendingAttendanceDeletes(chunk)
+                }
+            }
+        }
+    }
+
+    /** Signed-in user id when this student has attendance cloud sync switched on, else null. */
+    private suspend fun cloudAttendanceUserId(): String? {
+        val profile = prefs.userProfile.first()
+        if (!profile.syncAttendanceToCloud || !supabaseSync.isSyncedEnabled()) return null
+        return authManager.currentUserId()
+    }
+
+    /** Uploads logs and marks them synced only when the server accepted them. */
+    private suspend fun pushAttendanceLogs(entities: List<AttendanceLogEntity>) {
+        if (entities.isEmpty()) return
         runCatching {
-            val profile = prefs.userProfile.first()
-            if (!profile.syncAttendanceToCloud || !supabaseSync.isSyncedEnabled()) return@runCatching
-            val uid = authManager.currentUserId() ?: return@runCatching
-            supabaseClient.from("attendance_logs").upsert(listOf(mapOf<String, Any>(
-                "id" to entity.id,
-                "user_id" to uid,
-                "subject_id" to entity.subjectId,
-                "date_iso" to entity.dateIso,
-                "status" to entity.status.name,
-                "note" to entity.note,
-                "updated_at" to entity.updatedAtMillis
-            )))
-            attendanceDao.markLogsSynced(listOf(entity.id))
+            val uid = cloudAttendanceUserId() ?: return@runCatching
+            val response = supabaseClient.from("attendance_logs").upsert(
+                entities.map { log ->
+                    mapOf<String, Any>(
+                        "id" to log.id,
+                        "user_id" to uid,
+                        "subject_id" to log.subjectId,
+                        "date_iso" to log.dateIso,
+                        "status" to log.status.name,
+                        "note" to log.note,
+                        "updated_at" to log.updatedAtMillis
+                    )
+                }
+            )
+            if (response.isSuccess) attendanceDao.markLogsSynced(entities.map { it.id })
         }
     }
 
@@ -474,39 +655,71 @@ class CoreCampusRepository @Inject constructor(
         }
     }
 
-    fun observeNotices(sectionKey: String): Flow<List<NoticeItem>> {
-        return noticeDao.observeNotices(sectionKey).combine(prefs.userProfile) { list, _ ->
-            list.map { entity ->
-                NoticeItem(
-                    id = entity.id,
-                    sectionKey = entity.sectionKey,
-                    title = entity.title,
-                    body = entity.body,
-                    attachmentUrl = entity.attachmentUrl,
-                    attachmentType = entity.attachmentType,
-                    isPinned = entity.isPinned,
-                    category = entity.category,
-                    priority = entity.priority,
-                    isOfficial = entity.isOfficial,
-                    authorUid = entity.authorUid,
-                    authorName = entity.authorName,
-                    authorRole = entity.authorRole,
-                    createdAtMillis = entity.createdAtMillis,
-                    isRead = entity.isRead
-                )
+    fun observeNotices(sectionKey: String): Flow<List<NoticeItem>> =
+        prefs.userProfile.flatMapLatest {
+            val userId = authManager.currentUserId().orEmpty()
+            combine(
+                noticeDao.observeNotices(sectionKey),
+                noticeReadStateDao.observeReadNoticeIds(userId)
+            ) { list, readIds ->
+                val readSet = readIds.toSet()
+                list.map { entity ->
+                    NoticeItem(
+                        id = entity.id,
+                        sectionKey = entity.sectionKey,
+                        title = entity.title,
+                        body = entity.body,
+                        attachmentUrl = entity.attachmentUrl,
+                        attachmentType = entity.attachmentType,
+                        isPinned = entity.isPinned,
+                        category = entity.category,
+                        priority = entity.priority,
+                        isOfficial = entity.isOfficial,
+                        isHidden = entity.isHidden,
+                        authorUid = entity.authorUid,
+                        authorName = entity.authorName,
+                        authorRole = entity.authorRole,
+                        createdAtMillis = entity.createdAtMillis,
+                        isRead = entity.id in readSet
+                    )
+                }
             }
         }
-    }
 
     fun observeUnreadNoticeCount(sectionKey: String): Flow<Int> =
-        noticeDao.observeUnreadCount(sectionKey)
+        prefs.userProfile.flatMapLatest {
+            val userId = authManager.currentUserId().orEmpty()
+            combine(
+                noticeDao.observeNotices(sectionKey),
+                noticeReadStateDao.observeReadNoticeIds(userId)
+            ) { notices, readIds ->
+                val readSet = readIds.toSet()
+                notices.count { it.id !in readSet }
+            }
+        }
 
     suspend fun markNoticeRead(noticeId: String) {
+        val userId = authManager.currentUserId()?.takeIf { it.isNotBlank() } ?: return
+        val now = System.currentTimeMillis()
+        noticeReadStateDao.upsertReadStates(
+            listOf(NoticeReadStateEntity(noticeId, userId, now))
+        )
+        // Keep the legacy local flag aligned for older consumers; UI state uses
+        // the new user-scoped table exclusively.
         noticeDao.markNoticeAsRead(noticeId)
+        supabaseSync.uploadReadNoticeIds(userId, listOf(noticeId))
     }
 
     suspend fun markAllNoticesRead(sectionKey: String) {
+        val userId = authManager.currentUserId()?.takeIf { it.isNotBlank() } ?: return
+        val ids = noticeDao.getVisibleNoticeIds(sectionKey)
+        if (ids.isEmpty()) return
+        val now = System.currentTimeMillis()
+        noticeReadStateDao.upsertReadStates(
+            ids.map { NoticeReadStateEntity(it, userId, now) }
+        )
         noticeDao.markAllAsRead(sectionKey)
+        supabaseSync.uploadReadNoticeIds(userId, ids)
     }
 
     /**
@@ -635,6 +848,7 @@ class CoreCampusRepository @Inject constructor(
                 "attachment_url" to (entity.attachmentUrl ?: ""),
                 "attachment_type" to entity.attachmentType.name,
                 "is_pinned" to entity.isPinned,
+                "is_hidden" to false,
                 "category" to entity.category,
                 "priority" to entity.priority,
                 "is_official" to entity.isOfficial,
@@ -666,6 +880,58 @@ class CoreCampusRepository @Inject constructor(
     }
 
     /**
+     * Full sync invoked by WorkManager when network is connected.
+     * Syncs timetable, notices, and attendance delta. Returns true if timetable changed.
+     */
+    suspend fun performFullSync(): Boolean {
+        val profile = prefs.userProfile.first()
+        val sectionKey = profile.sectionKey
+
+        // Sync timetable (every 6 hours)
+        val timetableDue = SyncPolicy.isOlderThan(
+            System.currentTimeMillis(),
+            syncStateStore.lastFullAt("timetable"),
+            SyncPolicy.TIMETABLE_MAX_AGE_MILLIS
+        )
+        var timetableChanged = false
+        if (timetableDue) {
+            timetableChanged = syncTimetable(profile, sectionKey)
+            if (timetableChanged) {
+                syncStateStore.markFullSync("timetable", null, System.currentTimeMillis())
+            }
+        }
+
+        // Sync notices
+        val coreKey = "core_${profile.uid}"
+        val fingerprint = runCatching { supabaseSync.fetchSyncFingerprint(sectionKey, profile.collegeId) }.getOrNull()
+        val noticesAction = SyncPolicy.decide(
+            now = System.currentTimeMillis(),
+            lastFullAt = syncStateStore.lastFullAt(coreKey),
+            storedFingerprint = syncStateStore.fingerprint(coreKey),
+            serverFingerprint = fingerprint?.let { SyncPolicy.fingerprintOf(it, SyncPolicy.CORE_FINGERPRINT_KEYS) },
+            force = false
+        )
+        if (noticesAction == SyncPolicy.Action.DOWNLOAD) {
+            if (syncNotices(sectionKey)) {
+                val fp = runCatching { supabaseSync.fetchSyncFingerprint(sectionKey, profile.collegeId) }.getOrNull()
+                    ?.let { SyncPolicy.fingerprintOf(it, SyncPolicy.CORE_FINGERPRINT_KEYS) }
+                syncStateStore.markFullSync(coreKey, fp, System.currentTimeMillis())
+            }
+        }
+
+        // Push unsynced personal attendance logs to Supabase
+        if (profile.syncAttendanceToCloud && profile.uid.isNotBlank() && supabaseSync.isSyncedEnabled()) {
+            attendanceMutex.withLock {
+                flushPendingAttendanceDeletes()
+                val unsynced = attendanceDao.getUnsyncedLogs()
+                unsynced.chunked(100).forEach { batch -> pushAttendanceLogs(batch) }
+            }
+        }
+
+        return timetableChanged
+    }
+
+    /**
      * Background delta sync invoked by WorkManager when network is connected.
      * Syncs unsynced attendance logs to Supabase.
      */
@@ -675,25 +941,11 @@ class CoreCampusRepository @Inject constructor(
 
         // Push unsynced personal attendance logs to Supabase
         if (profile.syncAttendanceToCloud && profile.uid.isNotBlank() && supabaseSync.isSyncedEnabled()) {
-            val unsynced = attendanceDao.getUnsyncedLogs()
-            if (unsynced.isNotEmpty()) {
-                val uid = authManager.currentUserId()
-                if (uid != null) {
-                    supabaseClient.from("attendance_logs").upsert(
-                        unsynced.map { log ->
-                            mapOf(
-                                "id" to log.id,
-                                "user_id" to uid,
-                                "subject_id" to log.subjectId,
-                                "date_iso" to log.dateIso,
-                                "status" to log.status.name,
-                                "note" to log.note,
-                                "updated_at" to log.updatedAtMillis
-                            )
-                        }
-                    )
-                    attendanceDao.markLogsSynced(unsynced.map { it.id })
-                }
+            attendanceMutex.withLock {
+                // Deletes first, so a cleared class is not uploaded again from an older snapshot.
+                flushPendingAttendanceDeletes()
+                val unsynced = attendanceDao.getUnsyncedLogs()
+                unsynced.chunked(100).forEach { batch -> pushAttendanceLogs(batch) }
             }
         }
     }

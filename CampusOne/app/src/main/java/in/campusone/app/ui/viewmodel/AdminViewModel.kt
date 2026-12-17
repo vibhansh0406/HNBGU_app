@@ -33,6 +33,8 @@ import `in`.campusone.app.domain.model.AudienceTarget
 import `in`.campusone.app.domain.model.UserProfile
 import `in`.campusone.app.domain.model.UserRole
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -41,6 +43,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+private data class Quadruple<A, B, C, D>(
+    val first: A,
+    val second: B,
+    val third: C,
+    val fourth: D
+)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -99,7 +108,20 @@ class AdminViewModel @Inject constructor(
         val selectedUserAttendance: List<UserAttendanceRow> = emptyList(),
         val attendanceUserId: String = "",
         val remoteLoading: Boolean = false,
-        val remoteError: String? = null
+        val remoteError: String? = null,
+        // Owner-only HNBGU monitor terminal telemetry.
+        val monitorRuns: List<Map<String, Any>> = emptyList(),
+        val monitorEvents: List<Map<String, Any>> = emptyList(),
+        val monitorItems: List<Map<String, Any>> = emptyList(),
+        val academicReviewQueue: List<Map<String, Any>> = emptyList(),
+        val academicReviewModerators: List<Map<String, Any>> = emptyList(),
+        val assignedAcademicReviews: List<Map<String, Any>> = emptyList(),
+        val academicReviewTasksLoading: Boolean = false,
+        val academicReviewTasksError: String? = null,
+        val monitorSelectedRunId: String = "",
+        val monitorLoading: Boolean = false,
+        val monitorError: String? = null,
+        val monitorLastRefreshAt: Long = 0L
     ) {
         fun can(permission: AdminPermission): Boolean = identity.can(permission)
     }
@@ -126,7 +148,18 @@ class AdminViewModel @Inject constructor(
                             roleRequests = emptyList(),
                             flaggedContent = emptyList(),
                             contentReports = emptyList(),
-                            auditLogs = emptyList()
+                            auditLogs = emptyList(),
+                            monitorRuns = emptyList(),
+                            monitorEvents = emptyList(),
+                            monitorItems = emptyList(),
+                            academicReviewQueue = emptyList(),
+                            academicReviewModerators = emptyList(),
+                            assignedAcademicReviews = emptyList(),
+                            academicReviewTasksLoading = false,
+                            academicReviewTasksError = null,
+                            monitorSelectedRunId = "",
+                            monitorLoading = false,
+                            monitorError = null
                         )
                     }
                     remoteLoaded = false
@@ -171,6 +204,9 @@ class AdminViewModel @Inject constructor(
             val identity = _uiState.value.identity
             if (identity.isOwner || identity.permissions.isNotEmpty()) {
                 loadRemoteData()
+            }
+            if (profile.role == UserRole.MODERATOR && profile.isModeratorApproved) {
+                refreshAssignedAcademicReviews()
             }
         }
     }
@@ -432,6 +468,53 @@ class AdminViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Shared content moderation is restricted to Admins, Super Admin and approved Moderators.
+     * Remote authorization is authoritative; local cache changes happen only after confirmation.
+     */
+    fun moderateSharedContent(targetType: String, targetId: String, action: String) {
+        val state = _uiState.value
+        val allowed = state.identity.isSuperAdmin ||
+            (state.profile.role == UserRole.ADMIN &&
+                state.identity.can(AdminPermission.MODERATE_REPORTS)) ||
+            (state.profile.role == UserRole.MODERATOR &&
+                state.profile.isModeratorApproved &&
+                state.identity.can(AdminPermission.MODERATE_REPORTS))
+        if (!allowed) {
+            viewModelScope.launch {
+                _messages.emit("Only Admin, Super Admin or an approved Moderator can manage shared content.")
+            }
+            return
+        }
+        if (targetType !in setOf("NOTICE", "RESOURCE") ||
+            action !in setOf("HIDE", "RESTORE", "PIN", "UNPIN", "DELETE", "DISMISS")) {
+            viewModelScope.launch { _messages.emit("Unsupported content action.") }
+            return
+        }
+        viewModelScope.launch {
+            val ok = repository.adminModerateContent(targetType, targetId, action)
+            if (!ok) {
+                _messages.emit("The server rejected this action. No local changes were made.")
+                return@launch
+            }
+            when (targetType) {
+                "NOTICE" -> repository.moderateNoticeLocally(targetId, action)
+                "RESOURCE" -> repository.moderateResourceLocally(targetId, action)
+            }
+            _messages.emit(
+                when (action) {
+                    "HIDE" -> "Content put on hold and hidden from students."
+                    "RESTORE" -> "Content released and visible to its audience."
+                    "PIN" -> "Content pinned."
+                    "UNPIN" -> "Content unpinned."
+                    "DELETE" -> "Content deleted for everyone."
+                    else -> "Content updated."
+                }
+            )
+            loadAuditLogs()
+        }
+    }
+
     fun deleteNoticeRemote(noticeId: String) {
         viewModelScope.launch {
             // Cloud is the source of truth: only remove local cache after the
@@ -676,6 +759,234 @@ class AdminViewModel @Inject constructor(
         viewModelScope.launch {
             refreshIdentity()
             loadRemoteData()
+        }
+    }
+
+    private var monitorRefreshInFlight = false
+
+    /** Fetch the latest durable monitor run and its trace; RLS independently enforces owner access. */
+    fun refreshMonitorTerminal(runId: String? = null) {
+        if (!_uiState.value.identity.isOwner || monitorRefreshInFlight) return
+        viewModelScope.launch {
+            monitorRefreshInFlight = true
+            _uiState.update { it.copy(monitorLoading = it.monitorRuns.isEmpty(), monitorError = null) }
+            try {
+                val runs = repository.loadHnbguMonitorRuns()
+                val requested = runId ?: _uiState.value.monitorSelectedRunId
+                val selectedId = requested.takeIf { id -> id.isNotBlank() && runs.any { it["id"] == id } }
+                    ?: runs.firstOrNull()?.get("id")?.toString().orEmpty()
+
+                // These panels are independent. A slow item trace must not blank the
+                // runner status or block event history from rendering.
+                val (eventsResult, itemsResult, reviewResult, moderatorsResult) = supervisorScope {
+                    val events = async {
+                        runCatching {
+                            if (selectedId.isNotBlank()) repository.loadHnbguMonitorEvents(selectedId)
+                            else emptyList()
+                        }
+                    }
+                    val items = async {
+                        runCatching {
+                            if (selectedId.isNotBlank()) repository.loadHnbguMonitorItems(selectedId)
+                            else emptyList()
+                        }
+                    }
+                    val review = async { runCatching { repository.loadAcademicReviewQueue() } }
+                    val moderators = async { runCatching { repository.loadAcademicReviewModerators() } }
+                    Quadruple(events.await(), items.await(), review.await(), moderators.await())
+                }
+                val warnings = listOfNotNull(
+                    eventsResult.exceptionOrNull()?.message?.let { "Event history: $it" },
+                    itemsResult.exceptionOrNull()?.message?.let { "Document traces: $it" },
+                    reviewResult.exceptionOrNull()?.message?.let { "Review queue: $it" },
+                    moderatorsResult.exceptionOrNull()?.message?.let { "Moderator roster: $it" }
+                )
+                _uiState.update { current ->
+                    current.copy(
+                        monitorRuns = runs,
+                        monitorEvents = eventsResult.getOrElse {
+                            if (current.monitorSelectedRunId == selectedId) current.monitorEvents else emptyList()
+                        },
+                        monitorItems = itemsResult.getOrElse {
+                            if (current.monitorSelectedRunId == selectedId) current.monitorItems else emptyList()
+                        },
+                        academicReviewQueue = reviewResult.getOrElse { current.academicReviewQueue },
+                        academicReviewModerators = moderatorsResult.getOrElse { current.academicReviewModerators },
+                        monitorSelectedRunId = selectedId,
+                        monitorLoading = false,
+                        monitorError = warnings.takeIf { it.isNotEmpty() }
+                            ?.joinToString(" · ")?.let { "Details unavailable: $it" },
+                        monitorLastRefreshAt = System.currentTimeMillis()
+                    )
+                }
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(
+                        monitorLoading = false,
+                        monitorError = error.message ?: "Could not load monitor telemetry."
+                    )
+                }
+            } finally {
+                monitorRefreshInFlight = false
+            }
+        }
+    }
+
+    fun refreshAssignedAcademicReviews() {
+        val profile = _uiState.value.profile
+        if (profile.role != UserRole.MODERATOR || !profile.isModeratorApproved || profile.uid.isBlank()) {
+            _uiState.update { it.copy(assignedAcademicReviews = emptyList(), academicReviewTasksLoading = false) }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(academicReviewTasksLoading = true, academicReviewTasksError = null) }
+            runCatching { repository.loadAssignedAcademicReviews(profile.uid) }
+                .onSuccess { tasks ->
+                    _uiState.update {
+                        it.copy(
+                            assignedAcademicReviews = tasks,
+                            academicReviewTasksLoading = false,
+                            academicReviewTasksError = null
+                        )
+                    }
+                }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(
+                            academicReviewTasksLoading = false,
+                            academicReviewTasksError = error.message ?: "Could not load assigned academic reviews."
+                        )
+                    }
+                }
+        }
+    }
+
+    fun startAcademicReview(id: String) {
+        val assigned = _uiState.value.assignedAcademicReviews.any { it["id"]?.toString() == id }
+        if (!assigned) return
+        viewModelScope.launch {
+            if (repository.startAcademicReview(id)) {
+                _uiState.update { state ->
+                    state.copy(
+                        assignedAcademicReviews = state.assignedAcademicReviews.map { row ->
+                            if (row["id"]?.toString() == id) row + mapOf("task_status" to "IN_REVIEW") else row
+                        }
+                    )
+                }
+            } else {
+                _uiState.update { it.copy(academicReviewTasksError = "Could not start this review task.") }
+            }
+        }
+    }
+
+    fun submitAcademicReview(id: String, note: String) {
+        val assigned = _uiState.value.assignedAcademicReviews.any { it["id"]?.toString() == id }
+        if (!assigned || note.trim().length < 8) {
+            _uiState.update { it.copy(academicReviewTasksError = "Add a useful verification note before submitting.") }
+            return
+        }
+        viewModelScope.launch {
+            if (repository.submitAcademicReview(id, note.trim())) {
+                val pushSent = runCatching {
+                    repository.pushAcademicReviewSubmissionToOwner(id, note.trim())
+                }.getOrDefault(false)
+                _uiState.update { state ->
+                    state.copy(
+                        assignedAcademicReviews = state.assignedAcademicReviews.map { row ->
+                            if (row["id"]?.toString() == id) row + mapOf(
+                                "task_status" to "SUBMITTED",
+                                "moderator_note" to note.trim(),
+                                "submitted_at" to System.currentTimeMillis()
+                            ) else row
+                        },
+                        academicReviewTasksError = null
+                    )
+                }
+                _messages.emit(
+                    if (pushSent) "Findings sent to Super Admin."
+                    else "Findings saved. Super Admin inbox updated; push could not be delivered."
+                )
+            } else {
+                _uiState.update { it.copy(academicReviewTasksError = "Review could not be submitted. Please retry.") }
+            }
+        }
+    }
+
+    fun assignAcademicReview(id: String, moderatorId: String) {
+        if (!_uiState.value.identity.isOwner || id.isBlank() || moderatorId.isBlank()) return
+        viewModelScope.launch {
+            if (repository.assignAcademicReview(id, moderatorId)) {
+                val moderatorName = _uiState.value.academicReviewModerators
+                    .firstOrNull { it["id"]?.toString() == moderatorId }
+                    ?.get("full_name")?.toString().orEmpty()
+                val pushSent = runCatching {
+                    repository.pushAcademicReviewAssignment(moderatorId, id)
+                }.getOrDefault(false)
+                _uiState.update { state ->
+                    state.copy(
+                        academicReviewQueue = state.academicReviewQueue.map { row ->
+                            if (row["id"]?.toString() == id) row + mapOf(
+                                "assigned_to" to moderatorId,
+                                "task_status" to "ASSIGNED",
+                                "assigned_at" to System.currentTimeMillis(),
+                                "moderator_note" to "",
+                                "owner_feedback" to ""
+                            ) else row
+                        },
+                        monitorError = null
+                    )
+                }
+                _messages.emit(
+                    if (pushSent) "Review assigned to ${moderatorName.ifBlank { "moderator" }}."
+                    else "Review assigned. In-app notification saved; push could not be delivered."
+                )
+            } else {
+                _uiState.update { it.copy(monitorError = "Moderator assignment was rejected by the server.") }
+            }
+        }
+    }
+
+    fun resolveAcademicReview(id: String, ownerFeedback: String = "") {
+        if (!_uiState.value.identity.isOwner || id.isBlank()) return
+        viewModelScope.launch {
+            val moderatorId = _uiState.value.academicReviewQueue
+                .firstOrNull { it["id"]?.toString() == id }
+                ?.get("assigned_to")?.toString().orEmpty()
+            if (repository.resolveAcademicReview(id, ownerFeedback)) {
+                val pushSent = if (moderatorId.isNotBlank()) {
+                    runCatching {
+                        repository.pushAcademicReviewResolutionToModerator(moderatorId, id, ownerFeedback)
+                    }.getOrDefault(false)
+                } else false
+                _uiState.update { state ->
+                    state.copy(academicReviewQueue = state.academicReviewQueue.filterNot { it["id"]?.toString() == id })
+                }
+                _messages.emit(
+                    if (pushSent) "Review closed and feedback sent to Moderator."
+                    else "Review closed. In-app notification saved; push could not be delivered."
+                )
+            } else {
+                _uiState.update { it.copy(monitorError = "Could not resolve this academic review.") }
+            }
+        }
+    }
+
+    fun dismissAcademicReview(id: String) {
+        if (!_uiState.value.identity.isOwner) return
+        viewModelScope.launch {
+            runCatching { repository.dismissAcademicReview(id) }
+                .onSuccess { dismissed ->
+                    if (dismissed) {
+                        _uiState.update { state ->
+                            state.copy(academicReviewQueue = state.academicReviewQueue.filterNot { it["id"]?.toString() == id })
+                        }
+                    } else {
+                        _uiState.update { it.copy(monitorError = "Could not dismiss this review item.") }
+                    }
+                }
+                .onFailure { error ->
+                    _uiState.update { it.copy(monitorError = error.message ?: "Academic review action failed.") }
+                }
         }
     }
 

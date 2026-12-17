@@ -79,6 +79,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.R
 import `in`.campusone.app.data.local.entity.StudyResourceEntity
+import `in`.campusone.app.data.repository.AdminPermission
 import `in`.campusone.app.domain.model.AudienceTarget
 import `in`.campusone.app.domain.model.HnbguAcademicCatalog
 import `in`.campusone.app.domain.model.UserProfile
@@ -102,6 +103,7 @@ import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.theme.extendedColors
 import `in`.campusone.app.ui.viewmodel.StudyAndCampusUiState
 import `in`.campusone.app.ui.viewmodel.StudyAndCampusViewModel
+import `in`.campusone.app.ui.viewmodel.AdminViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -115,7 +117,9 @@ import java.util.Locale
 @Composable
 fun NotesAndPyqScreen(
     uiState: StudyAndCampusUiState,
-    viewModel: StudyAndCampusViewModel
+    viewModel: StudyAndCampusViewModel,
+    adminViewModel: AdminViewModel,
+    moderationState: AdminViewModel.AdminUiState
 ) {
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedCategory by rememberSaveable { mutableStateOf("ALL") } // ALL, NOTES, PYQ, ASSIGNMENT, OTHER
@@ -126,6 +130,12 @@ fun NotesAndPyqScreen(
     var viewingResource by remember { mutableStateOf<StudyResourceEntity?>(null) }
 
     val isCrOrModerator = uiState.profile.role == UserRole.CR || uiState.profile.role == UserRole.MODERATOR || uiState.profile.role == UserRole.ADMIN
+    val canModerateContent = moderationState.identity.isSuperAdmin ||
+        (moderationState.profile.role == UserRole.ADMIN &&
+            moderationState.identity.can(AdminPermission.MODERATE_REPORTS)) ||
+        (moderationState.profile.role == UserRole.MODERATOR &&
+            moderationState.profile.isModeratorApproved &&
+            moderationState.identity.can(AdminPermission.MODERATE_REPORTS))
     val savedOffline = remember(uiState.resources) { uiState.resources.filter { it.isBookmarkedOffline } }
 
     val filtered = remember(
@@ -344,7 +354,7 @@ fun NotesAndPyqScreen(
             }
 
             // CR / Teacher Moderation Queue
-            if (isCrOrModerator && uiState.moderationQueue.isNotEmpty()) {
+            if ((isCrOrModerator || canModerateContent) && uiState.moderationQueue.isNotEmpty()) {
                 item {
                     C1SurfaceCard(
                         modifier = Modifier.fillMaxWidth(),

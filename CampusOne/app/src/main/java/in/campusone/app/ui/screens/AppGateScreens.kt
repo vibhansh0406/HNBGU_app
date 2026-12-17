@@ -24,6 +24,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -34,6 +35,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import `in`.campusone.app.data.config.ApkUpdatePhase
+import `in`.campusone.app.data.config.ApkUpdateState
 import `in`.campusone.app.data.config.DismissedUpdate
 import `in`.campusone.app.data.config.UpdateKind
 import `in`.campusone.app.data.config.UpdatePolicy
@@ -56,7 +59,10 @@ fun AppGate(
     status: UpdateStatus,
     currentVersionName: String,
     dismissed: DismissedUpdate,
-    onOpenUpdate: (String) -> Unit,
+    downloadState: ApkUpdateState,
+    onStartUpdate: () -> Unit,
+    onInstallUpdate: () -> Unit,
+    onCancelDownload: () -> Unit,
     onDismissUpdate: (Int) -> Unit,
     onRetry: () -> Unit,
     content: @Composable () -> Unit
@@ -65,7 +71,8 @@ fun AppGate(
         UpdateRequiredScreen(
             status = status,
             currentVersionName = currentVersionName,
-            onUpdate = { onOpenUpdate(status.url) },
+            downloadState = downloadState,
+            onUpdate = { updateAction(downloadState, onStartUpdate, onInstallUpdate) },
             onRetry = onRetry
         )
         return
@@ -74,8 +81,12 @@ fun AppGate(
     if (UpdatePolicy.shouldPromptOptional(status, dismissed.code, dismissed.at, System.currentTimeMillis())) {
         OptionalUpdateDialog(
             status = status,
-            onUpdate = { onOpenUpdate(status.url) },
-            onLater = { onDismissUpdate(status.versionCode) }
+            downloadState = downloadState,
+            onUpdate = { updateAction(downloadState, onStartUpdate, onInstallUpdate) },
+            onLater = {
+                if (downloadState.phase == ApkUpdatePhase.DOWNLOADING) onCancelDownload()
+                onDismissUpdate(status.versionCode)
+            }
         )
     }
 }
@@ -88,7 +99,8 @@ private fun FullScreenMessage(
     primaryLabel: String?,
     onPrimary: () -> Unit,
     secondaryLabel: String?,
-    onSecondary: () -> Unit
+    onSecondary: () -> Unit,
+    supportingContent: (@Composable () -> Unit)? = null
 ) {
     Box(
         modifier = Modifier
@@ -126,6 +138,10 @@ private fun FullScreenMessage(
                     textAlign = TextAlign.Center
                 )
             }
+            if (supportingContent != null) {
+                Spacer(Modifier.height(C1Spacing.lg))
+                supportingContent()
+            }
             if (primaryLabel != null) {
                 Spacer(Modifier.height(C1Spacing.xxl))
                 Button(onClick = onPrimary, modifier = Modifier.fillMaxWidth()) { Text(primaryLabel) }
@@ -142,6 +158,7 @@ private fun FullScreenMessage(
 fun UpdateRequiredScreen(
     status: UpdateStatus,
     currentVersionName: String,
+    downloadState: ApkUpdateState,
     onUpdate: () -> Unit,
     onRetry: () -> Unit
 ) {
@@ -163,16 +180,18 @@ fun UpdateRequiredScreen(
             versionLine,
             notes
         ).filter { it.isNotBlank() }.joinToString("\n\n"),
-        primaryLabel = tr("Download update", "अपडेट डाउनलोड करें"),
+        primaryLabel = updateButtonLabel(downloadState),
         onPrimary = onUpdate,
         secondaryLabel = tr("I already updated, retry", "अपडेट कर लिया, फिर कोशिश करें"),
-        onSecondary = onRetry
+        onSecondary = onRetry,
+        supportingContent = { UpdateProgressContent(downloadState) }
     )
 }
 
 @Composable
 fun OptionalUpdateDialog(
     status: UpdateStatus,
+    downloadState: ApkUpdateState,
     onUpdate: () -> Unit,
     onLater: () -> Unit
 ) {
@@ -194,11 +213,69 @@ fun OptionalUpdateDialog(
                     },
                     style = MaterialTheme.typography.bodyMedium
                 )
+                UpdateProgressContent(downloadState)
             }
         },
-        confirmButton = { TextButton(onClick = onUpdate) { Text(tr("Update", "अपडेट")) } },
-        dismissButton = { TextButton(onClick = onLater) { Text(tr("Later", "बाद में")) } }
+        confirmButton = {
+            TextButton(onClick = onUpdate, enabled = downloadState.phase != ApkUpdatePhase.DOWNLOADING && downloadState.phase != ApkUpdatePhase.INSTALLING) {
+                Text(updateButtonLabel(downloadState))
+            }
+        },
+        dismissButton = { TextButton(onClick = onLater) { Text(if (downloadState.phase == ApkUpdatePhase.DOWNLOADING) tr("Cancel download", "डाउनलोड रद्द करें") else tr("Later", "बाद में")) } }
     )
+}
+
+
+private fun updateAction(
+    state: ApkUpdateState,
+    onStart: () -> Unit,
+    onInstall: () -> Unit
+) {
+    when (state.phase) {
+        ApkUpdatePhase.READY, ApkUpdatePhase.NEEDS_PERMISSION -> onInstall()
+        ApkUpdatePhase.IDLE, ApkUpdatePhase.ERROR -> onStart()
+        ApkUpdatePhase.DOWNLOADING, ApkUpdatePhase.INSTALLING -> Unit
+    }
+}
+
+@Composable
+private fun updateButtonLabel(state: ApkUpdateState): String = when (state.phase) {
+    ApkUpdatePhase.IDLE -> tr("Download update", "अपडेट डाउनलोड करें")
+    ApkUpdatePhase.DOWNLOADING -> tr("Downloading…", "डाउनलोड हो रहा है…")
+    ApkUpdatePhase.READY -> tr("Install update", "अपडेट इंस्टॉल करें")
+    ApkUpdatePhase.NEEDS_PERMISSION -> tr("Continue installation", "इंस्टॉलेशन जारी रखें")
+    ApkUpdatePhase.INSTALLING -> tr("Opening installer…", "इंस्टॉलर खुल रहा है…")
+    ApkUpdatePhase.ERROR -> tr("Retry download", "फिर से डाउनलोड करें")
+}
+
+@Composable
+private fun UpdateProgressContent(state: ApkUpdateState) {
+    when (state.phase) {
+        ApkUpdatePhase.IDLE -> Unit
+        ApkUpdatePhase.DOWNLOADING -> {
+            Spacer(Modifier.height(C1Spacing.md))
+            val progress = state.progress
+            if (progress != null) {
+                LinearProgressIndicator(progress = progress, modifier = Modifier.fillMaxWidth())
+                Text(
+                    "${(progress * 100).toInt()}%  •  " +
+                        "${state.downloadedBytes / (1024 * 1024)} / ${state.totalBytes / (1024 * 1024)} MB",
+                    style = MaterialTheme.typography.labelMedium
+                )
+            } else {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                Text(tr("Preparing download…", "डाउनलोड तैयार हो रहा है…"), style = MaterialTheme.typography.labelMedium)
+            }
+        }
+        ApkUpdatePhase.READY, ApkUpdatePhase.NEEDS_PERMISSION, ApkUpdatePhase.INSTALLING, ApkUpdatePhase.ERROR -> {
+            Spacer(Modifier.height(C1Spacing.md))
+            Text(
+                text = state.message,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (state.phase == ApkUpdatePhase.ERROR) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
 }
 
 @Composable
