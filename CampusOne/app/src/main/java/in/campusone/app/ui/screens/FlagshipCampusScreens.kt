@@ -78,6 +78,7 @@ import `in`.campusone.app.ui.viewmodel.StudyAndCampusUiState
 import `in`.campusone.app.ui.theme.extendedColors
 import `in`.campusone.app.ui.components.C1TextField
 import `in`.campusone.app.ui.theme.C1Height
+import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.theme.C1Radius
 import `in`.campusone.app.ui.theme.windowSize
 import androidx.compose.foundation.layout.heightIn

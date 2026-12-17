@@ -81,6 +81,7 @@ fun ExamsAndSyllabusScreen(
     }
     val totalTopics = remember(uiState.syllabusTopics) { uiState.syllabusTopics.size }
     val completedTopics = remember(uiState.syllabusTopics) { uiState.syllabusTopics.count { it.isCompleted } }
+    val bySubject = remember(uiState.syllabusTopics) { uiState.syllabusTopics.groupBy { it.subjectName } }
     val overallProgress = if (totalTopics > 0) completedTopics.toFloat() / totalTopics.toFloat() else 0f
 
     val listState = rememberLazyListState()
@@ -236,7 +237,6 @@ fun ExamsAndSyllabusScreen(
                             onAction = { showAddTopicDialog = true }
                         )
                     }
-                    val bySubject = remember(uiState.syllabusTopics) { uiState.syllabusTopics.groupBy { it.subjectName } }
                     if (bySubject.isEmpty()) {
                         item {
                             C1EmptyState(
