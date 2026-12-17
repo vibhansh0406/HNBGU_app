@@ -138,13 +138,14 @@ fun FlagshipAppHeader(
     onProfile: () -> Unit = {},
     showActions: Boolean = true,
     showNotifications: Boolean = true,
-    unreadCount: Int = 0,
+    unreadCount: Int = LocalInboxCount.current,
     collapsedTitle: String? = null,
     collapseProgress: () -> Float = { 0f }
 ) {
     val ws = windowSize
     val campusLabel = if (campusName.isBlank()) stringResource(R.string.campus_default) else campusName
-    val notificationsLabel = stringResource(R.string.notifications_title)
+    val notificationsLabel = if (unreadCount > 0) stringResource(R.string.header_unread, unreadCount)
+        else stringResource(R.string.notifications_title)
     val profileLabel = stringResource(R.string.home_open_profile)
     Row(
         modifier = Modifier
@@ -179,7 +180,9 @@ fun FlagshipAppHeader(
                     modifier = Modifier.graphicsLayer { alpha = 1f - collapseProgress() }
                 ) {
                     Text(
-                        "CampusOne",
+                        stringResource(R.string.app_name),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = FlagshipBrand
@@ -246,6 +249,8 @@ fun FlagshipAppHeader(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
+                                modifier = Modifier.padding(horizontal = C1Spacing.xs),
+                                maxLines = 1,
                                 text = if (unreadCount > 99) "99+" else unreadCount.toString(),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onError,

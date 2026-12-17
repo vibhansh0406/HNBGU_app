@@ -876,4 +876,6 @@
     <string name="cal_empty_message">सत्यापित होने के बाद परीक्षा, अंतिम तिथियाँ और छुट्टियाँ यहाँ दिखेंगी।</string>
     <plurals name="cal_item_count"><item quantity="one">%1$d आइटम</item><item quantity="other">%1$d आइटम</item></plurals>
     <plurals name="cal_event_count"><item quantity="one">%1$d इवेंट</item><item quantity="other">%1$d इवेंट</item></plurals>
+    <string name="inbox_refresh_error">सूचनाएँ अपडेट नहीं हो सकीं</string>
+    <string name="header_unread">सूचनाएँ, %1$d अपठित</string>
 </resources>

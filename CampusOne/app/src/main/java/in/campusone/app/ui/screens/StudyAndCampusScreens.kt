@@ -2,6 +2,8 @@ package `in`.campusone.app.ui.screens
 
 import `in`.campusone.app.domain.model.UserRole
 
+internal val LocalInboxCount = androidx.compose.runtime.compositionLocalOf { 0 }
+
 enum class MoreSubScreen {
     HUB,
     CAMPUS_COMMUNITY,

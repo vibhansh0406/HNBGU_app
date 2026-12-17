@@ -569,7 +569,10 @@ fun CampusOneRoot(
         C1NavDestination(Icons.Filled.MenuBook, Icons.Filled.MenuBook, stringResource(R.string.nav_more), unreadNotifications)
     )
     val railMode = LocalWindowSize.current != C1WindowSize.COMPACT
-    CompositionLocalProvider(LocalOpenCommandPalette provides { paletteOpen = true }) {
+    CompositionLocalProvider(
+        LocalOpenCommandPalette provides { paletteOpen = true },
+        `in`.campusone.app.ui.screens.LocalInboxCount provides unreadNotifications
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxSize()
