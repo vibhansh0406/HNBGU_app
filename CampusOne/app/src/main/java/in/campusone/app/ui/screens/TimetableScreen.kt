@@ -24,7 +24,6 @@ import `in`.campusone.app.ui.theme.C1Motion
 import `in`.campusone.app.ui.theme.extendedColors
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 import `in`.campusone.app.ui.theme.c1ScreenBackground
@@ -33,8 +32,6 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -65,7 +62,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -81,10 +77,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.R
@@ -98,6 +92,8 @@ import `in`.campusone.app.ui.components.C1StatusChip
 import `in`.campusone.app.ui.components.C1Tone
 import `in`.campusone.app.ui.theme.C1Radius
 import `in`.campusone.app.ui.theme.C1Spacing
+import `in`.campusone.app.ui.theme.windowSize
+import `in`.campusone.app.domain.usecase.TimetableEngine
 import `in`.campusone.app.ui.viewmodel.CoreUiState
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -113,29 +109,30 @@ fun TimetableScreen(
     onUpdateReminderMinutes: (Int) -> Unit,
     onRefresh: () -> Unit,
     isRefreshing: Boolean = false,
+    openCalendar: Boolean = false,
+    onCalendarOpened: () -> Unit = {},
+    refreshError: Boolean = false,
     onOpenNotifications: () -> Unit = {},
     onOpenProfile: () -> Unit = {}
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
-    var today by remember { mutableStateOf(LocalDate.now()) }
+    val today = uiState.currentMinute.toLocalDate()
+    val ws = windowSize
     var dayManuallyPicked by rememberSaveable { mutableStateOf(false) }
     var selectedDayOfWeek by rememberSaveable {
         mutableIntStateOf(today.dayOfWeek.value)
     }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(60_000)
-            val current = LocalDate.now()
-            if (current != today) {
-                today = current
-                if (!dayManuallyPicked) selectedDayOfWeek = current.dayOfWeek.value
-            }
-        }
+    val sortedSlots = remember(uiState.allTimetableSlots, uiState.profile.selectedSubjectIds) {
+        val selectedIds = uiState.profile.selectedSubjectIds
+        uiState.allTimetableSlots
+            .filter { it.dayOfWeek in 1..7 && (!it.isElective || selectedIds.isEmpty() || it.subjectId in selectedIds) }
+            .sortedWith(compareBy<TimetableSlot> { it.dayOfWeek }
+                .thenBy { TimetableEngine.parseTimeOrNull(it.startTime) ?: java.time.LocalTime.MAX })
     }
 
     val locale = Locale.getDefault()
     val todayLabel = remember(today, locale) { today.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)) }
-    val availableDays: List<Int> = uiState.allTimetableSlots
+    val availableDays: List<Int> = sortedSlots
         .map { it.dayOfWeek }
         .filter { it in 1..7 }
         .distinct()
@@ -149,11 +146,19 @@ fun TimetableScreen(
             uiState.profile.section.takeIf { it.isNotBlank() }?.let { sectionScope }
         ).joinToString(" · ")
     }
-    val listState = rememberLazyListState()
-
-    LaunchedEffect(availableDays) {
-        if (availableDays.isNotEmpty() && selectedDayOfWeek !in availableDays) {
-            selectedDayOfWeek = availableDays.first()
+    // Separate scroll positions prevent a long schedule from opening the calendar halfway down.
+    val positions = List(5) { rememberLazyListState() }
+    val listState = positions[selectedTab]
+    LaunchedEffect(openCalendar) {
+        if (openCalendar) {
+            selectedTab = 4
+            positions[4].scrollToItem(0)
+            onCalendarOpened()
+        }
+    }
+    LaunchedEffect(today, availableDays) {
+        if (availableDays.isNotEmpty() && (!dayManuallyPicked || selectedDayOfWeek !in availableDays)) {
+            selectedDayOfWeek = availableDays.firstOrNull { it >= today.dayOfWeek.value } ?: availableDays.first()
         }
     }
 
@@ -200,58 +205,25 @@ fun TimetableScreen(
                 state = listState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = C1Spacing.lg),
+                    .padding(horizontal = C1Spacing.pagePadding(ws)),
                 contentPadding = PaddingValues(top = C1Spacing.lg, bottom = C1Spacing.xxxl),
                 verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
             ) {
-            if (selectedTab != 4) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
-                    FlagshipPageTitle(
-                        title = "Academic timetable",
-                        subtitle = scopeLabel.ifBlank { "Your published weekly class plan" }
-                    )
-                    if (selectedTab == 0) {
-                    FlagshipCard(containerColor = MaterialTheme.colorScheme.primaryContainer) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(stringResource(R.string.timetable_today_glance), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
-                                Text(
-                                    if (uiState.todaySchedule.isEmpty()) "No classes scheduled today" else "${uiState.todaySchedule.size} classes on your plan",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                                Text(
-                                    if (uiState.allTimetableSlots.isEmpty()) "Your timetable will appear here after it is published." else "Class times and venues are shown from your saved timetable.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
-                                )
-                            }
-                            Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(30.dp))
-                        }
-                    }
-                    }
+                if (refreshError) {
+                    item(key = "sync") { SavedContentBanner(onRefresh) }
                 }
-            }
-            }
-
                 if (selectedTab != 4) {
-                    item {
-                        ReminderLeadTimeCard(
-                            reminderLeadMinutes = uiState.profile.reminderLeadMinutes,
-                            onUpdateReminderMinutes = onUpdateReminderMinutes
+                    item(key = "scope") {
+                        FlagshipPageTitle(
+                            title = stringResource(R.string.timetable_title),
+                            subtitle = scopeLabel
                         )
                     }
                 }
 
                     if (selectedTab == 4) {
                         val calendarEvents = uiState.academicCalendarEvents
-                        item { AcademicCalendarMonthGrid(events = calendarEvents, scopeLabel = scopeLabel) }
+                        item(key = "month") { AcademicCalendarMonthGrid(calendarEvents, scopeLabel, today) }
                     } else if (selectedTab == 0) {
                         item {
                             Row(
@@ -295,8 +267,7 @@ fun TimetableScreen(
                         }
                     }
                 } else if (selectedTab == 1) {
-                    val allSlots = uiState.allTimetableSlots
-                        .sortedWith(compareBy<TimetableSlot> { it.dayOfWeek }.thenBy { it.startTime })
+                    val allSlots = sortedSlots
                     if (allSlots.isEmpty()) {
                         item {
                             EmptySchedule(
@@ -334,7 +305,7 @@ fun TimetableScreen(
                         }
                     }
 
-                    val daySlots: List<TimetableSlot> = uiState.allTimetableSlots.filter { it.dayOfWeek == selectedDayOfWeek }
+                    val daySlots = sortedSlots.filter { it.dayOfWeek == selectedDayOfWeek }
                     if (availableDays.isEmpty()) {
                         item {
                             EmptySchedule(
@@ -363,7 +334,7 @@ fun TimetableScreen(
                             verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
                         ) {
                             (1..7).forEach { day ->
-                                val slots = uiState.allTimetableSlots.filter { it.dayOfWeek == day }.sortedBy { it.startTime }
+                                val slots = sortedSlots.filter { it.dayOfWeek == day }
                                 C1SurfaceCard(
                                     modifier = Modifier.fillMaxWidth(0.48f),
                                     containerColor = MaterialTheme.colorScheme.surface
@@ -375,7 +346,7 @@ fun TimetableScreen(
                                             fontWeight = FontWeight.Bold
                                         )
                                         if (slots.isEmpty()) {
-                                            Text("No classes", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text(stringResource(R.string.grid_no_classes), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         } else {
                                             slots.forEach { slot ->
                                                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -388,6 +359,14 @@ fun TimetableScreen(
                                 }
                             }
                         }
+                    }
+                }
+                if (selectedTab != 4) {
+                    item(key = "reminders") {
+                        ReminderLeadTimeCard(
+                            reminderLeadMinutes = uiState.profile.reminderLeadMinutes,
+                            onUpdateReminderMinutes = onUpdateReminderMinutes
+                        )
                     }
                 }
             }
@@ -426,11 +405,13 @@ private fun calendarTypeLabel(type: String): String = stringResource(
 @Composable
 private fun AcademicCalendarMonthGrid(
     events: List<AcademicCalendarEventEntity>,
-    scopeLabel: String
+    scopeLabel: String,
+    today: LocalDate
 ) {
     val locale = Locale.getDefault()
-    val today = remember { LocalDate.now() }
-    val baseMonth = remember { YearMonth.from(today) }
+    val baseMonth = YearMonth.parse(rememberSaveable { YearMonth.from(today).toString() })
+    val currentMonth = YearMonth.from(today)
+    val todayPage = CALENDAR_BASE_PAGE + ChronoUnit.MONTHS.between(baseMonth, currentMonth).toInt()
     val haptics = rememberC1Haptics()
     val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(
@@ -446,12 +427,12 @@ private fun AcademicCalendarMonthGrid(
     }
 
     // Swiping to another month moves the selection into that month.
-    LaunchedEffect(pagerState) {
+    LaunchedEffect(pagerState, today) {
         snapshotFlow { pagerState.settledPage }.collect { page ->
             val month = baseMonth.plusMonths((page - CALENDAR_BASE_PAGE).toLong())
             val selected = runCatching { LocalDate.parse(selectedDateText) }.getOrNull()
             if (selected == null || YearMonth.from(selected) != month) {
-                selectedDateText = (if (month == baseMonth) today else month.atDay(1)).toString()
+                selectedDateText = (if (month == currentMonth) today else month.atDay(1)).toString()
             }
         }
     }
@@ -512,11 +493,11 @@ private fun AcademicCalendarMonthGrid(
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground
             )
-            if (visibleMonth != baseMonth || selectedDateText != today.toString()) {
+            if (visibleMonth != currentMonth || selectedDateText != today.toString()) {
                 TextButton(
                     onClick = {
                         selectedDateText = today.toString()
-                        goToPage(CALENDAR_BASE_PAGE)
+                        goToPage(todayPage)
                     }
                 ) { Text(stringResource(R.string.cal_today), fontWeight = FontWeight.SemiBold) }
             }

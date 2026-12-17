@@ -2,7 +2,6 @@ package `in`.campusone.app.ui.screens
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -33,9 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,26 +53,13 @@ import `in`.campusone.app.domain.model.TimetableSlot
 import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.ridgeBackdrop
 import `in`.campusone.app.ui.motion.LocalReducedMotion
-import `in`.campusone.app.ui.theme.C1Motion
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.viewmodel.CoreUiState
 import java.time.DayOfWeek
-import java.time.LocalTime
 import java.time.format.TextStyle
 import java.util.Locale
-import kotlinx.coroutines.delay
 
-/**
- * Home hero, replacing the private NextClassCard in HomeScreen.kt.
- *
- * What changed and why:
- *  - The "Later today" list is gone from the hero: TodaySchedulePreview right below it
- *    already shows the same classes. The hero now answers one question: what is happening now?
- *  - A day strip shows today's classes as segments with a live "now" marker, so the day's
- *    shape is readable at a glance.
- *  - Ongoing class gets a pulsing live dot; the countdown rolls when the minute changes.
- *  - Ridge backdrop gives the card the app's identity instead of a flat tinted rectangle.
- */
+/** The next class and the progress of the current day share the same clock. */
 @Composable
 fun NextClassHero(
     uiState: CoreUiState,
@@ -83,12 +67,15 @@ fun NextClassHero(
     modifier: Modifier = Modifier
 ) {
     val next = uiState.nextClass
-    val onColor = MaterialTheme.colorScheme.onPrimaryContainer
+    val onColor = if (next == null) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onPrimary
+    val fill = if (next == null) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.primary
+    val reduced = LocalReducedMotion.current
 
     C1SurfaceCard(
         onClick = onOpenTimetable,
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.primaryContainer,
+        containerColor = fill,
+        borderColor = fill,
         contentPadding = PaddingValues(0.dp)
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
@@ -99,10 +86,7 @@ fun NextClassHero(
             )
             Column(
                 modifier = Modifier
-                    .padding(C1Spacing.xxl)
-                    .animateContentSize(
-                        animationSpec = tween(C1Motion.normalMillis, easing = C1Motion.emphasizedEasing)
-                    )
+                    .padding(C1Spacing.xl)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -110,10 +94,11 @@ fun NextClassHero(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
+                        modifier = Modifier.weight(1f).padding(end = C1Spacing.sm),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)
                     ) {
-                        if (next?.isOngoing == true) {
+                        if (next?.isOngoing == true && !reduced) {
                             LiveDot(color = onColor)
                         } else {
                             Icon(
@@ -124,10 +109,11 @@ fun NextClassHero(
                             )
                         }
                         Text(
-                            text = stringResource(
-                                if (next?.isOngoing == true) R.string.ongoing_class_badge
-                                else R.string.next_class_badge
-                            ),
+                            text = stringResource(when {
+                                next == null -> R.string.timetable_title
+                                next.isOngoing -> R.string.ongoing_class_badge
+                                else -> R.string.next_class_badge
+                            }),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold,
                             color = onColor
@@ -136,12 +122,18 @@ fun NextClassHero(
                     when {
                         next == null -> Unit
                         !next.isToday -> Text(
-                            text = "${dayShort(next.slot)} ${next.slot.startTime}",
+                            text = dayShort(next.slot),
                             style = MaterialTheme.typography.labelLarge,
                             color = onColor
                         )
                         next.isOngoing -> Text(
-                            text = stringResource(R.string.now_label),
+                            text = stringResource(R.string.timetable_minutes_left,
+                                uiState.todaySchedule.firstOrNull { it.slot.id == next.slot.id }?.minutesRemaining ?: 0L),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = onColor
+                        )
+                        reduced -> Text(
+                            text = stringResource(R.string.starts_in_min, next.minutesUntilStart),
                             style = MaterialTheme.typography.labelLarge,
                             color = onColor
                         )
@@ -177,15 +169,18 @@ fun NextClassHero(
                     )
                     Spacer(Modifier.height(C1Spacing.xs))
                     Text(
-                        text = "${next.slot.startTime} – ${next.slot.endTime} • ${next.slot.roomNumber}",
+                        text = listOf(
+                            stringResource(R.string.att2_time_range, next.slot.startTime, next.slot.endTime),
+                            next.slot.roomNumber
+                        ).filter { it.isNotBlank() }.joinToString("  ·  "),
                         style = MaterialTheme.typography.titleSmall,
                         color = onColor.copy(alpha = 0.9f),
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 } else {
                     Text(
-                        text = stringResource(R.string.no_more_classes_today),
+                        text = stringResource(if (uiState.allTimetableSlots.isEmpty()) R.string.timetable_not_published else R.string.no_more_classes_today),
                         style = MaterialTheme.typography.titleMedium,
                         color = onColor
                     )
@@ -197,9 +192,12 @@ fun NextClassHero(
                     )
                 }
 
-                if (uiState.todaySchedule.isNotEmpty()) {
-                    Spacer(Modifier.height(C1Spacing.xl))
-                    DayStrip(schedule = uiState.todaySchedule, color = onColor)
+                if (next?.isToday == true && uiState.todaySchedule.size > 1) {
+                    Spacer(Modifier.height(C1Spacing.lg))
+                    DayStrip(
+                        schedule = uiState.todaySchedule, color = onColor,
+                        nowTarget = uiState.currentMinute.toLocalTime().toSecondOfDay() / 60f
+                    )
                 }
             }
         }
@@ -250,6 +248,7 @@ private data class Span(
 private fun DayStrip(
     schedule: List<EvaluatedSlot>,
     color: Color,
+    nowTarget: Float,
     modifier: Modifier = Modifier
 ) {
     val spans = remember(schedule) {
@@ -273,10 +272,9 @@ private fun DayStrip(
     val dayEnd = last.end
     val total = (dayEnd - dayStart).coerceAtLeast(1f)
 
-    val nowTarget by rememberNowMinutes()
     val now by animateFloatAsState(
         targetValue = nowTarget,
-        animationSpec = tween(900, easing = FastOutSlowInEasing),
+        animationSpec = tween(if (LocalReducedMotion.current) 0 else 900, easing = FastOutSlowInEasing),
         label = "dayStripNow"
     )
 
@@ -332,19 +330,6 @@ private fun DayStrip(
             Text(last.endLabel, style = MaterialTheme.typography.labelSmall, color = color.copy(alpha = 0.75f))
         }
     }
-}
-
-@Composable
-private fun rememberNowMinutes(): State<Float> = produceState(initialValue = nowMinutes()) {
-    while (true) {
-        delay(15_000)
-        value = nowMinutes()
-    }
-}
-
-private fun nowMinutes(): Float {
-    val t = LocalTime.now()
-    return t.hour * 60f + t.minute + t.second / 60f
 }
 
 private fun dayShort(slot: TimetableSlot): String =
