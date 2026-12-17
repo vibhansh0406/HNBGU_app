@@ -57,6 +57,12 @@ import `in`.campusone.app.ui.components.C1SuccessCheck
 import `in`.campusone.app.ui.components.C1TextField
 import `in`.campusone.app.ui.components.rememberIsScrollingUp
 import `in`.campusone.app.ui.motion.rememberC1Haptics
+import `in`.campusone.app.domain.usecase.examStartMillis
+import `in`.campusone.app.ui.theme.windowSize
+import `in`.campusone.app.ui.theme.C1WindowSize
+import `in`.campusone.app.ui.theme.C1Radius
+import `in`.campusone.app.ui.components.C1SurfaceCard
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.viewmodel.StudyAndCampusUiState
 import `in`.campusone.app.ui.viewmodel.StudyAndCampusViewModel
@@ -65,11 +71,14 @@ import kotlinx.coroutines.delay
 // =========================================================================
 // EXAM CALENDAR & SYLLABUS TRACKER
 // =========================================================================
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun ExamsAndSyllabusScreen(
     uiState: StudyAndCampusUiState,
     viewModel: StudyAndCampusViewModel
 ) {
+    val canPublish = uiState.profile.canPublishAcademicContent
+    val compact = windowSize == C1WindowSize.COMPACT
     var showAddExamDialog by rememberSaveable { mutableStateOf(false) }
     var showAddTopicDialog by rememberSaveable { mutableStateOf(false) }
     var selectedExamTab by rememberSaveable { mutableIntStateOf(0) }
@@ -85,7 +94,9 @@ fun ExamsAndSyllabusScreen(
     val bySubject = remember(uiState.syllabusTopics) { uiState.syllabusTopics.groupBy { it.subjectName } }
     val overallProgress = if (totalTopics > 0) completedTopics.toFloat() / totalTopics.toFloat() else 0f
 
-    val listState = rememberLazyListState()
+    val examList = rememberLazyListState()
+    val syllabusList = rememberLazyListState()
+    val listState = if (selectedExamTab == 0) examList else syllabusList
     var showExamSaved by remember { mutableStateOf(false) }
     val haptics = rememberC1Haptics()
     LaunchedEffect(Unit) {
@@ -99,7 +110,7 @@ fun ExamsAndSyllabusScreen(
 
     Scaffold(
         floatingActionButton = {
-            C1Fab(
+            if (canPublish) C1Fab(
                 onClick = {
                     if (selectedExamTab == 0) showAddExamDialog = true else showAddTopicDialog = true
                 },
@@ -134,12 +145,20 @@ fun ExamsAndSyllabusScreen(
                     )
                 }
             }
+            PullToRefreshBox(
+                isRefreshing = uiState.isLoading,
+                onRefresh = viewModel::refreshStudyAndCampus,
+                modifier = Modifier.weight(1f)
+            ) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(C1Spacing.lg),
                 verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
             ) {
+                if (uiState.dataRefreshError) {
+                    item("sync") { SavedContentBanner(viewModel::refreshStudyAndCampus) }
+                }
                 if (selectedExamTab == 0) {
                     item {
                         FlagshipCard(containerColor = MaterialTheme.colorScheme.primaryContainer) {
@@ -161,6 +180,42 @@ fun ExamsAndSyllabusScreen(
                                 message = stringResource(R.string.exams_empty_message),
                                 modifier = Modifier.fillMaxWidth()
                             )
+                        }
+                    } else if (compact) {
+                        items(uiState.exams, key = { it.id }, contentType = { "exam" }) { exam ->
+                            val days = calendarDaysUntil(exam.examDateEpochMillis, now)
+                            val status = when {
+                                days < 0L -> stringResource(R.string.exams_past)
+                                days == 0L -> stringResource(R.string.due_today)
+                                days == 1L -> stringResource(R.string.due_tomorrow)
+                                else -> stringResource(R.string.exams_days_left, days)
+                            }
+                            C1SurfaceCard {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)
+                                ) {
+                                    Text(
+                                        text = exam.subjectName.ifBlank { exam.subjectCode },
+                                        modifier = Modifier.weight(1f),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    FlagshipPill(
+                                        text = status,
+                                        background = if (days in 0L..3L) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                                        foreground = if (days in 0L..3L) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Spacer(Modifier.height(C1Spacing.sm))
+                                Text(exam.examDateFormatted, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
+                                Text(
+                                    listOf(exam.subjectCode, exam.examTitle, exam.roomOrCenter)
+                                        .filter { it.isNotBlank() }.joinToString(" · "),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     } else {
                         item {
@@ -265,7 +320,7 @@ fun ExamsAndSyllabusScreen(
                             items(topics, key = { it.id }) { topic ->
                                 Surface(
                                     modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(14.dp),
+                                    shape = C1Radius.md,
                                     color = MaterialTheme.colorScheme.surface,
                                     border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                                 ) {
@@ -281,41 +336,47 @@ fun ExamsAndSyllabusScreen(
                         }
                     }
                 }
-                item { Spacer(Modifier.height(C1Spacing.xl)) }
+                item { Spacer(Modifier.height(C1Spacing.xxxxxx + C1Spacing.md)) }
+            }
             }
         }
     }
 
-    if (showAddExamDialog) {
+    if (canPublish && showAddExamDialog) {
         var code by rememberSaveable { mutableStateOf("") }
         var name by rememberSaveable { mutableStateOf("") }
         var dateIso by rememberSaveable { mutableStateOf("") }
         var time by rememberSaveable { mutableStateOf("") }
         var venue by rememberSaveable { mutableStateOf("") }
-
+        val validStart = remember(dateIso, time) { examStartMillis(dateIso, time) != null }
+        val examTitle = stringResource(R.string.exam_default_title)
         C1Dialog(
             title = stringResource(R.string.publish_exam),
             onDismiss = { showAddExamDialog = false },
-            confirmLabel = "Save Exam",
+            confirmLabel = stringResource(R.string.assignment_save),
+            confirmEnabled = name.isNotBlank() && code.isNotBlank() && validStart,
             onConfirm = {
-                viewModel.addExam(code, name, "End-Semester Exam", dateIso, time, venue, 27)
+                viewModel.addExam(code, name, examTitle, dateIso.trim(), time.trim(), venue)
                 showAddExamDialog = false
             },
-            dismissLabel = "Cancel",
+            dismissLabel = stringResource(R.string.action_cancel),
             dismissOnClickOutside = false,
             content = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     C1TextField(value = code, onValueChange = { code = it }, label = stringResource(R.string.exams_field_subject_code))
                     C1TextField(value = name, onValueChange = { name = it }, label = stringResource(R.string.exams_field_subject_name))
-                    C1TextField(value = dateIso, onValueChange = { dateIso = it }, label = stringResource(R.string.exams_field_date))
-                    C1TextField(value = time, onValueChange = { time = it }, label = stringResource(R.string.exams_field_time))
+                    C1TextField(value = dateIso, onValueChange = { dateIso = it }, label = stringResource(R.string.exam_date_input))
+                    C1TextField(value = time, onValueChange = { time = it }, label = stringResource(R.string.exam_time_input))
+                    if (dateIso.isNotBlank() && time.isNotBlank() && !validStart) {
+                        Text(stringResource(R.string.exam_invalid_time), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
                     C1TextField(value = venue, onValueChange = { venue = it }, label = stringResource(R.string.exams_field_venue))
                 }
             }
         )
     }
 
-    if (showAddTopicDialog) {
+    if (canPublish && showAddTopicDialog) {
         var subjId by rememberSaveable { mutableStateOf(uiState.profile.courseId) }
         var subjName by rememberSaveable { mutableStateOf(uiState.profile.courseName) }
         var unitTitle by rememberSaveable { mutableStateOf("") }
@@ -324,12 +385,13 @@ fun ExamsAndSyllabusScreen(
         C1Dialog(
             title = stringResource(R.string.publish_syllabus_topic),
             onDismiss = { showAddTopicDialog = false },
-            confirmLabel = "Add Topic",
+            confirmLabel = stringResource(R.string.assignment_save),
+            confirmEnabled = subjName.isNotBlank() && unitTitle.isNotBlank() && topicTitle.isNotBlank(),
             onConfirm = {
                 viewModel.addSyllabusTopic(subjId, subjName, uiState.profile.semester, unitTitle, topicTitle)
                 showAddTopicDialog = false
             },
-            dismissLabel = "Cancel",
+            dismissLabel = stringResource(R.string.action_cancel),
             dismissOnClickOutside = false,
             content = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

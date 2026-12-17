@@ -352,11 +352,11 @@ class StudyAndCampusViewModel @Inject constructor(
         examTitle: String,
         examDateIso: String,
         examTime: String,
-        venue: String,
-        daysFromNow: Int
+        venue: String
     ) {
         val p = uiState.value.profile
-        val isStaffPublisher = p.role != UserRole.STUDENT
+        if (!p.canPublishAcademicContent) return
+        val examStart = `in`.campusone.app.domain.usecase.examStartMillis(examDateIso, examTime) ?: return
         viewModelScope.launch {
             repository.addOrPublishExam(
                 sectionKey = p.sectionKey,
@@ -367,8 +367,8 @@ class StudyAndCampusViewModel @Inject constructor(
                 examDateIso = examDateIso,
                 examTimeFormatted = examTime,
                 venue = venue,
-                daysFromNow = daysFromNow,
-                publishedByCr = isStaffPublisher
+                examStart = examStart,
+                publishedByCr = true
             )
             _statusMessages.emit("Exam added with countdown & reminder!")
             _successMessages.emit("Exam added")
@@ -383,6 +383,7 @@ class StudyAndCampusViewModel @Inject constructor(
         topicTitle: String
     ) {
         val p = uiState.value.profile
+        if (!p.canPublishAcademicContent) return
         viewModelScope.launch {
             repository.addSyllabusTopic(
                 sectionKey = p.sectionKey,
@@ -391,7 +392,7 @@ class StudyAndCampusViewModel @Inject constructor(
                 unitNumber = unitNumber,
                 unitTitle = unitTitle,
                 topicTitle = topicTitle,
-                publishedByCr = p.role != UserRole.STUDENT
+                publishedByCr = true
             )
         }
     }

@@ -930,4 +930,9 @@
     <plurals name="cal_event_count"><item quantity="one">%1$d event</item><item quantity="other">%1$d events</item></plurals>
     <string name="inbox_refresh_error">Could not refresh notifications</string>
     <string name="header_unread">Notifications, %1$d unread</string>
+    <string name="exam_default_title">Semester exam</string>
+    <string name="exam_date_input">Exam date (YYYY-MM-DD)</string>
+    <string name="exam_time_input">Start time (HH:mm)</string>
+    <string name="exam_invalid_time">Enter a valid date and a 24-hour time, such as 09:30.</string>
+    <string name="sync_saved_content">Could not refresh. Showing saved data.</string>
 </resources>

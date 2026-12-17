@@ -25,3 +25,10 @@ internal fun calendarDaysUntil(
     val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
     return event.toEpochDay() - today.toEpochDay()
 }
+
+/** Manual exam entry uses the university local date and 24-hour time. */
+internal fun examStartMillis(date: String, time: String): Long? {
+    val day = runCatching { java.time.LocalDate.parse(date.trim()) }.getOrNull() ?: return null
+    val start = runCatching { java.time.LocalTime.parse(time.trim()) }.getOrNull() ?: return null
+    return day.atTime(start).atZone(ZoneId.of("Asia/Kolkata")).toInstant().toEpochMilli()
+}

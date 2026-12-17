@@ -753,10 +753,9 @@ class StudyAndCampusRepository @Inject constructor(
         examDateIso: String,
         examTimeFormatted: String,
         venue: String,
-        daysFromNow: Int,
+        examStart: Long,
         publishedByCr: Boolean
     ) {
-        val dueMillis = System.currentTimeMillis() + daysFromNow.coerceAtLeast(1) * 86_400_000L
         val entity = ExamEntity(
             id = "exam_${System.currentTimeMillis()}",
             sectionKey = sectionKey,
@@ -764,7 +763,7 @@ class StudyAndCampusRepository @Inject constructor(
             subjectName = subjectName.trim(),
             subjectCode = subjectCode.trim(),
             examTitle = examTitle.trim(),
-            examDateEpochMillis = dueMillis,
+            examDateEpochMillis = examStart,
             examDateIso = examDateIso.trim(),
             examTimeFormatted = examTimeFormatted.trim(),
             examDateFormatted = "$examDateIso • $examTimeFormatted",

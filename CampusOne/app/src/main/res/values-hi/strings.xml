@@ -878,4 +878,9 @@
     <plurals name="cal_event_count"><item quantity="one">%1$d इवेंट</item><item quantity="other">%1$d इवेंट</item></plurals>
     <string name="inbox_refresh_error">सूचनाएँ अपडेट नहीं हो सकीं</string>
     <string name="header_unread">सूचनाएँ, %1$d अपठित</string>
+    <string name="exam_default_title">सेमेस्टर परीक्षा</string>
+    <string name="exam_date_input">परीक्षा की तारीख (YYYY-MM-DD)</string>
+    <string name="exam_time_input">शुरू होने का समय (HH:mm)</string>
+    <string name="exam_invalid_time">सही तारीख और 24 घंटे के प्रारूप में समय लिखें, जैसे 09:30।</string>
+    <string name="sync_saved_content">अपडेट नहीं हो सका। सेव किया हुआ डेटा दिख रहा है।</string>
 </resources>
