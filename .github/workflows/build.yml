@@ -207,6 +207,18 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      # The emulator runner falls back to -accel off when the runner user cannot access KVM.
+      # Give only this job's user access to the existing device on the hosted VM.
+      - name: Enable hardware acceleration for Android verification
+        run: |
+          if [ -e /dev/kvm ] && [ ! -w /dev/kvm ]; then
+            sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          fi
+          test -r /dev/kvm && test -w /dev/kvm || {
+            echo "::error::Android install check requires a runner with KVM."
+            exit 1
+          }
+
       # Install the exact release APK on a clean Android emulator before publishing it.
       # This catches package-manager rejection that ZIP/signature checks alone cannot catch.
       - name: Smoke-test APK installation on Android 15 emulator
