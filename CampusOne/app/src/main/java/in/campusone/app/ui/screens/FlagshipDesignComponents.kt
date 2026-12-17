@@ -63,7 +63,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -87,6 +86,11 @@ import `in`.campusone.app.ui.theme.extendedColors
 import `in`.campusone.app.ui.theme.windowSize
 import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.components.C1ButtonIntent
+import `in`.campusone.app.ui.components.C1ContentState
+import `in`.campusone.app.ui.components.C1EmptyState
+import `in`.campusone.app.ui.components.C1SkeletonRows
+import `in`.campusone.app.ui.components.C1StateHost
+import kotlinx.coroutines.delay
 import `in`.campusone.app.ui.components.C1IconButton
 import `in`.campusone.app.ui.components.C1FilterChip
 import `in`.campusone.app.ui.components.C1StatusChip
@@ -97,11 +101,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.text.style.TextAlign
 import `in`.campusone.app.ui.motion.rememberC1Haptics
-import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 private val FlagshipBrand: Color
@@ -427,6 +428,14 @@ fun FlagshipAttendanceScreen(
     var futureMissed by rememberSaveable { mutableIntStateOf(1) }
     var futureAttended by rememberSaveable { mutableIntStateOf(0) }
     var showHistory by rememberSaveable { mutableStateOf(false) }
+    var today by remember { mutableStateOf(LocalDate.now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(60_000)
+            val current = LocalDate.now()
+            if (current != today) today = current
+        }
+    }
     val insight = uiState.overallInsight
     val target = uiState.profile.targetAttendancePct
     val projection = remember(insight, futureMissed, futureAttended, target) {
@@ -437,9 +446,11 @@ fun FlagshipAttendanceScreen(
             targetPercentage = target
         )
     }
-    val names = uiState.subjectInsights.associate { it.summary.subjectId to it.summary.subjectName }
-    val last28 = remember(uiState.recentAttendanceLogs) {
-        (27 downTo 0).map { LocalDate.now().minusDays(it.toLong()) }
+    val names = remember(uiState.subjectInsights) {
+        uiState.subjectInsights.associate { it.summary.subjectId to it.summary.subjectName }
+    }
+    val last28 = remember(uiState.recentAttendanceLogs, today) {
+        (27 downTo 0).map { today.minusDays(it.toLong()) }
     }
     val grouped = remember(uiState.recentAttendanceLogs) {
         uiState.recentAttendanceLogs.groupBy { runCatching { LocalDate.parse(it.dateIso) }.getOrNull() }
@@ -458,6 +469,33 @@ fun FlagshipAttendanceScreen(
             collapseProgress = collapseProgress
         )
         val ws = windowSize
+        val contentState = when {
+            uiState.isLoading -> C1ContentState.Loading
+            uiState.subjectInsights.isEmpty() -> C1ContentState.Empty
+            else -> C1ContentState.Content
+        }
+        C1StateHost(
+            state = contentState,
+            modifier = Modifier.weight(1f),
+            loading = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .c1ScreenBackground()
+                        .padding(horizontal = C1Spacing.pagePadding(ws), vertical = C1Spacing.lg)
+                ) {
+                    C1SkeletonRows(rows = 5)
+                }
+            },
+            empty = {
+                C1EmptyState(
+                    icon = Icons.Default.CheckCircle,
+                    title = stringResource(R.string.attendance_empty_title),
+                    message = stringResource(R.string.attendance_empty_message),
+                    modifier = Modifier.padding(horizontal = C1Spacing.pagePadding(ws))
+                )
+            }
+        ) {
         androidx.compose.foundation.lazy.LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().c1ScreenBackground(),
@@ -472,7 +510,11 @@ fun FlagshipAttendanceScreen(
             item {
                 FlagshipPageTitle(
                     stringResource(R.string.attendance_page_title),
-                    (uiState.profile.courseName.ifBlank { "Your programme" }) + " · Semester " + uiState.profile.semester
+                    stringResource(
+                        R.string.attendance_page_subtitle,
+                        uiState.profile.courseName.ifBlank { stringResource(R.string.attendance_default_program) },
+                        uiState.profile.semester
+                    )
                 )
             }
             item {
@@ -588,12 +630,12 @@ fun FlagshipAttendanceScreen(
             }
             item {
                 FlagshipCard {
-                    Text("Attendance simulator", style = MaterialTheme.typography.titleMedium, color = FlagshipInk, fontWeight = FontWeight.Bold)
-                    Text("Adjust upcoming classes to project your standing", style = MaterialTheme.typography.bodySmall, color = FlagshipMuted)
+                    Text(stringResource(R.string.attendance_simulator_title), style = MaterialTheme.typography.titleMedium, color = FlagshipInk, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.attendance_simulator_subtitle), style = MaterialTheme.typography.bodySmall, color = FlagshipMuted)
                     Spacer(Modifier.height(C1Spacing.md))
                     Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
-                        ProjectionStepper("Future missed classes", futureMissed, { futureMissed = (futureMissed - 1).coerceAtLeast(0) }, { futureMissed = (futureMissed + 1).coerceAtMost(30) }, Modifier.weight(1f))
-                        ProjectionStepper("Future attended classes", futureAttended, { futureAttended = (futureAttended - 1).coerceAtLeast(0) }, { futureAttended = (futureAttended + 1).coerceAtMost(30) }, Modifier.weight(1f))
+                        ProjectionStepper(stringResource(R.string.attendance_projection_missed), futureMissed, { futureMissed = (futureMissed - 1).coerceAtLeast(0) }, { futureMissed = (futureMissed + 1).coerceAtMost(30) }, Modifier.weight(1f))
+                        ProjectionStepper(stringResource(R.string.attendance_projection_attended), futureAttended, { futureAttended = (futureAttended - 1).coerceAtLeast(0) }, { futureAttended = (futureAttended + 1).coerceAtMost(30) }, Modifier.weight(1f))
                     }
                     androidx.compose.material3.HorizontalDivider(
                         modifier = Modifier.padding(vertical = C1Spacing.md),
@@ -601,9 +643,13 @@ fun FlagshipAttendanceScreen(
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Projected standing", style = MaterialTheme.typography.labelMedium, color = FlagshipMuted)
+                            Text(stringResource(R.string.attendance_projected_standing), style = MaterialTheme.typography.labelMedium, color = FlagshipMuted)
                             Text(
-                                if (projection.totalConducted == 0) "No classes recorded" else projection.attended.toString() + " of " + projection.totalConducted + " attended",
+                                if (projection.totalConducted == 0) stringResource(R.string.attendance_no_classes) else stringResource(
+                                    R.string.attendance_attended_summary,
+                                    projection.attended,
+                                    projection.totalConducted
+                                ),
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = FlagshipInk
@@ -616,7 +662,14 @@ fun FlagshipAttendanceScreen(
                                 fontWeight = FontWeight.ExtraBold,
                                 color = if (projection.currentPercentage >= target) FlagshipGreen else extendedColors.warning
                             )
-                            Text(if (projection.currentPercentage >= target) "Above target" else "Below target", style = MaterialTheme.typography.labelSmall, color = FlagshipMuted)
+                            Text(
+                                stringResource(
+                                    if (projection.currentPercentage >= target) R.string.attendance_above_target else R.string.attendance_below_target,
+                                    target
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = FlagshipMuted
+                            )
                         }
                     }
                 }
@@ -624,13 +677,14 @@ fun FlagshipAttendanceScreen(
             item {
                 FlagshipCard {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("4-week rhythm", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = FlagshipInk)
-                        Text("Recorded lecture consistency over the last 28 days", style = MaterialTheme.typography.bodySmall, color = FlagshipMuted)
+                        Text(stringResource(R.string.attendance_rhythm_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = FlagshipInk)
+                        Text(stringResource(R.string.attendance_rhythm_subtitle), style = MaterialTheme.typography.bodySmall, color = FlagshipMuted)
                     }
                     Spacer(Modifier.height(C1Spacing.md))
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        listOf("M", "T", "W", "T", "F", "S", "S").forEach {
-                            Text(it, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall, color = FlagshipMuted)
+                        (1..7).forEach { dayNum ->
+                            Text(
+                                java.time.DayOfWeek.of(dayNum).getDisplayName(java.time.format.TextStyle.NARROW, Locale.getDefault()), modifier = Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall, color = FlagshipMuted)
                         }
                     }
                     last28.chunked(7).forEach { week ->
@@ -659,26 +713,27 @@ fun FlagshipAttendanceScreen(
                     }
                     Spacer(Modifier.height(C1Spacing.sm))
                     Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.md), verticalAlignment = Alignment.CenterVertically) {
-                        RhythmLegend("Present", extendedColors.success)
-                        RhythmLegend("Missed", extendedColors.warning)
-                        RhythmLegend("No record", MaterialTheme.colorScheme.surfaceVariant)
+                        RhythmLegend(stringResource(R.string.attendance_present), extendedColors.success)
+                        RhythmLegend(stringResource(R.string.attendance_absent), extendedColors.warning)
+                        RhythmLegend(stringResource(R.string.attendance_no_record), MaterialTheme.colorScheme.surfaceVariant)
                     }
                 }
             }
             item {
-                FlagshipSectionTitle("Subjects", uiState.profile.courseName + " · Semester " + uiState.profile.semester)
+                FlagshipSectionTitle(
+                    stringResource(R.string.attendance_subjects_title),
+                    stringResource(
+                        R.string.attendance_page_subtitle,
+                        uiState.profile.courseName.ifBlank { stringResource(R.string.attendance_default_program) },
+                        uiState.profile.semester
+                    )
+                )
             }
-            if (uiState.subjectInsights.isEmpty()) {
-                item {
-                    FlagshipCard {
-                        Text("No attendance records yet", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = FlagshipInk)
-                        Spacer(Modifier.height(2.dp))
-                        Text("Your subjects will appear here when your academic schedule is available.", style = MaterialTheme.typography.bodySmall, color = FlagshipMuted)
-                    }
-                }
-            } else {
-                items(uiState.subjectInsights.size) { index ->
-                    val subject = uiState.subjectInsights[index]
+            items(
+                uiState.subjectInsights,
+                key = { it.summary.subjectId },
+                contentType = { "subject" }
+            ) { subject ->
                     val summary = subject.summary
                     val percent = subject.insight.currentPercentage
                     val healthy = subject.insight.health == AttendanceHealth.SAFE || subject.insight.health == AttendanceHealth.ON_EDGE
@@ -695,7 +750,15 @@ fun FlagshipAttendanceScreen(
                                     fontWeight = FontWeight.ExtraBold,
                                     color = if (healthy) FlagshipBrand else extendedColors.warning
                                 )
-                                Text(summary.attendedCount.toString() + " of " + summary.totalClasses, style = MaterialTheme.typography.labelSmall, color = FlagshipMuted)
+                                Text(
+                                    stringResource(
+                                        R.string.attendance_of_classes,
+                                        summary.attendedCount,
+                                        summary.totalClasses
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = FlagshipMuted
+                                )
                             }
                         }
                         Spacer(Modifier.height(C1Spacing.sm))
@@ -707,26 +770,30 @@ fun FlagshipAttendanceScreen(
                         )
                         Spacer(Modifier.height(C1Spacing.sm))
                         Text(
-                            if (subject.insight.classesCanMissSafely > 0) "Can miss " + subject.insight.classesCanMissSafely + " more classes" else if (subject.insight.classesMustAttendToRecover > 0) "Attend " + subject.insight.classesMustAttendToRecover + " more classes to recover" else "On target",
+                            when {
+                                subject.insight.classesCanMissSafely > 0 -> stringResource(R.string.attendance_can_miss, subject.insight.classesCanMissSafely)
+                                subject.insight.classesMustAttendToRecover > 0 -> stringResource(R.string.attendance_must_attend, subject.insight.classesMustAttendToRecover)
+                                else -> stringResource(R.string.attendance_on_target)
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = if (healthy) FlagshipGreen else extendedColors.warning,
                             fontWeight = FontWeight.Medium
                         )
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
                             C1Button(
-                                text = "Present",
+                                text = stringResource(R.string.attendance_present),
                                 onClick = { haptics.confirm(); onMarkAttendance(summary.subjectId, AttendanceStatus.PRESENT) },
                                 intent = C1ButtonIntent.PRIMARY,
                                 modifier = Modifier.heightIn(min = C1Height.touch)
                             )
                             C1Button(
-                                text = "Missed",
+                                text = stringResource(R.string.attendance_absent),
                                 onClick = { haptics.confirm(); onMarkAttendance(summary.subjectId, AttendanceStatus.ABSENT) },
                                 intent = C1ButtonIntent.GHOST,
                                 modifier = Modifier.heightIn(min = C1Height.touch)
                             )
                             C1Button(
-                                text = "Cancelled",
+                                text = stringResource(R.string.attendance_cancelled),
                                 onClick = { onMarkAttendance(summary.subjectId, AttendanceStatus.CANCELLED) },
                                 intent = C1ButtonIntent.GHOST,
                                 modifier = Modifier.heightIn(min = C1Height.touch)
@@ -734,13 +801,12 @@ fun FlagshipAttendanceScreen(
                         }
                     }
                 }
-            }
             item {
                 FlagshipCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Attendance history", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = FlagshipInk)
+                        Text(stringResource(R.string.attendance_history), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = FlagshipInk)
                         C1Button(
-                            text = if (showHistory) "Hide" else "View all",
+                            text = stringResource(if (showHistory) R.string.attendance_hide else R.string.attendance_view_all),
                             onClick = { showHistory = !showHistory },
                             intent = C1ButtonIntent.GHOST,
                             modifier = Modifier.heightIn(min = C1Height.touch)
@@ -749,7 +815,7 @@ fun FlagshipAttendanceScreen(
                     if (showHistory) {
                         val logs = uiState.recentAttendanceLogs.take(20)
                         if (logs.isEmpty()) {
-                            Text("No attendance activity has been recorded.", style = MaterialTheme.typography.bodySmall, color = FlagshipMuted)
+                            Text(stringResource(R.string.attendance_no_activity), style = MaterialTheme.typography.bodySmall, color = FlagshipMuted)
                         }
                         logs.forEachIndexed { index, log ->
                             if (index > 0) {
@@ -762,9 +828,9 @@ fun FlagshipAttendanceScreen(
                                 }
                                 C1StatusChip(
                                     text = when (log.status) {
-                                        AttendanceStatus.PRESENT -> "Present"
-                                        AttendanceStatus.ABSENT -> "Missed"
-                                        AttendanceStatus.CANCELLED -> "Cancelled"
+                                        AttendanceStatus.PRESENT -> stringResource(R.string.attendance_present)
+                                        AttendanceStatus.ABSENT -> stringResource(R.string.attendance_absent)
+                                        AttendanceStatus.CANCELLED -> stringResource(R.string.attendance_cancelled)
                                     },
                                     tone = when (log.status) {
                                         AttendanceStatus.PRESENT -> C1Tone.SUCCESS
@@ -777,6 +843,7 @@ fun FlagshipAttendanceScreen(
                     }
                 }
             }
+        }
         }
     }
 }
@@ -793,7 +860,7 @@ private fun ProjectionStepper(label: String, value: Int, onMinus: () -> Unit, on
         Row(verticalAlignment = Alignment.CenterVertically) {
             C1IconButton(
                 onClick = { haptics.tick(); onMinus() },
-                contentDescription = "Decrease " + label,
+                contentDescription = stringResource(R.string.attendance_decrease, label),
                 modifier = Modifier.size(C1Height.touch).background(MaterialTheme.colorScheme.surface, CircleShape)
             ) {
                 Icon(Icons.Default.Remove, contentDescription = null, tint = FlagshipBrand, modifier = Modifier.size(18.dp))
@@ -801,7 +868,7 @@ private fun ProjectionStepper(label: String, value: Int, onMinus: () -> Unit, on
             Text(value.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = FlagshipInk, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
             C1IconButton(
                 onClick = { haptics.tick(); onPlus() },
-                contentDescription = "Increase " + label,
+                contentDescription = stringResource(R.string.attendance_increase, label),
                 modifier = Modifier.size(C1Height.touch).background(MaterialTheme.colorScheme.surface, CircleShape)
             ) {
                 Icon(Icons.Default.Add, contentDescription = null, tint = FlagshipBrand, modifier = Modifier.size(18.dp))
@@ -818,131 +885,3 @@ private fun RhythmLegend(label: String, color: Color) {
     }
 }
 
-@Composable
-fun FlagshipNotificationsScreen(
-    viewModel: CommunityViewModel,
-    onBack: () -> Unit,
-    onNavigate: (targetType: String, targetId: String) -> Unit,
-    onOpenProfile: () -> Unit = {}
-) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val ws = windowSize
-    var filter by rememberSaveable { mutableStateOf("ALL") }
-    LaunchedEffect(Unit) { viewModel.refreshNotifications() }
-    val visible = uiState.notifications.filter { item ->
-        when (filter) {
-            "ACADEMIC" -> item.type.contains("class", true) || item.type.contains("academic", true) || item.type.contains("assignment", true) || item.type.contains("exam", true)
-            "NOTICES" -> item.type.contains("notice", true) || item.type.contains("circular", true)
-            "DEADLINES" -> item.type.contains("deadline", true) || item.type.contains("assignment", true)
-            else -> true
-        }
-    }.sortedByDescending { it.createdAtMillis }
-    val unread = uiState.notifications.count { !it.isRead }
-    val grouped = visible.groupBy { notification ->
-        val date = Instant.ofEpochMilli(notification.createdAtMillis).atZone(ZoneId.systemDefault()).toLocalDate()
-        when (ChronoUnit.DAYS.between(date, LocalDate.now())) {
-            0L -> "Today"
-            1L -> "Yesterday"
-            in 2L..6L -> "Earlier this week"
-            else -> "Earlier"
-        }
-    }
-    val order = listOf("Today", "Yesterday", "Earlier this week", "Earlier")
-
-    Column(modifier = Modifier.fillMaxSize().background(FlagshipCanvas)) {
-        FlagshipSubHeader(
-            title = "Notifications",
-            onBack = onBack,
-            subtitle = unread.toString() + " unread · " + uiState.notifications.size + " total",
-            actions = {
-                if (unread > 0) {
-                    C1Button(
-                        text = "Mark all read",
-                        onClick = viewModel::markAllNotificationsRead,
-                        intent = C1ButtonIntent.PRIMARY,
-                        modifier = Modifier.heightIn(min = C1Height.touch)
-                    )
-                }
-            }
-        )
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = C1Spacing.pagePadding(ws), vertical = C1Spacing.md), verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
-            androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                items(listOf("ALL", "ACADEMIC", "NOTICES", "DEADLINES").size) { idx ->
-                    val key = listOf("ALL", "ACADEMIC", "NOTICES", "DEADLINES")[idx]
-                    val label = listOf("All (" + uiState.notifications.size + ")", "Academic & Classes", "Notices & Circulars", "Deadlines")[idx]
-                    C1FilterChip(label = label, selected = filter == key, onClick = { filter = key })
-                }
-            }
-        }
-        androidx.compose.foundation.lazy.LazyColumn(
-            modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(horizontal = C1Spacing.pagePadding(ws), vertical = C1Spacing.sm),
-            verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
-        ) {
-            if (visible.isEmpty()) {
-                item {
-                    FlagshipCard {
-                        Text("You're all caught up", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = FlagshipInk)
-                        Spacer(Modifier.height(2.dp))
-                        Text("New academic updates, notices and deadlines will appear here.", style = MaterialTheme.typography.bodySmall, color = FlagshipMuted)
-                    }
-                }
-            }
-            order.forEach { group ->
-                val entries = grouped[group].orEmpty()
-                if (entries.isNotEmpty()) {
-                    item {
-                        Row(modifier = Modifier.fillMaxWidth().padding(top = C1Spacing.xs), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(group, style = MaterialTheme.typography.labelSmall, color = FlagshipMuted, fontWeight = FontWeight.Bold)
-                            Text(pluralStringResource(R.plurals.notifications_count, entries.size, entries.size), style = MaterialTheme.typography.labelSmall, color = FlagshipMuted)
-                        }
-                    }
-                    items(entries.size, key = { entries[it].id }) { index ->
-                        val notification = entries[index]
-                        FlagshipNotificationCard(notification) {
-                            viewModel.markNotificationRead(notification.id)
-                            onNavigate(notification.targetType, notification.targetId)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun FlagshipNotificationCard(notification: AppNotification, onClick: () -> Unit) {
-    val type = notification.type.lowercase()
-    val iconBg = when {
-        type.contains("assignment") || type.contains("deadline") -> FlagshipOchre
-        type.contains("notice") || type.contains("exam") -> FlagshipInfo
-        type.contains("attendance") -> FlagshipGreenSoft
-        else -> MaterialTheme.colorScheme.surfaceVariant
-    }
-    FlagshipCard(
-        modifier = Modifier.clickable(onClick = onClick),
-        contentPadding = PaddingValues(C1Spacing.md)
-    ) {
-        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
-            Box(Modifier.size(C1Height.touch).clip(C1Radius.tile).background(iconBg), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Notifications, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(20.dp))
-            }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(notification.type.replace('_', ' ').ifBlank { "Campus update" }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    Text(
-                        Instant.ofEpochMilli(notification.createdAtMillis).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("hh:mm a", Locale.getDefault())),
-                        style = MaterialTheme.typography.labelSmall, color = FlagshipMuted
-                    )
-                }
-                Text(notification.title, style = MaterialTheme.typography.titleSmall, color = FlagshipInk, fontWeight = FontWeight.SemiBold)
-                if (notification.body.isNotBlank()) Text(notification.body, style = MaterialTheme.typography.bodySmall, color = FlagshipMuted, lineHeight = 18.sp)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (notification.isRead) "Read" else "New · Tap to open", style = MaterialTheme.typography.labelSmall, color = if (notification.isRead) FlagshipMuted else MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.weight(1f))
-                    Icon(Icons.Default.ArrowForward, contentDescription = "Open notification", tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(20.dp))
-                }
-            }
-        }
-    }
-}

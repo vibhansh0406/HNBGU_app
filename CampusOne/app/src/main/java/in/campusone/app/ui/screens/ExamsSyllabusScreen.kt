@@ -33,8 +33,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -70,9 +72,15 @@ fun ExamsAndSyllabusScreen(
     var showAddExamDialog by rememberSaveable { mutableStateOf(false) }
     var showAddTopicDialog by rememberSaveable { mutableStateOf(false) }
     var selectedExamTab by rememberSaveable { mutableIntStateOf(0) }
-    val now = System.currentTimeMillis()
-    val totalTopics = uiState.syllabusTopics.size
-    val completedTopics = uiState.syllabusTopics.count { it.isCompleted }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(60_000)
+            now = System.currentTimeMillis()
+        }
+    }
+    val totalTopics = remember(uiState.syllabusTopics) { uiState.syllabusTopics.size }
+    val completedTopics = remember(uiState.syllabusTopics) { uiState.syllabusTopics.count { it.isCompleted } }
     val overallProgress = if (totalTopics > 0) completedTopics.toFloat() / totalTopics.toFloat() else 0f
 
     val listState = rememberLazyListState()
@@ -101,8 +109,8 @@ fun ExamsAndSyllabusScreen(
     ) { pad ->
         Column(modifier = Modifier.fillMaxSize().padding(pad)) {
             TabRow(selectedTabIndex = selectedExamTab) {
-                Tab(selected = selectedExamTab == 0, onClick = { selectedExamTab = 0 }, text = { Text("Exams & Notices") })
-                Tab(selected = selectedExamTab == 1, onClick = { selectedExamTab = 1 }, text = { Text("Syllabus & BOS") })
+                Tab(selected = selectedExamTab == 0, onClick = { selectedExamTab = 0 }, text = { Text(stringResource(R.string.exams_tab_schedule)) })
+                Tab(selected = selectedExamTab == 1, onClick = { selectedExamTab = 1 }, text = { Text(stringResource(R.string.exams_tab_syllabus)) })
             }
             AnimatedVisibility(visible = showExamSaved) {
                 Row(
@@ -136,32 +144,43 @@ fun ExamsAndSyllabusScreen(
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
                                 Icon(Icons.Default.EventNote, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(28.dp))
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text("Official examination schedule", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                                    Text("${uiState.exams.size} published exam records", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f))
+                                    Text(stringResource(R.string.exams_schedule_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                    Text(stringResource(R.string.exams_published_count, uiState.exams.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f))
                                 }
                             }
                         }
                     }
-                    item { FlagshipSectionTitle("Exam schedule & notices", "Dates and venues published for your programme") }
+                    item { FlagshipSectionTitle(stringResource(R.string.exams_schedule_section_title), stringResource(R.string.exams_schedule_section_subtitle)) }
                     if (uiState.exams.isEmpty()) {
                         item {
                             C1EmptyState(
                                 icon = Icons.Default.EventNote,
-                                title = "No exam schedule published",
-                                message = "Official examination dates will appear here when your department publishes them.",
+                                title = stringResource(R.string.exams_empty_title),
+                                message = stringResource(R.string.exams_empty_message),
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
                     } else {
                         item {
-                            val examRows = uiState.exams.map { exam ->
-                                val daysLeft = (exam.examDateEpochMillis - now) / 86_400_000L
-                                listOf(
-                                    exam.subjectCode,
-                                    exam.examTitle,
-                                    "${exam.examDateFormatted}\n${exam.roomOrCenter}",
-                                    if (daysLeft < 0) "Past" else if (daysLeft == 0L) "Today" else if (daysLeft == 1L) "1 day left" else "$daysLeft days left"
-                                )
+                            val pastLabel = stringResource(R.string.exams_past)
+                            val todayLabelText = stringResource(R.string.due_today)
+                            val oneDayLabel = stringResource(R.string.exams_one_day_left)
+                            val daysLeftFormat = stringResource(R.string.exams_days_left)
+                            val examRows = remember(uiState.exams, now, pastLabel, todayLabelText, oneDayLabel, daysLeftFormat) {
+                                uiState.exams.map { exam ->
+                                    val daysLeft = (exam.examDateEpochMillis - now) / 86_400_000L
+                                    listOf(
+                                        exam.subjectCode,
+                                        exam.examTitle,
+                                        "${exam.examDateFormatted}\n${exam.roomOrCenter}",
+                                        when {
+                                            daysLeft < 0 -> pastLabel
+                                            daysLeft == 0L -> todayLabelText
+                                            daysLeft == 1L -> oneDayLabel
+                                            else -> String.format(daysLeftFormat, daysLeft)
+                                        }
+                                    )
+                                }
                             }
                             C1DataTable(
                                 columns = listOf(
@@ -201,7 +220,7 @@ fun ExamsAndSyllabusScreen(
                         FlagshipCard(containerColor = MaterialTheme.colorScheme.primaryContainer) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text("Syllabus completion", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                                    Text(stringResource(R.string.exams_syllabus_completion), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
                                     Text("${(overallProgress * 100).toInt()}% covered", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
                                     Text("$completedTopics of $totalTopics topics completed", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f))
                                 }
@@ -211,19 +230,19 @@ fun ExamsAndSyllabusScreen(
                     }
                     item {
                         FlagshipSectionTitle(
-                            title = "Subject-wise syllabus",
-                            subtitle = "Track units and topics from your current course",
-                            action = "Add topic",
+                            title = stringResource(R.string.exams_syllabus_section_title),
+                            subtitle = stringResource(R.string.exams_syllabus_section_subtitle),
+                            action = stringResource(R.string.exams_add_topic),
                             onAction = { showAddTopicDialog = true }
                         )
                     }
-                    val bySubject = uiState.syllabusTopics.groupBy { it.subjectName }
+                    val bySubject = remember(uiState.syllabusTopics) { uiState.syllabusTopics.groupBy { it.subjectName } }
                     if (bySubject.isEmpty()) {
                         item {
                             C1EmptyState(
                                 icon = Icons.Default.MenuBook,
-                                title = "No syllabus topics yet",
-                                message = "Topics added by your department will appear here. You can also maintain your own checklist.",
+                                title = stringResource(R.string.exams_topics_empty_title),
+                                message = stringResource(R.string.exams_topics_empty_message),
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
@@ -236,7 +255,7 @@ fun ExamsAndSyllabusScreen(
                                     Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                             Text(subjectName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-                                            FlagshipPill("$doneSubj/${topics.size} · $subjPct%")
+                                            FlagshipPill(stringResource(R.string.exams_subject_progress, doneSubj, topics.size, subjPct))
                                         }
                                         LinearProgressIndicator(progress = { subjPct / 100f }, modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.secondary)
                                     }
@@ -285,11 +304,11 @@ fun ExamsAndSyllabusScreen(
             dismissOnClickOutside = false,
             content = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    C1TextField(value = code, onValueChange = { code = it }, label = "Subject Code")
-                    C1TextField(value = name, onValueChange = { name = it }, label = "Subject Name")
-                    C1TextField(value = dateIso, onValueChange = { dateIso = it }, label = "Exam Date")
-                    C1TextField(value = time, onValueChange = { time = it }, label = "Time Slot")
-                    C1TextField(value = venue, onValueChange = { venue = it }, label = "Exam Hall / Venue")
+                    C1TextField(value = code, onValueChange = { code = it }, label = stringResource(R.string.exams_field_subject_code))
+                    C1TextField(value = name, onValueChange = { name = it }, label = stringResource(R.string.exams_field_subject_name))
+                    C1TextField(value = dateIso, onValueChange = { dateIso = it }, label = stringResource(R.string.exams_field_date))
+                    C1TextField(value = time, onValueChange = { time = it }, label = stringResource(R.string.exams_field_time))
+                    C1TextField(value = venue, onValueChange = { venue = it }, label = stringResource(R.string.exams_field_venue))
                 }
             }
         )
@@ -313,9 +332,9 @@ fun ExamsAndSyllabusScreen(
             dismissOnClickOutside = false,
             content = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    C1TextField(value = subjName, onValueChange = { subjName = it }, label = "Subject Name")
-                    C1TextField(value = unitTitle, onValueChange = { unitTitle = it }, label = "Unit Header")
-                    C1TextField(value = topicTitle, onValueChange = { topicTitle = it }, label = "Syllabus Topics")
+                    C1TextField(value = subjName, onValueChange = { subjName = it }, label = stringResource(R.string.exams_field_subject_name))
+                    C1TextField(value = unitTitle, onValueChange = { unitTitle = it }, label = stringResource(R.string.exams_field_unit))
+                    C1TextField(value = topicTitle, onValueChange = { topicTitle = it }, label = stringResource(R.string.exams_field_topics))
                 }
             }
         )

@@ -126,26 +126,35 @@ fun NotesAndPyqScreen(
     var viewingResource by remember { mutableStateOf<StudyResourceEntity?>(null) }
 
     val isCrOrModerator = uiState.profile.role == UserRole.CR || uiState.profile.role == UserRole.MODERATOR || uiState.profile.role == UserRole.ADMIN
-    val savedOffline = uiState.resources.filter { it.isBookmarkedOffline }
+    val savedOffline = remember(uiState.resources) { uiState.resources.filter { it.isBookmarkedOffline } }
 
-    val filtered = uiState.resources
-        .filter { res ->
-            (selectedCategory == "ALL" || res.category == selectedCategory) &&
-                (selectedSemesterFilter == 0 || res.semester == selectedSemesterFilter) &&
-                (!bookmarkedOnly || res.isBookmarkedOffline) &&
-                (searchQuery.isBlank() ||
-                    res.title.contains(searchQuery, ignoreCase = true) ||
-                    res.subjectName.contains(searchQuery, ignoreCase = true) ||
-                    res.subjectId.contains(searchQuery, ignoreCase = true) ||
-                    res.examYear.toString().contains(searchQuery))
-        }
-        .let { list ->
-            if (sortByUpvotes) {
-                list.sortedWith(compareByDescending<StudyResourceEntity> { it.upvotes }.thenByDescending { it.createdAtMillis })
-            } else {
-                list.sortedByDescending { it.createdAtMillis }
+    val filtered = remember(
+        uiState.resources,
+        selectedCategory,
+        selectedSemesterFilter,
+        bookmarkedOnly,
+        searchQuery,
+        sortByUpvotes
+    ) {
+        uiState.resources
+            .filter { res ->
+                (selectedCategory == "ALL" || res.category == selectedCategory) &&
+                    (selectedSemesterFilter == 0 || res.semester == selectedSemesterFilter) &&
+                    (!bookmarkedOnly || res.isBookmarkedOffline) &&
+                    (searchQuery.isBlank() ||
+                        res.title.contains(searchQuery, ignoreCase = true) ||
+                        res.subjectName.contains(searchQuery, ignoreCase = true) ||
+                        res.subjectId.contains(searchQuery, ignoreCase = true) ||
+                        res.examYear.toString().contains(searchQuery))
             }
-        }
+            .let { list ->
+                if (sortByUpvotes) {
+                    list.sortedWith(compareByDescending<StudyResourceEntity> { it.upvotes }.thenByDescending { it.createdAtMillis })
+                } else {
+                    list.sortedByDescending { it.createdAtMillis }
+                }
+            }
+    }
 
     val listState = rememberLazyListState()
 
@@ -202,7 +211,7 @@ fun NotesAndPyqScreen(
             C1Fab(
                 onClick = { showUploadDialog = true },
                 icon = Icons.Default.Add,
-                contentDescription = "Upload Notes or PYQ",
+                contentDescription = stringResource(R.string.notes_upload_fab),
                 visible = listState.rememberIsScrollingUp()
             )
         }
@@ -249,7 +258,7 @@ fun NotesAndPyqScreen(
                     C1TextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        label = "Search by subject, topic, year or unit...",
+                        label = stringResource(R.string.notes_search_hint),
                         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
@@ -258,12 +267,12 @@ fun NotesAndPyqScreen(
                         FilterChip(
                             selected = selectedSemesterFilter == uiState.profile.semester,
                             onClick = { selectedSemesterFilter = uiState.profile.semester },
-                            label = { Text("Current · Sem ${uiState.profile.semester}") }
+                            label = { Text(stringResource(R.string.notes_current_sem, uiState.profile.semester)) }
                         )
                         FilterChip(
                             selected = selectedSemesterFilter == 0,
                             onClick = { selectedSemesterFilter = 0 },
-                            label = { Text("All semesters") }
+                            label = { Text(stringResource(R.string.notes_all_semesters)) }
                         )
                     }
                     // Category Filter Chips
@@ -295,7 +304,7 @@ fun NotesAndPyqScreen(
                     FilterChip(
                         selected = bookmarkedOnly,
                         onClick = { bookmarkedOnly = !bookmarkedOnly },
-                        label = { Text("Saved Offline") }
+                        label = { Text(stringResource(R.string.notes_saved_offline)) }
                     )
                 }
             }
@@ -305,7 +314,7 @@ fun NotesAndPyqScreen(
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                         FlagshipSectionTitle(
-                            title = "Offline vault",
+                            title = stringResource(R.string.notes_offline_vault),
                             subtitle = "${savedOffline.size} resources saved on this device"
                         )
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
@@ -320,9 +329,9 @@ fun NotesAndPyqScreen(
                                         FlagshipPill(resource.category)
                                         Text(resource.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                         Text("${resource.subjectId} · ${resource.subjectName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text("Saved on this device", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.SemiBold)
+                                        Text(stringResource(R.string.notes_saved_device), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.SemiBold)
                                         C1Button(
-                                            text = "Open resource",
+                                            text = stringResource(R.string.notes_open_resource),
                                             onClick = { viewingResource = resource },
                                             intent = C1ButtonIntent.GHOST
                                         )
@@ -343,7 +352,7 @@ fun NotesAndPyqScreen(
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Text(
-                                text = "CR / Faculty Moderation Queue (${uiState.moderationQueue.size})",
+                                text = stringResource(R.string.notes_mod_queue, uiState.moderationQueue.size),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onErrorContainer
@@ -357,7 +366,7 @@ fun NotesAndPyqScreen(
                                         color = MaterialTheme.colorScheme.onErrorContainer
                                     )
                                     Text(
-                                        text = "Reports: ${flagged.reportCount} • Status: ${if (flagged.isHidden) "Hidden" else "Flagged"}",
+                                        text = stringResource(R.string.notes_reports_status, flagged.reportCount, stringResource(if (flagged.isHidden) R.string.notes_status_hidden else R.string.notes_status_flagged)),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onErrorContainer
                                     )
@@ -369,13 +378,13 @@ fun NotesAndPyqScreen(
                                             icon = { Icon(if (flagged.isHidden) Icons.Default.Visibility else Icons.Default.VisibilityOff, contentDescription = null, modifier = Modifier.size(16.dp)) }
                                         )
                                         C1Button(
-                                            text = "Remove",
+                                            text = stringResource(R.string.notes_remove),
                                             onClick = { viewModel.crDeleteResource(flagged.id) },
                                             intent = C1ButtonIntent.DANGER,
                                             icon = { Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp)) }
                                         )
                                         C1Button(
-                                            text = "Keep",
+                                            text = stringResource(R.string.notes_keep),
                                             onClick = { viewModel.crDismissReport(flagged.id) },
                                             intent = C1ButtonIntent.GHOST
                                         )
@@ -505,13 +514,13 @@ private fun StudyResourceCard(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                         Text(
-                            text = "Upload ${res.uploadStatus} (${res.uploadProgressPct}%)",
+                            text = stringResource(R.string.notes_uploading, res.uploadStatus, res.uploadProgressPct),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     if (res.uploadStatus == "FAILED" || res.uploadStatus == "PAUSED") {
                         C1Button(
-                            text = "Retry",
+                            text = stringResource(R.string.action_retry),
                             onClick = onRetryUpload,
                             intent = C1ButtonIntent.GHOST,
                             icon = { Icon(Icons.Default.Refresh, contentDescription = null) }
@@ -531,7 +540,7 @@ private fun StudyResourceCard(
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "Sem ${res.semester} • ${res.subjectId} (${res.subjectName}) • By $displayedUploader",
+                text = stringResource(R.string.notes_sem_by, res.semester, res.subjectId, res.subjectName, displayedUploader),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -643,7 +652,7 @@ private fun UploadStudyResourceDialog(
     val hasFile = selectedUriString.isNotBlank() && pickedSizeMb > 0f
 
     C1Dialog(
-        title = "Upload Notes / PYQ / Assignment",
+        title = stringResource(R.string.notes_upload_title),
         onDismiss = onDismiss,
         confirmLabel = "Start Upload",
         onConfirm = {
@@ -666,9 +675,9 @@ private fun UploadStudyResourceDialog(
         content = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (isScopedModerator) {
-                    Text("Publishing scope", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Text("Choose the campus, course and student groups that should receive this material.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Campus", style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.notes_publishing_scope), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.notes_publishing_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.profile_campus), style = MaterialTheme.typography.labelLarge)
                     Box(modifier = Modifier.fillMaxWidth()) {
                         C1Button(
                             text = selectedCampus,
@@ -691,7 +700,7 @@ private fun UploadStudyResourceDialog(
                             }
                         }
                     }
-                    Text("Course / Subject", style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.notes_course_subject), style = MaterialTheme.typography.labelLarge)
                     Box(modifier = Modifier.fillMaxWidth()) {
                         C1Button(
                             text = selectedCourseName,
@@ -714,28 +723,28 @@ private fun UploadStudyResourceDialog(
                             }
                         }
                     }
-                    Text("Select semesters", style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.notes_select_semesters), style = MaterialTheme.typography.labelLarge)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         (1..8).forEach { sem ->
                             FilterChip(
                                 selected = sem in selectedSemesters,
                                 onClick = { selectedSemesters = if (sem in selectedSemesters) selectedSemesters - sem else selectedSemesters + sem },
-                                label = { Text("Sem $sem") }
+                                label = { Text(stringResource(R.string.profile_sem_short, sem)) }
                             )
                         }
                     }
-                    Text("Select sections", style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.notes_select_sections), style = MaterialTheme.typography.labelLarge)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("A", "B", "C").forEach { section ->
                             FilterChip(
                                 selected = section in selectedSections,
                                 onClick = { selectedSections = if (section in selectedSections) selectedSections - section else selectedSections + section },
-                                label = { Text("Section $section") }
+                                label = { Text(stringResource(R.string.onboarding_section_letter, section)) }
                             )
                         }
                     }
                     if (selectedSemesters.isEmpty() || selectedSections.isEmpty()) {
-                        Text("Select at least one semester and one section.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.notes_scope_required), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 Text(
@@ -747,14 +756,14 @@ private fun UploadStudyResourceDialog(
                     C1TextField(
                         value = subjectId,
                         onValueChange = { subjectId = it },
-                        label = "Subject Code",
+                        label = stringResource(R.string.exams_field_subject_code),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
                     C1TextField(
                         value = examYear.toString(),
                         onValueChange = { examYear = it.toIntOrNull() ?: 2025 },
-                        label = "Year",
+                        label = stringResource(R.string.notes_year),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
@@ -762,14 +771,14 @@ private fun UploadStudyResourceDialog(
                 C1TextField(
                     value = subjectName,
                     onValueChange = { subjectName = it },
-                    label = "Subject Name",
+                    label = stringResource(R.string.exams_field_subject_name),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 C1TextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = "Document Title",
+                    label = stringResource(R.string.notes_doc_title),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -786,16 +795,16 @@ private fun UploadStudyResourceDialog(
                     FilterChip(
                         selected = fileType == "PDF",
                         onClick = { fileType = "PDF" },
-                        label = { Text("PDF Document") }
+                        label = { Text(stringResource(R.string.notes_pdf_document)) }
                     )
                     FilterChip(
                         selected = fileType == "IMAGE",
                         onClick = { fileType = "IMAGE" },
-                        label = { Text("Camera / Gallery Image") }
+                        label = { Text(stringResource(R.string.notes_image_document)) }
                     )
                 }
                 C1Button(
-                    text = "Pick File / Gallery Image",
+                    text = stringResource(R.string.notes_pick_file),
                     onClick = {
                         val mime = if (fileType == "PDF") "application/pdf" else "image/*"
                         runCatching { filePickerLauncher.launch(mime) }
@@ -940,7 +949,7 @@ private fun InAppZoomableDocumentViewerDialog(
                             color = MaterialTheme.colorScheme.error
                         )
                         else -> Text(
-                            text = "No content",
+                            text = stringResource(R.string.notes_no_content),
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
@@ -957,13 +966,13 @@ private fun InAppZoomableDocumentViewerDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             C1Button(
-                                text = "Prev",
+                                text = stringResource(R.string.notes_prev),
                                 onClick = { currentPage-- },
                                 intent = C1ButtonIntent.OUTLINED,
                                 enabled = currentPage > 1
                             )
                             C1Button(
-                                text = "Next",
+                                text = stringResource(R.string.notes_next),
                                 onClick = { currentPage++ },
                                 intent = C1ButtonIntent.OUTLINED,
                                 enabled = currentPage < totalPages
@@ -975,7 +984,7 @@ private fun InAppZoomableDocumentViewerDialog(
                         }
                     }
                     C1Button(
-                        text = "Reset Zoom",
+                        text = stringResource(R.string.notes_reset_zoom),
                         onClick = {
                             scale = 1f
                             offsetX = 0f

@@ -108,19 +108,21 @@ fun SuperAdminUsersScreen(
     val canManageUsers = uiState.identity.can(AdminPermission.MANAGE_USERS)
     val canManageRoles = uiState.identity.can(AdminPermission.MANAGE_ROLES)
 
-    val filtered = uiState.users.filter { user ->
-        val matchesQuery = query.isBlank() ||
-            user.name.contains(query, ignoreCase = true) ||
-            user.email.contains(query, ignoreCase = true) ||
-            user.collegeName.contains(query, ignoreCase = true) ||
-            user.courseName.contains(query, ignoreCase = true)
-        val matchesRole = roleFilter == null || user.role == roleFilter
-        val matchesStatus = when (statusFilter) {
-            "ACTIVE" -> !user.isSuspended
-            "SUSPENDED" -> user.isSuspended
-            else -> true
+    val filtered = remember(uiState.users, query, roleFilter, statusFilter) {
+        uiState.users.filter { user ->
+            val matchesQuery = query.isBlank() ||
+                user.name.contains(query, ignoreCase = true) ||
+                user.email.contains(query, ignoreCase = true) ||
+                user.collegeName.contains(query, ignoreCase = true) ||
+                user.courseName.contains(query, ignoreCase = true)
+            val matchesRole = roleFilter == null || user.role == roleFilter
+            val matchesStatus = when (statusFilter) {
+                "ACTIVE" -> !user.isSuspended
+                "SUSPENDED" -> user.isSuspended
+                else -> true
+            }
+            matchesQuery && matchesRole && matchesStatus
         }
-        matchesQuery && matchesRole && matchesStatus
     }
 
     Scaffold(
@@ -528,8 +530,8 @@ fun SuperAdminRolesScreen(
     viewModel: AdminViewModel,
     onBack: () -> Unit
 ) {
-    val pending = uiState.roleRequests.filter { it.status == "PENDING" }
-    val reviewed = uiState.roleRequests.filter { it.status != "PENDING" }
+    val pending = remember(uiState.roleRequests) { uiState.roleRequests.filter { it.status == "PENDING" } }
+    val reviewed = remember(uiState.roleRequests) { uiState.roleRequests.filter { it.status != "PENDING" } }
 
     Scaffold(
         topBar = {

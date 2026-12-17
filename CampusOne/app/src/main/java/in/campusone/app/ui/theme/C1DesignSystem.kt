@@ -124,6 +124,31 @@ object C1Spacing {
     }
 }
 
+@Immutable
+data class C1SpacingValues(
+    val halfStep: Dp,
+    val component: Dp,
+    val screenHorizontal: Dp,
+    val section: Dp,
+    val card: Dp,
+    val maxContentWidth: Dp
+)
+
+fun spacingFor(windowSize: C1WindowSize): C1SpacingValues = when (windowSize) {
+    C1WindowSize.COMPACT -> C1SpacingValues(
+        halfStep = 4.dp, component = 8.dp, screenHorizontal = 16.dp, section = 16.dp, card = 16.dp, maxContentWidth = 1120.dp
+    )
+    C1WindowSize.MEDIUM -> C1SpacingValues(
+        halfStep = 4.dp, component = 8.dp, screenHorizontal = 24.dp, section = 24.dp, card = 16.dp, maxContentWidth = 1120.dp
+    )
+    C1WindowSize.LARGE -> C1SpacingValues(
+        halfStep = 4.dp, component = 8.dp, screenHorizontal = 32.dp, section = 32.dp, card = 24.dp, maxContentWidth = 1120.dp
+    )
+    C1WindowSize.EXPANDED -> C1SpacingValues(
+        halfStep = 4.dp, component = 8.dp, screenHorizontal = 32.dp, section = 32.dp, card = 24.dp, maxContentWidth = 1120.dp
+    )
+}
+
 // ============================================================================
 // RADIUS — Component-specific corner radii
 // ============================================================================

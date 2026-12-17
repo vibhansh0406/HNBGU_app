@@ -221,20 +221,20 @@ fun OnboardingScreen(
                     when (currentStep) {
                         0 -> {
                             StepHeading(
-                                title = "Verify your campus identity.",
-                                subtitle = "Confirm the account you signed in with, then connect it to your HNBGU campus and programme."
+                                title = stringResource(R.string.onboarding_verify_title),
+                                subtitle = stringResource(R.string.onboarding_verify_subtitle)
                             )
                             Spacer(Modifier.height(C1Spacing.lg))
                             InfoStrip(
                                 icon = { Icon(Icons.Default.Lock, contentDescription = null) },
-                                text = "Google sign-in is active on this device. Confirm the campus contact details below before continuing."
+                                text = stringResource(R.string.onboarding_google_active)
                             )
                             Spacer(Modifier.height(C1Spacing.lg))
                             ProfileField(
                                 value = name,
                                 onValueChange = { name = it },
-                                label = "Student name",
-                                placeholder = "Enter your full name",
+                                label = stringResource(R.string.onboarding_student_name),
+                                placeholder = stringResource(R.string.onboarding_name_placeholder),
                                 icon = { Icon(Icons.Default.Person, contentDescription = null) },
                                 keyboardType = KeyboardType.Text
                             )
@@ -242,11 +242,11 @@ fun OnboardingScreen(
                             ProfileField(
                                 value = email,
                                 onValueChange = { email = it },
-                                label = "Google account email",
+                                label = stringResource(R.string.onboarding_google_email),
                                 placeholder = "name@example.com",
                                 icon = { Icon(Icons.Default.Email, contentDescription = null) },
                                 keyboardType = KeyboardType.Email,
-                                supportingText = if (email.isNotBlank() && !emailValid) "Enter a valid email address." else null
+                                supportingText = if (email.isNotBlank() && !emailValid) stringResource(R.string.onboarding_email_invalid) else null
                             )
                             Spacer(Modifier.height(C1Spacing.xl))
                             FieldLabel(stringResource(R.string.onboarding_select_campus))
@@ -300,14 +300,14 @@ fun OnboardingScreen(
                         }
                         else -> {
                             StepHeading(
-                                title = "Set up your academic space.",
-                                subtitle = "Choose your current semester and section so your timetable, attendance and notices stay relevant."
+                                title = stringResource(R.string.onboarding_setup_title),
+                                subtitle = stringResource(R.string.onboarding_setup_subtitle)
                             )
                             Spacer(Modifier.height(C1Spacing.lg))
                             FlagshipCard(containerColor = MaterialTheme.colorScheme.primaryContainer) {
                                 Text(stringResource(R.string.selected_programme), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.height(C1Spacing.xs))
-                                Text(courses.getOrNull(selectedCourseIndex)?.second ?: "Programme not selected", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                Text(courses.getOrNull(selectedCourseIndex)?.second ?: stringResource(R.string.onboarding_programme_not_selected), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
                                 Text(selectedCampus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f))
                             }
                             Spacer(Modifier.height(C1Spacing.xl))
@@ -334,7 +334,7 @@ fun OnboardingScreen(
                                     FilterChip(
                                         selected = selectedSection == section,
                                         onClick = { selectedSection = section },
-                                        label = { Text("Section $section") },
+                                        label = { Text(stringResource(R.string.onboarding_section_letter, section)) },
                                         modifier = Modifier.weight(1f)
                                     )
                                 }
@@ -343,7 +343,7 @@ fun OnboardingScreen(
                             if (isOwner) {
                                 InfoStrip(
                                     icon = { Icon(Icons.Default.Shield, contentDescription = null) },
-                                    text = "Owner account detected. Administrative access is assigned by the server."
+                                    text = stringResource(R.string.onboarding_owner_note)
                                 )
                             } else {
                                 FieldLabel(stringResource(R.string.onboarding_role))
@@ -372,7 +372,7 @@ fun OnboardingScreen(
                             Spacer(Modifier.height(C1Spacing.md))
                             InfoStrip(
                                 icon = { Icon(Icons.Default.Lock, contentDescription = null) },
-                                text = "Academic details are saved to your campus profile. Reminder and offline-storage preferences can be changed later in Settings."
+                                text = stringResource(R.string.onboarding_saved_note)
                             )
                         }
                     }

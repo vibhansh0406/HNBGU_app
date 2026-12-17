@@ -37,6 +37,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -93,7 +94,13 @@ fun AssignmentsScreen(
     var assignmentQuery by rememberSaveable { mutableStateOf("") }
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
 
-    val now = System.currentTimeMillis()
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(60_000)
+            now = System.currentTimeMillis()
+        }
+    }
     val endOfToday = now + 24 * 3_600_000L
     val isCrOrModerator = uiState.profile.role == UserRole.CR || uiState.profile.role == UserRole.MODERATOR
 
@@ -111,21 +118,31 @@ fun AssignmentsScreen(
         }
     }
 
-    val sharedNotAdded = uiState.assignments.filter { it.isSharedByCrOrTeacher && !it.isAddedToPersonalList }
-    val personalTasks = uiState.assignments.filter { it.isAddedToPersonalList }
-    val pendingCount = personalTasks.count { !it.isCompleted }
-    val overdueCount = personalTasks.count { !it.isCompleted && it.dueDateEpochMillis < now }
-    val completedCount = personalTasks.count { it.isCompleted }
-
-    val filteredTasks = (when (selectedTab) {
-        0 -> personalTasks.filter { !it.isCompleted && it.dueDateEpochMillis in now..endOfToday }
-        1 -> personalTasks.filter { !it.isCompleted && it.dueDateEpochMillis > endOfToday }
-        2 -> personalTasks.filter { !it.isCompleted && it.dueDateEpochMillis < now }
-        else -> personalTasks.filter { it.isCompleted }
-    }).filter { task ->
-        assignmentQuery.isBlank() || task.title.contains(assignmentQuery, ignoreCase = true) || task.subjectTag.contains(assignmentQuery, ignoreCase = true)
+    val sharedNotAdded = remember(uiState.assignments) {
+        uiState.assignments.filter { it.isSharedByCrOrTeacher && !it.isAddedToPersonalList }
     }
-    val nextDeadline = personalTasks.filter { !it.isCompleted && it.dueDateEpochMillis >= now }.minByOrNull { it.dueDateEpochMillis }
+    val personalTasks = remember(uiState.assignments) {
+        uiState.assignments.filter { it.isAddedToPersonalList }
+    }
+    val pendingCount = remember(personalTasks) { personalTasks.count { !it.isCompleted } }
+    val overdueCount = remember(personalTasks, now) {
+        personalTasks.count { !it.isCompleted && it.dueDateEpochMillis < now }
+    }
+    val completedCount = remember(personalTasks) { personalTasks.count { it.isCompleted } }
+
+    val filteredTasks = remember(personalTasks, selectedTab, assignmentQuery, now) {
+        (when (selectedTab) {
+            0 -> personalTasks.filter { !it.isCompleted && it.dueDateEpochMillis in now..endOfToday }
+            1 -> personalTasks.filter { !it.isCompleted && it.dueDateEpochMillis > endOfToday }
+            2 -> personalTasks.filter { !it.isCompleted && it.dueDateEpochMillis < now }
+            else -> personalTasks.filter { it.isCompleted }
+        }).filter { task ->
+            assignmentQuery.isBlank() || task.title.contains(assignmentQuery, ignoreCase = true) || task.subjectTag.contains(assignmentQuery, ignoreCase = true)
+        }
+    }
+    val nextDeadline = remember(personalTasks, now) {
+        personalTasks.filter { !it.isCompleted && it.dueDateEpochMillis >= now }.minByOrNull { it.dueDateEpochMillis }
+    }
     val completionRate = if (personalTasks.isEmpty()) "—" else "${(completedCount * 100) / personalTasks.size}%"
 
     val listState = rememberLazyListState()
@@ -546,7 +563,7 @@ private fun AddAssignmentDialog(
         postToSection: Boolean
     ) -> Unit
 ) {
-    var subjectTag by rememberSaveable { mutableStateOf("OS • CS302") }
+    var subjectTag by rememberSaveable { mutableStateOf("") }
     var title by rememberSaveable { mutableStateOf("") }
     var desc by rememberSaveable { mutableStateOf("") }
     var priority by rememberSaveable { mutableStateOf("HIGH") }
