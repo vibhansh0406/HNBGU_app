@@ -387,6 +387,7 @@ fun TimetableScreen(
 
 private const val CALENDAR_PAGE_COUNT = 1200
 private const val CALENDAR_BASE_PAGE = 600
+private val CALENDAR_CELL_HEIGHT = 48.dp
 
 private fun calendarTypeOf(raw: String): String = raw.uppercase().let {
     if (it == "EXAM" || it == "DEADLINE" || it == "HOLIDAY") it else "OTHER"
