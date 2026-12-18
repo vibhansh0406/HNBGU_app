@@ -269,7 +269,7 @@
     <string name="home_later_today">Later today</string>
     <string name="home_view_timetable_hint">Tap to view the full timetable</string>
     <string name="home_quick_actions">Quick actions</string>
-    <string name="home_announcements">Announcements</string>
+    <string name="home_announcements">Latest notices</string>
     <string name="home_view_all">View all</string>
     <string name="home_pinned">Pinned</string>
     <string name="home_announcements_error">Couldn\u2019t load announcements</string>
@@ -399,10 +399,10 @@
     <string name="community_loading">Loading community…</string>
     <string name="community_more">Load older posts</string>
     <string name="notifications_title">Notifications</string>
-    <string name="notifications_subtitle">Replies, likes, mentions, notices and assignments</string>
+    <string name="notifications_subtitle">Academic and campus updates</string>
     <string name="notifications_mark_all">Mark all read</string>
     <string name="notifications_empty_title">You\'re all caught up</string>
-    <string name="notifications_empty_message">New replies, notices and assignment alerts will appear here.</string>
+    <string name="notifications_empty_message">New notices, class reminders and deadline alerts will appear here.</string>
     <string name="notifications_unread">Unread</string>
     <string name="notifications_filter_all">All</string>
     <string name="notifications_filter_academic">Academic</string>

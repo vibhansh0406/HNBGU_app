@@ -3,12 +3,7 @@ package `in`.campusone.app.ui.screens
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -51,7 +46,6 @@ import `in`.campusone.app.domain.usecase.SlotLiveState
 import `in`.campusone.app.domain.usecase.TimetableEngine
 import `in`.campusone.app.domain.model.TimetableSlot
 import `in`.campusone.app.ui.components.C1SurfaceCard
-import `in`.campusone.app.ui.components.ridgeBackdrop
 import `in`.campusone.app.ui.motion.LocalReducedMotion
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.viewmodel.CoreUiState
@@ -79,11 +73,6 @@ fun NextClassHero(
         contentPadding = PaddingValues(0.dp)
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .ridgeBackdrop(color = onColor.copy(alpha = 0.10f))
-            )
             Column(
                 modifier = Modifier
                     .padding(C1Spacing.xl)
@@ -98,7 +87,7 @@ fun NextClassHero(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)
                     ) {
-                        if (next?.isOngoing == true && !reduced) {
+                        if (next?.isOngoing == true) {
                             LiveDot(color = onColor)
                         } else {
                             Icon(
@@ -204,30 +193,12 @@ fun NextClassHero(
     }
 }
 
-/** Pulsing dot for "happening now". The only idle loop on Home, and it means something. */
+/** A quiet marker for a class in progress; the countdown carries the live information. */
 @Composable
 private fun LiveDot(color: Color) {
-    val reduced = LocalReducedMotion.current
-    val transition = rememberInfiniteTransition(label = "liveDot")
-    val ring by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1600, easing = LinearOutSlowInEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "liveRing"
-    )
     Canvas(modifier = Modifier.size(18.dp)) {
-        val core = 4.dp.toPx()
-        if (!reduced) {
-            drawCircle(
-                color = color.copy(alpha = 0.35f * (1f - ring)),
-                radius = core + ring * 7.dp.toPx(),
-                center = center
-            )
-        }
-        drawCircle(color = color, radius = core, center = center)
+        drawCircle(color = color.copy(alpha = 0.25f), radius = 8.dp.toPx())
+        drawCircle(color = color, radius = 4.dp.toPx())
     }
 }
 

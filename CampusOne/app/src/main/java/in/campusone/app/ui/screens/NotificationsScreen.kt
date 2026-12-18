@@ -20,6 +20,12 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Attachment
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.filled.Assignment
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.EventNote
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -75,16 +81,18 @@ import java.util.Locale
 
 private enum class NotificationFilter(val labelRes: Int) {
     ALL(R.string.notifications_filter_all),
+    UNREAD(R.string.notifications_unread),
     ACADEMIC(R.string.notifications_filter_academic),
     NOTICES(R.string.notifications_filter_notices),
     DEADLINES(R.string.notifications_filter_deadlines);
 
     fun matches(item: AppNotification): Boolean = when (this) {
         ALL -> true
-        ACADEMIC -> item.type.contains("class", true) || item.type.contains("academic", true) ||
+        UNREAD -> !item.isRead
+        ACADEMIC -> item.targetType.uppercase() in setOf("CLASS", "TIMETABLE", "ASSIGNMENT", "EXAM", "RESOURCE", "STUDY_MATERIAL") || item.type.contains("class", true) || item.type.contains("academic", true) ||
             item.type.contains("assignment", true) || item.type.contains("exam", true)
-        NOTICES -> item.type.contains("notice", true) || item.type.contains("circular", true)
-        DEADLINES -> item.type.contains("deadline", true) || item.type.contains("assignment", true)
+        NOTICES -> item.targetType.equals("NOTICE", true) || item.type.contains("notice", true) || item.type.contains("circular", true)
+        DEADLINES -> item.targetType.equals("ASSIGNMENT", true) || item.type.contains("deadline", true) || item.type.contains("assignment", true)
     }
 }
 
@@ -171,13 +179,12 @@ fun NotificationsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                if (unread > 0) {
-                    C1IconButton(
-                        onClick = viewModel::markAllNotificationsRead,
-                        contentDescription = stringResource(R.string.notifications_mark_all)
-                    ) {
-                        Icon(Icons.Default.DoneAll, contentDescription = null)
-                    }
+                C1IconButton(
+                    onClick = viewModel::markAllNotificationsRead,
+                    enabled = unread > 0,
+                    contentDescription = stringResource(R.string.notifications_mark_all)
+                ) {
+                    Icon(Icons.Default.DoneAll, contentDescription = null)
                 }
             }
             if (notifications.isNotEmpty()) {
@@ -188,10 +195,10 @@ fun NotificationsScreen(
                     horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)
                 ) {
                     items(NotificationFilter.entries, key = { it.name }) { entry ->
-                        val label = if (entry == NotificationFilter.ALL) {
-                            stringResource(entry.labelRes) + " (" + notifications.size + ")"
-                        } else {
-                            stringResource(entry.labelRes)
+                        val label = when (entry) {
+                            NotificationFilter.ALL -> stringResource(entry.labelRes) + " (" + notifications.size + ")"
+                            NotificationFilter.UNREAD -> stringResource(entry.labelRes) + " (" + unread + ")"
+                            else -> stringResource(entry.labelRes)
                         }
                         C1FilterChip(
                             label = label,
@@ -299,6 +306,7 @@ fun NotificationsScreen(
                                     items(entries, key = { it.id }, contentType = { "notification" }) { notification ->
                                         NotificationRow(
                                             notification = notification,
+                                            today = today,
                                             onClick = {
                                                 viewModel.markNotificationRead(notification.id)
                                                 onNavigate(notification.targetType, notification.targetId)
@@ -322,19 +330,28 @@ fun NotificationsScreen(
 }
 
 @Composable
-private fun NotificationRow(notification: AppNotification, onClick: () -> Unit) {
+private fun NotificationRow(notification: AppNotification, today: LocalDate, onClick: () -> Unit) {
     val extended = extendedColors
-    val type = notification.type.lowercase()
-    val iconBg = when {
-        type.contains("assignment") || type.contains("deadline") -> extended.warningContainer
-        type.contains("notice") || type.contains("exam") -> extended.infoContainer
-        type.contains("attendance") -> MaterialTheme.colorScheme.primaryContainer
+    val target = notification.targetType.trim().uppercase(Locale.ROOT)
+    val (categoryIcon, categoryLabel) = when (target) {
+        "NOTICE" -> Icons.Default.Campaign to R.string.nav_notices
+        "ASSIGNMENT" -> Icons.Default.Assignment to R.string.assignments_title
+        "CLASS", "TIMETABLE" -> Icons.Default.Schedule to R.string.nav_timetable
+        "EXAM" -> Icons.Default.EventNote to R.string.cmd_exams
+        "EVENT", "CLUB" -> Icons.Default.Event to R.string.events_clubs
+        "RESOURCE", "STUDY_MATERIAL" -> Icons.Default.Description to R.string.notes_pyq
+        else -> Icons.Default.Notifications to R.string.notifications_default_type
+    }
+    val iconBg = when (target) {
+        "ASSIGNMENT", "EXAM" -> extended.warningContainer
+        "NOTICE" -> extended.infoContainer
+        "CLASS", "TIMETABLE" -> MaterialTheme.colorScheme.primaryContainer
         else -> MaterialTheme.colorScheme.surfaceVariant
     }
-    val timeLabel = remember(notification.createdAtMillis) {
-        Instant.ofEpochMilli(notification.createdAtMillis)
-            .atZone(ZoneId.systemDefault())
-            .format(DateTimeFormatter.ofPattern("hh:mm a", Locale.getDefault()))
+    val timeLabel = remember(notification.createdAtMillis, today) {
+        val dateTime = Instant.ofEpochMilli(notification.createdAtMillis).atZone(ZoneId.systemDefault())
+        val pattern = if (dateTime.toLocalDate() >= today.minusDays(1)) "hh:mm a" else "d MMM · hh:mm a"
+        dateTime.format(DateTimeFormatter.ofPattern(pattern, Locale.getDefault()))
     }
     C1SurfaceCard(
         onClick = onClick,
@@ -358,7 +375,7 @@ private fun NotificationRow(notification: AppNotification, onClick: () -> Unit) 
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Default.Notifications,
+                    imageVector = categoryIcon,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.secondary,
                     modifier = Modifier.size(C1Spacing.xl)
@@ -370,7 +387,7 @@ private fun NotificationRow(notification: AppNotification, onClick: () -> Unit) 
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = notification.type.replace('_', ' ').ifBlank { stringResource(R.string.notifications_default_type) },
+                        text = stringResource(categoryLabel),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = FontWeight.SemiBold,

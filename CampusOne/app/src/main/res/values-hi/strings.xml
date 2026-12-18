@@ -296,7 +296,7 @@
     <string name="home_later_today">आज बाद में</string>
     <string name="home_view_timetable_hint">पूरी समय-सारणी देखने के लिए टैप करें</string>
     <string name="home_quick_actions">त्वरित क्रियाएं</string>
-    <string name="home_announcements">घोषणाएं</string>
+    <string name="home_announcements">नवीनतम सूचनाएं</string>
     <string name="home_view_all">सभी देखें</string>
     <string name="home_pinned">पिन किया</string>
     <string name="home_announcements_error">घोषणाएं लोड नहीं हो सकीं</string>
@@ -398,10 +398,10 @@
     <string name="community_loading">समुदाय लोड हो रहा है…</string>
     <string name="community_more">पुरानी पोस्ट लोड करें</string>
     <string name="notifications_title">सूचनाएँ</string>
-    <string name="notifications_subtitle">उत्तर, पसंद, उल्लेख, नोटिस और असाइनमेंट</string>
+    <string name="notifications_subtitle">शैक्षणिक और कैंपस अपडेट</string>
     <string name="notifications_mark_all">सभी पढ़ी हुई चिह्नित करें</string>
     <string name="notifications_empty_title">आप सब पढ़ चुके हैं</string>
-    <string name="notifications_empty_message">नए उत्तर, नोटिस और असाइनमेंट अलर्ट यहाँ दिखेंगे।</string>
+    <string name="notifications_empty_message">नई सूचनाएं, कक्षा रिमाइंडर और समय-सीमाएं यहां दिखाई देंगी।</string>
     <string name="notifications_unread">अपठित</string>
     <string name="notifications_filter_all">सभी</string>
     <string name="notifications_filter_academic">शैक्षणिक</string>

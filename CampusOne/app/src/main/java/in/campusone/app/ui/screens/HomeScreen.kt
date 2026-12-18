@@ -1,8 +1,6 @@
 package `in`.campusone.app.ui.screens
 
 import `in`.campusone.app.ui.theme.c1ScreenBackground
-import `in`.campusone.app.ui.motion.c1Tilt
-import `in`.campusone.app.ui.motion.c1ScrollParallax
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -66,7 +64,6 @@ import `in`.campusone.app.ui.components.C1Tone
 import `in`.campusone.app.ui.theme.C1Radius
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.theme.C1WindowSize
-import `in`.campusone.app.ui.motion.sessionEntrance
 import `in`.campusone.app.ui.theme.extendedColors
 import `in`.campusone.app.ui.theme.windowSize
 import `in`.campusone.app.ui.viewmodel.CoreUiState
@@ -108,7 +105,6 @@ fun HomeScreen(
             .c1ScreenBackground()
     ) {
         FlagshipAppHeader(
-            campusName = uiState.profile.collegeName,
             userName = uiState.profile.name,
             avatarUrl = uiState.avatarUrl,
             onNotifications = onOpenNotifications,
@@ -130,22 +126,14 @@ fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(C1Spacing.sectionGap(ws))
         ) {
             item(key = "header") {
-                Box(Modifier.sessionEntrance("home.header", 0)) {
-                    HomeHeader(
-                        uiState = uiState
-                    )
-                }
+                HomeHeader(uiState = uiState)
             }
             item(key = "overview") {
                 val hero: @Composable () -> Unit = {
-                    Box(Modifier.sessionEntrance("home.hero", 1).c1ScrollParallax(homeListState, itemIndex = 1).c1Tilt()) {
-                        NextClassHero(uiState = uiState, onOpenTimetable = onOpenTimetable)
-                    }
+                    NextClassHero(uiState = uiState, onOpenTimetable = onOpenTimetable)
                 }
                 val standing: @Composable () -> Unit = {
-                    Box(Modifier.sessionEntrance("home.att", 2)) {
-                        AttendanceSummaryCard(uiState.overallInsight, onOpenAttendance)
-                    }
+                    AttendanceSummaryCard(uiState.overallInsight, onOpenAttendance)
                 }
                 if (wide) {
                     Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.lg)) {
@@ -162,6 +150,15 @@ fun HomeScreen(
             item(key = "quick_actions") {
                 QuickActionsSection(onOpenMore, onOpenCalendar)
             }
+            item(key = "announcements") {
+                AnnouncementsSection(
+                    uiState = uiState,
+                    dataRefreshError = dataRefreshError,
+                    onOpenNotice = onOpenNotice,
+                    onOpenNotices = onOpenNotices,
+                    onRetryRefresh = onRetryRefresh
+                )
+            }
             if (studyRefreshError) {
                 item(key = "study_refresh") { SavedContentBanner(onRefresh) }
             }
@@ -175,17 +172,8 @@ fun HomeScreen(
                     )
                 }
             }
-            if (uiState.todaySchedule.any { it.state != SlotLiveState.COMPLETED }) {
+            if (remainingAfterHero(uiState).isNotEmpty()) {
                 item(key = "today_schedule") { TodaySchedulePreview(uiState, onOpenTimetable) }
-            }
-            item(key = "announcements") {
-                AnnouncementsSection(
-                    uiState = uiState,
-                    dataRefreshError = dataRefreshError,
-                    onOpenNotice = onOpenNotice,
-                    onOpenNotices = onOpenNotices,
-                    onRetryRefresh = onRetryRefresh
-                )
             }
             if (campusEvents.any { it.isApproved && it.eventEpochMillis >= nowMillis }) {
                 item(key = "campus_buzz") {
@@ -230,12 +218,17 @@ private fun HomeHeader(uiState: CoreUiState) {
     }
 }
 
+/** The hero already owns the current/next class; never repeat it in the preview. */
+private fun remainingAfterHero(uiState: CoreUiState) = uiState.todaySchedule.filter {
+    it.state != SlotLiveState.COMPLETED && it.slot.id != uiState.nextClass?.takeIf { next -> next.isToday }?.slot?.id
+}
+
 @Composable
 private fun TodaySchedulePreview(uiState: CoreUiState, onOpenTimetable: () -> Unit) {
-    val remaining = uiState.todaySchedule.filter { it.state != SlotLiveState.COMPLETED }
+    val remaining = remainingAfterHero(uiState)
     Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
         C1SectionHeader(
-            title = stringResource(R.string.timetable_today),
+            title = stringResource(R.string.home_later_today),
             actionLabel = stringResource(R.string.home_view_all),
             onAction = onOpenTimetable
         )
@@ -397,6 +390,7 @@ private fun AnnouncementsSection(
         uiState.notices
             .sortedWith(
                 compareByDescending<NoticeItem> { it.isPinned }
+                    .thenByDescending { !it.isRead }
                     .thenByDescending { it.createdAtMillis }
             )
             .take(3)

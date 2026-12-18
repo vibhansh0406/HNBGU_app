@@ -89,6 +89,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.setValue
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -145,16 +146,14 @@ import `in`.campusone.app.ui.components.C1Tone
 import `in`.campusone.app.ui.components.C1SkeletonRows
 import `in`.campusone.app.ui.components.C1ErrorState
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import `in`.campusone.app.ui.components.LocalOpenCommandPalette
 import `in`.campusone.app.ui.components.HubActionCard
 import `in`.campusone.app.ui.components.HubGroupCard
 import `in`.campusone.app.ui.components.HubListRow
-import `in`.campusone.app.ui.components.HubProfileStrip
 import `in`.campusone.app.ui.components.HubRowItem
-import `in`.campusone.app.ui.components.HubSearchEntry
 import `in`.campusone.app.ui.components.HubTileGrid
 import `in`.campusone.app.ui.components.HubTileItem
 import `in`.campusone.app.ui.motion.sharedAxisX
+import `in`.campusone.app.ui.motion.LocalReducedMotion
 import `in`.campusone.app.ui.viewmodel.CommunityViewModel
 import `in`.campusone.app.ui.viewmodel.CoreViewModel
 import `in`.campusone.app.ui.viewmodel.StudyAndCampusUiState
@@ -211,10 +210,20 @@ fun MoreHubScreen(
     onFocusAssignmentConsumed: () -> Unit = {}
 ) {
     var activeScreen by rememberSaveable { mutableStateOf(MoreSubScreen.HUB) }
-    val onNavigate = { screen: MoreSubScreen -> activeScreen = screen }
+    val childStates = rememberSaveableStateHolder()
+    val reducedMotion = LocalReducedMotion.current
+    val openInbox = LocalOpenInbox.current
+    val openProfile = LocalOpenProfile.current
+    val onNavigate: (MoreSubScreen) -> Unit = { screen ->
+        when {
+            screen == MoreSubScreen.NOTIFICATIONS && openInbox != null -> openInbox()
+            screen == MoreSubScreen.PROFILE && openProfile != null -> openProfile()
+            else -> activeScreen = screen
+        }
+    }
     LaunchedEffect(deepLink) {
         if (deepLink != null) {
-            activeScreen = deepLink
+            onNavigate(deepLink)
             onDeepLinkConsumed()
         }
     }
@@ -228,11 +237,12 @@ fun MoreHubScreen(
     }
     AnimatedContent(
         targetState = activeScreen,
-        transitionSpec = sharedAxisX { from, to ->
+        transitionSpec = sharedAxisX(reducedMotion) { from, to ->
             to != MoreSubScreen.HUB && screenParent[from] != to
         },
         label = "moreHub"
     ) { screen ->
+        childStates.SaveableStateProvider(screen.name) {
         MoreHubBody(
             activeScreen = screen,
             onNavigate = onNavigate,
@@ -252,6 +262,7 @@ fun MoreHubScreen(
             focusAssignmentId = focusAssignmentId,
             onFocusAssignmentConsumed = onFocusAssignmentConsumed
         )
+        }
     }
 }
 
@@ -414,21 +425,17 @@ private fun MoreHubBody(
     if (activeScreen == MoreSubScreen.HUB || activeScreen == MoreSubScreen.COMMUNITY) {
         val ws = windowSize
         val profile = coreState.profile
-        val greeting = when {
-            profile.name.isNotBlank() -> stringResource(R.string.home_greeting, profile.name)
-            else -> stringResource(R.string.hub_greeting_default)
-        }
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 
         ) {
             FlagshipAppHeader(
-                campusName = profile.collegeName,
                 userName = profile.name,
                 avatarUrl = coreState.avatarUrl,
                 onNotifications = { onNavigate(MoreSubScreen.NOTIFICATIONS) },
-                onProfile = { onNavigate(MoreSubScreen.PROFILE) }
+                onProfile = { onNavigate(MoreSubScreen.PROFILE) },
+                pageTitle = stringResource(R.string.nav_more)
             )
             PullToRefreshBox(isRefreshing = uiState.isLoading, onRefresh = viewModel::refreshStudyAndCampus, modifier = Modifier.weight(1f)) {
             LazyColumn(
@@ -440,31 +447,6 @@ private fun MoreHubBody(
                 verticalArrangement = Arrangement.spacedBy(C1Spacing.xl)
             ) {
             if (uiState.dataRefreshError) item(key = "sync") { SavedContentBanner(viewModel::refreshStudyAndCampus) }
-            // ===== Identity =====
-            item {
-                HubProfileStrip(
-                    name = profile.name.ifBlank { stringResource(R.string.hub_greeting_default) },
-                    detail = stringResource(R.string.hub_profile_detail, profile.semester, profile.section, profile.courseName),
-                    avatar = {
-                        C1Avatar(
-                            name = profile.name,
-                            size = 48.dp,
-                            imageUrl = coreState.avatarUrl,
-                            fontSize = 20
-                        )
-                    },
-                    onClick = { onNavigate(MoreSubScreen.PROFILE) }
-                )
-            }
-
-            // ===== One search entry for everything =====
-            item {
-                val openPalette = LocalOpenCommandPalette.current
-                if (openPalette != null) {
-                    HubSearchEntry(hint = stringResource(R.string.hub_search_hint), onClick = openPalette)
-                }
-            }
-
             // ===== Study =====
             item { C1SectionHeader(title = stringResource(R.string.cmd_group_study)) }
             item {
@@ -519,38 +501,6 @@ private fun MoreHubBody(
                 )
             }
 
-            // ===== Account =====
-            item { C1SectionHeader(title = stringResource(R.string.hub_account)) }
-            item {
-                HubGroupCard(
-                    rows = listOf(
-                        HubRowItem(
-                            title = stringResource(R.string.profile_title),
-                            subtitle = stringResource(R.string.profile_subtitle),
-                            icon = Icons.Default.Person,
-                            onClick = { onNavigate(MoreSubScreen.PROFILE) }
-                        ),
-                        HubRowItem(
-                            title = stringResource(R.string.hub_settings_title),
-                            subtitle = stringResource(R.string.hub_settings_subtitle),
-                            icon = Icons.Default.Settings,
-                            onClick = { onNavigate(MoreSubScreen.SETTINGS) }
-                        ),
-                        HubRowItem(
-                            title = stringResource(R.string.privacy_policy),
-                            icon = Icons.Default.PrivacyTip,
-                            onClick = { onNavigate(MoreSubScreen.PRIVACY_POLICY) }
-                        ),
-                        HubRowItem(
-                            title = stringResource(R.string.hub_sign_out_title),
-                            icon = Icons.Default.Logout,
-                            tint = MaterialTheme.colorScheme.error,
-                            onClick = { showLogoutConfirm = true }
-                        )
-                    )
-                )
-            }
-
             // ===== Administration (authorized users only) =====
             if (isSuperAdmin || isAdminOrStaff) {
                 item {
@@ -591,6 +541,38 @@ private fun MoreHubBody(
                         }
                     }
                 }
+            }
+
+            // ===== Account =====
+            item { C1SectionHeader(title = stringResource(R.string.hub_account)) }
+            item {
+                HubGroupCard(
+                    rows = listOf(
+                        HubRowItem(
+                            title = stringResource(R.string.profile_title),
+                            subtitle = stringResource(R.string.profile_subtitle),
+                            icon = Icons.Default.Person,
+                            onClick = { onNavigate(MoreSubScreen.PROFILE) }
+                        ),
+                        HubRowItem(
+                            title = stringResource(R.string.hub_settings_title),
+                            subtitle = stringResource(R.string.hub_settings_subtitle),
+                            icon = Icons.Default.Settings,
+                            onClick = { onNavigate(MoreSubScreen.SETTINGS) }
+                        ),
+                        HubRowItem(
+                            title = stringResource(R.string.privacy_policy),
+                            icon = Icons.Default.PrivacyTip,
+                            onClick = { onNavigate(MoreSubScreen.PRIVACY_POLICY) }
+                        ),
+                        HubRowItem(
+                            title = stringResource(R.string.hub_sign_out_title),
+                            icon = Icons.Default.Logout,
+                            tint = MaterialTheme.colorScheme.error,
+                            onClick = { showLogoutConfirm = true }
+                        )
+                    )
+                )
             }
 
             // ===== Role Request (students only) =====

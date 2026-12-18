@@ -33,8 +33,11 @@ import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -51,6 +54,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.core.spring
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -62,9 +66,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -96,7 +101,6 @@ import `in`.campusone.app.ui.components.C1IconButton
 import `in`.campusone.app.ui.components.C1FilterChip
 import `in`.campusone.app.ui.components.C1StatusChip
 import `in`.campusone.app.ui.components.C1Tone
-import `in`.campusone.app.ui.components.rememberTitleCollapse
 import `in`.campusone.app.ui.viewmodel.CommunityViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.LaunchedEffect
@@ -129,9 +133,12 @@ private val FlagshipCanvas: Color
 private val FlagshipLine: Color
     @Composable get() = MaterialTheme.colorScheme.outlineVariant
 
+/** One global notification destination, regardless of the screen the bell is on. */
+internal val LocalOpenInbox = compositionLocalOf<(() -> Unit)?> { null }
+internal val LocalOpenProfile = compositionLocalOf<(() -> Unit)?> { null }
+
 @Composable
 fun FlagshipAppHeader(
-    campusName: String,
     userName: String = "",
     avatarUrl: String? = null,
     onNotifications: () -> Unit = {},
@@ -139,133 +146,77 @@ fun FlagshipAppHeader(
     showActions: Boolean = true,
     showNotifications: Boolean = true,
     unreadCount: Int = LocalInboxCount.current,
-    collapsedTitle: String? = null,
-    collapseProgress: () -> Float = { 0f }
+    pageTitle: String? = null
 ) {
     val ws = windowSize
-    val campusLabel = if (campusName.isBlank()) stringResource(R.string.campus_default) else campusName
+    val openInbox = LocalOpenInbox.current ?: onNotifications
+    val openProfile = LocalOpenProfile.current ?: onProfile
     val notificationsLabel = if (unreadCount > 0) stringResource(R.string.header_unread, unreadCount)
         else stringResource(R.string.notifications_title)
-    val profileLabel = stringResource(R.string.home_open_profile)
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
             .heightIn(min = 64.dp)
-            .padding(horizontal = C1Spacing.pagePadding(ws), vertical = 8.dp),
+            .padding(horizontal = C1Spacing.pagePadding(ws), vertical = C1Spacing.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(C1Radius.tile)
-                .background(CampusOneBrandGreen)
-                .graphicsLayer {
-                    scaleX = 1f - 0.4f * collapseProgress()
-                    scaleY = 1f - 0.4f * collapseProgress()
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            androidx.compose.foundation.Image(
-                painter = painterResource(R.drawable.ic_campusone_c_mark),
-                contentDescription = null,
-                modifier = Modifier.size(23.dp),
-                colorFilter = ColorFilter.tint(Color.White)
-            )
-        }
-        Spacer(Modifier.width(C1Spacing.sm))
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Box {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.graphicsLayer { alpha = 1f - collapseProgress() }
-                ) {
-                    Text(
-                        stringResource(R.string.app_name),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = FlagshipBrand
-                    )
-
-                }
-                collapsedTitle?.let { title ->
-                    Text(
-                        title,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = FlagshipBrand,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .align(Alignment.CenterStart)
-                            .graphicsLayer { alpha = collapseProgress() }
-                    )
-                }
+        // Home owns the brand lockup. Other tabs name their destination instead.
+        if (pageTitle == null) {
+            Box(
+                modifier = Modifier.size(36.dp).clip(C1Radius.tile).background(CampusOneBrandGreen),
+                contentAlignment = Alignment.Center
+            ) {
+                androidx.compose.foundation.Image(
+                    painter = painterResource(R.drawable.ic_campusone_c_mark),
+                    contentDescription = null,
+                    modifier = Modifier.size(23.dp),
+                    colorFilter = ColorFilter.tint(Color.White)
+                )
             }
-            Text(
-                campusLabel,
-                style = MaterialTheme.typography.labelSmall,
-                color = FlagshipMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.graphicsLayer { alpha = 1f - collapseProgress() }
-            )
+            Spacer(Modifier.width(C1Spacing.sm))
         }
+        Text(
+            text = pageTitle ?: stringResource(R.string.app_name),
+            modifier = Modifier.weight(1f).semantics { heading() },
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = if (pageTitle == null) FlagshipBrand else MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
         if (showActions) {
             LocalOpenCommandPalette.current?.let { openPalette ->
-                C1IconButton(onClick = openPalette, contentDescription = stringResource(R.string.cmd_open), modifier = Modifier.size(C1Height.touch)) {
-                    Icon(
-                        Icons.Default.Search,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(23.dp)
-                    )
+                C1IconButton(onClick = openPalette, contentDescription = stringResource(R.string.cmd_open)) {
+                    Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(23.dp))
                 }
             }
             if (showNotifications) {
-                Box(modifier = Modifier.size(C1Height.touch)) {
-                    C1IconButton(
-                        onClick = onNotifications,
-                        contentDescription = notificationsLabel,
-                        modifier = Modifier.fillMaxSize()
+                C1IconButton(onClick = openInbox, contentDescription = notificationsLabel) {
+                    BadgedBox(
+                        badge = {
+                            if (unreadCount > 0) {
+                                Badge {
+                                    Text(
+                                        text = if (unreadCount > 99) "99+" else unreadCount.toString(),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.clearAndSetSemantics { }
+                                    )
+                                }
+                            }
+                        }
                     ) {
                         Icon(
-                            Icons.Default.Notifications,
+                            if (unreadCount > 0) Icons.Default.Notifications else Icons.Outlined.Notifications,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(23.dp)
                         )
                     }
-                    if (unreadCount > 0) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(top = C1Spacing.xs, end = C1Spacing.xs)
-                                .widthIn(min = C1Spacing.lg)
-                                .heightIn(min = C1Spacing.lg)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.error),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                modifier = Modifier.padding(horizontal = C1Spacing.xs),
-                                maxLines = 1,
-                                text = if (unreadCount > 99) "99+" else unreadCount.toString(),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onError,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
                 }
             }
-            C1IconButton(
-                onClick = onProfile,
-                contentDescription = profileLabel,
-                modifier = Modifier
-                    .size(C1Height.touch)
-            ) {
+            C1IconButton(onClick = openProfile, contentDescription = stringResource(R.string.home_open_profile)) {
                 C1Avatar(
                     name = userName,
                     size = 32.dp,
@@ -457,17 +408,14 @@ fun FlagshipAttendanceScreen(
         uiState.recentAttendanceLogs.groupBy { runCatching { LocalDate.parse(it.dateIso) }.getOrNull() }
     }
     val listState = rememberLazyListState()
-    val collapseProgress = rememberTitleCollapse(listState)
 
     Column(modifier = Modifier.fillMaxSize().background(FlagshipCanvas)) {
         FlagshipAppHeader(
-            campusName = uiState.profile.collegeName,
             userName = uiState.profile.name,
             avatarUrl = uiState.avatarUrl,
             onNotifications = onOpenNotifications,
             onProfile = onOpenProfile,
-            collapsedTitle = stringResource(R.string.attendance_page_title),
-            collapseProgress = collapseProgress
+            pageTitle = stringResource(R.string.attendance_page_title)
         )
         val ws = windowSize
         val contentState = when {
