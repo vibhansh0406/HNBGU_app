@@ -479,4 +479,5 @@
     <string name="cal_empty_message">सत्यापित होने के बाद परीक्षा, अंतिम तिथियाँ और छुट्टियाँ यहाँ दिखेंगी।</string>
     <plurals name="cal_item_count"><item quantity="one">%1$d आइटम</item><item quantity="other">%1$d आइटम</item></plurals>
     <plurals name="cal_event_count"><item quantity="one">%1$d इवेंट</item><item quantity="other">%1$d इवेंट</item></plurals>
+    <string name="material_download_failed">फ़ाइल ऑफ़लाइन सेव नहीं हो सकी</string>
 </resources>

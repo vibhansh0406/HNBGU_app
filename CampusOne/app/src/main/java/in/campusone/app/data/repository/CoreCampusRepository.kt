@@ -212,14 +212,12 @@ class CoreCampusRepository @Inject constructor(
         runCatching { authManager.ensureFreshToken() }
         if (!supabaseSync.isSyncedEnabled()) return
 
-        // Read state is independent of notice content fingerprints. This also
-        // restores reads on an in-place login and retries any offline uploads.
-        syncNoticeReadStates(uid)
-
         if (!forceRefresh &&
             SyncPolicy.withinCheckInterval(now, syncStateStore.lastCheckAt(coreKey))
         ) return
 
+        // Allow forced refresh and account changes, coalesce repeat opens.
+        syncNoticeReadStates(uid)
         val serverFingerprint = SyncPolicy.fingerprintOf(
             supabaseSync.fetchSyncFingerprint(sectionKey, profile.collegeId),
             SyncPolicy.CORE_FINGERPRINT_KEYS
@@ -401,6 +399,14 @@ class CoreCampusRepository @Inject constructor(
                         remoteSection == "global" || remoteSection == sectionKey
                     }
                 }
+            val sources = context.getSharedPreferences("official_sources", Context.MODE_PRIVATE).edit().clear()
+            for (row in remoteNotices) {
+                if (row["source_origin"] != "HNBGU_AUTO") continue
+                val attachment = row["attachment_url"] as? String ?: continue
+                val source = row["source_url"] as? String ?: continue
+                if (attachment.contains("/hnbgu-official-documents/official/")) sources.putString(attachment, source)
+            }
+            sources.apply()
             noticeDao.replaceSectionNotices(sectionKey, remoteNotices.map { map ->
                 NoticeEntity(
                     id = map["id"] as? String ?: "notice_${System.currentTimeMillis()}",
@@ -729,8 +735,18 @@ class CoreCampusRepository @Inject constructor(
     suspend fun resolveNoticeAttachmentUrl(url: String): Result<String> =
         fileStore.createSignedUrl(url)
 
-    suspend fun downloadNoticeAttachment(url: String): Result<ByteArray> =
-        fileStore.createSignedUrl(url).fold(
+    suspend fun downloadNoticeAttachment(url: String): Result<ByteArray> {
+        // Public university PDFs are immutable by hash. Never send credentials to the source.
+        val source = context.getSharedPreferences("official_sources", Context.MODE_PRIVATE)
+            .getString(url, null)
+        if (source != null) {
+            val expected = url.substringAfterLast('/').removeSuffix(".pdf")
+            val bytes = withContext(Dispatchers.IO) {
+                runCatching { OfficialPdfSource.fetch(source, expected) }.getOrNull()
+            }
+            if (bytes != null) return Result.success(bytes)
+        }
+        return fileStore.createSignedUrl(url).fold(
             onSuccess = { signedUrl -> fileStore.download(signedUrl) },
             onFailure = { error ->
                 // Only Storage Worker URLs may be read without a signed link; never
@@ -739,6 +755,8 @@ class CoreCampusRepository @Inject constructor(
                 else Result.failure(error)
             }
         )
+
+    }
 
     suspend fun uploadNoticeAttachment(contentUri: String, mimeType: String): Result<String> =
         withContext(Dispatchers.IO) {
@@ -913,7 +931,8 @@ class CoreCampusRepository @Inject constructor(
         )
         if (noticesAction == SyncPolicy.Action.DOWNLOAD) {
             if (syncNotices(sectionKey)) {
-                val fp = runCatching { supabaseSync.fetchSyncFingerprint(sectionKey, profile.collegeId) }.getOrNull()
+                // A later snapshot could acknowledge a change we never downloaded.
+                val fp = fingerprint
                     ?.let { SyncPolicy.fingerprintOf(it, SyncPolicy.CORE_FINGERPRINT_KEYS) }
                 syncStateStore.markFullSync(coreKey, fp, System.currentTimeMillis())
             }

@@ -580,7 +580,7 @@ class SupabaseSyncRepository @Inject constructor(
     suspend fun downloadSectionAndGlobalNotices(sectionKey: String): Result<List<Map<String, Any>>> {
         if (!isSyncedEnabled()) return Result.success(emptyList())
         val result = supabaseClient.from("notices")
-            .select("*")
+            .select("id,section_key,title,body,attachment_url,attachment_type,is_pinned,is_hidden,category,priority,is_official,author_uid,author_name,author_role,created_at,audience,source_url,source_origin")
             .or("section_key.eq.$sectionKey,section_key.eq.global")
             .gte("created_at", System.currentTimeMillis() - NOTICE_HISTORY_DAYS * HISTORY_DAY_MILLIS)
             .order("created_at", ascending = false)

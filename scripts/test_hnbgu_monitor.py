@@ -399,6 +399,22 @@ class HnbguMonitorTests(unittest.TestCase):
             "https://hnbgu.ac.in/school/agriculturescience/forestry/srinagar/about-department"
         ))
 
+    def test_monitor_batches_info_until_error_or_finish(self):
+        import hnbgu_monitor as monitor
+        from unittest.mock import patch
+        args = ("https://test.invalid", "test", "batch-check")
+        with patch.object(monitor.SESSION, "post") as post, patch.object(
+                monitor, "monitor_update_run"), patch.object(monitor.time, "monotonic", return_value=1000):
+            monitor.monitor_event(*args, "runner", "start")
+            for i in range(11):
+                monitor.monitor_event(*args, "pdf", str(i))
+            self.assertEqual(post.call_count, 1)
+            monitor.monitor_event(*args, "item", "error", level="ERROR")
+            self.assertEqual(len(post.call_args.kwargs["json"]), 12)
+            monitor.monitor_event(*args, "pdf", "last")
+            monitor.monitor_event(*args, "runner", "finished")
+            self.assertEqual(len(post.call_args.kwargs["json"]), 2)
+
     def test_monitor_events_refresh_a_throttled_run_heartbeat(self):
         import hnbgu_monitor
         from unittest.mock import patch
