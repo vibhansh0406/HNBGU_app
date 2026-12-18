@@ -199,6 +199,24 @@ NAVIGATION_ONLY_LABELS = {
 }
 
 
+SECTION_LANDING_PATHS = {
+    "70-anniversary-of-constitution-day/notifications", "allwhatsnew",
+    "training-and-placement-cell/notifications", "convocation/notifications",
+    "notification-circulars", "entrance-examination", "professional-examination",
+    "online-admission-form", "admission-counseling", "academic-calendar",
+    "admission-form", "admission-prospectus",
+}
+
+
+def is_section_landing_page(url: str) -> bool:
+    parsed = urlparse(url)
+    return (
+        parsed.hostname in ("hnbgu.ac.in", "www.hnbgu.ac.in")
+        and not parsed.query
+        and parsed.path.removeprefix("/index.php").strip("/").lower() in SECTION_LANDING_PATHS
+    )
+
+
 def is_navigation_only_label(title: str) -> bool:
     normalized = " ".join((title or "").casefold().split())
     return normalized in NAVIGATION_ONLY_LABELS
@@ -1280,14 +1298,7 @@ def parse_source_page(url: str, allow_anchor_fallback: bool = False) -> list[dic
             if parsed_candidate.scheme != "https" or not parsed_candidate.hostname:
                 continue
             # Undated section landing pages are crawl targets, never publications.
-            path = parsed_candidate.path.removeprefix("/index.php").strip("/").lower()
-            if path in {
-                "70-anniversary-of-constitution-day/notifications", "allwhatsnew",
-                "training-and-placement-cell/notifications", "convocation/notifications",
-                "notification-circulars", "entrance-examination", "professional-examination",
-                "online-admission-form", "admission-counseling", "academic-calendar",
-                "admission-form", "admission-prospectus",
-            }:
+            if is_section_landing_page(candidate):
                 continue
             label = " ".join(anchor.get_text(" ", strip=True).split())
             if is_navigation_only_label(label):
@@ -1857,8 +1868,8 @@ def build_notification_digest_payload(kind: str, bucket: dict, digest_key: str, 
 
 
 
-def hide_legacy_hindi_auto_notices(api_url: str, service_key: str) -> int:
-    """Hide old HNBGU_AUTO records sourced from Hindi pages or Hindi-script titles.
+def hide_legacy_auto_notices(api_url: str, service_key: str) -> int:
+    """Hide old localized notices and undated examination menu imports.
 
     Uses the trusted service-role REST path so the notices audience guard sees the
     same server identity as the production monitor. Rows are hidden, never deleted.
@@ -1874,7 +1885,7 @@ def hide_legacy_hindi_auto_notices(api_url: str, service_key: str) -> int:
             table_url,
             headers=headers,
             params={
-                "select": "id,title,source_page_url,source_url,attachment_url",
+                "select": "id,title,source_page_url,source_url,attachment_url,attachment_type,source_last_updated,notify_students",
                 "source_origin": "eq.HNBGU_AUTO",
                 "is_hidden": "eq.false",
                 "order": "id.asc",
@@ -1891,7 +1902,15 @@ def hide_legacy_hindi_auto_notices(api_url: str, service_key: str) -> int:
             if not isinstance(row, dict):
                 continue
             if (
-                contains_devanagari(str(row.get("title") or ""))
+                (
+                    row.get("attachment_type") == "LINK"
+                    and row.get("source_page_url") == "https://hnbgu.ac.in/examination"
+                    and row.get("source_last_updated") == ""
+                    and row.get("notify_students") is False
+                    and row.get("source_url") == row.get("attachment_url")
+                    and is_section_landing_page(row.get("source_url") or "")
+                )
+                or contains_devanagari(str(row.get("title") or ""))
                 or is_hindi_locale_url(str(row.get("source_page_url") or ""))
                 or is_hindi_locale_url(str(row.get("source_url") or ""))
                 or is_hindi_locale_url(str(row.get("attachment_url") or ""))
@@ -2221,20 +2240,20 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                   details={"known_notice_count": len(known), "dry_run": dry_run})
     if not dry_run:
         try:
-            hidden_legacy = hide_legacy_hindi_auto_notices(api_url, service_key)
+            hidden_legacy = hide_legacy_auto_notices(api_url, service_key)
             if hidden_legacy:
                 monitor_event(
                     api_url, service_key, run_id, "data_quality",
-                    f"Hidden {hidden_legacy} legacy Hindi/localized HNBGU notice records; rows were preserved and student notifications disabled.",
-                    details={"legacy_hindi_notices_hidden": hidden_legacy},
+                    f"Hidden {hidden_legacy} legacy localized or navigation HNBGU notice records; rows were preserved and student notifications disabled.",
+                    details={"legacy_auto_notices_hidden": hidden_legacy},
                 )
         except Exception as exc:
             errors += 1
             metrics["errors_count"] = errors
-            print(f"WARNING legacy Hindi notice cleanup will retry next production run: {exc}")
+            print(f"WARNING legacy notice cleanup will retry next production run: {exc}")
             monitor_event(
                 api_url, service_key, run_id, "data_quality",
-                f"Legacy Hindi notice cleanup failed and will retry next production run: {str(exc)[:500]}",
+                f"Legacy notice cleanup failed and will retry next production run: {str(exc)[:500]}",
                 level="ERROR",
             )
             monitor_update_run(api_url, service_key, run_id, {"errors_count": errors})
