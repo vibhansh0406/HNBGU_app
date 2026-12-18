@@ -1,4 +1,24 @@
-[allowlist]
-paths = [
-  '''\.opencode/''',
-]
+title = "CampusOne credential scanning"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "campusone-supabase-service-role-jwt"
+description = "JWT payload containing an encoded service_role"
+regex = '''eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*(?:c2VydmljZV9yb2xl|NlcnZpY2Vfcm9sZ|zZXJ2aWNlX3JvbG)[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+'''
+
+[[rules]]
+id = "campusone-supabase-secret-key"
+description = "Supabase server-only secret key"
+regex = '''sb_secret_[A-Za-z0-9_-]{20,}'''
+
+[[rules]]
+id = "campusone-signing-key-container"
+description = "Keystore or private-key container path"
+path = '''(?i)\.(?:jks|jceks|keystore|p12|pfx)$'''
+
+[[rules]]
+id = "campusone-private-key-block"
+description = "Private-key block"
+regex = '''(?s)-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----\s*[A-Za-z0-9+/=\r\n ]{32,}-----END (?:[A-Z0-9]+ )*PRIVATE KEY-----'''
