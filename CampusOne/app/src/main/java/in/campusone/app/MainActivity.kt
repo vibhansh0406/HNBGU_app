@@ -109,6 +109,7 @@ import `in`.campusone.app.ui.motion.LocalReducedMotion
 import `in`.campusone.app.ui.screens.OnboardingScreen
 import `in`.campusone.app.ui.screens.TimetableScreen
 import `in`.campusone.app.ui.theme.CampusOneTheme
+import `in`.campusone.app.ui.theme.CampusOneSystemBars
 import `in`.campusone.app.ui.motion.fadeThrough
 import `in`.campusone.app.ui.motion.PredictiveBackNav
 import `in`.campusone.app.ui.viewmodel.CommunityViewModel
@@ -283,7 +284,8 @@ class MainActivity : AppCompatActivity() {
             val updateStatus = androidx.compose.runtime.remember(appConfig, currentVersionCode) {
                 UpdatePolicy.status(currentVersionCode, appConfig)
             }
-            CampusOneTheme(windowSize = ws) {
+            val darkTheme by userPreferences.darkThemeEnabled.collectAsStateWithLifecycle(initialValue = false)
+            CampusOneTheme(windowSize = ws, darkTheme = darkTheme) {
                 var showSplash by rememberSaveable { mutableStateOf(true) }
                 LaunchedEffect(Unit) {
                     delay(450)
@@ -748,6 +750,7 @@ fun CampusOneRoot(
                 onDismissRequest = { globalPage = null },
                 properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
             ) {
+                CampusOneSystemBars()
                 Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
                     Box(
                         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding(),

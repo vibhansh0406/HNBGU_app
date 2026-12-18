@@ -52,7 +52,7 @@ spacing: { xs: "4dp", sm: "8dp", md: "12dp", lg: "16dp", xl: "20dp", xxl: "24dp"
 CampusOne is a practical student super-app: quick to scan between classes, reliable on mid-range Android devices, and useful even when connectivity is poor. **Evergreen Studio** uses deep evergreen as the primary identity, sage as a supporting highlight, muted teal for supporting information, and warm amber for tertiary emphasis. The interface should feel calm, clear and dependable—not like a generic blue dashboard.
 
 ## Colour system
-CampusOne is light-only. There is no dark palette, no system dark-mode branch, and no in-app theme chooser.
+CampusOne defaults to light. An explicit Dark theme switch in Settings selects the original Evergreen dark palette; the preference is saved locally and applies immediately across the Compose app. The device's system theme does not override this choice.
 
 | Role | Light | Intended use |
 |---|---|---|
@@ -79,7 +79,7 @@ Do not use brand accents as arbitrary decoration. Keep most surfaces neutral or 
 - The official app mark is the supplied traced C shape; preserve its geometry and proportions.
 - The launcher icon uses a solid Evergreen background (`#1E634B`) with the original C mark in white (`#FFFFFF`).
 - Use the same white-on-Evergreen tile for the splash, onboarding brand row and in-app header.
-- In-app logo tiles remain fixed to the core brand colours; surrounding surfaces and text stay on the light palette.
+- In-app logo tiles remain fixed to the core brand colours; surrounding surfaces and text follow the selected palette.
 - Do not recolour the launcher mark blue, place it on a white tile, stretch it, add gradients or apply shadows.
 - Android adaptive icons must keep the C mark as a safe-zone foreground and the Evergreen field as a separate background resource. The monochrome layer must preserve the same C silhouette.
 
@@ -123,7 +123,7 @@ Primary bottom navigation remains **Home / Attendance / Timetable / Notices / Mo
 Home prioritises the current date and next actionable class, then attendance, four academic shortcuts, pinned/unread notices, deadlines, remaining classes and campus events. Do not repeat the current/next class in the remaining schedule. Avoid a long stack of equally weighted cards; use section hierarchy and compact summaries.
 
 ## Settings behaviour
-- Theme is fixed to light. There is no theme chooser and no stored theme mode.
+- Light is the default. Settings offers an explicit Dark theme switch persisted in DataStore; no Activity recreation or account changes.
 - Language (English / Hindi) uses the existing AppCompat locale mechanism and persists through DataStore.
 - Notification master and category switches are persisted and enforced in the FCM message handler.
 - Local class, assignment, exam and event reminder switches are persisted and enforced by the periodic reminder worker.
@@ -162,7 +162,7 @@ Preserve package `in.campusone.app`, Supabase auth and RLS, role enforcement, ex
 Order: Study tiles → Campus tiles → role-gated Administration (only when authorised) → Account group card → role request (where available). The global header already provides search and profile; do not repeat them above the feature groups. Tiles show a short live count via plurals. One tint per group (brand foreground for Study, teal for Campus). No ALL-CAPS labels, no nested cards. Timetable and Attendance are not repeated here; they are bottom tabs.
 
 ## Balanced Futurism (visual direction, locked)
-Premium minimalism first. CampusOne ships light-only; the light palette is the only palette. Brand identity (Evergreen, Manrope/Inter, C mark) is unchanged. Flat solid background, moderate depth, solid surfaces. Liquid glass is reserved for the floating bottom bar; everything else is solid. Futuristic but not overwhelming; animated but performance-conscious.
+Premium minimalism first. CampusOne ships with light as the default and a user-selectable dark counterpart. Brand identity (Evergreen, Manrope/Inter, C mark) is unchanged. Flat solid background, moderate depth, solid surfaces. Liquid glass is reserved for the floating bottom bar; everything else is solid. Futuristic but not overwhelming; animated but performance-conscious.
 
 | Layer | Implementation | Where it is allowed |
 |---|---|---|
@@ -191,7 +191,7 @@ Home places the current date, next class and attendance at the top. One compact 
 | Element | Placement and behaviour |
 |---|---|
 | Primary navigation | Fixed Home, Attendance, Timetable, Notices, Hub; bottom on phones, rail on wider windows. Selected tab is always the location indicator. |
-| Header | Home has the C mark and CampusOne name; other primary screens have the destination title. Right-side actions are always search, bell, profile in this order. No university-name ticker or scroll-dependent title morph. |
+| Header | Restore the approved brand lockup on every primary screen: original C tile, CampusOne name in the original titleSmall style, campus subtitle, and existing scroll collapse on Attendance and Notices. Right-side search, bell and profile remain in their familiar positions. Do not add the retired HNBGU badge. |
 | Notifications | One bell badge represents unread inbox alerts, anchored on the bell glyph. The inbox is a full-screen utility with All, Unread and category filters, chronological groups and a stable mark-all-read action. Back returns to the original screen; opening an actionable alert intentionally routes to its destination. |
 | Notices | Dedicated academic board tab with its own unread notice count. Home's Latest notices preview links directly to the board or individual item. Hub never duplicates inbox counts. |
 | Calendar | A timetable mode and direct Home shortcut. Its month, filters and scroll survive mode changes. Today has the filled selection; an examined non-today date has a thin outline. Holidays use the warning semantic colour and a full tinted agenda title. |
@@ -199,3 +199,5 @@ Home places the current date, next class and attendance at the top. One compact 
 | Staff | Role-gated publishing and administration only; actions must not appear for unauthorised students. |
 
 Manual QA for this pass: navigate from each tab to the bell and profile and back, check notice/assignment push routes, open and dismiss notice detail, move across timetable modes and return to the selected calendar month, inspect Hindi at 360dp and 1.3x font scale, inspect tablet rail, select reduced motion, and test cached data with networking off. CI installation and unit testing are necessary but do not replace device visual QA.
+
+The app's original Manrope/Inter font assets and responsive type scale remain unchanged from the published v1.1.5. Dark theme uses matching Material3, semantic, component and glass roles, while the C logo tile and primary action identity remain evergreen. System bar icon contrast follows the selected theme. Test Settings switching and restart persistence on device, and visually check every major destination in both languages and themes.

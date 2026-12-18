@@ -945,4 +945,6 @@
     <string name="task_remove_confirm">Remove this task from your list?</string>
     <string name="task_completion">Completed</string>
     <string name="task_next">Next deadline</string>
+    <string name="settings_dark_theme">Dark theme</string>
+    <string name="settings_dark_theme_hint">Use a darker app appearance</string>
 </resources>

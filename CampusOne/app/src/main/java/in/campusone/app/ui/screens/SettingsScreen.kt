@@ -70,6 +70,9 @@ import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.C1TextField
 import `in`.campusone.app.ui.components.C1ListRow
 import `in`.campusone.app.ui.theme.C1Spacing
+import `in`.campusone.app.ui.theme.LocalDarkTheme
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import `in`.campusone.app.ui.viewmodel.SettingsViewModel
 
 @Composable
@@ -81,6 +84,7 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val language by viewModel.languageTag.collectAsStateWithLifecycle()
+    val darkTheme = LocalDarkTheme.current
     val notifications by viewModel.notificationsEnabled.collectAsStateWithLifecycle()
     val announcements by viewModel.announcementsEnabled.collectAsStateWithLifecycle()
     val notices by viewModel.noticesEnabled.collectAsStateWithLifecycle()
@@ -187,6 +191,14 @@ fun SettingsScreen(
             }
             item {
                 C1SurfaceCard(modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(C1Spacing.lg)) {
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.settings_dark_theme),
+                        subtitle = stringResource(R.string.settings_dark_theme_hint),
+                        icon = if (darkTheme) Icons.Default.DarkMode else Icons.Default.LightMode,
+                        checked = darkTheme,
+                        onCheckedChange = { viewModel.setDarkThemeEnabled(it) }
+                    )
+                    Spacer(Modifier.height(C1Spacing.md))
                     SettingsChoiceRow(
                         title = stringResource(R.string.settings_language_title),
                         subtitle = stringResource(R.string.settings_language_subtitle),
@@ -476,7 +488,12 @@ private fun SettingsSwitchRow(
             Text(title, style = MaterialTheme.typography.bodyLarge)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            enabled = enabled,
+            modifier = Modifier.semantics { contentDescription = title }
+        )
     }
 }
 

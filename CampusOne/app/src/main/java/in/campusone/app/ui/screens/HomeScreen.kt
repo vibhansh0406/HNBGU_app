@@ -105,6 +105,7 @@ fun HomeScreen(
             .c1ScreenBackground()
     ) {
         FlagshipAppHeader(
+            campusName = uiState.profile.collegeName,
             userName = uiState.profile.name,
             avatarUrl = uiState.avatarUrl,
             onNotifications = onOpenNotifications,
