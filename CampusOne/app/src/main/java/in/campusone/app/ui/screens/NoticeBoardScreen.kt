@@ -119,7 +119,7 @@ private enum class NoticeFilter { ALL, PINNED, UNREAD, OFFICIAL }
 private val noticeCategories = listOf("GENERAL", "ACADEMIC", "EXAM", "EVENT", "URGENT", "PLACEMENT")
 private val noticePriorities = listOf("LOW", "NORMAL", "HIGH", "URGENT")
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun NoticeBoardScreen(
     uiState: CoreUiState,
@@ -258,9 +258,14 @@ fun NoticeBoardScreen(
             // Header item: title, search, filters
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
+                    val audienceLabel = listOfNotNull(
+                        uiState.profile.courseName.takeIf { it.isNotBlank() },
+                        uiState.profile.semester.takeIf { it > 0 }?.let { stringResource(R.string.cal_semester, it) },
+                        uiState.profile.section.takeIf { it.isNotBlank() }?.let { stringResource(R.string.home_profile_section, it) }
+                    ).joinToString(" · ")
                     FlagshipPageTitle(
                         title = stringResource(R.string.notices_title),
-                        subtitle = "${uiState.profile.courseName} · Sem ${uiState.profile.semester} · Section ${uiState.profile.section}",
+                        subtitle = audienceLabel,
                         trailing = if (uiState.unreadNoticeCount > 0) {
                             {
                                 TextButton(onClick = onMarkAllRead) {
@@ -272,19 +277,6 @@ fun NoticeBoardScreen(
                             }
                         } else null
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                        FlagshipPill(
-                            text = "${uiState.unreadNoticeCount} unread",
-                            background = if (uiState.unreadNoticeCount > 0) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                            foreground = if (uiState.unreadNoticeCount > 0) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        FlagshipPill(
-                            text = "${uiState.notices.size} updates",
-                            background = MaterialTheme.colorScheme.surfaceVariant,
-                            foreground = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
                     C1TextField(
                         value = query,
                         onValueChange = { query = it },
@@ -295,10 +287,18 @@ fun NoticeBoardScreen(
                     // Compact dropdown filter (saves vertical space)
                     var filterExpanded by remember { mutableStateOf(false) }
                     var categoryExpanded by remember { mutableStateOf(false) }
-                    Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm),
+                        verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)
+                    ) {
                         Box {
                             C1Button(
-                                text = stringResource(R.string.notices_filter_all) + " ▾",
+                                text = stringResource(when (filter) {
+                                    NoticeFilter.ALL -> R.string.notices_filter_all
+                                    NoticeFilter.PINNED -> R.string.home_pinned
+                                    NoticeFilter.UNREAD -> R.string.notices_filter_unread
+                                    NoticeFilter.OFFICIAL -> R.string.notice_official
+                                }) + " ▾",
                                 onClick = { filterExpanded = true },
                                 intent = C1ButtonIntent.TONAL
                             )
@@ -315,7 +315,8 @@ fun NoticeBoardScreen(
                         }
                         Box {
                             C1Button(
-                                text = (selectedCategory ?: stringResource(R.string.notices_filter_all)) + " ▾",
+                                text = (selectedCategory?.let { noticeCategoryLabel(it) }
+                                    ?: stringResource(R.string.notice_composer_category)) + " ▾",
                                 onClick = { categoryExpanded = true },
                                 intent = C1ButtonIntent.TONAL
                             )
@@ -466,6 +467,7 @@ private fun NoticeListCard(
             }
         ),
         containerColor = MaterialTheme.colorScheme.surface,
+        contentPadding = PaddingValues(0.dp),
         borderColor = if (!notice.isRead) {
             MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
         } else {
@@ -492,7 +494,7 @@ private fun NoticeListCard(
                         Spacer(modifier = Modifier.width(C1Spacing.xs))
                     }
                     Text(
-                        text = "${notice.authorName} · ${notice.authorRole.name}",
+                        text = formatNoticeDate(notice.createdAtMillis),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -536,23 +538,7 @@ private fun NoticeListCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(C1Spacing.xs))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                if (notice.isOfficial) {
-                    C1StatusChip(
-                        text = stringResource(R.string.notice_official),
-                        tone = C1Tone.SUCCESS
-                    )
-                }
-                C1StatusChip(text = noticeCategoryLabel(notice.category), tone = C1Tone.NEUTRAL)
-                if (notice.priority == "HIGH" || notice.priority == "URGENT") {
-                    C1StatusChip(
-                        text = noticePriorityLabel(notice.priority),
-                        tone = if (notice.priority == "URGENT") C1Tone.DANGER else C1Tone.WARNING
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(C1Spacing.xs))
+            Spacer(modifier = Modifier.height(C1Spacing.sm))
             Text(
                 text = notice.title,
                 style = MaterialTheme.typography.titleMedium,
@@ -570,6 +556,22 @@ private fun NoticeListCard(
                 overflow = TextOverflow.Ellipsis
             )
 
+            Spacer(modifier = Modifier.height(C1Spacing.md))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)
+            ) {
+                C1StatusChip(text = noticeCategoryLabel(notice.category), tone = C1Tone.NEUTRAL)
+                if (notice.isOfficial) {
+                    C1StatusChip(text = stringResource(R.string.notice_official), tone = C1Tone.SUCCESS)
+                }
+                if (notice.priority == "HIGH" || notice.priority == "URGENT") {
+                    C1StatusChip(
+                        text = noticePriorityLabel(notice.priority),
+                        tone = if (notice.priority == "URGENT") C1Tone.DANGER else C1Tone.WARNING
+                    )
+                }
+            }
             Spacer(modifier = Modifier.height(C1Spacing.sm))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -577,9 +579,12 @@ private fun NoticeListCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = formatNoticeDate(notice.createdAtMillis),
+                    text = notice.authorName,
+                    modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 if (!notice.attachmentUrl.isNullOrBlank()) {
                     Icon(
