@@ -8,6 +8,8 @@ import `in`.campusone.app.data.local.dao.AttendanceDao
 import `in`.campusone.app.data.local.dao.NoticeDao
 import `in`.campusone.app.data.local.dao.NoticeReadStateDao
 import `in`.campusone.app.data.local.dao.TimetableDao
+import `in`.campusone.app.data.remote.SyncHttpException
+import `in`.campusone.app.data.remote.runIndependentSyncSteps
 import `in`.campusone.app.data.remote.AuthManager
 import `in`.campusone.app.data.remote.FileStore
 import `in`.campusone.app.data.remote.StorageBuckets
@@ -257,7 +259,7 @@ class CoreCampusRepository @Inject constructor(
     }
 
     /** @return true when the download succeeded and local rows were replaced. */
-    private suspend fun syncTimetable(profile: UserProfile, sectionKey: String): Boolean {
+    private suspend fun syncTimetable(profile: UserProfile, sectionKey: String, strict: Boolean = false): Boolean {
         // Download timetable independently — failure should not block notices sync
         // A failed request must not be mistaken for "not published": keep the
         // cached timetable and report failure so the caller retries later.
@@ -267,7 +269,10 @@ class CoreCampusRepository @Inject constructor(
             semester = profile.semester,
             section = profile.section
         )
-        if (timetableResult.isFailure) return false
+        if (timetableResult.isFailure) {
+            if (strict) throw timetableResult.exceptionOrNull()!!
+            return false
+        }
         val remoteTimetable: List<Map<String, Any>> = timetableResult.getOrThrow()
 
         val visibleTimetable = remoteTimetable.filter { map ->
@@ -379,13 +384,19 @@ class CoreCampusRepository @Inject constructor(
     }
 
     /** @return true when the download succeeded and the local feed was replaced. */
-    private suspend fun syncNotices(sectionKey: String): Boolean {
+    private suspend fun syncNotices(sectionKey: String, strict: Boolean = false): Boolean {
         // Replace the local notice feed only when BOTH cloud snapshots succeeded.
         // A network/RLS failure must never be mistaken for an empty feed, otherwise
         // a device could wipe its cached notices even though nothing was deleted.
         val noticesResult = supabaseSync.downloadSectionAndGlobalNotices(sectionKey)
-        if (noticesResult.isFailure) return false
-        val userId = authManager.currentUserId()?.takeIf { it.isNotBlank() } ?: return false
+        if (noticesResult.isFailure) {
+            if (strict) throw noticesResult.exceptionOrNull()!!
+            return false
+        }
+        val userId = authManager.currentUserId()?.takeIf { it.isNotBlank() } ?: run {
+            if (strict) throw IllegalStateException("Session missing")
+            return false
+        }
         val readIds = noticeReadStateDao.getReadNoticeIds(userId).toSet()
         run {
             val profile = prefs.userProfile.first()
@@ -590,23 +601,29 @@ class CoreCampusRepository @Inject constructor(
                     prefs.addPendingAttendanceDeletes(unique)
                 }
             }
-            flushPendingAttendanceDeletes()
+            flushPendingAttendanceDeletesLocked(strict = false)
         }
     }
 
     /** Deletes queued cloud rows. Stays queued while offline or when cloud sync is off. */
     suspend fun flushPendingAttendanceDeletes() {
-        attendanceMutex.withLock {
-            runCatching {
-                val pending = prefs.pendingAttendanceDeletes().toList()
-                if (pending.isEmpty()) return@runCatching
-                if (cloudAttendanceUserId() == null) return@runCatching
-                pending.chunked(50).forEach { chunk ->
-                    // Never call delete() without a filter: it would target every row the user owns.
-                    val response = supabaseClient.from("attendance_logs").inArray("id", chunk).delete()
-                    if (response.isSuccess) prefs.removePendingAttendanceDeletes(chunk)
-                }
+        attendanceMutex.withLock { flushPendingAttendanceDeletesLocked(strict = false) }
+    }
+
+    // Caller owns attendanceMutex. Keep queued rows until the server accepts deletion.
+    private suspend fun flushPendingAttendanceDeletesLocked(strict: Boolean) {
+        try {
+            val pending = prefs.pendingAttendanceDeletes().toList()
+            if (pending.isEmpty() || cloudAttendanceUserId() == null) return
+            pending.chunked(50).forEach { chunk ->
+                val response = supabaseClient.from("attendance_logs").inArray("id", chunk).delete()
+                if (response.isSuccess) prefs.removePendingAttendanceDeletes(chunk)
+                else if (strict) throw SyncHttpException(response.statusCode)
             }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            if (strict) throw error
         }
     }
 
@@ -618,10 +635,10 @@ class CoreCampusRepository @Inject constructor(
     }
 
     /** Uploads logs and marks them synced only when the server accepted them. */
-    private suspend fun pushAttendanceLogs(entities: List<AttendanceLogEntity>) {
+    private suspend fun pushAttendanceLogs(entities: List<AttendanceLogEntity>, strict: Boolean = false) {
         if (entities.isEmpty()) return
-        runCatching {
-            val uid = cloudAttendanceUserId() ?: return@runCatching
+        try {
+            val uid = cloudAttendanceUserId() ?: return
             val response = supabaseClient.from("attendance_logs").upsert(
                 entities.map { log ->
                     mapOf<String, Any>(
@@ -636,6 +653,11 @@ class CoreCampusRepository @Inject constructor(
                 }
             )
             if (response.isSuccess) attendanceDao.markLogsSynced(entities.map { it.id })
+            else if (strict) throw SyncHttpException(response.statusCode)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            if (strict) throw error
         }
     }
 
@@ -910,50 +932,57 @@ class CoreCampusRepository @Inject constructor(
      * Syncs timetable, notices, and attendance delta. Returns true if timetable changed.
      */
     suspend fun performFullSync(): Boolean {
+        if (!supabaseSync.isSyncedEnabled()) return false
         val profile = prefs.userProfile.first()
         val sectionKey = profile.sectionKey
 
-        // Sync timetable (every 6 hours)
-        val timetableDue = SyncPolicy.isOlderThan(
-            System.currentTimeMillis(),
-            syncStateStore.lastFullAt("timetable"),
-            SyncPolicy.TIMETABLE_MAX_AGE_MILLIS
-        )
         var timetableChanged = false
-        if (timetableDue) {
-            timetableChanged = syncTimetable(profile, sectionKey)
-            if (timetableChanged) {
-                syncStateStore.markFullSync("timetable", null, System.currentTimeMillis())
+        runIndependentSyncSteps(listOf(
+            {
+                val timetableDue = SyncPolicy.isOlderThan(
+                    System.currentTimeMillis(),
+                    syncStateStore.lastFullAt("timetable"),
+                    SyncPolicy.TIMETABLE_MAX_AGE_MILLIS
+                )
+                if (timetableDue) {
+                    timetableChanged = syncTimetable(profile, sectionKey, strict = true)
+                    if (timetableChanged) {
+                        syncStateStore.markFullSync("timetable", null, System.currentTimeMillis())
+                    }
+                }
+            },
+            {
+                val coreKey = "core_${profile.uid}"
+                val fingerprint = try {
+                    supabaseSync.fetchSyncFingerprint(sectionKey, profile.collegeId)
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null // Optional fingerprint: download the full snapshot instead.
+                }
+                val noticesAction = SyncPolicy.decide(
+                    now = System.currentTimeMillis(),
+                    lastFullAt = syncStateStore.lastFullAt(coreKey),
+                    storedFingerprint = syncStateStore.fingerprint(coreKey),
+                    serverFingerprint = fingerprint?.let { SyncPolicy.fingerprintOf(it, SyncPolicy.CORE_FINGERPRINT_KEYS) },
+                    force = false
+                )
+                if (noticesAction == SyncPolicy.Action.DOWNLOAD && syncNotices(sectionKey, strict = true)) {
+                    val fp = fingerprint?.let { SyncPolicy.fingerprintOf(it, SyncPolicy.CORE_FINGERPRINT_KEYS) }
+                    syncStateStore.markFullSync(coreKey, fp, System.currentTimeMillis())
+                }
+            },
+            {
+                if (profile.syncAttendanceToCloud && profile.uid.isNotBlank() && supabaseSync.isSyncedEnabled()) {
+                    attendanceMutex.withLock {
+                        // Deletes must finish before uploading newer unsynced rows.
+                        flushPendingAttendanceDeletesLocked(strict = true)
+                        val unsynced = attendanceDao.getUnsyncedLogs()
+                        unsynced.chunked(100).forEach { batch -> pushAttendanceLogs(batch, strict = true) }
+                    }
+                }
             }
-        }
-
-        // Sync notices
-        val coreKey = "core_${profile.uid}"
-        val fingerprint = runCatching { supabaseSync.fetchSyncFingerprint(sectionKey, profile.collegeId) }.getOrNull()
-        val noticesAction = SyncPolicy.decide(
-            now = System.currentTimeMillis(),
-            lastFullAt = syncStateStore.lastFullAt(coreKey),
-            storedFingerprint = syncStateStore.fingerprint(coreKey),
-            serverFingerprint = fingerprint?.let { SyncPolicy.fingerprintOf(it, SyncPolicy.CORE_FINGERPRINT_KEYS) },
-            force = false
-        )
-        if (noticesAction == SyncPolicy.Action.DOWNLOAD) {
-            if (syncNotices(sectionKey)) {
-                // A later snapshot could acknowledge a change we never downloaded.
-                val fp = fingerprint
-                    ?.let { SyncPolicy.fingerprintOf(it, SyncPolicy.CORE_FINGERPRINT_KEYS) }
-                syncStateStore.markFullSync(coreKey, fp, System.currentTimeMillis())
-            }
-        }
-
-        // Push unsynced personal attendance logs to Supabase
-        if (profile.syncAttendanceToCloud && profile.uid.isNotBlank() && supabaseSync.isSyncedEnabled()) {
-            attendanceMutex.withLock {
-                flushPendingAttendanceDeletes()
-                val unsynced = attendanceDao.getUnsyncedLogs()
-                unsynced.chunked(100).forEach { batch -> pushAttendanceLogs(batch) }
-            }
-        }
+        ))
 
         return timetableChanged
     }
@@ -970,7 +999,7 @@ class CoreCampusRepository @Inject constructor(
         if (profile.syncAttendanceToCloud && profile.uid.isNotBlank() && supabaseSync.isSyncedEnabled()) {
             attendanceMutex.withLock {
                 // Deletes first, so a cleared class is not uploaded again from an older snapshot.
-                flushPendingAttendanceDeletes()
+                flushPendingAttendanceDeletesLocked(strict = false)
                 val unsynced = attendanceDao.getUnsyncedLogs()
                 unsynced.chunked(100).forEach { batch -> pushAttendanceLogs(batch) }
             }
