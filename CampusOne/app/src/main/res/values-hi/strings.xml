@@ -471,6 +471,17 @@
     <string name="monitor_stale_heartbeat">रनर की स्थिति लंबे समय से अपडेट नहीं हुई</string>
     <string name="monitor_no_recent_run">हाल में कोई मॉनिटर रन नहीं हुआ</string>
     <string name="monitor_unknown_freshness">रन का समय उपलब्ध नहीं है</string>
+    <string name="monitor_review_title">समीक्षा की प्रतीक्षा में</string>
+    <string name="monitor_review_latest_limited">नीचे की गिनती में लोड किए गए नवीनतम 24 आइटम हैं; और भी हो सकते हैं।</string>
+    <string name="monitor_review_loaded">नीचे की गिनती लोड किए गए आइटम की है।</string>
+    <string name="monitor_review_unassigned">बिना असाइन किए</string>
+    <string name="monitor_review_assigned">मॉडरेटर के पास</string>
+    <string name="monitor_review_submitted">जमा किए गए</string>
+    <string name="monitor_review_show">समीक्षा आइटम दिखाएँ</string>
+    <string name="monitor_review_hide">समीक्षा आइटम छिपाएँ</string>
+    <string name="monitor_review_loading">समीक्षा आइटम लोड हो रहे हैं…</string>
+    <string name="monitor_review_unavailable">समीक्षा आइटम की पुष्टि नहीं हुई। दोबारा लोड करें।</string>
+    <string name="monitor_review_empty">समीक्षा के लिए कोई आइटम नहीं है।</string>
     <string name="cal_today">आज</string>
     <string name="cal_prev_month">पिछला महीना</string>
     <string name="cal_next_month">अगला महीना</string>
