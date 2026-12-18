@@ -5,15 +5,19 @@ import android.app.NotificationManager
 import android.content.Context
 import androidx.core.app.NotificationCompat
 import androidx.hilt.work.HiltWorker
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
+import `in`.campusone.app.data.remote.isRetryableSyncError
 import `in`.campusone.app.data.local.dao.CampusLifeDao
 import `in`.campusone.app.data.local.dao.StudyDao
 import `in`.campusone.app.data.local.dao.TimetableDao
@@ -23,6 +27,7 @@ import `in`.campusone.app.domain.model.TimetableSlot
 import `in`.campusone.app.domain.usecase.CampusLifeEngine
 import `in`.campusone.app.domain.usecase.ReminderSchedulerLogic
 import `in`.campusone.app.domain.usecase.TimetableEngine
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import java.time.LocalDateTime
 import java.util.concurrent.TimeUnit
@@ -31,7 +36,6 @@ import java.util.concurrent.TimeUnit
 class CampusSyncAndReminderWorker @AssistedInject constructor(
     @Assisted private val appContext: Context,
     @Assisted workerParams: WorkerParameters,
-    private val repository: CoreCampusRepository,
     private val timetableDao: TimetableDao,
     private val studyDao: StudyDao,
     private val campusLifeDao: CampusLifeDao,
@@ -163,11 +167,8 @@ class CampusSyncAndReminderWorker @AssistedInject constructor(
         val archiveCutoff = nowMillis - CampusLifeEngine.AUTO_ARCHIVE_WINDOW_MILLIS
         campusLifeDao.autoArchiveOldLostFound(archiveCutoff)
 
-        // 5. Perform full sync (timetable + notices + attendance delta) if network is available
-        val timetableChanged = runCatching {
-            repository.performFullSync()
-        }.getOrDefault(false)
-
+        // Keep reminders and local cleanup available offline. Only sync waits for network.
+        CampusConnectedSyncWorker.enqueue(appContext)
         return Result.success()
     }
 
@@ -216,4 +217,45 @@ class CampusSyncAndReminderWorker @AssistedInject constructor(
             )
         }
     }
+}
+
+/** Connected sync is separate so local reminders still run without a network. */
+@HiltWorker
+class CampusConnectedSyncWorker @AssistedInject constructor(
+    @Assisted appContext: Context,
+    @Assisted workerParams: WorkerParameters,
+    private val repository: CoreCampusRepository,
+    private val prefs: UserPreferencesRepository
+) : CoroutineWorker(appContext, workerParams) {
+    override suspend fun doWork(): Result {
+        if (prefs.userProfile.first().uid.isBlank()) return Result.success()
+        return when (runConnectedSync(runAttemptCount) { repository.performFullSync() }) {
+            SyncDecision.SUCCESS -> Result.success()
+            SyncDecision.RETRY -> Result.retry()
+            SyncDecision.FAILURE -> Result.failure()
+        }
+    }
+
+    companion object {
+        private const val WORK_NAME = "campusone_connected_periodic_sync"
+
+        fun enqueue(context: Context) {
+            val request = OneTimeWorkRequestBuilder<CampusConnectedSyncWorker>()
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+                .build()
+            WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.KEEP, request)
+        }
+    }
+}
+
+internal enum class SyncDecision { SUCCESS, RETRY, FAILURE }
+
+internal suspend fun runConnectedSync(attempt: Int, sync: suspend () -> Unit): SyncDecision = try {
+    sync()
+    SyncDecision.SUCCESS
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (error: Exception) {
+    if (isRetryableSyncError(error) && attempt < 3) SyncDecision.RETRY else SyncDecision.FAILURE
 }

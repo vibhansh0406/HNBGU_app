@@ -36,6 +36,28 @@ interface SupabaseQueryBuilder {
     suspend fun execute(): SupabaseResponse
 }
 
+class SyncHttpException(val statusCode: Int) : Exception("Sync request failed (HTTP $statusCode)")
+
+internal fun isRetryableSyncError(error: Exception): Boolean =
+    error is java.io.IOException || (error is SyncHttpException &&
+        (error.statusCode == 0 || error.statusCode in 500..599))
+
+/** Attempt independent domains even if one fails. Permanent errors take precedence. */
+internal suspend fun runIndependentSyncSteps(steps: List<suspend () -> Unit>) {
+    val errors = mutableListOf<Exception>()
+    for (step in steps) {
+        try {
+            step()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            errors.add(error)
+        }
+    }
+    val error = errors.firstOrNull { !isRetryableSyncError(it) } ?: errors.firstOrNull()
+    if (error != null) throw error
+}
+
 data class SupabaseResponse(
     val data: Any?,
     val error: String? = null,

@@ -598,7 +598,7 @@ class SupabaseSyncRepository @Inject constructor(
             .execute()
         if (!result.isSuccess) {
             logFailure("notice download", result.error)
-            return Result.failure(IllegalStateException(safeError(result.error)))
+            return Result.failure(SyncHttpException(result.statusCode))
         }
         return Result.success(result.data as? List<Map<String, Any>> ?: emptyList())
     }
@@ -696,7 +696,7 @@ class SupabaseSyncRepository @Inject constructor(
         }
         if (byCode != null && !byCode.isSuccess) {
             logFailure("timetable download", byCode.error)
-            return Result.failure(IllegalStateException(safeError(byCode.error)))
+            return Result.failure(SyncHttpException(byCode.statusCode))
         }
         var rows = byCode?.data as? List<Map<String, Any>> ?: emptyList()
 
@@ -704,7 +704,7 @@ class SupabaseSyncRepository @Inject constructor(
             val byName = queryTimetableScope("course_name", courseName, semester, section)
             if (!byName.isSuccess) {
                 logFailure("timetable download by course name", byName.error)
-                return Result.failure(IllegalStateException(safeError(byName.error)))
+                return Result.failure(SyncHttpException(byName.statusCode))
             }
             rows = byName.data as? List<Map<String, Any>> ?: emptyList()
         }
@@ -722,7 +722,7 @@ class SupabaseSyncRepository @Inject constructor(
             }
         } else {
             logFailure("broad timetable download", broad.error)
-            emptyList()
+            return Result.failure(SyncHttpException(broad.statusCode))
         }
         return Result.success((rows + broadRows).distinctBy { it["id"] })
     }
