@@ -9,7 +9,7 @@
     <string name="nav_timetable">Timetable</string>
     <string name="nav_notices">Notices</string>
     <string name="nav_study">Study</string>
-    <string name="nav_more">Hub &amp; Campus</string>
+    <string name="nav_more">Hub</string>
 
     <!-- Onboarding & Auth -->
     <string name="welcome_title">Welcome to CampusOne</string>
@@ -936,4 +936,13 @@
     <string name="exam_invalid_time">Enter a valid date and a 24-hour time, such as 09:30.</string>
     <string name="sync_saved_content">Could not refresh. Showing saved data.</string>
     <string name="grid_no_classes">No classes</string>
+    <string name="filter_reset">Clear filters</string>
+    <string name="search_clear_text">Clear search</string>
+    <string name="study_wait_upload">Notes and past papers will appear when your section shares them.</string>
+    <string name="study_file_count">Files · %1$d</string>
+    <string name="study_offline_count">Saved · %1$d</string>
+    <string name="task_search">Search by task or subject</string>
+    <string name="task_remove_confirm">Remove this task from your list?</string>
+    <string name="task_completion">Completed</string>
+    <string name="task_next">Next deadline</string>
 </resources>

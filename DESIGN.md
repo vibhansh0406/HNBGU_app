@@ -103,8 +103,8 @@ Use each semantic foreground/background pair from the theme rather than choosing
 - **Entry and identity:** silent intro, Google sign-in, student onboarding, profile.
 - **Primary tabs:** Home, Attendance, Timetable and Notices; More is the feature library.
 - **Home:** student greeting/profile, next class, attendance summary, quick actions, announcements and upcoming assignments/exam at-a-glance.
-- **Study:** Notes & PYQ, Assignments, Exams & Syllabus, GPA Calculator.
-- **Campus:** Community, Notifications, Events & Clubs, Lost & Found, Campus Directory.
+- **Study:** Notes & PYQ, Assignments, Exams & Syllabus.
+- **Campus:** Notifications, Events & Clubs, Lost & Found, Campus Directory.
 - **Account:** Profile, Settings and Privacy Policy.
 - **Administration:** Admin Hub, moderators, subjects, timetable, notices, assignments, exams, clubs, events, lost-and-found and directory management.
 - **Super Admin:** users, roles, content, moderation, settings and audit.
@@ -115,8 +115,8 @@ No existing destination was removed. The role-gated administration branches rema
 Primary bottom navigation remains **Home / Attendance / Timetable / Notices / More**. This keeps the four highest-frequency academic destinations one tap away and avoids a risky rewrite of the existing state-based navigation.
 
 **More** is the organised feature library:
-- **Study:** Notes & PYQ, Assignments, Exams & Syllabus, GPA Calculator.
-- **Campus:** Community, Events & Clubs, Lost & Found, Campus Directory.
+- **Study:** Notes & PYQ, Assignments, Exams & Syllabus.
+- **Campus:** Events & Clubs, Lost & Found, Campus Directory.
 - **Account:** Profile, Settings, Privacy Policy, Sign out.
 - **Administration:** admin and super-admin destinations remain visible only to authorised roles. Never expose privileged controls to students.
 
@@ -181,3 +181,7 @@ Budgets: no blur or `RenderEffect` on scrolling content; at most one tilt surfac
 ## Attendance
 Hierarchy: overall standing -> today (check-in) -> unmarked past classes -> subjects -> insights.
 One record per class (slot key `tHHmm`). Tapping the selected status clears it. Status colors: present = success container, absent = error container, cancelled = neutral. No per-row cards for lists of classes: one card, dividers between rows.
+
+## Daily experience renovation
+
+Home places the current date, next class and attendance at the top. One compact shortcut surface includes direct calendar access. Wider layouts put the class and attendance summaries side by side. Search fields provide a clear action and notice chips show the active selection. Saved academic lists remain visible during refresh failures, with a retry banner. Exams use cards in compact windows and a table in wider windows. The navigation indicator fits its actual slot and labels can wrap. Hub re-selection returns to its directory. The canonical product scope in PRODUCT.md takes precedence over older destination descriptions.

@@ -430,14 +430,16 @@ private fun MoreHubBody(
                 onNotifications = { onNavigate(MoreSubScreen.NOTIFICATIONS) },
                 onProfile = { onNavigate(MoreSubScreen.PROFILE) }
             )
+            PullToRefreshBox(isRefreshing = uiState.isLoading, onRefresh = viewModel::refreshStudyAndCampus, modifier = Modifier.weight(1f)) {
             LazyColumn(
                 modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = C1Spacing.lg)
+                    .fillMaxSize()
+                    .padding(horizontal = C1Spacing.pagePadding(ws))
                     .widthIn(max = C1MaxContentWidth(ws)),
                 contentPadding = PaddingValues(top = C1Spacing.lg, bottom = C1Spacing.xl),
                 verticalArrangement = Arrangement.spacedBy(C1Spacing.xl)
             ) {
+            if (uiState.dataRefreshError) item(key = "sync") { SavedContentBanner(viewModel::refreshStudyAndCampus) }
             // ===== Identity =====
             item {
                 HubProfileStrip(
@@ -612,6 +614,7 @@ private fun MoreHubBody(
             }
 
             item { Spacer(modifier = Modifier.height(C1Spacing.md)) }
+        }
         }
         }
 

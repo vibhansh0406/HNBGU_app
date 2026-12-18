@@ -233,6 +233,7 @@ class StudyAndCampusViewModel @Inject constructor(
     ) {
         val p = uiState.value.profile
         viewModelScope.launch {
+            if (!p.canPublishAcademicContent) return@launch
             val result = repository.uploadStudyResourceWithProgress(
                 sectionKey = p.sectionKey,
                 subjectId = subjectId,
@@ -312,6 +313,7 @@ class StudyAndCampusViewModel @Inject constructor(
         val p = uiState.value.profile
         val dueMillis = System.currentTimeMillis() + (dueOffsetDays * 86_400_000L)
         viewModelScope.launch {
+            if (postToSection && !p.canPublishAcademicContent) return@launch
             repository.saveAssignment(
                 id = id,
                 sectionKey = p.sectionKey,

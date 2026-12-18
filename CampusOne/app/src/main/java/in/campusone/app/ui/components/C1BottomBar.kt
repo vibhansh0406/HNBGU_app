@@ -72,7 +72,7 @@ data class C1NavDestination(
 
 private val PillWidth = 64.dp
 private val PillHeight = 32.dp
-private val BarHeight = 68.dp
+private val BarHeight = 76.dp
 private val PillTop = 10.dp
 
 /**
@@ -108,15 +108,16 @@ fun C1BottomBar(
                     .height(BarHeight)
             ) {
                 val slot = maxWidth / destinations.size
+                val pillWidth = minOf(PillWidth, (slot - 4.dp).coerceAtLeast(1.dp))
                 val pillX by animateDpAsState(
-                    targetValue = slot * selectedIndex + (slot - PillWidth) / 2,
+                    targetValue = slot * selectedIndex + (slot - pillWidth) / 2,
                     animationSpec = C1Springs.snappy(),
                     label = "navPillX"
                 )
                 Box(
                     modifier = Modifier
                         .offset { IntOffset(pillX.roundToPx(), PillTop.roundToPx()) }
-                        .size(PillWidth, PillHeight)
+                        .size(pillWidth, PillHeight)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.primaryContainer)
                 )
@@ -128,8 +129,8 @@ fun C1BottomBar(
                             onClick = {
                                 if (index != selectedIndex) {
                                     haptics.tick()
-                                    onSelect(index)
                                 }
+                                onSelect(index)
                             }
                         )
                     }
@@ -199,7 +200,7 @@ private fun RowScope.NavSlot(
                             Text(
                                 text = if (destination.badgeCount > 9) "9+" else destination.badgeCount.toString(),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                color = MaterialTheme.colorScheme.onError,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -221,9 +222,10 @@ private fun RowScope.NavSlot(
             text = destination.label,
             style = MaterialTheme.typography.labelMedium,
             color = labelColor,
-            maxLines = 1,
+            maxLines = 2,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 4.dp)
+            modifier = Modifier.padding(top = 2.dp, start = 2.dp, end = 2.dp)
         )
     }
 }

@@ -55,6 +55,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Badge
@@ -179,6 +180,21 @@ fun C1TextField(
     )
 }
 
+/** Search input with a clear action and consistent accessibility. */
+@Composable
+fun C1SearchField(value: String, onValueChange: (String) -> Unit, label: String) {
+    C1TextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = label,
+        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+        trailingIcon = if (value.isNotEmpty()) {
+            { Icon(Icons.Default.Close, contentDescription = stringResource(R.string.search_clear_text)) }
+        } else null,
+        onTrailingIconClick = { onValueChange("") }
+    )
+}
+
 /**
  * Tone of a [C1StatusChip].
  */
@@ -240,7 +256,8 @@ fun C1FilterChip(
         modifier = modifier
             .heightIn(min = C1Height.touch)
             .clip(C1Radius.pill)
-            .clickable(onClick = onClick),
+            .semantics { this.selected = selected }
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Surface(

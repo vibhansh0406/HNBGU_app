@@ -544,6 +544,7 @@ class CoreViewModel @Inject constructor(
         audienceTarget: AudienceTarget = AudienceTarget.forProfile(uiState.value.profile)
     ) {
         viewModelScope.launch {
+            if (!uiState.value.profile.canPublishAcademicContent) return@launch
             val result = repository.postNotice(
                 profile = uiState.value.profile,
                 title = title,
