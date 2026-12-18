@@ -455,6 +455,7 @@
     <string name="att2_decrease">%1$s घटाएं</string>
     <string name="att2_increase">%1$s बढ़ाएं</string>
     <string name="notice_view_pdf">PDF देखें</string>
+    <string name="notice_open_website">वेबसाइट खोलें</string>
     <string name="notice_loading_pdf">PDF लोड हो रहा है…</string>
     <!-- Timetable > Academic calendar -->
     <string name="cal_title">शैक्षणिक तिथियाँ</string>

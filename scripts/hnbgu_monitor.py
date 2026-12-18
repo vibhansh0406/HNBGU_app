@@ -1266,7 +1266,11 @@ def parse_source_page(url: str, allow_anchor_fallback: bool = False) -> list[dic
             return items
 
         # Newly added HNBGU sections may publish linked lists/cards instead of tables.
-        for anchor in soup.select("main a[href], article a[href], .view-content a[href], ul a[href], table a[href]"):
+        for anchor in soup.select("main a[href], article a[href], .view-content a[href], table a[href], ul a[href]"):
+            if anchor.find_parent(["nav", "header", "footer", "aside"]) or anchor.find_parent(
+                attrs={"role": "navigation"}
+            ) or anchor.find_parent(class_=re.compile(r"(^|[-_])(menu|navbar|navigation|breadcrumb)([-_]|$)", re.I)):
+                continue
             raw_href = anchor["href"].strip()
             decoded_href = unquote(raw_href)
             if "\u2026" in decoded_href or "..." in decoded_href:
@@ -1274,6 +1278,16 @@ def parse_source_page(url: str, allow_anchor_fallback: bool = False) -> list[dic
             candidate = urljoin(response.url, raw_href)
             parsed_candidate = urlparse(candidate)
             if parsed_candidate.scheme != "https" or not parsed_candidate.hostname:
+                continue
+            # Undated section landing pages are crawl targets, never publications.
+            path = parsed_candidate.path.removeprefix("/index.php").strip("/").lower()
+            if path in {
+                "70-anniversary-of-constitution-day/notifications", "allwhatsnew",
+                "training-and-placement-cell/notifications", "convocation/notifications",
+                "notification-circulars", "entrance-examination", "professional-examination",
+                "online-admission-form", "admission-counseling", "academic-calendar",
+                "admission-form", "admission-prospectus",
+            }:
                 continue
             label = " ".join(anchor.get_text(" ", strip=True).split())
             if is_navigation_only_label(label):

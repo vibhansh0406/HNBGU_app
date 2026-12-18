@@ -8,11 +8,12 @@ import javax.net.ssl.HttpsURLConnection
 internal object OfficialPdfSource {
     private const val LIMIT = 24 * 1024 * 1024
 
-    fun fetch(source: String, expected: String): ByteArray? {
+    fun fetch(source: String, expected: String?): ByteArray? {
         val uri = URI(source)
         if (uri.scheme != "https" || uri.rawAuthority !in setOf("hnbgu.ac.in", "www.hnbgu.ac.in") ||
             !uri.rawPath.orEmpty().startsWith("/sites/default/files/") ||
-            !expected.matches(Regex("[0-9a-f]{64}"))
+            (expected == null && !uri.path.endsWith(".pdf", ignoreCase = true)) ||
+            (expected != null && !expected.matches(Regex("[0-9a-f]{64}")))
         ) return null
         val connection = uri.toURL().openConnection() as HttpsURLConnection
         try {
@@ -33,7 +34,9 @@ internal object OfficialPdfSource {
                 }
             }
             val actual = digest.digest().joinToString("") { "%02x".format(it) }
-            return if (actual == expected) output.toByteArray() else null
+            if (expected != null && actual != expected) return null
+            val bytes = output.toByteArray()
+            return bytes.takeIf { it.size >= 5 && String(it, 0, 5, Charsets.US_ASCII) == "%PDF-" }
         } finally {
             connection.disconnect()
         }
