@@ -42,6 +42,7 @@ class UserPreferencesRepository @Inject constructor(
         val IS_ONBOARDED = booleanPreferencesKey("is_onboarded")
         val INTRO_SEEN = booleanPreferencesKey("intro_seen")
         val USER_PROFILE_JSON = stringPreferencesKey("user_profile_json")
+        val NIGHT_MODE = booleanPreferencesKey("night_mode")
         val LANGUAGE_TAG = stringPreferencesKey("language_tag") // "en" or "hi"
         val LAST_TIMETABLE_SYNC = longPreferencesKey("last_timetable_sync")
         val LAST_NOTICE_SYNC = longPreferencesKey("last_notice_sync")
@@ -75,6 +76,11 @@ class UserPreferencesRepository @Inject constructor(
         } else {
             decodeUserProfile(raw)
         }
+    }
+
+    val darkMode: Flow<Boolean> = context.dataStore.data.map { it[Keys.NIGHT_MODE] ?: false }
+    suspend fun setDarkMode(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.NIGHT_MODE] = enabled }
     }
 
     val languageTag: Flow<String> = context.dataStore.data.map { it[Keys.LANGUAGE_TAG] ?: "en" }

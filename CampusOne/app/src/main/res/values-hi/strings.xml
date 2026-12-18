@@ -480,4 +480,18 @@
     <plurals name="cal_item_count"><item quantity="one">%1$d आइटम</item><item quantity="other">%1$d आइटम</item></plurals>
     <plurals name="cal_event_count"><item quantity="one">%1$d इवेंट</item><item quantity="other">%1$d इवेंट</item></plurals>
     <string name="material_download_failed">फ़ाइल ऑफ़लाइन सेव नहीं हो सकी</string>
+    <string name="settings_dark_theme">डार्क थीम</string>
+    <string name="settings_dark_theme_summary">पूरे ऐप में गहरे रंग इस्तेमाल करें</string>
+    <string name="link_sync_failed">अपडेट नहीं हो सका। सेव की गई सामग्री दिखाई जा रही है।</string>
+    <string name="inbox_today">आज</string>
+    <string name="inbox_yesterday">कल</string>
+    <string name="inbox_week">पिछले सात दिन</string>
+    <string name="inbox_earlier">पुरानी सूचनाएँ</string>
+    <string name="inbox_all">सभी</string>
+    <string name="inbox_academic">पढ़ाई</string>
+    <string name="inbox_deadlines">अंतिम तिथियाँ</string>
+    <string name="inbox_summary">%1$d अपठित · कुल %2$d</string>
+    <string name="inbox_empty">कोई सूचना नहीं मिली</string>
+    <string name="inbox_empty_hint">नई सूचनाएँ यहाँ दिखेंगी।</string>
+    <string name="inbox_read">पढ़ी गई</string>
 </resources>

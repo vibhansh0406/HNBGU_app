@@ -309,7 +309,7 @@ private fun MoreHubBody(
         adminState.identity.isOwner,
         uiState.profile.role
     ) {
-        if (activeScreen == MoreSubScreen.ACADEMIC_REVIEW_TASKS && !adminState.identityLoaded) {
+        if ((activeScreen == MoreSubScreen.ACADEMIC_REVIEW_TASKS || activeScreen.name.startsWith("SUPER_ADMIN")) && !adminState.identityLoaded) {
             return@LaunchedEffect
         }
         if (activeScreen == MoreSubScreen.ACADEMIC_REVIEW_TASKS) {
@@ -349,7 +349,9 @@ private fun MoreHubBody(
             viewModel = communityViewModel,
             onBack = { onNavigate(MoreSubScreen.HUB) },
             onNavigate = { targetType, targetId ->
-                onNavigate(MoreSubScreen.HUB)
+                if (targetType.uppercase() in setOf("NOTICE", "ANNOUNCEMENT", "CLASS", "TIMETABLE")) {
+                    onNavigate(MoreSubScreen.HUB)
+                }
                 onNotificationNavigate(targetType, targetId)
             },
             onOpenProfile = { onNavigate(MoreSubScreen.PROFILE) }

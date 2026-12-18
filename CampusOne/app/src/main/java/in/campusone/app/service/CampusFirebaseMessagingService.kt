@@ -202,7 +202,7 @@ class CampusFirebaseMessagingService : FirebaseMessagingService() {
                     val title = data["title"] ?: "CampusOne"
                     val body = data["body"] ?: "New notification"
                     val category = data["category"] ?: NotificationCategory.NOTICE
-                    val targetType = data["target_type"] ?: ""
+                    val targetType = data["target_type"]?.takeIf { it.isNotBlank() } ?: category
                     val targetId = data["target_id"] ?: ""
                     val dedupeKey = data["dedupe_key"]?.takeIf { it.isNotBlank() }
                         ?: if (targetId.isNotBlank()) "$targetType:$targetId" else "$category:$title:$body"
@@ -261,6 +261,10 @@ class CampusFirebaseMessagingService : FirebaseMessagingService() {
 
         val intent = Intent(this, MainActivity::class.java).apply {
             action = "in.campusone.app.NOTIFICATION_CLICK"
+            // Extras alone are ignored by PendingIntent identity matching.
+            data = android.net.Uri.Builder().scheme("campusone").authority("inbox")
+                .appendPath(android.os.ParcelUuid(java.util.UUID.nameUUIDFromBytes(dedupeKey.toByteArray())).toString())
+                .build()
             putExtra("target_type", targetType)
             putExtra("target_id", targetId)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP

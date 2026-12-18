@@ -42,6 +42,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.res.stringResource
+import `in`.campusone.app.R
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -187,6 +191,13 @@ fun SettingsScreen(
             }
             item {
                 C1SurfaceCard(modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(C1Spacing.lg)) {
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.settings_dark_theme),
+                        subtitle = stringResource(R.string.settings_dark_theme_summary),
+                        icon = Icons.Default.DarkMode,
+                        checked = `in`.campusone.app.ui.theme.LocalNightMode.current,
+                        onCheckedChange = viewModel::setDarkMode
+                    )
                     SettingsChoiceRow(
                         title = "Language",
                         subtitle = "App language",
@@ -477,7 +488,9 @@ private fun SettingsSwitchRow(
     onCheckedChange: (Boolean) -> Unit
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = C1Spacing.xs),
+        modifier = Modifier.fillMaxWidth()
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
+            .padding(vertical = C1Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
     ) {
@@ -486,7 +499,7 @@ private fun SettingsSwitchRow(
             Text(title, style = MaterialTheme.typography.bodyLarge)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }
 

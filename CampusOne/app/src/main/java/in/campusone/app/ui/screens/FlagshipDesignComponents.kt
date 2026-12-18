@@ -27,6 +27,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Assignment
+import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowForward
@@ -412,52 +417,65 @@ fun FlagshipNotificationsScreen(
     val ws = windowSize
     var filter by rememberSaveable { mutableStateOf("ALL") }
     LaunchedEffect(Unit) { viewModel.refreshNotifications() }
-    val visible = uiState.notifications.filter { item ->
-        when (filter) {
-            "ACADEMIC" -> item.type.contains("class", true) || item.type.contains("academic", true) || item.type.contains("assignment", true) || item.type.contains("exam", true)
-            "NOTICES" -> item.type.contains("notice", true) || item.type.contains("circular", true)
-            "DEADLINES" -> item.type.contains("deadline", true) || item.type.contains("assignment", true)
-            else -> true
-        }
-    }.sortedByDescending { it.createdAtMillis }
+    val visible = remember(uiState.notifications, filter) {
+        uiState.notifications.filter { item ->
+            val kind = (item.targetType + " " + item.type).uppercase()
+            when (filter) {
+                "UNREAD" -> !item.isRead
+                "ACADEMIC" -> listOf("CLASS", "ACADEMIC", "ASSIGNMENT", "EXAM", "STUDY", "SYLLABUS").any { it in kind }
+                "NOTICES" -> "NOTICE" in kind || "CIRCULAR" in kind || "ANNOUNCEMENT" in kind
+                "DEADLINES" -> "DEADLINE" in kind || "ASSIGNMENT" in kind
+                else -> true
+            }
+        }.sortedByDescending { it.createdAtMillis }
+    }
     val unread = uiState.notifications.count { !it.isRead }
-    val grouped = visible.groupBy { notification ->
-        val date = Instant.ofEpochMilli(notification.createdAtMillis).atZone(ZoneId.systemDefault()).toLocalDate()
-        when (ChronoUnit.DAYS.between(date, LocalDate.now())) {
-            0L -> "Today"
-            1L -> "Yesterday"
-            in 2L..6L -> "Earlier this week"
-            else -> "Earlier"
+    val today = LocalDate.now()
+    val zone = ZoneId.systemDefault()
+    val grouped = remember(visible, today, zone) {
+        visible.groupBy { notification ->
+            val date = Instant.ofEpochMilli(notification.createdAtMillis).atZone(zone).toLocalDate()
+            when (ChronoUnit.DAYS.between(date, today)) {
+                0L -> R.string.inbox_today
+                1L -> R.string.inbox_yesterday
+                in 2L..6L -> R.string.inbox_week
+                else -> R.string.inbox_earlier
+            }
         }
     }
-    val order = listOf("Today", "Yesterday", "Earlier this week", "Earlier")
+    val order = listOf(R.string.inbox_today, R.string.inbox_yesterday, R.string.inbox_week, R.string.inbox_earlier)
+    val filters = listOf("ALL" to R.string.inbox_all, "UNREAD" to R.string.notifications_unread,
+        "ACADEMIC" to R.string.inbox_academic, "NOTICES" to R.string.nav_notices, "DEADLINES" to R.string.inbox_deadlines)
+    val scroll = rememberLazyListState()
+    LaunchedEffect(filter) { scroll.scrollToItem(0) }
 
     Column(modifier = Modifier.fillMaxSize().background(FlagshipCanvas)) {
         FlagshipSubHeader(
-            title = "Notifications",
+            title = stringResource(R.string.notifications_title),
             onBack = onBack,
-            subtitle = unread.toString() + " unread · " + uiState.notifications.size + " total",
+            subtitle = stringResource(R.string.inbox_summary, unread, uiState.notifications.size),
             actions = {
                 if (unread > 0) {
                     TextButton(
                         onClick = viewModel::markAllNotificationsRead,
                         modifier = Modifier.heightIn(min = C1Height.touch)
                     ) {
-                        Text("Mark all read", style = MaterialTheme.typography.labelLarge, color = FlagshipBrand, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                        Text(stringResource(R.string.notifications_mark_all), style = MaterialTheme.typography.labelLarge, color = FlagshipBrand, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                     }
                 }
             }
         )
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = C1Spacing.pagePadding(ws), vertical = C1Spacing.md), verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
             androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                items(listOf("ALL", "ACADEMIC", "NOTICES", "DEADLINES").size) { idx ->
-                    val key = listOf("ALL", "ACADEMIC", "NOTICES", "DEADLINES")[idx]
-                    val label = listOf("All (" + uiState.notifications.size + ")", "Academic & Classes", "Notices & Circulars", "Deadlines")[idx]
+                items(filters.size) { idx ->
+                    val (key, res) = filters[idx]
+                    val label = stringResource(res)
                     C1FilterChip(label = label, selected = filter == key, onClick = { filter = key })
                 }
             }
         }
         androidx.compose.foundation.lazy.LazyColumn(
+            state = scroll,
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(horizontal = C1Spacing.pagePadding(ws), vertical = C1Spacing.sm),
             verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
@@ -465,9 +483,9 @@ fun FlagshipNotificationsScreen(
             if (visible.isEmpty()) {
                 item {
                     FlagshipCard {
-                        Text("You're all caught up", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = FlagshipInk)
+                        Text(stringResource(if (filter == "UNREAD") R.string.notifications_empty_title else R.string.inbox_empty), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = FlagshipInk)
                         Spacer(Modifier.height(2.dp))
-                        Text("New academic updates, notices and deadlines will appear here.", style = MaterialTheme.typography.bodySmall, color = FlagshipMuted)
+                        Text(stringResource(R.string.inbox_empty_hint), style = MaterialTheme.typography.bodySmall, color = FlagshipMuted)
                     }
                 }
             }
@@ -476,7 +494,7 @@ fun FlagshipNotificationsScreen(
                 if (entries.isNotEmpty()) {
                     item {
                         Row(modifier = Modifier.fillMaxWidth().padding(top = C1Spacing.xs), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(group, style = MaterialTheme.typography.labelSmall, color = FlagshipMuted, fontWeight = FontWeight.Bold)
+                            Text(stringResource(group), style = MaterialTheme.typography.labelSmall, color = FlagshipMuted, fontWeight = FontWeight.Bold)
                             Text(pluralStringResource(R.plurals.notifications_count, entries.size, entries.size), style = MaterialTheme.typography.labelSmall, color = FlagshipMuted)
                         }
                     }
@@ -484,7 +502,7 @@ fun FlagshipNotificationsScreen(
                         val notification = entries[index]
                         FlagshipNotificationCard(notification) {
                             viewModel.markNotificationRead(notification.id)
-                            onNavigate(notification.targetType, notification.targetId)
+                            onNavigate(notification.targetType.ifBlank { notification.type }, notification.targetId)
                         }
                     }
                 }
@@ -495,20 +513,25 @@ fun FlagshipNotificationsScreen(
 
 @Composable
 private fun FlagshipNotificationCard(notification: AppNotification, onClick: () -> Unit) {
-    val type = notification.type.lowercase()
-    val iconBg = when {
-        type.contains("assignment") || type.contains("deadline") -> FlagshipOchre
-        type.contains("notice") || type.contains("exam") -> FlagshipInfo
-        type.contains("attendance") -> FlagshipGreenSoft
-        else -> MaterialTheme.colorScheme.surfaceVariant
+    val type = notification.targetType.ifBlank { notification.type }.uppercase()
+    val icon = when (type) {
+        "ASSIGNMENT", "DEADLINE" -> Icons.Default.Assignment
+        "NOTICE", "ANNOUNCEMENT" -> Icons.Default.Campaign
+        "STUDY_MATERIAL", "STUDY_RESOURCE", "NOTES" -> Icons.Default.MenuBook
+        "EXAM", "SYLLABUS", "CLASS" -> Icons.Default.School
+        "EVENT", "TIMETABLE" -> Icons.Default.Schedule
+        else -> Icons.Default.Notifications
     }
+    val scheme = MaterialTheme.colorScheme
+    val iconBg = if (notification.isRead) scheme.surfaceVariant else scheme.primaryContainer
     FlagshipCard(
-        modifier = Modifier.clickable(onClick = onClick),
+        onClick = onClick,
+        containerColor = if (notification.isRead) scheme.surface else scheme.surfaceContainerLow,
         contentPadding = PaddingValues(C1Spacing.md)
     ) {
         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
             Box(Modifier.size(C1Height.touch).clip(C1Radius.tile).background(iconBg), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Notifications, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(20.dp))
+                Icon(icon, contentDescription = null, tint = if (notification.isRead) scheme.onSurfaceVariant else scheme.onPrimaryContainer, modifier = Modifier.size(22.dp))
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -521,9 +544,9 @@ private fun FlagshipNotificationCard(notification: AppNotification, onClick: () 
                 Text(notification.title, style = MaterialTheme.typography.titleSmall, color = FlagshipInk, fontWeight = FontWeight.SemiBold)
                 if (notification.body.isNotBlank()) Text(notification.body, style = MaterialTheme.typography.bodySmall, color = FlagshipMuted, lineHeight = 18.sp)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (notification.isRead) "Read" else "New · Tap to open", style = MaterialTheme.typography.labelSmall, color = if (notification.isRead) FlagshipMuted else MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(if (notification.isRead) R.string.inbox_read else R.string.notifications_unread), style = MaterialTheme.typography.labelSmall, color = if (notification.isRead) FlagshipMuted else MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.weight(1f))
-                    Icon(Icons.Default.ArrowForward, contentDescription = "Open notification", tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Default.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(20.dp))
                 }
             }
         }

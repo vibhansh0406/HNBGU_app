@@ -47,6 +47,8 @@ class SettingsViewModel @Inject constructor(
         viewModelScope, SharingStarted.WhileSubscribed(5_000), true
     )
 
+    fun setDarkMode(enabled: Boolean) { viewModelScope.launch { preferences.setDarkMode(enabled) } }
+
     fun setLanguage(language: String) = viewModelScope.launch { preferences.switchLanguage(language) }
     fun setNotificationsEnabled(enabled: Boolean) = viewModelScope.launch {
         preferences.setNotificationsEnabled(enabled)

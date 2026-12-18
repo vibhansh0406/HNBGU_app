@@ -96,7 +96,8 @@ class StudyAndCampusRepository @Inject constructor(
     suspend fun ensureStudyAndCampusSeeded(
         sectionKey: String,
         collegeId: String = "hnbgu",
-        forceRefresh: Boolean = false
+        forceRefresh: Boolean = false,
+        checkNow: Boolean = false
     ) {
         val profile = prefs.userProfile.first()
         // Local bootstrap is allowed for every role; scope checks guard moderator
@@ -116,7 +117,7 @@ class StudyAndCampusRepository @Inject constructor(
         // Gated: persisted check interval -> fingerprint RPC -> 24 h safety net.
         val studyGateKey = authManager.currentUserId()?.let { "study:$it:$sectionKey:$collegeId" }
         val studyGate = if (supabaseSync.isSyncedEnabled() && studyGateKey != null) {
-            evaluateStudySyncGate(studyGateKey, sectionKey, collegeId, forceRefresh)
+            evaluateStudySyncGate(studyGateKey, sectionKey, collegeId, forceRefresh, checkNow)
         } else {
             null
         }
@@ -365,10 +366,11 @@ class StudyAndCampusRepository @Inject constructor(
         key: String,
         sectionKey: String,
         collegeId: String,
-        forceRefresh: Boolean
+        forceRefresh: Boolean,
+        checkNow: Boolean
     ): StudySyncGate {
         val now = System.currentTimeMillis()
-        if (!forceRefresh && SyncPolicy.withinCheckInterval(now, syncStateStore.lastCheckAt(key))) {
+        if (!checkNow && !forceRefresh && SyncPolicy.withinCheckInterval(now, syncStateStore.lastCheckAt(key))) {
             return StudySyncGate(key, shouldDownload = false, fingerprint = null)
         }
         runCatching { authManager.ensureFreshToken() }
