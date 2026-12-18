@@ -529,6 +529,17 @@
     <string name="monitor_stale_heartbeat">Runner heartbeat is stale</string>
     <string name="monitor_no_recent_run">No recent monitor run</string>
     <string name="monitor_unknown_freshness">Run timing unavailable</string>
+    <string name="monitor_review_title">Items awaiting review</string>
+    <string name="monitor_review_latest_limited">Counts below cover the latest 24 loaded items; more may be waiting.</string>
+    <string name="monitor_review_loaded">Counts below cover the loaded items.</string>
+    <string name="monitor_review_unassigned">Unassigned</string>
+    <string name="monitor_review_assigned">With moderators</string>
+    <string name="monitor_review_submitted">Submitted</string>
+    <string name="monitor_review_show">Show review items</string>
+    <string name="monitor_review_hide">Hide review items</string>
+    <string name="monitor_review_loading">Loading review items…</string>
+    <string name="monitor_review_unavailable">Review items could not be confirmed. Refresh to retry.</string>
+    <string name="monitor_review_empty">No pending review items.</string>
     <string name="cal_today">Today</string>
     <string name="cal_prev_month">Previous month</string>
     <string name="cal_next_month">Next month</string>

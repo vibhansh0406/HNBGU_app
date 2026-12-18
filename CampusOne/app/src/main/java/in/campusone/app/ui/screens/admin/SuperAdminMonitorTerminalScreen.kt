@@ -61,6 +61,7 @@ fun SuperAdminMonitorTerminalScreen(
 ) {
     var selectedRunId by rememberSaveable { mutableStateOf("") }
     var itemFilter by rememberSaveable { mutableStateOf("ALL") }
+    var reviewExpanded by rememberSaveable { mutableStateOf(false) }
 
     val selectedId = selectedRunId.ifBlank { state.monitorSelectedRunId }
     val selectedRun = state.monitorRuns.firstOrNull { it["id"]?.toString() == selectedId }
@@ -134,6 +135,47 @@ fun SuperAdminMonitorTerminalScreen(
                 isLatest = selectedRun != null && selectedRun.text("id") == state.monitorRuns.firstOrNull()?.text("id"),
                 refreshAt = state.monitorLastRefreshAt
             )
+        }
+
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.monitor_review_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                if (state.academicReviewQueue.isNotEmpty()) {
+                    Text(
+                        stringResource(if (state.academicReviewQueue.size >= 24) R.string.monitor_review_latest_limited else R.string.monitor_review_loaded),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ReviewQueueMetric(stringResource(R.string.monitor_review_unassigned), reviewNeedsAssignment, MaterialTheme.colorScheme.errorContainer, Modifier.weight(1f))
+                        ReviewQueueMetric(stringResource(R.string.monitor_review_assigned), reviewInProgress, MaterialTheme.colorScheme.secondaryContainer, Modifier.weight(1f))
+                        ReviewQueueMetric(stringResource(R.string.monitor_review_submitted), reviewSubmitted, MaterialTheme.colorScheme.tertiaryContainer, Modifier.weight(1f))
+                    }
+                    TextButton(onClick = { reviewExpanded = !reviewExpanded }) {
+                        Text(stringResource(if (reviewExpanded) R.string.monitor_review_hide else R.string.monitor_review_show))
+                    }
+                } else {
+                    Text(
+                        stringResource(when {
+                            state.monitorLoading -> R.string.monitor_review_loading
+                            state.monitorError != null -> R.string.monitor_review_unavailable
+                            else -> R.string.monitor_review_empty
+                        }),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+        if (reviewExpanded) {
+            items(state.academicReviewQueue, key = { it.text("id") }) { proposal ->
+                AcademicReviewCard(
+                    item = proposal,
+                    moderators = state.academicReviewModerators,
+                    onAssign = viewModel::assignAcademicReview,
+                    onResolve = { id, feedback -> viewModel.resolveAcademicReview(id, feedback) },
+                    onDismiss = { viewModel.dismissAcademicReview(proposal.text("id")) }
+                )
+            }
         }
 
         selectedRun?.let { run ->
@@ -258,40 +300,6 @@ fun SuperAdminMonitorTerminalScreen(
                         )
                     }
                 }
-            }
-        }
-
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Academic items awaiting review", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(
-                    "AI failures and uncertain extractions stay private. Assign each item to an approved course Moderator, review their findings, then resolve it after the official data is handled.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                ReviewQueueMetric("Unassigned", reviewNeedsAssignment, MaterialTheme.colorScheme.errorContainer, Modifier.weight(1f))
-                ReviewQueueMetric("With moderators", reviewInProgress, MaterialTheme.colorScheme.secondaryContainer, Modifier.weight(1f))
-                ReviewQueueMetric("Submitted", reviewSubmitted, MaterialTheme.colorScheme.tertiaryContainer, Modifier.weight(1f))
-            }
-        }
-        if (state.academicReviewQueue.isEmpty()) {
-            item { Text("No pending academic review items.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        } else {
-            items(state.academicReviewQueue, key = { it.text("id") }) { proposal ->
-                AcademicReviewCard(
-                    item = proposal,
-                    moderators = state.academicReviewModerators,
-                    onAssign = viewModel::assignAcademicReview,
-                    onResolve = { id, feedback -> viewModel.resolveAcademicReview(id, feedback) },
-                    onDismiss = { viewModel.dismissAcademicReview(proposal.text("id")) }
-                )
             }
         }
 
