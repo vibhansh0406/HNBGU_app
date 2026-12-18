@@ -670,7 +670,7 @@ fun CampusOneRoot(
                                 onOpenTimetable = { currentTab = BottomNavTab.TIMETABLE },
                                 onOpenNotices = { currentTab = BottomNavTab.NOTICES },
                                 onOpenNotice = { noticeId ->
-                                    coreViewModel.markNoticeRead(noticeId)
+                                    coreViewModel.openNoticeFromNotification(noticeId)
                                     currentTab = BottomNavTab.NOTICES
                                 },
                                 onOpenMore = { screen ->
@@ -722,7 +722,6 @@ fun CampusOneRoot(
                                 onMarkAllRead = coreViewModel::markAllNoticesRead,
                                 onPostNotice = coreViewModel::postNotice,
                                 onUploadNoticeAttachment = coreViewModel::uploadNoticeAttachment,
-                                onResolveNoticeAttachmentUrl = coreViewModel::resolveNoticeAttachmentUrl,
                                 onDownloadNoticeAttachment = coreViewModel::downloadNoticeAttachment,
                                 dataRefreshError = noticesSyncError,
                                 onRetryRefresh = coreViewModel::refreshNotices,

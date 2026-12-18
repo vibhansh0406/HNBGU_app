@@ -739,6 +739,14 @@ class CoreCampusRepository @Inject constructor(
         // Public university PDFs are immutable by hash. Never send credentials to the source.
         val source = context.getSharedPreferences("official_sources", Context.MODE_PRIVATE)
             .getString(url, null)
+        if (source == null && (url.startsWith("https://hnbgu.ac.in/sites/default/files/") ||
+                url.startsWith("https://www.hnbgu.ac.in/sites/default/files/")) &&
+            url.substringBefore('?').substringBefore('#').endsWith(".pdf", ignoreCase = true)
+        ) {
+            return withContext(Dispatchers.IO) {
+                runCatching { requireNotNull(OfficialPdfSource.fetch(url, null)) }
+            }
+        }
         if (source != null) {
             val expected = url.substringAfterLast('/').removeSuffix(".pdf")
             val bytes = withContext(Dispatchers.IO) {

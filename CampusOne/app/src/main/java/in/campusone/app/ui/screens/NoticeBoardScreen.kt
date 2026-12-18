@@ -137,7 +137,6 @@ fun NoticeBoardScreen(
         audienceTarget: AudienceTarget
     ) -> Unit,
     onUploadNoticeAttachment: suspend (contentUri: String, mimeType: String) -> Result<String>,
-    onResolveNoticeAttachmentUrl: suspend (url: String) -> Result<String>,
     onDownloadNoticeAttachment: suspend (url: String) -> Result<ByteArray>,
     dataRefreshError: Boolean = false,
     onRetryRefresh: () -> Unit = {},
@@ -207,7 +206,6 @@ fun NoticeBoardScreen(
                         notice = notice,
                         onBack = { selectedNoticeId = null },
                         onMarkRead = onMarkNoticeRead,
-                        onResolveAttachmentUrl = onResolveNoticeAttachmentUrl,
                         onDownloadAttachment = onDownloadNoticeAttachment
                     )
                 }
@@ -618,15 +616,33 @@ private fun NoticeDetail(
     notice: NoticeItem,
     onBack: () -> Unit,
     onMarkRead: (String) -> Unit,
-    onResolveAttachmentUrl: suspend (String) -> Result<String>,
     onDownloadAttachment: suspend (String) -> Result<ByteArray>
 ) {
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val unavailableMessage = stringResource(R.string.attachment_unavailable)
-    var pdfBytes by remember(notice.id) { mutableStateOf<ByteArray?>(null) }
-    var pdfLoading by remember(notice.id) { mutableStateOf(false) }
+    val attachment = notice.attachmentUrl.orEmpty().trim()
+    val isPdf = attachment.isNotEmpty() && (notice.attachmentType == AttachmentType.PDF ||
+        attachment.substringBefore('?').substringBefore('#').endsWith(".pdf", ignoreCase = true))
+    var pdfRequested by rememberSaveable(notice.id, attachment) { mutableStateOf(isPdf) }
+    var pdfBytes by remember(notice.id, attachment) { mutableStateOf<ByteArray?>(null) }
+    var pdfFailed by remember(notice.id, attachment) { mutableStateOf(false) }
+    val pdfLoading = pdfRequested && pdfBytes == null
+
+    // Keep the original key for verified university downloads and private Storage fallback.
+    LaunchedEffect(notice.id, attachment, pdfRequested) {
+        if (!pdfRequested || !isPdf) return@LaunchedEffect
+        pdfFailed = false
+        try {
+            pdfBytes = onDownloadAttachment(attachment).getOrThrow()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            pdfRequested = false
+            pdfFailed = true
+        }
+    }
 
     BackHandler(enabled = pdfBytes == null, onBack = onBack)
 
@@ -716,50 +732,18 @@ private fun NoticeDetail(
             }
 
 
-            if (!notice.attachmentUrl.isNullOrBlank()) {
-                if (notice.attachmentType == AttachmentType.IMAGE) {
+            if (attachment.isNotEmpty()) {
+                if (!isPdf && notice.attachmentType == AttachmentType.IMAGE) {
                     item {
-                        NoticeImagePreview(
-                            url = notice.attachmentUrl,
-                            onDownloadAttachment = onDownloadAttachment
-                        )
+                        NoticeImagePreview(url = attachment, onDownloadAttachment = onDownloadAttachment)
                     }
-                }
-
-                item {
+                } else item {
                     C1SurfaceCard(
                         onClick = {
-                            scope.launch {
-                                val sourceUrl = notice.attachmentUrl
-                                if (notice.attachmentType == AttachmentType.PDF) {
-                                    val resolved = if (sourceUrl.isNullOrBlank()) null
-                                        else onResolveAttachmentUrl(sourceUrl).getOrNull()
-                                    if (resolved.isNullOrBlank()) {
-                                        if (sourceUrl.isNullOrBlank() || !openUrl(context, sourceUrl)) {
-                                            snackbarHostState.showSnackbar(unavailableMessage)
-                                        }
-                                    } else {
-                                        pdfLoading = true
-                                        val result = onDownloadAttachment(resolved)
-                                        pdfBytes = result.getOrNull()
-                                        if (pdfBytes == null) {
-                                            snackbarHostState.showSnackbar(
-                                                result.exceptionOrNull()?.message ?: unavailableMessage
-                                            )
-                                        }
-                                        pdfLoading = false
-                                    }
-                                } else {
-                                    val resolved = if (sourceUrl.isNullOrBlank()) null
-                                        else onResolveAttachmentUrl(sourceUrl).getOrNull()
-                                    // Official university pages and result portals are not
-                                    // CampusOne Storage objects. Open the original HTTPS link
-                                    // when signing is not applicable.
-                                    val targetUrl = resolved ?: if (notice.attachmentType == AttachmentType.LINK) sourceUrl else null
-                                    if (targetUrl.isNullOrBlank() || !openUrl(context, targetUrl)) {
-                                        snackbarHostState.showSnackbar(unavailableMessage)
-                                    }
-                                }
+                            if (isPdf) {
+                                pdfRequested = true
+                            } else if (!openUrl(context, attachment)) {
+                                scope.launch { snackbarHostState.showSnackbar(unavailableMessage) }
                             }
                         },
                         containerColor = MaterialTheme.colorScheme.surface
@@ -781,13 +765,18 @@ private fun NoticeDetail(
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
-                                    text = notice.attachmentType.name,
+                                    text = if (pdfFailed) unavailableMessage else if (isPdf) "PDF" else notice.attachmentType.name,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             Text(
-                                text = if (pdfLoading) stringResource(R.string.notice_loading_pdf) else if (notice.attachmentType == AttachmentType.PDF) stringResource(R.string.notice_view_pdf) else stringResource(R.string.open_attachment),
+                                text = stringResource(when {
+                                    pdfLoading -> R.string.notice_loading_pdf
+                                    pdfFailed -> R.string.home_retry
+                                    isPdf -> R.string.notice_view_pdf
+                                    else -> R.string.notice_open_website
+                                }),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.secondary
                             )
@@ -802,7 +791,7 @@ private fun NoticeDetail(
         NoticePdfViewerDialog(
             bytes = bytes,
             title = notice.title,
-            onDismiss = { pdfBytes = null }
+            onDismiss = { pdfRequested = false; pdfBytes = null }
         )
     }
 }
@@ -1066,7 +1055,9 @@ private fun PostNoticeDialog(
 }
 
 private fun openUrl(context: Context, url: String): Boolean = runCatching {
-    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    val uri = Uri.parse(url)
+    require(uri.scheme == "https" && !uri.host.isNullOrBlank())
+    context.startActivity(Intent(Intent.ACTION_VIEW, uri))
     true
 }.getOrDefault(false)
 

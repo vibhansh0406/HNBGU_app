@@ -1049,7 +1049,10 @@ class HnbguMonitorTests(unittest.TestCase):
         class FakeResponse:
             url = "https://www.hnbgu.ac.in/department-updates"
             text = (
-                '<html><main><ul><li><a href="/result/2026/bsc-life">'
+                '<html><main><nav><a href="/admission/notice">Admission notice</a></nav>'
+                '<ul class="menu"><li><a href="/exam/updates">Exam updates</a></li></ul>'
+                '<ul><li><a href="/index.php/admission-form">Admission Form</a></li>'
+                '<li><a href="/result/2026/bsc-life">'
                 'B.Sc. Life Science Result 2026</a></li></ul></main></html>'
             )
             def close(self):
