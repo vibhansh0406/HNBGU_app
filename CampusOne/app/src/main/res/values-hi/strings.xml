@@ -467,6 +467,10 @@
     <string name="cal_close">बंद करें</string>
     <string name="cal_open_source">स्रोत खोलें</string>
     <string name="cal_source_unavailable">स्रोत नहीं खुल सका</string>
+    <string name="monitor_historical_run">पुराना रन दिखाया जा रहा है</string>
+    <string name="monitor_stale_heartbeat">रनर की स्थिति लंबे समय से अपडेट नहीं हुई</string>
+    <string name="monitor_no_recent_run">हाल में कोई मॉनिटर रन नहीं हुआ</string>
+    <string name="monitor_unknown_freshness">रन का समय उपलब्ध नहीं है</string>
     <string name="cal_today">आज</string>
     <string name="cal_prev_month">पिछला महीना</string>
     <string name="cal_next_month">अगला महीना</string>

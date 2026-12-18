@@ -41,6 +41,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
+import `in`.campusone.app.R
 import `in`.campusone.app.ui.viewmodel.AdminViewModel
 import `in`.campusone.app.ui.components.CampusVideoPlayer
 import `in`.campusone.app.ui.components.campusVideoEmbedUrl
@@ -129,6 +131,7 @@ fun SuperAdminMonitorTerminalScreen(
         item {
             RunnerStatusCard(
                 run = selectedRun,
+                isLatest = selectedRun != null && selectedRun.text("id") == state.monitorRuns.firstOrNull()?.text("id"),
                 refreshAt = state.monitorLastRefreshAt
             )
         }
@@ -304,7 +307,7 @@ fun SuperAdminMonitorTerminalScreen(
 }
 
 @Composable
-private fun RunnerStatusCard(run: Map<String, Any>?, refreshAt: Long) {
+private fun RunnerStatusCard(run: Map<String, Any>?, isLatest: Boolean, refreshAt: Long) {
     val uriHandler = LocalUriHandler.current
     if (run == null) {
         ElevatedCard(modifier = Modifier.fillMaxWidth()) {
@@ -317,15 +320,20 @@ private fun RunnerStatusCard(run: Map<String, Any>?, refreshAt: Long) {
     }
     val status = run.text("status")
     val heartbeat = run.long("heartbeat_at")
-    val age = if (heartbeat > 0) System.currentTimeMillis() - heartbeat else Long.MAX_VALUE
-    val displayStatus = when {
-        status == "RUNNING" && age > 15 * 60 * 1000 -> "STALE HEARTBEAT"
-        status == "RUNNING" -> "RUNNING"
-        status == "FAILED" -> "FAILED"
-        status == "PARTIAL" -> "PARTIAL"
-        status == "SUCCESS" -> "SUCCESS"
-        age > 35 * 60 * 1000 -> "LATE / NO RECENT RUN"
-        else -> status.ifBlank { "UNKNOWN" }
+    val freshness = monitorFreshness(
+        status = status,
+        isLatest = isLatest,
+        startedAt = run.long("started_at"),
+        finishedAt = run.long("finished_at"),
+        heartbeatAt = heartbeat,
+        now = System.currentTimeMillis()
+    )
+    val freshnessLabel = when (freshness) {
+        MonitorFreshness.HISTORICAL -> stringResource(R.string.monitor_historical_run)
+        MonitorFreshness.STALE_HEARTBEAT -> stringResource(R.string.monitor_stale_heartbeat)
+        MonitorFreshness.LATE -> stringResource(R.string.monitor_no_recent_run)
+        MonitorFreshness.UNKNOWN -> stringResource(R.string.monitor_unknown_freshness)
+        MonitorFreshness.RUNNING, MonitorFreshness.RECENT -> null
     }
     val trigger = run.text("trigger_type").uppercase()
     val aiProviders = (run["ai_providers_configured"] as? List<*>)
@@ -345,7 +353,10 @@ private fun RunnerStatusCard(run: Map<String, Any>?, refreshAt: Long) {
         colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("RUNNER STATUS  /  $displayStatus", fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
+            Text("RUNNER STATUS  /  ${status.ifBlank { "UNKNOWN" }}", fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
+            freshnessLabel?.let {
+                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            }
             Text("Started: ${formatMonitorTime(run.long("started_at"))}", style = MaterialTheme.typography.bodySmall)
             Text("Last heartbeat: ${formatMonitorTime(heartbeat)}", style = MaterialTheme.typography.bodySmall)
             if (run.long("finished_at") > 0) {
