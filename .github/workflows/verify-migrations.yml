@@ -149,3 +149,9 @@ jobs:
           check "structured monitor AI telemetry" "select exists(select 1 from information_schema.columns where table_schema='public' and table_name='hnbgu_monitor_run_items' and column_name='structured_ai_attempts')"
           check "academic document source version index" "select exists(select 1 from information_schema.columns where table_schema='public' and table_name='academic_document_scans' and column_name='source_version')"
           exit $fail
+      - name: Test append-only audit history
+        run: |
+          set -euo pipefail
+          DB="postgresql://postgres:postgres@127.0.0.1:55322/postgres"
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261218184600_audit_log_append_only.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/tests/audit_log_append_only.sql
