@@ -198,6 +198,7 @@ private fun HomeHeader(
     uiState: CoreUiState
 ) {
     val firstName = uiState.profile.name.trim().substringBefore(" ")
+        .ifBlank { stringResource(R.string.home_student) }
     val context = listOfNotNull(
         uiState.profile.courseName.takeIf { it.isNotBlank() },
         uiState.profile.semester.takeIf { it > 0 }?.let { stringResource(R.string.cal_semester, it) },
@@ -212,8 +213,7 @@ private fun HomeHeader(
     ) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                text = if (firstName.isNotBlank()) stringResource(R.string.home_greeting, firstName)
-                    else stringResource(R.string.hub_greeting_default),
+                text = stringResource(R.string.home_greeting, firstName),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,

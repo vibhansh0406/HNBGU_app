@@ -297,6 +297,11 @@
     <string name="more_campus_community">कैंपस और समुदाय</string>
     <string name="community_posts_count">%1$d पोस्ट</string>
     <string name="home_greeting">नमस्ते, %1$s</string>
+    <string name="home_student">विद्यार्थी</string>
+    <string name="timetable_title">समय सारणी</string>
+    <string name="timetable_not_published">समय सारणी अभी प्रकाशित नहीं हुई</string>
+    <string name="timetable_not_published_hint">आपके कोर्स और सेमेस्टर की समय सारणी एडमिन प्रकाशित करेंगे।</string>
+    <string name="timetable_day_empty_hint">इस दिन कोई कक्षा निर्धारित नहीं है।</string>
     <string name="home_profile_section">सेक्शन %1$s</string>
     <string name="home_today_schedule">आज की कक्षाएँ</string>
     <string name="home_slot_live">अभी जारी</string>
