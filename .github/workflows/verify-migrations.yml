@@ -82,7 +82,8 @@ jobs:
             supabase/migrations/20261216060431_university_content_moderation_followup.sql \
             supabase/migrations/20261216060439_hnbgu_monitor_terminal_followup.sql \
             supabase/migrations/20261216130000_academic_calendar_superseded_dates.sql \
-            supabase/migrations/20261217200000_academic_review_assignment_workflow.sql; do
+            supabase/migrations/20261217200000_academic_review_assignment_workflow.sql \
+            supabase/migrations/20261218015954_cache_request_identity_in_rls.sql; do
             echo "Applying $f"
             psql "$DB" -v ON_ERROR_STOP=1 -f "$f"
           done
