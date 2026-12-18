@@ -194,7 +194,7 @@ jobs:
             fi
           done
 
-          echo "PASS: package=$PACKAGE; signing schemes v1/v2/v3; permanent certificate; zip alignment; install-sensitive permission audit."
+          echo "PASS: package=$PACKAGE; signing schemes v2/v3; permanent certificate; zip alignment; install-sensitive permission audit."
 
       - name: Run unit tests
         run: gradle testDebugUnitTest
@@ -207,23 +207,19 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      # The emulator runner falls back to -accel off when the runner user cannot access KVM.
-      # Give only this job's user access to the existing device on the hosted VM.
-      - name: Enable hardware acceleration for Android verification
-        run: |
-          if [ -e /dev/kvm ] && [ ! -w /dev/kvm ]; then
-            sudo setfacl -m "u:$(id -un):rw" /dev/kvm
-          fi
-          test -r /dev/kvm && test -w /dev/kvm || {
-            echo "::error::Android install check requires a runner with KVM."
-            exit 1
-          }
-
       # Install the exact release APK on a clean Android emulator before publishing it.
       # This catches package-manager rejection that ZIP/signature checks alone cannot catch.
+      - name: Grant the runner access to KVM
+        run: |
+          test -c /dev/kvm
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm || sudo chown "$(id -u)" /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+
       - name: Smoke-test APK installation on Android 15 emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
+          disable-linux-hw-accel: false
+          working-directory: CampusOne
           api-level: 35
           target: default
           arch: x86_64

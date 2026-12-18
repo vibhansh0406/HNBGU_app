@@ -57,6 +57,8 @@ MAX_DYNAMIC_SOURCE_PAGES = 16
 SOURCE_FETCH_WORKERS = 4
 ARCHIVE_WINDOW_DAYS = 180
 _HEARTBEAT_LAST_WRITE = 0.0
+_EVENT_BATCHES: dict[tuple[str, str], list[dict]] = {}
+_EVENT_LAST_FLUSH: dict[tuple[str, str], float] = {}
 USER_AGENT = "CampusOneAcademicMonitor/1.0 (+https://github.com/vibhansh0406/HNBGU_app)"
 SESSION = requests.Session()
 SESSION.headers.update({"User-Agent": USER_AGENT, "Accept": "text/html,application/pdf;q=0.9,*/*;q=0.8"})
@@ -1336,15 +1338,24 @@ def monitor_event(api_url: str, service_key: str, run_id: str | None,
         "message": str(message)[:1000], "details": sanitize_postgres_value(details or {}),
         "created_at": monitor_now_ms(),
     }
-    try:
-        response = SESSION.post(
-            f"{api_url}/rest/v1/hnbgu_monitor_run_events",
-            headers={**supabase_headers(service_key), "Prefer": "return=minimal"},
-            json=payload, timeout=20,
-        )
-        response.raise_for_status()
-    except Exception as exc:
-        print(f"WARNING monitor telemetry event failed ({stage}): {exc}")
+    # Batch routine events only. Runner transitions and errors flush immediately.
+    key = (api_url, run_id)
+    pending = _EVENT_BATCHES.setdefault(key, [])
+    pending.append(payload)
+    now = time.monotonic()
+    if (stage == "runner" or level != "INFO" or len(pending) >= 12
+            or now - _EVENT_LAST_FLUSH.get(key, -30.0) >= 30):
+        batch = _EVENT_BATCHES.pop(key)
+        _EVENT_LAST_FLUSH[key] = now
+        try:
+            response = SESSION.post(
+                f"{api_url}/rest/v1/hnbgu_monitor_run_events",
+                headers={**supabase_headers(service_key), "Prefer": "return=minimal"},
+                json=batch, timeout=20,
+            )
+            response.raise_for_status()
+        except Exception as exc:
+            print(f"WARNING monitor telemetry batch failed ({stage}, {len(batch)} events): {exc}")
     # The source page can take several minutes to process its PDFs/AI. Refresh
     # the run heartbeat independently of page counters, at most once per minute.
     now_monotonic = time.monotonic()
@@ -1393,6 +1404,25 @@ def mark_stale_monitor_runs(api_url: str, service_key: str, stale_after_minutes:
         print(f"WARNING stale monitor-run reconciliation failed: {exc}")
 
 
+def expire_monitor_details(api_url: str, service_key: str, now: int) -> None:
+    """Keep three days of new per-document traces and 45 days of summaries.
+    Leave pre-rollout records under the existing retention policy.
+    """
+    rollout = int(datetime(2026, 12, 19, tzinfo=timezone.utc).timestamp() * 1000)
+    cutoff = now - 3 * 86400000
+    if cutoff <= rollout or "--dry-run" in sys.argv[1:]:
+        return
+    for table in ("hnbgu_monitor_run_events", "hnbgu_monitor_run_items"):
+        try:
+            SESSION.delete(
+                f"{api_url}/rest/v1/{table}",
+                params={"and": f"(created_at.gte.{rollout},created_at.lt.{cutoff})"},
+                headers=supabase_headers(service_key), timeout=30,
+            ).raise_for_status()
+        except requests.RequestException as exc:
+            print(f"WARNING trace retention will retry: {exc}")
+
+
 def start_monitor_run(api_url: str, service_key: str) -> str | None:
     mark_stale_monitor_runs(api_url, service_key)
     run_id = str(uuid.uuid4())
@@ -1436,6 +1466,7 @@ def start_monitor_run(api_url: str, service_key: str) -> str | None:
         # Keep the run table bounded during production cycles. A diagnostic run
         # must not delete even old telemetry; it writes only its own trace rows.
         if "--dry-run" not in sys.argv[1:]:
+            expire_monitor_details(api_url, service_key, now)
             cutoff = now - 45 * 24 * 60 * 60 * 1000
             SESSION.delete(
                 f"{api_url}/rest/v1/hnbgu_monitor_runs",

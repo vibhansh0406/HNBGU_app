@@ -18,7 +18,7 @@ build-output/
 local.properties
 *.jks
 *.keystore
-!CampusOne/ci/debug.keystore
+
 
 # Environment files (secrets)
 .env
@@ -85,3 +85,10 @@ google-services.json
 .supabase/
 # Agent attachment staging
 .andcode-attachments/
+
+.opencode/skills/
+.and-code/
+__pycache__/
+*.pyc
+.env.*
+!.env.example
