@@ -363,7 +363,7 @@ fun TimetableScreen(
                                             fontWeight = FontWeight.Bold
                                         )
                                         if (slots.isEmpty()) {
-                                            Text("No classes", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text(stringResource(R.string.timetable_no_classes), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         } else {
                                             slots.forEach { slot ->
                                                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
