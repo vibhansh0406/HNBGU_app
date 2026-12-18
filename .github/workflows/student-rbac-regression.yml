@@ -1,0 +1,68 @@
+name: Manual student authorization verification
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/student-rbac-regression.yml'
+      - 'scripts/student_rbac_regression.py'
+      - 'scripts/test_student_rbac_regression.py'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/student-rbac-regression.yml'
+      - 'scripts/student_rbac_regression.py'
+      - 'scripts/test_student_rbac_regression.py'
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Run isolated synthetic-account HTTP checks and clean up afterwards'
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.event_name == 'workflow_dispatch' && 'campusone-manual-student-authorization' || format('campusone-student-auth-preflight-{0}', github.ref) }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Test verification harness without network or secrets
+        run: |
+          python3 -m py_compile scripts/student_rbac_regression.py
+          python3 scripts/test_student_rbac_regression.py
+
+  verify:
+    needs: preflight
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.confirm
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify synthetic identity and access controls
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          CAMPUSONE_RBAC_TEST_SPEC: ${{ secrets.CAMPUSONE_RBAC_TEST_SPEC }}
+          CAMPUSONE_SECURITY_REPORT_PASSPHRASE: ${{ secrets.CAMPUSONE_SECURITY_REPORT_PASSPHRASE }}
+        run: python3 scripts/student_rbac_regression.py
+      - name: Upload encrypted verification report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: encrypted-student-authorization-report
+          path: ${{ runner.temp }}/student-rbac-report.gpg
+          if-no-files-found: error
+          retention-days: 1
