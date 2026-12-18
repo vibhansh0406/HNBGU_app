@@ -448,8 +448,8 @@ private fun TodaySchedulePreview(
                         contentAlignment = Alignment.Center
                     ) { Icon(Icons.Default.Schedule, contentDescription = null, tint = MaterialTheme.colorScheme.secondary) }
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("No classes scheduled today", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                        Text("Your published weekly timetable is still available.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.home_no_classes_scheduled_today), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                        Text(stringResource(R.string.home_weekly_timetable_available), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             } else {

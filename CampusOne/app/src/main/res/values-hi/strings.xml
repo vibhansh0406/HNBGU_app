@@ -495,4 +495,7 @@
     <string name="inbox_empty">कोई सूचना नहीं मिली</string>
     <string name="inbox_empty_hint">नई सूचनाएँ यहाँ दिखेंगी।</string>
     <string name="inbox_read">पढ़ी गई</string>
+    <string name="home_no_classes_scheduled_today">आज कोई कक्षा निर्धारित नहीं है</string>
+    <string name="home_weekly_timetable_available">आपकी प्रकाशित साप्ताहिक समय सारणी अभी भी उपलब्ध है।</string>
+    <string name="timetable_no_classes">कोई कक्षा नहीं</string>
 </resources>

@@ -553,4 +553,7 @@
     <string name="inbox_empty">No matching updates</string>
     <string name="inbox_empty_hint">New updates will appear here.</string>
     <string name="inbox_read">Read</string>
+    <string name="home_no_classes_scheduled_today">No classes scheduled today</string>
+    <string name="home_weekly_timetable_available">Your published weekly timetable is still available.</string>
+    <string name="timetable_no_classes">No classes</string>
 </resources>
