@@ -464,6 +464,9 @@
     <string name="notice_loading_pdf">PDF लोड हो रहा है…</string>
     <!-- Timetable > Academic calendar -->
     <string name="cal_title">शैक्षणिक तिथियाँ</string>
+    <string name="cal_close">बंद करें</string>
+    <string name="cal_open_source">स्रोत खोलें</string>
+    <string name="cal_source_unavailable">स्रोत नहीं खुल सका</string>
     <string name="cal_today">आज</string>
     <string name="cal_prev_month">पिछला महीना</string>
     <string name="cal_next_month">अगला महीना</string>
