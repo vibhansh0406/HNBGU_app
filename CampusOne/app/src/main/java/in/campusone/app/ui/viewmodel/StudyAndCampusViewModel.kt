@@ -70,7 +70,8 @@ data class StudyAndCampusUiState(
 @HiltViewModel
 class StudyAndCampusViewModel @Inject constructor(
     private val repository: StudyAndCampusRepository,
-    private val prefs: UserPreferencesRepository
+    private val prefs: UserPreferencesRepository,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
     private val _statusMessages = MutableSharedFlow<String>()
@@ -236,7 +237,14 @@ class StudyAndCampusViewModel @Inject constructor(
 
     fun downloadResourceOffline(resource: StudyResourceEntity) {
         viewModelScope.launch {
-            val path = repository.downloadResourceToLocalStorage(resource)
+            val path = try {
+                repository.downloadResourceToLocalStorage(resource)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _statusMessages.emit(appContext.getString(`in`.campusone.app.R.string.material_download_failed))
+                return@launch
+            }
             _statusMessages.emit("Saved for offline access: ${path.substringAfterLast('/')}")
         }
     }

@@ -52,7 +52,11 @@ class SupabaseFileStore @Inject constructor(
         contentType: String,
         onProgress: suspend (Int) -> Unit
     ): Result<String> {
-        if (workerBase.isNotBlank()) {
+        // Notice attachments use the same bucket but have no study_resources link.
+        if (workerBase.isNotBlank() && bucket == StorageBuckets.STUDY_RESOURCES &&
+            path.startsWith("resources/") && bytes.size <= 5 * 1024 * 1024 &&
+            contentType in setOf("application/pdf", "image/jpeg")
+        ) {
             return uploadThroughWorker(bucket, path, bytes, contentType, onProgress)
         }
         return uploadToLegacySupabaseStorage(bucket, path, bytes, contentType, onProgress)
@@ -88,6 +92,7 @@ class SupabaseFileStore @Inject constructor(
             val totalLength = prefix.size.toLong() + bytes.size.toLong() + suffix.size.toLong()
 
             val conn = URL("$workerBase/v1/objects").openConnection() as HttpURLConnection
+            conn.instanceFollowRedirects = false
             conn.requestMethod = "POST"
             conn.doOutput = true
             conn.connectTimeout = 15_000
@@ -245,7 +250,11 @@ class SupabaseFileStore @Inject constructor(
     override suspend fun download(url: String): Result<ByteArray> = withContext(Dispatchers.IO) {
         runCatching {
             val workerAttachment = isWorkerUrl(url)
+            require(workerAttachment || url.startsWith("$storageBase/object/")) {
+                "Untrusted storage origin"
+            }
             val conn = URL(url).openConnection() as HttpURLConnection
+            conn.instanceFollowRedirects = false
             conn.connectTimeout = 15_000
             conn.readTimeout = 120_000
             if (workerAttachment) {

@@ -57,6 +57,8 @@ MAX_DYNAMIC_SOURCE_PAGES = 16
 SOURCE_FETCH_WORKERS = 4
 ARCHIVE_WINDOW_DAYS = 180
 _HEARTBEAT_LAST_WRITE = 0.0
+_EVENT_BATCHES: dict[tuple[str, str], list[dict]] = {}
+_EVENT_LAST_FLUSH: dict[tuple[str, str], float] = {}
 USER_AGENT = "CampusOneAcademicMonitor/1.0 (+https://github.com/vibhansh0406/HNBGU_app)"
 SESSION = requests.Session()
 SESSION.headers.update({"User-Agent": USER_AGENT, "Accept": "text/html,application/pdf;q=0.9,*/*;q=0.8"})
@@ -1336,15 +1338,24 @@ def monitor_event(api_url: str, service_key: str, run_id: str | None,
         "message": str(message)[:1000], "details": sanitize_postgres_value(details or {}),
         "created_at": monitor_now_ms(),
     }
-    try:
-        response = SESSION.post(
-            f"{api_url}/rest/v1/hnbgu_monitor_run_events",
-            headers={**supabase_headers(service_key), "Prefer": "return=minimal"},
-            json=payload, timeout=20,
-        )
-        response.raise_for_status()
-    except Exception as exc:
-        print(f"WARNING monitor telemetry event failed ({stage}): {exc}")
+    # Batch routine events only. Runner transitions and errors flush immediately.
+    key = (api_url, run_id)
+    pending = _EVENT_BATCHES.setdefault(key, [])
+    pending.append(payload)
+    now = time.monotonic()
+    if (stage == "runner" or level != "INFO" or len(pending) >= 12
+            or now - _EVENT_LAST_FLUSH.get(key, -30.0) >= 30):
+        batch = _EVENT_BATCHES.pop(key)
+        _EVENT_LAST_FLUSH[key] = now
+        try:
+            response = SESSION.post(
+                f"{api_url}/rest/v1/hnbgu_monitor_run_events",
+                headers={**supabase_headers(service_key), "Prefer": "return=minimal"},
+                json=batch, timeout=20,
+            )
+            response.raise_for_status()
+        except Exception as exc:
+            print(f"WARNING monitor telemetry batch failed ({stage}, {len(batch)} events): {exc}")
     # The source page can take several minutes to process its PDFs/AI. Refresh
     # the run heartbeat independently of page counters, at most once per minute.
     now_monotonic = time.monotonic()

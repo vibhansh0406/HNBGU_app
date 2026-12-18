@@ -31,7 +31,11 @@ object SupabaseConfigLoader {
             oauthCallbackUrl = value(BuildConfig.GOOGLE_OAUTH_CALLBACK_URL, "google.oauth.callback_url"),
             edgeFunctionUrl = value(BuildConfig.SUPABASE_EDGE_FUNCTION_URL, "supabase.edge.function.url")
                 .ifBlank { value(BuildConfig.SUPABASE_URL, "supabase.url").trimEnd('/') + "/functions/v1" },
-            storageApiUrl = value(BuildConfig.STORAGE_API_URL, "storage.api.url")
+            storageApiUrl = value(BuildConfig.STORAGE_API_URL, "storage.api.url").ifBlank {
+                if (value(BuildConfig.SUPABASE_URL, "supabase.url").trimEnd('/') ==
+                    "https://eorgwoncslexxzauziwi.supabase.co"
+                ) "https://campusone-storage-infrastructure.vvibhansh.workers.dev" else ""
+            }
         )
     }
 

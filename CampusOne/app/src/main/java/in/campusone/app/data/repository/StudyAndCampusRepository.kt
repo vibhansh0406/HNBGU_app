@@ -430,6 +430,13 @@ class StudyAndCampusRepository @Inject constructor(
         audience: AudienceTarget? = null
     ): Result<Unit> {
         val publisher = prefs.userProfile.first()
+        if (publisher.role == UserRole.STUDENT || publisher.uid != uploaderUid) {
+            return Result.failure(IllegalStateException("Publisher access required"))
+        }
+        val targetAudience = audience?.takeIf { it.isValid() } ?: when (publisher.role) {
+            UserRole.ADMIN -> AudienceTarget(isEntireUniversity = true)
+            else -> AudienceTarget.forProfile(publisher)
+        }
         if (publisher.role == UserRole.MODERATOR) {
             val target = audience ?: AudienceTarget.forProfile(publisher)
             if (!target.canBePublishedBy(publisher)) {
@@ -453,7 +460,7 @@ class StudyAndCampusRepository @Inject constructor(
             uploaderUid = uploaderUid,
             uploaderName = uploaderName,
             showUploaderName = showUploaderName,
-            audienceJson = audience?.toJson(),
+            audienceJson = targetAudience.toJson(),
             uploadStatus = "UPLOADING",
             uploadProgressPct = 5
         )
@@ -469,12 +476,13 @@ class StudyAndCampusRepository @Inject constructor(
                 val isAdmin = publisher.role == UserRole.ADMIN
                 // Targeted Moderator resources must enter the shared feed so every
                 // selected semester/section can retrieve and audience-filter them.
-                val syncSectionKey = if (isAdmin || (publisher.role == UserRole.MODERATOR && audience != null)) "global" else sectionKey
+                val syncSectionKey = if (isAdmin || (publisher.role == UserRole.MODERATOR)) "global" else sectionKey
                 val published = supabaseSync.uploadStudyResources(
                     syncSectionKey,
                     listOf(studyResourceSyncMap(saved, syncSectionKey))
                 )
-                if (published && saved.isApprovedByCr && isAdmin) {
+                check(published) { "Study material could not be published" }
+                if (saved.isApprovedByCr && isAdmin) {
                     supabaseSync.sendPushNotification(
                         title = "New study material: ${saved.title}",
                         body = "${saved.subjectName} • ${saved.category}",
@@ -499,7 +507,7 @@ class StudyAndCampusRepository @Inject constructor(
         fileType: String
     ): String {
         val existing = studyDao.findResourceByHash(hash)
-        if (existing != null && existing.fileUrl.startsWith("http")) {
+        if (existing != null && existing.uploaderUid == prefs.userProfile.first().uid && existing.fileUrl.startsWith("http")) {
             return existing.fileUrl
         }
         val ext = if (fileType == "IMAGE") "jpg" else "pdf"
@@ -547,7 +555,7 @@ class StudyAndCampusRepository @Inject constructor(
             if (bytes != null) {
                 withContext(Dispatchers.IO) { targetFile.writeBytes(bytes) }
             } else {
-                targetFile.writeText("Offline cached content for ${resource.title} (${resource.subjectId})")
+                throw IllegalStateException("File source unavailable")
             }
         }
         studyDao.setResourceLocalPath(resource.id, targetFile.absolutePath)
@@ -588,7 +596,11 @@ class StudyAndCampusRepository @Inject constructor(
     private suspend fun resolveResourceBytes(resource: StudyResourceEntity): ByteArray? {
         return when {
             resource.fileUrl.startsWith("http") ->
-                fileStore.download(resource.fileUrl).getOrThrow()
+                fileStore.download(resource.fileUrl).getOrThrow().also { bytes ->
+                    if (fileStore.isWorkerUrl(resource.fileUrl)) {
+                        check(sha256Hex(bytes) == resource.fileHash) { "Study file checksum mismatch" }
+                    }
+                }
             resource.fileUrl.startsWith("content://") ->
                 readContentBytes(context.contentResolver, resource.fileUrl).getOrThrow()
             resource.localFilePath != null && File(resource.localFilePath).exists() ->

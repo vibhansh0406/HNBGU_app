@@ -537,4 +537,5 @@
     <string name="cal_empty_message">Official exam dates, deadlines and holidays will appear here once verified.</string>
     <plurals name="cal_item_count"><item quantity="one">%1$d item</item><item quantity="other">%1$d items</item></plurals>
     <plurals name="cal_event_count"><item quantity="one">%1$d event</item><item quantity="other">%1$d events</item></plurals>
+    <string name="material_download_failed">Could not save file offline</string>
 </resources>
