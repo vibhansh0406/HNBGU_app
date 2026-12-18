@@ -549,7 +549,6 @@ private fun AttendanceSummaryCard(
                 health = insight.health,
                 size = 90.dp,
                 strokeWidth = 10.dp,
-                label = stringResource(R.string.attendance_overall_label),
                 targetPercentage = insight.targetPercentage
             )
         }
