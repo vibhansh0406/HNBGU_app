@@ -563,7 +563,7 @@ fun CampusOneRoot(
         }
         when (destination) {
             MoreSubScreen.ASSIGNMENTS, MoreSubScreen.EXAMS_SYLLABUS, MoreSubScreen.NOTES_PYQ,
-            MoreSubScreen.EVENTS_CLUBS, MoreSubScreen.LOST_FOUND -> studyCampusViewModel.refreshLinkedContent()
+            MoreSubScreen.EVENTS_CLUBS, MoreSubScreen.LOST_FOUND -> studyCampusViewModel.refreshLinkedContent(type, id)
             else -> Unit
         }
         pendingMoreScreen = destination
