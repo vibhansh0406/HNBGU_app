@@ -74,7 +74,7 @@ INSERT INTO public.role_permissions (role, permission)
 VALUES ('ADMIN', 'MANAGE_USERS') ON CONFLICT DO NOTHING;
 DELETE FROM public.role_permissions WHERE role = 'ADMIN' AND permission = 'MANAGE_ROLES';
 SET LOCAL ROLE authenticated;
-DO $
+DO $$
 BEGIN
   UPDATE public.profiles SET moderator_scope = 'CI authorized fixture'
   WHERE id = auth.uid();
@@ -84,16 +84,16 @@ BEGIN
     RAISE EXCEPTION 'Missing role-management capability was not rejected';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
-END $;
+END $$;
 RESET ROLE;
-DO $
+DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.profiles
       WHERE id = 'c1000000-0000-4000-8000-000000000082'
       AND moderator_scope = 'CI authorized fixture' AND NOT verified_role) THEN
     RAISE EXCEPTION 'Authorized write readback failed';
   END IF;
-END $;
+END $$;
 
 -- A service request without an authorized human identity cannot change fields.
 SELECT set_config('request.jwt.claim.sub', '', true);
