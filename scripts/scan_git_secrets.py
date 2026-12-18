@@ -110,17 +110,17 @@ def gitleaks(mode, source, report, template):
 
 
 def encrypt_report(records, tmp):
-    passphrase = os.environ.get("PRIVATE_REPORT_PASSPHRASE", "")
-    if not records or len(passphrase) < 32 or not os.environ.get("GITHUB_OUTPUT"):
+    if not records or not os.environ.get("GITHUB_OUTPUT"):
+        return
+    if os.environ.get("PRIVATE_REVIEW") != "true":
         return
     report = tmp / "locations.json"
-    # Only references and object IDs; no matched lines, secrets or PII metadata.
     report.write_text(json.dumps(records, ensure_ascii=True))
-    subprocess.run(["gpg", "--batch", "--yes", "--pinentry-mode", "loopback",
-                    "--passphrase-fd", "0", "--symmetric", "--cipher-algo", "AES256",
-                    "--output", str(Path(os.environ["RUNNER_TEMP"]) / "campusone-secret-scan-locations.gpg"), str(report)],
-                   input=passphrase.encode(), stdout=subprocess.DEVNULL,
-                   stderr=subprocess.DEVNULL, check=True)
+    subprocess.run(["openssl", "cms", "-encrypt", "-aes-256-gcm", "-binary",
+                    "-in", str(report), "-outform", "DER", "-out",
+                    str(Path(os.environ["RUNNER_TEMP"]) / "campusone-secret-scan-locations.cms"),
+                    ".github/scan-review-public.crt"],
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
         output.write("encrypted=true\n")
 
