@@ -233,6 +233,7 @@ jobs:
           # hosted Linux emulator exit before ADB can see a device.
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           script: |
-            adb install -r app/build/outputs/apk/release/app-release.apk
+            test -f "$GITHUB_WORKSPACE/CampusOne/app/build/outputs/apk/release/app-release.apk"
+            adb install -r "$GITHUB_WORKSPACE/CampusOne/app/build/outputs/apk/release/app-release.apk"
             adb shell pm path in.campusone.app
 
