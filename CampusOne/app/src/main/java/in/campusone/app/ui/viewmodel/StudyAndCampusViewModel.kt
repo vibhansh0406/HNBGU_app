@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -192,12 +193,28 @@ class StudyAndCampusViewModel @Inject constructor(
     // =========================================================================
     private var linkedRefresh: kotlinx.coroutines.Job? = null
 
-    fun refreshLinkedContent() {
+    data class ContentLink(val kind: String, val id: String)
+    private val requested = MutableStateFlow<ContentLink?>(null)
+    val contentLink: StateFlow<ContentLink?> = requested
+    private var expiry: kotlinx.coroutines.Job? = null
+
+    fun consumeLink(link: ContentLink) {
+        requested.compareAndSet(link, null)
+    }
+
+    fun refreshLinkedContent(type: String, id: String) {
+        val link = ContentLink(type, id)
+        requested.value = link
+        expiry?.cancel()
+        expiry = viewModelScope.launch {
+            kotlinx.coroutines.delay(15000)
+            consumeLink(link)
+        }
         if (linkedRefresh?.isActive == true) return
-        val profile = uiState.value.profile
-        if (profile.uid.isBlank()) return
         linkedRefresh = viewModelScope.launch {
             try {
+                val profile = prefs.userProfile.first()
+                if (profile.uid.isBlank()) return@launch
                 repository.ensureStudyAndCampusSeeded(profile.sectionKey, profile.collegeId, checkNow = true)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e

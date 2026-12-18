@@ -263,7 +263,7 @@ class CampusFirebaseMessagingService : FirebaseMessagingService() {
             action = "in.campusone.app.NOTIFICATION_CLICK"
             // Extras alone are ignored by PendingIntent identity matching.
             data = android.net.Uri.Builder().scheme("campusone").authority("inbox")
-                .appendPath(android.os.ParcelUuid(java.util.UUID.nameUUIDFromBytes(dedupeKey.toByteArray())).toString())
+                .appendPath(java.util.UUID.nameUUIDFromBytes(dedupeKey.toByteArray()).toString())
                 .build()
             putExtra("target_type", targetType)
             putExtra("target_id", targetId)

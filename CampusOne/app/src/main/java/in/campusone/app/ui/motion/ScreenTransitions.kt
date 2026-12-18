@@ -18,11 +18,11 @@ import androidx.compose.ui.unit.IntOffset
  * arrives with a tiny scale-up. No sideways travel, because tabs are not ordered pages.
  */
 fun <S> fadeThrough(): AnimatedContentTransitionScope<S>.() -> ContentTransform = {
-    (fadeIn(tween(210, delayMillis = 90, easing = LinearOutSlowInEasing)) +
+    (fadeIn(tween(175, delayMillis = 55, easing = LinearOutSlowInEasing)) +
         scaleIn(
-            initialScale = 0.98f,
-            animationSpec = tween(210, delayMillis = 90, easing = LinearOutSlowInEasing)
-        )) togetherWith fadeOut(tween(90, easing = FastOutLinearInEasing))
+            initialScale = 0.987f,
+            animationSpec = tween(175, delayMillis = 55, easing = LinearOutSlowInEasing)
+        )) togetherWith fadeOut(tween(75, easing = FastOutLinearInEasing))
 }
 
 /**
@@ -34,11 +34,11 @@ fun <S> sharedAxisX(
 ): AnimatedContentTransitionScope<S>.() -> ContentTransform = {
     val forward = isForward(initialState, targetState)
     val dir = if (forward) 1 else -1
-    (slideInHorizontally(C1Springs.spatial<IntOffset>()) { w -> dir * w / 5 } +
-        fadeIn(tween(180, delayMillis = 60)))
+    (slideInHorizontally(C1Springs.spatial<IntOffset>()) { w -> dir * w / 9 } +
+        fadeIn(tween(165, delayMillis = 35)))
         .togetherWith(
-            slideOutHorizontally(C1Springs.spatial<IntOffset>()) { w -> -dir * w / 8 } +
-                fadeOut(tween(150))
+            slideOutHorizontally(C1Springs.spatial<IntOffset>()) { w -> -dir * w / 14 } +
+                fadeOut(tween(115))
         )
         .apply { targetContentZIndex = if (forward) 1f else -1f }
 }

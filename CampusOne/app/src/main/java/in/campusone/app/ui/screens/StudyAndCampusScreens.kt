@@ -978,8 +978,20 @@ fun NotesAndPyqScreen(
     var selectedCategory by rememberSaveable { mutableStateOf("ALL") } // ALL, NOTES, PYQ, ASSIGNMENT, OTHER
     var selectedSemesterFilter by rememberSaveable { mutableIntStateOf(uiState.profile.semester.coerceIn(1, 8)) }
     var bookmarkedOnly by rememberSaveable { mutableStateOf(false) }
+    val canPublish = uiState.profile.role in setOf(UserRole.ADMIN, UserRole.CR) || uiState.profile.isActiveModerator
     var showUploadDialog by rememberSaveable { mutableStateOf(false) }
     var viewingResource by remember { mutableStateOf<StudyResourceEntity?>(null) }
+    val link by viewModel.contentLink.collectAsStateWithLifecycle()
+    LaunchedEffect(link, uiState.resources) {
+        val target = link ?: return@LaunchedEffect
+        if (target.kind !in setOf("STUDY_MATERIAL", "STUDY_RESOURCE", "NOTES")) return@LaunchedEffect
+        val resource = uiState.resources.firstOrNull {
+            it.id == target.id && !it.isHidden && !it.isFlagged &&
+                it.uploadStatus in setOf("COMPLETED", "PUBLISHED")
+        } ?: return@LaunchedEffect
+        viewingResource = resource
+        viewModel.consumeLink(target)
+    }
     var deletingResource by remember { mutableStateOf<StudyResourceEntity?>(null) }
 
     val canModerateContent = moderationState.identity.isSuperAdmin ||
@@ -1005,7 +1017,7 @@ fun NotesAndPyqScreen(
 
     Scaffold(
         floatingActionButton = {
-            FloatingActionButton(onClick = { showUploadDialog = true }) {
+            if (canPublish) FloatingActionButton(onClick = { showUploadDialog = true }) {
                 Icon(Icons.Default.Add, contentDescription = "Upload Notes or PYQ")
             }
         }
@@ -1212,7 +1224,7 @@ fun NotesAndPyqScreen(
         )
     }
 
-    if (showUploadDialog) {
+    if (canPublish && showUploadDialog) {
         UploadStudyResourceDialog(
             profile = uiState.profile,
             defaultSemester = uiState.profile.semester,
@@ -1895,6 +1907,7 @@ fun AssignmentsScreen(
                 else -> 1
             }
             groupBySubject = false
+            assignmentQuery = if (target.isAddedToPersonalList) target.title else ""
             onFocusConsumed()
         }
     }
@@ -2399,9 +2412,30 @@ fun ExamsAndSyllabusScreen(
     uiState: StudyAndCampusUiState,
     viewModel: StudyAndCampusViewModel
 ) {
+    val canPublish = uiState.profile.role in setOf(UserRole.ADMIN, UserRole.CR) || uiState.profile.isActiveModerator
     var showAddExamDialog by rememberSaveable { mutableStateOf(false) }
     var showAddTopicDialog by rememberSaveable { mutableStateOf(false) }
     var selectedExamTab by rememberSaveable { mutableIntStateOf(0) }
+    val examList = androidx.compose.foundation.lazy.rememberLazyListState()
+    val link by viewModel.contentLink.collectAsStateWithLifecycle()
+    var focusedExam by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(link, uiState.exams) {
+        val target = link ?: return@LaunchedEffect
+        if (target.kind !in setOf("EXAM", "SYLLABUS")) return@LaunchedEffect
+        selectedExamTab = if (target.kind == "SYLLABUS") 1 else 0
+        val index = uiState.exams.indexOfFirst { it.id == target.id }
+        if (selectedExamTab == 0 && target.id.isNotBlank() && index < 0) return@LaunchedEffect
+        // The schedule summary and section title precede the exam rows.
+        examList.scrollToItem(if (index >= 0 && selectedExamTab == 0) index + 2 else 0)
+        focusedExam = target.id
+        viewModel.consumeLink(target)
+    }
+    LaunchedEffect(focusedExam) {
+        if (focusedExam != null) {
+            kotlinx.coroutines.delay(2400)
+            focusedExam = null
+        }
+    }
     val now = System.currentTimeMillis()
     val totalTopics = uiState.syllabusTopics.size
     val completedTopics = uiState.syllabusTopics.count { it.isCompleted }
@@ -2409,7 +2443,7 @@ fun ExamsAndSyllabusScreen(
 
     Scaffold(
         floatingActionButton = {
-            FloatingActionButton(onClick = {
+            if (canPublish) FloatingActionButton(onClick = {
                 if (selectedExamTab == 0) showAddExamDialog = true else showAddTopicDialog = true
             }) {
                 Icon(Icons.Default.Add, contentDescription = if (selectedExamTab == 0) stringResource(R.string.publish_exam) else stringResource(R.string.publish_syllabus_topic))
@@ -2422,6 +2456,7 @@ fun ExamsAndSyllabusScreen(
                 Tab(selected = selectedExamTab == 1, onClick = { selectedExamTab = 1 }, text = { Text("Syllabus & BOS") })
             }
             LazyColumn(
+                state = examList,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(C1Spacing.lg),
                 verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
@@ -2451,7 +2486,8 @@ fun ExamsAndSyllabusScreen(
                     } else {
                         items(uiState.exams, key = { it.id }) { exam ->
                             val daysLeft = (exam.examDateEpochMillis - now) / 86_400_000L
-                            FlagshipCard {
+                            FlagshipCard(containerColor = if (exam.id == focusedExam)
+                                MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
                                         Text(exam.subjectCode, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold)
@@ -2485,8 +2521,8 @@ fun ExamsAndSyllabusScreen(
                         FlagshipSectionTitle(
                             title = "Subject-wise syllabus",
                             subtitle = "Track units and topics from your current course",
-                            action = "Add topic",
-                            onAction = { showAddTopicDialog = true }
+                            action = if (canPublish) "Add topic" else null,
+                            onAction = if (canPublish) ({ showAddTopicDialog = true }) else null
                         )
                     }
                     val bySubject = uiState.syllabusTopics.groupBy { it.subjectName }
@@ -2538,7 +2574,7 @@ fun ExamsAndSyllabusScreen(
         }
     }
 
-    if (showAddExamDialog) {
+    if (canPublish && showAddExamDialog) {
         var code by rememberSaveable { mutableStateOf("") }
         var name by rememberSaveable { mutableStateOf("") }
         var dateIso by rememberSaveable { mutableStateOf("") }
@@ -2576,7 +2612,7 @@ fun ExamsAndSyllabusScreen(
         )
     }
 
-    if (showAddTopicDialog) {
+    if (canPublish && showAddTopicDialog) {
         var subjId by rememberSaveable { mutableStateOf(uiState.profile.courseId) }
         var subjName by rememberSaveable { mutableStateOf(uiState.profile.courseName) }
         var unitTitle by rememberSaveable { mutableStateOf("") }
