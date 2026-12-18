@@ -579,6 +579,16 @@ class SupabaseSyncRepository @Inject constructor(
      */
     suspend fun downloadSectionAndGlobalNotices(sectionKey: String): Result<List<Map<String, Any>>> {
         if (!isSyncedEnabled()) return Result.success(emptyList())
+        val uid = currentUserId ?: return Result.failure(IllegalStateException("Session missing"))
+        val manifest = try {
+            loadNoticeManifest(sectionKey, uid)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null // Missing RPC or unusable cache: recover from a complete RLS-filtered snapshot.
+        }
+        if (uid != currentUserId) return Result.failure(IllegalStateException("Session changed"))
+        if (manifest != null) return Result.success(manifest)
         val result = supabaseClient.from("notices")
             .select("id,section_key,title,body,attachment_url,attachment_type,is_pinned,is_hidden,category,priority,is_official,author_uid,author_name,author_role,created_at,audience,source_url,source_origin")
             .or("section_key.eq.$sectionKey,section_key.eq.global")
@@ -591,6 +601,49 @@ class SupabaseSyncRepository @Inject constructor(
             return Result.failure(IllegalStateException(safeError(result.error)))
         }
         return Result.success(result.data as? List<Map<String, Any>> ?: emptyList())
+    }
+
+    // A cache entry can only be reused if the server still lists its exact digest.
+    // Room remains the offline source of truth. This cache holds one feed at a time.
+    private suspend fun loadNoticeManifest(section: String, uid: String): List<Map<String, Any>>? =
+        withContext(Dispatchers.IO) {
+            val cache = context.getSharedPreferences("notice_manifest_v1", Context.MODE_PRIVATE)
+            val scope = "$uid:$section"
+            val old: Map<String, *> = if (cache.getString("scope", null) == scope) cache.all else emptyMap<String, Any>()
+            val known = old.keys.filter { it.length == 64 }.associateWith { true }
+            val response = supabaseClient.rpc("campusone_notice_manifest",
+                mapOf("p_section" to section, "p_known" to known))
+            if (!response.isSuccess) return@withContext null
+            val rows = (response.data as? Map<*, *>)?.get("rows") as? org.json.JSONArray
+                ?: return@withContext null
+            val edit = cache.edit().clear().putString("scope", scope)
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+            val result = ArrayList<Map<String, Any>>(rows.length())
+            for (i in 0 until rows.length()) {
+                val row = rows.getJSONObject(i)
+                val key = row.getString("k")
+                val payload = if (row.has("v")) row.getString("v") else old[key] as? String
+                if (payload == null) return@withContext null
+                val hash = java.math.BigInteger(1, digest.digest(payload.toByteArray(Charsets.UTF_8)))
+                    .toString(16).padStart(64, '0')
+                if (hash != key) {
+                    cache.edit().clear().apply()
+                    return@withContext null
+                }
+                edit.putString(key, payload)
+                @Suppress("UNCHECKED_CAST")
+                result.add(noticeJson(org.json.JSONObject(payload)) as Map<String, Any>)
+            }
+            if (uid != currentUserId) return@withContext null
+            edit.apply()
+            result
+        }
+
+    private fun noticeJson(value: Any?): Any? = when (value) {
+        null, org.json.JSONObject.NULL -> null
+        is org.json.JSONObject -> value.keys().asSequence().associateWith { noticeJson(value.opt(it)) }
+        is org.json.JSONArray -> (0 until value.length()).map { noticeJson(value.opt(it)) }
+        else -> value
     }
 
     suspend fun downloadAttendanceLogs(uid: String): List<Map<String, Any>> {

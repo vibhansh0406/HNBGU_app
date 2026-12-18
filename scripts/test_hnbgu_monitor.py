@@ -399,6 +399,20 @@ class HnbguMonitorTests(unittest.TestCase):
             "https://hnbgu.ac.in/school/agriculturescience/forestry/srinagar/about-department"
         ))
 
+    def test_bounded_trace_retention(self):
+        from unittest.mock import patch
+        import hnbgu_monitor as monitor
+        with patch.object(monitor.SESSION, "delete") as delete:
+            with patch.object(monitor.sys, "argv", ["monitor", "--dry-run"]):
+                monitor.expire_monitor_details("https://test.invalid", "test", 1800000000000)
+            monitor.expire_monitor_details("https://test.invalid", "test", 1000)
+            delete.assert_not_called()
+            monitor.expire_monitor_details("https://test.invalid", "test", 1800000000000)
+            self.assertEqual(delete.call_count, 2)
+            for call in delete.call_args_list:
+                self.assertIn("created_at.lt.1799740800000", call.kwargs["params"]["and"])
+                self.assertIn("created_at.gte.", call.kwargs["params"]["and"])
+
     def test_monitor_batches_info_until_error_or_finish(self):
         import hnbgu_monitor as monitor
         from unittest.mock import patch
