@@ -522,6 +522,9 @@
     <string name="notice_loading_pdf">Loading PDF…</string>
     <!-- Timetable > Academic calendar -->
     <string name="cal_title">Academic dates</string>
+    <string name="cal_close">Close</string>
+    <string name="cal_open_source">Open source</string>
+    <string name="cal_source_unavailable">Could not open the source</string>
     <string name="cal_today">Today</string>
     <string name="cal_prev_month">Previous month</string>
     <string name="cal_next_month">Next month</string>
