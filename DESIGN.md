@@ -159,7 +159,7 @@ Preserve package `in.campusone.app`, Supabase auth and RLS, role enforcement, ex
 - New destinations are added in `C1AppCommands.kt` with en + hi strings and English `keywords`.
 
 ## More hub (finder, not poster)
-Order: profile strip (one row) → search entry (opens the command palette) → Study tiles → Campus tiles → Account group card → role-gated Administration. Tiles show a short live count via plurals. One tint per group (brand foreground for Study, teal for Campus). No ALL-CAPS labels, no nested cards. Timetable and Attendance are not repeated here; they are bottom tabs.
+Order: profile strip (one row) → search entry (opens the command palette) → Study group → Campus group → Account group → role-gated Administration. Study and Campus use compact rows inside a single surface for each group; counts remain visible via plurals. One tint per group (brand foreground for Study, teal for Campus). No ALL-CAPS labels, no nested cards. Timetable and Attendance are not repeated here; they are bottom tabs.
 
 ## Balanced Futurism (visual direction, locked)
 Premium minimalism first. CampusOne ships light-only; the light palette is the only palette. Brand identity (Evergreen, Manrope/Inter, C mark) is unchanged. Flat solid background, moderate depth, solid surfaces. Liquid glass is reserved for the floating bottom bar; everything else is solid. Futuristic but not overwhelming; animated but performance-conscious.

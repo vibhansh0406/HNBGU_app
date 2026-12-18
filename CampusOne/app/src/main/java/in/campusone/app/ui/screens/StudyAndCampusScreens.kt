@@ -8,7 +8,7 @@ import `in`.campusone.app.ui.components.HubGroupCard
 import `in`.campusone.app.ui.components.HubProfileStrip
 import `in`.campusone.app.ui.components.HubRowItem
 import `in`.campusone.app.ui.components.HubSearchEntry
-import `in`.campusone.app.ui.components.HubTileGrid
+import `in`.campusone.app.ui.components.HubFeatureGroup
 import `in`.campusone.app.ui.components.HubTileItem
 import `in`.campusone.app.ui.components.LocalOpenCommandPalette
 import android.graphics.Bitmap
@@ -470,7 +470,7 @@ private fun MoreHubBody(
             // ===== Study =====
             item { C1SectionHeader(title = stringResource(R.string.cmd_group_study)) }
             item {
-                HubTileGrid(
+                HubFeatureGroup(
                     tint = extendedColors.brandForeground,
                     items = listOf(
                         HubTileItem(
@@ -499,7 +499,7 @@ private fun MoreHubBody(
             // ===== Campus =====
             item { C1SectionHeader(title = stringResource(R.string.cmd_group_campus)) }
             item {
-                HubTileGrid(
+                HubFeatureGroup(
                     tint = MaterialTheme.colorScheme.secondary,
                     items = listOf(
                         HubTileItem(

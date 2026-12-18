@@ -1,8 +1,11 @@
 package `in`.campusone.app.ui.screens
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.heightIn
@@ -25,6 +28,7 @@ import `in`.campusone.app.ui.theme.extendedColors
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 import `in`.campusone.app.ui.theme.c1ScreenBackground
 import androidx.compose.animation.animateColorAsState
@@ -69,11 +73,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -83,6 +89,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -397,7 +405,7 @@ private fun calendarTypeOf(raw: String): String = raw.uppercase().let {
 private fun calendarTypeColor(type: String): Color = when (type) {
     "EXAM" -> MaterialTheme.colorScheme.error
     "DEADLINE" -> MaterialTheme.colorScheme.tertiary
-    "HOLIDAY" -> MaterialTheme.colorScheme.secondary
+    "HOLIDAY" -> MaterialTheme.colorScheme.tertiary
     else -> extendedColors.info
 }
 
@@ -418,8 +426,14 @@ private fun AcademicCalendarMonthGrid(
     scopeLabel: String
 ) {
     val locale = Locale.getDefault()
-    val today = remember { LocalDate.now() }
+    val today by produceState(initialValue = LocalDate.now()) {
+        while (true) {
+            delay(60_000)
+            value = LocalDate.now()
+        }
+    }
     val baseMonth = remember { YearMonth.from(today) }
+    val currentMonth = YearMonth.from(today)
     val haptics = rememberC1Haptics()
     val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(
@@ -428,6 +442,7 @@ private fun AcademicCalendarMonthGrid(
     )
     var selectedDateText by rememberSaveable { mutableStateOf(today.toString()) }
     var activeTypesText by rememberSaveable { mutableStateOf("") }
+    var selectedEventId by rememberSaveable { mutableStateOf<String?>(null) }
 
     val visibleMonth = baseMonth.plusMonths((pagerState.currentPage - CALENDAR_BASE_PAGE).toLong())
     val selectedDate = remember(selectedDateText) {
@@ -435,12 +450,12 @@ private fun AcademicCalendarMonthGrid(
     }
 
     // Swiping to another month moves the selection into that month.
-    LaunchedEffect(pagerState) {
+    LaunchedEffect(pagerState, today) {
         snapshotFlow { pagerState.settledPage }.collect { page ->
             val month = baseMonth.plusMonths((page - CALENDAR_BASE_PAGE).toLong())
             val selected = runCatching { LocalDate.parse(selectedDateText) }.getOrNull()
             if (selected == null || YearMonth.from(selected) != month) {
-                selectedDateText = (if (month == baseMonth) today else month.atDay(1)).toString()
+                selectedDateText = (if (month == currentMonth) today else month.atDay(1)).toString()
             }
         }
     }
@@ -501,11 +516,11 @@ private fun AcademicCalendarMonthGrid(
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground
             )
-            if (visibleMonth != baseMonth || selectedDateText != today.toString()) {
+            if (visibleMonth != currentMonth || selectedDateText != today.toString()) {
                 TextButton(
                     onClick = {
                         selectedDateText = today.toString()
-                        goToPage(CALENDAR_BASE_PAGE)
+                        goToPage(CALENDAR_BASE_PAGE + ChronoUnit.MONTHS.between(baseMonth, currentMonth).toInt())
                     }
                 ) { Text(stringResource(R.string.cal_today), fontWeight = FontWeight.SemiBold) }
             }
@@ -542,7 +557,6 @@ private fun AcademicCalendarMonthGrid(
             }
             chipTypes.forEach { type ->
                 val count = typeCounts[type] ?: 0
-                val dotColor = calendarTypeColor(type)
                 val label = calendarTypeLabel(type)
                 C1FilterChip(
                     label = if (count > 0) "$label $count" else label,
@@ -550,9 +564,6 @@ private fun AcademicCalendarMonthGrid(
                     onClick = {
                         val next = if (type in activeTypes) activeTypes - type else activeTypes + type
                         activeTypesText = next.joinToString(",")
-                    },
-                    leadingIcon = {
-                        Box(Modifier.size(8.dp).clip(CircleShape).background(dotColor))
                     }
                 )
             }
@@ -654,7 +665,7 @@ private fun AcademicCalendarMonthGrid(
                                 if (index > 0) {
                                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                                 }
-                                AcademicCalendarAgendaRow(event = event)
+                                AcademicCalendarAgendaRow(event = event, onClick = { selectedEventId = event.id })
                             }
                         }
                     }
@@ -689,6 +700,7 @@ private fun AcademicCalendarMonthGrid(
                                         if (date != null) {
                                             haptics.tick()
                                             selectedDateText = date.toString()
+                                            selectedEventId = event.id
                                             goToPage(
                                                 CALENDAR_BASE_PAGE + ChronoUnit.MONTHS
                                                     .between(baseMonth, YearMonth.from(date)).toInt()
@@ -702,6 +714,54 @@ private fun AcademicCalendarMonthGrid(
                 }
             }
         }
+    }
+
+    events.firstOrNull { it.id == selectedEventId }?.let { event ->
+        val type = calendarTypeOf(event.eventType)
+        val context = LocalContext.current
+        val uriHandler = LocalUriHandler.current
+        val unavailable = stringResource(R.string.cal_source_unavailable)
+        val source = event.sourceUrl.ifBlank { event.sourcePageUrl }
+        val uri = remember(source) { runCatching { Uri.parse(source) }.getOrNull() }
+        val canOpenSource = uri?.scheme.equals("https", ignoreCase = true) && !uri?.host.isNullOrBlank()
+        AlertDialog(
+            onDismissRequest = { selectedEventId = null },
+            title = { Text(calendarTypeLabel(type)) },
+            text = {
+                Column(
+                    modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
+                ) {
+                    Text(event.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        event.eventDateIso.take(10),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (event.description.isNotBlank()) {
+                        Text(event.description, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    val scope = listOfNotNull(
+                        event.courseName.takeIf { it.isNotBlank() },
+                        event.semester?.let { stringResource(R.string.cal_semester, it) }
+                    ).joinToString(" · ")
+                    Text(
+                        scope.ifBlank { stringResource(R.string.cal_university_wide) },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { selectedEventId = null }) { Text(stringResource(R.string.cal_close)) }
+            },
+            dismissButton = {
+                if (canOpenSource) TextButton(onClick = {
+                    runCatching { uriHandler.openUri(source) }
+                        .onFailure { Toast.makeText(context, unavailable, Toast.LENGTH_SHORT).show() }
+                }) { Text(stringResource(R.string.cal_open_source)) }
+            }
+        )
     }
 }
 
@@ -751,26 +811,26 @@ private fun CalendarDayCell(
 ) {
     val locale = Locale.getDefault()
     val types = remember(dayEvents) { dayEvents.map { calendarTypeOf(it.eventType) }.distinct() }
-    val dotColors = types.take(3).map { calendarTypeColor(it) }
     val isHoliday = "HOLIDAY" in types
     val isWeekend = date.dayOfWeek.value >= 6
 
-    val circleColor by animateColorAsState(
-        targetValue = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
-        animationSpec = tween(C1Motion.fastMillis),
-        label = "calendar-selected-date"
-    )
-    val numberColor by animateColorAsState(
-        targetValue = when {
-            isSelected -> MaterialTheme.colorScheme.onPrimary
-            isToday -> MaterialTheme.colorScheme.primary
-            isHoliday -> MaterialTheme.colorScheme.secondary
-            isWeekend -> MaterialTheme.colorScheme.onSurfaceVariant
-            else -> MaterialTheme.colorScheme.onSurface
-        },
-        animationSpec = tween(C1Motion.fastMillis),
-        label = "calendar-date-number"
-    )
+    val circleColor = when {
+        isToday -> MaterialTheme.colorScheme.primary
+        isHoliday -> MaterialTheme.colorScheme.tertiaryContainer
+        "EXAM" in types -> MaterialTheme.colorScheme.errorContainer
+        "DEADLINE" in types -> MaterialTheme.colorScheme.primaryContainer
+        types.isNotEmpty() -> MaterialTheme.colorScheme.secondaryContainer
+        else -> Color.Transparent
+    }
+    val numberColor = when {
+        isToday -> MaterialTheme.colorScheme.onPrimary
+        isHoliday -> MaterialTheme.colorScheme.onTertiaryContainer
+        "EXAM" in types -> MaterialTheme.colorScheme.onErrorContainer
+        "DEADLINE" in types -> MaterialTheme.colorScheme.onPrimaryContainer
+        types.isNotEmpty() -> MaterialTheme.colorScheme.onSecondaryContainer
+        isWeekend -> MaterialTheme.colorScheme.onSurfaceVariant
+        else -> MaterialTheme.colorScheme.onSurface
+    }
 
     val dateLabel = date.format(DateTimeFormatter.ofPattern("d MMMM", locale))
     val eventsLabel = if (dayEvents.isEmpty()) null
@@ -793,12 +853,12 @@ private fun CalendarDayCell(
         ) {
             Box(
                 modifier = Modifier
-                    .size(34.dp)
+                    .size(36.dp)
                     .clip(CircleShape)
                     .background(circleColor)
                     .then(
-                        if (isToday && !isSelected) {
-                            Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                        if (isSelected && !isToday) {
+                            Modifier.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
                         } else Modifier
                     ),
                 contentAlignment = Alignment.Center
@@ -810,20 +870,12 @@ private fun CalendarDayCell(
                     fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Medium
                 )
             }
-            Row(
-                modifier = Modifier.padding(top = 3.dp).height(5.dp),
-                horizontalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
-                dotColors.forEach { color ->
-                    Box(Modifier.size(5.dp).clip(CircleShape).background(color))
-                }
-            }
         }
     }
 }
 
 @Composable
-private fun AcademicCalendarAgendaRow(event: AcademicCalendarEventEntity) {
+private fun AcademicCalendarAgendaRow(event: AcademicCalendarEventEntity, onClick: () -> Unit) {
     val type = calendarTypeOf(event.eventType)
     val accent = calendarTypeColor(type)
     val semesterText = event.semester?.let { stringResource(R.string.cal_semester, it) }
@@ -835,6 +887,7 @@ private fun AcademicCalendarAgendaRow(event: AcademicCalendarEventEntity) {
         modifier = Modifier
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = C1Spacing.md, vertical = C1Spacing.md),
         horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
     ) {
@@ -866,9 +919,15 @@ private fun AcademicCalendarAgendaRow(event: AcademicCalendarEventEntity) {
             }
             Text(
                 event.title,
+                modifier = if (type == "HOLIDAY") Modifier
+                    .fillMaxWidth()
+                    .clip(C1Radius.sm)
+                    .background(MaterialTheme.colorScheme.tertiaryContainer)
+                    .padding(C1Spacing.sm) else Modifier,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
+                color = if (type == "HOLIDAY") MaterialTheme.colorScheme.onTertiaryContainer
+                    else MaterialTheme.colorScheme.onSurface
             )
             Text(
                 scope,
@@ -895,7 +954,6 @@ private fun AcademicCalendarUpcomingRow(
     val locale = Locale.getDefault()
     val date = runCatching { LocalDate.parse(event.eventDateIso.take(10)) }.getOrNull()
     val type = calendarTypeOf(event.eventType)
-    val accent = calendarTypeColor(type)
     val daysAway = date?.let { ChronoUnit.DAYS.between(today, it) }
     val relative = when {
         daysAway == null -> null
@@ -937,16 +995,21 @@ private fun AcademicCalendarUpcomingRow(
         ) {
             Text(
                 event.title,
+                modifier = if (type == "HOLIDAY") Modifier
+                    .fillMaxWidth()
+                    .clip(C1Radius.sm)
+                    .background(MaterialTheme.colorScheme.tertiaryContainer)
+                    .padding(C1Spacing.sm) else Modifier,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = if (type == "HOLIDAY") MaterialTheme.colorScheme.onTertiaryContainer
+                    else MaterialTheme.colorScheme.onSurface,
                 maxLines = 2
             )
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs + 2.dp)
             ) {
-                Box(Modifier.size(8.dp).clip(CircleShape).background(accent))
                 Text(
                     listOfNotNull(typeLabel, relative).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,

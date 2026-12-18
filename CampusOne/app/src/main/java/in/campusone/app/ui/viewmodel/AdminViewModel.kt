@@ -765,7 +765,8 @@ class AdminViewModel @Inject constructor(
             _uiState.update { it.copy(monitorLoading = it.monitorRuns.isEmpty(), monitorError = null) }
             try {
                 val runs = repository.loadHnbguMonitorRuns()
-                val requested = runId ?: _uiState.value.monitorSelectedRunId
+                // No explicit selection means follow the newest run on refresh.
+                val requested = runId.orEmpty()
                 val selectedId = requested.takeIf { id -> id.isNotBlank() && runs.any { it["id"] == id } }
                     ?: runs.firstOrNull()?.get("id")?.toString().orEmpty()
 
