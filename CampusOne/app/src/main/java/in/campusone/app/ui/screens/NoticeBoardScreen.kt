@@ -102,6 +102,10 @@ import `in`.campusone.app.ui.components.rememberIsScrollingUp
 import `in`.campusone.app.ui.components.rememberTitleCollapse
 import `in`.campusone.app.ui.components.C1StatusChip
 import `in`.campusone.app.ui.components.C1TextField
+import `in`.campusone.app.ui.components.C1SearchField
+import `in`.campusone.app.ui.components.C1FilterChip
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import `in`.campusone.app.ui.components.C1Tone
 import `in`.campusone.app.ui.theme.C1Radius
 import `in`.campusone.app.ui.theme.C1Height
@@ -180,9 +184,7 @@ fun NoticeBoardScreen(
             moderationState.profile.isModeratorApproved &&
             moderationState.identity.can(AdminPermission.MODERATE_REPORTS))
 
-    val canPost = uiState.profile.role == UserRole.CR ||
-        uiState.profile.role == UserRole.ADMIN ||
-        uiState.profile.role == UserRole.MODERATOR
+    val canPost = uiState.profile.canPublishAcademicContent
 
     val searched = remember(uiState.notices, query, selectedCategory) {
         uiState.notices.filter { notice ->
@@ -294,37 +296,26 @@ fun NoticeBoardScreen(
                         )
                     }
 
-                    C1TextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        label = stringResource(R.string.notices_search_hint),
-                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp)) }
+                    C1SearchField(query, { query = it }, stringResource(R.string.notices_search_hint))
+                    val options = listOf(
+                        stringResource(R.string.notices_filter_all),
+                        stringResource(R.string.home_pinned),
+                        stringResource(R.string.notices_unread_count, uiState.unreadNoticeCount),
+                        stringResource(R.string.notice_official)
                     )
-
-                    // Compact dropdown filter (saves vertical space)
-                    var filterExpanded by remember { mutableStateOf(false) }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)
+                    ) {
+                        options.forEachIndexed { i, label ->
+                            C1FilterChip(label = label, selected = filterIndex == i, onClick = { filterIndex = i })
+                        }
+                    }
                     var categoryExpanded by remember { mutableStateOf(false) }
                     Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                         Box {
                             C1Button(
-                                text = stringResource(R.string.notices_filter_all) + " ▾",
-                                onClick = { filterExpanded = true },
-                                intent = C1ButtonIntent.TONAL
-                            )
-                            DropdownMenu(expanded = filterExpanded, onDismissRequest = { filterExpanded = false }) {
-                                listOf(
-                                    stringResource(R.string.notices_filter_all),
-                                    stringResource(R.string.home_pinned),
-                                    if (uiState.unreadNoticeCount > 0) "${stringResource(R.string.notices_filter_unread)} (${uiState.unreadNoticeCount})" else stringResource(R.string.notices_filter_unread),
-                                    stringResource(R.string.notice_official)
-                                ).forEachIndexed { i, label ->
-                                    DropdownMenuItem(text = { Text(label) }, onClick = { filterIndex = i; filterExpanded = false })
-                                }
-                            }
-                        }
-                        Box {
-                            C1Button(
-                                text = (selectedCategory ?: stringResource(R.string.notices_filter_all)) + " ▾",
+                                text = (selectedCategory?.let { noticeCategoryLabel(it) } ?: stringResource(R.string.notice_composer_category)) + " ▾",
                                 onClick = { categoryExpanded = true },
                                 intent = C1ButtonIntent.TONAL
                             )
@@ -335,9 +326,14 @@ fun NoticeBoardScreen(
                                 }
                             }
                         }
+                        if (filterIndex != 0 || selectedCategory != null || query.isNotEmpty()) {
+                            C1Button(
+                                text = stringResource(R.string.filter_reset),
+                                onClick = { filterIndex = 0; selectedCategory = null; query = "" },
+                                intent = C1ButtonIntent.GHOST
+                            )
+                        }
                     }
-
-
                 }
             }
 
@@ -375,7 +371,6 @@ fun NoticeBoardScreen(
                         NoticeListCard(
                             notice = notice,
                             onClick = {
-                                if (!notice.isRead) onMarkNoticeRead(notice.id)
                                 selectedNoticeId = notice.id
                             },
                             canModerateContent = canModerateContent,
@@ -410,7 +405,6 @@ fun NoticeBoardScreen(
                         NoticeListCard(
                             notice = notice,
                             onClick = {
-                                if (!notice.isRead) onMarkNoticeRead(notice.id)
                                 selectedNoticeId = notice.id
                             },
                             canModerateContent = canModerateContent,
@@ -428,7 +422,7 @@ fun NoticeBoardScreen(
         }
     }
 
-    if (showComposer) {
+    if (showComposer && canPost) {
         PostNoticeDialog(
             isAdmin = uiState.profile.role == UserRole.ADMIN,
             initialAudienceTarget = AudienceTarget.initialFor(uiState.profile),
@@ -470,9 +464,7 @@ private fun NoticeListCard(
         onClick = null,
         modifier = Modifier.fillMaxWidth().combinedClickable(
             onClick = onClick,
-            onLongClick = {
-                if (canModerateContent && onModerateContent != null) showContentActions = true
-            }
+            onLongClick = if (canModerateContent && onModerateContent != null) ({ showContentActions = true }) else null
         ),
         containerColor = MaterialTheme.colorScheme.surface,
         borderColor = if (!notice.isRead) {

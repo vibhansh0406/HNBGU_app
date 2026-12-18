@@ -36,7 +36,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Home
@@ -536,12 +536,17 @@ fun CampusOneRoot(
     val imeDensity = androidx.compose.ui.platform.LocalDensity.current
     val imeVisible by remember { derivedStateOf { imeInsets.getBottom(imeDensity) > 0 } }
 
+    val selectTab: (Int) -> Unit = { index ->
+        val tab = BottomNavTab.entries[index]
+        if (tab == BottomNavTab.MORE) pendingMoreScreen = MoreSubScreen.HUB
+        currentTab = tab
+    }
     val navDestinations = listOf(
         C1NavDestination(Icons.Default.Home, Icons.Outlined.Home, stringResource(R.string.nav_home)),
         C1NavDestination(Icons.Default.CheckCircle, Icons.Outlined.CheckCircle, stringResource(R.string.nav_attendance)),
         C1NavDestination(Icons.Default.Schedule, Icons.Outlined.Schedule, stringResource(R.string.nav_timetable)),
         C1NavDestination(Icons.Default.Campaign, Icons.Outlined.Campaign, stringResource(R.string.nav_notices), coreState.unreadNoticeCount),
-        C1NavDestination(Icons.Filled.MenuBook, Icons.Filled.MenuBook, stringResource(R.string.nav_more), unreadNotifications)
+        C1NavDestination(Icons.Filled.GridView, Icons.Filled.GridView, stringResource(R.string.nav_more), unreadNotifications)
     )
     val railMode = LocalWindowSize.current != C1WindowSize.COMPACT
     CompositionLocalProvider(
@@ -553,14 +558,14 @@ fun CampusOneRoot(
                 .fillMaxSize()
                 .c1GlobalShortcuts(
                     onPalette = { paletteOpen = true },
-                    onTab = { currentTab = BottomNavTab.entries[it] }
+                    onTab = selectTab
                 )
         ) {
             if (railMode) {
                 C1NavRail(
                     destinations = navDestinations,
                     selectedIndex = currentTab.ordinal,
-                    onSelect = { currentTab = BottomNavTab.entries[it] },
+                    onSelect = selectTab,
                     searchLabel = stringResource(R.string.cmd_open),
                     onSearch = { paletteOpen = true }
                 )
@@ -574,7 +579,7 @@ fun CampusOneRoot(
                         C1BottomBar(
                             destinations = navDestinations,
                             selectedIndex = currentTab.ordinal,
-                            onSelect = { currentTab = BottomNavTab.entries[it] }
+                            onSelect = selectTab
                         )
                     }
                 }
@@ -743,7 +748,7 @@ fun CampusOneRoot(
             C1CommandPalette(
                 commands = rememberAppCommands(
                     showShortcuts = railMode,
-                    onTab = { currentTab = BottomNavTab.entries[it] },
+                    onTab = selectTab,
                     onMore = {
                         pendingMoreScreen = it
                         currentTab = BottomNavTab.MORE

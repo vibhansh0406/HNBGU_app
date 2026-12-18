@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -97,6 +98,7 @@ import `in`.campusone.app.ui.components.C1StateHost
 import `in`.campusone.app.ui.components.C1SuccessCheck
 import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.C1TextField
+import `in`.campusone.app.ui.components.C1SearchField
 import `in`.campusone.app.ui.components.rememberIsScrollingUp
 import `in`.campusone.app.ui.motion.rememberC1Haptics
 import `in`.campusone.app.ui.theme.C1Spacing
@@ -129,7 +131,7 @@ fun NotesAndPyqScreen(
     var showUploadDialog by rememberSaveable { mutableStateOf(false) }
     var viewingResource by remember { mutableStateOf<StudyResourceEntity?>(null) }
 
-    val isCrOrModerator = uiState.profile.role == UserRole.CR || uiState.profile.role == UserRole.MODERATOR || uiState.profile.role == UserRole.ADMIN
+    val isCrOrModerator = uiState.profile.canPublishAcademicContent
     val canModerateContent = moderationState.identity.isSuperAdmin ||
         (moderationState.profile.role == UserRole.ADMIN &&
             moderationState.identity.can(AdminPermission.MODERATE_REPORTS)) ||
@@ -169,6 +171,7 @@ fun NotesAndPyqScreen(
     val listState = rememberLazyListState()
 
     val contentState = when {
+        uiState.resources.isNotEmpty() -> C1ContentState.Content
         uiState.isLoading -> C1ContentState.Loading
         uiState.dataRefreshError -> C1ContentState.Error
         uiState.resources.isEmpty() -> C1ContentState.Empty
@@ -201,9 +204,9 @@ fun NotesAndPyqScreen(
             C1EmptyState(
                 icon = Icons.Default.Description,
                 title = stringResource(R.string.notes_empty_title),
-                message = stringResource(R.string.notes_empty_hint),
-                actionLabel = stringResource(R.string.notes_empty_action),
-                onAction = { showUploadDialog = true },
+                message = stringResource(if (isCrOrModerator) R.string.notes_empty_hint else R.string.study_wait_upload),
+                actionLabel = stringResource(if (isCrOrModerator) R.string.notes_empty_action else R.string.action_refresh),
+                onAction = { if (isCrOrModerator) showUploadDialog = true else viewModel.refreshStudyAndCampus() },
                 modifier = Modifier.padding(C1Spacing.lg)
             )
         },
@@ -218,7 +221,7 @@ fun NotesAndPyqScreen(
         content = {
     Scaffold(
         floatingActionButton = {
-            C1Fab(
+            if (isCrOrModerator) C1Fab(
                 onClick = { showUploadDialog = true },
                 icon = Icons.Default.Add,
                 contentDescription = stringResource(R.string.notes_upload_fab),
@@ -235,10 +238,11 @@ fun NotesAndPyqScreen(
             modifier = Modifier
                 .fillMaxSize()
                 
-                .padding(pad)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(pad),
+            contentPadding = PaddingValues(start = C1Spacing.lg, end = C1Spacing.lg, top = C1Spacing.lg, bottom = C1Spacing.xxxxxx + C1Spacing.xl),
+            verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
         ) {
+            if (uiState.dataRefreshError) item(key = "sync") { SavedContentBanner(viewModel::refreshStudyAndCampus) }
             item {
                 AnimatedVisibility(visible = showUploadSaved) {
                     Row(
@@ -262,17 +266,10 @@ fun NotesAndPyqScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                        FlagshipPill("${uiState.resources.size} resources")
-                        FlagshipPill("${savedOffline.size} saved offline", background = MaterialTheme.colorScheme.surfaceVariant, foreground = MaterialTheme.colorScheme.onSurfaceVariant)
+                        FlagshipPill(stringResource(R.string.study_file_count, uiState.resources.size))
+                        FlagshipPill(stringResource(R.string.study_offline_count, savedOffline.size), background = MaterialTheme.colorScheme.surfaceVariant, foreground = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    C1TextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        label = stringResource(R.string.notes_search_hint),
-                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    C1SearchField(searchQuery, { searchQuery = it }, stringResource(R.string.notes_search_hint))
                     Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                         FilterChip(
                             selected = selectedSemesterFilter == uiState.profile.semester,
@@ -297,7 +294,7 @@ fun NotesAndPyqScreen(
                 }
 
                 // Sort & Offline Bookmark Filter Row
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -425,6 +422,8 @@ fun NotesAndPyqScreen(
                         icon = Icons.Default.Description,
                         title = stringResource(R.string.notes_filter_empty_title),
                         message = stringResource(R.string.notes_filter_empty_hint),
+                        actionLabel = stringResource(R.string.filter_reset),
+                        onAction = { searchQuery = ""; selectedCategory = "ALL"; selectedSemesterFilter = 0; bookmarkedOnly = false },
                         modifier = Modifier.fillMaxWidth().padding(C1Spacing.lg)
                     )
                 }
@@ -435,7 +434,7 @@ fun NotesAndPyqScreen(
         }
     )
 
-    if (showUploadDialog) {
+    if (showUploadDialog && isCrOrModerator) {
         UploadStudyResourceDialog(
             profile = uiState.profile,
             defaultSemester = uiState.profile.semester,
@@ -468,6 +467,7 @@ fun NotesAndPyqScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StudyResourceCard(
     res: StudyResourceEntity,
@@ -491,13 +491,14 @@ private fun StudyResourceCard(
         modifier = Modifier.fillMaxWidth(),
         containerColor = MaterialTheme.colorScheme.surface
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 AssistChip(
+                    modifier = Modifier.weight(1f),
                     onClick = onOpenViewer,
                     label = { Text("${res.category} • ${res.examYear} • ${res.fileType} (${sizeKb} KB)") }
                 )
@@ -562,13 +563,8 @@ private fun StudyResourceCard(
                     )
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Spacer(modifier = Modifier.height(C1Spacing.md))
+            FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                     C1Button(
                         text = "${res.upvotes}",
                         onClick = onUpvote,
@@ -581,7 +577,6 @@ private fun StudyResourceCard(
                         intent = C1ButtonIntent.OUTLINED,
                         icon = { Icon(Icons.Default.ZoomIn, contentDescription = null, modifier = Modifier.size(16.dp)) }
                     )
-                }
                 Row {
                     if (isCrOrModerator) {
                         C1IconButton(onClick = onCrHide, contentDescription = "Hide content") {

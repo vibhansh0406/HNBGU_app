@@ -116,8 +116,8 @@ fun C1NavRail(
                         onClick = {
                             if (index != selectedIndex) {
                                 haptics.tick()
-                                onSelect(index)
                             }
+                            onSelect(index)
                         }
                     )
                 }
@@ -197,7 +197,8 @@ private fun RailSlot(
             text = destination.label,
             style = MaterialTheme.typography.labelMedium,
             color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
+            maxLines = 2,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp)
         )

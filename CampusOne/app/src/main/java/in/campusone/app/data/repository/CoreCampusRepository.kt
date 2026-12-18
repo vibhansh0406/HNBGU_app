@@ -185,7 +185,7 @@ class CoreCampusRepository @Inject constructor(
             ) {
                 return@withLock Result.success(Unit)
             }
-            runCatching { seedSectionData(sectionKey, forceRefresh) }.also {
+            runCatching { seedSectionData(sectionKey, forceRefresh) }.onSuccess {
                 lastSyncAtMillis = System.currentTimeMillis()
                 lastSyncSectionKey = syncIdentityKey
             }
@@ -235,27 +235,31 @@ class CoreCampusRepository @Inject constructor(
             now, syncStateStore.lastFullAt(timetableKey), SyncPolicy.TIMETABLE_MAX_AGE_MILLIS
         )
 
-        // Timetable is independent — its failure must not block notices.
-        if (timetableDue && syncTimetable(profile, sectionKey)) {
-            syncStateStore.markFullSync(timetableKey, null, now)
+        // Each feed keeps its saved rows on failure and the others can still refresh.
+        var failed = false
+        if (timetableDue) {
+            if (syncTimetable(profile, sectionKey)) syncStateStore.markFullSync(timetableKey, null, now)
+            else failed = true
         }
 
         val calendarKey = "academic-calendar:$uid:$sectionKey"
         val calendarDue = forceRefresh || SyncPolicy.isOlderThan(
             now, syncStateStore.lastFullAt(calendarKey), SyncPolicy.ACADEMIC_CALENDAR_MAX_AGE_MILLIS
         )
-        if (calendarDue && syncAcademicCalendar(profile)) {
-            syncStateStore.markFullSync(calendarKey, null, now)
+        if (calendarDue) {
+            if (syncAcademicCalendar(profile)) syncStateStore.markFullSync(calendarKey, null, now)
+            else failed = true
         }
         if (noticesAction == SyncPolicy.Action.DOWNLOAD) {
             if (syncNotices(sectionKey)) {
-                syncStateStore.markFullSync(coreKey, serverFingerprint, now)
-            }
-        } else {
+                if (!failed) syncStateStore.markFullSync(coreKey, serverFingerprint, now)
+            } else failed = true
+        } else if (!failed) {
             syncStateStore.markChecked(coreKey, now)
         }
 
         restoreAttendanceFromCloud()
+        check(!failed) { "One or more academic feeds could not refresh" }
     }
 
     /** @return true when the download succeeded and local rows were replaced. */

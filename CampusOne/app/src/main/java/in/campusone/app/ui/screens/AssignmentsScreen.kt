@@ -67,6 +67,7 @@ import `in`.campusone.app.ui.components.C1StatusChip
 import `in`.campusone.app.ui.components.C1SuccessCheck
 import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.C1TextField
+import `in`.campusone.app.ui.components.C1SearchField
 import `in`.campusone.app.ui.components.C1Tone
 import `in`.campusone.app.ui.components.rememberIsScrollingUp
 import `in`.campusone.app.ui.motion.rememberC1Haptics
@@ -106,7 +107,7 @@ fun AssignmentsScreen(
         java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate().plusDays(1)
             .atStartOfDay(zone).toInstant().toEpochMilli() - 1L
     }
-    val isCrOrModerator = uiState.profile.role == UserRole.CR || uiState.profile.role == UserRole.MODERATOR
+    val isCrOrModerator = uiState.profile.canPublishAcademicContent
 
     LaunchedEffect(focusAssignmentId, uiState.assignments) {
         val target = focusAssignmentId?.let { id -> uiState.assignments.firstOrNull { it.id == id } }
@@ -153,6 +154,7 @@ fun AssignmentsScreen(
     val listState = rememberLazyListState()
 
     val contentState = when {
+        uiState.assignments.isNotEmpty() -> C1ContentState.Content
         uiState.isLoading -> C1ContentState.Loading
         uiState.dataRefreshError -> C1ContentState.Error
         uiState.assignments.isEmpty() -> C1ContentState.Empty
@@ -183,7 +185,7 @@ fun AssignmentsScreen(
             }
         },
         empty = {
-            AssignmentsEmptyState()
+            AssignmentsEmptyState { showAddDialog = true }
         },
         error = {
             Column(
@@ -216,7 +218,7 @@ fun AssignmentsScreen(
                         
                         .padding(pad)
                 ) {
-                    TabRow(selectedTabIndex = selectedTab) {
+                    androidx.compose.material3.ScrollableTabRow(selectedTabIndex = selectedTab, edgePadding = C1Spacing.sm) {
                         Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text(stringResource(R.string.tab_today)) })
                         Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text(stringResource(R.string.tab_upcoming)) })
                         Tab(selected = selectedTab == 2, onClick = { selectedTab = 2 }, text = { Text(stringResource(R.string.tab_overdue)) })
@@ -251,18 +253,12 @@ fun AssignmentsScreen(
                         LazyColumn(
                             state = listState,
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(C1Spacing.lg),
+                            contentPadding = PaddingValues(start = C1Spacing.lg, end = C1Spacing.lg, top = C1Spacing.lg, bottom = C1Spacing.xxxxxx + C1Spacing.xl),
                             verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
                         ) {
-                item {
-                    C1TextField(
-                        value = assignmentQuery,
-                        onValueChange = { assignmentQuery = it },
-                        label = "Search tasks, subjects or topics...",
-                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                if (uiState.dataRefreshError) item(key = "sync") { SavedContentBanner(viewModel::refreshStudyAndCampus) }
+                item(key = "search") {
+                    C1SearchField(assignmentQuery, { assignmentQuery = it }, stringResource(R.string.task_search))
                 }
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
@@ -278,7 +274,7 @@ fun AssignmentsScreen(
                             valueColor = MaterialTheme.colorScheme.error
                         )
                         C1StatTile(
-                            label = "Completion",
+                            label = stringResource(R.string.task_completion),
                             value = completionRate,
                             modifier = Modifier.weight(1f)
                         )
@@ -291,7 +287,7 @@ fun AssignmentsScreen(
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                                 Icon(Icons.Default.Schedule, contentDescription = null, tint = MaterialTheme.colorScheme.onTertiaryContainer)
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text("Next deadline", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onTertiaryContainer, fontWeight = FontWeight.Bold)
+                                    Text(stringResource(R.string.task_next), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onTertiaryContainer, fontWeight = FontWeight.Bold)
                                     Text(nextDeadline.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onTertiaryContainer, fontWeight = FontWeight.Bold)
                                     Text(nextDeadline.subjectTag, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onTertiaryContainer)
                                 }
@@ -332,7 +328,7 @@ fun AssignmentsScreen(
                 }
 
                 if (filteredTasks.isEmpty()) {
-                    item { AssignmentsEmptyState() }
+                    item { AssignmentsEmptyState { showAddDialog = true } }
                 } else if (groupBySubject) {
                     filteredTasks.groupBy { it.subjectTag }.forEach { (subjectHeader, tasksInSubject) ->
                         item {
@@ -389,7 +385,7 @@ fun AssignmentsScreen(
 }
 
 @Composable
-private fun AssignmentsEmptyState() {
+private fun AssignmentsEmptyState(onAdd: () -> Unit) {
     C1SurfaceCard(
         modifier = Modifier.fillMaxWidth(),
         containerColor = MaterialTheme.colorScheme.surface
@@ -397,7 +393,9 @@ private fun AssignmentsEmptyState() {
         C1EmptyState(
             icon = Icons.Default.Assignment,
             title = stringResource(R.string.assignments_empty_title),
-            message = stringResource(R.string.assignments_empty_hint)
+            message = stringResource(R.string.assignments_empty_hint),
+            actionLabel = stringResource(R.string.add_assignment),
+            onAction = onAdd
         )
     }
 }
@@ -460,6 +458,16 @@ private fun AssignmentItemCard(
 ) {
     val overdue = !task.isCompleted && task.dueDateEpochMillis < now
     val dueSoon = !task.isCompleted && !overdue && task.dueDateEpochMillis - now <= 86_400_000L
+    var confirmDelete by rememberSaveable(task.id) { mutableStateOf(false) }
+    if (confirmDelete) C1Dialog(
+        title = stringResource(R.string.task_remove_confirm),
+        onDismiss = { confirmDelete = false },
+        confirmLabel = stringResource(R.string.delete_assignment),
+        confirmIntent = C1ButtonIntent.DANGER,
+        dismissLabel = stringResource(R.string.action_cancel),
+        onConfirm = { confirmDelete = false; onDelete() },
+        content = { Text(task.title) }
+    )
 
     C1SurfaceCard(
         modifier = Modifier.fillMaxWidth(),
@@ -543,7 +551,7 @@ private fun AssignmentItemCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            C1IconButton(onClick = onDelete, contentDescription = stringResource(R.string.delete_assignment)) {
+            C1IconButton(onClick = { confirmDelete = true }, contentDescription = stringResource(R.string.delete_assignment)) {
                 Icon(Icons.Default.Delete, contentDescription = null)
             }
         }
