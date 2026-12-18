@@ -363,7 +363,12 @@ private fun RunnerStatusCard(run: Map<String, Any>?, isLatest: Boolean, refreshA
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("RUNNER STATUS  /  ${status.ifBlank { "UNKNOWN" }}", fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
             freshnessLabel?.let {
-                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    it,
+                    color = if (freshness == MonitorFreshness.HISTORICAL) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
             Text("Started: ${formatMonitorTime(run.long("started_at"))}", style = MaterialTheme.typography.bodySmall)
             Text("Last heartbeat: ${formatMonitorTime(heartbeat)}", style = MaterialTheme.typography.bodySmall)
