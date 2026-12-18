@@ -1,3 +1,24 @@
+# CampusOne — Agent Instructions
+BEFORE doing ANY work, you MUST:
+1. Read `.codex/skills/00-ROUTER.md` — this is your master routing protocol.
+2. Read `.codex/skills/00-campus-context.md` for project context. If this file does NOT exist, recreate it from the canonical `PRODUCT.md` and verified repository stack.
+3. Identify the relevant agent(s) from the Router's trigger map and read their skill files.
+4. Follow their rules strictly. Never skip the protocol. Apply external stack-specific rules only where applicable.
+
+## Commands
+- Dev: open `CampusOne/` in Android Studio.
+- Build: `cd CampusOne && ./gradlew :app:assembleDebug`
+- Lint: `cd CampusOne && ./gradlew :app:lintDebug`
+- No package.json exists in this repository; npm commands are not applicable. Use GitHub Actions for build verification where Gradle is unavailable.
+
+## Non-Negotiables
+- No placeholder code. No unsolicited features.
+- Major architecture changes require an ADR in `.codex/decisions/`.
+- Security: every Supabase table must have RLS.
+- Founder approval required before deployment.
+
+## Existing project instructions (preserved)
+
 # AGENTS.md — CampusOne (HNBGU) instructions for coding agents
 
 Read `PRODUCT.md` (who/why) and `DESIGN.md` (tokens, motion, depth) before touching UI. PRODUCT.md is the source of product truth; DESIGN.md defines visual rules.
