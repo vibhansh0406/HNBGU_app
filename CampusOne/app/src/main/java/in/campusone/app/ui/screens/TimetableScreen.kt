@@ -27,6 +27,7 @@ import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.launch
 
 import `in`.campusone.app.ui.theme.c1ScreenBackground
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
@@ -73,6 +74,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import `in`.campusone.app.ui.motion.fadeThrough
+import `in`.campusone.app.ui.motion.LocalReducedMotion
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
@@ -148,7 +152,8 @@ fun TimetableScreen(
     }
     // Separate scroll positions prevent a long schedule from opening the calendar halfway down.
     val positions = List(5) { rememberLazyListState() }
-    val listState = positions[selectedTab]
+    val modeStates = rememberSaveableStateHolder()
+    val reducedMotion = LocalReducedMotion.current
     LaunchedEffect(openCalendar) {
         if (openCalendar) {
             selectedTab = 4
@@ -168,11 +173,11 @@ fun TimetableScreen(
             .c1ScreenBackground()
     ) {
             FlagshipAppHeader(
-                campusName = uiState.profile.collegeName,
                 userName = uiState.profile.name,
                 avatarUrl = uiState.avatarUrl,
                 onNotifications = onOpenNotifications,
-                onProfile = onOpenProfile
+                onProfile = onOpenProfile,
+                pageTitle = stringResource(R.string.nav_timetable)
             )
             // Tab row
             Surface(
@@ -201,8 +206,15 @@ fun TimetableScreen(
                 onRefresh = onRefresh,
                 modifier = Modifier.fillMaxSize()
             ) {
+            AnimatedContent(
+                targetState = selectedTab,
+                transitionSpec = fadeThrough<Int>(reducedMotion),
+                modifier = Modifier.fillMaxSize(),
+                label = "timetableMode"
+            ) { mode ->
+                modeStates.SaveableStateProvider(mode) {
             LazyColumn(
-                state = listState,
+                state = positions[mode],
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = C1Spacing.pagePadding(ws)),
@@ -212,19 +224,16 @@ fun TimetableScreen(
                 if (refreshError) {
                     item(key = "sync") { SavedContentBanner(onRefresh) }
                 }
-                if (selectedTab != 4) {
+                if (mode != 4) {
                     item(key = "scope") {
-                        FlagshipPageTitle(
-                            title = stringResource(R.string.timetable_title),
-                            subtitle = scopeLabel
-                        )
+                        Text(scopeLabel, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
 
-                    if (selectedTab == 4) {
+                    if (mode == 4) {
                         val calendarEvents = uiState.academicCalendarEvents
                         item(key = "month") { AcademicCalendarMonthGrid(calendarEvents, scopeLabel, today) }
-                    } else if (selectedTab == 0) {
+                    } else if (mode == 0) {
                         item {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -266,7 +275,7 @@ fun TimetableScreen(
                             TimetableSlotCard(slot = evaluated.slot, evaluated = evaluated)
                         }
                     }
-                } else if (selectedTab == 1) {
+                } else if (mode == 1) {
                     val allSlots = sortedSlots
                     if (allSlots.isEmpty()) {
                         item {
@@ -289,7 +298,7 @@ fun TimetableScreen(
                             }
                         }
                     }
-                } else if (selectedTab == 2) {
+                } else if (mode == 2) {
                     if (availableDays.isNotEmpty()) {
                         item {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
@@ -361,13 +370,15 @@ fun TimetableScreen(
                         }
                     }
                 }
-                if (selectedTab != 4) {
+                if (mode != 4) {
                     item(key = "reminders") {
                         ReminderLeadTimeCard(
                             reminderLeadMinutes = uiState.profile.reminderLeadMinutes,
                             onUpdateReminderMinutes = onUpdateReminderMinutes
                         )
                     }
+                }
+            }
                 }
             }
     }
@@ -387,7 +398,7 @@ private fun calendarTypeOf(raw: String): String = raw.uppercase().let {
 private fun calendarTypeColor(type: String): Color = when (type) {
     "EXAM" -> MaterialTheme.colorScheme.error
     "DEADLINE" -> MaterialTheme.colorScheme.tertiary
-    "HOLIDAY" -> MaterialTheme.colorScheme.secondary
+    "HOLIDAY" -> extendedColors.warning
     else -> extendedColors.info
 }
 
@@ -414,6 +425,7 @@ private fun AcademicCalendarMonthGrid(
     val todayPage = CALENDAR_BASE_PAGE + ChronoUnit.MONTHS.between(baseMonth, currentMonth).toInt()
     val haptics = rememberC1Haptics()
     val scope = rememberCoroutineScope()
+    val reducedMotion = LocalReducedMotion.current
     val pagerState = rememberPagerState(
         initialPage = CALENDAR_BASE_PAGE,
         pageCount = { CALENDAR_PAGE_COUNT }
@@ -459,7 +471,10 @@ private fun AcademicCalendarMonthGrid(
     }
 
     fun goToPage(page: Int) {
-        scope.launch { pagerState.animateScrollToPage(page.coerceIn(0, CALENDAR_PAGE_COUNT - 1)) }
+        scope.launch {
+            val target = page.coerceIn(0, CALENDAR_PAGE_COUNT - 1)
+            if (reducedMotion) pagerState.scrollToPage(target) else pagerState.animateScrollToPage(target)
+        }
     }
 
     Column(
@@ -596,7 +611,7 @@ private fun AcademicCalendarMonthGrid(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .animateContentSize(tween(C1Motion.normalMillis)),
+                .animateContentSize(tween(if (reducedMotion) 0 else C1Motion.normalMillis)),
             verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
         ) {
             if (events.isEmpty()) {
@@ -743,24 +758,25 @@ private fun CalendarDayCell(
 ) {
     val locale = Locale.getDefault()
     val types = remember(dayEvents) { dayEvents.map { calendarTypeOf(it.eventType) }.distinct() }
-    val dotColors = types.take(3).map { calendarTypeColor(it) }
+    val dotColors = types.filter { it != "HOLIDAY" }.take(3).map { calendarTypeColor(it) }
     val isHoliday = "HOLIDAY" in types
     val isWeekend = date.dayOfWeek.value >= 6
 
+    val reducedMotion = LocalReducedMotion.current
     val circleColor by animateColorAsState(
-        targetValue = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
-        animationSpec = tween(C1Motion.fastMillis),
+        targetValue = if (isToday) MaterialTheme.colorScheme.primary else Color.Transparent,
+        animationSpec = tween(if (reducedMotion) 0 else C1Motion.fastMillis),
         label = "calendar-selected-date"
     )
     val numberColor by animateColorAsState(
         targetValue = when {
-            isSelected -> MaterialTheme.colorScheme.onPrimary
-            isToday -> MaterialTheme.colorScheme.primary
-            isHoliday -> MaterialTheme.colorScheme.secondary
+            isToday -> MaterialTheme.colorScheme.onPrimary
+            isHoliday -> extendedColors.warning
+            isSelected -> MaterialTheme.colorScheme.primary
             isWeekend -> MaterialTheme.colorScheme.onSurfaceVariant
             else -> MaterialTheme.colorScheme.onSurface
         },
-        animationSpec = tween(C1Motion.fastMillis),
+        animationSpec = tween(if (reducedMotion) 0 else C1Motion.fastMillis),
         label = "calendar-date-number"
     )
 
@@ -789,7 +805,7 @@ private fun CalendarDayCell(
                     .clip(CircleShape)
                     .background(circleColor)
                     .then(
-                        if (isToday && !isSelected) {
+                        if (isSelected && !isToday) {
                             Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, CircleShape)
                         } else Modifier
                     ),
@@ -806,6 +822,9 @@ private fun CalendarDayCell(
                 modifier = Modifier.padding(top = 3.dp).height(5.dp),
                 horizontalArrangement = Arrangement.spacedBy(3.dp)
             ) {
+                if (isHoliday) {
+                    Box(Modifier.size(width = 10.dp, height = 5.dp).clip(CircleShape).background(extendedColors.warning))
+                }
                 dotColors.forEach { color ->
                     Box(Modifier.size(5.dp).clip(CircleShape).background(color))
                 }
@@ -858,9 +877,11 @@ private fun AcademicCalendarAgendaRow(event: AcademicCalendarEventEntity) {
             }
             Text(
                 event.title,
+                modifier = if (type == "HOLIDAY") Modifier.fillMaxWidth().clip(C1Radius.sm)
+                    .background(extendedColors.warningContainer).padding(C1Spacing.sm) else Modifier,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
+                color = if (type == "HOLIDAY") extendedColors.onWarningContainer else MaterialTheme.colorScheme.onSurface
             )
             Text(
                 scope,

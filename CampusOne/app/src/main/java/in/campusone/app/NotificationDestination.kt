@@ -2,12 +2,22 @@ package `in`.campusone.app
 
 import `in`.campusone.app.ui.screens.MoreSubScreen
 
+internal enum class GlobalPage { INBOX, PROFILE }
+
 internal data class NotificationDestination(
     val tab: BottomNavTab = BottomNavTab.MORE,
     val screen: MoreSubScreen? = null,
     val noticeId: String? = null,
     val assignmentId: String? = null
-)
+) {
+    /** Utility pages are overlays; the caller must keep the active academic tab intact. */
+    val globalPage: GlobalPage?
+        get() = when (screen) {
+            MoreSubScreen.NOTIFICATIONS -> GlobalPage.INBOX
+            MoreSubScreen.PROFILE -> GlobalPage.PROFILE
+            else -> null
+        }
+}
 
 /** Only known destinations can be opened. MoreHub verifies staff identity before rendering. */
 internal fun notificationDestination(type: String, id: String): NotificationDestination {

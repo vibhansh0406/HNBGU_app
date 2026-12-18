@@ -80,7 +80,6 @@ import `in`.campusone.app.ui.components.C1FilterChip
 import `in`.campusone.app.ui.components.C1StatusChip
 import `in`.campusone.app.ui.components.C1TextField
 import `in`.campusone.app.ui.components.C1Tone
-import `in`.campusone.app.ui.components.rememberTitleCollapse
 import `in`.campusone.app.ui.motion.rememberC1Haptics
 import `in`.campusone.app.ui.theme.C1Height
 import `in`.campusone.app.ui.theme.C1Radius
@@ -176,7 +175,6 @@ fun AttendanceHubScreen(
     }
 
     val listState = rememberLazyListState()
-    val collapseProgress = rememberTitleCollapse(listState)
     val ws = windowSize
     val subtitle = if (uiState.profile.courseName.isBlank()) {
         stringResource(R.string.att2_subtitle_semester, uiState.profile.semester)
@@ -186,13 +184,11 @@ fun AttendanceHubScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         FlagshipAppHeader(
-            campusName = uiState.profile.collegeName,
             userName = uiState.profile.name,
             avatarUrl = uiState.avatarUrl,
             onNotifications = onOpenNotifications,
             onProfile = onOpenProfile,
-            collapsedTitle = stringResource(R.string.attendance_page_title),
-            collapseProgress = collapseProgress
+            pageTitle = stringResource(R.string.attendance_page_title)
         )
         if (showClassAdded) {
             C1Banner(
@@ -218,7 +214,7 @@ fun AttendanceHubScreen(
             verticalArrangement = Arrangement.spacedBy(C1Spacing.lg)
         ) {
             item(key = "title") {
-                FlagshipPageTitle(stringResource(R.string.attendance_page_title), subtitle)
+                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (refreshError) {
                 item(key = "sync") { SavedContentBanner(onRefresh) }

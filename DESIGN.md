@@ -120,7 +120,7 @@ Primary bottom navigation remains **Home / Attendance / Timetable / Notices / Mo
 - **Account:** Profile, Settings, Privacy Policy, Sign out.
 - **Administration:** admin and super-admin destinations remain visible only to authorised roles. Never expose privileged controls to students.
 
-Home prioritises the next actionable academic item, then attendance and today's schedule, then notices and shortcuts. Avoid a long stack of equally weighted cards; use section hierarchy and compact summaries.
+Home prioritises the current date and next actionable class, then attendance, four academic shortcuts, pinned/unread notices, deadlines, remaining classes and campus events. Do not repeat the current/next class in the remaining schedule. Avoid a long stack of equally weighted cards; use section hierarchy and compact summaries.
 
 ## Settings behaviour
 - Theme is fixed to light. There is no theme chooser and no stored theme mode.
@@ -135,7 +135,7 @@ A setting is not a setting unless it changes app behaviour and survives process 
 ## Motion
 - Use native Compose animation APIs and the shared `C1Motion` durations/easing. Feature tiles use small semantic-tint icon wells; avoid decorative motion that competes with information.
 - Press feedback is subtle (about 0.97 scale plus ripple, 120–160ms).
-- Navigation uses a restrained fade and short horizontal movement; preserve state across tab switches.
+- Peer tabs use a 110ms outgoing fade and 150ms incoming fade (55ms overlap delay). Child pages use a 220ms short shared-axis entrance and reverse the direction on back. Global inbox/profile open as full-screen modal pages and leave the selected tab, filters and scroll position intact. No bouncing nav icons, idle pulsing, tilt or parallax on Home. The nav pill moves to indicate selection; the live countdown rolls only when the minute changes. Reduced motion removes the peer/child transition, nav movement and predictive-back transforms.
 - Animate progress only when the value changes; do not continuously animate idle dashboards.
 - Prefer skeletons when content geometry is known. Avoid pulsing, bouncing or shimmer that adds no information.
 - Respect system animator/reduced-motion settings where practical.
@@ -151,15 +151,15 @@ Preserve package `in.campusone.app`, Supabase auth and RLS, role enforcement, ex
 
 ## Adaptive navigation
 - Phones (< 600dp): `C1BottomBar` with the travelling pill.
-- Tablets and foldables (>= 600dp): `C1NavRail` (88dp) with the same destinations, pill language and badges, brand tile on top, search entry above the tabs. The content column keeps its 1120dp max width.
+- Tablets and foldables (>= 600dp): `C1NavRail` (88dp) with the same destinations, pill language and badges, brand tile on top; search stays with the other header actions. The content column keeps its 1120dp max width.
 
 ## Command palette
-- Header search icon (phones) or Ctrl+K / Ctrl+/ (keyboard) opens a quick-jump palette, `C1CommandPalette`, for student-level destinations only. Admin routes are never listed.
+- Header search icon (all window sizes) or Ctrl+K / Ctrl+/ (keyboard) opens a quick-jump palette, `C1CommandPalette`, for student-level destinations only. Admin routes are never listed.
 - Hardware keyboard: Ctrl+1..5 switches tabs; arrows move, Enter runs, Esc closes.
 - New destinations are added in `C1AppCommands.kt` with en + hi strings and English `keywords`.
 
 ## More hub (finder, not poster)
-Order: profile strip (one row) → search entry (opens the command palette) → Study tiles → Campus tiles → Account group card → role-gated Administration. Tiles show a short live count via plurals. One tint per group (brand foreground for Study, teal for Campus). No ALL-CAPS labels, no nested cards. Timetable and Attendance are not repeated here; they are bottom tabs.
+Order: Study tiles → Campus tiles → role-gated Administration (only when authorised) → Account group card → role request (where available). The global header already provides search and profile; do not repeat them above the feature groups. Tiles show a short live count via plurals. One tint per group (brand foreground for Study, teal for Campus). No ALL-CAPS labels, no nested cards. Timetable and Attendance are not repeated here; they are bottom tabs.
 
 ## Balanced Futurism (visual direction, locked)
 Premium minimalism first. CampusOne ships light-only; the light palette is the only palette. Brand identity (Evergreen, Manrope/Inter, C mark) is unchanged. Flat solid background, moderate depth, solid surfaces. Liquid glass is reserved for the floating bottom bar; everything else is solid. Futuristic but not overwhelming; animated but performance-conscious.
@@ -170,8 +170,8 @@ Premium minimalism first. CampusOne ships light-only; the light palette is the o
 | Liquid glass | `C1GlassSurface` + `C1GlassVariant` in `theme/Glass.kt` | Floating bottom bar only. Command palette, sheets, dialogs, pills and illustrations use solid `Surface` + `C1Depth`. Not list rows, not forms |
 | Depth tiers | `C1Depth` / `c1Depth` | Solid cards (Raised), floating layers (Floating) |
 | Spatial navigation | Floating glass `C1BottomBar` (phones), `C1NavRail` (tablets) | App shell |
-| Micro-3D | `Modifier.c1Tilt()` | One hero surface per screen (Home next-class card) |
-| Scroll depth | `Modifier.c1ScrollParallax(listState, itemIndex)` | Hero items only |
+| Micro-3D | `Modifier.c1Tilt()` | Not used on the daily academic dashboard; reserve for an explicitly justified future interactive surface |
+| Scroll depth | `Modifier.c1ScrollParallax(listState, itemIndex)` | Avoid on daily workflows; scrolling must not move content independently of the user's gesture |
 | Motion typography | `C1RollingNumber`, ring count-up | Key figures only (attendance, can-miss, days to exam) |
 | Organic shape | `C1BlobShape` | Illustrations and one hero accent. Never buttons or inputs |
 | Illustrations | `C1EmptyIllustration` (inside `C1EmptyState`) | Empty states. The only idle loop in the app |
@@ -185,3 +185,17 @@ One record per class (slot key `tHHmm`). Tapping the selected status clears it. 
 ## Daily experience renovation
 
 Home places the current date, next class and attendance at the top. One compact shortcut surface includes direct calendar access. Wider layouts put the class and attendance summaries side by side. Search fields provide a clear action and notice chips show the active selection. Saved academic lists remain visible during refresh failures, with a retry banner. Exams use cards in compact windows and a table in wider windows. The navigation indicator fits its actual slot and labels can wrap. Hub re-selection returns to its directory. The canonical product scope in PRODUCT.md takes precedence over older destination descriptions.
+
+## Intentional placement contract
+
+| Element | Placement and behaviour |
+|---|---|
+| Primary navigation | Fixed Home, Attendance, Timetable, Notices, Hub; bottom on phones, rail on wider windows. Selected tab is always the location indicator. |
+| Header | Home has the C mark and CampusOne name; other primary screens have the destination title. Right-side actions are always search, bell, profile in this order. No university-name ticker or scroll-dependent title morph. |
+| Notifications | One bell badge represents unread inbox alerts, anchored on the bell glyph. The inbox is a full-screen utility with All, Unread and category filters, chronological groups and a stable mark-all-read action. Back returns to the original screen; opening an actionable alert intentionally routes to its destination. |
+| Notices | Dedicated academic board tab with its own unread notice count. Home's Latest notices preview links directly to the board or individual item. Hub never duplicates inbox counts. |
+| Calendar | A timetable mode and direct Home shortcut. Its month, filters and scroll survive mode changes. Today has the filled selection; an examined non-today date has a thin outline. Holidays use the warning semantic colour and a full tinted agenda title. |
+| Account and search | Search opens the existing role-safe command palette. Profile opens independently of the tab; Hub account rows remain discoverable. |
+| Staff | Role-gated publishing and administration only; actions must not appear for unauthorised students. |
+
+Manual QA for this pass: navigate from each tab to the bell and profile and back, check notice/assignment push routes, open and dismiss notice detail, move across timetable modes and return to the selected calendar month, inspect Hindi at 360dp and 1.3x font scale, inspect tablet rail, select reduced motion, and test cached data with networking off. CI installation and unit testing are necessary but do not replace device visual QA.

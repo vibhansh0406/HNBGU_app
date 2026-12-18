@@ -49,6 +49,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -97,6 +101,11 @@ import `in`.campusone.app.ui.screens.HomeScreen
 import `in`.campusone.app.ui.screens.MoreHubScreen
 import `in`.campusone.app.ui.screens.MoreSubScreen
 import `in`.campusone.app.ui.screens.NoticeBoardScreen
+import `in`.campusone.app.ui.screens.NotificationsScreen
+import `in`.campusone.app.ui.screens.LocalOpenInbox
+import `in`.campusone.app.ui.screens.LocalOpenProfile
+import `in`.campusone.app.ui.screens.StudentProfileScreen
+import `in`.campusone.app.ui.motion.LocalReducedMotion
 import `in`.campusone.app.ui.screens.OnboardingScreen
 import `in`.campusone.app.ui.screens.TimetableScreen
 import `in`.campusone.app.ui.theme.CampusOneTheme
@@ -429,6 +438,10 @@ fun CampusOneRoot(
     var pendingMoreScreen by rememberSaveable { mutableStateOf<MoreSubScreen?>(null) }
     var openCalendar by rememberSaveable { mutableStateOf(false) }
     var paletteOpen by rememberSaveable { mutableStateOf(false) }
+    var globalPage by rememberSaveable { mutableStateOf<GlobalPage?>(null) }
+    val openInbox: () -> Unit = { paletteOpen = false; globalPage = GlobalPage.INBOX }
+    val openProfile: () -> Unit = { paletteOpen = false; globalPage = GlobalPage.PROFILE }
+    val reducedMotion = LocalReducedMotion.current
     var pendingAssignmentId by rememberSaveable { mutableStateOf<String?>(null) }
     val noticesSyncError by coreViewModel.noticesSyncError.collectAsStateWithLifecycle()
     val focusedNoticeId by coreViewModel.focusedNoticeId.collectAsStateWithLifecycle()
@@ -442,10 +455,18 @@ fun CampusOneRoot(
     // The tray and inbox share routing, including when a tap arrived before sign-in.
     val openNotification: (String, String) -> Unit = { type, id ->
         val target = notificationDestination(type, id)
-        pendingAssignmentId = target.assignmentId
-        pendingMoreScreen = target.screen
-        target.noticeId?.let(coreViewModel::openNoticeFromNotification)
-        currentTab = target.tab
+        if (target.globalPage == GlobalPage.INBOX) {
+            openInbox()
+        } else if (target.globalPage == GlobalPage.PROFILE) {
+            openProfile()
+        } else {
+            globalPage = null
+            paletteOpen = false
+            pendingAssignmentId = target.assignmentId
+            pendingMoreScreen = target.screen
+            target.noticeId?.let(coreViewModel::openNoticeFromNotification)
+            currentTab = target.tab
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -546,12 +567,14 @@ fun CampusOneRoot(
         C1NavDestination(Icons.Default.CheckCircle, Icons.Outlined.CheckCircle, stringResource(R.string.nav_attendance)),
         C1NavDestination(Icons.Default.Schedule, Icons.Outlined.Schedule, stringResource(R.string.nav_timetable)),
         C1NavDestination(Icons.Default.Campaign, Icons.Outlined.Campaign, stringResource(R.string.nav_notices), coreState.unreadNoticeCount),
-        C1NavDestination(Icons.Filled.GridView, Icons.Filled.GridView, stringResource(R.string.nav_more), unreadNotifications)
+        C1NavDestination(Icons.Filled.GridView, Icons.Filled.GridView, stringResource(R.string.nav_more))
     )
     val railMode = LocalWindowSize.current != C1WindowSize.COMPACT
     CompositionLocalProvider(
         LocalOpenCommandPalette provides { paletteOpen = true },
-        `in`.campusone.app.ui.screens.LocalInboxCount provides unreadNotifications
+        `in`.campusone.app.ui.screens.LocalInboxCount provides unreadNotifications,
+        LocalOpenInbox provides openInbox,
+        LocalOpenProfile provides openProfile
     ) {
         Row(
             modifier = Modifier
@@ -565,15 +588,13 @@ fun CampusOneRoot(
                 C1NavRail(
                     destinations = navDestinations,
                     selectedIndex = currentTab.ordinal,
-                    onSelect = selectTab,
-                    searchLabel = stringResource(R.string.cmd_open),
-                    onSearch = { paletteOpen = true }
+                    onSelect = selectTab
                 )
             }
             Box(modifier = Modifier.weight(1f).fillMaxSize()) {
             Scaffold(
                 containerColor = Color.Transparent,
-                snackbarHost = { SnackbarHost(snackbarHostState) },
+                snackbarHost = { if (globalPage != GlobalPage.PROFILE) SnackbarHost(snackbarHostState) },
                 bottomBar = {
                     if (!railMode && !imeVisible) {
                         C1BottomBar(
@@ -607,7 +628,7 @@ fun CampusOneRoot(
                     ) {
                         AnimatedContent(
                             targetState = currentTab,
-                            transitionSpec = fadeThrough<BottomNavTab>(),
+                            transitionSpec = fadeThrough<BottomNavTab>(reducedMotion),
                             label = "bottomTabTransition"
                         ) { tab ->
                         stateHolder.SaveableStateProvider(tab.name) {
@@ -629,14 +650,8 @@ fun CampusOneRoot(
                                 nextThreeDeadlines = studyCampusState.nextThreeDeadlines,
                                 nextUpcomingExam = studyCampusState.nextUpcomingExam,
                                 dataRefreshError = noticesSyncError,
-                                onOpenProfile = {
-                                    pendingMoreScreen = MoreSubScreen.PROFILE
-                                    currentTab = BottomNavTab.MORE
-                                },
-                                onOpenNotifications = {
-                                    pendingMoreScreen = MoreSubScreen.NOTIFICATIONS
-                                    currentTab = BottomNavTab.MORE
-                                },
+                                onOpenProfile = openProfile,
+                                onOpenNotifications = openInbox,
                                 onOpenAttendance = { currentTab = BottomNavTab.ATTENDANCE },
                                 onOpenTimetable = { currentTab = BottomNavTab.TIMETABLE },
                                 onOpenNotices = { currentTab = BottomNavTab.NOTICES },
@@ -665,14 +680,8 @@ fun CampusOneRoot(
                                 onUpdateLog = coreViewModel::updateAttendanceLog,
                                 onDeleteLog = coreViewModel::deleteAttendanceLog,
                                 onTargetPctChange = coreViewModel::updateTargetPercentage,
-                                onOpenNotifications = {
-                                    pendingMoreScreen = MoreSubScreen.NOTIFICATIONS
-                                    currentTab = BottomNavTab.MORE
-                                },
-                                onOpenProfile = {
-                                    pendingMoreScreen = MoreSubScreen.PROFILE
-                                    currentTab = BottomNavTab.MORE
-                                }
+                                onOpenNotifications = openInbox,
+                                onOpenProfile = openProfile
                                 )
                                 BottomNavTab.TIMETABLE -> TimetableScreen(
                                 uiState = coreState,
@@ -682,14 +691,8 @@ fun CampusOneRoot(
                                 onUpdateReminderMinutes = coreViewModel::updateReminderLeadMinutes,
                                 onRefresh = coreViewModel::refreshTimetable,
                                 isRefreshing = timetableRefreshing || noticesRefreshing,
-                                onOpenNotifications = {
-                                    pendingMoreScreen = MoreSubScreen.NOTIFICATIONS
-                                    currentTab = BottomNavTab.MORE
-                                },
-                                onOpenProfile = {
-                                    pendingMoreScreen = MoreSubScreen.PROFILE
-                                    currentTab = BottomNavTab.MORE
-                                }
+                                onOpenNotifications = openInbox,
+                                onOpenProfile = openProfile
                                 )
                                 BottomNavTab.NOTICES -> if (!appConfig.featureNotices && !isStaff) {
                                     FeatureUnavailableScreen(stringResource(R.string.nav_notices))
@@ -707,19 +710,14 @@ fun CampusOneRoot(
                                 onRefresh = coreViewModel::refreshNotices,
                                 focusNoticeId = focusedNoticeId,
                                 onFocusConsumed = coreViewModel::clearFocusedNotice,
-                                onOpenNotifications = {
-                                    pendingMoreScreen = MoreSubScreen.NOTIFICATIONS
-                                    currentTab = BottomNavTab.MORE
-                                },
-                                onOpenProfile = {
-                                    pendingMoreScreen = MoreSubScreen.PROFILE
-                                    currentTab = BottomNavTab.MORE
-                                }
+                                onOpenNotifications = openInbox,
+                                onOpenProfile = openProfile
                                 )
                                 BottomNavTab.MORE -> MoreHubScreen(
                                 uiState = studyCampusState,
                                 viewModel = studyCampusViewModel,
                                 onSignOut = {
+                                    globalPage = null
                                     onSignOut()
                                     currentTab = BottomNavTab.HOME
                                 },
@@ -744,14 +742,54 @@ fun CampusOneRoot(
         }
             }
         }
-        if (paletteOpen) {
+        // Global destinations preserve the screen and scroll position underneath them.
+        if (globalPage != null) {
+            Dialog(
+                onDismissRequest = { globalPage = null },
+                properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+            ) {
+                Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+                    Box(
+                        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding(),
+                        contentAlignment = Alignment.TopCenter
+                    ) {
+                        Box(Modifier.widthIn(max = 760.dp).fillMaxSize()) {
+                            when (globalPage) {
+                                GlobalPage.INBOX -> NotificationsScreen(
+                                    viewModel = communityViewModel,
+                                    onBack = { globalPage = null },
+                                    onNavigate = openNotification
+                                )
+                                GlobalPage.PROFILE -> {
+                                    StudentProfileScreen(
+                                        uiState = coreState,
+                                        avatarUrl = coreState.avatarUrl,
+                                        onBack = { globalPage = null },
+                                        onSaveProfile = coreViewModel::updateAcademicProfile
+                                    )
+                                    SnackbarHost(snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
+                                }
+                                null -> Unit
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (paletteOpen && globalPage == null) {
             C1CommandPalette(
                 commands = rememberAppCommands(
                     showShortcuts = railMode,
                     onTab = selectTab,
                     onMore = {
-                        pendingMoreScreen = it
-                        currentTab = BottomNavTab.MORE
+                        if (it == MoreSubScreen.NOTIFICATIONS) {
+                            openInbox()
+                        } else if (it == MoreSubScreen.PROFILE) {
+                            openProfile()
+                        } else {
+                            pendingMoreScreen = it
+                            currentTab = BottomNavTab.MORE
+                        }
                     }
                 ),
                 placeholder = stringResource(R.string.cmd_placeholder),

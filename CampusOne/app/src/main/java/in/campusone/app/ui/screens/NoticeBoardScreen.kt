@@ -99,7 +99,6 @@ import `in`.campusone.app.ui.components.C1SectionHeader
 import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.C1LoadingState
 import `in`.campusone.app.ui.components.rememberIsScrollingUp
-import `in`.campusone.app.ui.components.rememberTitleCollapse
 import `in`.campusone.app.ui.components.C1StatusChip
 import `in`.campusone.app.ui.components.C1TextField
 import `in`.campusone.app.ui.components.C1SearchField
@@ -158,7 +157,6 @@ fun NoticeBoardScreen(
     var selectedCategory by rememberSaveable { mutableStateOf<String?>(null) }
     val filter = NoticeFilter.entries[filterIndex]
     val listState = rememberLazyListState()
-    val collapseProgress = rememberTitleCollapse(listState)
 
     val selectedNotice = uiState.notices.firstOrNull { it.id == selectedNoticeId }
 
@@ -203,7 +201,7 @@ fun NoticeBoardScreen(
         }
     }
 
-    NoticeSharedHost(targetId = selectedNoticeId) { openId ->
+    NoticeDetailHost(targetId = selectedNoticeId) { openId ->
         if (openId != null) {
             val notice = uiState.notices.firstOrNull { it.id == openId }
             if (notice != null) {
@@ -237,13 +235,11 @@ fun NoticeBoardScreen(
                 .padding(innerPadding)
         ) {
             FlagshipAppHeader(
-                campusName = uiState.profile.collegeName,
                 userName = uiState.profile.name,
                 avatarUrl = uiState.avatarUrl,
                 onNotifications = onOpenNotifications,
                 onProfile = onOpenProfile,
-                collapsedTitle = stringResource(R.string.notices_title),
-                collapseProgress = collapseProgress
+                pageTitle = stringResource(R.string.notices_title)
             )
             PullToRefreshBox(
                 isRefreshing = isRefreshing,
@@ -264,36 +260,31 @@ fun NoticeBoardScreen(
             // Header item: title, search, filters
             item(key = "notices_header") {
                 Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
-                    FlagshipPageTitle(
-                        title = stringResource(R.string.notices_title),
-                        subtitle = stringResource(
+                    Text(
+                        text = stringResource(
                             R.string.notices_subtitle,
                             uiState.profile.courseName,
                             uiState.profile.semester,
                             uiState.profile.section
                         ),
-                        trailing = if (uiState.unreadNoticeCount > 0) {
-                            {
-                                C1Button(
-                                    text = stringResource(R.string.mark_all_read),
-                                    onClick = onMarkAllRead,
-                                    intent = C1ButtonIntent.GHOST,
-                                    icon = { Icon(Icons.Default.DoneAll, contentDescription = null, modifier = Modifier.size(17.dp)) }
-                                )
-                            }
-                        } else null
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                        FlagshipPill(
-                            text = stringResource(R.string.notices_unread_count, uiState.unreadNoticeCount),
-                            background = if (uiState.unreadNoticeCount > 0) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                            foreground = if (uiState.unreadNoticeCount > 0) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        FlagshipPill(
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
                             text = stringResource(R.string.notices_updates_count, uiState.notices.size),
-                            background = MaterialTheme.colorScheme.surfaceVariant,
-                            foreground = MaterialTheme.colorScheme.onSurfaceVariant
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        if (uiState.unreadNoticeCount > 0) {
+                            C1Button(
+                                text = stringResource(R.string.mark_all_read),
+                                onClick = onMarkAllRead,
+                                intent = C1ButtonIntent.GHOST,
+                                icon = { Icon(Icons.Default.DoneAll, contentDescription = null, modifier = Modifier.size(17.dp)) }
+                            )
+                        }
                     }
 
                     C1SearchField(query, { query = it }, stringResource(R.string.notices_search_hint))
