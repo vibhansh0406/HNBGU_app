@@ -326,6 +326,11 @@
     <string name="more_campus_community">Campus &amp; Community</string>
     <string name="community_posts_count">%1$d posts</string>
     <string name="home_greeting">Namaste, %1$s</string>
+    <string name="home_profile_section">Section %1$s</string>
+    <string name="home_today_schedule">Today’s schedule</string>
+    <string name="home_slot_live">Live</string>
+    <string name="home_slot_done">Done</string>
+    <string name="home_upcoming_events">Upcoming events</string>
     <string name="hub_resources_sub">%1$d PDFs &amp; images • in-app viewer, offline bookmarks, CR moderation</string>
     <string name="hub_assignments_sub">%1$d pending tasks • today, upcoming, overdue, completed &amp; shared</string>
     <string name="hub_exams_sub">%1$d scheduled exams • %2$d/%3$d syllabus topics completed</string>

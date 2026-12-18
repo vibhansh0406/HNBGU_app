@@ -54,7 +54,6 @@ import `in`.campusone.app.domain.usecase.SlotLiveState
 import `in`.campusone.app.domain.usecase.TimetableEngine
 import `in`.campusone.app.domain.model.TimetableSlot
 import `in`.campusone.app.ui.components.C1SurfaceCard
-import `in`.campusone.app.ui.components.ridgeBackdrop
 import `in`.campusone.app.ui.motion.LocalReducedMotion
 import `in`.campusone.app.ui.theme.C1Motion
 import `in`.campusone.app.ui.theme.C1Spacing
@@ -65,17 +64,7 @@ import java.time.format.TextStyle
 import java.util.Locale
 import kotlinx.coroutines.delay
 
-/**
- * Home hero, replacing the private NextClassCard in HomeScreen.kt.
- *
- * What changed and why:
- *  - The "Later today" list is gone from the hero: TodaySchedulePreview right below it
- *    already shows the same classes. The hero now answers one question: what is happening now?
- *  - A day strip shows today's classes as segments with a live "now" marker, so the day's
- *    shape is readable at a glance.
- *  - Ongoing class gets a pulsing live dot; the countdown rolls when the minute changes.
- *  - Ridge backdrop gives the card the app's identity instead of a flat tinted rectangle.
- */
+/** The next class and a compact picture of today's schedule. */
 @Composable
 fun NextClassHero(
     uiState: CoreUiState,
@@ -83,20 +72,16 @@ fun NextClassHero(
     modifier: Modifier = Modifier
 ) {
     val next = uiState.nextClass
-    val onColor = MaterialTheme.colorScheme.onPrimaryContainer
+    val onColor = MaterialTheme.colorScheme.onPrimary
+    val reducedMotion = LocalReducedMotion.current
 
     C1SurfaceCard(
         onClick = onOpenTimetable,
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.primaryContainer,
+        containerColor = MaterialTheme.colorScheme.primary,
         contentPadding = PaddingValues(0.dp)
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .ridgeBackdrop(color = onColor.copy(alpha = 0.10f))
-            )
             Column(
                 modifier = Modifier
                     .padding(C1Spacing.xxl)
@@ -145,6 +130,11 @@ fun NextClassHero(
                             style = MaterialTheme.typography.labelLarge,
                             color = onColor
                         )
+                        reducedMotion -> Text(
+                            text = stringResource(R.string.starts_in_min, next.minutesUntilStart),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = onColor
+                        )
                         else -> AnimatedContent(
                             targetState = next.minutesUntilStart,
                             transitionSpec = {
@@ -177,10 +167,13 @@ fun NextClassHero(
                     )
                     Spacer(Modifier.height(C1Spacing.xs))
                     Text(
-                        text = "${next.slot.startTime} – ${next.slot.endTime} • ${next.slot.roomNumber}",
+                        text = listOf(
+                            "${next.slot.startTime} – ${next.slot.endTime}",
+                            next.slot.roomNumber
+                        ).filter { it.isNotBlank() }.joinToString(" · "),
                         style = MaterialTheme.typography.titleSmall,
                         color = onColor.copy(alpha = 0.9f),
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 } else {
@@ -210,6 +203,10 @@ fun NextClassHero(
 @Composable
 private fun LiveDot(color: Color) {
     val reduced = LocalReducedMotion.current
+    if (reduced) {
+        Canvas(modifier = Modifier.size(18.dp)) { drawCircle(color, radius = 4.dp.toPx()) }
+        return
+    }
     val transition = rememberInfiniteTransition(label = "liveDot")
     val ring by transition.animateFloat(
         initialValue = 0f,
