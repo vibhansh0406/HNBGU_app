@@ -107,16 +107,18 @@ fun C1BottomBar(
                     .fillMaxWidth()
                     .height(BarHeight)
             ) {
+                val reducedMotion = LocalReducedMotion.current
                 val slot = maxWidth / destinations.size
+                val pillWidth = minOf(PillWidth, slot - 4.dp).coerceAtLeast(0.dp)
                 val pillX by animateDpAsState(
-                    targetValue = slot * selectedIndex + (slot - PillWidth) / 2,
-                    animationSpec = C1Springs.snappy(),
+                    targetValue = slot * selectedIndex + (slot - pillWidth) / 2,
+                    animationSpec = if (reducedMotion) androidx.compose.animation.core.snap() else C1Springs.snappy(),
                     label = "navPillX"
                 )
                 Box(
                     modifier = Modifier
                         .offset { IntOffset(pillX.roundToPx(), PillTop.roundToPx()) }
-                        .size(PillWidth, PillHeight)
+                        .size(pillWidth, PillHeight)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.primaryContainer)
                 )
@@ -153,8 +155,8 @@ private fun RowScope.NavSlot(
     var firstPass by remember { mutableStateOf(true) }
     LaunchedEffect(selected) {
         if (selected && !firstPass && !reduced) {
-            pop.snapTo(0.80f)
-            pop.animateTo(1f, spring(dampingRatio = 0.40f, stiffness = Spring.StiffnessMedium))
+            pop.snapTo(0.91f)
+            pop.animateTo(1f, spring(dampingRatio = 0.74f, stiffness = Spring.StiffnessMedium))
         }
         firstPass = false
     }

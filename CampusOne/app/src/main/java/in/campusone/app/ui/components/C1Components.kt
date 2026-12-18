@@ -609,28 +609,40 @@ fun C1SurfaceCard(
     depth: C1Depth = C1Depth.Raised,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit
 ) {
-    val compColors = componentColors
-    val shape = C1Radius.card
     val interactionSource = remember { MutableInteractionSource() }
+    val shape = if (onClick != null && !`in`.campusone.app.ui.motion.LocalReducedMotion.current) {
+        val pressed by interactionSource.collectIsPressedAsState()
+        val corner by androidx.compose.animation.core.animateDpAsState(
+            if (pressed) 11.dp else 16.dp,
+            animationSpec = `in`.campusone.app.ui.motion.C1Springs.snappy(),
+            label = "cardCorner"
+        )
+        androidx.compose.foundation.shape.RoundedCornerShape(corner)
+    } else C1Radius.card
+    val edge = if (depth == C1Depth.Flat || borderColor != MaterialTheme.colorScheme.outlineVariant) {
+        BorderStroke(C1Border.thin, borderColor)
+    } else {
+        val highlight = `in`.campusone.app.ui.theme.glassColors.borderTop
+        remember(highlight, borderColor) {
+            BorderStroke(C1Border.thin, Brush.verticalGradient(listOf(highlight, borderColor)))
+        }
+    }
     val base = modifier
         .fillMaxWidth()
         .let { if (onClick != null) it.semantics(mergeDescendants = true) {} else it }
     val clickable = if (onClick != null) {
-        base.clickable(
-            interactionSource = interactionSource,
-            indication = ripple(),
-            onClick = onClick
-        )
+        base.pressScale(interactionSource)
+            .c1Depth(shape, if (elevation > 0.dp) C1Depth.Flat else depth)
+            .clip(shape)
+            .clickable(interactionSource = interactionSource, indication = ripple(), onClick = onClick)
     } else {
-        base
+        base.c1Depth(shape, if (elevation > 0.dp) C1Depth.Flat else depth)
     }
     Surface(
-        modifier = clickable
-            .pressScale(interactionSource)
-            .c1Depth(shape, if (elevation > 0.dp) C1Depth.Flat else depth),
+        modifier = clickable,
         shape = shape,
         color = containerColor,
-        border = BorderStroke(C1Border.thin, borderColor),
+        border = edge,
         shadowElevation = elevation
     ) {
         Column(modifier = Modifier.padding(contentPadding), content = content)

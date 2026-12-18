@@ -538,4 +538,18 @@
     <plurals name="cal_item_count"><item quantity="one">%1$d item</item><item quantity="other">%1$d items</item></plurals>
     <plurals name="cal_event_count"><item quantity="one">%1$d event</item><item quantity="other">%1$d events</item></plurals>
     <string name="material_download_failed">Could not save file offline</string>
+    <string name="settings_dark_theme">Dark theme</string>
+    <string name="settings_dark_theme_summary">Use darker colours throughout the app</string>
+    <string name="link_sync_failed">Could not refresh. Showing saved content.</string>
+    <string name="inbox_today">Today</string>
+    <string name="inbox_yesterday">Yesterday</string>
+    <string name="inbox_week">Past week</string>
+    <string name="inbox_earlier">Earlier</string>
+    <string name="inbox_all">All</string>
+    <string name="inbox_academic">Academic</string>
+    <string name="inbox_deadlines">Deadlines</string>
+    <string name="inbox_summary">%1$d unread · %2$d total</string>
+    <string name="inbox_empty">No matching updates</string>
+    <string name="inbox_empty_hint">New updates will appear here.</string>
+    <string name="inbox_read">Read</string>
 </resources>

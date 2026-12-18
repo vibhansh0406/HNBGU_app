@@ -76,7 +76,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -232,7 +231,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Light-only app: fixed dark-icon system bars from the first frame, whatever the phone's theme.
+        // The theme updates system bar contrast after loading the device preference.
         enableEdgeToEdge(
             statusBarStyle = androidx.activity.SystemBarStyle.light(
                 android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT
@@ -301,7 +300,8 @@ class MainActivity : AppCompatActivity() {
             val updateStatus = androidx.compose.runtime.remember(appConfig, currentVersionCode) {
                 UpdatePolicy.status(currentVersionCode, appConfig)
             }
-            CampusOneTheme(windowSize = ws) {
+            val darkMode by userPreferences.darkMode.collectAsStateWithLifecycle(initialValue = false)
+            CampusOneTheme(windowSize = ws, dark = darkMode) {
                 var showSplash by rememberSaveable { mutableStateOf(true) }
                 LaunchedEffect(Unit) {
                     delay(450)
@@ -338,6 +338,7 @@ class MainActivity : AppCompatActivity() {
                         },
                         isSigningIn = signInInFlight,
                         pendingNotificationTarget = pendingNotificationTarget,
+                        onNotificationConsumed = { pendingNotificationTarget = null },
                         appConfig = appConfig,
                         onRetryConfig = { lifecycleScope.launch { appConfigRepository.refresh(force = true) } }
                     ) }
@@ -402,11 +403,8 @@ class MainActivity : AppCompatActivity() {
         if (intent.action == "in.campusone.app.NOTIFICATION_CLICK") {
             val targetType = intent.getStringExtra("target_type") ?: ""
             val targetId = intent.getStringExtra("target_id") ?: ""
-            if (targetType.isNotBlank() && targetId.isNotBlank()) {
-                // Consume the tap so rotating the screen does not navigate there again.
-                intent.action = null
-                return targetType to targetId
-            }
+            intent.action = null
+            return targetType to targetId
         }
         return null
     }
@@ -442,6 +440,7 @@ fun CampusOneRoot(
     studyCampusViewModel: StudyAndCampusViewModel = hiltViewModel(),
     communityViewModel: CommunityViewModel = hiltViewModel(),
     pendingNotificationTarget: Pair<String, String>? = null,
+    onNotificationConsumed: () -> Unit = {},
     appConfig: AppConfig = AppConfig(),
     onRetryConfig: () -> Unit = {}
 ) {
@@ -454,7 +453,6 @@ fun CampusOneRoot(
     var pendingMoreScreen by rememberSaveable { mutableStateOf<MoreSubScreen?>(null) }
     var paletteOpen by rememberSaveable { mutableStateOf(false) }
     var pendingAssignmentId by rememberSaveable { mutableStateOf<String?>(null) }
-    var lastNotificationNavAt by remember { mutableLongStateOf(0L) }
     val noticesSyncError by coreViewModel.noticesSyncError.collectAsStateWithLifecycle()
     val focusedNoticeId by coreViewModel.focusedNoticeId.collectAsStateWithLifecycle()
     val noticeNavigationError by coreViewModel.noticeNavigationError.collectAsStateWithLifecycle()
@@ -463,61 +461,6 @@ fun CampusOneRoot(
     val noticesRefreshing by coreViewModel.noticesRefreshing.collectAsStateWithLifecycle()
     val timetableRefreshing by coreViewModel.timetableRefreshing.collectAsStateWithLifecycle()
     val unreadNotifications by communityViewModel.unreadNotificationCount.collectAsStateWithLifecycle()
-
-    // Handle FCM notification tap navigation
-    val pendingNotification = remember { mutableStateOf<Pair<String, String>?>(null) }
-    LaunchedEffect(pendingNotificationTarget) {
-        pendingNotification.value = pendingNotificationTarget
-    }
-    LaunchedEffect(pendingNotification.value) {
-        val target = pendingNotification.value
-        if (target != null && System.currentTimeMillis() - lastNotificationNavAt > 400) {
-            val (targetType, targetId) = target
-            lastNotificationNavAt = System.currentTimeMillis()
-            when (targetType) {
-                "NOTICE" -> {
-                    coreViewModel.openNoticeFromNotification(targetId)
-                    currentTab = BottomNavTab.NOTICES
-                }
-                "ASSIGNMENT" -> {
-                    pendingAssignmentId = targetId
-                    pendingMoreScreen = MoreSubScreen.ASSIGNMENTS
-                    currentTab = BottomNavTab.MORE
-                }
-                "EXAM" -> {
-                    pendingMoreScreen = MoreSubScreen.EXAMS_SYLLABUS
-                    currentTab = BottomNavTab.MORE
-                }
-                "STUDY_MATERIAL" -> {
-                    pendingMoreScreen = MoreSubScreen.NOTES_PYQ
-                    currentTab = BottomNavTab.MORE
-                }
-                "LOST_FOUND" -> {
-                    pendingMoreScreen = MoreSubScreen.LOST_FOUND
-                    currentTab = BottomNavTab.MORE
-                }
-                "POST" -> {
-                    // Community posts are no longer available; keep old push links
-                    // inside the notification inbox rather than opening a dead route.
-                    pendingMoreScreen = MoreSubScreen.NOTIFICATIONS
-                    currentTab = BottomNavTab.MORE
-                }
-                "ADMIN" -> {
-                    pendingMoreScreen = MoreSubScreen.ADMIN_PANEL
-                    currentTab = BottomNavTab.MORE
-                }
-                "ROLE_REQUEST" -> {
-                    pendingMoreScreen = MoreSubScreen.SUPER_ADMIN_ROLES
-                    currentTab = BottomNavTab.MORE
-                }
-                "PROFILE" -> {
-                    pendingMoreScreen = MoreSubScreen.PROFILE
-                    currentTab = BottomNavTab.MORE
-                }
-            }
-            pendingNotification.value = null
-        }
-    }
 
     LaunchedEffect(Unit) {
         coreViewModel.uiMessages.collect { msg ->
@@ -586,6 +529,51 @@ fun CampusOneRoot(
     if (appConfig.maintenanceMode && !isStaff) {
         MaintenanceScreen(message = appConfig.maintenanceMessage, onRetry = onRetryConfig)
         return
+    }
+
+    // Consume push links only after onboarding and maintenance checks have passed.
+    fun openNotification(rawType: String, id: String) {
+        val type = rawType.trim().uppercase()
+        pendingAssignmentId = null
+        pendingMoreScreen = null
+        paletteOpen = false
+        if (type == "NOTICE" || type == "ANNOUNCEMENT") {
+            if (id.isNotBlank()) coreViewModel.openNoticeFromNotification(id)
+            currentTab = BottomNavTab.NOTICES
+            return
+        }
+        if (type == "TIMETABLE" || type == "CLASS") {
+            currentTab = BottomNavTab.TIMETABLE
+            return
+        }
+        val destination = when (type) {
+            "ASSIGNMENT", "DEADLINE" -> {
+                pendingAssignmentId = id.takeIf { it.isNotBlank() }
+                MoreSubScreen.ASSIGNMENTS
+            }
+            "EXAM", "SYLLABUS" -> MoreSubScreen.EXAMS_SYLLABUS
+            "STUDY_MATERIAL", "STUDY_RESOURCE", "NOTES" -> MoreSubScreen.NOTES_PYQ
+            "EVENT", "CLUB" -> MoreSubScreen.EVENTS_CLUBS
+            "LOST_FOUND" -> MoreSubScreen.LOST_FOUND
+            "PROFILE" -> MoreSubScreen.PROFILE
+            "ADMIN" -> if (isStaff || coreState.profile.isActiveModerator) MoreSubScreen.ADMIN_PANEL else MoreSubScreen.NOTIFICATIONS
+            "ROLE_REQUEST" -> if (isStaff) MoreSubScreen.SUPER_ADMIN_ROLES else MoreSubScreen.NOTIFICATIONS
+            "ACADEMIC_REVIEW" -> if (isStaff || coreState.profile.isActiveModerator) MoreSubScreen.ACADEMIC_REVIEW_TASKS else MoreSubScreen.NOTIFICATIONS
+            else -> MoreSubScreen.NOTIFICATIONS
+        }
+        when (destination) {
+            MoreSubScreen.ASSIGNMENTS, MoreSubScreen.EXAMS_SYLLABUS, MoreSubScreen.NOTES_PYQ,
+            MoreSubScreen.EVENTS_CLUBS, MoreSubScreen.LOST_FOUND -> studyCampusViewModel.refreshLinkedContent()
+            else -> Unit
+        }
+        pendingMoreScreen = destination
+        currentTab = BottomNavTab.MORE
+    }
+    LaunchedEffect(pendingNotificationTarget, coreState.profile.uid) {
+        val target = pendingNotificationTarget ?: return@LaunchedEffect
+        if (coreState.profile.uid.isBlank()) return@LaunchedEffect
+        openNotification(target.first, target.second)
+        onNotificationConsumed()
     }
 
     // Ask for notifications only now: signed in and onboarded, not over the splash/sign-in screen.
@@ -765,39 +753,7 @@ fun CampusOneRoot(
                                 onDeepLinkConsumed = { pendingMoreScreen = null },
                                 communityViewModel = communityViewModel,
                                 coreViewModel = coreViewModel,
-                                onNotificationNavigate = { targetType, targetId ->
-                                    when (targetType) {
-                                        "NOTICE" -> {
-                                            coreViewModel.openNoticeFromNotification(targetId)
-                                            currentTab = BottomNavTab.NOTICES
-                                        }
-                                        "ASSIGNMENT" -> {
-                                            pendingAssignmentId = targetId
-                                            pendingMoreScreen = MoreSubScreen.ASSIGNMENTS
-                                            currentTab = BottomNavTab.MORE
-                                        }
-                                        "POST" -> {
-                                            pendingMoreScreen = MoreSubScreen.NOTIFICATIONS
-                                            currentTab = BottomNavTab.MORE
-                                        }
-                                        "ADMIN" -> {
-                                            pendingMoreScreen = MoreSubScreen.SUPER_ADMIN_MODERATION
-                                            currentTab = BottomNavTab.MORE
-                                        }
-                                        "ACADEMIC_REVIEW" -> {
-                                            pendingMoreScreen = MoreSubScreen.ACADEMIC_REVIEW_TASKS
-                                            currentTab = BottomNavTab.MORE
-                                        }
-                                        "ROLE_REQUEST" -> {
-                                            pendingMoreScreen = MoreSubScreen.SUPER_ADMIN_ROLES
-                                            currentTab = BottomNavTab.MORE
-                                        }
-                                        "PROFILE" -> {
-                                            pendingMoreScreen = MoreSubScreen.PROFILE
-                                            currentTab = BottomNavTab.MORE
-                                        }
-                                    }
-                                },
+                                onNotificationNavigate = ::openNotification,
                                 focusAssignmentId = pendingAssignmentId,
                                 onFocusAssignmentConsumed = { pendingAssignmentId = null }
                             )

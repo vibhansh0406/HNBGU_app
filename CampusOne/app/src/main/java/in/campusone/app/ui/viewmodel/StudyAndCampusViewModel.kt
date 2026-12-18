@@ -190,6 +190,23 @@ class StudyAndCampusViewModel @Inject constructor(
     // =========================================================================
     // Phase 2 Actions (Notes/PYQ, Assignments, Exams/Syllabus, GPA/PDF)
     // =========================================================================
+    private var linkedRefresh: kotlinx.coroutines.Job? = null
+
+    fun refreshLinkedContent() {
+        if (linkedRefresh?.isActive == true) return
+        val profile = uiState.value.profile
+        if (profile.uid.isBlank()) return
+        linkedRefresh = viewModelScope.launch {
+            try {
+                repository.ensureStudyAndCampusSeeded(profile.sectionKey, profile.collegeId, checkNow = true)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _statusMessages.emit(appContext.getString(`in`.campusone.app.R.string.link_sync_failed))
+            }
+        }
+    }
+
     fun uploadResource(
         subjectId: String,
         subjectName: String,

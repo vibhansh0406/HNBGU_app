@@ -17,14 +17,14 @@ enum class C1Depth { Flat, Raised, Floating }
 
 /**
  * Shadow tinted with the on-background green-black (never neutral grey), so depth feels
- * part of the palette. The app is light-only. Apply AFTER pressScale so the shadow scales
+ * part of the palette. Apply AFTER pressScale so the shadow scales
  * with the card.
  */
 fun Modifier.c1Depth(shape: Shape, depth: C1Depth = C1Depth.Raised): Modifier = composed {
     if (depth == C1Depth.Flat) {
         Modifier
     } else {
-        val tint = MaterialTheme.colorScheme.onBackground
+        val tint = if (LocalNightMode.current) glassColors.shadow else MaterialTheme.colorScheme.onBackground
         val floating = depth == C1Depth.Floating
         Modifier.shadow(
             elevation = if (floating) 14.dp else 3.dp,
