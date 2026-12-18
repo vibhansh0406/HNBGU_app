@@ -726,14 +726,15 @@ private fun AcademicCalendarMonthGrid(
         val canOpenSource = uri?.scheme.equals("https", ignoreCase = true) && !uri?.host.isNullOrBlank()
         AlertDialog(
             onDismissRequest = { selectedEventId = null },
-            title = { Text(event.title) },
+            title = { Text(calendarTypeLabel(type)) },
             text = {
                 Column(
                     modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
                 ) {
+                    Text(event.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                     Text(
-                        listOf(calendarTypeLabel(type), event.eventDateIso.take(10)).joinToString(" · "),
+                        event.eventDateIso.take(10),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
