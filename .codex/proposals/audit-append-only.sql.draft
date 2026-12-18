@@ -1,0 +1,22 @@
+-- DRAFT ONLY: founder review required. Not in supabase/migrations.
+-- Never execute this candidate on production without explicit approval.
+-- Assumes public.audit_logs exists and the deploying role may create triggers.
+CREATE OR REPLACE FUNCTION public.campusone_block_audit_log_mutation()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog
+AS $$
+BEGIN
+  RAISE EXCEPTION 'audit_logs is append-only'
+    USING ERRCODE = '42501';
+END;
+$$;
+
+CREATE TRIGGER campusone_audit_logs_append_only
+BEFORE UPDATE OR DELETE OR TRUNCATE ON public.audit_logs
+FOR EACH STATEMENT EXECUTE FUNCTION public.campusone_block_audit_log_mutation();
+
+-- Enforce even if session_replication_role changes. A sufficiently privileged
+-- owner or superuser can still alter or drop the trigger; see ADR.
+ALTER TABLE public.audit_logs
+  ENABLE ALWAYS TRIGGER campusone_audit_logs_append_only;
