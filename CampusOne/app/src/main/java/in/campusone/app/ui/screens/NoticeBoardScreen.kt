@@ -83,6 +83,7 @@ import `in`.campusone.app.ui.viewmodel.AdminViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import `in`.campusone.app.R
+import `in`.campusone.app.ui.components.rememberTitleCollapse
 import `in`.campusone.app.domain.model.AttachmentType
 import `in`.campusone.app.domain.model.AudienceTarget
 import `in`.campusone.app.domain.model.NoticeItem
@@ -157,6 +158,7 @@ fun NoticeBoardScreen(
     var selectedCategory by rememberSaveable { mutableStateOf<String?>(null) }
     val filter = NoticeFilter.entries[filterIndex]
     val listState = rememberLazyListState()
+    val collapseProgress = rememberTitleCollapse(listState)
 
     val selectedNotice = uiState.notices.firstOrNull { it.id == selectedNoticeId }
 
@@ -235,11 +237,13 @@ fun NoticeBoardScreen(
                 .padding(innerPadding)
         ) {
             FlagshipAppHeader(
+                campusName = uiState.profile.collegeName,
                 userName = uiState.profile.name,
                 avatarUrl = uiState.avatarUrl,
                 onNotifications = onOpenNotifications,
                 onProfile = onOpenProfile,
-                pageTitle = stringResource(R.string.notices_title)
+                collapsedTitle = stringResource(R.string.notices_title),
+                collapseProgress = collapseProgress
             )
             PullToRefreshBox(
                 isRefreshing = isRefreshing,
@@ -260,15 +264,14 @@ fun NoticeBoardScreen(
             // Header item: title, search, filters
             item(key = "notices_header") {
                 Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
-                    Text(
-                        text = stringResource(
+                    FlagshipPageTitle(
+                        title = stringResource(R.string.notices_title),
+                        subtitle = stringResource(
                             R.string.notices_subtitle,
                             uiState.profile.courseName,
                             uiState.profile.semester,
                             uiState.profile.section
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(

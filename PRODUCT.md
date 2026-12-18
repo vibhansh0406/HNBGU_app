@@ -32,7 +32,7 @@ It is an independent, student-built project. It is not an official HNBGU product
 - Sign-in is Google, backed by Supabase auth; profiles are stored server-side and restored on a new device.
 - Study resources are PDFs uploaded to Supabase Storage with content-hash deduplication, real upload progress, and an in-app viewer.
 - Attendance logs, timetable, and notices are cached in Room so the app opens and works offline; background sync runs via WorkManager.
-- The app supports an English/Hindi language toggle and a light-primary Forest & Ivory visual identity.
+- The app supports an English/Hindi language toggle and a Forest & Ivory visual identity, with light as the default and an optional persistent dark theme in Settings.
 - Only Birla and Chauras campuses are in scope for now; affiliated colleges and the BGR/SRT campuses are intentionally out of scope.
 - The project runs on free tiers only: no paid APIs, no paid infrastructure, no secret keys embedded in the client.
 

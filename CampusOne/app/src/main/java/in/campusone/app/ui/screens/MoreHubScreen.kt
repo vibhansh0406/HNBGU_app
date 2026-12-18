@@ -431,11 +431,11 @@ private fun MoreHubBody(
                 
         ) {
             FlagshipAppHeader(
+                campusName = profile.collegeName,
                 userName = profile.name,
                 avatarUrl = coreState.avatarUrl,
                 onNotifications = { onNavigate(MoreSubScreen.NOTIFICATIONS) },
-                onProfile = { onNavigate(MoreSubScreen.PROFILE) },
-                pageTitle = stringResource(R.string.nav_more)
+                onProfile = { onNavigate(MoreSubScreen.PROFILE) }
             )
             PullToRefreshBox(isRefreshing = uiState.isLoading, onRefresh = viewModel::refreshStudyAndCampus, modifier = Modifier.weight(1f)) {
             LazyColumn(

@@ -173,11 +173,11 @@ fun TimetableScreen(
             .c1ScreenBackground()
     ) {
             FlagshipAppHeader(
+                campusName = uiState.profile.collegeName,
                 userName = uiState.profile.name,
                 avatarUrl = uiState.avatarUrl,
                 onNotifications = onOpenNotifications,
-                onProfile = onOpenProfile,
-                pageTitle = stringResource(R.string.nav_timetable)
+                onProfile = onOpenProfile
             )
             // Tab row
             Surface(
@@ -226,7 +226,7 @@ fun TimetableScreen(
                 }
                 if (mode != 4) {
                     item(key = "scope") {
-                        Text(scopeLabel, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        FlagshipPageTitle(title = stringResource(R.string.timetable_title), subtitle = scopeLabel)
                     }
                 }
 

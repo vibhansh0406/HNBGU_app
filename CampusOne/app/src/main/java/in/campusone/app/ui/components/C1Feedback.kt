@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.ui.motion.LocalReducedMotion
 import `in`.campusone.app.ui.theme.C1Motion
-import `in`.campusone.app.ui.theme.CampusOneBrandGreen
+import `in`.campusone.app.ui.theme.extendedColors
 
 /**
  * Confirm / cancel dialog. Rule: every destructive action (delete, sign out, discard) asks through this,
@@ -115,7 +115,7 @@ fun C1StateHost(
 fun C1SuccessCheck(
     modifier: Modifier = Modifier,
     diameter: Dp = 56.dp,
-    color: Color = CampusOneBrandGreen,
+    color: Color = extendedColors.success,
     contentDescription: String = "Done"
 ) {
     val reduced = LocalReducedMotion.current

@@ -62,6 +62,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.R
+import `in`.campusone.app.ui.components.rememberTitleCollapse
 import `in`.campusone.app.domain.model.AttendanceLogItem
 import `in`.campusone.app.domain.model.AttendanceStatus
 import `in`.campusone.app.domain.model.SubjectAttendanceSummary
@@ -175,6 +176,7 @@ fun AttendanceHubScreen(
     }
 
     val listState = rememberLazyListState()
+    val collapseProgress = rememberTitleCollapse(listState)
     val ws = windowSize
     val subtitle = if (uiState.profile.courseName.isBlank()) {
         stringResource(R.string.att2_subtitle_semester, uiState.profile.semester)
@@ -184,11 +186,13 @@ fun AttendanceHubScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         FlagshipAppHeader(
+            campusName = uiState.profile.collegeName,
             userName = uiState.profile.name,
             avatarUrl = uiState.avatarUrl,
             onNotifications = onOpenNotifications,
             onProfile = onOpenProfile,
-            pageTitle = stringResource(R.string.attendance_page_title)
+            collapsedTitle = stringResource(R.string.attendance_page_title),
+            collapseProgress = collapseProgress
         )
         if (showClassAdded) {
             C1Banner(
@@ -214,7 +218,7 @@ fun AttendanceHubScreen(
             verticalArrangement = Arrangement.spacedBy(C1Spacing.lg)
         ) {
             item(key = "title") {
-                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FlagshipPageTitle(stringResource(R.string.attendance_page_title), subtitle)
             }
             if (refreshError) {
                 item(key = "sync") { SavedContentBanner(onRefresh) }

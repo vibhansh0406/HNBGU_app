@@ -893,4 +893,6 @@
     <string name="task_remove_confirm">इस कार्य को अपनी सूची से हटाएँ?</string>
     <string name="task_completion">पूरे हुए</string>
     <string name="task_next">अगली समय सीमा</string>
+    <string name="settings_dark_theme">डार्क थीम</string>
+    <string name="settings_dark_theme_hint">ऐप में गहरे रंग इस्तेमाल करें</string>
 </resources>
