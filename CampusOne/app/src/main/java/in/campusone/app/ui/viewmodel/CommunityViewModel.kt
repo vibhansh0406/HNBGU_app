@@ -46,6 +46,8 @@ data class CommunityUiState(
     val visiblePosts: List<CommunityPost> = emptyList(),
     val selectedPost: CommunityPost? = null,
     val comments: List<CommunityComment> = emptyList(),
+    val inboxRefreshing: Boolean = false,
+    val inboxError: Boolean = false,
     val notifications: List<AppNotification> = emptyList(),
     val unreadNotificationCount: Int = 0,
     val hasMore: Boolean = true,
@@ -81,16 +83,12 @@ class CommunityViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            prefs.userProfile.distinctUntilChangedBy { it.uid }.collect { profile ->
-                _uiState.update { it.copy(profile = profile) }
-                if (profile.uid.isNotBlank()) {
-                    refreshNotifications()
-                }
-            }
-        }
-        viewModelScope.launch {
             prefs.userProfile.distinctUntilChangedBy { it.uid }.collectLatest { profile ->
+                _uiState.update {
+                    it.copy(profile = profile, notifications = emptyList(), inboxError = false, inboxRefreshing = false)
+                }
                 if (profile.uid.isBlank()) return@collectLatest
+                refreshNotifications()
                 repository.observeNotifications(profile.uid).collect { notifications ->
                     _uiState.update { it.copy(notifications = notifications) }
                 }
@@ -247,10 +245,14 @@ class CommunityViewModel @Inject constructor(
 
     fun refreshNotifications() {
         val uid = _uiState.value.profile.uid
-        if (uid.isBlank()) return
+        if (uid.isBlank() || _uiState.value.inboxRefreshing) return
+        _uiState.update { it.copy(inboxRefreshing = true, inboxError = false) }
         viewModelScope.launch {
-            repository.refreshNotifications(uid)
-                .onFailure { _messages.emit(it.message ?: "Could not refresh notifications.") }
+            val failed = repository.refreshNotifications(uid).isFailure
+            _uiState.update {
+                if (it.profile.uid != uid) it
+                else it.copy(inboxRefreshing = false, inboxError = failed)
+            }
         }
     }
 

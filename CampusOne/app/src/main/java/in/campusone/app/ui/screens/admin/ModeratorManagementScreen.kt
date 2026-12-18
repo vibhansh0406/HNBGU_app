@@ -19,19 +19,14 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -44,6 +39,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.R
+import `in`.campusone.app.ui.components.C1Dialog
+import `in`.campusone.app.ui.components.C1Fab
+import `in`.campusone.app.ui.components.C1TextField
+import `in`.campusone.app.ui.components.C1IconButton
 import `in`.campusone.app.domain.model.UserProfile
 import `in`.campusone.app.domain.model.UserRole
 import `in`.campusone.app.ui.viewmodel.ModeratorViewModel
@@ -68,22 +67,24 @@ fun ModeratorManagementScreen(
             TopAppBar(
                 title = { Text("Manage Moderators") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    C1IconButton(onClick = onBack, contentDescription = "Back") {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
                     }
                 }
             )
         },
         floatingActionButton = {
             if (uiState.isAdmin) {
-                androidx.compose.material3.FloatingActionButton(onClick = {
-                    editingUid = null
-                    editName = ""
-                    editScope = ""
-                    showDialog = true
-                }) {
-                    Icon(Icons.Default.Add, contentDescription = "Add Moderator")
-                }
+                C1Fab(
+                    onClick = {
+                        editingUid = null
+                        editName = ""
+                        editScope = ""
+                        showDialog = true
+                    },
+                    icon = Icons.Default.Add,
+                    contentDescription = "Add Moderator"
+                )
             }
         }
     ) { padding ->
@@ -321,12 +322,12 @@ private fun ModeratorRow(
                             onCheckedChange = onApproveChange
                         )
                         if (mod.role == UserRole.MODERATOR) {
-                            IconButton(onClick = onRevoke) {
-                                Icon(Icons.Default.Delete, contentDescription = "Revoke moderator")
+                            C1IconButton(onClick = onRevoke, contentDescription = "Revoke moderator") {
+                                Icon(Icons.Default.Delete, contentDescription = null)
                             }
                         }
-                        IconButton(onClick = { onEdit?.invoke() }) {
-                            Icon(Icons.Default.Edit, contentDescription = "Edit")
+                        C1IconButton(onClick = { onEdit?.invoke() }, contentDescription = "Edit") {
+                            Icon(Icons.Default.Edit, contentDescription = null)
                         }
                     }
                 }
@@ -364,44 +365,38 @@ private fun ModeratorDialog(
     onDismiss: () -> Unit,
     onSave: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (isAdmin) "Appoint Moderator" else "Moderator") },
-        text = {
-            Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
+    C1Dialog(
+        title = if (isAdmin) "Appoint Moderator" else "Moderator",
+        onDismiss = onDismiss,
+        confirmLabel = "Save",
+        onConfirm = onSave,
+        confirmEnabled = name.isNotBlank() && email.isNotBlank() && scope.isNotBlank(),
+        dismissLabel = "Cancel",
+        dismissOnClickOutside = false,
+        content = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                C1TextField(
                     value = name,
                     onValueChange = onNameChange,
-                    label = { Text("Full Name") },
+                    label = "Full Name",
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                C1TextField(
                     value = email,
                     onValueChange = onEmailChange,
-                    label = { Text("Email") },
+                    label = "Email",
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                C1TextField(
                     value = scope,
                     onValueChange = onScopeChange,
-                    label = { Text("Department / Course (e.g. BSc Life Science)") },
+                    label = "Department / Course (e.g. BSc Life Science)",
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = onSave,
-                enabled = name.isNotBlank() && email.isNotBlank() && scope.isNotBlank()
-            ) {
-                Text("Save")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
         }
     )
 }

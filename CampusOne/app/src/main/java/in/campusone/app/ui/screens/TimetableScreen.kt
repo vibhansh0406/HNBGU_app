@@ -27,13 +27,12 @@ import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.launch
 
 import `in`.campusone.app.ui.theme.c1ScreenBackground
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -64,7 +63,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -76,14 +74,15 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import `in`.campusone.app.ui.motion.fadeThrough
+import `in`.campusone.app.ui.motion.LocalReducedMotion
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.R
@@ -97,6 +96,8 @@ import `in`.campusone.app.ui.components.C1StatusChip
 import `in`.campusone.app.ui.components.C1Tone
 import `in`.campusone.app.ui.theme.C1Radius
 import `in`.campusone.app.ui.theme.C1Spacing
+import `in`.campusone.app.ui.theme.windowSize
+import `in`.campusone.app.domain.usecase.TimetableEngine
 import `in`.campusone.app.ui.viewmodel.CoreUiState
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -112,44 +113,65 @@ fun TimetableScreen(
     onUpdateReminderMinutes: (Int) -> Unit,
     onRefresh: () -> Unit,
     isRefreshing: Boolean = false,
+    openCalendar: Boolean = false,
+    onCalendarOpened: () -> Unit = {},
+    refreshError: Boolean = false,
     onOpenNotifications: () -> Unit = {},
     onOpenProfile: () -> Unit = {}
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    val today = uiState.currentMinute.toLocalDate()
+    val ws = windowSize
+    var dayManuallyPicked by rememberSaveable { mutableStateOf(false) }
     var selectedDayOfWeek by rememberSaveable {
-        mutableIntStateOf(LocalDate.now().dayOfWeek.value)
+        mutableIntStateOf(today.dayOfWeek.value)
+    }
+    val sortedSlots = remember(uiState.allTimetableSlots, uiState.profile.selectedSubjectIds) {
+        val selectedIds = uiState.profile.selectedSubjectIds
+        uiState.allTimetableSlots
+            .filter { it.dayOfWeek in 1..7 && (!it.isElective || selectedIds.isEmpty() || it.subjectId in selectedIds) }
+            .sortedWith(compareBy<TimetableSlot> { it.dayOfWeek }
+                .thenBy { TimetableEngine.parseTimeOrNull(it.startTime) ?: java.time.LocalTime.MAX })
     }
 
     val locale = Locale.getDefault()
-    val todayLabel = remember { LocalDate.now().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)) }
-    val availableDays: List<Int> = uiState.allTimetableSlots
+    val todayLabel = remember(today, locale) { today.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)) }
+    val availableDays: List<Int> = sortedSlots
         .map { it.dayOfWeek }
         .filter { it in 1..7 }
         .distinct()
         .sorted()
-    val scopeLabel = remember(uiState.profile) {
+    val semesterScope = stringResource(R.string.timetable_scope_semester, uiState.profile.semester)
+    val sectionScope = stringResource(R.string.timetable_scope_section, uiState.profile.section)
+    val scopeLabel = remember(uiState.profile, semesterScope, sectionScope) {
         listOfNotNull(
             uiState.profile.courseName.takeIf { it.isNotBlank() },
-            uiState.profile.semester.takeIf { it > 0 }?.let { "Semester $it" },
-            uiState.profile.section.takeIf { it.isNotBlank() }?.let { "Section $it" }
+            uiState.profile.semester.takeIf { it > 0 }?.let { semesterScope },
+            uiState.profile.section.takeIf { it.isNotBlank() }?.let { sectionScope }
         ).joinToString(" · ")
     }
-    val listState = rememberLazyListState()
-
-    LaunchedEffect(availableDays.size, availableDays.hashCode()) {
-        if (availableDays.isNotEmpty() && selectedDayOfWeek !in availableDays) {
-            selectedDayOfWeek = availableDays.first()
+    // Separate scroll positions prevent a long schedule from opening the calendar halfway down.
+    val positions = List(5) { rememberLazyListState() }
+    val modeStates = rememberSaveableStateHolder()
+    val reducedMotion = LocalReducedMotion.current
+    LaunchedEffect(openCalendar) {
+        if (openCalendar) {
+            selectedTab = 4
+            positions[4].scrollToItem(0)
+            onCalendarOpened()
+        }
+    }
+    LaunchedEffect(today, availableDays) {
+        if (availableDays.isNotEmpty() && (!dayManuallyPicked || selectedDayOfWeek !in availableDays)) {
+            selectedDayOfWeek = availableDays.firstOrNull { it >= today.dayOfWeek.value } ?: availableDays.first()
         }
     }
 
-    Scaffold(
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .c1ScreenBackground()
-                .padding(innerPadding)
-        ) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .c1ScreenBackground()
+    ) {
             FlagshipAppHeader(
                 campusName = uiState.profile.collegeName,
                 userName = uiState.profile.name,
@@ -169,7 +191,7 @@ fun TimetableScreen(
                     edgePadding = C1Spacing.sm,
                     divider = {}
                 ) {
-                    listOf("Today", "Schedule", "Weekly", "Grid", "Calendar").forEachIndexed { index, label ->
+                    listOf(stringResource(R.string.timetable_tab_today), stringResource(R.string.timetable_tab_schedule), stringResource(R.string.timetable_tab_weekly), stringResource(R.string.timetable_tab_grid), stringResource(R.string.timetable_tab_calendar)).forEachIndexed { index, label ->
                         Tab(
                             selected = selectedTab == index,
                             onClick = { selectedTab = index },
@@ -184,63 +206,34 @@ fun TimetableScreen(
                 onRefresh = onRefresh,
                 modifier = Modifier.fillMaxSize()
             ) {
+            AnimatedContent(
+                targetState = selectedTab,
+                transitionSpec = fadeThrough<Int>(reducedMotion),
+                modifier = Modifier.fillMaxSize(),
+                label = "timetableMode"
+            ) { mode ->
+                modeStates.SaveableStateProvider(mode) {
             LazyColumn(
-                state = listState,
+                state = positions[mode],
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = C1Spacing.lg),
+                    .padding(horizontal = C1Spacing.pagePadding(ws)),
                 contentPadding = PaddingValues(top = C1Spacing.lg, bottom = C1Spacing.xxxl),
                 verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
             ) {
-            if (selectedTab != 4) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
-                    FlagshipPageTitle(
-                        title = "Academic timetable",
-                        subtitle = scopeLabel.ifBlank { "Your published weekly class plan" }
-                    )
-                    if (selectedTab == 0) {
-                    FlagshipCard(containerColor = MaterialTheme.colorScheme.primaryContainer) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(stringResource(R.string.timetable_today_glance), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
-                                Text(
-                                    if (uiState.todaySchedule.isEmpty()) "No classes scheduled today" else "${uiState.todaySchedule.size} classes on your plan",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                                Text(
-                                    if (uiState.allTimetableSlots.isEmpty()) "Your timetable will appear here after it is published." else "Class times and venues are shown from your saved timetable.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
-                                )
-                            }
-                            Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(30.dp))
-                        }
-                    }
-                    }
+                if (refreshError) {
+                    item(key = "sync") { SavedContentBanner(onRefresh) }
                 }
-            }
-            }
-
-                if (selectedTab != 4) {
-                    item {
-                        ReminderLeadTimeCard(
-                            reminderLeadMinutes = uiState.profile.reminderLeadMinutes,
-                            onUpdateReminderMinutes = onUpdateReminderMinutes
-                        )
+                if (mode != 4) {
+                    item(key = "scope") {
+                        FlagshipPageTitle(title = stringResource(R.string.timetable_title), subtitle = scopeLabel)
                     }
                 }
 
-                    if (selectedTab == 4) {
+                    if (mode == 4) {
                         val calendarEvents = uiState.academicCalendarEvents
-                        item { AcademicCalendarMonthGrid(events = calendarEvents, scopeLabel = scopeLabel) }
-                    } else if (selectedTab == 0) {
+                        item(key = "month") { AcademicCalendarMonthGrid(calendarEvents, scopeLabel, today) }
+                    } else if (mode == 0) {
                         item {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -282,9 +275,8 @@ fun TimetableScreen(
                             TimetableSlotCard(slot = evaluated.slot, evaluated = evaluated)
                         }
                     }
-                } else if (selectedTab == 1) {
-                    val allSlots = uiState.allTimetableSlots
-                        .sortedWith(compareBy<TimetableSlot> { it.dayOfWeek }.thenBy { it.startTime })
+                } else if (mode == 1) {
+                    val allSlots = sortedSlots
                     if (allSlots.isEmpty()) {
                         item {
                             EmptySchedule(
@@ -306,14 +298,14 @@ fun TimetableScreen(
                             }
                         }
                     }
-                } else if (selectedTab == 2) {
+                } else if (mode == 2) {
                     if (availableDays.isNotEmpty()) {
                         item {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                                 availableDays.forEach { dayNum ->
                                     `in`.campusone.app.ui.components.C1FilterChip(
                                         selected = selectedDayOfWeek == dayNum,
-                                        onClick = { selectedDayOfWeek = dayNum },
+                                        onClick = { dayManuallyPicked = true; selectedDayOfWeek = dayNum },
                                         label = DayOfWeek.of(dayNum)
                                             .getDisplayName(JavaTextStyle.SHORT, locale)
                                     )
@@ -322,7 +314,7 @@ fun TimetableScreen(
                         }
                     }
 
-                    val daySlots: List<TimetableSlot> = uiState.allTimetableSlots.filter { it.dayOfWeek == selectedDayOfWeek }
+                    val daySlots = sortedSlots.filter { it.dayOfWeek == selectedDayOfWeek }
                     if (availableDays.isEmpty()) {
                         item {
                             EmptySchedule(
@@ -351,7 +343,7 @@ fun TimetableScreen(
                             verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
                         ) {
                             (1..7).forEach { day ->
-                                val slots = uiState.allTimetableSlots.filter { it.dayOfWeek == day }.sortedBy { it.startTime }
+                                val slots = sortedSlots.filter { it.dayOfWeek == day }
                                 C1SurfaceCard(
                                     modifier = Modifier.fillMaxWidth(0.48f),
                                     containerColor = MaterialTheme.colorScheme.surface
@@ -363,7 +355,7 @@ fun TimetableScreen(
                                             fontWeight = FontWeight.Bold
                                         )
                                         if (slots.isEmpty()) {
-                                            Text("No classes", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text(stringResource(R.string.grid_no_classes), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         } else {
                                             slots.forEach { slot ->
                                                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -378,8 +370,17 @@ fun TimetableScreen(
                         }
                     }
                 }
+                if (mode != 4) {
+                    item(key = "reminders") {
+                        ReminderLeadTimeCard(
+                            reminderLeadMinutes = uiState.profile.reminderLeadMinutes,
+                            onUpdateReminderMinutes = onUpdateReminderMinutes
+                        )
+                    }
+                }
             }
-        }
+                }
+            }
     }
 }
 
@@ -397,7 +398,7 @@ private fun calendarTypeOf(raw: String): String = raw.uppercase().let {
 private fun calendarTypeColor(type: String): Color = when (type) {
     "EXAM" -> MaterialTheme.colorScheme.error
     "DEADLINE" -> MaterialTheme.colorScheme.tertiary
-    "HOLIDAY" -> MaterialTheme.colorScheme.secondary
+    "HOLIDAY" -> extendedColors.warning
     else -> extendedColors.info
 }
 
@@ -415,13 +416,16 @@ private fun calendarTypeLabel(type: String): String = stringResource(
 @Composable
 private fun AcademicCalendarMonthGrid(
     events: List<AcademicCalendarEventEntity>,
-    scopeLabel: String
+    scopeLabel: String,
+    today: LocalDate
 ) {
     val locale = Locale.getDefault()
-    val today = remember { LocalDate.now() }
-    val baseMonth = remember { YearMonth.from(today) }
+    val baseMonth = YearMonth.parse(rememberSaveable { YearMonth.from(today).toString() })
+    val currentMonth = YearMonth.from(today)
+    val todayPage = CALENDAR_BASE_PAGE + ChronoUnit.MONTHS.between(baseMonth, currentMonth).toInt()
     val haptics = rememberC1Haptics()
     val scope = rememberCoroutineScope()
+    val reducedMotion = LocalReducedMotion.current
     val pagerState = rememberPagerState(
         initialPage = CALENDAR_BASE_PAGE,
         pageCount = { CALENDAR_PAGE_COUNT }
@@ -435,12 +439,12 @@ private fun AcademicCalendarMonthGrid(
     }
 
     // Swiping to another month moves the selection into that month.
-    LaunchedEffect(pagerState) {
+    LaunchedEffect(pagerState, today) {
         snapshotFlow { pagerState.settledPage }.collect { page ->
             val month = baseMonth.plusMonths((page - CALENDAR_BASE_PAGE).toLong())
             val selected = runCatching { LocalDate.parse(selectedDateText) }.getOrNull()
             if (selected == null || YearMonth.from(selected) != month) {
-                selectedDateText = (if (month == baseMonth) today else month.atDay(1)).toString()
+                selectedDateText = (if (month == currentMonth) today else month.atDay(1)).toString()
             }
         }
     }
@@ -467,7 +471,10 @@ private fun AcademicCalendarMonthGrid(
     }
 
     fun goToPage(page: Int) {
-        scope.launch { pagerState.animateScrollToPage(page.coerceIn(0, CALENDAR_PAGE_COUNT - 1)) }
+        scope.launch {
+            val target = page.coerceIn(0, CALENDAR_PAGE_COUNT - 1)
+            if (reducedMotion) pagerState.scrollToPage(target) else pagerState.animateScrollToPage(target)
+        }
     }
 
     Column(
@@ -501,11 +508,11 @@ private fun AcademicCalendarMonthGrid(
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground
             )
-            if (visibleMonth != baseMonth || selectedDateText != today.toString()) {
+            if (visibleMonth != currentMonth || selectedDateText != today.toString()) {
                 TextButton(
                     onClick = {
                         selectedDateText = today.toString()
-                        goToPage(CALENDAR_BASE_PAGE)
+                        goToPage(todayPage)
                     }
                 ) { Text(stringResource(R.string.cal_today), fontWeight = FontWeight.SemiBold) }
             }
@@ -604,7 +611,7 @@ private fun AcademicCalendarMonthGrid(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .animateContentSize(tween(C1Motion.normalMillis)),
+                .animateContentSize(tween(if (reducedMotion) 0 else C1Motion.normalMillis)),
             verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
         ) {
             if (events.isEmpty()) {
@@ -751,24 +758,25 @@ private fun CalendarDayCell(
 ) {
     val locale = Locale.getDefault()
     val types = remember(dayEvents) { dayEvents.map { calendarTypeOf(it.eventType) }.distinct() }
-    val dotColors = types.take(3).map { calendarTypeColor(it) }
+    val dotColors = types.filter { it != "HOLIDAY" }.take(3).map { calendarTypeColor(it) }
     val isHoliday = "HOLIDAY" in types
     val isWeekend = date.dayOfWeek.value >= 6
 
+    val reducedMotion = LocalReducedMotion.current
     val circleColor by animateColorAsState(
-        targetValue = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
-        animationSpec = tween(C1Motion.fastMillis),
+        targetValue = if (isToday) MaterialTheme.colorScheme.primary else Color.Transparent,
+        animationSpec = tween(if (reducedMotion) 0 else C1Motion.fastMillis),
         label = "calendar-selected-date"
     )
     val numberColor by animateColorAsState(
         targetValue = when {
-            isSelected -> MaterialTheme.colorScheme.onPrimary
-            isToday -> MaterialTheme.colorScheme.primary
-            isHoliday -> MaterialTheme.colorScheme.secondary
+            isToday -> MaterialTheme.colorScheme.onPrimary
+            isHoliday -> extendedColors.warning
+            isSelected -> MaterialTheme.colorScheme.primary
             isWeekend -> MaterialTheme.colorScheme.onSurfaceVariant
             else -> MaterialTheme.colorScheme.onSurface
         },
-        animationSpec = tween(C1Motion.fastMillis),
+        animationSpec = tween(if (reducedMotion) 0 else C1Motion.fastMillis),
         label = "calendar-date-number"
     )
 
@@ -797,7 +805,7 @@ private fun CalendarDayCell(
                     .clip(CircleShape)
                     .background(circleColor)
                     .then(
-                        if (isToday && !isSelected) {
+                        if (isSelected && !isToday) {
                             Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, CircleShape)
                         } else Modifier
                     ),
@@ -814,6 +822,9 @@ private fun CalendarDayCell(
                 modifier = Modifier.padding(top = 3.dp).height(5.dp),
                 horizontalArrangement = Arrangement.spacedBy(3.dp)
             ) {
+                if (isHoliday) {
+                    Box(Modifier.size(width = 10.dp, height = 5.dp).clip(CircleShape).background(extendedColors.warning))
+                }
                 dotColors.forEach { color ->
                     Box(Modifier.size(5.dp).clip(CircleShape).background(color))
                 }
@@ -866,9 +877,11 @@ private fun AcademicCalendarAgendaRow(event: AcademicCalendarEventEntity) {
             }
             Text(
                 event.title,
+                modifier = if (type == "HOLIDAY") Modifier.fillMaxWidth().clip(C1Radius.sm)
+                    .background(extendedColors.warningContainer).padding(C1Spacing.sm) else Modifier,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
+                color = if (type == "HOLIDAY") extendedColors.onWarningContainer else MaterialTheme.colorScheme.onSurface
             )
             Text(
                 scope,

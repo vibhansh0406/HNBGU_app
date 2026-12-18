@@ -62,6 +62,9 @@ class AdminViewModel @Inject constructor(
     private val _messages = MutableSharedFlow<String>()
     val messages = _messages.asSharedFlow()
 
+    private val _successMessages = MutableSharedFlow<String>()
+    val successMessages = _successMessages.asSharedFlow()
+
     fun emitMessage(message: String) {
         viewModelScope.launch { _messages.emit(message) }
     }
@@ -337,7 +340,7 @@ class AdminViewModel @Inject constructor(
     fun saveSubject(subject: SubjectEntity) {
         viewModelScope.launch {
             repository.upsertSubjects(listOf(subject))
-            _messages.emit("Subject saved: ${subject.subjectName}")
+            _successMessages.emit("Subject saved: ${subject.subjectName}")
         }
     }
 
@@ -376,7 +379,11 @@ class AdminViewModel @Inject constructor(
                 return@launch
             }
             val outcome = repository.publishTimetable(courseCode, courseName, semester, section, academicYear, fileName, rows, audienceTarget)
-            _messages.emit(outcome.message)
+            if (outcome.success) {
+                _successMessages.emit(outcome.message)
+            } else {
+                _messages.emit(outcome.message)
+            }
         }
     }
 

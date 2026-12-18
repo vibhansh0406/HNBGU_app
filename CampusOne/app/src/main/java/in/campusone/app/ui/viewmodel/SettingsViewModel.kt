@@ -48,6 +48,7 @@ class SettingsViewModel @Inject constructor(
     )
 
     fun setLanguage(language: String) = viewModelScope.launch { preferences.switchLanguage(language) }
+    fun setDarkThemeEnabled(enabled: Boolean) = viewModelScope.launch { preferences.setDarkThemeEnabled(enabled) }
     fun setNotificationsEnabled(enabled: Boolean) = viewModelScope.launch {
         preferences.setNotificationsEnabled(enabled)
     }

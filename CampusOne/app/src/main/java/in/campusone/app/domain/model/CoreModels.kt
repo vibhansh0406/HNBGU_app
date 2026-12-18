@@ -60,6 +60,9 @@ data class UserProfile(
     /** True for every approved Moderator; moderatorScope is optional metadata. */
     val isActiveModerator: Boolean
         get() = role == UserRole.MODERATOR && isModeratorApproved
+
+    val canPublishAcademicContent: Boolean
+        get() = role == UserRole.ADMIN || role == UserRole.CR || isActiveModerator
 }
 
 @Serializable

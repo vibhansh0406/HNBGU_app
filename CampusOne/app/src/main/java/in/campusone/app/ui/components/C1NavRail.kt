@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.R
+import `in`.campusone.app.ui.motion.LocalReducedMotion
 import `in`.campusone.app.ui.motion.pressScale
 import `in`.campusone.app.ui.motion.rememberC1Haptics
 import `in`.campusone.app.ui.theme.C1Radius
@@ -116,8 +117,8 @@ fun C1NavRail(
                         onClick = {
                             if (index != selectedIndex) {
                                 haptics.tick()
-                                onSelect(index)
                             }
+                            onSelect(index)
                         }
                     )
                 }
@@ -141,15 +142,16 @@ private fun RailSlot(
     onClick: () -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
+    val reduced = LocalReducedMotion.current
     val pill by animateColorAsState(
         targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-        animationSpec = tween(180),
+        animationSpec = tween(if (reduced) 0 else 180),
         label = "railPill"
     )
     val tint by animateColorAsState(
         targetValue = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
         else MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = tween(160),
+        animationSpec = tween(if (reduced) 0 else 160),
         label = "railTint"
     )
     Column(
@@ -197,7 +199,8 @@ private fun RailSlot(
             text = destination.label,
             style = MaterialTheme.typography.labelMedium,
             color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
+            maxLines = 2,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp)
         )

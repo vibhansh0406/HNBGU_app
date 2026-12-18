@@ -33,6 +33,7 @@ fun PredictiveBackNav(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
+    val reduced = LocalReducedMotion.current
     val progress = remember { Animatable(0f) }
     val edge = remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
     val scope = rememberCoroutineScope()
@@ -41,7 +42,7 @@ fun PredictiveBackNav(
         try {
             events.collect { event ->
                 edge.intValue = event.swipeEdge
-                progress.snapTo(event.progress)
+                if (!reduced) progress.snapTo(event.progress)
             }
             onBack()
             scope.launch { progress.animateTo(0f, tween(220)) }
@@ -56,7 +57,7 @@ fun PredictiveBackNav(
 
     Box(
         modifier = modifier.graphicsLayer {
-            val p = progress.value
+            val p = if (reduced) 0f else progress.value
             val s = 1f - 0.08f * p
             scaleX = s
             scaleY = s

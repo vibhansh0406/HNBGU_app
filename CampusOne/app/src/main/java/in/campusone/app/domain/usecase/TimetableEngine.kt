@@ -46,8 +46,15 @@ object TimetableEngine {
             .getOrNull()
     }
 
-    private fun isParsable(slot: TimetableSlot): Boolean =
-        parseTimeOrNull(slot.startTime) != null && parseTimeOrNull(slot.endTime) != null
+    private fun isParsable(slot: TimetableSlot): Boolean {
+        val start = parseTimeOrNull(slot.startTime) ?: return false
+        val end = parseTimeOrNull(slot.endTime) ?: return false
+        return slot.dayOfWeek in 1..7 && end.isAfter(start)
+    }
+
+    // A class starting in 20 seconds is still a minute away on a minute-resolution display.
+    private fun minutesBetween(start: LocalTime, end: LocalTime): Long =
+        Duration.between(start.withSecond(0).withNano(0), end).toMinutes()
 
     /**
      * Evaluates today's slots in chronological order and marks COMPLETED, ONGOING,
@@ -77,11 +84,11 @@ object TimetableEngine {
                     EvaluatedSlot(slot, SlotLiveState.COMPLETED)
                 }
                 !currentTime.isBefore(start) && currentTime.isBefore(end) -> {
-                    val rem = Duration.between(currentTime, end).toMinutes()
+                    val rem = minutesBetween(currentTime, end)
                     EvaluatedSlot(slot, SlotLiveState.ONGOING, minutesRemaining = rem)
                 }
                 else -> {
-                    val until = Duration.between(currentTime, start).toMinutes()
+                    val until = minutesBetween(currentTime, start)
                     val state = if (!upNextAssigned) {
                         upNextAssigned = true
                         SlotLiveState.UP_NEXT
@@ -132,7 +139,7 @@ object TimetableEngine {
                     slot = slot,
                     isOngoing = false,
                     isToday = true,
-                    minutesUntilStart = Duration.between(currentTime, start).toMinutes()
+                    minutesUntilStart = minutesBetween(currentTime, start)
                 )
             }
         }
@@ -150,7 +157,7 @@ object TimetableEngine {
                     nextDate,
                     parseTimeOrNull(firstSlot.startTime) ?: continue
                 )
-                val mins = Duration.between(now, nextDateTime).toMinutes()
+                val mins = Duration.between(now.withSecond(0).withNano(0), nextDateTime).toMinutes()
                 return NextClassResult(
                     slot = firstSlot,
                     isOngoing = false,

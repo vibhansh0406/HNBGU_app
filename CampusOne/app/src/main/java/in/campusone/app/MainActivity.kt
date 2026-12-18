@@ -13,27 +13,18 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.foundation.background
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -41,42 +32,33 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Home
 
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -85,17 +67,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.delay
 import com.google.android.gms.auth.api.signin.GoogleSignIn
-import com.google.android.gms.auth.api.signin.GoogleSignInAccount
 import com.google.firebase.messaging.FirebaseMessaging
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -123,16 +101,21 @@ import `in`.campusone.app.ui.screens.HomeScreen
 import `in`.campusone.app.ui.screens.MoreHubScreen
 import `in`.campusone.app.ui.screens.MoreSubScreen
 import `in`.campusone.app.ui.screens.NoticeBoardScreen
+import `in`.campusone.app.ui.screens.NotificationsScreen
+import `in`.campusone.app.ui.screens.LocalOpenInbox
+import `in`.campusone.app.ui.screens.LocalOpenProfile
+import `in`.campusone.app.ui.screens.StudentProfileScreen
+import `in`.campusone.app.ui.motion.LocalReducedMotion
 import `in`.campusone.app.ui.screens.OnboardingScreen
 import `in`.campusone.app.ui.screens.TimetableScreen
 import `in`.campusone.app.ui.theme.CampusOneTheme
+import `in`.campusone.app.ui.theme.CampusOneSystemBars
 import `in`.campusone.app.ui.motion.fadeThrough
 import `in`.campusone.app.ui.motion.PredictiveBackNav
 import `in`.campusone.app.ui.viewmodel.CommunityViewModel
 import `in`.campusone.app.ui.viewmodel.CoreViewModel
 import `in`.campusone.app.ui.viewmodel.NoticeNavigationError
 import `in`.campusone.app.ui.viewmodel.StudyAndCampusViewModel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -301,7 +284,8 @@ class MainActivity : AppCompatActivity() {
             val updateStatus = androidx.compose.runtime.remember(appConfig, currentVersionCode) {
                 UpdatePolicy.status(currentVersionCode, appConfig)
             }
-            CampusOneTheme(windowSize = ws) {
+            val darkTheme by userPreferences.darkThemeEnabled.collectAsStateWithLifecycle(initialValue = false)
+            CampusOneTheme(windowSize = ws, darkTheme = darkTheme) {
                 var showSplash by rememberSaveable { mutableStateOf(true) }
                 LaunchedEffect(Unit) {
                     delay(450)
@@ -338,6 +322,7 @@ class MainActivity : AppCompatActivity() {
                         },
                         isSigningIn = signInInFlight,
                         pendingNotificationTarget = pendingNotificationTarget,
+                        onNotificationConsumed = { pendingNotificationTarget = null },
                         appConfig = appConfig,
                         onRetryConfig = { lifecycleScope.launch { appConfigRepository.refresh(force = true) } }
                     ) }
@@ -442,6 +427,7 @@ fun CampusOneRoot(
     studyCampusViewModel: StudyAndCampusViewModel = hiltViewModel(),
     communityViewModel: CommunityViewModel = hiltViewModel(),
     pendingNotificationTarget: Pair<String, String>? = null,
+    onNotificationConsumed: () -> Unit = {},
     appConfig: AppConfig = AppConfig(),
     onRetryConfig: () -> Unit = {}
 ) {
@@ -452,9 +438,13 @@ fun CampusOneRoot(
     val stateHolder = rememberSaveableStateHolder()
     var currentTab by rememberSaveable { mutableStateOf(BottomNavTab.HOME) }
     var pendingMoreScreen by rememberSaveable { mutableStateOf<MoreSubScreen?>(null) }
+    var openCalendar by rememberSaveable { mutableStateOf(false) }
     var paletteOpen by rememberSaveable { mutableStateOf(false) }
+    var globalPage by rememberSaveable { mutableStateOf<GlobalPage?>(null) }
+    val openInbox: () -> Unit = { paletteOpen = false; globalPage = GlobalPage.INBOX }
+    val openProfile: () -> Unit = { paletteOpen = false; globalPage = GlobalPage.PROFILE }
+    val reducedMotion = LocalReducedMotion.current
     var pendingAssignmentId by rememberSaveable { mutableStateOf<String?>(null) }
-    var lastNotificationNavAt by remember { mutableLongStateOf(0L) }
     val noticesSyncError by coreViewModel.noticesSyncError.collectAsStateWithLifecycle()
     val focusedNoticeId by coreViewModel.focusedNoticeId.collectAsStateWithLifecycle()
     val noticeNavigationError by coreViewModel.noticeNavigationError.collectAsStateWithLifecycle()
@@ -464,58 +454,20 @@ fun CampusOneRoot(
     val timetableRefreshing by coreViewModel.timetableRefreshing.collectAsStateWithLifecycle()
     val unreadNotifications by communityViewModel.unreadNotificationCount.collectAsStateWithLifecycle()
 
-    // Handle FCM notification tap navigation
-    val pendingNotification = remember { mutableStateOf<Pair<String, String>?>(null) }
-    LaunchedEffect(pendingNotificationTarget) {
-        pendingNotification.value = pendingNotificationTarget
-    }
-    LaunchedEffect(pendingNotification.value) {
-        val target = pendingNotification.value
-        if (target != null && System.currentTimeMillis() - lastNotificationNavAt > 400) {
-            val (targetType, targetId) = target
-            lastNotificationNavAt = System.currentTimeMillis()
-            when (targetType) {
-                "NOTICE" -> {
-                    coreViewModel.openNoticeFromNotification(targetId)
-                    currentTab = BottomNavTab.NOTICES
-                }
-                "ASSIGNMENT" -> {
-                    pendingAssignmentId = targetId
-                    pendingMoreScreen = MoreSubScreen.ASSIGNMENTS
-                    currentTab = BottomNavTab.MORE
-                }
-                "EXAM" -> {
-                    pendingMoreScreen = MoreSubScreen.EXAMS_SYLLABUS
-                    currentTab = BottomNavTab.MORE
-                }
-                "STUDY_MATERIAL" -> {
-                    pendingMoreScreen = MoreSubScreen.NOTES_PYQ
-                    currentTab = BottomNavTab.MORE
-                }
-                "LOST_FOUND" -> {
-                    pendingMoreScreen = MoreSubScreen.LOST_FOUND
-                    currentTab = BottomNavTab.MORE
-                }
-                "POST" -> {
-                    // Community posts are no longer available; keep old push links
-                    // inside the notification inbox rather than opening a dead route.
-                    pendingMoreScreen = MoreSubScreen.NOTIFICATIONS
-                    currentTab = BottomNavTab.MORE
-                }
-                "ADMIN" -> {
-                    pendingMoreScreen = MoreSubScreen.ADMIN_PANEL
-                    currentTab = BottomNavTab.MORE
-                }
-                "ROLE_REQUEST" -> {
-                    pendingMoreScreen = MoreSubScreen.SUPER_ADMIN_ROLES
-                    currentTab = BottomNavTab.MORE
-                }
-                "PROFILE" -> {
-                    pendingMoreScreen = MoreSubScreen.PROFILE
-                    currentTab = BottomNavTab.MORE
-                }
-            }
-            pendingNotification.value = null
+    // The tray and inbox share routing, including when a tap arrived before sign-in.
+    val openNotification: (String, String) -> Unit = { type, id ->
+        val target = notificationDestination(type, id)
+        if (target.globalPage == GlobalPage.INBOX) {
+            openInbox()
+        } else if (target.globalPage == GlobalPage.PROFILE) {
+            openProfile()
+        } else {
+            globalPage = null
+            paletteOpen = false
+            pendingAssignmentId = target.assignmentId
+            pendingMoreScreen = target.screen
+            target.noticeId?.let(coreViewModel::openNoticeFromNotification)
+            currentTab = target.tab
         }
     }
 
@@ -559,6 +511,10 @@ fun CampusOneRoot(
         return
     }
 
+    if (coreState.isLoading) {
+        BrandSplash()
+        return
+    }
     // If not onboarded locally, show onboarding
     if (!coreState.isOnboarded) {
         val signedInEmail = authSessionState?.user?.email ?: coreState.profile.email
@@ -588,6 +544,13 @@ fun CampusOneRoot(
         return
     }
 
+    LaunchedEffect(pendingNotificationTarget) {
+        pendingNotificationTarget?.let { (type, id) ->
+            openNotification(type, id)
+            onNotificationConsumed()
+        }
+    }
+
     // Ask for notifications only now: signed in and onboarded, not over the splash/sign-in screen.
     NotificationPermissionRequest()
 
@@ -596,42 +559,50 @@ fun CampusOneRoot(
     val imeDensity = androidx.compose.ui.platform.LocalDensity.current
     val imeVisible by remember { derivedStateOf { imeInsets.getBottom(imeDensity) > 0 } }
 
+    val selectTab: (Int) -> Unit = { index ->
+        val tab = BottomNavTab.entries[index]
+        if (tab == BottomNavTab.MORE) pendingMoreScreen = MoreSubScreen.HUB
+        currentTab = tab
+    }
     val navDestinations = listOf(
         C1NavDestination(Icons.Default.Home, Icons.Outlined.Home, stringResource(R.string.nav_home)),
         C1NavDestination(Icons.Default.CheckCircle, Icons.Outlined.CheckCircle, stringResource(R.string.nav_attendance)),
         C1NavDestination(Icons.Default.Schedule, Icons.Outlined.Schedule, stringResource(R.string.nav_timetable)),
         C1NavDestination(Icons.Default.Campaign, Icons.Outlined.Campaign, stringResource(R.string.nav_notices), coreState.unreadNoticeCount),
-        C1NavDestination(Icons.Filled.MenuBook, Icons.Filled.MenuBook, stringResource(R.string.nav_more), unreadNotifications)
+        C1NavDestination(Icons.Filled.GridView, Icons.Filled.GridView, stringResource(R.string.nav_more))
     )
     val railMode = LocalWindowSize.current != C1WindowSize.COMPACT
-    CompositionLocalProvider(LocalOpenCommandPalette provides { paletteOpen = true }) {
+    CompositionLocalProvider(
+        LocalOpenCommandPalette provides { paletteOpen = true },
+        `in`.campusone.app.ui.screens.LocalInboxCount provides unreadNotifications,
+        LocalOpenInbox provides openInbox,
+        LocalOpenProfile provides openProfile
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxSize()
                 .c1GlobalShortcuts(
                     onPalette = { paletteOpen = true },
-                    onTab = { currentTab = BottomNavTab.entries[it] }
+                    onTab = selectTab
                 )
         ) {
             if (railMode) {
                 C1NavRail(
                     destinations = navDestinations,
                     selectedIndex = currentTab.ordinal,
-                    onSelect = { currentTab = BottomNavTab.entries[it] },
-                    searchLabel = stringResource(R.string.cmd_open),
-                    onSearch = { paletteOpen = true }
+                    onSelect = selectTab
                 )
             }
             Box(modifier = Modifier.weight(1f).fillMaxSize()) {
             Scaffold(
                 containerColor = Color.Transparent,
-                snackbarHost = { SnackbarHost(snackbarHostState) },
+                snackbarHost = { if (globalPage != GlobalPage.PROFILE) SnackbarHost(snackbarHostState) },
                 bottomBar = {
                     if (!railMode && !imeVisible) {
                         C1BottomBar(
                             destinations = navDestinations,
                             selectedIndex = currentTab.ordinal,
-                            onSelect = { currentTab = BottomNavTab.entries[it] }
+                            onSelect = selectTab
                         )
                     }
                 }
@@ -659,7 +630,7 @@ fun CampusOneRoot(
                     ) {
                         AnimatedContent(
                             targetState = currentTab,
-                            transitionSpec = fadeThrough<BottomNavTab>(),
+                            transitionSpec = fadeThrough<BottomNavTab>(reducedMotion),
                             label = "bottomTabTransition"
                         ) { tab ->
                         stateHolder.SaveableStateProvider(tab.name) {
@@ -667,22 +638,27 @@ fun CampusOneRoot(
                                 BottomNavTab.HOME -> HomeScreen(
                                 uiState = coreState,
                                 campusEvents = studyCampusState.events,
+                                studyRefreshError = studyCampusState.dataRefreshError,
+                                refreshing = noticesRefreshing || timetableRefreshing || studyCampusState.isLoading,
+                                onRefresh = {
+                                    coreViewModel.refreshNotices()
+                                    studyCampusViewModel.refreshStudyAndCampus()
+                                    communityViewModel.refreshNotifications()
+                                },
+                                onOpenCalendar = {
+                                    openCalendar = true
+                                    currentTab = BottomNavTab.TIMETABLE
+                                },
                                 nextThreeDeadlines = studyCampusState.nextThreeDeadlines,
                                 nextUpcomingExam = studyCampusState.nextUpcomingExam,
                                 dataRefreshError = noticesSyncError,
-                                onOpenProfile = {
-                                    pendingMoreScreen = MoreSubScreen.PROFILE
-                                    currentTab = BottomNavTab.MORE
-                                },
-                                onOpenNotifications = {
-                                    pendingMoreScreen = MoreSubScreen.NOTIFICATIONS
-                                    currentTab = BottomNavTab.MORE
-                                },
+                                onOpenProfile = openProfile,
+                                onOpenNotifications = openInbox,
                                 onOpenAttendance = { currentTab = BottomNavTab.ATTENDANCE },
                                 onOpenTimetable = { currentTab = BottomNavTab.TIMETABLE },
                                 onOpenNotices = { currentTab = BottomNavTab.NOTICES },
                                 onOpenNotice = { noticeId ->
-                                    coreViewModel.markNoticeRead(noticeId)
+                                    coreViewModel.openNoticeFromNotification(noticeId)
                                     currentTab = BottomNavTab.NOTICES
                                 },
                                 onOpenMore = { screen ->
@@ -696,6 +672,9 @@ fun CampusOneRoot(
                                     FeatureUnavailableScreen(stringResource(R.string.nav_attendance))
                                 } else AttendanceHubScreen(
                                 uiState = coreState,
+                                onRefresh = coreViewModel::refreshTimetable,
+                                isRefreshing = timetableRefreshing || noticesRefreshing,
+                                refreshError = noticesSyncError,
                                 onSetStatus = coreViewModel::setOccurrenceStatus,
                                 onMarkMany = coreViewModel::markOccurrences,
                                 onAddExtraClass = coreViewModel::addExtraClass,
@@ -703,28 +682,19 @@ fun CampusOneRoot(
                                 onUpdateLog = coreViewModel::updateAttendanceLog,
                                 onDeleteLog = coreViewModel::deleteAttendanceLog,
                                 onTargetPctChange = coreViewModel::updateTargetPercentage,
-                                onOpenNotifications = {
-                                    pendingMoreScreen = MoreSubScreen.NOTIFICATIONS
-                                    currentTab = BottomNavTab.MORE
-                                },
-                                onOpenProfile = {
-                                    pendingMoreScreen = MoreSubScreen.PROFILE
-                                    currentTab = BottomNavTab.MORE
-                                }
+                                onOpenNotifications = openInbox,
+                                onOpenProfile = openProfile
                                 )
                                 BottomNavTab.TIMETABLE -> TimetableScreen(
                                 uiState = coreState,
+                                openCalendar = openCalendar,
+                                onCalendarOpened = { openCalendar = false },
+                                refreshError = noticesSyncError,
                                 onUpdateReminderMinutes = coreViewModel::updateReminderLeadMinutes,
                                 onRefresh = coreViewModel::refreshTimetable,
-                                isRefreshing = timetableRefreshing,
-                                onOpenNotifications = {
-                                    pendingMoreScreen = MoreSubScreen.NOTIFICATIONS
-                                    currentTab = BottomNavTab.MORE
-                                },
-                                onOpenProfile = {
-                                    pendingMoreScreen = MoreSubScreen.PROFILE
-                                    currentTab = BottomNavTab.MORE
-                                }
+                                isRefreshing = timetableRefreshing || noticesRefreshing,
+                                onOpenNotifications = openInbox,
+                                onOpenProfile = openProfile
                                 )
                                 BottomNavTab.NOTICES -> if (!appConfig.featureNotices && !isStaff) {
                                     FeatureUnavailableScreen(stringResource(R.string.nav_notices))
@@ -738,23 +708,18 @@ fun CampusOneRoot(
                                 onDownloadNoticeAttachment = coreViewModel::downloadNoticeAttachment,
                                 dataRefreshError = noticesSyncError,
                                 onRetryRefresh = coreViewModel::refreshNotices,
-                                isRefreshing = noticesRefreshing,
+                                isRefreshing = noticesRefreshing || timetableRefreshing,
                                 onRefresh = coreViewModel::refreshNotices,
                                 focusNoticeId = focusedNoticeId,
                                 onFocusConsumed = coreViewModel::clearFocusedNotice,
-                                onOpenNotifications = {
-                                    pendingMoreScreen = MoreSubScreen.NOTIFICATIONS
-                                    currentTab = BottomNavTab.MORE
-                                },
-                                onOpenProfile = {
-                                    pendingMoreScreen = MoreSubScreen.PROFILE
-                                    currentTab = BottomNavTab.MORE
-                                }
+                                onOpenNotifications = openInbox,
+                                onOpenProfile = openProfile
                                 )
                                 BottomNavTab.MORE -> MoreHubScreen(
                                 uiState = studyCampusState,
                                 viewModel = studyCampusViewModel,
                                 onSignOut = {
+                                    globalPage = null
                                     onSignOut()
                                     currentTab = BottomNavTab.HOME
                                 },
@@ -765,39 +730,7 @@ fun CampusOneRoot(
                                 onDeepLinkConsumed = { pendingMoreScreen = null },
                                 communityViewModel = communityViewModel,
                                 coreViewModel = coreViewModel,
-                                onNotificationNavigate = { targetType, targetId ->
-                                    when (targetType) {
-                                        "NOTICE" -> {
-                                            coreViewModel.openNoticeFromNotification(targetId)
-                                            currentTab = BottomNavTab.NOTICES
-                                        }
-                                        "ASSIGNMENT" -> {
-                                            pendingAssignmentId = targetId
-                                            pendingMoreScreen = MoreSubScreen.ASSIGNMENTS
-                                            currentTab = BottomNavTab.MORE
-                                        }
-                                        "POST" -> {
-                                            pendingMoreScreen = MoreSubScreen.NOTIFICATIONS
-                                            currentTab = BottomNavTab.MORE
-                                        }
-                                        "ADMIN" -> {
-                                            pendingMoreScreen = MoreSubScreen.SUPER_ADMIN_MODERATION
-                                            currentTab = BottomNavTab.MORE
-                                        }
-                                        "ACADEMIC_REVIEW" -> {
-                                            pendingMoreScreen = MoreSubScreen.ACADEMIC_REVIEW_TASKS
-                                            currentTab = BottomNavTab.MORE
-                                        }
-                                        "ROLE_REQUEST" -> {
-                                            pendingMoreScreen = MoreSubScreen.SUPER_ADMIN_ROLES
-                                            currentTab = BottomNavTab.MORE
-                                        }
-                                        "PROFILE" -> {
-                                            pendingMoreScreen = MoreSubScreen.PROFILE
-                                            currentTab = BottomNavTab.MORE
-                                        }
-                                    }
-                                },
+                                onNotificationNavigate = openNotification,
                                 focusAssignmentId = pendingAssignmentId,
                                 onFocusAssignmentConsumed = { pendingAssignmentId = null }
                             )
@@ -811,14 +744,55 @@ fun CampusOneRoot(
         }
             }
         }
-        if (paletteOpen) {
+        // Global destinations preserve the screen and scroll position underneath them.
+        if (globalPage != null) {
+            Dialog(
+                onDismissRequest = { globalPage = null },
+                properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+            ) {
+                CampusOneSystemBars()
+                Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+                    Box(
+                        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding(),
+                        contentAlignment = Alignment.TopCenter
+                    ) {
+                        Box(Modifier.widthIn(max = 760.dp).fillMaxSize()) {
+                            when (globalPage) {
+                                GlobalPage.INBOX -> NotificationsScreen(
+                                    viewModel = communityViewModel,
+                                    onBack = { globalPage = null },
+                                    onNavigate = openNotification
+                                )
+                                GlobalPage.PROFILE -> {
+                                    StudentProfileScreen(
+                                        uiState = coreState,
+                                        avatarUrl = coreState.avatarUrl,
+                                        onBack = { globalPage = null },
+                                        onSaveProfile = coreViewModel::updateAcademicProfile
+                                    )
+                                    SnackbarHost(snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
+                                }
+                                null -> Unit
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (paletteOpen && globalPage == null) {
             C1CommandPalette(
                 commands = rememberAppCommands(
                     showShortcuts = railMode,
-                    onTab = { currentTab = BottomNavTab.entries[it] },
+                    onTab = selectTab,
                     onMore = {
-                        pendingMoreScreen = it
-                        currentTab = BottomNavTab.MORE
+                        if (it == MoreSubScreen.NOTIFICATIONS) {
+                            openInbox()
+                        } else if (it == MoreSubScreen.PROFILE) {
+                            openProfile()
+                        } else {
+                            pendingMoreScreen = it
+                            currentTab = BottomNavTab.MORE
+                        }
                     }
                 ),
                 placeholder = stringResource(R.string.cmd_placeholder),

@@ -33,8 +33,9 @@ fun Modifier.pressScale(
     pressedScale: Float = 0.97f
 ): Modifier = composed {
     val pressed by interactionSource.collectIsPressedAsState()
+    val reduced = LocalReducedMotion.current
     val scale by animateFloatAsState(
-        targetValue = if (pressed) pressedScale else 1f,
+        targetValue = if (pressed && !reduced) pressedScale else 1f,
         animationSpec = C1Springs.press(),
         label = "pressScale"
     )

@@ -3,17 +3,10 @@ package `in`.campusone.app.ui.components
 import androidx.compose.foundation.layout.widthIn
 import `in`.campusone.app.ui.theme.C1GlassSurface
 import `in`.campusone.app.ui.theme.C1GlassVariant
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -32,6 +25,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -42,15 +36,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -72,13 +63,13 @@ data class C1NavDestination(
 
 private val PillWidth = 64.dp
 private val PillHeight = 32.dp
-private val BarHeight = 68.dp
+private val BarHeight = 76.dp
 private val PillTop = 10.dp
 
 /**
  * Floating liquid-glass navigation (Balanced Futurism). One indicator pill that travels between tabs on a spring
  * (the stock NavigationBar fades a separate pill in and out per item).
- * Selected icon pops once, labels cross-fade colour, badges pop in.
+ * The indicator alone moves; icons and labels change tone rather than bouncing.
  */
 @Composable
 fun C1BottomBar(
@@ -88,6 +79,8 @@ fun C1BottomBar(
     modifier: Modifier = Modifier
 ) {
     val haptics = rememberC1Haptics()
+    val reduced = LocalReducedMotion.current
+    val extraLabelHeight = (40 * (LocalDensity.current.fontScale - 1f).coerceAtLeast(0f)).dp
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -105,22 +98,23 @@ fun C1BottomBar(
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(BarHeight)
+                    .height(BarHeight + extraLabelHeight)
             ) {
                 val slot = maxWidth / destinations.size
+                val pillWidth = minOf(PillWidth, (slot - 4.dp).coerceAtLeast(1.dp))
                 val pillX by animateDpAsState(
-                    targetValue = slot * selectedIndex + (slot - PillWidth) / 2,
-                    animationSpec = C1Springs.snappy(),
+                    targetValue = slot * selectedIndex + (slot - pillWidth) / 2,
+                    animationSpec = if (reduced) snap() else C1Springs.snappy(),
                     label = "navPillX"
                 )
                 Box(
                     modifier = Modifier
                         .offset { IntOffset(pillX.roundToPx(), PillTop.roundToPx()) }
-                        .size(PillWidth, PillHeight)
+                        .size(pillWidth, PillHeight)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.primaryContainer)
                 )
-                Row(modifier = Modifier.fillMaxSize()) {
+                Row(modifier = Modifier.fillMaxSize().selectableGroup()) {
                     destinations.forEachIndexed { index, destination ->
                         NavSlot(
                             destination = destination,
@@ -128,8 +122,8 @@ fun C1BottomBar(
                             onClick = {
                                 if (index != selectedIndex) {
                                     haptics.tick()
-                                    onSelect(index)
                                 }
+                                onSelect(index)
                             }
                         )
                     }
@@ -148,27 +142,16 @@ private fun RowScope.NavSlot(
     val interaction = remember { MutableInteractionSource() }
     val reduced = LocalReducedMotion.current
 
-    // Icon pops once when it becomes selected. Skipped on first composition.
-    val pop = remember { Animatable(1f) }
-    var firstPass by remember { mutableStateOf(true) }
-    LaunchedEffect(selected) {
-        if (selected && !firstPass && !reduced) {
-            pop.snapTo(0.80f)
-            pop.animateTo(1f, spring(dampingRatio = 0.40f, stiffness = Spring.StiffnessMedium))
-        }
-        firstPass = false
-    }
-
     val iconTint by animateColorAsState(
         targetValue = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
         else MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = tween(160),
+        animationSpec = tween(if (reduced) 0 else 160),
         label = "navIconTint"
     )
     val labelColor by animateColorAsState(
         targetValue = if (selected) MaterialTheme.colorScheme.onSurface
         else MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = tween(160),
+        animationSpec = tween(if (reduced) 0 else 160),
         label = "navLabelColor"
     )
 
@@ -199,7 +182,7 @@ private fun RowScope.NavSlot(
                             Text(
                                 text = if (destination.badgeCount > 9) "9+" else destination.badgeCount.toString(),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                color = MaterialTheme.colorScheme.onError,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -209,11 +192,7 @@ private fun RowScope.NavSlot(
                 Icon(
                     imageVector = if (selected) destination.selectedIcon else destination.unselectedIcon,
                     contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier.graphicsLayer {
-                        scaleX = pop.value
-                        scaleY = pop.value
-                    }
+                    tint = iconTint
                 )
             }
         }
@@ -221,9 +200,10 @@ private fun RowScope.NavSlot(
             text = destination.label,
             style = MaterialTheme.typography.labelMedium,
             color = labelColor,
-            maxLines = 1,
+            maxLines = 2,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 4.dp)
+            modifier = Modifier.padding(top = 2.dp, start = 2.dp, end = 2.dp)
         )
     }
 }

@@ -43,6 +43,7 @@ class UserPreferencesRepository @Inject constructor(
         val INTRO_SEEN = booleanPreferencesKey("intro_seen")
         val USER_PROFILE_JSON = stringPreferencesKey("user_profile_json")
         val LANGUAGE_TAG = stringPreferencesKey("language_tag") // "en" or "hi"
+        val DARK_THEME_ENABLED = booleanPreferencesKey("dark_theme_enabled")
         val LAST_TIMETABLE_SYNC = longPreferencesKey("last_timetable_sync")
         val LAST_NOTICE_SYNC = longPreferencesKey("last_notice_sync")
         val TARGET_ATTENDANCE_PCT = intPreferencesKey("target_attendance_pct")
@@ -78,6 +79,13 @@ class UserPreferencesRepository @Inject constructor(
     }
 
     val languageTag: Flow<String> = context.dataStore.data.map { it[Keys.LANGUAGE_TAG] ?: "en" }
+
+    // Light is the default, including for users upgrading from the light-only releases.
+    val darkThemeEnabled: Flow<Boolean> = context.dataStore.data.map { it[Keys.DARK_THEME_ENABLED] ?: false }
+
+    suspend fun setDarkThemeEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.DARK_THEME_ENABLED] = enabled }
+    }
     val notificationsEnabled: Flow<Boolean> = context.dataStore.data.map {
         it[Keys.NOTIFICATIONS_ENABLED] ?: true
     }

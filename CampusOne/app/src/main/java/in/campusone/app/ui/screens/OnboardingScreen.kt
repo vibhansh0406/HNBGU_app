@@ -1,6 +1,10 @@
 package `in`.campusone.app.ui.screens
 
 import `in`.campusone.app.ui.theme.c1ScreenBackground
+import `in`.campusone.app.ui.components.C1Button
+import `in`.campusone.app.ui.components.C1ButtonIntent
+import `in`.campusone.app.ui.components.C1IconButton
+import `in`.campusone.app.ui.components.C1IconPosition
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -34,7 +38,6 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Translate
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -44,11 +47,9 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -220,20 +221,20 @@ fun OnboardingScreen(
                     when (currentStep) {
                         0 -> {
                             StepHeading(
-                                title = "Verify your campus identity.",
-                                subtitle = "Confirm the account you signed in with, then connect it to your HNBGU campus and programme."
+                                title = stringResource(R.string.onboarding_verify_title),
+                                subtitle = stringResource(R.string.onboarding_verify_subtitle)
                             )
                             Spacer(Modifier.height(C1Spacing.lg))
                             InfoStrip(
                                 icon = { Icon(Icons.Default.Lock, contentDescription = null) },
-                                text = "Google sign-in is active on this device. Confirm the campus contact details below before continuing."
+                                text = stringResource(R.string.onboarding_google_active)
                             )
                             Spacer(Modifier.height(C1Spacing.lg))
                             ProfileField(
                                 value = name,
                                 onValueChange = { name = it },
-                                label = "Student name",
-                                placeholder = "Enter your full name",
+                                label = stringResource(R.string.onboarding_student_name),
+                                placeholder = stringResource(R.string.onboarding_name_placeholder),
                                 icon = { Icon(Icons.Default.Person, contentDescription = null) },
                                 keyboardType = KeyboardType.Text
                             )
@@ -241,11 +242,11 @@ fun OnboardingScreen(
                             ProfileField(
                                 value = email,
                                 onValueChange = { email = it },
-                                label = "Google account email",
+                                label = stringResource(R.string.onboarding_google_email),
                                 placeholder = "name@example.com",
                                 icon = { Icon(Icons.Default.Email, contentDescription = null) },
                                 keyboardType = KeyboardType.Email,
-                                supportingText = if (email.isNotBlank() && !emailValid) "Enter a valid email address." else null
+                                supportingText = if (email.isNotBlank() && !emailValid) stringResource(R.string.onboarding_email_invalid) else null
                             )
                             Spacer(Modifier.height(C1Spacing.xl))
                             FieldLabel(stringResource(R.string.onboarding_select_campus))
@@ -264,23 +265,13 @@ fun OnboardingScreen(
                             FieldLabel(stringResource(R.string.onboarding_programme))
                             Spacer(Modifier.height(C1Spacing.sm))
                             Box {
-                                OutlinedButton(
+                                C1Button(
                                     onClick = { showCourseMenu = true },
+                                    text = courses.getOrNull(selectedCourseIndex)?.second ?: "Choose your programme",
+                                    intent = C1ButtonIntent.OUTLINED,
                                     modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp),
-                                    shape = C1Radius.md,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                                ) {
-                                    Icon(Icons.Default.School, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
-                                    Spacer(Modifier.width(C1Spacing.sm))
-                                    Text(
-                                        text = courses.getOrNull(selectedCourseIndex)?.second ?: "Choose your programme",
-                                        modifier = Modifier.weight(1f),
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
-                                }
+                                    icon = { Icon(Icons.Default.School, contentDescription = null, tint = MaterialTheme.colorScheme.secondary) }
+                                )
                                 DropdownMenu(
                                     expanded = showCourseMenu,
                                     onDismissRequest = { showCourseMenu = false },
@@ -309,14 +300,14 @@ fun OnboardingScreen(
                         }
                         else -> {
                             StepHeading(
-                                title = "Set up your academic space.",
-                                subtitle = "Choose your current semester and section so your timetable, attendance and notices stay relevant."
+                                title = stringResource(R.string.onboarding_setup_title),
+                                subtitle = stringResource(R.string.onboarding_setup_subtitle)
                             )
                             Spacer(Modifier.height(C1Spacing.lg))
                             FlagshipCard(containerColor = MaterialTheme.colorScheme.primaryContainer) {
                                 Text(stringResource(R.string.selected_programme), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.height(C1Spacing.xs))
-                                Text(courses.getOrNull(selectedCourseIndex)?.second ?: "Programme not selected", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                Text(courses.getOrNull(selectedCourseIndex)?.second ?: stringResource(R.string.onboarding_programme_not_selected), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
                                 Text(selectedCampus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f))
                             }
                             Spacer(Modifier.height(C1Spacing.xl))
@@ -343,7 +334,7 @@ fun OnboardingScreen(
                                     FilterChip(
                                         selected = selectedSection == section,
                                         onClick = { selectedSection = section },
-                                        label = { Text("Section $section") },
+                                        label = { Text(stringResource(R.string.onboarding_section_letter, section)) },
                                         modifier = Modifier.weight(1f)
                                     )
                                 }
@@ -352,7 +343,7 @@ fun OnboardingScreen(
                             if (isOwner) {
                                 InfoStrip(
                                     icon = { Icon(Icons.Default.Shield, contentDescription = null) },
-                                    text = "Owner account detected. Administrative access is assigned by the server."
+                                    text = stringResource(R.string.onboarding_owner_note)
                                 )
                             } else {
                                 FieldLabel(stringResource(R.string.onboarding_role))
@@ -381,7 +372,7 @@ fun OnboardingScreen(
                             Spacer(Modifier.height(C1Spacing.md))
                             InfoStrip(
                                 icon = { Icon(Icons.Default.Lock, contentDescription = null) },
-                                text = "Academic details are saved to your campus profile. Reminder and offline-storage preferences can be changed later in Settings."
+                                text = stringResource(R.string.onboarding_saved_note)
                             )
                         }
                     }
@@ -403,16 +394,15 @@ fun OnboardingScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (step > 0) {
-                            OutlinedButton(
+                            C1IconButton(
                                 onClick = { step -= 1 },
-                                modifier = Modifier.size(54.dp),
-                                shape = C1Radius.md,
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
+                                contentDescription = stringResource(R.string.action_back),
+                                modifier = Modifier.size(54.dp)
                             ) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
                             }
                         }
-                        Button(
+                        C1Button(
                             onClick = {
                                 if (step < 1) {
                                     step += 1
@@ -431,26 +421,19 @@ fun OnboardingScreen(
                                     )
                                 }
                             },
+                            text = if (step == 1) stringResource(R.string.onboarding_finish) else stringResource(R.string.action_next),
+                            intent = C1ButtonIntent.PRIMARY,
                             enabled = canContinue,
                             modifier = Modifier.weight(1f).height(54.dp),
-                            shape = C1Radius.md,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary
-                            )
-                        ) {
-                            Text(
-                                if (step == 1) stringResource(R.string.onboarding_finish) else stringResource(R.string.action_next),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Spacer(Modifier.width(C1Spacing.sm))
-                            Icon(
-                                if (step == 1) Icons.Default.Check else Icons.AutoMirrored.Filled.ArrowForward,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
+                            icon = {
+                                Icon(
+                                    if (step == 1) Icons.Default.Check else Icons.AutoMirrored.Filled.ArrowForward,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            iconPosition = C1IconPosition.END
+                        )
                     }
                     Spacer(Modifier.height(2.dp))
                     Text(

@@ -67,6 +67,9 @@ class StudyAndCampusRepository @Inject constructor(
 ) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
+    /** Cumulative bulk-download failure counter; compare before/after a refresh to detect failures. */
+    fun syncFailureCount(): Int = supabaseSync.downloadFailureCount()
+
     // Rate-limiting guard (minimum 10 seconds between user-created posts to prevent spam)
     private var lastUserPostMillis: Long = 0L
 
@@ -762,10 +765,9 @@ class StudyAndCampusRepository @Inject constructor(
         examDateIso: String,
         examTimeFormatted: String,
         venue: String,
-        daysFromNow: Int,
+        examStart: Long,
         publishedByCr: Boolean
     ) {
-        val dueMillis = System.currentTimeMillis() + daysFromNow.coerceAtLeast(1) * 86_400_000L
         val entity = ExamEntity(
             id = "exam_${System.currentTimeMillis()}",
             sectionKey = sectionKey,
@@ -773,7 +775,7 @@ class StudyAndCampusRepository @Inject constructor(
             subjectName = subjectName.trim(),
             subjectCode = subjectCode.trim(),
             examTitle = examTitle.trim(),
-            examDateEpochMillis = dueMillis,
+            examDateEpochMillis = examStart,
             examDateIso = examDateIso.trim(),
             examTimeFormatted = examTimeFormatted.trim(),
             examDateFormatted = "$examDateIso • $examTimeFormatted",

@@ -25,6 +25,7 @@ import `in`.campusone.app.domain.usecase.AttendanceInsight
 import `in`.campusone.app.domain.usecase.NextClassResult
 import `in`.campusone.app.domain.usecase.TimetableEngine
 import `in`.campusone.app.domain.usecase.EvaluatedSlot
+import `in`.campusone.app.domain.usecase.academicMinutes
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,6 +53,7 @@ enum class NoticeNavigationError {
 }
 
 data class CoreUiState(
+    val currentMinute: LocalDateTime = LocalDateTime.now().withSecond(0).withNano(0),
     val isLoading: Boolean = true,
     val isOnboarded: Boolean = false,
     val profile: UserProfile = UserProfile(),
@@ -265,8 +267,6 @@ class CoreViewModel @Inject constructor(
                 .filter { it.dateEpochDay >= windowStartEpochDay }
                 .map { it.toLogItem() }
             val trackingSince = logs.minOfOrNull { it.dateEpochDay }
-            val todayEval = TimetableEngine.evaluateTodaySchedule(slots, now)
-            val nextClass = TimetableEngine.findNextOrOngoingClass(slots, now)
 
             CoreUiState(
                 isLoading = false,
@@ -279,14 +279,20 @@ class CoreViewModel @Inject constructor(
                 attendanceWindowLogs = windowLogs,
                 attendanceTrackingSinceEpochDay = trackingSince,
                 allTimetableSlots = slots,
-                todaySchedule = todayEval,
-                nextClass = nextClass,
                 notices = notices,
                 unreadNoticeCount = unreadCount,
                 academicCalendarEvents = calendarEvents
             )
         }.combine(_avatarUrl) { state, avatarUrl ->
             state.copy(avatarUrl = avatarUrl)
+        }.combine(academicMinutes()) { state, millis ->
+            val now = java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.systemDefault()).toLocalDateTime()
+            val selected = state.profile.selectedSubjectIds.toSet()
+            state.copy(
+                currentMinute = now.withSecond(0).withNano(0),
+                todaySchedule = TimetableEngine.evaluateTodaySchedule(state.allTimetableSlots, now, selected),
+                nextClass = TimetableEngine.findNextOrOngoingClass(state.allTimetableSlots, now, selected)
+            )
         }
     }.stateIn(
         scope = viewModelScope,
@@ -538,6 +544,7 @@ class CoreViewModel @Inject constructor(
         audienceTarget: AudienceTarget = AudienceTarget.forProfile(uiState.value.profile)
     ) {
         viewModelScope.launch {
+            if (!uiState.value.profile.canPublishAcademicContent) return@launch
             val result = repository.postNotice(
                 profile = uiState.value.profile,
                 title = title,
@@ -571,7 +578,7 @@ class CoreViewModel @Inject constructor(
     }
 
     fun refreshNotices() {
-        if (_noticesRefreshing.value) return
+        if (_noticesRefreshing.value || _timetableRefreshing.value) return
         viewModelScope.launch {
             _noticesRefreshing.value = true
             try {
@@ -613,7 +620,7 @@ class CoreViewModel @Inject constructor(
     }
 
     fun refreshTimetable() {
-        if (_timetableRefreshing.value) return
+        if (_noticesRefreshing.value || _timetableRefreshing.value) return
         viewModelScope.launch {
             _timetableRefreshing.value = true
             try {
