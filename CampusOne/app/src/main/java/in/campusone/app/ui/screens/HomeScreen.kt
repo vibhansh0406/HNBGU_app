@@ -92,6 +92,11 @@ import `in`.campusone.app.ui.theme.windowSize
 import `in`.campusone.app.ui.viewmodel.CoreUiState
 import java.text.SimpleDateFormat
 import java.time.DayOfWeek
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.delay
+import `in`.campusone.app.domain.usecase.AgendaKind
+import `in`.campusone.app.domain.usecase.SmartAgenda
 import java.time.format.TextStyle
 import java.util.Date
 import java.util.Locale
@@ -99,8 +104,9 @@ import java.util.Locale
 @Composable
 fun HomeScreen(
     uiState: CoreUiState,
-    nextThreeDeadlines: List<AssignmentEntity> = emptyList(),
-    nextUpcomingExam: ExamEntity? = null,
+    assignments: List<AssignmentEntity> = emptyList(),
+    exams: List<ExamEntity> = emptyList(),
+    onOpenAssignment: (String) -> Unit,
     dataRefreshError: Boolean = false,
     onOpenProfile: () -> Unit,
     onOpenAttendance: () -> Unit,
@@ -166,17 +172,9 @@ fun HomeScreen(
                     onRetryRefresh = onRetryRefresh
                 )
             }
-            if (nextThreeDeadlines.isNotEmpty() || nextUpcomingExam != null) {
-                item(key = "deadlines") {
-                    AtAGlanceSection(
-                        deadlines = nextThreeDeadlines,
-                        exam = nextUpcomingExam,
-                        onOpenMore = onOpenMore
-                    )
-                }
-            }
-            item(key = "today") {
-                TodaySchedulePreview(uiState = uiState, onOpenTimetable = onOpenTimetable)
+            item(key = "agenda") {
+                SmartAgendaSection(uiState, assignments, exams, onOpenTimetable,
+                    onOpenAssignment, { onOpenMore(MoreSubScreen.EXAMS_SYLLABUS) })
             }
             if (campusEvents.any { it.isApproved && it.eventEpochMillis >= System.currentTimeMillis() }) {
                 item {
@@ -413,65 +411,78 @@ private fun NextClassCard(
 }
 
 @Composable
-private fun TodaySchedulePreview(
+private fun SmartAgendaSection(
     uiState: CoreUiState,
-    onOpenTimetable: () -> Unit
+    assignments: List<AssignmentEntity>,
+    exams: List<ExamEntity>,
+    onOpenTimetable: () -> Unit,
+    onOpenAssignment: (String) -> Unit,
+    onOpenExams: () -> Unit
 ) {
-    val entries = uiState.todaySchedule.take(3)
+    var now by remember { mutableStateOf(ZonedDateTime.now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = ZonedDateTime.now()
+            delay(30_000L)
+        }
+    }
+    val entries = remember(uiState.profile, uiState.allTimetableSlots, assignments, exams, now) {
+        SmartAgenda.build(uiState.profile, uiState.allTimetableSlots, assignments, exams, now)
+    }
+    val today = now.toLocalDate()
+    val dateFormat = DateTimeFormatter.ofPattern("EEE, d MMM", Locale.getDefault())
     Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
         FlagshipSectionTitle(
-            title = stringResource(R.string.home_today_schedule),
+            title = stringResource(R.string.home_smart_agenda),
             action = stringResource(R.string.timetable_title),
             onAction = onOpenTimetable
         )
-        C1SurfaceCard(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(C1Spacing.md),
-            containerColor = MaterialTheme.colorScheme.surface
-        ) {
+        C1SurfaceCard(contentPadding = PaddingValues(0.dp)) {
             if (entries.isEmpty()) {
+                Text(stringResource(R.string.home_agenda_empty),
+                    modifier = Modifier.padding(C1Spacing.lg),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            entries.forEachIndexed { index, entry ->
+                val date = when {
+                    entry.isOverdue -> stringResource(R.string.home_agenda_overdue, entry.date.format(dateFormat))
+                    entry.date == today -> stringResource(R.string.due_today)
+                    entry.date == today.plusDays(1) -> stringResource(R.string.due_tomorrow)
+                    else -> entry.date.format(dateFormat)
+                }
+                val (icon, kind) = when (entry.kind) {
+                    AgendaKind.CLASS -> Icons.Default.Schedule to stringResource(R.string.home_agenda_class)
+                    AgendaKind.ASSIGNMENT -> Icons.AutoMirrored.Filled.Assignment to stringResource(R.string.home_agenda_assignment)
+                    AgendaKind.EXAM -> Icons.Default.CalendarMonth to stringResource(R.string.home_agenda_exam)
+                }
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = C1Spacing.sm),
+                    modifier = Modifier.fillMaxWidth().clickable {
+                        when (entry.kind) {
+                            AgendaKind.CLASS -> onOpenTimetable()
+                            AgendaKind.ASSIGNMENT -> onOpenAssignment(entry.id)
+                            AgendaKind.EXAM -> onOpenExams()
+                        }
+                    }.heightIn(min = 64.dp).padding(horizontal = C1Spacing.md, vertical = C1Spacing.sm),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
                 ) {
-                    Box(
-                        modifier = Modifier.size(38.dp).clip(C1Radius.md).background(MaterialTheme.colorScheme.surfaceVariant),
-                        contentAlignment = Alignment.Center
-                    ) { Icon(Icons.Default.Schedule, contentDescription = null, tint = MaterialTheme.colorScheme.secondary) }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(stringResource(R.string.home_no_classes_scheduled_today), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                        Text(stringResource(R.string.home_weekly_timetable_available), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Box(Modifier.size(40.dp).clip(C1Radius.md)
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.Center) {
+                        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("$kind · $date", style = MaterialTheme.typography.labelSmall,
+                            color = if (entry.isOverdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(entry.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        if (entry.detail.isNotBlank()) Text(entry.detail, style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (entry.isLive) Text(stringResource(R.string.home_slot_live),
+                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                     }
                 }
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                    entries.forEachIndexed { index, evaluated ->
-                        val slot = evaluated.slot
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
-                        ) {
-                            Column(modifier = Modifier.width(76.dp)) {
-                                Text(slot.startTime, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                                Text(slot.endTime, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Box(Modifier.width(3.dp).height(42.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)))
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(slot.subjectName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("${slot.subjectCode} · ${slot.roomNumber}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                            when (evaluated.state) {
-                                SlotLiveState.ONGOING -> FlagshipPill(stringResource(R.string.home_slot_live))
-                                SlotLiveState.UP_NEXT -> FlagshipPill(stringResource(R.string.cal_up_next), background = MaterialTheme.colorScheme.tertiaryContainer, foreground = MaterialTheme.colorScheme.onTertiaryContainer)
-                                SlotLiveState.COMPLETED -> FlagshipPill(stringResource(R.string.home_slot_done), background = MaterialTheme.colorScheme.surfaceVariant, foreground = MaterialTheme.colorScheme.onSurfaceVariant)
-                                SlotLiveState.UPCOMING_LATER -> Unit
-                            }
-                        }
-                        if (index != entries.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    }
-                }
+                if (index != entries.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
         }
     }
@@ -760,145 +771,6 @@ private fun NoticePreview(
             overflow = TextOverflow.Ellipsis
         )
     }
-}
-
-@Composable
-private fun AtAGlanceSection(
-    deadlines: List<AssignmentEntity>,
-    exam: ExamEntity?,
-    onOpenMore: (MoreSubScreen) -> Unit
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
-        C1SectionHeader(title = stringResource(R.string.home_at_a_glance))
-
-        if (deadlines.isNotEmpty()) {
-            C1SurfaceCard(
-                onClick = { onOpenMore(MoreSubScreen.ASSIGNMENTS) },
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(0.dp),
-                containerColor = MaterialTheme.colorScheme.surface
-            ) {
-                Column(
-                    modifier = Modifier.padding(C1Spacing.lg),
-                    verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Assignment,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.home_upcoming_deadlines),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    deadlines.forEach { task ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = task.title,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = "${task.subjectTag} • ${task.dueDateFormatted}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(C1Spacing.sm))
-                            C1StatusChip(
-                                text = task.priority.lowercase().replaceFirstChar { it.uppercase() },
-                                tone = priorityTone(task.priority)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        if (exam != null) {
-            val daysLeft = ((exam.examDateEpochMillis - System.currentTimeMillis()) / 86_400_000L)
-                .coerceAtLeast(0L)
-            val countdown = when {
-                daysLeft == 0L -> stringResource(R.string.due_today)
-                daysLeft == 1L -> stringResource(R.string.due_tomorrow)
-                else -> stringResource(R.string.in_days, daysLeft.toInt())
-            }
-            C1SurfaceCard(
-                onClick = { onOpenMore(MoreSubScreen.EXAMS_SYLLABUS) },
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(0.dp),
-                containerColor = MaterialTheme.colorScheme.surface
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(C1Spacing.lg),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.CalendarMonth,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.secondary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.home_exam_countdown),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(C1Spacing.xs))
-                        Text(
-                            text = "${exam.subjectCode}: ${exam.subjectName}",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = "${exam.examDateFormatted} • ${exam.roomOrCenter}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(C1Spacing.md))
-                    C1StatusChip(
-                        text = countdown,
-                        tone = if (daysLeft <= 3L) C1Tone.WARNING else C1Tone.INFO
-                    )
-                }
-            }
-        }
-    }
-}
-
-private fun priorityTone(priority: String): C1Tone = when (priority.uppercase(Locale.getDefault())) {
-    "HIGH" -> C1Tone.DANGER
-    "MEDIUM" -> C1Tone.WARNING
-    else -> C1Tone.NEUTRAL
 }
 
 private fun dayShort(slot: TimetableSlot): String =

@@ -563,4 +563,10 @@
     <string name="review_page_summary">%1$d लोड हुए · %2$d लंबित</string>
     <string name="review_refresh">समीक्षा सूची रीफ़्रेश करें</string>
     <string name="review_load_more">और लोड करें</string>
+    <string name="home_smart_agenda">शैक्षणिक कार्यक्रम</string>
+    <string name="home_agenda_empty">स्थानीय कार्यक्रम में कोई आगामी कक्षा, समय-सीमा या परीक्षा नहीं है।</string>
+    <string name="home_agenda_overdue">समय-सीमा बीत गई · %1$s</string>
+    <string name="home_agenda_class">कक्षा</string>
+    <string name="home_agenda_assignment">समय-सीमा</string>
+    <string name="home_agenda_exam">परीक्षा</string>
 </resources>

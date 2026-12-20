@@ -657,8 +657,17 @@ fun CampusOneRoot(
                                 BottomNavTab.HOME -> HomeScreen(
                                 uiState = coreState,
                                 campusEvents = studyCampusState.events,
-                                nextThreeDeadlines = studyCampusState.nextThreeDeadlines,
-                                nextUpcomingExam = studyCampusState.nextUpcomingExam,
+                                assignments = studyCampusState.assignments.takeIf {
+                                    studyCampusState.profile.uid == coreState.profile.uid &&
+                                        studyCampusState.profile.sectionKey == coreState.profile.sectionKey &&
+                                        studyCampusState.profile.collegeName == coreState.profile.collegeName
+                                }.orEmpty(),
+                                exams = studyCampusState.exams.takeIf {
+                                    studyCampusState.profile.uid == coreState.profile.uid &&
+                                        studyCampusState.profile.sectionKey == coreState.profile.sectionKey &&
+                                        studyCampusState.profile.collegeName == coreState.profile.collegeName
+                                }.orEmpty(),
+                                onOpenAssignment = { id -> openNotification("ASSIGNMENT", id) },
                                 dataRefreshError = noticesSyncError,
                                 onOpenProfile = {
                                     pendingMoreScreen = MoreSubScreen.PROFILE

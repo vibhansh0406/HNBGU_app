@@ -131,7 +131,9 @@ class StudyAndCampusRepository @Inject constructor(
                     else (map["section_key"] as? String) == sectionKey
                 }
             if (remoteExams.isNotEmpty()) {
-                studyDao.upsertExams(remoteExams.map { map ->
+                studyDao.upsertExams(remoteExams.mapNotNull { map ->
+                    val date = (map["exam_date_epoch_millis"] as? Number)?.toLong()?.takeIf { it > 0 }
+                        ?: return@mapNotNull null
                     ExamEntity(
                         id = map["id"] as? String ?: "exam_${System.currentTimeMillis()}",
                         sectionKey = sectionKey,
@@ -139,7 +141,7 @@ class StudyAndCampusRepository @Inject constructor(
                         subjectName = map["subject_name"] as? String ?: "",
                         subjectCode = map["subject_code"] as? String ?: "",
                         examTitle = map["exam_title"] as? String ?: "",
-                        examDateEpochMillis = (map["exam_date_epoch_millis"] as? Number)?.toLong() ?: System.currentTimeMillis(),
+                        examDateEpochMillis = date,
                         examDateIso = map["exam_date_iso"] as? String ?: "",
                         examTimeFormatted = map["exam_time_formatted"] as? String ?: "",
                         examDateFormatted = map["exam_date_formatted"] as? String ?: "",
@@ -298,7 +300,9 @@ class StudyAndCampusRepository @Inject constructor(
                     }
                 }
             if (remoteAssignments.isNotEmpty()) {
-                studyDao.upsertAssignments(remoteAssignments.map { map ->
+                studyDao.upsertAssignments(remoteAssignments.mapNotNull { map ->
+                    val date = (map["due_date_epoch_millis"] as? Number)?.toLong()?.takeIf { it > 0 }
+                        ?: return@mapNotNull null
                     AssignmentEntity(
                         id = map["id"] as? String ?: "assign_${System.currentTimeMillis()}",
                         sectionKey = sectionKey,
@@ -307,7 +311,7 @@ class StudyAndCampusRepository @Inject constructor(
                         title = map["title"] as? String ?: "",
                         description = map["description"] as? String ?: "",
                         priority = map["priority"] as? String ?: "MEDIUM",
-                        dueDateEpochMillis = (map["due_date_epoch_millis"] as? Number)?.toLong() ?: System.currentTimeMillis(),
+                        dueDateEpochMillis = date,
                         dueDateFormatted = map["due_date_formatted"] as? String ?: "",
                         reminderEnabled = map["reminder_enabled"] as? Boolean ?: true,
                         remind1DayBefore = map["remind_1_day_before"] as? Boolean ?: true,

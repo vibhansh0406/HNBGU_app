@@ -617,4 +617,10 @@
     <string name="review_page_summary">%1$d loaded · %2$d pending</string>
     <string name="review_refresh">Refresh review queue</string>
     <string name="review_load_more">Load more</string>
+    <string name="home_smart_agenda">Academic agenda</string>
+    <string name="home_agenda_empty">No upcoming classes, deadlines or exams in your local schedule.</string>
+    <string name="home_agenda_overdue">Overdue · %1$s</string>
+    <string name="home_agenda_class">Class</string>
+    <string name="home_agenda_assignment">Deadline</string>
+    <string name="home_agenda_exam">Exam</string>
 </resources>
