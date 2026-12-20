@@ -31,6 +31,12 @@ object SyncPolicy {
 
     enum class Action { SKIP, DOWNLOAD }
 
+    // Foreground and WorkManager must share bookkeeping for the same account
+    // and section; never reuse another semester or user's cache.
+    fun coreKey(uid: String, sectionKey: String): String = "core:$uid:$sectionKey"
+    fun timetableKey(uid: String, sectionKey: String): String = "timetable:$uid:$sectionKey"
+    fun calendarKey(uid: String, sectionKey: String): String = "academic-calendar:$uid:$sectionKey"
+
     fun withinCheckInterval(now: Long, lastCheckAt: Long): Boolean =
         lastCheckAt > 0L && (now - lastCheckAt) in 0L until CHECK_INTERVAL_MILLIS
 

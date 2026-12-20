@@ -207,8 +207,8 @@ class CoreCampusRepository @Inject constructor(
         if (!supabaseSync.isSyncedEnabled()) return
 
         val uid = authManager.currentUserId() ?: return
-        val coreKey = "core:$uid:$sectionKey"
-        val timetableKey = "timetable:$uid:$sectionKey"
+        val coreKey = SyncPolicy.coreKey(uid, sectionKey)
+        val timetableKey = SyncPolicy.timetableKey(uid, sectionKey)
         val now = System.currentTimeMillis()
 
         runCatching { authManager.ensureFreshToken() }
@@ -240,7 +240,7 @@ class CoreCampusRepository @Inject constructor(
             syncStateStore.markFullSync(timetableKey, null, now)
         }
 
-        val calendarKey = "academic-calendar:$uid:$sectionKey"
+        val calendarKey = SyncPolicy.calendarKey(uid, sectionKey)
         val calendarDue = forceRefresh || SyncPolicy.isOlderThan(
             now, syncStateStore.lastFullAt(calendarKey), SyncPolicy.ACADEMIC_CALENDAR_MAX_AGE_MILLIS
         )
@@ -935,41 +935,51 @@ class CoreCampusRepository @Inject constructor(
         if (!supabaseSync.isSyncedEnabled()) return false
         val profile = prefs.userProfile.first()
         val sectionKey = profile.sectionKey
+        val uid = authManager.currentUserId() ?: return false
+        if (profile.uid != uid) return false
+        val coreKey = SyncPolicy.coreKey(uid, sectionKey)
+        val timetableKey = SyncPolicy.timetableKey(uid, sectionKey)
 
         var timetableChanged = false
         runIndependentSyncSteps(listOf(
             {
                 val timetableDue = SyncPolicy.isOlderThan(
                     System.currentTimeMillis(),
-                    syncStateStore.lastFullAt("timetable"),
+                    syncStateStore.lastFullAt(timetableKey),
                     SyncPolicy.TIMETABLE_MAX_AGE_MILLIS
                 )
                 if (timetableDue) {
                     timetableChanged = syncTimetable(profile, sectionKey, strict = true)
                     if (timetableChanged) {
-                        syncStateStore.markFullSync("timetable", null, System.currentTimeMillis())
+                        syncStateStore.markFullSync(timetableKey, null, System.currentTimeMillis())
                     }
                 }
             },
             {
-                val coreKey = "core_${profile.uid}"
-                val fingerprint = try {
-                    supabaseSync.fetchSyncFingerprint(sectionKey, profile.collegeId)
-                } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    null // Optional fingerprint: download the full snapshot instead.
-                }
-                val noticesAction = SyncPolicy.decide(
-                    now = System.currentTimeMillis(),
-                    lastFullAt = syncStateStore.lastFullAt(coreKey),
-                    storedFingerprint = syncStateStore.fingerprint(coreKey),
-                    serverFingerprint = fingerprint?.let { SyncPolicy.fingerprintOf(it, SyncPolicy.CORE_FINGERPRINT_KEYS) },
-                    force = false
-                )
-                if (noticesAction == SyncPolicy.Action.DOWNLOAD && syncNotices(sectionKey, strict = true)) {
-                    val fp = fingerprint?.let { SyncPolicy.fingerprintOf(it, SyncPolicy.CORE_FINGERPRINT_KEYS) }
-                    syncStateStore.markFullSync(coreKey, fp, System.currentTimeMillis())
+                val now = System.currentTimeMillis()
+                // This is the same scope used by seedSectionData; opening a
+                // refreshed screen must not cause another worker network check.
+                if (!SyncPolicy.withinCheckInterval(now, syncStateStore.lastCheckAt(coreKey))) {
+                    val fingerprint = try {
+                        supabaseSync.fetchSyncFingerprint(sectionKey, profile.collegeId)
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        null // Optional fingerprint: download the full snapshot instead.
+                    }
+                    val noticesAction = SyncPolicy.decide(
+                        now = System.currentTimeMillis(),
+                        lastFullAt = syncStateStore.lastFullAt(coreKey),
+                        storedFingerprint = syncStateStore.fingerprint(coreKey),
+                        serverFingerprint = fingerprint?.let { SyncPolicy.fingerprintOf(it, SyncPolicy.CORE_FINGERPRINT_KEYS) },
+                        force = false
+                    )
+                    if (noticesAction == SyncPolicy.Action.DOWNLOAD && syncNotices(sectionKey, strict = true)) {
+                        val fp = fingerprint?.let { SyncPolicy.fingerprintOf(it, SyncPolicy.CORE_FINGERPRINT_KEYS) }
+                        syncStateStore.markFullSync(coreKey, fp, System.currentTimeMillis())
+                    } else if (noticesAction == SyncPolicy.Action.SKIP) {
+                        syncStateStore.markChecked(coreKey, now)
+                    }
                 }
             },
             {
