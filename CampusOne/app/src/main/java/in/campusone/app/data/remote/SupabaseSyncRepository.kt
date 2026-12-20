@@ -1207,7 +1207,7 @@ class SupabaseSyncRepository @Inject constructor(
     // NOTIFICATIONS SYNC
     // =========================================================================
     suspend fun downloadNotifications(uid: String, limit: Int = 500): List<Map<String, Any>> {
-        if (!isSyncedEnabled()) return emptyList()
+        check(isSyncedEnabled() && uid == currentUserId) { "Notification account unavailable" }
         val result = supabaseClient.from("notifications")
             .select("*")
             .eq("user_id", uid)
@@ -1228,7 +1228,7 @@ class SupabaseSyncRepository @Inject constructor(
     }
 
     suspend fun markAllNotificationsRead(uid: String): Boolean {
-        if (!isSyncedEnabled()) return false
+        if (!isSyncedEnabled() || uid != currentUserId) return false
         val result = supabaseClient.from("notifications")
             .eq("user_id", uid)
             .update(mapOf("is_read" to true))

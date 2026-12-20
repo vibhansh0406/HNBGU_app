@@ -203,8 +203,9 @@ class CommunityRepository @Inject constructor(
     }
 
     suspend fun refreshNotifications(userId: String): Result<Unit> = runCatching {
-        if (!supabaseSync.isSyncedEnabled()) return@runCatching
+        check(supabaseSync.isSyncedEnabled()) { "Notifications sync unavailable" }
         val remote = supabaseSync.downloadNotifications(userId)
+        check(prefs.userProfile.first().uid == userId) { "Account changed during refresh" }
         dao.replaceNotifications(userId, remote.map { it.toNotificationEntity(userId) })
     }
 
