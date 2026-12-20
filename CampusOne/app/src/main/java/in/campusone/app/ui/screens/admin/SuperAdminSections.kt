@@ -51,6 +51,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
+import `in`.campusone.app.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.data.local.entity.AssignmentEntity
@@ -1527,7 +1529,10 @@ fun SuperAdminModerationScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { viewModel.refreshRemoteData() }) {
+                    IconButton(onClick = {
+                        viewModel.refreshRemoteData()
+                        if (isModerator) viewModel.refreshAssignedAcademicReviews()
+                    }) {
                         Icon(Icons.Default.Refresh, contentDescription = "Refresh")
                     }
                 }
@@ -1561,9 +1566,17 @@ fun SuperAdminModerationScreen(
                 uiState.academicReviewTasksError?.let { error ->
                     item { Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 }
+                uiState.assignedReviewPage?.let { page ->
+                    item { Text(stringResource(R.string.review_page_summary, page.rows.size, page.counts.total),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
                 if (uiState.academicReviewTasksLoading && uiState.assignedAcademicReviews.isEmpty()) {
                     item { Text("Loading assigned academic reviews…", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                } else if (uiState.assignedAcademicReviews.isEmpty()) {
+                } else if (uiState.assignedAcademicReviews.isEmpty() && uiState.academicReviewTasksError != null) {
+                    item { TextButton(onClick = { viewModel.refreshAssignedAcademicReviews() }) {
+                        Text(stringResource(R.string.review_refresh))
+                    } }
+                } else if (uiState.assignedAcademicReviews.isEmpty() && uiState.assignedReviewPage != null) {
                     item {
                         C1SurfaceCard(modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1585,6 +1598,12 @@ fun SuperAdminModerationScreen(
                                 viewModel.submitAcademicReview(task["id"]?.toString().orEmpty(), note)
                             }
                         )
+                    }
+                }
+                if (uiState.assignedReviewPage?.next != null) item {
+                    TextButton(onClick = { viewModel.refreshAssignedAcademicReviews(loadMore = true) },
+                        enabled = !uiState.academicReviewTasksLoading, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(if (uiState.academicReviewTasksLoading) R.string.monitor_review_loading else R.string.review_load_more))
                     }
                 }
                 item { HorizontalDivider() }
