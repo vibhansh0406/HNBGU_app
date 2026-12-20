@@ -11,5 +11,5 @@ Based on the student journey/capacity review and active Compose routes; not a de
 
 ## Acceptance
 Must: existing role gates and IDs preserved; notice read, pinned, category, PDF and source all actionable; notification read-state survives refresh; no blank false-empty after network failure; bell count across tabs.
-Should: validate Hindi, TalkBack, 360dp / 800dp, font 1.3x, notification heads-up on device and offline reconnect. 
+Should: validate Hindi, TalkBack, 360dp / 800dp, font 1.3x, notification heads-up on device and offline reconnect.
 Later: exact routing for all remaining non-notice destinations, backend history pagination, review queue paging and verified academic source fields. Do not fabricate fields not represented by the current model.

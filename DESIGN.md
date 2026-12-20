@@ -103,8 +103,8 @@ Use each semantic foreground/background pair from the theme rather than choosing
 - **Entry and identity:** silent intro, Google sign-in, student onboarding, profile.
 - **Primary tabs:** Home, Attendance, Timetable and Notices; More is the feature library.
 - **Home:** student greeting/profile, next class, attendance summary, quick actions, announcements and upcoming assignments/exam at-a-glance.
-- **Study:** Notes & PYQ, Assignments, Exams & Syllabus, GPA Calculator.
-- **Campus:** Community, Notifications, Events & Clubs, Lost & Found, Campus Directory.
+- **Study:** Notes & PYQ, Assignments, Exams & Syllabus.
+- **Campus:** Notifications, Events & Clubs, Lost & Found, Campus Directory.
 - **Account:** Profile, Settings and Privacy Policy.
 - **Administration:** Admin Hub, moderators, subjects, timetable, notices, assignments, exams, clubs, events, lost-and-found and directory management.
 - **Super Admin:** users, roles, content, moderation, settings and audit.
@@ -115,8 +115,8 @@ No existing destination was removed. The role-gated administration branches rema
 Primary bottom navigation remains **Home / Attendance / Timetable / Notices / More**. This keeps the four highest-frequency academic destinations one tap away and avoids a risky rewrite of the existing state-based navigation.
 
 **More** is the organised feature library:
-- **Study:** Notes & PYQ, Assignments, Exams & Syllabus, GPA Calculator.
-- **Campus:** Community, Events & Clubs, Lost & Found, Campus Directory.
+- **Study:** Notes & PYQ, Assignments, Exams & Syllabus.
+- **Campus:** Events & Clubs, Lost & Found, Campus Directory.
 - **Account:** Profile, Settings, Privacy Policy, Sign out.
 - **Administration:** admin and super-admin destinations remain visible only to authorised roles. Never expose privileged controls to students.
 
@@ -181,3 +181,10 @@ Budgets: no blur or `RenderEffect` on scrolling content; at most one tilt surfac
 ## Attendance
 Hierarchy: overall standing -> today (check-in) -> unmarked past classes -> subjects -> insights.
 One record per class (slot key `tHHmm`). Tapping the selected status clears it. Status colors: present = success container, absent = error container, cancelled = neutral. No per-row cards for lists of classes: one card, dividers between rows.
+
+## Notice and notification surfaces
+- Notice feed: visible All / Pinned / Unread / Official filters; pinned group before the chronological remainder. Explicit unread label and restrained primary tint; warning and danger statuses only for existing priority values. Document actions appear only when an attachment exists.
+- Notice detail: original content first, then intentional in-app PDF loading, retry and the existing original HTTPS link when available. Do not present the ingestion timestamp as an official revision.
+- Notification inbox: grouped chronological rows, one accessible mark-all-read action, type label, date, real title/body and explicit unread state. Refresh uses Room data when available, with a cached-data warning after failure.
+- Bell count follows the current account on primary headers; system notifications use the existing app mark and Evergreen accent, expanded message, localized category/action and private lock-screen preview. Android controls visibility, channel settings and heads-up placement.
+- Use native press feedback and reduced-motion-aware transitions. No animated or duplicate alert overlays.
