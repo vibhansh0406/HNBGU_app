@@ -161,3 +161,9 @@ jobs:
           DB="postgresql://postgres:postgres@127.0.0.1:55322/postgres"
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261220024500_hnbgu_independent_scheduler.sql
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/tests/hnbgu_independent_scheduler.sql
+      - name: Verify academic scoped query indexes
+        run: |
+          set -euo pipefail
+          DB="postgresql://postgres:postgres@127.0.0.1:55322/postgres"
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261220024600_academic_scope_query_indexes.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -c "select 1 / case when to_regclass('public.assignments_section_due_idx') is not null and to_regclass('public.exams_section_date_idx') is not null and to_regclass('public.syllabus_section_subject_unit_idx') is not null then 1 else 0 end"
