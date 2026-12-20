@@ -26,6 +26,7 @@ from hnbgu_academic_documents import dates_in_text, extract_academic_events, ext
 from hnbgu_ai_calendar import extract_events_with_ai
 from hnbgu_content_router import extract_academic_content
 from hnbgu_source_index import read_source_key_pages
+from hnbgu_run_guard import latest_production_run, should_start_automatic
 from hnbgu_source_fetch import (SourceFetcher, SourceTooLarge, SourceResponse, allowed_url,
                                 BASE_DOMAIN, USER_AGENT)
 
@@ -1469,13 +1470,16 @@ def start_monitor_run(api_url: str, service_key: str) -> str | None:
         # Keep the run table bounded during production cycles. A diagnostic run
         # must not delete even old telemetry; it writes only its own trace rows.
         if "--dry-run" not in sys.argv[1:]:
-            expire_monitor_details(api_url, service_key, now)
-            cutoff = now - 45 * 24 * 60 * 60 * 1000
-            SESSION.delete(
-                f"{api_url}/rest/v1/hnbgu_monitor_runs",
-                params={"started_at": f"lt.{cutoff}"},
-                headers=supabase_headers(service_key), timeout=30,
-            ).raise_for_status()
+            try:
+                expire_monitor_details(api_url, service_key, now)
+                cutoff = now - 45 * 24 * 60 * 60 * 1000
+                SESSION.delete(
+                    f"{api_url}/rest/v1/hnbgu_monitor_runs",
+                    params={"started_at": f"lt.{cutoff}"},
+                    headers=supabase_headers(service_key), timeout=30,
+                ).raise_for_status()
+            except Exception:
+                print("WARNING monitor retention maintenance will retry on a later cycle")
         monitor_event(api_url, service_key, run_id, "runner",
                       "Runner started; connecting to official HNBGU sources.",
                       details={"trigger": payload["trigger_type"], "dry_run": "--dry-run" in sys.argv[1:]})
@@ -2147,7 +2151,14 @@ def run() -> int:
         raise RuntimeError("SUPABASE_URL must be an HTTPS Supabase project URL")
 
     dry_run = "--dry-run" in sys.argv[1:]
+    if not dry_run and os.environ.get("CAMPUSONE_AUTOMATIC_MONITOR", "").lower() == "true":
+        latest = latest_production_run(SESSION, api_url, supabase_headers(service_key))
+        if not should_start_automatic(latest, monitor_now_ms()):
+            print("Automatic monitor skipped: a recent or active production run already covers this cycle.")
+            return 0
     run_id = start_monitor_run(api_url, service_key)
+    if not run_id:
+        raise RuntimeError("Monitor baseline telemetry unavailable; refusing untracked ingestion")
     monitor_event(api_url, service_key, run_id, "mode",
                   "Diagnostic mode: no notices, document storage, calendar rows or push notifications will be written."
                   if dry_run else "Production ingestion mode enabled.",

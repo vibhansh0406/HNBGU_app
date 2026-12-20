@@ -616,6 +616,33 @@ class HnbguMonitorTests(unittest.TestCase):
                                     dry_run=True
                                 )
 
+    def test_automatic_duplicate_is_skipped_before_starting_telemetry(self):
+        with patch.dict("os.environ", {
+            "SUPABASE_URL": "https://campusone.supabase.co",
+            "SUPABASE_SERVICE_ROLE_KEY": "test-service-role",
+            "CAMPUSONE_AUTOMATIC_MONITOR": "true",
+        }), patch("hnbgu_monitor.sys.argv", ["hnbgu_monitor.py"]), \
+             patch("hnbgu_monitor.latest_production_run", return_value={
+                 "status": "SUCCESS", "started_at": 1000, "heartbeat_at": 2000
+             }), patch("hnbgu_monitor.monitor_now_ms", return_value=3000), \
+             patch("hnbgu_monitor.start_monitor_run") as start, \
+             patch("hnbgu_monitor._run_monitor") as execute:
+            self.assertEqual(run(), 0)
+            start.assert_not_called()
+            execute.assert_not_called()
+
+    def test_missing_baseline_telemetry_prevents_publication(self):
+        with patch.dict("os.environ", {
+            "SUPABASE_URL": "https://campusone.supabase.co",
+            "SUPABASE_SERVICE_ROLE_KEY": "test-service-role",
+            "CAMPUSONE_AUTOMATIC_MONITOR": "false",
+        }), patch("hnbgu_monitor.sys.argv", ["hnbgu_monitor.py"]), \
+             patch("hnbgu_monitor.start_monitor_run", return_value=None), \
+             patch("hnbgu_monitor._run_monitor") as execute:
+            with self.assertRaisesRegex(RuntimeError, "untracked ingestion"):
+                run()
+            execute.assert_not_called()
+
     def test_generic_bsc_notice_targets_all_bsc_programmes(self):
         result = classify_content("B.Sc. Semester 2 Examination Schedule")
         self.assertEqual(set(result["audience"]["courseIds"]), {
