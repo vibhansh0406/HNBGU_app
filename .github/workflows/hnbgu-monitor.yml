@@ -34,10 +34,10 @@ permissions:
   contents: read
 
 concurrency:
-  # PR and development pushes run tests/source validation only. AI/PDF ingestion
-  # runs only on scheduled production cycles or an explicit production dispatch.
-  group: ${{ github.event_name == 'pull_request' && format('hnbgu-monitor-validation-{0}', github.event.pull_request.number) || 'hnbgu-official-monitor' }}
-  cancel-in-progress: false
+  # Keep the existing production group across rollout. Read-only push, PR and
+  # diagnostic validation must not occupy or replace a pending production slot.
+  group: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'production')) && 'hnbgu-official-monitor' || format('hnbgu-monitor-validation-{0}', github.ref) }}
+  cancel-in-progress: ${{ !(github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'production')) }}
 
 jobs:
   monitor:
