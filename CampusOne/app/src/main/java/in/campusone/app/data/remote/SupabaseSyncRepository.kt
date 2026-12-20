@@ -301,35 +301,29 @@ class SupabaseSyncRepository @Inject constructor(
         return result.data as? List<Map<String, Any>> ?: emptyList()
     }
 
-    /** Super Admin review queue. The full extraction preview is kept private behind owner RLS. */
-    suspend fun downloadAcademicReviewQueue(limit: Int = 24): List<Map<String, Any>> {
-        if (!isSyncedEnabled()) return emptyList()
-        val result = supabaseClient.from("academic_content_review_queue")
-            .select("id,status,source_document_key,source_url,source_hash,proposed_category,confidence,reason,extracted_payload,created_at,updated_at,assigned_to,assigned_by,assigned_at,task_status,moderator_note,moderator_response,started_at,submitted_at,owner_feedback,resolved_at,resolved_by")
-            .eq("status", "PENDING")
-            .neq("task_status", "RESOLVED")
-            .order("created_at", ascending = false)
-            .limit(limit.coerceIn(1, 60))
-            .readTimeout(45_000)
-            .execute()
-        if (!result.isSuccess) throw IllegalStateException(result.error ?: "Academic review queue query failed")
-        return result.data as? List<Map<String, Any>> ?: emptyList()
-    }
-
-    /** Assigned moderator view. RLS independently restricts every row to the signed-in moderator. */
-    suspend fun downloadAssignedAcademicReviews(userId: String, limit: Int = 40): List<Map<String, Any>> {
-        if (!isSyncedEnabled() || userId.isBlank() || currentUserId != userId) return emptyList()
-        val result = supabaseClient.from("academic_content_review_queue")
-            .select("id,status,source_document_key,source_url,source_hash,proposed_category,confidence,reason,extracted_payload,created_at,assigned_at,task_status,moderator_note,moderator_response,started_at,submitted_at,owner_feedback")
-            .eq("assigned_to", userId)
-            .eq("status", "PENDING")
-            .neq("task_status", "RESOLVED")
-            .order("created_at", ascending = false)
-            .limit(limit.coerceIn(1, 60))
-            .readTimeout(45_000)
-            .execute()
-        if (!result.isSuccess) throw IllegalStateException(result.error ?: "Assigned academic review query failed")
-        return result.data as? List<Map<String, Any>> ?: emptyList()
+    /** Bounded, RLS-scoped owner or moderator page. No successful empty result on session failure. */
+    suspend fun downloadAcademicReviewPage(
+        userId: String,
+        assignedOnly: Boolean,
+        cursor: AcademicReviewCursor? = null
+    ): AcademicReviewPage {
+        check(userId.isNotBlank() && currentUserId == userId) { "Academic review account unavailable" }
+        val limit = if (assignedOnly) 40 else 24
+        val args = mutableMapOf<String, Any>("p_assigned_only" to assignedOnly, "p_limit" to limit)
+        cursor?.let {
+            args["p_before_created_at"] = it.createdAt
+            args["p_before_id"] = it.id
+        }
+        val result = supabaseClient.rpc("campusone_academic_review_page", args)
+        check(result.isSuccess) { result.error ?: "Academic review page unavailable" }
+        check(currentUserId == userId) { "Academic review account changed" }
+        val payload = result.data as? Map<*, *> ?: error("Invalid academic review response")
+        val raw = payload["rows"] as? org.json.JSONArray ?: error("Missing academic review rows")
+        val rows = (0 until raw.length()).map { index ->
+            @Suppress("UNCHECKED_CAST")
+            (noticeJson(raw.getJSONObject(index)) as Map<String, Any>)
+        }
+        return decodeAcademicReviewPage(payload, rows, limit)
     }
 
     suspend fun downloadAcademicReviewModerators(): List<Map<String, Any>> =

@@ -75,9 +75,8 @@ fun SuperAdminMonitorTerminalScreen(
             else -> state.monitorItems
         }
     }
-    val reviewNeedsAssignment = state.academicReviewQueue.count { it.text("task_status").ifBlank { "UNASSIGNED" } == "UNASSIGNED" }
-    val reviewInProgress = state.academicReviewQueue.count { it.text("task_status") in setOf("ASSIGNED", "IN_REVIEW") }
-    val reviewSubmitted = state.academicReviewQueue.count { it.text("task_status") == "SUBMITTED" }
+    val reviewPage = state.ownerReviewPage
+    LaunchedEffect(Unit) { viewModel.refreshOwnerAcademicReviews() }
 
     LaunchedEffect(selectedRunId) {
         viewModel.refreshMonitorTerminal(selectedRunId.takeIf { it.isNotBlank() })
@@ -106,7 +105,10 @@ fun SuperAdminMonitorTerminalScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                TextButton(onClick = { viewModel.refreshMonitorTerminal(selectedId.takeIf { it.isNotBlank() }) }) {
+                TextButton(onClick = {
+                    viewModel.refreshMonitorTerminal(selectedRunId.takeIf { it.isNotBlank() })
+                    viewModel.refreshOwnerAcademicReviews()
+                }) {
                     Text("Refresh")
                 }
             }
@@ -140,29 +142,28 @@ fun SuperAdminMonitorTerminalScreen(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.monitor_review_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                if (state.academicReviewQueue.isNotEmpty()) {
-                    Text(
-                        stringResource(if (state.academicReviewQueue.size >= 24) R.string.monitor_review_latest_limited else R.string.monitor_review_loaded),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                if (state.ownerReviewError) {
+                    Text(stringResource(R.string.monitor_review_unavailable),
+                        color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+                if (reviewPage != null) {
+                    Text(stringResource(R.string.review_page_summary, reviewPage.rows.size, reviewPage.counts.total),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ReviewQueueMetric(stringResource(R.string.monitor_review_unassigned), reviewNeedsAssignment, MaterialTheme.colorScheme.errorContainer, Modifier.weight(1f))
-                        ReviewQueueMetric(stringResource(R.string.monitor_review_assigned), reviewInProgress, MaterialTheme.colorScheme.secondaryContainer, Modifier.weight(1f))
-                        ReviewQueueMetric(stringResource(R.string.monitor_review_submitted), reviewSubmitted, MaterialTheme.colorScheme.tertiaryContainer, Modifier.weight(1f))
+                        ReviewQueueMetric(stringResource(R.string.monitor_review_unassigned), reviewPage.counts.unassigned, MaterialTheme.colorScheme.errorContainer, Modifier.weight(1f))
+                        ReviewQueueMetric(stringResource(R.string.monitor_review_assigned), reviewPage.counts.inProgress, MaterialTheme.colorScheme.secondaryContainer, Modifier.weight(1f))
+                        ReviewQueueMetric(stringResource(R.string.monitor_review_submitted), reviewPage.counts.submitted, MaterialTheme.colorScheme.tertiaryContainer, Modifier.weight(1f))
                     }
-                    TextButton(onClick = { reviewExpanded = !reviewExpanded }) {
+                    if (reviewPage.rows.isNotEmpty()) TextButton(onClick = { reviewExpanded = !reviewExpanded }) {
                         Text(stringResource(if (reviewExpanded) R.string.monitor_review_hide else R.string.monitor_review_show))
+                    } else if (reviewPage.counts.total == 0) {
+                        Text(stringResource(R.string.monitor_review_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                } else {
-                    Text(
-                        stringResource(when {
-                            state.monitorLoading -> R.string.monitor_review_loading
-                            state.monitorError != null -> R.string.monitor_review_unavailable
-                            else -> R.string.monitor_review_empty
-                        }),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                } else if (!state.ownerReviewError) {
+                    Text(stringResource(R.string.monitor_review_loading), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                TextButton(onClick = { viewModel.refreshOwnerAcademicReviews() }, enabled = !state.ownerReviewLoading) {
+                    Text(stringResource(if (state.ownerReviewLoading) R.string.monitor_review_loading else R.string.review_refresh))
                 }
             }
         }
@@ -175,6 +176,12 @@ fun SuperAdminMonitorTerminalScreen(
                     onResolve = { id, feedback -> viewModel.resolveAcademicReview(id, feedback) },
                     onDismiss = { viewModel.dismissAcademicReview(proposal.text("id")) }
                 )
+            }
+            if (reviewPage?.next != null) item {
+                TextButton(onClick = { viewModel.refreshOwnerAcademicReviews(loadMore = true) }, enabled = !state.ownerReviewLoading,
+                    modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(if (state.ownerReviewLoading) R.string.monitor_review_loading else R.string.review_load_more))
+                }
             }
         }
 

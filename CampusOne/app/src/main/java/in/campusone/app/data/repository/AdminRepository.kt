@@ -21,6 +21,8 @@ import `in`.campusone.app.data.local.entity.SyllabusTopicEntity
 import `in`.campusone.app.data.local.entity.TimetableSlotEntity
 import `in`.campusone.app.data.preferences.UserPreferencesRepository
 import `in`.campusone.app.data.remote.SupabaseSyncRepository
+import `in`.campusone.app.data.remote.AcademicReviewCursor
+import `in`.campusone.app.data.remote.AcademicReviewPage
 import `in`.campusone.app.domain.model.AudienceTarget
 import `in`.campusone.app.domain.model.UserProfile
 import `in`.campusone.app.domain.model.UserRole
@@ -442,14 +444,14 @@ class AdminRepository @Inject constructor(
     suspend fun loadHnbguMonitorItems(runId: String): List<Map<String, Any>> =
         supabaseSync.downloadHnbguMonitorItems(runId)
 
-    suspend fun loadAcademicReviewQueue(): List<Map<String, Any>> =
-        supabaseSync.downloadAcademicReviewQueue()
+    suspend fun loadAcademicReviewQueue(uid: String, cursor: AcademicReviewCursor? = null): AcademicReviewPage =
+        supabaseSync.downloadAcademicReviewPage(uid, assignedOnly = false, cursor = cursor)
 
     suspend fun loadAcademicReviewModerators(): List<Map<String, Any>> =
         supabaseSync.downloadAcademicReviewModerators()
 
-    suspend fun loadAssignedAcademicReviews(uid: String): List<Map<String, Any>> =
-        supabaseSync.downloadAssignedAcademicReviews(uid)
+    suspend fun loadAssignedAcademicReviews(uid: String, cursor: AcademicReviewCursor? = null): AcademicReviewPage =
+        supabaseSync.downloadAcademicReviewPage(uid, assignedOnly = true, cursor = cursor)
 
     suspend fun assignAcademicReview(id: String, moderatorId: String): Boolean =
         supabaseSync.assignAcademicReview(id, moderatorId)

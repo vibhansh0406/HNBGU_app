@@ -614,4 +614,7 @@
     <string name="push_assignment_title">Assignment · %1$s: %2$s</string>
     <string name="push_exam_title">Upcoming exam: %1$s</string>
     <string name="push_event_title">Event starting soon: %1$s</string>
+    <string name="review_page_summary">%1$d loaded · %2$d pending</string>
+    <string name="review_refresh">Refresh review queue</string>
+    <string name="review_load_more">Load more</string>
 </resources>

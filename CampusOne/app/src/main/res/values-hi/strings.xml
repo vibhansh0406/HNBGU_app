@@ -560,4 +560,7 @@
     <string name="push_assignment_title">असाइनमेंट · %1$s: %2$s</string>
     <string name="push_exam_title">आगामी परीक्षा: %1$s</string>
     <string name="push_event_title">जल्द शुरू होने वाला कार्यक्रम: %1$s</string>
+    <string name="review_page_summary">%1$d लोड हुए · %2$d लंबित</string>
+    <string name="review_refresh">समीक्षा सूची रीफ़्रेश करें</string>
+    <string name="review_load_more">और लोड करें</string>
 </resources>
