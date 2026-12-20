@@ -2,6 +2,7 @@ package `in`.campusone.app.domain.usecase
 
 import `in`.campusone.app.data.local.entity.AssignmentEntity
 import `in`.campusone.app.data.local.entity.ExamEntity
+import `in`.campusone.app.domain.model.AudienceTarget
 import `in`.campusone.app.domain.model.TimetableSlot
 import `in`.campusone.app.domain.model.UserProfile
 import org.junit.Assert.assertEquals
@@ -32,6 +33,15 @@ class SmartAgendaTest {
         assertEquals(listOf("live", "exam", "tomorrow", "past"), rows.map { it.id })
         assertTrue(rows.first().isLive)
         assertTrue(rows.last().isOverdue)
+    }
+
+    @Test fun legacySectionRowsAndValidAudienceAreHandledSeparately() {
+        val other = AudienceTarget.forProfile(profile.copy(courseId = "other")).toJson()
+        val rows = SmartAgenda.build(profile, emptyList(),
+            listOf(deadline("legacy", 0).copy(audienceJson = AudienceTarget().toJson()),
+                deadline("wrong-audience", 0).copy(audienceJson = other)),
+            emptyList(), now)
+        assertEquals(listOf("legacy"), rows.map { it.id })
     }
 
     @Test fun backlogCannotHideUpcomingAgenda() {
