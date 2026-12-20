@@ -52,6 +52,21 @@ revoke all on function campusone_monitor_private.dispatch_decision(
   timestamptz,boolean,text,timestamptz,timestamptz,text,timestamptz,timestamptz,timestamptz,text
 ) from public, anon, authenticated, service_role;
 
+-- Exact, fixed request statement can be planned in CI without executing HTTP.
+create or replace function campusone_monitor_private.dispatch_http_sql(p_schema text)
+returns text language sql immutable security invoker set search_path = ''
+as $fn$
+  select format(
+    'select status from %1$I.http(row(''POST'',
+      ''https://api.github.com/repos/vibhansh0406/HNBGU_app/actions/workflows/hnbgu-monitor.yml/dispatches'',
+      array[row(''Authorization'',''Bearer ''||$1)::%1$I.http_header,
+            row(''Accept'',''application/vnd.github+json'')::%1$I.http_header,
+            row(''User-Agent'',''CampusOneMonitorDispatcher'')::%1$I.http_header],
+      ''application/json'',$2)::%1$I.http_request)', p_schema)
+$fn$;
+revoke all on function campusone_monitor_private.dispatch_http_sql(text)
+  from public, anon, authenticated, service_role;
+
 create or replace function campusone_monitor_private.dispatch_tick()
 returns text language plpgsql security invoker set search_path = ''
 as $$
@@ -110,16 +125,14 @@ begin
     execute format('select %I.http_set_curlopt($1,$2)',v_http_schema)
        into v_configured using 'CURLOPT_CONNECTTIMEOUT_MS','5000';
     if v_configured is distinct from true then raise exception 'HTTP connection timeout setup failed'; end if;
-    -- Reset restores defaults, including TLS peer verification. Fixed HTTPS
-    -- destination, no redirect handling or URL supplied by clients.
-    execute format(
-      'select status from %1$I.http(row(''POST'',
-        ''https://api.github.com/repos/vibhansh0406/HNBGU_app/actions/workflows/hnbgu-monitor.yml/dispatches'',
-        array[row(''Authorization'',''Bearer ''||$1)::%1$I.http_header,
-              row(''Accept'',''application/vnd.github+json'')::%1$I.http_header,
-              row(''User-Agent'',''CampusOneMonitorDispatcher'')::%1$I.http_header],
-        ''application/json'',$2)::%1$I.http_request)',
-      v_http_schema) into v_status using v_token,v_body;
+    execute format('select %I.http_set_curlopt($1,$2)',v_http_schema)
+       into v_configured using 'CURLOPT_SSL_VERIFYPEER','1';
+    if v_configured is distinct from true then raise exception 'TLS verification setup failed'; end if;
+    execute format('select %I.http_set_curlopt($1,$2)',v_http_schema)
+       into v_configured using 'CURLOPT_SSL_VERIFYHOST','2';
+    if v_configured is distinct from true then raise exception 'TLS host verification setup failed'; end if;
+    execute campusone_monitor_private.dispatch_http_sql(v_http_schema)
+      into v_status using v_token,v_body;
     execute format('select %I.http_reset_curlopt()',v_http_schema);
   exception when others then
     -- A timed out request could have reached GitHub. Retry with backoff;
