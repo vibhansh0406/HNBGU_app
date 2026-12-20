@@ -1,0 +1,44 @@
+package `in`.campusone.app.domain.usecase
+
+import `in`.campusone.app.data.local.entity.AssignmentEntity
+import `in`.campusone.app.data.local.entity.ExamEntity
+import `in`.campusone.app.domain.model.TimetableSlot
+import `in`.campusone.app.domain.model.UserProfile
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.ZonedDateTime
+
+class SmartAgendaTest {
+    private val now = ZonedDateTime.parse("2026-12-21T10:00:00+05:30[Asia/Kolkata]")
+    private val profile = UserProfile(uid = "student", courseId = "bsc_geology", semester = 1)
+    private fun deadline(id: String, days: Long, section: String = profile.sectionKey) =
+        AssignmentEntity(id = id, sectionKey = section, subjectId = "geo", subjectTag = "Geology",
+            title = id, description = "", dueDateEpochMillis = now.plusDays(days).toInstant().toEpochMilli(),
+            dueDateFormatted = "Date")
+    private fun exam(id: String, date: String) = ExamEntity(id = id, sectionKey = profile.sectionKey,
+        subjectId = "geo", subjectName = "Geology", subjectCode = "GEO", examTitle = id,
+        examDateEpochMillis = 1L, examDateIso = date, examDateFormatted = date, examTimeFormatted = "", roomOrCenter = "")
+    private fun slot(id: String, start: String, end: String) = TimetableSlot(id, "geo", id, "GEO",
+        "", "Room 1", now.dayOfWeek.value, start, end)
+
+    @Test fun mergesAndFiltersRealScopedDates() {
+        val rows = SmartAgenda.build(profile,
+            listOf(slot("done", "08:00", "09:00"), slot("live", "09:30", "10:30"), slot("invalid", "12:00", "11:00")),
+            listOf(deadline("tomorrow", 1), deadline("other", 0, "other"), deadline("past", -2),
+                deadline("unknown", 0).copy(dueDateEpochMillis = 0), deadline("completed", 0).copy(isCompleted = true)),
+            listOf(exam("exam", "2026-12-21"), exam("old", "2026-12-20"), exam("far", "2026-12-28"),
+                exam("invalid-date", "unknown")), now)
+        assertEquals(listOf("live", "exam", "tomorrow", "past"), rows.map { it.id })
+        assertTrue(rows.first().isLive)
+        assertTrue(rows.last().isOverdue)
+    }
+
+    @Test fun backlogCannotHideUpcomingAgenda() {
+        val rows = SmartAgenda.build(profile, emptyList(),
+            (1..20).map { deadline("old-$it", -it.toLong()) } + deadline("today", 0),
+            emptyList(), now)
+        assertEquals("today", rows.first().id)
+        assertEquals(2, rows.count { it.isOverdue })
+    }
+}
