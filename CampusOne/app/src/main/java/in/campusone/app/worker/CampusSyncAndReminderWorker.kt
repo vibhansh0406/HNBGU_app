@@ -4,6 +4,10 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import `in`.campusone.app.R
+import `in`.campusone.app.service.campusNotificationIntent
+import `in`.campusone.app.service.campusPresentation
 import androidx.hilt.work.HiltWorker
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
@@ -73,8 +77,9 @@ class CampusSyncAndReminderWorker @AssistedInject constructor(
                 sendNotification(
                     channelId = "campusone_class_reminders",
                     channelName = "Class Reminders",
-                    notificationId = nextClass.slot.subjectName.hashCode(),
-                    title = "Upcoming Class in ${nextClass.minutesUntilStart} mins",
+                    notificationId = nextClass.slot.id.hashCode(),
+                    targetType = "CLASS", targetId = nextClass.slot.id,
+                    title = appContext.getString(R.string.push_class_soon, nextClass.minutesUntilStart),
                     body = "${nextClass.slot.subjectName} • ${nextClass.slot.roomNumber}"
                 )
             }
@@ -99,12 +104,14 @@ class CampusSyncAndReminderWorker @AssistedInject constructor(
             )
             for (spec in specs) {
                 if (spec.initialDelayMillis in 1..(15 * 60_000L)) {
-                    val label = if (spec.leadOffsetMinutes >= 1440) "Due Tomorrow" else "Due in 2 Hours"
+                    val label = appContext.getString(if (spec.leadOffsetMinutes >= 1440)
+                        R.string.push_due_tomorrow else R.string.push_due_two_hours)
                     sendNotification(
                         channelId = "campusone_assignment_reminders",
                         channelName = "Assignment & Exam Deadlines",
                         notificationId = spec.uniqueWorkName.hashCode(),
-                        title = "Assignment $label: ${task.subjectTag}",
+                        targetType = "ASSIGNMENT", targetId = task.id,
+                        title = appContext.getString(R.string.push_assignment_title, label, task.subjectTag),
                         body = task.title
                     )
                 }
@@ -130,7 +137,8 @@ class CampusSyncAndReminderWorker @AssistedInject constructor(
                         channelId = "campusone_assignment_reminders",
                         channelName = "Assignment & Exam Deadlines",
                         notificationId = spec.uniqueWorkName.hashCode(),
-                        title = "Upcoming Exam: ${exam.subjectCode}",
+                        targetType = "EXAM", targetId = exam.id,
+                        title = appContext.getString(R.string.push_exam_title, exam.subjectCode),
                         body = "${exam.subjectName} • ${exam.examDateFormatted} (${exam.roomOrCenter})"
                     )
                 }
@@ -156,7 +164,8 @@ class CampusSyncAndReminderWorker @AssistedInject constructor(
                         channelId = "campusone_event_reminders",
                         channelName = "Campus Event Reminders",
                         notificationId = spec.uniqueWorkName.hashCode(),
-                        title = "Campus Event Starting Soon: ${event.clubName}",
+                        targetType = "EVENT", targetId = event.id,
+                        title = appContext.getString(R.string.push_event_title, event.clubName),
                         body = "${event.title} • ${event.venue}"
                     )
                 }
@@ -176,9 +185,12 @@ class CampusSyncAndReminderWorker @AssistedInject constructor(
         channelId: String,
         channelName: String,
         notificationId: Int,
+        targetType: String,
+        targetId: String,
         title: String,
         body: String
     ) {
+        if (!NotificationManagerCompat.from(appContext).areNotificationsEnabled()) return
         val manager = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channel = NotificationChannel(
             channelId,
@@ -188,11 +200,16 @@ class CampusSyncAndReminderWorker @AssistedInject constructor(
         manager.createNotificationChannel(channel)
 
         val notification = NotificationCompat.Builder(appContext, channelId)
-            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle(title)
-            .setContentText(body)
+            .campusPresentation(appContext, channelId, title, body,
+                appContext.getString(when (targetType) {
+                    "CLASS" -> R.string.nav_timetable
+                    "ASSIGNMENT" -> R.string.inbox_deadlines
+                    "EXAM" -> R.string.inbox_exams
+                    else -> R.string.inbox_events
+                }),
+                campusNotificationIntent(appContext, "reminder:$channelId:$notificationId", targetType, targetId))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .build()
 
         manager.notify(notificationId, notification)
