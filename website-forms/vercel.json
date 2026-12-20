@@ -1,0 +1,23 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "cleanUrls": false,
+  "trailingSlash": false,
+  "rewrites": [
+    {
+      "source": "/app-review",
+      "destination": "/app-review.html"
+    },
+    {
+      "source": "/join",
+      "destination": "/join.html"
+    },
+    {
+      "source": "/api/app-review",
+      "destination": "https://campusone-hnbgu-survey-57qlcul9q-vibhansh19s-projects.vercel.app/api/app-review"
+    },
+    {
+      "source": "/api/submit",
+      "destination": "https://campusone-hnbgu-survey-apjrbzpc5-vibhansh19s-projects.vercel.app/api/submit"
+    }
+  ]
+}
