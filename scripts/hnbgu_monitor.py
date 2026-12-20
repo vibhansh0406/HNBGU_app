@@ -25,6 +25,7 @@ from bs4 import BeautifulSoup
 from hnbgu_academic_documents import dates_in_text, extract_academic_events, extract_pdf_text_with_ocr
 from hnbgu_ai_calendar import extract_events_with_ai
 from hnbgu_content_router import extract_academic_content
+from hnbgu_source_index import read_source_key_pages
 from hnbgu_source_fetch import (SourceFetcher, SourceTooLarge, SourceResponse, allowed_url,
                                 BASE_DOMAIN, USER_AGENT)
 
@@ -1592,16 +1593,10 @@ def save_monitor_items(api_url: str, service_key: str, rows: list[dict]) -> int:
 
 
 def existing_sources(api_url: str, service_key: str) -> dict[str, dict[str, str]]:
-    response = SESSION.get(
-        f"{api_url}/rest/v1/notices",
-        headers=supabase_headers(service_key),
-        params={
-            "source_origin": "eq.HNBGU_AUTO",
-            "select": "source_key,title,category,priority,notify_students,source_last_updated,source_url,source_page_url,attachment_url,attachment_type,source_hash,audience",
-        },
-        timeout=30,
-    )
-    response.raise_for_status()
+    rows = read_source_key_pages(SESSION, api_url, supabase_headers(service_key), "notices", {
+        "source_origin": "eq.HNBGU_AUTO",
+        "select": "source_key,title,category,priority,notify_students,source_last_updated,source_url,source_page_url,attachment_url,attachment_type,source_hash,audience",
+    })
     return {
         row["source_key"]: {
             "last_updated": row.get("source_last_updated", ""),
@@ -1616,7 +1611,7 @@ def existing_sources(api_url: str, service_key: str) -> dict[str, dict[str, str]
             "source_url": row.get("source_url", ""),
             "source_page_url": row.get("source_page_url", ""),
         }
-        for row in response.json() if row.get("source_key")
+        for row in rows or [] if row.get("source_key")
     }
 
 def should_retry_private_pdf_attachment(linked_url: str, previous: dict | None) -> bool:
@@ -1925,18 +1920,15 @@ def hide_existing_notice(api_url: str, service_key: str, source_key: str) -> Non
     )
     response.raise_for_status()
 
-def existing_academic_scans(api_url: str, service_key: str) -> dict[str, str] | None:
-    """Return scanned PDF hashes; None means the migration is not installed."""
-    response = SESSION.get(
-        f"{api_url}/rest/v1/academic_document_scans",
-        headers=supabase_headers(service_key),
-        params={"select": "source_key,source_hash,source_version,status,scanned_at"},
-        timeout=30,
+def existing_academic_scans(api_url: str, service_key: str) -> dict[str, dict] | None:
+    """Return all scanned PDF identities; None means the migration is not installed."""
+    rows = read_source_key_pages(
+        SESSION, api_url, supabase_headers(service_key), "academic_document_scans",
+        {"select": "source_key,source_hash,source_version,status,scanned_at"}, optional=True,
     )
-    if response.status_code in (400, 404):
+    if rows is None:
         print("INFO academic document pipeline is waiting for its Supabase migration")
         return None
-    response.raise_for_status()
     return {
         row["source_key"]: {
             "source_hash": row.get("source_hash", ""),
@@ -1944,7 +1936,7 @@ def existing_academic_scans(api_url: str, service_key: str) -> dict[str, str] | 
             "status": row.get("status", ""),
             "scanned_at": int(row.get("scanned_at", 0) or 0),
         }
-        for row in response.json() if row.get("source_key")
+        for row in rows if row.get("source_key")
     }
 
 
@@ -2177,11 +2169,7 @@ def run() -> int:
 def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                  dry_run: bool = False) -> int:
     known = existing_sources(api_url, service_key)
-    try:
-        scanned_documents = existing_academic_scans(api_url, service_key)
-    except Exception as exc:
-        scanned_documents = None
-        print(f"WARNING academic document scan index unavailable: {exc}")
+    scanned_documents = existing_academic_scans(api_url, service_key)
     academic_scans = academic_events = 0
     digest_buckets: dict[tuple[str, str], dict] = {}
     processed, skipped, errors = 0, 0, 0
