@@ -155,3 +155,9 @@ jobs:
           DB="postgresql://postgres:postgres@127.0.0.1:55322/postgres"
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261218184600_audit_log_append_only.sql
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/tests/audit_log_append_only.sql
+      - name: Verify independent monitor scheduler (disabled, no network)
+        run: |
+          set -euo pipefail
+          DB="postgresql://postgres:postgres@127.0.0.1:55322/postgres"
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261220024500_hnbgu_independent_scheduler.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/tests/hnbgu_independent_scheduler.sql
