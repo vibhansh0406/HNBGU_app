@@ -50,7 +50,8 @@ object SmartAgenda {
             assignments.filter {
                 it.sectionKey == profile.sectionKey && !it.isCompleted && it.title.isNotBlank() &&
                     it.dueDateEpochMillis > 0 && it.dueDateFormatted.isNotBlank() &&
-                    (it.audienceJson == null || AudienceTarget.fromJson(it.audienceJson)?.matches(profile) == true)
+                    (AudienceTarget.fromJson(it.audienceJson)?.takeIf { target -> target.isValid() }
+                        ?.matches(profile) != false)
             }.forEach { assignment ->
                 val date = Instant.ofEpochMilli(assignment.dueDateEpochMillis).atZone(now.zone).toLocalDate()
                 if (date > horizon || (date < today && !assignment.isAddedToPersonalList)) return@forEach
