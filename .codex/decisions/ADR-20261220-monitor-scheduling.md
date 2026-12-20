@@ -1,7 +1,7 @@
 # ADR — independent scheduling for HNBGU ingestion
 
-Status: proposed (founder approval and production cutover required; no live
-scheduler change in the fetch-hardening PR).
+Status: approved for draft implementation on 20 December 2026. Production
+cutover, secure credential provisioning, and observation remain separate gates.
 
 ## Evidence
 
@@ -41,7 +41,7 @@ The only outbound dispatch destination is the fixed GitHub REST API workflow.
 
 ## Verification and rollout gates
 
-1. Review this ADR and authorize the migration separately. Preserve existing
+1. Review and authorize the live migration/cutover separately. Preserve existing
    runner and student/owner authorization.
 2. Test the extensions and migrations in a disposable database; exercise
    missing credentials, HTTP failure, accepted-but-not-started requests,
@@ -74,3 +74,42 @@ References:
 - https://supabase.com/docs/guides/database/extensions/pg_net
 - https://supabase.com/docs/guides/database/vault
 - https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event
+
+## Operational runbook (after reviewed migration and workflow merge)
+
+The migration creates a disabled singleton and the five-minute cron job. Confirm
+its state with the owner's SQL Editor (do not query decrypted secrets or queue
+headers). Provision a fine-grained GitHub personal access token restricted to
+this repository, with Actions write permission, in Vault under the exact name
+`campusone_monitor_actions_dispatch_token`; set an expiration and rotate it
+before expiry. Never paste the credential into a chat or commit it. The default
+GitHub schedule remains independent of this credential.
+
+**One-shot diagnostic:** after migration and new workflow are on main:
+```sql
+update campusone_monitor_private.dispatch_state
+set enabled=true, mode='diagnostic', next_attempt_at=null
+where singleton and pending_request_id is null;
+select campusone_monitor_private.dispatch_tick();
+```
+Confirm the dispatch completes in GitHub in diagnostic mode, and observe
+`last_outcome`, `last_http_status` in the singleton. A diagnostic automatically
+disarms after enqueue; future ticks reconcile the response. No notice writes.
+
+**Enable production:** only after the diagnostic succeeds and founder authorizes:
+```sql
+update campusone_monitor_private.dispatch_state
+set enabled=true, mode='production', next_attempt_at=null
+where singleton and pending_request_id is null;
+```
+Inspect the singleton status and compare with actual runner starts in the
+Terminus monitor. Do not expose private dispatcher tables via PostgREST.
+To pause new dispatches, update `enabled=false`; to pause all production
+ingestion also set the existing GitHub variable
+`CAMPUSONE_HNBGU_INGESTION_PAUSED=true`. Requests already accepted by GitHub
+may still be queued. Check active workflows before considering cutover complete.
+
+Automatic jobs recheck latest actual production telemetry after GitHub runner
+queueing. A recent run or an active heartbeat skips ingestion. If the database
+is unavailable, the guard fails closed rather than publishing untracked.
+Explicit owner production dispatches retain their existing semantics.
