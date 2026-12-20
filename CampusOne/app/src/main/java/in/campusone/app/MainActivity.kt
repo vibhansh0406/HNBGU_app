@@ -4,6 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import `in`.campusone.app.ui.components.C1CommandPalette
 import `in`.campusone.app.ui.components.C1NavRail
 import `in`.campusone.app.ui.components.LocalOpenCommandPalette
+import `in`.campusone.app.ui.screens.LocalUnreadNotificationCount
 import `in`.campusone.app.ui.components.c1GlobalShortcuts
 import `in`.campusone.app.ui.components.rememberAppCommands
 import `in`.campusone.app.ui.theme.C1WindowSize
@@ -592,7 +593,8 @@ fun CampusOneRoot(
         C1NavDestination(Icons.Filled.MenuBook, Icons.Filled.MenuBook, stringResource(R.string.nav_more), unreadNotifications)
     )
     val railMode = LocalWindowSize.current != C1WindowSize.COMPACT
-    CompositionLocalProvider(LocalOpenCommandPalette provides { paletteOpen = true }) {
+    CompositionLocalProvider(LocalOpenCommandPalette provides { paletteOpen = true },
+        LocalUnreadNotificationCount provides unreadNotifications) {
         Row(
             modifier = Modifier
                 .fillMaxSize()

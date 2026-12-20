@@ -1,6 +1,9 @@
 package `in`.campusone.app.ui.screens
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import `in`.campusone.app.ui.motion.LocalReducedMotion
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
@@ -37,10 +40,14 @@ internal fun NoticeSharedHost(
     targetId: String?,
     content: @Composable (openId: String?) -> Unit
 ) {
+    val reducedMotion = LocalReducedMotion.current
     SharedTransitionLayout {
         AnimatedContent(
             targetState = targetId,
-            transitionSpec = { fadeIn(tween(180, delayMillis = 40)) togetherWith fadeOut(tween(140)) },
+            transitionSpec = {
+                if (reducedMotion) EnterTransition.None togetherWith ExitTransition.None
+                else fadeIn(tween(180, delayMillis = 40)) togetherWith fadeOut(tween(140))
+            },
             label = "noticeSharedHost"
         ) { openId ->
             CompositionLocalProvider(

@@ -2,14 +2,11 @@ package `in`.campusone.app.service
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import androidx.hilt.navigation.compose.hiltViewModel
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import dagger.hilt.android.AndroidEntryPoint
@@ -18,7 +15,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import `in`.campusone.app.MainActivity
 import `in`.campusone.app.R
 import `in`.campusone.app.data.remote.AuthManager
 import `in`.campusone.app.data.remote.SupabaseSyncRepository
@@ -259,34 +255,20 @@ class CampusFirebaseMessagingService : FirebaseMessagingService() {
             else -> NotificationChannels.NOTICES
         }
 
-        val intent = Intent(this, MainActivity::class.java).apply {
-            action = "in.campusone.app.NOTIFICATION_CLICK"
-            // Extras alone are ignored by PendingIntent identity matching.
-            data = android.net.Uri.Builder().scheme("campusone").authority("inbox")
-                .appendPath(java.util.UUID.nameUUIDFromBytes(dedupeKey.toByteArray()).toString())
-                .build()
-            putExtra("target_type", targetType)
-            putExtra("target_id", targetId)
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-
-        val pendingIntent = PendingIntent.getActivity(
-            this,
-            0,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
+        val categoryLabel = getString(when (category) {
+            NotificationCategory.ANNOUNCEMENT -> R.string.nav_notices
+            NotificationCategory.NOTICE -> R.string.nav_notices
+            NotificationCategory.EXAM -> R.string.inbox_exams
+            NotificationCategory.ASSIGNMENT -> R.string.inbox_deadlines
+            NotificationCategory.STUDY_MATERIAL -> R.string.inbox_study
+            NotificationCategory.ADMIN_ALERT -> R.string.push_admin
+            else -> R.string.inbox_update
+        })
+        val pendingIntent = campusNotificationIntent(this, dedupeKey, targetType, targetId)
         val notification = NotificationCompat.Builder(this, channelId)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(title)
-            .setContentText(body)
+            .campusPresentation(this, channelId, title, body, categoryLabel, pendingIntent)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
-            .setOnlyAlertOnce(true)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            .setAutoCancel(true)
-            .setContentIntent(pendingIntent)
             .setCategory(when (category) {
                 NotificationCategory.ANNOUNCEMENT -> NotificationCompat.CATEGORY_EVENT
                 NotificationCategory.NOTICE -> NotificationCompat.CATEGORY_MESSAGE
