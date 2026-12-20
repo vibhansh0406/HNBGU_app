@@ -17,6 +17,7 @@ import `in`.campusone.app.data.remote.SupabaseClient
 import `in`.campusone.app.data.remote.SupabaseSyncRepository
 import `in`.campusone.app.data.sync.SyncPolicy
 import `in`.campusone.app.data.sync.SyncStateStore
+import `in`.campusone.app.data.sync.TimetableSnapshotValidator
 import `in`.campusone.app.data.local.entity.AcademicCalendarEventEntity
 import `in`.campusone.app.data.local.entity.AttendanceLogEntity
 import `in`.campusone.app.data.local.entity.NoticeEntity
@@ -280,18 +281,24 @@ class CoreCampusRepository @Inject constructor(
             if (audience?.isValid() == true) audience.matches(profile)
             else (map["section_key"] as? String) != "global"
         }
+        if (visibleTimetable.any { !TimetableSnapshotValidator.isValid(it) }) {
+            // Incomplete upstream data is not an empty timetable. Keep Room
+            // intact and retry instead of showing made-up day or class times.
+            if (strict) throw IllegalStateException("Published timetable contains incomplete class data")
+            return false
+        }
         val slots = visibleTimetable.map { map ->
             TimetableSlotEntity(
-                id = map["id"] as? String ?: "slot_${System.currentTimeMillis()}",
+                id = map["id"] as String,
                 sectionKey = sectionKey,
                 subjectId = map["subject_id"] as? String ?: "",
                 subjectName = map["subject_name"] as? String ?: "",
                 subjectCode = map["subject_code"] as? String ?: "",
                 teacherName = "",
                 roomNumber = map["room_number"] as? String ?: "",
-                dayOfWeek = (map["day_of_week"] as? Number)?.toInt() ?: 1,
-                startTime = map["start_time"] as? String ?: "09:00",
-                endTime = map["end_time"] as? String ?: "10:00",
+                dayOfWeek = (map["day_of_week"] as Number).toInt(),
+                startTime = map["start_time"] as String,
+                endTime = map["end_time"] as String,
                 isElective = map["is_elective"] == true,
                 updatedAtMillis = System.currentTimeMillis(),
                 audienceJson = AudienceTarget.fromRemote(map["audience"])?.toJson()
