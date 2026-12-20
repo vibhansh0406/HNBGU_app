@@ -66,7 +66,7 @@ jobs:
           python -m pip install --disable-pip-version-check requests beautifulsoup4 pypdf pdfplumber pymupdf pytesseract
       - name: Test monitor logic
         working-directory: scripts
-        run: python -m unittest -v test_hnbgu_monitor.py test_hnbgu_academic_documents.py test_hnbgu_ai_calendar.py test_hnbgu_ai_router.py test_hnbgu_content_router.py
+        run: python -m unittest -v test_hnbgu_source_fetch.py test_hnbgu_source_index.py test_hnbgu_monitor.py test_hnbgu_academic_documents.py test_hnbgu_ai_calendar.py test_hnbgu_ai_router.py test_hnbgu_content_router.py
       - name: Validate live official HNBGU listing pages (read-only)
         if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'diagnostic')
         working-directory: scripts
