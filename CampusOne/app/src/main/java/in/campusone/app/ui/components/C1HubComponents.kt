@@ -39,9 +39,7 @@ import `in`.campusone.app.ui.motion.pressScale
 import `in`.campusone.app.ui.theme.C1Depth
 import `in`.campusone.app.ui.theme.C1Radius
 import `in`.campusone.app.ui.theme.C1Spacing
-import `in`.campusone.app.ui.theme.C1WindowSize
 import `in`.campusone.app.ui.theme.c1Depth
-import `in`.campusone.app.ui.theme.windowSize
 
 /**
  * More-hub building blocks. The hub is a finder, not a poster: profile strip, one search
@@ -153,74 +151,25 @@ fun HubSearchEntry(
     }
 }
 
-/** Grid of compact tiles. 2 columns on phones, 3 on small tablets, 4 on large. */
+/** A group of related destinations with their current counts. */
 @Composable
-fun HubTileGrid(
+fun HubFeatureGroup(
     items: List<HubTileItem>,
     tint: Color,
     modifier: Modifier = Modifier
 ) {
-    val columns = when (windowSize) {
-        C1WindowSize.COMPACT -> 2
-        C1WindowSize.MEDIUM -> 3
-        else -> 4
-    }
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
-    ) {
-        items.chunked(columns).forEach { rowItems ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
-            ) {
-                rowItems.forEach { item ->
-                    HubTile(item = item, tint = tint, modifier = Modifier.weight(1f))
-                }
-                repeat(columns - rowItems.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun HubTile(item: HubTileItem, tint: Color, modifier: Modifier = Modifier) {
-    C1SurfaceCard(
+    HubGroupCard(
         modifier = modifier,
-        onClick = item.onClick,
-        contentPadding = PaddingValues(C1Spacing.md)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(C1Radius.sm)
-                .background(tint.copy(alpha = 0.12f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = item.icon,
-                contentDescription = null,
+        rows = items.map { item ->
+            HubRowItem(
+                title = item.title,
+                subtitle = item.subtitle,
+                icon = item.icon,
                 tint = tint,
-                modifier = Modifier.size(22.dp)
+                onClick = item.onClick
             )
         }
-        Spacer(Modifier.size(C1Spacing.md))
-        Text(
-            text = item.title,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-        Text(
-            text = item.subtitle,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
+    )
 }
 
 /** Settings-style grouped list: one card, hairline dividers, no nested cards. */
@@ -275,7 +224,7 @@ private fun HubGroupRow(row: HubRowItem) {
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = if (row.tint == null) MaterialTheme.colorScheme.onSurface else tint,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             if (row.subtitle != null) {
@@ -283,7 +232,7 @@ private fun HubGroupRow(row: HubRowItem) {
                     text = row.subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }

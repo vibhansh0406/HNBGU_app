@@ -41,6 +41,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
+import `in`.campusone.app.R
 import `in`.campusone.app.ui.viewmodel.AdminViewModel
 import `in`.campusone.app.ui.components.CampusVideoPlayer
 import `in`.campusone.app.ui.components.campusVideoEmbedUrl
@@ -59,6 +61,7 @@ fun SuperAdminMonitorTerminalScreen(
 ) {
     var selectedRunId by rememberSaveable { mutableStateOf("") }
     var itemFilter by rememberSaveable { mutableStateOf("ALL") }
+    var reviewExpanded by rememberSaveable { mutableStateOf(false) }
 
     val selectedId = selectedRunId.ifBlank { state.monitorSelectedRunId }
     val selectedRun = state.monitorRuns.firstOrNull { it["id"]?.toString() == selectedId }
@@ -129,8 +132,50 @@ fun SuperAdminMonitorTerminalScreen(
         item {
             RunnerStatusCard(
                 run = selectedRun,
+                isLatest = selectedRun != null && selectedRun.text("id") == state.monitorRuns.firstOrNull()?.text("id"),
                 refreshAt = state.monitorLastRefreshAt
             )
+        }
+
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.monitor_review_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                if (state.academicReviewQueue.isNotEmpty()) {
+                    Text(
+                        stringResource(if (state.academicReviewQueue.size >= 24) R.string.monitor_review_latest_limited else R.string.monitor_review_loaded),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ReviewQueueMetric(stringResource(R.string.monitor_review_unassigned), reviewNeedsAssignment, MaterialTheme.colorScheme.errorContainer, Modifier.weight(1f))
+                        ReviewQueueMetric(stringResource(R.string.monitor_review_assigned), reviewInProgress, MaterialTheme.colorScheme.secondaryContainer, Modifier.weight(1f))
+                        ReviewQueueMetric(stringResource(R.string.monitor_review_submitted), reviewSubmitted, MaterialTheme.colorScheme.tertiaryContainer, Modifier.weight(1f))
+                    }
+                    TextButton(onClick = { reviewExpanded = !reviewExpanded }) {
+                        Text(stringResource(if (reviewExpanded) R.string.monitor_review_hide else R.string.monitor_review_show))
+                    }
+                } else {
+                    Text(
+                        stringResource(when {
+                            state.monitorLoading -> R.string.monitor_review_loading
+                            state.monitorError != null -> R.string.monitor_review_unavailable
+                            else -> R.string.monitor_review_empty
+                        }),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+        if (reviewExpanded) {
+            items(state.academicReviewQueue, key = { it.text("id") }) { proposal ->
+                AcademicReviewCard(
+                    item = proposal,
+                    moderators = state.academicReviewModerators,
+                    onAssign = viewModel::assignAcademicReview,
+                    onResolve = { id, feedback -> viewModel.resolveAcademicReview(id, feedback) },
+                    onDismiss = { viewModel.dismissAcademicReview(proposal.text("id")) }
+                )
+            }
         }
 
         selectedRun?.let { run ->
@@ -259,40 +304,6 @@ fun SuperAdminMonitorTerminalScreen(
         }
 
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Academic items awaiting review", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(
-                    "AI failures and uncertain extractions stay private. Assign each item to an approved course Moderator, review their findings, then resolve it after the official data is handled.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                ReviewQueueMetric("Unassigned", reviewNeedsAssignment, MaterialTheme.colorScheme.errorContainer, Modifier.weight(1f))
-                ReviewQueueMetric("With moderators", reviewInProgress, MaterialTheme.colorScheme.secondaryContainer, Modifier.weight(1f))
-                ReviewQueueMetric("Submitted", reviewSubmitted, MaterialTheme.colorScheme.tertiaryContainer, Modifier.weight(1f))
-            }
-        }
-        if (state.academicReviewQueue.isEmpty()) {
-            item { Text("No pending academic review items.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        } else {
-            items(state.academicReviewQueue, key = { it.text("id") }) { proposal ->
-                AcademicReviewCard(
-                    item = proposal,
-                    moderators = state.academicReviewModerators,
-                    onAssign = viewModel::assignAcademicReview,
-                    onResolve = { id, feedback -> viewModel.resolveAcademicReview(id, feedback) },
-                    onDismiss = { viewModel.dismissAcademicReview(proposal.text("id")) }
-                )
-            }
-        }
-
-        item {
             Text(
                 "Schedule target: every 20 minutes. GitHub Actions may start late; this screen reads persisted run records, not a permanent 24/7 process.",
                 style = MaterialTheme.typography.labelSmall,
@@ -304,7 +315,7 @@ fun SuperAdminMonitorTerminalScreen(
 }
 
 @Composable
-private fun RunnerStatusCard(run: Map<String, Any>?, refreshAt: Long) {
+private fun RunnerStatusCard(run: Map<String, Any>?, isLatest: Boolean, refreshAt: Long) {
     val uriHandler = LocalUriHandler.current
     if (run == null) {
         ElevatedCard(modifier = Modifier.fillMaxWidth()) {
@@ -317,15 +328,20 @@ private fun RunnerStatusCard(run: Map<String, Any>?, refreshAt: Long) {
     }
     val status = run.text("status")
     val heartbeat = run.long("heartbeat_at")
-    val age = if (heartbeat > 0) System.currentTimeMillis() - heartbeat else Long.MAX_VALUE
-    val displayStatus = when {
-        status == "RUNNING" && age > 15 * 60 * 1000 -> "STALE HEARTBEAT"
-        status == "RUNNING" -> "RUNNING"
-        status == "FAILED" -> "FAILED"
-        status == "PARTIAL" -> "PARTIAL"
-        status == "SUCCESS" -> "SUCCESS"
-        age > 35 * 60 * 1000 -> "LATE / NO RECENT RUN"
-        else -> status.ifBlank { "UNKNOWN" }
+    val freshness = monitorFreshness(
+        status = status,
+        isLatest = isLatest,
+        startedAt = run.long("started_at"),
+        finishedAt = run.long("finished_at"),
+        heartbeatAt = heartbeat,
+        now = System.currentTimeMillis()
+    )
+    val freshnessLabel = when (freshness) {
+        MonitorFreshness.HISTORICAL -> stringResource(R.string.monitor_historical_run)
+        MonitorFreshness.STALE_HEARTBEAT -> stringResource(R.string.monitor_stale_heartbeat)
+        MonitorFreshness.LATE -> stringResource(R.string.monitor_no_recent_run)
+        MonitorFreshness.UNKNOWN -> stringResource(R.string.monitor_unknown_freshness)
+        MonitorFreshness.RUNNING, MonitorFreshness.RECENT -> null
     }
     val trigger = run.text("trigger_type").uppercase()
     val aiProviders = (run["ai_providers_configured"] as? List<*>)
@@ -345,7 +361,15 @@ private fun RunnerStatusCard(run: Map<String, Any>?, refreshAt: Long) {
         colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("RUNNER STATUS  /  $displayStatus", fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
+            Text("RUNNER STATUS  /  ${status.ifBlank { "UNKNOWN" }}", fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
+            freshnessLabel?.let {
+                Text(
+                    it,
+                    color = if (freshness == MonitorFreshness.HISTORICAL) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
             Text("Started: ${formatMonitorTime(run.long("started_at"))}", style = MaterialTheme.typography.bodySmall)
             Text("Last heartbeat: ${formatMonitorTime(heartbeat)}", style = MaterialTheme.typography.bodySmall)
             if (run.long("finished_at") > 0) {

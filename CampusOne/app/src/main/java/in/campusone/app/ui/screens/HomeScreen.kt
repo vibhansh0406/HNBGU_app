@@ -80,6 +80,8 @@ import `in`.campusone.app.ui.components.C1SectionHeader
 import `in`.campusone.app.ui.components.C1StatusChip
 import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.C1Tone
+import `in`.campusone.app.ui.components.HubGroupCard
+import `in`.campusone.app.ui.components.HubRowItem
 import `in`.campusone.app.ui.theme.C1Motion
 import `in`.campusone.app.ui.theme.C1Radius
 import `in`.campusone.app.ui.theme.C1Spacing
@@ -112,8 +114,6 @@ fun HomeScreen(
     unreadNotifications: Int = 0
 ) {
     val ws = windowSize
-    val isCompact = ws == C1WindowSize.COMPACT
-
     val homeListState = androidx.compose.foundation.lazy.rememberLazyListState()
     Column(
         modifier = Modifier
@@ -157,10 +157,7 @@ fun HomeScreen(
                     )
                 }
             }
-            item {
-                TodaySchedulePreview(uiState = uiState, onOpenTimetable = onOpenTimetable)
-            }
-            item {
+            item(key = "notices") {
                 AnnouncementsSection(
                     uiState = uiState,
                     dataRefreshError = dataRefreshError,
@@ -169,20 +166,23 @@ fun HomeScreen(
                     onRetryRefresh = onRetryRefresh
                 )
             }
+            if (nextThreeDeadlines.isNotEmpty() || nextUpcomingExam != null) {
+                item(key = "deadlines") {
+                    AtAGlanceSection(
+                        deadlines = nextThreeDeadlines,
+                        exam = nextUpcomingExam,
+                        onOpenMore = onOpenMore
+                    )
+                }
+            }
+            item(key = "today") {
+                TodaySchedulePreview(uiState = uiState, onOpenTimetable = onOpenTimetable)
+            }
             if (campusEvents.any { it.isApproved && it.eventEpochMillis >= System.currentTimeMillis() }) {
                 item {
                     CampusBuzzSection(
                         events = campusEvents,
                         onOpenEvents = { onOpenMore(MoreSubScreen.EVENTS_CLUBS) }
-                    )
-                }
-            }
-            if (nextThreeDeadlines.isNotEmpty() || nextUpcomingExam != null) {
-                item {
-                    AtAGlanceSection(
-                        deadlines = nextThreeDeadlines,
-                        exam = nextUpcomingExam,
-                        onOpenMore = onOpenMore
                     )
                 }
             }
@@ -197,14 +197,15 @@ fun HomeScreen(
 private fun HomeHeader(
     uiState: CoreUiState
 ) {
-    val firstName = uiState.profile.name.trim().substringBefore(" ").ifBlank { "Student" }
-    val academicYear = when {
-        uiState.profile.semester in 1..2 -> "1st Year"
-        uiState.profile.semester in 3..4 -> "2nd Year"
-        uiState.profile.semester in 5..6 -> "3rd Year"
-        uiState.profile.semester in 7..8 -> "4th Year"
-        else -> "${uiState.profile.semester}th Year"
-    }
+    val firstName = uiState.profile.name.trim().substringBefore(" ")
+        .ifBlank { stringResource(R.string.home_student) }
+    val context = listOfNotNull(
+        uiState.profile.courseName.takeIf { it.isNotBlank() },
+        uiState.profile.semester.takeIf { it > 0 }?.let { stringResource(R.string.cal_semester, it) },
+        uiState.profile.section.takeIf { it.isNotBlank() }?.let {
+            stringResource(R.string.home_profile_section, it)
+        }
+    ).joinToString(" · ")
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -219,19 +220,11 @@ private fun HomeHeader(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Text(
-                text = academicYear,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = extendedColors.brandForeground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = "${uiState.profile.courseName} • Semester ${uiState.profile.semester} • Section ${uiState.profile.section}",
+            if (context.isNotBlank()) Text(
+                text = context,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -427,9 +420,8 @@ private fun TodaySchedulePreview(
     val entries = uiState.todaySchedule.take(3)
     Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
         FlagshipSectionTitle(
-            title = "Today's schedule",
-            subtitle = if (uiState.todaySchedule.isEmpty()) "Your day at a glance" else "${uiState.todaySchedule.size} scheduled sessions",
-            action = "Full timetable",
+            title = stringResource(R.string.home_today_schedule),
+            action = stringResource(R.string.timetable_title),
             onAction = onOpenTimetable
         )
         C1SurfaceCard(
@@ -471,10 +463,10 @@ private fun TodaySchedulePreview(
                                 Text("${slot.subjectCode} · ${slot.roomNumber}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             when (evaluated.state) {
-                                SlotLiveState.ONGOING -> FlagshipPill("Live")
-                                SlotLiveState.UP_NEXT -> FlagshipPill("Up next", background = MaterialTheme.colorScheme.tertiaryContainer, foreground = MaterialTheme.colorScheme.onTertiaryContainer)
-                                SlotLiveState.COMPLETED -> FlagshipPill("Done", background = MaterialTheme.colorScheme.surfaceVariant, foreground = MaterialTheme.colorScheme.onSurfaceVariant)
-                                SlotLiveState.UPCOMING_LATER -> FlagshipPill("Later", background = MaterialTheme.colorScheme.surfaceVariant, foreground = MaterialTheme.colorScheme.onSurfaceVariant)
+                                SlotLiveState.ONGOING -> FlagshipPill(stringResource(R.string.home_slot_live))
+                                SlotLiveState.UP_NEXT -> FlagshipPill(stringResource(R.string.cal_up_next), background = MaterialTheme.colorScheme.tertiaryContainer, foreground = MaterialTheme.colorScheme.onTertiaryContainer)
+                                SlotLiveState.COMPLETED -> FlagshipPill(stringResource(R.string.home_slot_done), background = MaterialTheme.colorScheme.surfaceVariant, foreground = MaterialTheme.colorScheme.onSurfaceVariant)
+                                SlotLiveState.UPCOMING_LATER -> Unit
                             }
                         }
                         if (index != entries.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -498,9 +490,8 @@ private fun CampusBuzzSection(
     if (upcoming.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
         FlagshipSectionTitle(
-            title = "Campus buzz",
-            subtitle = "Verified events from your campus",
-            action = "Explore all",
+            title = stringResource(R.string.home_upcoming_events),
+            action = stringResource(R.string.home_view_all),
             onAction = onOpenEvents
         )
         upcoming.forEach { event ->
@@ -558,7 +549,6 @@ private fun AttendanceSummaryCard(
                 health = insight.health,
                 size = 90.dp,
                 strokeWidth = 10.dp,
-                label = "Overall",
                 targetPercentage = insight.targetPercentage
             )
         }
@@ -568,92 +558,30 @@ private fun AttendanceSummaryCard(
 private data class HomeQuickAction(
     val icon: ImageVector,
     val labelRes: Int,
-    val descriptionRes: Int,
     val screen: MoreSubScreen
 )
 
 @Composable
 private fun QuickActionsSection(onOpenMore: (MoreSubScreen) -> Unit) {
-    val ws = windowSize
-    // Keep the phone dashboard compact; widen the grid only when space is available.
-    val cols = when (ws) {
-        C1WindowSize.COMPACT -> 2
-        C1WindowSize.MEDIUM -> 3
-        else -> 4
-    }
-
     val actions = listOf(
-        HomeQuickAction(Icons.AutoMirrored.Filled.Assignment, R.string.qa_assignments, R.string.qa_assignments_desc, MoreSubScreen.ASSIGNMENTS),
-        HomeQuickAction(Icons.AutoMirrored.Filled.EventNote, R.string.qa_exams, R.string.qa_exams_desc, MoreSubScreen.EXAMS_SYLLABUS),
-        HomeQuickAction(Icons.Filled.MenuBook, R.string.qa_notes, R.string.qa_notes_desc, MoreSubScreen.NOTES_PYQ),
-        HomeQuickAction(Icons.Default.Search, R.string.qa_lost_found, R.string.qa_lost_found_desc, MoreSubScreen.LOST_FOUND),
-        HomeQuickAction(Icons.Default.ContactPhone, R.string.qa_directory, R.string.qa_directory_desc, MoreSubScreen.DIRECTORY)
+        HomeQuickAction(Icons.AutoMirrored.Filled.Assignment, R.string.qa_assignments, MoreSubScreen.ASSIGNMENTS),
+        HomeQuickAction(Icons.AutoMirrored.Filled.EventNote, R.string.qa_exams, MoreSubScreen.EXAMS_SYLLABUS),
+        HomeQuickAction(Icons.Filled.MenuBook, R.string.qa_notes, MoreSubScreen.NOTES_PYQ),
+        HomeQuickAction(Icons.Default.Search, R.string.qa_lost_found, MoreSubScreen.LOST_FOUND),
+        HomeQuickAction(Icons.Default.ContactPhone, R.string.qa_directory, MoreSubScreen.DIRECTORY)
     )
 
     Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
         C1SectionHeader(
             title = stringResource(R.string.home_quick_actions)
         )
-        actions.chunked(cols).forEach { rowActions ->
-            Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                rowActions.forEach { action ->
-                    QuickActionTile(
-                        action = action,
-                        modifier = Modifier.weight(1f),
-                        onOpenMore = onOpenMore
-                    )
-                }
-                repeat((cols - rowActions.size).coerceAtLeast(0)) {
-                    Spacer(modifier = Modifier.weight(1f))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun QuickActionTile(
-    action: HomeQuickAction,
-    modifier: Modifier = Modifier,
-    onOpenMore: (MoreSubScreen) -> Unit
-) {
-    val iconColor = MaterialTheme.colorScheme.secondary
-
-    C1SurfaceCard(
-        modifier = modifier.heightIn(min = 92.dp),
-        onClick = { onOpenMore(action.screen) },
-        contentPadding = PaddingValues(horizontal = C1Spacing.md, vertical = C1Spacing.md),
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(C1Spacing.sm),
-            horizontalAlignment = Alignment.Start
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(C1Radius.tile)
-                    .background(iconColor.copy(alpha = 0.10f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = action.icon,
-                    contentDescription = null,
-                    tint = iconColor,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-            Text(
-                text = stringResource(action.labelRes),
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                minLines = 2,
-                overflow = TextOverflow.Ellipsis
+        HubGroupCard(rows = actions.map { action ->
+            HubRowItem(
+                title = stringResource(action.labelRes),
+                icon = action.icon,
+                onClick = { onOpenMore(action.screen) }
             )
-        }
+        })
     }
 }
 
