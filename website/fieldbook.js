@@ -154,9 +154,7 @@
     mm.add({desktop:'(min-width: 961px)',mobile:'(max-width: 960px)',reduce:'(prefers-reduced-motion: reduce)'}, context=>{
       if(context.conditions.reduce)return;
       gsap.fromTo('.hero-copy',{opacity:.78,y:14},{opacity:1,y:0,duration:.55,ease:'power2.out',clearProps:'opacity,transform'});
-      gsap.fromTo('.scene-photo',{scale:1.025},{scale:1.085,duration:.65,ease:'power2.out'});
       if(context.conditions.desktop) {
-        gsap.to('.scene-photo',{scale:1.16,scrollTrigger:{trigger:'.hero-visual',start:'top 25%',end:'bottom top',scrub:.4}});
         const stories=qa('.story');
         stories.slice(0,-1).forEach((story,i)=>gsap.to(story,{scale:.96,opacity:.91,scrollTrigger:{trigger:stories[i+1],start:'top 72%',end:'top 155px',scrub:.45}}));
       }
