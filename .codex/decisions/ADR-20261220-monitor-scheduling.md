@@ -14,17 +14,20 @@ recorded source timeouts on different official listing URLs. Run 558 fetched
 
 Use Supabase Cron (pg_cron) as an independent, durable dispatcher; retain the
 existing Python runner for PDF extraction, OCR, validation and publication.
-The hosted database exposes pg_cron and pg_net as available extensions; neither
-was installed at investigation time. Vault is already installed. No new paid
+The hosted database exposes pg_cron and http as available extensions; neither
+was installed at investigation time. Vault is already installed. Initial pg_net
+CI showed platform-owned queue grants could not be safely revoked by the migration role;
+use the bounded HTTP extension instead to avoid persisting a credential in that queue. No new paid
 service, mobile secret, or public endpoint is needed.
 
 Every five minutes, a small transaction checks whether a production cycle is
 due (20 minutes since the previous start), has an active workflow, or has a
-recent accepted dispatch awaiting startup. Only if due, enqueue a GitHub
-workflow_dispatch HTTP POST through pg_net for the fixed main-branch monitor.
-Persist request ID, timestamps, and response status (not request headers or
-response body). A successful HTTP response is a dispatch acceptance, not proof
-of a successful ingestion. Reconcile asynchronously with monitor telemetry.
+recent accepted dispatch awaiting startup. Only if due, make a GitHub
+workflow_dispatch HTTPS POST via the HTTP extension with a 10-second total
+timeout and five-second connect timeout for the fixed main-branch monitor.
+Persist timestamps and status only (not headers or body). A successful HTTP
+response is a dispatch acceptance, not proof of successful ingestion. Compare
+with monitor telemetry on each subsequent tick.
 Use a singleton locked state row; suppress duplicate dispatches and bound
 retries. Retry transport/429/5xx failures with backoff; surface 401/403 and
 missing Vault credential as configuration errors without a busy loop.
@@ -71,7 +74,7 @@ do not run stress tests against production without approval.
 
 References:
 - https://supabase.com/docs/guides/cron/quickstart
-- https://supabase.com/docs/guides/database/extensions/pg_net
+- https://supabase.com/docs/guides/database/extensions/http
 - https://supabase.com/docs/guides/database/vault
 - https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event
 
@@ -89,18 +92,18 @@ GitHub schedule remains independent of this credential.
 ```sql
 update campusone_monitor_private.dispatch_state
 set enabled=true, mode='diagnostic', next_attempt_at=null
-where singleton and pending_request_id is null;
+where singleton;
 select campusone_monitor_private.dispatch_tick();
 ```
 Confirm the dispatch completes in GitHub in diagnostic mode, and observe
 `last_outcome`, `last_http_status` in the singleton. A diagnostic automatically
-disarms after enqueue; future ticks reconcile the response. No notice writes.
+disarms after its dispatch attempt. No notice writes.
 
 **Enable production:** only after the diagnostic succeeds and founder authorizes:
 ```sql
 update campusone_monitor_private.dispatch_state
 set enabled=true, mode='production', next_attempt_at=null
-where singleton and pending_request_id is null;
+where singleton;
 ```
 Inspect the singleton status and compare with actual runner starts in the
 Terminus monitor. Do not expose private dispatcher tables via PostgREST.
