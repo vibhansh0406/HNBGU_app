@@ -25,8 +25,9 @@ from bs4 import BeautifulSoup
 from hnbgu_academic_documents import dates_in_text, extract_academic_events, extract_pdf_text_with_ocr
 from hnbgu_ai_calendar import extract_events_with_ai
 from hnbgu_content_router import extract_academic_content
+from hnbgu_source_fetch import (SourceFetcher, SourceTooLarge, SourceResponse, allowed_url,
+                                BASE_DOMAIN, USER_AGENT)
 
-BASE_DOMAIN = "hnbgu.ac.in"
 DISCOVERY_SEEDS = (
     "https://www.hnbgu.ac.in/index.php/sitemap",
     "https://www.hnbgu.ac.in/",
@@ -54,12 +55,11 @@ BUCKET = "hnbgu-official-documents"
 MAX_PDF_BYTES = 24 * 1024 * 1024
 MAX_ITEMS_PER_SOURCE = 20
 MAX_DYNAMIC_SOURCE_PAGES = 16
-SOURCE_FETCH_WORKERS = 4
+SOURCE_FETCH_WORKERS = 3
 ARCHIVE_WINDOW_DAYS = 180
 _HEARTBEAT_LAST_WRITE = 0.0
 _EVENT_BATCHES: dict[tuple[str, str], list[dict]] = {}
 _EVENT_LAST_FLUSH: dict[tuple[str, str], float] = {}
-USER_AGENT = "CampusOneAcademicMonitor/1.0 (+https://github.com/vibhansh0406/HNBGU_app)"
 SESSION = requests.Session()
 SESSION.headers.update({"User-Agent": USER_AGENT, "Accept": "text/html,application/pdf;q=0.9,*/*;q=0.8"})
 # Retry transient upstream and Supabase failures. POSTs here are safe to retry:
@@ -75,25 +75,7 @@ ADAPTER = HTTPAdapter(max_retries=RETRY_POLICY, pool_connections=10, pool_maxsiz
 SESSION.mount("https://", ADAPTER)
 SESSION.mount("http://", ADAPTER)
 
-PDF_RETRY_POLICY = Retry(
-    total=2, connect=2, read=1, status=2, backoff_factor=0.4,
-    respect_retry_after_header=True,
-    status_forcelist=(408, 425, 429, 500, 502, 503, 504),
-    allowed_methods=frozenset({"GET"}),
-    raise_on_status=False,
-)
-PDF_ADAPTER = HTTPAdapter(max_retries=PDF_RETRY_POLICY, pool_connections=4, pool_maxsize=4)
-PDF_SESSION = requests.Session()
-PDF_SESSION.headers.update({"User-Agent": USER_AGENT, "Accept": "application/pdf,*/*;q=0.8"})
-PDF_SESSION.mount("https://", PDF_ADAPTER)
-
-
-def allowed_url(url: str) -> bool:
-    parsed = urlparse(url)
-    host = (parsed.hostname or "").lower()
-    return parsed.scheme == "https" and (
-        host == BASE_DOMAIN or host.endswith("." + BASE_DOMAIN)
-    )
+SOURCE_FETCHER = SourceFetcher()
 
 
 VIDEO_HOSTS = ("youtube.com", "youtu.be", "youtube-nocookie.com", "vimeo.com", "dailymotion.com", "dai.ly")
@@ -128,15 +110,10 @@ def canonical_url(url: str) -> str:
     return urlunparse(("https", host, path, "", parsed.query, ""))
 
 
-def fetch(url: str, timeout: int = 35) -> requests.Response:
-    if not allowed_url(url):
-        raise ValueError(f"Refusing non-HNBGU URL: {url}")
-    response = SESSION.get(url, timeout=timeout, allow_redirects=True, stream=True)
-    if not allowed_url(response.url):
-        response.close()
-        raise ValueError("HNBGU URL redirected outside the official university domain")
-    response.raise_for_status()
-    return response
+def fetch(url: str, timeout: int = 35) -> SourceResponse:
+    # Cache only successful public page reads for this invocation, including the
+    # discovery scan. All body reads are retried by the bounded source transport.
+    return SOURCE_FETCHER.fetch(url, read_timeout=min(timeout, 25), cache=True)
 
 
 def is_relevant_source(url: str, label: str = "") -> bool:
@@ -550,7 +527,7 @@ def discover_source_pages() -> list[str]:
 
     def inspect_seed(seed: str, depth: int = 0) -> None:
         nonlocal discovery_failures
-        if seed in visited_sitemaps or depth > 2:
+        if seed in visited_sitemaps or depth > 2 or len(visited_sitemaps) >= 8:
             return
         visited_sitemaps.add(seed)
         response = None
@@ -1655,31 +1632,16 @@ def should_retry_private_pdf_attachment(linked_url: str, previous: dict | None) 
 
 
 def download_pdf(url: str) -> bytes | None:
-    if not allowed_url(url):
-        raise ValueError(f"Refusing non-HNBGU PDF URL: {url}")
-    response = PDF_SESSION.get(
-        url, timeout=(10, 25), allow_redirects=True, stream=True
-    )
     try:
-        if not allowed_url(response.url):
-            raise ValueError("HNBGU PDF URL redirected outside the official university domain")
-        response.raise_for_status()
-        content_type = response.headers.get("Content-Type", "").lower()
-        if "pdf" not in content_type and ".pdf" not in urlparse(url).path.lower():
-            return None
-        chunks, total = [], 0
-        for chunk in response.iter_content(64 * 1024):
-            if not chunk:
-                continue
-            total += len(chunk)
-            if total > MAX_PDF_BYTES:
-                print(f"SKIP oversized PDF ({total} bytes): {url}")
-                return None
-            chunks.append(chunk)
-        data = b"".join(chunks)
-        return data if data.startswith(b"%PDF") else None
-    finally:
-        response.close()
+        response = SOURCE_FETCHER.fetch(url, max_bytes=MAX_PDF_BYTES,
+                                        read_timeout=25, budget_seconds=85)
+    except SourceTooLarge:
+        print(f"SKIP oversized PDF: {url}")
+        return None
+    content_type = response.headers.get("Content-Type", "").lower()
+    if "pdf" not in content_type and ".pdf" not in urlparse(url).path.lower():
+        return None
+    return response.content if response.content.startswith(b"%PDF") else None
 
 
 STORAGE_UPLOAD_MAX_ATTEMPTS = 4
@@ -3216,7 +3178,7 @@ def validate_sources() -> int:
     except Exception as exc:
         failures += 1
         print(f"ERROR validating dynamic discovery: {exc}")
-    source_pages = list(dict.fromkeys(source_pages))[:25]
+    source_pages = list(dict.fromkeys(source_pages))
     print(f"Validating {len(source_pages)} fixed/discovered source pages concurrently (bounded CI smoke test)")
     # Match production's bounded parallel fetch strategy; sequential CI validation
     # can otherwise spend many minutes waiting on unrelated slow university pages.
