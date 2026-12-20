@@ -48,6 +48,9 @@ data class CommunityUiState(
     val comments: List<CommunityComment> = emptyList(),
     val notifications: List<AppNotification> = emptyList(),
     val unreadNotificationCount: Int = 0,
+    val notificationsRefreshing: Boolean = false,
+    val notificationsLoaded: Boolean = false,
+    val notificationsError: Boolean = false,
     val hasMore: Boolean = true,
     val isSyncing: Boolean = false
 )
@@ -65,6 +68,7 @@ class CommunityViewModel @Inject constructor(
     private val _messages = MutableSharedFlow<String>()
     val messages = _messages.asSharedFlow()
 
+    private var notificationRefreshJob: kotlinx.coroutines.Job? = null
     private val selectedPostId = MutableStateFlow<String?>(null)
 
 
@@ -81,18 +85,16 @@ class CommunityViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            prefs.userProfile.distinctUntilChangedBy { it.uid }.collect { profile ->
-                _uiState.update { it.copy(profile = profile) }
+            prefs.userProfile.distinctUntilChangedBy { it.uid }.collectLatest { profile ->
+                notificationRefreshJob?.cancel()
+                notificationRefreshJob = null
+                _uiState.update { it.copy(profile = profile, notifications = emptyList(),
+                    notificationsRefreshing = false, notificationsLoaded = false, notificationsError = false) }
                 if (profile.uid.isNotBlank()) {
                     refreshNotifications()
-                }
-            }
-        }
-        viewModelScope.launch {
-            prefs.userProfile.distinctUntilChangedBy { it.uid }.collectLatest { profile ->
-                if (profile.uid.isBlank()) return@collectLatest
-                repository.observeNotifications(profile.uid).collect { notifications ->
-                    _uiState.update { it.copy(notifications = notifications) }
+                    repository.observeNotifications(profile.uid).collect { notifications ->
+                        _uiState.update { if (it.profile.uid == profile.uid) it.copy(notifications = notifications) else it }
+                    }
                 }
             }
         }
@@ -247,10 +249,16 @@ class CommunityViewModel @Inject constructor(
 
     fun refreshNotifications() {
         val uid = _uiState.value.profile.uid
-        if (uid.isBlank()) return
-        viewModelScope.launch {
-            repository.refreshNotifications(uid)
-                .onFailure { _messages.emit(it.message ?: "Could not refresh notifications.") }
+        if (uid.isBlank() || notificationRefreshJob?.isActive == true) return
+        notificationRefreshJob = viewModelScope.launch {
+            _uiState.update { it.copy(notificationsRefreshing = true, notificationsError = false) }
+            val result = repository.refreshNotifications(uid)
+            _uiState.update {
+                if (it.profile.uid != uid) it else it.copy(
+                    notificationsRefreshing = false, notificationsLoaded = true,
+                    notificationsError = result.isFailure
+                )
+            }
         }
     }
 
