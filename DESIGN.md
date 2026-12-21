@@ -206,4 +206,4 @@ One record per class (slot key `tHHmm`). Tapping the selected status clears it. 
 
 ## Home section colors
 
-The next-class hero remains Evergreen. Attendance uses muted blue, notices amber, agenda violet and campus events rose. Use the paired light and dark colors in `HomeSectionColors` for surfaces, icon wells and borders. Preserve semantic colors for attendance health, overdue items and notification priority. Quick actions use the corresponding section accent on their icons. Keep labels and icons visible so color never carries meaning alone.
+Use solid Evergreen for the next-class hero when a class is available. Keep attendance, notices, agenda and campus event cards on the theme surface with subtle borders. Use neutral icon wells and text for secondary actions. Reserve Evergreen containers for the live class and selected controls. Keep attendance health, overdue dates and notice priority in their existing semantic colors. Apply the same hierarchy in light and dark themes.

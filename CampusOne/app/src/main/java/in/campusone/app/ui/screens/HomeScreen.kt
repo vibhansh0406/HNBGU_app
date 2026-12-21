@@ -70,8 +70,7 @@ import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.C1Tone
 import `in`.campusone.app.ui.components.HubGroupCard
 import `in`.campusone.app.ui.components.HubRowItem
-import `in`.campusone.app.ui.theme.HomeSection
-import `in`.campusone.app.ui.theme.homeSectionColors
+import `in`.campusone.app.ui.theme.homeSurfaceColors
 import `in`.campusone.app.ui.theme.C1Radius
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.motion.sessionEntrance
@@ -243,9 +242,8 @@ private fun SmartAgendaSection(
     val entries = remember(uiState.profile, uiState.allTimetableSlots, assignments, exams, now) {
         SmartAgenda.build(uiState.profile, uiState.allTimetableSlots, assignments, exams, now)
     }
-    val palette = homeSectionColors(HomeSection.AGENDA)
-    val timetablePalette = homeSectionColors(HomeSection.TIMETABLE)
-    val noticePalette = homeSectionColors(HomeSection.NOTICES)
+    val palette = homeSurfaceColors()
+    val timetablePalette = homeSurfaceColors(active = true)
     val today = now.toLocalDate()
     val dateFormat = DateTimeFormatter.ofPattern("EEE, d MMM", Locale.getDefault())
     Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
@@ -286,9 +284,8 @@ private fun SmartAgendaSection(
                     horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
                 ) {
                     val accent = when (entry.kind) {
-                        AgendaKind.CLASS -> timetablePalette
-                        AgendaKind.ASSIGNMENT -> palette
-                        AgendaKind.EXAM -> noticePalette
+                        AgendaKind.CLASS -> if (entry.isLive) timetablePalette else palette
+                        AgendaKind.ASSIGNMENT, AgendaKind.EXAM -> palette
                     }
                     Box(Modifier.size(40.dp).clip(C1Radius.md).background(accent.well),
                         contentAlignment = Alignment.Center) {
@@ -321,7 +318,7 @@ private fun CampusBuzzSection(
             .take(2)
     }
     if (upcoming.isEmpty()) return
-    val palette = homeSectionColors(HomeSection.EVENTS)
+    val palette = homeSurfaceColors()
     Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
         FlagshipSectionTitle(
             title = stringResource(R.string.home_upcoming_events),
@@ -360,7 +357,7 @@ private fun AttendanceSummaryCard(
 ) {
     val scheme = MaterialTheme.colorScheme
     val hasData = insight.health != AttendanceHealth.NO_DATA
-    val palette = homeSectionColors(HomeSection.ATTENDANCE)
+    val palette = homeSurfaceColors()
     C1SurfaceCard(onClick = onClick, containerColor = palette.surface, borderColor = palette.border,
         contentPadding = PaddingValues(C1Spacing.lg)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
@@ -409,16 +406,9 @@ private fun QuickActionsSection(onOpenMore: (MoreSubScreen) -> Unit) {
             title = stringResource(R.string.home_quick_actions)
         )
         HubGroupCard(rows = actions.map { action ->
-            val section = when (action.screen) {
-                MoreSubScreen.ASSIGNMENTS, MoreSubScreen.NOTES_PYQ -> HomeSection.AGENDA
-                MoreSubScreen.EXAMS_SYLLABUS -> HomeSection.NOTICES
-                MoreSubScreen.LOST_FOUND -> HomeSection.EVENTS
-                else -> HomeSection.ATTENDANCE
-            }
             HubRowItem(
                 title = stringResource(action.labelRes),
                 icon = action.icon,
-                tint = homeSectionColors(section).ink,
                 onClick = { onOpenMore(action.screen) }
             )
         })
@@ -434,7 +424,7 @@ private fun AnnouncementsSection(
     onRetryRefresh: () -> Unit
 ) {
     val hairline = extendedColors.hairline
-    val palette = homeSectionColors(HomeSection.NOTICES)
+    val palette = homeSurfaceColors()
     val visibleNotices = remember(uiState.notices) {
         uiState.notices
             .sortedWith(
