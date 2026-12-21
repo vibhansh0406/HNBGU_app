@@ -3,15 +3,16 @@ package `in`.campusone.app.ui.screens
 import `in`.campusone.app.ui.theme.c1ScreenBackground
 import `in`.campusone.app.ui.motion.c1Tilt
 import `in`.campusone.app.ui.motion.c1ScrollParallax
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import `in`.campusone.app.ui.theme.C1WindowSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -22,9 +23,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -32,15 +31,11 @@ import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.ContactPhone
 import androidx.compose.material.icons.automirrored.filled.EventNote
 import androidx.compose.material.icons.filled.MenuBook
-import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Badge
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -54,7 +49,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,40 +58,30 @@ import `in`.campusone.app.data.local.entity.AssignmentEntity
 import `in`.campusone.app.data.local.entity.CampusEventEntity
 import `in`.campusone.app.data.local.entity.ExamEntity
 import `in`.campusone.app.domain.model.NoticeItem
-import `in`.campusone.app.domain.model.TimetableSlot
 import `in`.campusone.app.domain.usecase.AttendanceHealth
 import `in`.campusone.app.domain.usecase.AttendanceInsight
-import `in`.campusone.app.domain.usecase.SlotLiveState
 import `in`.campusone.app.ui.components.AnimatedAttendanceRing
-import `in`.campusone.app.ui.components.C1Avatar
 import `in`.campusone.app.ui.components.C1Banner
-import `in`.campusone.app.ui.components.C1Button
-import `in`.campusone.app.ui.components.C1ButtonIntent
 import `in`.campusone.app.ui.components.C1EmptyState
 import `in`.campusone.app.ui.components.C1ErrorState
 import `in`.campusone.app.ui.components.C1SkeletonRows
 import `in`.campusone.app.ui.components.C1SectionHeader
-import `in`.campusone.app.ui.components.C1StatusChip
 import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.C1Tone
 import `in`.campusone.app.ui.components.HubGroupCard
 import `in`.campusone.app.ui.components.HubRowItem
-import `in`.campusone.app.ui.theme.C1Motion
 import `in`.campusone.app.ui.theme.C1Radius
 import `in`.campusone.app.ui.theme.C1Spacing
-import `in`.campusone.app.ui.theme.C1WindowSize
 import `in`.campusone.app.ui.motion.sessionEntrance
 import `in`.campusone.app.ui.theme.extendedColors
 import `in`.campusone.app.ui.theme.windowSize
 import `in`.campusone.app.ui.viewmodel.CoreUiState
 import java.text.SimpleDateFormat
-import java.time.DayOfWeek
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
 import `in`.campusone.app.domain.usecase.AgendaKind
 import `in`.campusone.app.domain.usecase.SmartAgenda
-import java.time.format.TextStyle
 import java.util.Date
 import java.util.Locale
 
@@ -151,16 +135,24 @@ fun HomeScreen(
                 }
             }
             item(key = "hero") {
-                Box(Modifier.sessionEntrance("home.hero", 1).c1ScrollParallax(homeListState, itemIndex = 1).c1Tilt()) {
-                    NextClassHero(uiState = uiState, onOpenTimetable = onOpenTimetable)
-                }
-            }
-            item(key = "att") {
-                Box(Modifier.sessionEntrance("home.att", 2)) {
-                    AttendanceSummaryCard(
-                        insight = uiState.overallInsight,
-                        onClick = onOpenAttendance
-                    )
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val wide = ws != C1WindowSize.COMPACT && maxWidth >= 640.dp && LocalDensity.current.fontScale <= 1.3f
+                    val hero = Modifier.sessionEntrance("home.hero", 1)
+                        .c1ScrollParallax(homeListState, itemIndex = 1).c1Tilt()
+                    val attendance = Modifier.sessionEntrance("home.att", 2)
+                    if (wide) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(C1Spacing.lg)) {
+                            Box(Modifier.weight(1.1f).then(hero)) { NextClassHero(uiState, onOpenTimetable) }
+                            Box(Modifier.weight(1f).then(attendance)) {
+                                AttendanceSummaryCard(uiState.overallInsight, onOpenAttendance)
+                            }
+                        }
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.lg)) {
+                            Box(hero) { NextClassHero(uiState, onOpenTimetable) }
+                            Box(attendance) { AttendanceSummaryCard(uiState.overallInsight, onOpenAttendance) }
+                        }
+                    }
                 }
             }
             item(key = "notices") {
@@ -212,6 +204,7 @@ private fun HomeHeader(
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = stringResource(R.string.home_greeting, firstName),
+                modifier = Modifier.semantics { heading() },
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -225,187 +218,6 @@ private fun HomeHeader(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-        }
-    }
-}
-
-@Composable
-private fun NextClassCard(
-    uiState: CoreUiState,
-    onOpenTimetable: () -> Unit
-) {
-    val ws = windowSize
-    val next = uiState.nextClass
-    val heroSlotId = next?.slot?.id
-        ?: uiState.todaySchedule.firstOrNull { it.state == SlotLiveState.ONGOING }?.slot?.id
-    val laterToday = remember(uiState.todaySchedule, heroSlotId) {
-        uiState.todaySchedule
-            .filter { it.state != SlotLiveState.COMPLETED && it.slot.id != heroSlotId }
-            .take(3)
-    }
-
-    C1SurfaceCard(
-        onClick = onOpenTimetable,
-        modifier = Modifier.fillMaxWidth(),
-        containerColor = MaterialTheme.colorScheme.primaryContainer,
-        contentPadding = PaddingValues(C1Spacing.xxl)
-    ) {
-        Column(
-            modifier = Modifier
-                .animateContentSize(
-                    animationSpec = tween(
-                        durationMillis = C1Motion.normalMillis,
-                        easing = C1Motion.emphasizedEasing
-                    )
-                )
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Schedule,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = stringResource(
-                            if (next?.isOngoing == true) R.string.ongoing_class_badge
-                            else R.string.next_class_badge
-                        ),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                }
-                if (next != null) {
-                    Text(
-                        text = when {
-                            !next.isToday -> "${dayShort(next.slot)} ${next.slot.startTime}"
-                            next.isOngoing -> stringResource(R.string.now_label)
-                            else -> stringResource(R.string.starts_in_min, next.minutesUntilStart)
-                        },
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(C1Spacing.md))
-            if (next != null) {
-                Text(
-                    text = next.slot.subjectName,
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(C1Spacing.xs))
-                Text(
-                    text = "${next.slot.startTime} – ${next.slot.endTime} • ${next.slot.roomNumber}",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.9f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            } else {
-                Text(
-                    text = stringResource(R.string.no_more_classes_today),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-                Spacer(modifier = Modifier.height(C1Spacing.xs))
-                Text(
-                    text = stringResource(R.string.home_view_timetable_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                )
-            }
-
-            if (laterToday.isNotEmpty()) {
-                HorizontalDivider(
-                    modifier = Modifier.padding(vertical = C1Spacing.md),
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.14f)
-                )
-                Text(
-                    text = stringResource(R.string.home_later_today),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f)
-                )
-                // Adaptive grid: 1 column on compact, 2+ on larger
-                val cols = if (ws == C1WindowSize.COMPACT) 1 else 2
-                if (cols == 1) {
-                    laterToday.forEach { evaluated ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = C1Spacing.sm),
-                            horizontalArrangement = Arrangement.spacedBy(C1Spacing.md),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = evaluated.slot.startTime,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                            )
-                            Text(
-                                text = evaluated.slot.subjectName,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Text(
-                                text = evaluated.slot.roomNumber,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
-                                maxLines = 1
-                            )
-                        }
-                    }
-                } else {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)
-                    ) {
-                        laterToday.forEach { evaluated ->
-                            Column(
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(
-                                    text = evaluated.slot.startTime,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                                )
-                                Text(
-                                    text = evaluated.slot.subjectName,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = evaluated.slot.roomNumber,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    }
-                }
-            }
         }
     }
 }
@@ -534,34 +346,30 @@ private fun AttendanceSummaryCard(
     insight: AttendanceInsight,
     onClick: () -> Unit
 ) {
-    C1SurfaceCard(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(C1Spacing.xl),
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.attendance_overall),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
+    val scheme = MaterialTheme.colorScheme
+    val hasData = insight.health != AttendanceHealth.NO_DATA
+    C1SurfaceCard(onClick = onClick, contentPadding = PaddingValues(C1Spacing.lg)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
+            if (hasData) {
+                AnimatedAttendanceRing(
+                    percentage = insight.currentPercentage, health = insight.health,
+                    size = if (LocalDensity.current.fontScale > 1.15f) 104.dp else 84.dp,
+                    strokeWidth = 7.dp, targetPercentage = insight.targetPercentage
                 )
-                Spacer(modifier = Modifier.height(C1Spacing.xs))
-                SmartCalculatorBanner(insight = insight)
             }
-            Spacer(modifier = Modifier.width(C1Spacing.lg))
-            AnimatedAttendanceRing(
-                percentage = insight.currentPercentage,
-                health = insight.health,
-                size = 90.dp,
-                strokeWidth = 10.dp,
-                targetPercentage = insight.targetPercentage
-            )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+                Text(stringResource(R.string.attendance_page_title),
+                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                if (hasData) Text(stringResource(R.string.attendance_target, insight.targetPercentage),
+                    style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                if (!hasData || LocalDensity.current.fontScale <= 1.15f) SmartCalculatorBanner(insight)
+            }
+            Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = scheme.primary, modifier = Modifier.size(20.dp))
+        }
+        if (hasData && LocalDensity.current.fontScale > 1.15f) {
+            Spacer(Modifier.height(C1Spacing.sm))
+            SmartCalculatorBanner(insight)
         }
     }
 }
@@ -604,7 +412,6 @@ private fun AnnouncementsSection(
     onOpenNotices: () -> Unit,
     onRetryRefresh: () -> Unit
 ) {
-    val ws = windowSize
     val hairline = extendedColors.hairline
     val visibleNotices = remember(uiState.notices) {
         uiState.notices
@@ -676,7 +483,8 @@ private fun AnnouncementsSection(
                 }
                 C1SurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
-                    containerColor = MaterialTheme.colorScheme.surface
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentPadding = PaddingValues(0.dp)
                 ) {
                     Column {
                         visibleNotices.forEachIndexed { index, notice ->
@@ -700,115 +508,30 @@ private fun NoticePreview(
     notice: NoticeItem,
     onOpenNotice: (String) -> Unit
 ) {
-    val dateFormat = remember { SimpleDateFormat("d MMM", Locale.getDefault()) }
-
+    val locale = LocalConfiguration.current.locales[0]
+    val date = remember(locale, notice.createdAtMillis) {
+        SimpleDateFormat("d MMM", locale).format(Date(notice.createdAtMillis))
+    }
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onOpenNotice(notice.id) }
-            .padding(C1Spacing.lg)
-            .semantics(mergeDescendants = true) {},
+        modifier = Modifier.fillMaxWidth().clickable { onOpenNotice(notice.id) }
+            .heightIn(min = 48.dp).padding(C1Spacing.lg),
         verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)
-        ) {
-            if (notice.isPinned) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.PushPin,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Text(
-                        text = stringResource(R.string.home_pinned),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.weight(1f))
-            if (!notice.isRead) {
-                Box(
-                    modifier = Modifier
-                        .size(6.dp)
-                        .background(MaterialTheme.colorScheme.secondary, CircleShape)
-                )
-            }
-            Text(
-                text = dateFormat.format(Date(notice.createdAtMillis)),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-            )
+        Row(verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+            NoticeLabels(notice, Modifier.weight(1f))
+            Text(date, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text(
-            text = notice.title,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-        Text(
-            text = notice.body,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-        Text(
-            text = "${notice.authorName} • ${notice.authorRole.name}",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Text(notice.title, style = MaterialTheme.typography.titleMedium,
+            fontWeight = if (notice.isRead) FontWeight.Medium else FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        if (notice.authorName.isNotBlank()) Text(notice.authorName, style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
-private fun dayShort(slot: TimetableSlot): String =
-    DayOfWeek.of(slot.dayOfWeek.coerceIn(1, 7))
-        .getDisplayName(TextStyle.SHORT, Locale.getDefault())
-
 @Composable
 fun SmartCalculatorBanner(insight: AttendanceInsight) {
-    val extended = extendedColors
-    val (text, color) = when (insight.health) {
-        AttendanceHealth.NO_DATA ->
-            stringResource(R.string.no_classes_recorded) to MaterialTheme.colorScheme.onSurfaceVariant
-        AttendanceHealth.SAFE ->
-            stringResource(
-                R.string.bunk_safe,
-                insight.classesCanMissSafely,
-                insight.targetPercentage
-            ) to extended.success
-        AttendanceHealth.ON_EDGE ->
-            stringResource(
-                R.string.bunk_on_edge,
-                insight.targetPercentage
-            ) to extended.warning
-        AttendanceHealth.WARNING, AttendanceHealth.CRITICAL ->
-            if (insight.classesMustAttendToRecover == Int.MAX_VALUE) {
-                stringResource(R.string.att2_target_unreachable) to MaterialTheme.colorScheme.error
-            } else {
-                stringResource(
-                    R.string.bunk_recover,
-                    insight.classesMustAttendToRecover,
-                    insight.targetPercentage
-                ) to MaterialTheme.colorScheme.error
-            }
-    }
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodyMedium,
-        fontWeight = FontWeight.SemiBold,
-        color = color
-    )
+    Text(attendanceAdvice(insight), style = MaterialTheme.typography.bodyMedium,
+        fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
 }

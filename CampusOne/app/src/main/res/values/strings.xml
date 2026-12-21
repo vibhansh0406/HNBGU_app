@@ -623,4 +623,17 @@
     <string name="home_agenda_class">Class</string>
     <string name="home_agenda_assignment">Deadline</string>
     <string name="home_agenda_exam">Exam</string>
+
+    <string name="day_classes_progress">Today · %1$d of %2$d classes done</string>
+    <string name="day_upcoming">Up next · %1$s</string>
+    <string name="day_schedule">Schedule</string>
+    <string name="day_weekly">Weekly</string>
+    <string name="day_grid">Grid</string>
+    <string name="day_calendar">Calendar</string>
+    <string name="day_attendance_readout">Attendance %1$s</string>
+    <string name="day_protect_target">Attend the next class to stay on target.</string>
+    <string name="day_timetable_missing">No saved timetable yet</string>
+    <string name="day_retry_schedule">Pull down to refresh or check again later.</string>
+    <string name="day_no_class_hint">See Schedule for the rest of the week.</string>
+    <string name="day_clear_category">Clear category filter</string>
 </resources>

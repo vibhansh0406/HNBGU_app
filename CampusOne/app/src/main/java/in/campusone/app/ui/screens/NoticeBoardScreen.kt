@@ -55,6 +55,8 @@ import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -289,13 +291,37 @@ fun NoticeBoardScreen(
                             }
                         } else null
                     )
-                    C1TextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        label = stringResource(R.string.notices_search_hint),
-                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp)) }
-                    )
-
+                    var categoryExpanded by remember { mutableStateOf(false) }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                        C1TextField(
+                            value = query,
+                            onValueChange = { query = it },
+                            label = stringResource(R.string.notices_search_hint),
+                            modifier = Modifier.weight(1f),
+                            leadingIcon = { Icon(Icons.Default.Search, null, modifier = Modifier.size(20.dp)) }
+                        )
+                        Box {
+                            IconButton(
+                                onClick = { categoryExpanded = true },
+                                modifier = Modifier.size(48.dp).clip(C1Radius.control)
+                                    .background(if (selectedCategory == null) MaterialTheme.colorScheme.surfaceVariant
+                                        else MaterialTheme.colorScheme.primary)
+                            ) {
+                                Icon(Icons.Default.Tune, stringResource(R.string.notice_composer_category),
+                                    tint = if (selectedCategory == null) MaterialTheme.colorScheme.onSurfaceVariant
+                                        else MaterialTheme.colorScheme.onPrimary)
+                            }
+                            DropdownMenu(expanded = categoryExpanded, onDismissRequest = { categoryExpanded = false }) {
+                                DropdownMenuItem(text = { Text(stringResource(R.string.notices_filter_all)) },
+                                    onClick = { selectedCategory = null; categoryExpanded = false })
+                                noticeCategories.forEach { category ->
+                                    DropdownMenuItem(text = { Text(noticeCategoryLabel(category)) },
+                                        onClick = { selectedCategory = category; categoryExpanded = false })
+                                }
+                            }
+                        }
+                    }
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                         items(NoticeFilter.entries) { choice ->
                             val label = stringResource(when (choice) {
@@ -312,25 +338,13 @@ fun NoticeBoardScreen(
                             )
                         }
                     }
-                    var categoryExpanded by remember { mutableStateOf(false) }
-                    Box {
-                        C1Button(
-                            text = (selectedCategory?.let { noticeCategoryLabel(it) }
-                                ?: stringResource(R.string.notice_composer_category)) + " ▾",
-                            onClick = { categoryExpanded = true },
-                            intent = C1ButtonIntent.TONAL
-                        )
-                        DropdownMenu(expanded = categoryExpanded, onDismissRequest = { categoryExpanded = false }) {
-                            DropdownMenuItem(text = { Text(stringResource(R.string.notices_filter_all)) },
-                                onClick = { selectedCategory = null; categoryExpanded = false })
-                            noticeCategories.forEach { category ->
-                                DropdownMenuItem(text = { Text(noticeCategoryLabel(category)) },
-                                    onClick = { selectedCategory = category; categoryExpanded = false })
-                            }
+                    selectedCategory?.let { category ->
+                        TextButton(onClick = { selectedCategory = null }) {
+                            Text(noticeCategoryLabel(category))
+                            Spacer(Modifier.width(C1Spacing.sm))
+                            Icon(Icons.Default.Close, stringResource(R.string.day_clear_category), Modifier.size(18.dp))
                         }
                     }
-
-
                 }
             }
 
@@ -410,6 +424,36 @@ fun NoticeBoardScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun NoticeLabels(notice: NoticeItem, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    FlowRow(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)
+    ) {
+        if (!notice.isRead) {
+            Text(stringResource(R.string.notifications_unread),
+                Modifier.clip(C1Radius.sm).background(scheme.primary)
+                    .padding(horizontal = C1Spacing.sm, vertical = C1Spacing.xs),
+                style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
+                color = scheme.onPrimary)
+        }
+        Row(Modifier.padding(vertical = C1Spacing.xs), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+            if (notice.isPinned) Icon(Icons.Default.PushPin, stringResource(R.string.home_pinned),
+                modifier = Modifier.size(16.dp), tint = scheme.primary)
+            Text(noticeCategoryLabel(notice.category), style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold, color = scheme.primary)
+        }
+        if (notice.priority == "HIGH" || notice.priority == "URGENT") {
+            C1StatusChip(noticePriorityLabel(notice.priority),
+                tone = if (notice.priority == "URGENT") C1Tone.DANGER else C1Tone.WARNING)
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 private fun NoticeListCard(
@@ -421,14 +465,14 @@ private fun NoticeListCard(
     var showContentActions by remember(notice.id) { mutableStateOf(false) }
     var confirmDelete by remember(notice.id) { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
-    val readLabel = stringResource(if (notice.isRead) R.string.inbox_read else R.string.notifications_unread)
-    val important = notice.priority == "HIGH" || notice.priority == "URGENT"
+    val readLabel = stringResource(R.string.inbox_read)
     val moderate = canModerateContent && onModerateContent != null
     C1SurfaceCard(
-        modifier = Modifier.fillMaxWidth().semantics { stateDescription = readLabel },
+        modifier = Modifier.fillMaxWidth().semantics { if (notice.isRead) stateDescription = readLabel },
         onClick = if (moderate) null else onClick,
-        containerColor = if (notice.isRead) scheme.surface else scheme.surfaceContainerLow,
-        depth = C1Depth.Flat,
+        containerColor = scheme.surface,
+        borderColor = if (notice.isRead) scheme.outlineVariant else scheme.primaryContainer,
+        depth = if (notice.isRead) C1Depth.Flat else C1Depth.Raised,
         contentPadding = PaddingValues(C1Spacing.lg)
     ) {
         Column(
@@ -438,24 +482,7 @@ private fun NoticeListCard(
             verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                FlowRow(
-                    modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs),
-                    verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)
-                ) {
-                    if (notice.isPinned) Icon(Icons.Default.PushPin, stringResource(R.string.home_pinned),
-                        modifier = Modifier.size(16.dp), tint = scheme.primary)
-                    Text(noticeCategoryLabel(notice.category), style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold, color = scheme.primary)
-                    if (important) C1StatusChip(noticePriorityLabel(notice.priority),
-                        tone = if (notice.priority == "URGENT") C1Tone.DANGER else C1Tone.WARNING)
-                }
-                if (!notice.isRead) {
-                    Spacer(Modifier.width(C1Spacing.sm))
-                    Box(Modifier.size(8.dp).background(scheme.primary, CircleShape))
-                    Spacer(Modifier.width(C1Spacing.xs))
-                    Text(readLabel, color = scheme.primary, style = MaterialTheme.typography.labelMedium)
-                }
+                NoticeLabels(notice, Modifier.weight(1f))
                 if (moderate) Box {
                     IconButton(onClick = { showContentActions = true }) {
                         Icon(Icons.Default.MoreVert, stringResource(R.string.notice_actions))
@@ -474,7 +501,7 @@ private fun NoticeListCard(
                     }
                 }
             }
-            Text(notice.title, style = MaterialTheme.typography.titleMedium,
+            Text(notice.title, style = MaterialTheme.typography.titleLarge,
                 fontWeight = if (notice.isRead) FontWeight.SemiBold else FontWeight.Bold,
                 color = scheme.onSurface, maxLines = 3, overflow = TextOverflow.Ellipsis)
             if (notice.body.isNotBlank() && notice.body.trim() != notice.title.trim()) {
@@ -496,7 +523,7 @@ private fun NoticeListCard(
                 val image = notice.attachmentType == AttachmentType.IMAGE
                 Row(
                     modifier = Modifier.fillMaxWidth().clip(C1Radius.tile).background(scheme.surfaceVariant)
-                        .padding(horizontal = C1Spacing.md, vertical = C1Spacing.sm),
+                        .heightIn(min = 48.dp).padding(horizontal = C1Spacing.md, vertical = C1Spacing.sm),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)
                 ) {
