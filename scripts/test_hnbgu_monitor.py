@@ -99,7 +99,12 @@ class HnbguMonitorTests(unittest.TestCase):
         from unittest.mock import Mock
         from monitor_study_drafts import verify_pdf_topic
         url = "https://hnbgu.ac.in/sites/default/files/geology.pdf"
-        with patch("hnbgu_source_fetch.SourceFetcher.fetch") as fetch, patch("pdfplumber.open") as pdf:
+        # The Android parser job intentionally omits the monitor PDF stack.
+        # Supply a fake parser boundary so the same source checks run in both jobs.
+        from unittest.mock import MagicMock
+        parser = MagicMock()
+        with patch("hnbgu_source_fetch.SourceFetcher.fetch") as fetch, patch.dict("sys.modules", {"pdfplumber": parser}):
+            pdf = parser.open
             for bad in ("https://example.invalid/test.pdf", url + "?redirect=1", url.replace("geology", "%2e%2e/geology")):
                 with self.assertRaises(ValueError):
                     verify_pdf_topic(bad, "Igneous rocks")
