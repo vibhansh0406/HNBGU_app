@@ -329,6 +329,33 @@ class SupabaseSyncRepository @Inject constructor(
         return rows to more
     }
 
+    suspend fun ownerSecurityPage(uid: String, before: Long?, id: String?): OwnerSecurityPage {
+        check(uid.isNotBlank() && currentUserId == uid)
+        val args = mutableMapOf<String, Any>()
+        if (before != null && id != null) {
+            args["p_before"] = before
+            args["p_id"] = id
+        }
+        val response = supabaseClient.rpc("owner_security_page", args)
+        check(response.isSuccess && currentUserId == uid)
+        val data = response.data as? Map<*, *> ?: error("Missing security inbox")
+        val raw = data["rows"] as? org.json.JSONArray ?: error("Missing security alerts")
+        val rows = (0 until raw.length()).map { index ->
+            val row = raw.getJSONObject(index)
+            OwnerSecurityAlert(row.getString("id"), row.getString("kind"), row.getString("title"),
+                row.getString("detail"), row.getLong("created_at"),
+                if (row.isNull("read_at")) null else row.getLong("read_at"))
+        }
+        return OwnerSecurityPage(rows, data["more"] == true)
+    }
+
+    suspend fun markOwnerSecurityRead(uid: String, id: String): Boolean {
+        check(uid.isNotBlank() && currentUserId == uid)
+        val result = supabaseClient.rpc("owner_security_mark_read", mapOf("p_id" to id))
+        return result.isSuccess && currentUserId == uid &&
+            (result.data == true || result.data == "true")
+    }
+
     suspend fun downloadOwnerOverview(uid: String): OwnerOverview {
         check(uid.isNotBlank() && currentUserId == uid)
         val response = supabaseClient.rpc("campusone_owner_overview")

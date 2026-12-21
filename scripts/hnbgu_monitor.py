@@ -2150,6 +2150,14 @@ def run() -> int:
         raise RuntimeError("SUPABASE_URL must be an HTTPS Supabase project URL")
 
     dry_run = "--dry-run" in sys.argv[1:]
+    # Dispatch independently of ingestion's freshness guard. Never send during diagnostics.
+    if not dry_run:
+        try:
+            from owner_security_push import deliver
+            sent, deferred = deliver(api_url, service_key)
+            print(f"Owner security push accepted={sent}, deferred={deferred}")
+        except Exception as exc:
+            print(f"WARNING owner security dispatch unavailable ({type(exc).__name__})")
     if not dry_run and os.environ.get("CAMPUSONE_AUTOMATIC_MONITOR", "").lower() == "true":
         latest = latest_production_run(SESSION, api_url, supabase_headers(service_key))
         if not should_start_automatic(latest, monitor_now_ms()):

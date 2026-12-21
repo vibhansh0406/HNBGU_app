@@ -559,6 +559,7 @@ fun CampusOneRoot(
             "PROFILE" -> MoreSubScreen.PROFILE
             "ADMIN" -> if (isStaff || coreState.profile.isActiveModerator) MoreSubScreen.ADMIN_PANEL else MoreSubScreen.NOTIFICATIONS
             "ROLE_REQUEST" -> if (isStaff) MoreSubScreen.SUPER_ADMIN_ROLES else MoreSubScreen.NOTIFICATIONS
+            "OWNER_SECURITY" -> MoreSubScreen.SUPER_ADMIN_SECURITY
             "ACADEMIC_REVIEW" -> if (isStaff || coreState.profile.isActiveModerator) MoreSubScreen.ACADEMIC_REVIEW_TASKS else MoreSubScreen.NOTIFICATIONS
             else -> MoreSubScreen.NOTIFICATIONS
         }

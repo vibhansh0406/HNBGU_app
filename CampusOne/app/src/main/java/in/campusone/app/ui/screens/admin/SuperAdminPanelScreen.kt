@@ -58,6 +58,7 @@ enum class SuperAdminSection(val route: String) {
     ANALYTICS("ANALYTICS"),
     ACADEMIC("ACADEMIC"),
     MONITOR("MONITOR"),
+    SECURITY("SECURITY"),
     NOTICES("NOTICES"),
     MODERATORS("MODERATORS"),
     OPERATIONS("OPERATIONS")
@@ -219,6 +220,9 @@ fun SuperAdminPanelScreen(
                 HubGroupCard(listOf(
                     HubRowItem(stringResource(R.string.owner_analytics), icon = Icons.Default.InsertChart) {
                         onOpenSection(SuperAdminSection.ANALYTICS)
+                    },
+                    HubRowItem(stringResource(R.string.owner_security_inbox), icon = Icons.Default.Shield) {
+                        onOpenSection(SuperAdminSection.SECURITY)
                     },
                     HubRowItem(stringResource(R.string.owner_logs), icon = Icons.Default.History) {
                         onOpenSection(SuperAdminSection.AUDIT)
