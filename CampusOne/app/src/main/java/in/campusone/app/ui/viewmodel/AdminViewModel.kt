@@ -826,6 +826,18 @@ class AdminViewModel @Inject constructor(
                 val selectedId = requested.takeIf { id -> id.isNotBlank() && runs.any { it["id"] == id } }
                     ?: runs.firstOrNull()?.get("id")?.toString().orEmpty()
 
+                // Publish the fresh run before loading its potentially slow details.
+                _uiState.update { current ->
+                    current.copy(
+                        monitorRuns = runs,
+                        monitorSelectedRunId = selectedId,
+                        monitorEvents = if (current.monitorSelectedRunId == selectedId) current.monitorEvents else emptyList(),
+                        monitorItems = if (current.monitorSelectedRunId == selectedId) current.monitorItems else emptyList(),
+                        monitorLoading = false,
+                        monitorLastRefreshAt = System.currentTimeMillis()
+                    )
+                }
+
                 // These panels are independent. A slow item trace must not blank the
                 // runner status or block event history from rendering.
                 val (eventsResult, itemsResult) = supervisorScope {

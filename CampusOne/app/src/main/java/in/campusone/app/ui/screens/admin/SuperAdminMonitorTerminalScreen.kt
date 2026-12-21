@@ -106,7 +106,9 @@ fun SuperAdminMonitorTerminalScreen(
                     )
                 }
                 TextButton(onClick = {
-                    viewModel.refreshMonitorTerminal(selectedRunId.takeIf { it.isNotBlank() })
+                    // A manual refresh always follows the newest run.
+                    if (selectedRunId.isNotBlank()) selectedRunId = ""
+                    else viewModel.refreshMonitorTerminal()
                     viewModel.refreshOwnerAcademicReviews()
                 }) {
                     Text("Refresh")
