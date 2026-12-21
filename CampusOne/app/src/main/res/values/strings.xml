@@ -754,4 +754,31 @@
     <string name="delivery_duplicate">This topic has already been requested for this PDF.</string>
     <string name="delivery_invalid">Request failed. Check the official PDF link, topic and connection.</string>
     <string name="delivery_failed_draft">Draft unavailable. Check the source and topic, or retry after AI service recovers.</string>
+
+    <!-- Super Admin push notification diagnostics -->
+    <string name="push_test_menu_title">Push notification tester</string>
+    <string name="push_test_menu_subtitle">Send a temporary test to this account only</string>
+    <string name="push_test_title">Push notification tester</string>
+    <string name="push_test_intro">Check CampusOne push delivery without sending anything to students, moderators or other campus accounts.</string>
+    <string name="push_test_recipient">Recipient</string>
+    <string name="push_test_recipient_value">Only this Super Admin account’s latest active Android device</string>
+    <string name="push_test_schedule">4 test notifications, 15 seconds apart</string>
+    <string name="push_test_cooldown">A 5-minute cooldown prevents repeated test runs.</string>
+    <string name="push_test_send">Send 4 test notifications</string>
+    <string name="push_test_confirmation_title">Send test notifications?</string>
+    <string name="push_test_confirmation_body">CampusOne will send four temporary notifications to the latest active Android device on this account. No campus audience will be used.</string>
+    <string name="push_test_cancel">Cancel</string>
+    <string name="push_test_confirm_send">Send tests</string>
+    <string name="push_test_sending">Sending the test notifications. Keep CampusOne open until the result appears.</string>
+    <string name="push_test_result_title">Test run result</string>
+    <string name="push_test_device_name">Device: %1$s</string>
+    <string name="push_test_accepted_count">Accepted by FCM: %1$d</string>
+    <string name="push_test_failed_count">Rejected by FCM: %1$d</string>
+    <string name="push_test_result_accepted">Notification %1$d accepted by FCM</string>
+    <string name="push_test_result_rejected">Notification %1$d rejected (%2$s)</string>
+    <string name="push_test_fcm_note">FCM acceptance confirms that Google accepted the send request. Check this phone to confirm the notification appears.</string>
+    <string name="push_test_owner_required">This diagnostic is restricted to the verified Super Admin account.</string>
+    <string name="push_test_error_detail">Could not complete the test: %1$s</string>
+    <string name="push_test_back">Back</string>
+
 </resources>
