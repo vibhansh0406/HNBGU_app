@@ -243,6 +243,7 @@ enum class MoreSubScreen {
     SUPER_ADMIN_ANALYTICS,
     SUPER_ADMIN_ACADEMIC,
     SUPER_ADMIN_MONITOR,
+    SUPER_ADMIN_PUSH_TEST,
     SUPER_ADMIN_SECURITY
 }
 
@@ -271,6 +272,7 @@ private val screenParent: Map<MoreSubScreen, MoreSubScreen> = mapOf(
     MoreSubScreen.SUPER_ADMIN_ANALYTICS to MoreSubScreen.SUPER_ADMIN,
     MoreSubScreen.SUPER_ADMIN_ACADEMIC to MoreSubScreen.SUPER_ADMIN,
     MoreSubScreen.SUPER_ADMIN_MONITOR to MoreSubScreen.SUPER_ADMIN,
+    MoreSubScreen.SUPER_ADMIN_PUSH_TEST to MoreSubScreen.SUPER_ADMIN,
     MoreSubScreen.SUPER_ADMIN_SECURITY to MoreSubScreen.SUPER_ADMIN
 )
 
@@ -721,6 +723,7 @@ private fun MoreHubBody(
             MoreSubScreen.SUPER_ADMIN_AUDIT -> "Audit Log"
             MoreSubScreen.SUPER_ADMIN_ANALYTICS -> stringResource(R.string.owner_analytics)
             MoreSubScreen.SUPER_ADMIN_ACADEMIC -> "Academic Structure"
+            MoreSubScreen.SUPER_ADMIN_PUSH_TEST -> stringResource(R.string.push_test_title)
             MoreSubScreen.SUPER_ADMIN_SECURITY -> stringResource(R.string.owner_security_inbox)
             MoreSubScreen.SUPER_ADMIN_MONITOR -> "HNBGU Monitor Terminal"
             else -> activeScreen.name.replace("_", " ")
@@ -856,6 +859,7 @@ private fun MoreHubBody(
                                 SuperAdminSection.AUDIT -> MoreSubScreen.SUPER_ADMIN_AUDIT
                                 SuperAdminSection.ANALYTICS -> MoreSubScreen.SUPER_ADMIN_ANALYTICS
                                 SuperAdminSection.ACADEMIC -> MoreSubScreen.SUPER_ADMIN_ACADEMIC
+                                SuperAdminSection.PUSH_TEST -> MoreSubScreen.SUPER_ADMIN_PUSH_TEST
                                 SuperAdminSection.SECURITY -> MoreSubScreen.SUPER_ADMIN_SECURITY
                                 SuperAdminSection.MONITOR -> MoreSubScreen.SUPER_ADMIN_MONITOR
                                 SuperAdminSection.OPERATIONS -> MoreSubScreen.ADMIN_PANEL
@@ -887,6 +891,10 @@ private fun MoreHubBody(
                     )
                     MoreSubScreen.SUPER_ADMIN_ACADEMIC -> SuperAdminAcademicScreen(
                         adminState, adminViewModel, onBack = { onNavigate(MoreSubScreen.SUPER_ADMIN) }
+                    )
+                    MoreSubScreen.SUPER_ADMIN_PUSH_TEST -> `in`.campusone.app.ui.screens.admin.SuperAdminPushTestScreen(
+                        adminState = adminState,
+                        onBack = { onNavigate(MoreSubScreen.SUPER_ADMIN) }
                     )
                     MoreSubScreen.SUPER_ADMIN_SECURITY -> `in`.campusone.app.ui.screens.admin.OwnerSecurityInboxScreen(
                         adminState, adminViewModel
