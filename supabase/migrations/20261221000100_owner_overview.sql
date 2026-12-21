@@ -63,4 +63,44 @@ end;
 $$;
 revoke all on function public.campusone_owner_overview() from public, anon, service_role;
 grant execute on function public.campusone_owner_overview() to authenticated;
+
+-- Directory searches run in the caller's RLS context and never read auth.users.
+-- Literal substrings keep names, email addresses and punctuation out of SQL patterns.
+create or replace function public.campusone_owner_profiles(
+  p_query text default '', p_role text default '', p_status text default '', p_after text default ''
+)
+returns jsonb language plpgsql stable security invoker set search_path = ''
+as $$
+declare
+  term text := lower(btrim(coalesce(p_query,'')));
+  cursor_id uuid := nullif(p_after,'')::uuid;
+  result jsonb;
+begin
+  if auth.uid() is null or not coalesce(public.campusone_is_owner(), false)
+     or exists (select 1 from public.profiles where id = auth.uid() and is_suspended) then
+    raise exception 'Owner access required' using errcode = '42501';
+  end if;
+  if length(term)>254 or p_status not in ('', 'ACTIVE', 'SUSPENDED') then
+    raise exception 'Invalid directory filter' using errcode = '22023';
+  end if;
+  with matches as (
+    select id,full_name,email,role,college_name,course_name,semester,section,is_suspended,
+           moderator_scope,created_at,updated_at
+      from public.profiles
+     where (cursor_id is null or id > cursor_id)
+       and (p_role = '' or role = p_role)
+       and (p_status = '' or is_suspended = (p_status = 'SUSPENDED'))
+       and (term = '' or strpos(lower(full_name),term)>0 or strpos(lower(email),term)>0
+            or strpos(lower(college_name),term)>0 or strpos(lower(course_name),term)>0)
+     order by id limit 51
+  ), page as (select * from matches order by id limit 50)
+  select jsonb_build_object(
+      'rows',coalesce((select jsonb_agg(to_jsonb(p) order by id) from page p),'[]'::jsonb),
+      'more',(select count(*) from matches)>50
+  ) into result;
+  return result;
+end;
+$$;
+revoke all on function public.campusone_owner_profiles(text,text,text,text) from public, anon, service_role;
+grant execute on function public.campusone_owner_profiles(text,text,text,text) to authenticated;
 notify pgrst, 'reload schema';
