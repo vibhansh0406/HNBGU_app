@@ -207,6 +207,10 @@ class AdminRepository @Inject constructor(
 
     suspend fun markOwnerSecurityRead(uid: String, id: String) = supabaseSync.markOwnerSecurityRead(uid, id)
 
+    suspend fun deliveryDashboard(uid: String) = supabaseSync.deliveryDashboard(uid)
+    suspend fun deliveryAction(uid: String, action: String, id: String?) =
+        supabaseSync.deliveryAction(uid, action, id)
+
     suspend fun loadOwnerOverview(uid: String) = supabaseSync.downloadOwnerOverview(uid)
 
     suspend fun loadAllUsers(): List<AdminUserRecord> {

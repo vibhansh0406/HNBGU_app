@@ -722,4 +722,26 @@
     <string name="owner_security_error">Could not load security alerts. Try again.</string>
     <string name="owner_security_empty">No security alerts yet.</string>
     <string name="owner_security_mark_read">Mark as read</string>
+    <string name="delivery_title">Messaging and AI notes</string>
+    <string name="delivery_hide">Hide messaging and AI notes</string>
+    <string name="delivery_summary">%1$d pending · %2$d failed\n%3$d accepted by FCM · %4$d inbox only</string>
+    <string name="delivery_note">Counts cover automated digests. FCM acceptance does not confirm display on a phone. Failed digests can be retried for 48 hours.</string>
+    <string name="delivery_pause">Pause monitor push</string>
+    <string name="delivery_resume">Resume monitor push</string>
+    <string name="delivery_retry">Retry delivery</string>
+    <string name="delivery_attempts">Retry after %1$d attempts</string>
+    <string name="delivery_regenerate">Retry generation</string>
+    <string name="delivery_reviewed">Mark reviewed</string>
+    <string name="delivery_reject">Reject draft</string>
+    <string name="delivery_stop">Pause AI drafts</string>
+    <string name="delivery_start">Resume AI drafts</string>
+    <string name="delivery_error">Could not complete the request</string>
+    <string name="delivery_drafts">Study drafts · %1$d in progress</string>
+    <string name="delivery_disclaimer">The syllabus supplies the topics. Verify AI explanations and questions before sharing. Review decisions stay private.</string>
+    <string name="delivery_empty">No drafts need attention.</string>
+    <string name="delivery_source">Open official syllabus</string>
+    <string name="delivery_scope">Course and semester · %1$s</string>
+    <string name="delivery_history">Recent actions</string>
+    <string name="delivery_warning">This affects upcoming jobs. Work already in progress can finish.</string>
+    <string name="delivery_retry_warning">The monitor will try sending this digest again. A device may receive a repeat alert if its previous acknowledgement was lost.</string>
 </resources>
