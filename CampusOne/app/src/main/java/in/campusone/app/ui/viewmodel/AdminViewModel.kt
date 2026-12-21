@@ -803,6 +803,16 @@ class AdminViewModel @Inject constructor(
         return repository.markOwnerSecurityRead(uid, id)
     }
 
+    private fun deliveryOwnerId(): String {
+        val state = _uiState.value
+        check(state.identityLoaded && state.identity.isOwner && !state.identity.isSuspended && !state.sessionExpired)
+        return authManager.currentUserId() ?: error("Session expired")
+    }
+
+    suspend fun deliveryDashboard() = repository.deliveryDashboard(deliveryOwnerId())
+    suspend fun deliveryAction(action: String, id: String?) =
+        repository.deliveryAction(deliveryOwnerId(), action, id)
+
     fun refreshOwnerOverview() {
         val uid = authManager.currentUserId() ?: return
         val state = _uiState.value

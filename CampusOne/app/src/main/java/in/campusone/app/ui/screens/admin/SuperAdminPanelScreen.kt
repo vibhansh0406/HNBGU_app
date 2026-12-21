@@ -214,6 +214,7 @@ fun SuperAdminPanelScreen(
                 ))
             }
         }
+        item("monitor-controls") { OwnerDeliveryControls(viewModel) }
         item("platform") {
             Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                 C1SectionHeader(stringResource(R.string.owner_system))
