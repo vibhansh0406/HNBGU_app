@@ -699,4 +699,22 @@
     <string name="owner_access_ops">Access and review</string>
     <string name="owner_notice_ops">Publish or edit notices and manage attachments</string>
     <string name="owner_search">Search name, email, college or course</string>
+    <string name="owner_directory_search">Search all profiles</string>
+    <string name="owner_directory_next">Load more profiles</string>
+    <string name="owner_directory_failed">Could not search the full directory. Retry or use loaded accounts.</string>
+    <string name="owner_directory_matches">Directory matches loaded · %1$d</string>
+    <string name="owner_directory_local">%1$d of %2$d loaded accounts</string>
+    <string name="owner_directory_no_matches">No profiles match these filters</string>
+    <string name="owner_directory_reset">Clear filters</string>
+    <string name="owner_directory_all_roles">All roles</string>
+    <string name="owner_directory_all">All accounts</string>
+    <string name="owner_directory_enabled">Enabled</string>
+    <string name="owner_directory_suspended">Suspended</string>
+    <string name="owner_directory_loading">Searching profiles…</string>
+    <string name="owner_directory_student">Student</string>
+    <string name="owner_directory_admin">Admin</string>
+    <string name="owner_directory_moderator">Moderator</string>
+    <string name="owner_directory_cr">CR</string>
+    <string name="owner_directory_empty">No accounts loaded</string>
+    <string name="owner_directory_refresh">Refresh accounts</string>
 </resources>

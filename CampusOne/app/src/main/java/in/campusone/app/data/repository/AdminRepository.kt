@@ -244,6 +244,13 @@ class AdminRepository @Inject constructor(
         return (profiles + legacy).sortedByDescending { it.createdAtMillis }
     }
 
+    suspend fun searchOwnerDirectory(
+        uid: String, term: String, role: UserRole?, status: String?, after: String
+    ): Pair<List<AdminUserRecord>, Boolean> {
+        val (rows, more) = supabaseSync.ownerDirectoryPage(uid, term, role?.name.orEmpty(), status.orEmpty(), after)
+        return rows.map { requireNotNull(it.toAdminUserRecord()) } to more
+    }
+
     private fun Map<String, Any>.toAdminUserRecord(): AdminUserRecord? {
         val uid = this["id"] as? String ?: return null
         return AdminUserRecord(

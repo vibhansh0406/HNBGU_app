@@ -645,4 +645,22 @@
     <string name="owner_access_ops">अनुमतियाँ और समीक्षा</string>
     <string name="owner_notice_ops">सूचनाएँ प्रकाशित या संपादित करें और दस्तावेज़ सँभालें</string>
     <string name="owner_search">नाम, ईमेल, कॉलेज या कोर्स खोजें</string>
+    <string name="owner_directory_search">सभी प्रोफ़ाइल खोजें</string>
+    <string name="owner_directory_next">और प्रोफ़ाइल दिखाएँ</string>
+    <string name="owner_directory_failed">पूरी सूची में खोज नहीं हो सकी। फिर कोशिश करें या लोड किए गए खाते देखें।</string>
+    <string name="owner_directory_matches">सूची में मिले खाते · %1$d</string>
+    <string name="owner_directory_local">लोड किए गए %2$d में से %1$d खाते</string>
+    <string name="owner_directory_no_matches">इन फ़िल्टर से कोई प्रोफ़ाइल नहीं मिली</string>
+    <string name="owner_directory_reset">फ़िल्टर हटाएँ</string>
+    <string name="owner_directory_all_roles">सभी भूमिकाएँ</string>
+    <string name="owner_directory_all">सभी खाते</string>
+    <string name="owner_directory_enabled">चालू</string>
+    <string name="owner_directory_suspended">निलंबित</string>
+    <string name="owner_directory_loading">प्रोफ़ाइल खोज रहे हैं…</string>
+    <string name="owner_directory_student">छात्र</string>
+    <string name="owner_directory_admin">एडमिन</string>
+    <string name="owner_directory_moderator">मॉडरेटर</string>
+    <string name="owner_directory_cr">सीआर</string>
+    <string name="owner_directory_empty">कोई खाता लोड नहीं हुआ</string>
+    <string name="owner_directory_refresh">खाते रीफ़्रेश करें</string>
 </resources>

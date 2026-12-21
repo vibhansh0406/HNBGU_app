@@ -52,6 +52,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import `in`.campusone.app.ui.components.C1SkeletonRows
+import `in`.campusone.app.ui.theme.c1ScreenBackground
 import androidx.compose.ui.res.stringResource
 import `in`.campusone.app.R
 import androidx.compose.ui.text.font.FontWeight
@@ -125,12 +127,43 @@ fun SuperAdminUsersScreen(
     val canManageUsers = uiState.identity.can(AdminPermission.MANAGE_USERS)
     val canManageRoles = uiState.identity.can(AdminPermission.MANAGE_ROLES)
 
-    val filtered = uiState.users.filter { user ->
-        val matchesQuery = query.isBlank() ||
-            user.name.contains(query, ignoreCase = true) ||
-            user.email.contains(query, ignoreCase = true) ||
-            user.collegeName.contains(query, ignoreCase = true) ||
-            user.courseName.contains(query, ignoreCase = true)
+    // A changed filter or a full refresh invalidates the previous server cursor.
+    val scope = rememberCoroutineScope()
+    var pageIds by remember(query, roleFilter, statusFilter, uiState.remoteLoading) { mutableStateOf<List<String>?>(null) }
+    var more by remember(query, roleFilter, statusFilter, uiState.remoteLoading) { mutableStateOf(false) }
+    var failed by remember(query, roleFilter, statusFilter, uiState.remoteLoading) { mutableStateOf(false) }
+    var searching by remember { mutableStateOf(false) }
+    fun search(append: Boolean) {
+        if (searching || uiState.remoteLoading) return
+        val previous = if (append) pageIds.orEmpty() else emptyList()
+        searching = true
+        failed = false
+        scope.launch {
+            try {
+                val page = viewModel.searchOwnerDirectory(query, roleFilter, statusFilter, previous.lastOrNull().orEmpty())
+                if (page == null) {
+                    failed = true
+                } else {
+                    pageIds = previous + page.first
+                    more = page.second
+                }
+            } finally {
+                searching = false
+            }
+        }
+    }
+    val searchIds = pageIds
+    val source = if (searchIds == null) uiState.users else {
+        val lookup = uiState.users.associateBy { it.uid }
+        searchIds.mapNotNull { lookup[it] }
+    }
+    val term = query.trim()
+    val filtered = source.filter { user ->
+        val matchesQuery = searchIds != null || term.isBlank() ||
+            user.name.contains(term, ignoreCase = true) ||
+            user.email.contains(term, ignoreCase = true) ||
+            user.collegeName.contains(term, ignoreCase = true) ||
+            user.courseName.contains(term, ignoreCase = true)
         val matchesRole = roleFilter == null || user.role == roleFilter
         val matchesStatus = when (statusFilter) {
             "ACTIVE" -> !user.isSuspended
@@ -141,7 +174,7 @@ fun SuperAdminUsersScreen(
     }
 
     val horizontal = C1Spacing.pagePadding(windowSize)
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().c1ScreenBackground()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(horizontal = horizontal),
             verticalArrangement = Arrangement.spacedBy(C1Spacing.md),
@@ -151,8 +184,8 @@ fun SuperAdminUsersScreen(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.owner_loaded) + " · " + uiState.users.size,
                         Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                    IconButton(onClick = { viewModel.refreshRemoteData() }, enabled = !uiState.remoteLoading) {
-                        Icon(Icons.Default.Refresh, stringResource(R.string.owner_refresh))
+                    IconButton(onClick = { viewModel.refreshRemoteData() }, enabled = !uiState.remoteLoading && !searching) {
+                        Icon(Icons.Default.Refresh, stringResource(R.string.owner_directory_refresh))
                     }
                 }
             }
@@ -160,7 +193,8 @@ fun SuperAdminUsersScreen(
             item {
                 OutlinedTextField(
                     value = query,
-                    onValueChange = { query = it },
+                    onValueChange = { query = it.take(254) },
+                    enabled = !searching,
                     label = { Text(stringResource(R.string.owner_search)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -170,15 +204,20 @@ fun SuperAdminUsersScreen(
             item {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
-                        selected = roleFilter == null,
+                        selected = roleFilter == null, enabled = !searching,
                         onClick = { roleFilter = null },
-                        label = { Text("All roles") }
+                        label = { Text(stringResource(R.string.owner_directory_all_roles)) }
                     )
                     UserRole.entries.forEach { role ->
                         FilterChip(
-                            selected = roleFilter == role,
+                            selected = roleFilter == role, enabled = !searching,
                             onClick = { roleFilter = role },
-                            label = { Text(role.name) }
+                            label = { Text(stringResource(when (role) {
+                                UserRole.STUDENT -> R.string.owner_directory_student
+                                UserRole.MODERATOR -> R.string.owner_directory_moderator
+                                UserRole.CR -> R.string.owner_directory_cr
+                                UserRole.ADMIN -> R.string.owner_directory_admin
+                            })) }
                         )
                     }
                 }
@@ -186,49 +225,67 @@ fun SuperAdminUsersScreen(
 
             item {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("ALL" to null, "ACTIVE" to "ACTIVE", "SUSPENDED" to "SUSPENDED")
-                        .forEach { (label, value) ->
+                    listOf(R.string.owner_directory_all to null, R.string.owner_directory_enabled to "ACTIVE",
+                        R.string.owner_directory_suspended to "SUSPENDED").forEach { (label, value) ->
                             FilterChip(
-                                selected = statusFilter == value,
+                                selected = statusFilter == value, enabled = !searching,
                                 onClick = { statusFilter = value },
-                                label = { Text(label) }
+                                label = { Text(stringResource(label)) }
                             )
                         }
                 }
             }
 
-            item {
-                Text(
-                    text = "${filtered.size} of ${uiState.users.size} users",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            item("directory") {
+                Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                        TextButton(enabled = !uiState.remoteLoading && !searching, onClick = { search(false) }) {
+                            Text(stringResource(R.string.owner_directory_search))
+                        }
+                        if (query.isNotEmpty() || roleFilter != null || statusFilter != null || searchIds != null) {
+                            TextButton(enabled = !searching, onClick = {
+                                query = ""
+                                roleFilter = null
+                                statusFilter = null
+                                pageIds = null
+                                more = false
+                                failed = false
+                            }) { Text(stringResource(R.string.owner_directory_reset)) }
+                        }
+                    }
+                    Text(
+                        text = when {
+                            searching && searchIds == null -> stringResource(R.string.owner_directory_loading)
+                            searchIds != null -> stringResource(R.string.owner_directory_matches, filtered.size)
+                            else -> stringResource(R.string.owner_directory_local, filtered.size, uiState.users.size)
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (failed && !more) Text(stringResource(R.string.owner_directory_failed),
+                        color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                }
             }
-
             if (uiState.remoteLoading && uiState.users.isEmpty()) {
-                item {
-                    Text(
-                        text = "Loading users from the server...",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                item("loading") { C1SkeletonRows(rows = 3) }
+            } else if (!searching && filtered.isEmpty()) {
+                item("empty") {
+                    Text(stringResource(if (searchIds == null && uiState.users.isEmpty()) R.string.owner_directory_empty
+                        else R.string.owner_directory_no_matches), style = MaterialTheme.typography.bodyMedium)
                 }
             }
-
-            if (!uiState.remoteLoading && uiState.users.isEmpty()) {
-                item {
-                    Text(
-                        text = uiState.remoteError ?: "No users found.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+            if (!searching || searchIds != null) items(filtered, key = { "account-" + it.uid }) { user ->
+                UserRow(user = user, onClick = { if (!searching) selected = user })
+            }
+            if (more) item("next") {
+                Column {
+                    if (failed) Text(stringResource(R.string.owner_directory_failed),
+                        color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                    TextButton(enabled = !searching && !uiState.remoteLoading, onClick = { search(true) }) {
+                        Text(stringResource(if (searching) R.string.owner_directory_loading else R.string.owner_directory_next))
+                    }
                 }
             }
-
-            items(filtered, key = { it.uid }) { user ->
-                UserRow(user = user, onClick = { selected = user })
-            }
-
             item { Spacer(modifier = Modifier.height(24.dp)) }
         }
     }
