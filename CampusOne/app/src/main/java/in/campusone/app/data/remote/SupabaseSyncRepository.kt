@@ -312,6 +312,23 @@ class SupabaseSyncRepository @Inject constructor(
         return result.data as? List<Map<String, Any>> ?: emptyList()
     }
 
+    suspend fun ownerDirectoryPage(
+        uid: String, term: String, role: String, status: String, after: String
+    ): Pair<List<Map<String, Any>>, Boolean> {
+        check(uid.isNotBlank() && currentUserId == uid)
+        val response = supabaseClient.rpc("campusone_owner_profiles", mapOf(
+            "p_query" to term.trim(), "p_role" to role, "p_status" to status, "p_after" to after
+        ))
+        check(response.isSuccess && currentUserId == uid)
+        val data = response.data as? Map<*, *> ?: error("Directory response missing")
+        val raw = data["rows"] as? org.json.JSONArray ?: error("Directory rows missing")
+        val more = data["more"] as? Boolean ?: error("Missing directory cursor flag")
+        require(raw.length() in 0..50 && (!more || raw.length() == 50))
+        @Suppress("UNCHECKED_CAST")
+        val rows = List(raw.length()) { noticeJson(raw.getJSONObject(it)) as Map<String, Any> }
+        return rows to more
+    }
+
     suspend fun downloadOwnerOverview(uid: String): OwnerOverview {
         check(uid.isNotBlank() && currentUserId == uid)
         val response = supabaseClient.rpc("campusone_owner_overview")

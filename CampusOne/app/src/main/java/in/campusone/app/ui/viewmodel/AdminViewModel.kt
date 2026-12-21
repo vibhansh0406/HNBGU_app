@@ -1094,6 +1094,34 @@ class AdminViewModel @Inject constructor(
         }
     }
 
+    /** Fetch only on an explicit owner search. Reuse the same account records for audited actions. */
+    suspend fun searchOwnerDirectory(
+        term: String, role: UserRole?, status: String?, after: String
+    ): Pair<List<String>, Boolean>? {
+        val caller = authManager.currentUserId() ?: return null
+        fun permitted(state: AdminUiState) = state.identityLoaded && state.identity.isOwner &&
+            !state.identity.isSuspended && !state.sessionExpired && !state.remoteLoading &&
+            caller == authManager.currentUserId()
+        if (!permitted(_uiState.value)) return null
+        val (records, more) = try {
+            repository.searchOwnerDirectory(caller, term, role, status, after)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return null
+        }
+        if (!permitted(_uiState.value)) return null
+        val updates = records.associateBy { it.uid }
+        _uiState.update { state ->
+            if (!permitted(state)) state else {
+                val combined = state.users.associateByTo(linkedMapOf()) { it.uid }
+                combined.putAll(updates)
+                state.copy(users = combined.values.toList())
+            }
+        }
+        return updates.keys.toList() to more
+    }
+
     suspend fun saveModeratorScope(uid: String, scope: String): Boolean {
         val state = _uiState.value
         val caller = authManager.currentUserId() ?: return false
