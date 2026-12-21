@@ -7,13 +7,14 @@ Low-confidence or ambiguous proposals are returned for review, never published.
 from __future__ import annotations
 
 import hashlib
+import re
 import json
 from datetime import date, datetime, timezone
 from typing import Any
 
 from hnbgu_ai_router import AIProviderError, chat_completion, has_configured_provider_key
 from hnbgu_academic_documents import (
-    audience_for, course_scope, dates_in_text, extract_pdf_text_with_ocr,
+    BSC_COURSES, COURSE_RULES, PG_COURSE_RULES, audience_for, course_scope, dates_in_text, extract_pdf_text_with_ocr,
     normalize_cell, semester_from_text,
 )
 
@@ -42,32 +43,136 @@ def _date_epoch(value: str) -> int:
     return int(datetime(parsed.year, parsed.month, parsed.day, tzinfo=timezone.utc).timestamp() * 1000)
 
 
+
+def _semester_value(value: Any) -> int | None:
+    """Parse the structured model's explicit semester field without guessing."""
+    if isinstance(value, bool) or value is None:
+        return None
+    if isinstance(value, int):
+        return value if 1 <= value <= 8 else None
+    if isinstance(value, float) and value.is_integer():
+        number = int(value)
+        return number if 1 <= number <= 8 else None
+    text = normalize_cell(value)
+    if text.isdecimal() and len(text) <= 2:
+        number = int(text)
+        return number if 1 <= number <= 8 else None
+    return semester_from_text(text) or semester_from_text("Semester " + text)
+
+
+
+def _semester_after_course_heading(value: str) -> int | None:
+    """Read a semester token immediately following a source course heading."""
+    text = normalize_cell(value)[:80]
+    match = re.match(
+        r"^[\s.\-–—:/,()]*(?:(?:semester|sem\.?)\s*[:\-]?\s*)?"
+        r"(1[0-2]|[1-9]|i{1,3}|iv|v|vi|vii|viii|first|second|third|fourth|fifth|sixth|seventh|eighth|1st|2nd|3rd|4th|5th|6th|7th|8th)\b",
+        text, re.I,
+    )
+    if not match:
+        return None
+    # Day numbers in a date are not compact semester headings.
+    if match.group(1).isdigit() and re.match(r"[./-]\d", text[match.end():]):
+        return None
+    return _semester_value(match.group(1))
+
+
+_UNMAPPED_COURSE_HEADING = re.compile(
+    r"\b(?:M\s*\.?\s*B\s*\.?\s*A|MBA|M\s*\.?\s*SC|M\s*\.?\s*A|M\s*\.?\s*COM|"
+    r"BDS|MDS|B\s*\.?\s*SC\s*\.?\s*\(?\s*IT\s*\)?|BSC\s*IT|B\s*\.?\s*TECH)\b",
+    re.I,
+)
+
+
+def _scope_from_source_subject_code(item: dict, source: str):
+    """Recover scope only from a unique subject-code row with a nearby mapped course heading."""
+    code = normalize_cell(item.get("subject_code") or item.get("paper_code"))
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9./_-]{2,24}", code):
+        return None
+    matches = list(re.finditer(rf"(?<![A-Za-z0-9]){re.escape(code)}(?![A-Za-z0-9])", source, re.I))
+    if not matches:
+        return None
+
+    inferred = []
+    for code_match in matches:
+        prefix_start = max(0, code_match.start() - 220)
+        prefix = source[prefix_start:code_match.start()]
+        heading_events = []
+
+        for pattern, ids, name in COURSE_RULES:
+            for match in pattern.finditer(prefix):
+                if code_match.start() - (prefix_start + match.start()) > 220:
+                    continue
+                if list(ids) == list(BSC_COURSES):
+                    heading_events.append((match.start(), None))
+                    continue
+                semester = _semester_after_course_heading(prefix[match.end():])
+                heading_events.append((match.start(), (list(ids), name, semester)))
+
+        for match in _UNMAPPED_COURSE_HEADING.finditer(prefix):
+            heading_events.append((match.start(), None))
+
+        if not heading_events:
+            return None
+        _position, selected = max(heading_events, key=lambda entry: entry[0])
+        if selected is None or selected[2] is None:
+            return None
+        inferred.append(selected)
+
+    signatures = {(tuple(ids), name, semester) for ids, name, semester in inferred}
+    if len(signatures) != 1:
+        return None
+    ids, name, semester = inferred[0]
+    return (ids, name), semester
+
+def _has_course_semester_evidence(source: str, course_ids: list[str], semester: int) -> bool:
+    """Require the mapped course and exact semester label to occur together in source text."""
+    # Read the heading immediately after each programme. A broad text
+    # window could let BCA VII authorize a BBA III paper for semester VII.
+    for pattern, ids, _name in (*COURSE_RULES, *PG_COURSE_RULES):
+        if list(ids) != list(course_ids):
+            continue
+        for match in pattern.finditer(source):
+            if _semester_after_course_heading(source[match.end():match.end() + 80]) == semester:
+                return True
+    return False
+
+
 def _validated_scope(item: dict, title: str, source: str):
     context = " ".join((title, normalize_cell(item.get("course")),
                         normalize_cell(item.get("semester")), normalize_cell(item.get("subject")),
                         normalize_cell(item.get("title")), normalize_cell(item.get("description"))))
     scope = course_scope(context)
-    if scope is None:
-        return None
     # A generic "B.Sc." label expands to many unrelated programmes; never
     # broadcast course work or syllabus to that catalogue-wide cohort.
+    if scope is not None and scope[1] == "All B.Sc. programmes":
+        return None
+    explicit = item.get("semester")
+    semester = _semester_value(explicit)
+    if explicit not in (None, "") and semester is None:
+        return None
+    semester = semester or semester_from_text(context)
+    # Some HNBGU date sheets expose course/semester in the row heading but the
+    # AI omits those two fields. Recover them only from a unique subject-code
+    # anchor and the nearest explicitly mapped course+semester heading.
+    inferred = _scope_from_source_subject_code(item, source)
+    if (item.get("subject_code") or item.get("paper_code")) and inferred is None:
+        return None
+    if inferred is not None:
+        inferred_scope, inferred_semester = inferred
+        if scope is not None and list(scope[0]) != list(inferred_scope[0]):
+            return None
+        if semester is not None and semester != inferred_semester:
+            return None
+        if scope is None:
+            scope = inferred_scope
+        if semester is None:
+            semester = inferred_semester
+    if scope is None or semester is None:
+        return None
     if scope[1] == "All B.Sc. programmes":
         return None
-    semester = semester_from_text(context)
-    # If the source is multi-semester, a document-level semester is not enough.
-    source_semesters = set()
-    import re
-    roman = {"i":1,"ii":2,"iii":3,"iv":4,"v":5,"vi":6,"vii":7,"viii":8}
-    for m in re.finditer(r"\b(?:semester|sem\.?)\s*(1[0-2]|[1-9]|i{1,3}|iv|v|vi|vii|viii)\b", source, re.I):
-        raw=m.group(1).lower()
-        source_semesters.add(int(raw) if raw.isdigit() else roman.get(raw,0))
-    source_semesters.discard(0)
-    if len(source_semesters) > 1 and semester is None:
-        return None
-    if semester is None and len(source_semesters) == 1:
-        semester = next(iter(source_semesters))
-    # Never publish cohort-specific work or curriculum without a verified semester.
-    if semester is None:
+    if not _has_course_semester_evidence(source, scope[0], semester):
         return None
     return scope, semester
 
@@ -141,7 +246,13 @@ def validate_academic_content(
                         "exam_title": title[:240], "exam_date_epoch_millis": _date_epoch(raw_date),
                         "exam_date_iso": raw_date, "exam_time_formatted": normalize_cell(row.get("time"))[:80],
                         "exam_date_formatted": parsed.strftime("%d %b %Y"),
-                        "room_or_center": normalize_cell(row.get("venue"))[:240], "audience": audience,
+                        # OCR/AI can mistake a previous-date column for a
+                        # venue; never show a date as an exam centre.
+                        "room_or_center": (
+                            "" if dates_in_text(normalize_cell(row.get("venue")))
+                            else normalize_cell(row.get("venue"))[:240]
+                        ),
+                        "audience": audience,
                         "source_document_key": source_document_key,
                         "source_item_key": _stable_id("exam_key", source_document_key, raw_date + "|" + title + "|" + course_name + "|" + str(semester)),
                         "source_url": source_url, "source_hash": source_hash, "confidence": confidence,
