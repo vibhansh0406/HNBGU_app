@@ -787,6 +787,22 @@ class AdminViewModel @Inject constructor(
     }
 
     /** Load only when an owner opens the dashboard. Never expose a prior account's snapshot. */
+    suspend fun loadOwnerSecurityPage(before: Long? = null, id: String? = null): `in`.campusone.app.data.remote.OwnerSecurityPage {
+        val uid = authManager.currentUserId() ?: error("Sign in required")
+        val state = _uiState.value
+        check(state.identityLoaded && state.identity.isOwner && !state.identity.isSuspended && !state.sessionExpired)
+        val page = repository.loadOwnerSecurityPage(uid, before, id)
+        check(authManager.currentUserId() == uid && _uiState.value.identity.isOwner)
+        return page
+    }
+
+    suspend fun markOwnerSecurityRead(id: String): Boolean {
+        val uid = authManager.currentUserId() ?: return false
+        val state = _uiState.value
+        if (!state.identityLoaded || !state.identity.isOwner || state.identity.isSuspended || state.sessionExpired) return false
+        return repository.markOwnerSecurityRead(uid, id)
+    }
+
     fun refreshOwnerOverview() {
         val uid = authManager.currentUserId() ?: return
         val state = _uiState.value

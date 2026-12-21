@@ -242,7 +242,8 @@ enum class MoreSubScreen {
     SUPER_ADMIN_AUDIT,
     SUPER_ADMIN_ANALYTICS,
     SUPER_ADMIN_ACADEMIC,
-    SUPER_ADMIN_MONITOR
+    SUPER_ADMIN_MONITOR,
+    SUPER_ADMIN_SECURITY
 }
 
 private val requestableRoles = listOf(UserRole.CR)
@@ -269,7 +270,8 @@ private val screenParent: Map<MoreSubScreen, MoreSubScreen> = mapOf(
     MoreSubScreen.SUPER_ADMIN_AUDIT to MoreSubScreen.SUPER_ADMIN,
     MoreSubScreen.SUPER_ADMIN_ANALYTICS to MoreSubScreen.SUPER_ADMIN,
     MoreSubScreen.SUPER_ADMIN_ACADEMIC to MoreSubScreen.SUPER_ADMIN,
-    MoreSubScreen.SUPER_ADMIN_MONITOR to MoreSubScreen.SUPER_ADMIN
+    MoreSubScreen.SUPER_ADMIN_MONITOR to MoreSubScreen.SUPER_ADMIN,
+    MoreSubScreen.SUPER_ADMIN_SECURITY to MoreSubScreen.SUPER_ADMIN
 )
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -719,6 +721,7 @@ private fun MoreHubBody(
             MoreSubScreen.SUPER_ADMIN_AUDIT -> "Audit Log"
             MoreSubScreen.SUPER_ADMIN_ANALYTICS -> stringResource(R.string.owner_analytics)
             MoreSubScreen.SUPER_ADMIN_ACADEMIC -> "Academic Structure"
+            MoreSubScreen.SUPER_ADMIN_SECURITY -> stringResource(R.string.owner_security_inbox)
             MoreSubScreen.SUPER_ADMIN_MONITOR -> "HNBGU Monitor Terminal"
             else -> activeScreen.name.replace("_", " ")
         }
@@ -853,6 +856,7 @@ private fun MoreHubBody(
                                 SuperAdminSection.AUDIT -> MoreSubScreen.SUPER_ADMIN_AUDIT
                                 SuperAdminSection.ANALYTICS -> MoreSubScreen.SUPER_ADMIN_ANALYTICS
                                 SuperAdminSection.ACADEMIC -> MoreSubScreen.SUPER_ADMIN_ACADEMIC
+                                SuperAdminSection.SECURITY -> MoreSubScreen.SUPER_ADMIN_SECURITY
                                 SuperAdminSection.MONITOR -> MoreSubScreen.SUPER_ADMIN_MONITOR
                                 SuperAdminSection.OPERATIONS -> MoreSubScreen.ADMIN_PANEL
                                 SuperAdminSection.OVERVIEW -> MoreSubScreen.SUPER_ADMIN
@@ -883,6 +887,9 @@ private fun MoreHubBody(
                     )
                     MoreSubScreen.SUPER_ADMIN_ACADEMIC -> SuperAdminAcademicScreen(
                         adminState, adminViewModel, onBack = { onNavigate(MoreSubScreen.SUPER_ADMIN) }
+                    )
+                    MoreSubScreen.SUPER_ADMIN_SECURITY -> `in`.campusone.app.ui.screens.admin.OwnerSecurityInboxScreen(
+                        adminState, adminViewModel
                     )
                     MoreSubScreen.SUPER_ADMIN_MONITOR -> SuperAdminMonitorTerminalScreen(
                         state = adminState,

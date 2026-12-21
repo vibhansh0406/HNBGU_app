@@ -717,4 +717,9 @@
     <string name="owner_directory_cr">CR</string>
     <string name="owner_directory_empty">No accounts loaded</string>
     <string name="owner_directory_refresh">Refresh accounts</string>
+    <string name="owner_security_inbox">Security inbox</string>
+    <string name="owner_security_description">Private alerts for new users, role requests and published content.</string>
+    <string name="owner_security_error">Could not load security alerts. Try again.</string>
+    <string name="owner_security_empty">No security alerts yet.</string>
+    <string name="owner_security_mark_read">Mark as read</string>
 </resources>

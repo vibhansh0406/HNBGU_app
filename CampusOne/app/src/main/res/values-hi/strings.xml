@@ -663,4 +663,9 @@
     <string name="owner_directory_cr">सीआर</string>
     <string name="owner_directory_empty">कोई खाता लोड नहीं हुआ</string>
     <string name="owner_directory_refresh">खाते रीफ़्रेश करें</string>
+    <string name="owner_security_inbox">सुरक्षा इनबॉक्स</string>
+    <string name="owner_security_description">नए उपयोगकर्ताओं, भूमिका अनुरोधों और प्रकाशित सामग्री की निजी सूचनाएँ।</string>
+    <string name="owner_security_error">सुरक्षा सूचनाएँ लोड नहीं हुईं। फिर कोशिश करें।</string>
+    <string name="owner_security_empty">अभी कोई सुरक्षा सूचना नहीं है।</string>
+    <string name="owner_security_mark_read">पढ़ा हुआ चिह्नित करें</string>
 </resources>
