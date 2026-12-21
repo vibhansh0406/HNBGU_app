@@ -58,8 +58,18 @@ do $$ begin
   if not public.owner_monitor_delivery_action('REVIEWED','draft-test') or
       public.owner_monitor_delivery_action('REJECTED','draft-test') then raise exception 'Invalid review transition'; end if;
 end $$;
+do $$ begin
+  begin
+    perform public.owner_request_study_draft('https://example.invalid/sites/default/files/test.pdf','Igneous rocks');
+    raise exception 'External source accepted';
+  exception when invalid_parameter_value then null; end;
+  if not public.owner_request_study_draft('https://www.hnbgu.ac.in/sites/default/files/test%20course.pdf','Igneous rocks') then
+    raise exception 'Official request failed'; end if;
+  if public.owner_request_study_draft('https://www.hnbgu.ac.in/sites/default/files/test%20course.pdf','IGNEOUS   rocks') then
+    raise exception 'Duplicate request'; end if;
+end $$;
 reset role;
 do $$ begin
-  if (select count(*) from public.monitor_control_log)<>3 then raise exception 'Missing audit'; end if;
+  if (select count(*) from public.monitor_control_log)<>4 then raise exception 'Missing audit'; end if;
 end $$;
 rollback;

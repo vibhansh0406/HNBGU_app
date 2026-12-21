@@ -26,6 +26,8 @@ private fun actionLabel(action: String) = when (action) {
     "STOP_DRAFTS" -> R.string.delivery_stop
     "START_DRAFTS" -> R.string.delivery_start
     "RETRY" -> R.string.delivery_retry
+    "REQUEST_DRAFT" -> R.string.delivery_request
+    "DISMISS_DRAFT" -> R.string.delivery_dismiss
     "RETRY_DRAFT" -> R.string.delivery_regenerate
     "REVIEWED" -> R.string.delivery_reviewed
     "REJECTED" -> R.string.delivery_reject
@@ -46,6 +48,10 @@ internal fun OwnerDeliveryControls(viewModel: AdminViewModel) {
     var confirm by remember { mutableStateOf<PendingAction?>(null) }
     var selected by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    var url by remember { mutableStateOf("") }
+    var topic by remember { mutableStateOf("") }
+    var form by remember { mutableStateOf(false) }
+    var feedback by remember { mutableIntStateOf(0) }
     val uri = LocalUriHandler.current
     LaunchedEffect(expanded, refresh) {
         if (expanded) {
@@ -99,20 +105,39 @@ internal fun OwnerDeliveryControls(viewModel: AdminViewModel) {
                     OutlinedButton(enabled = enabled, onClick = { confirm = PendingAction(generation) }) {
                         Text(stringResource(actionLabel(generation)))
                     }
+                    TextButton(enabled = enabled, onClick = { form = !form; feedback = 0 }) {
+                        Text(stringResource(if (form) R.string.action_cancel else R.string.delivery_import))
+                    }
+                    if (feedback != 0) Text(stringResource(feedback))
+                    if (form) {
+                        Text(stringResource(R.string.delivery_help), style = MaterialTheme.typography.bodySmall)
+                        OutlinedTextField(value = url, onValueChange = { url = it.trim().take(1500) },
+                            singleLine = true, modifier = Modifier.fillMaxWidth(),
+                            label = { Text(stringResource(R.string.delivery_url)) })
+                        OutlinedTextField(value = topic, onValueChange = { topic = it.take(160) },
+                            singleLine = true, modifier = Modifier.fillMaxWidth(),
+                            label = { Text(stringResource(R.string.delivery_topic)) })
+                        Button(enabled = enabled && topic.trim().length >= 5 && url.isNotBlank(),
+                            onClick = { confirm = PendingAction("REQUEST_DRAFT", url, topic.trim()) }) {
+                            Text(stringResource(R.string.delivery_request))
+                        }
+                    }
                     if (current.drafts.isEmpty()) Text(stringResource(R.string.delivery_empty))
                     current.drafts.forEach { draft ->
                         TextButton(onClick = { selected = if (selected == draft.id) null else draft.id }) {
                             Text(draft.subject)
                         }
                         if (selected == draft.id) {
-                            Text(stringResource(R.string.delivery_scope, draft.scope))
+                            if (!draft.manual) Text(stringResource(R.string.delivery_scope, draft.scope))
+                            if (draft.failed) Text(stringResource(R.string.delivery_failed_draft),
+                                color = MaterialTheme.colorScheme.error)
                             if (draft.model.isNotBlank()) Text(listOf(draft.provider, draft.model).joinToString(" / "),
                                 style = MaterialTheme.typography.bodySmall)
                             TextButton(onClick = {
                                 actionFailed = runCatching { uri.openUri(draft.source) }.isFailure
                             }) { Text(stringResource(R.string.delivery_source)) }
                             if (!draft.failed) SelectionContainer { Text(draft.body) }
-                            val actions = if (draft.failed) listOf("RETRY_DRAFT") else listOf("REVIEWED", "REJECTED")
+                            val actions = if (draft.failed) listOf("RETRY_DRAFT", "DISMISS_DRAFT") else listOf("REVIEWED", "REJECTED")
                             actions.forEach { name ->
                                 OutlinedButton(enabled = enabled, onClick = {
                                     confirm = PendingAction(name, draft.id, draft.subject)
@@ -146,6 +171,7 @@ internal fun OwnerDeliveryControls(viewModel: AdminViewModel) {
                 Column {
                     if (action.target.isNotBlank()) Text(action.target)
                     Text(stringResource(when (action.name) {
+                        "REQUEST_DRAFT" -> R.string.delivery_help
                         "REVIEWED", "REJECTED" -> R.string.delivery_disclaimer
                         "RETRY" -> R.string.delivery_retry_warning
                         else -> R.string.delivery_warning
@@ -160,12 +186,22 @@ internal fun OwnerDeliveryControls(viewModel: AdminViewModel) {
                     actionFailed = false
                     scope.launch {
                         try {
-                            actionFailed = !viewModel.deliveryAction(action.name, action.id)
+                            feedback = 0
+                            if (action.name == "REQUEST_DRAFT") {
+                                val added = viewModel.requestStudyDraft(requireNotNull(action.id), action.target)
+                                feedback = if (added) R.string.delivery_queued else R.string.delivery_duplicate
+                                if (added) {
+                                    url = ""
+                                    topic = ""
+                                    form = false
+                                }
+                            } else actionFailed = !viewModel.deliveryAction(action.name, action.id)
                             refresh++
                         } catch (cancelled: CancellationException) {
                             throw cancelled
                         } catch (_: Exception) {
-                            actionFailed = true
+                            if (action.name == "REQUEST_DRAFT") feedback = R.string.delivery_invalid
+                            else actionFailed = true
                         } finally {
                             busy = false
                         }

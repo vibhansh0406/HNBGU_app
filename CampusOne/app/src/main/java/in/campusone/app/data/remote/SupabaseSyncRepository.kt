@@ -363,6 +363,14 @@ class SupabaseSyncRepository @Inject constructor(
         return decodeDeliveryDashboard(response.data as? Map<*, *> ?: error("Missing monitor status"))
     }
 
+    suspend fun requestStudyDraft(uid: String, url: String, topic: String): Boolean {
+        check(uid.isNotBlank() && currentUserId == uid)
+        val response = supabaseClient.rpc("owner_request_study_draft",
+            mapOf("p_url" to url, "p_topic" to topic))
+        check(response.isSuccess && currentUserId == uid)
+        return response.data == true || response.data == "true"
+    }
+
     suspend fun deliveryAction(uid: String, action: String, id: String?): Boolean {
         check(uid.isNotBlank() && currentUserId == uid)
         val args = mutableMapOf<String, Any>("p_action" to action)
