@@ -88,7 +88,7 @@ begin
   select * into r from public.owner_study_drafts
     where attempts<3 and next_at<=now() and
       (state='PENDING' or (state='GENERATING' and lease_until<=now()))
-    order by created_at,id limit 1 for update skip locked;
+    order by (source_key='OWNER_PDF') desc,created_at,id limit 1 for update skip locked;
   if not found then return null; end if;
   update public.owner_study_drafts set state='GENERATING',attempts=attempts+1,
     lease_id=gen_random_uuid(),lease_until=now()+interval '10 minutes'
@@ -96,12 +96,13 @@ begin
   return to_jsonb(r);
 end $$;
 
-create or replace function public.monitor_finish_study_draft(p_id text,p_lease uuid,p_body text,p_provider text,p_model text)
+create or replace function public.monitor_finish_study_draft(p_id text,p_lease uuid,p_body text,p_provider text,p_model text,p_hash text default '')
 returns boolean language plpgsql security definer set search_path='' as $$
 begin
   update public.owner_study_drafts set
-    state=case when length(btrim(coalesce(p_body,'')))>0 then 'REVIEW'
+    state=case when length(btrim(coalesce(p_body,'')))>0 and (source_key<>'OWNER_PDF' or p_hash ~ '^[0-9a-f]{64}$') then 'REVIEW'
       when attempts>=3 then 'FAILED' else 'PENDING' end,
+    source_hash=case when source_key='OWNER_PDF' and p_hash ~ '^[0-9a-f]{64}$' then p_hash else source_hash end,
     body=left(coalesce(p_body,''),16000),provider=left(coalesce(p_provider,''),80),
     model=left(coalesce(p_model,''),160),lease_id=null,lease_until=null,
     next_at=now()+make_interval(mins=>30*attempts)
@@ -127,7 +128,7 @@ begin
         where status='FAILED' and created_at>=extract(epoch from now()-interval '48 hours')*1000
         order by updated_at desc,id limit 20) x),'[]'::jsonb),
     'drafts',coalesce((select jsonb_agg(to_jsonb(x)) from
-      (select id,subject,source_url,body,provider,model,state,audience->'semesters' as semesters,
+      (select id,subject,source_url,body,provider,model,state,source_key='OWNER_PDF' as manual,audience->'semesters' as semesters,
          audience->'courseIds' as courses from public.owner_study_drafts
         where state in ('REVIEW','FAILED') order by state desc,created_at,id limit 10) x),'[]'::jsonb),
     'waiting',(select count(*) from public.owner_study_drafts where state in ('PENDING','GENERATING')),
@@ -153,6 +154,9 @@ begin
   elsif p_action in ('REVIEWED','REJECTED') then
     update public.owner_study_drafts set state=p_action,reviewed_by=auth.uid(),reviewed_at=now()
       where id=p_id and state='REVIEW';
+  elsif p_action='DISMISS_DRAFT' then
+    update public.owner_study_drafts set state='REJECTED',reviewed_by=auth.uid(),reviewed_at=now()
+      where id=p_id and state='FAILED';
   elsif p_action='RETRY_DRAFT' then
     update public.owner_study_drafts set state='PENDING',attempts=0,next_at=now()
       where id=p_id and state='FAILED';
@@ -163,9 +167,37 @@ begin
 end $$;
 
 revoke all on function public.monitor_claim_push(),public.monitor_finish_push(text,uuid,text,text),
-  public.monitor_claim_study_draft(),public.monitor_finish_study_draft(text,uuid,text,text,text),
+  public.monitor_claim_study_draft(),public.monitor_finish_study_draft(text,uuid,text,text,text,text),
   public.owner_monitor_delivery_status(),public.owner_monitor_delivery_action(text,text) from public,anon,authenticated,service_role;
 grant execute on function public.monitor_claim_push(),public.monitor_finish_push(text,uuid,text,text),
-  public.monitor_claim_study_draft(),public.monitor_finish_study_draft(text,uuid,text,text,text) to service_role;
+  public.monitor_claim_study_draft(),public.monitor_finish_study_draft(text,uuid,text,text,text,text) to service_role;
 grant execute on function public.owner_monitor_delivery_status(),public.owner_monitor_delivery_action(text,text) to authenticated;
+notify pgrst,'reload schema';
+
+-- Accept a topic only for a private review draft. The worker verifies PDF content first.
+create or replace function public.owner_request_study_draft(p_url text,p_topic text)
+returns boolean language plpgsql security definer set search_path='' as $$
+declare
+  u text := btrim(coalesce(p_url,''));
+  t text := regexp_replace(btrim(coalesce(p_topic,'')),'[[:space:]]+',' ','g');
+  k text;
+begin
+  if not coalesce(public.campusone_is_owner(),false) or not exists (
+    select 1 from public.profiles where id=auth.uid() and not is_suspended
+  ) then raise exception 'Owner access required' using errcode='42501'; end if;
+  if length(u)>1500 or u !~ '^https://(www[.])?hnbgu[.]ac[.]in/sites/default/files/[-a-zA-Z0-9_./%()+,~]+[.][pP][dD][fF]$'
+     or u ~* '([.][.]|%2e|%2f|%5c|%00|%25)' or length(t) not between 5 and 160
+     or t ~* '(@|https?:|www[.]|[0-9]{7}|[[:cntrl:]])' then
+    raise exception 'Provide an official PDF and academic topic' using errcode='22023';
+  end if;
+  k:='manual_'||md5(u||'|'||lower(t));
+  insert into public.owner_study_drafts(id,source_key,source_hash,source_url,subject,audience,topics)
+    values(k,'OWNER_PDF','',u,t,'{}',jsonb_build_array(jsonb_build_object('topic',t)))
+    on conflict(id) do nothing;
+  if not found then return false; end if;
+  insert into public.monitor_control_log(actor,action,target) values(auth.uid(),'REQUEST_DRAFT',k);
+  return true;
+end $$;
+revoke all on function public.owner_request_study_draft(text,text) from public,anon,service_role;
+grant execute on function public.owner_request_study_draft(text,text) to authenticated;
 notify pgrst,'reload schema';

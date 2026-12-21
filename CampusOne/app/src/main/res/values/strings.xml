@@ -744,4 +744,14 @@
     <string name="delivery_history">Recent actions</string>
     <string name="delivery_warning">This affects upcoming jobs. Work already in progress can finish.</string>
     <string name="delivery_retry_warning">The monitor will try sending this digest again. A device may receive a repeat alert if its previous acknowledgement was lost.</string>
+    <string name="delivery_request">Request study draft</string>
+    <string name="delivery_dismiss">Dismiss failed draft</string>
+    <string name="delivery_import">Use an official syllabus PDF</string>
+    <string name="delivery_help">Paste a direct hnbgu.ac.in/sites/default/files/ PDF link and a topic exactly as printed in the first 40 pages. The worker checks the topic before sending only its text to the AI provider. Use a public syllabus with selectable text.</string>
+    <string name="delivery_url">Official PDF link</string>
+    <string name="delivery_topic">Exact topic</string>
+    <string name="delivery_queued">Queued for the next monitor run.</string>
+    <string name="delivery_duplicate">This topic has already been requested for this PDF.</string>
+    <string name="delivery_invalid">Request failed. Check the official PDF link, topic and connection.</string>
+    <string name="delivery_failed_draft">Draft unavailable. Check the source and topic, or retry after AI service recovers.</string>
 </resources>

@@ -208,6 +208,8 @@ class AdminRepository @Inject constructor(
     suspend fun markOwnerSecurityRead(uid: String, id: String) = supabaseSync.markOwnerSecurityRead(uid, id)
 
     suspend fun deliveryDashboard(uid: String) = supabaseSync.deliveryDashboard(uid)
+    suspend fun requestStudyDraft(uid: String, url: String, topic: String) =
+        supabaseSync.requestStudyDraft(uid, url, topic)
     suspend fun deliveryAction(uid: String, action: String, id: String?) =
         supabaseSync.deliveryAction(uid, action, id)
 

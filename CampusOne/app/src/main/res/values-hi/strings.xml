@@ -690,4 +690,14 @@
     <string name="delivery_history">हाल की कार्रवाइयाँ</string>
     <string name="delivery_warning">यह बदलाव अगले कामों पर लागू होगा। चल रहा काम पूरा हो सकता है।</string>
     <string name="delivery_retry_warning">मॉनिटर यह संदेश फिर भेजेगा। पिछली पुष्टि न मिलने पर किसी फ़ोन पर संदेश दोबारा आ सकता है।</string>
+    <string name="delivery_request">अध्ययन ड्राफ्ट बनाएँ</string>
+    <string name="delivery_dismiss">विफल ड्राफ्ट हटाएँ</string>
+    <string name="delivery_import">आधिकारिक पाठ्यक्रम PDF से बनाएँ</string>
+    <string name="delivery_help">hnbgu.ac.in/sites/default/files/ की सार्वजनिक PDF का सीधा लिंक दें। पहले 40 पन्नों से विषय का नाम हूबहू लिखें। टेक्स्ट चुना जा सकना चाहिए। जाँच के बाद AI को सिर्फ़ विषय भेजा जाएगा।</string>
+    <string name="delivery_url">आधिकारिक PDF लिंक</string>
+    <string name="delivery_topic">विषय का सही नाम</string>
+    <string name="delivery_queued">अगले मॉनिटर रन के लिए जोड़ दिया गया।</string>
+    <string name="delivery_duplicate">इस PDF के लिए यह विषय पहले ही माँगा जा चुका है।</string>
+    <string name="delivery_invalid">अनुरोध विफल रहा। आधिकारिक PDF लिंक, विषय और कनेक्शन जाँचें।</string>
+    <string name="delivery_failed_draft">ड्राफ्ट उपलब्ध नहीं है। स्रोत और विषय जाँचें या AI सेवा बहाल होने पर फिर कोशिश करें।</string>
 </resources>

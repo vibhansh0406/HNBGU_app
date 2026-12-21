@@ -810,6 +810,8 @@ class AdminViewModel @Inject constructor(
     }
 
     suspend fun deliveryDashboard() = repository.deliveryDashboard(deliveryOwnerId())
+    suspend fun requestStudyDraft(url: String, topic: String) =
+        repository.requestStudyDraft(deliveryOwnerId(), url, topic)
     suspend fun deliveryAction(action: String, id: String?) =
         repository.deliveryAction(deliveryOwnerId(), action, id)
 

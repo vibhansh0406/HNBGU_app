@@ -95,6 +95,28 @@ class HnbguMonitorTests(unittest.TestCase):
                 self.assertEqual(payload["p_lease"], "lease")
                 self.assertEqual(payload["p_outcome"], outcome)
 
+    def test_private_pdf_source_and_topic_must_match(self):
+        from unittest.mock import Mock
+        from monitor_study_drafts import verify_pdf_topic
+        url = "https://hnbgu.ac.in/sites/default/files/geology.pdf"
+        with patch("hnbgu_source_fetch.SourceFetcher.fetch") as fetch, patch("pdfplumber.open") as pdf:
+            for bad in ("https://example.invalid/test.pdf", url + "?redirect=1", url.replace("geology", "%2e%2e/geology")):
+                with self.assertRaises(ValueError):
+                    verify_pdf_topic(bad, "Igneous rocks")
+            fetch.assert_not_called()
+            fetch.return_value = Mock(url=url, content=b"%PDF-fixture")
+            page = Mock(page_number=3)
+            pdf.return_value.__enter__.return_value.pages = [page]
+            page.extract_text.return_value = "Syllabus · Igneous    rocks"
+            digest, number = verify_pdf_topic(url,"Igneous rocks")
+            self.assertEqual(number,3)
+            self.assertEqual(len(digest),64)
+            with self.assertRaises(ValueError):
+                verify_pdf_topic(url,"Mineralogy")
+            page.extract_text.return_value = "Student names · Igneous rocks"
+            with self.assertRaises(ValueError):
+                verify_pdf_topic(url,"Igneous rocks")
+
     def test_study_drafts_filter_sources_and_duplicates(self):
         from unittest.mock import Mock
         from monitor_study_drafts import enqueue

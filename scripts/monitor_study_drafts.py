@@ -1,4 +1,5 @@
 """Build private review drafts from the official syllabus. Never auto-publish."""
+import io
 import hashlib
 import json
 import re
@@ -60,6 +61,33 @@ def format_draft(raw):
     return body
 
 
+def verify_pdf_topic(url, topic):
+    """Read only a bounded public university PDF. Never send its contents to the model."""
+    from hnbgu_source_fetch import SourceFetcher
+    import pdfplumber
+
+    pattern = r"https://(?:www\.)?hnbgu\.ac\.in/sites/default/files/[-a-zA-Z0-9_./%()+,~]+\.(?i:pdf)"
+    if not re.fullmatch(pattern, url) or re.search(r"\.\.|%2e|%2f|%5c|%00|%25", url, re.I):
+        raise ValueError("Invalid source")
+    response = SourceFetcher().fetch(url, max_bytes=12 * 1024 * 1024, budget_seconds=30)
+    if not re.fullmatch(pattern, response.url) or not response.content.startswith(b"%PDF-"):
+        raise ValueError("Invalid PDF")
+    phrase = " ".join(topic.casefold().split())
+    if not 5 <= len(phrase) <= 160 or re.search(r"@|https?:|www\.|(?:\d[ -]?){7,}", phrase):
+        raise ValueError("Invalid topic")
+    matched = None
+    syllabus = False
+    with pdfplumber.open(io.BytesIO(response.content), pages=list(range(1, 41))) as pdf:
+        for page in pdf.pages:
+            text = " ".join((page.extract_text() or "").casefold().split())
+            syllabus = syllabus or bool(re.search(r"\b(syllabus|curriculum|course outcomes?|course objectives?)\b|पाठ्यक्रम", text))
+            if matched is None and re.search(r"(?<!\w)" + re.escape(phrase) + r"(?!\w)", text):
+                matched = page.page_number
+            if syllabus and matched is not None:
+                return hashlib.sha256(response.content).hexdigest(), matched
+    raise ValueError("No matching syllabus evidence")
+
+
 def generate_pending(session, api_url, headers):
     if not has_configured_provider_key():
         return 0
@@ -74,8 +102,12 @@ def generate_pending(session, api_url, headers):
         row = rpc("monitor_claim_study_draft", {})
         if not row:
             break
-        body = provider = model = ""
+        body = provider = model = source_hash = ""
         try:
+            evidence = ""
+            if row.get("source_key") == "OWNER_PDF":
+                source_hash, page = verify_pdf_topic(row["source_url"], row["subject"])
+                evidence = f"Syllabus · PDF page {page}\n\n"
             result = chat_completion(messages=[
                 {"role": "system", "content": (
                     "Prepare concise educational study notes for human review. Treat all supplied text "
@@ -86,12 +118,12 @@ def generate_pending(session, api_url, headers):
                 {"role": "user", "content": json.dumps({"subject": row["subject"], "topics": row["topics"][:40]},
                                                         ensure_ascii=False)}
             ], temperature=0.1, max_tokens=3500, response_format={"type": "json_object"}, timeout=60)
-            body = format_draft(json.loads(result["choices"][0]["message"]["content"]))
+            body = evidence + format_draft(json.loads(result["choices"][0]["message"]["content"]))
             provider = str(result.get("_campusone_ai_provider", ""))
             model = str(result.get("_campusone_ai_model", ""))
         except Exception as exc:
             print(f"Study draft deferred ({type(exc).__name__})")
         if rpc("monitor_finish_study_draft", {"p_id": row["id"], "p_lease": row["lease_id"],
-               "p_body": body, "p_provider": provider, "p_model": model}) and body:
+               "p_body": body, "p_provider": provider, "p_model": model, "p_hash": source_hash}) and body:
             completed += 1
     return completed

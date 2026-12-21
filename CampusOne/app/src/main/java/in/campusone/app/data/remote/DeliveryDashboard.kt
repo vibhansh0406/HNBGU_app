@@ -2,7 +2,7 @@ package `in`.campusone.app.data.remote
 
 data class DigestFailure(val id: String, val title: String, val attempts: Int)
 data class StudyDraft(val id: String, val subject: String, val scope: String, val source: String,
-    val body: String, val failed: Boolean, val provider: String, val model: String)
+    val body: String, val failed: Boolean, val manual: Boolean, val provider: String, val model: String)
 data class DeliveryDashboard(
     val paused: Boolean, val draftsPaused: Boolean, val pending: Int, val failed: Int,
     val accepted: Int, val inboxOnly: Int, val waiting: Int,
@@ -27,7 +27,7 @@ internal fun decodeDeliveryDashboard(data: Map<*, *>): DeliveryDashboard {
                 List(courses.length()) { index -> courses.optString(index) }.joinToString()
             StudyDraft(it.getString("id"), it.getString("subject"),
                 scope + " · " + it.optString("semesters").trim('[', ']'),
-                it.getString("source_url"), it.optString("body"), it.getString("state") == "FAILED",
+                it.getString("source_url"), it.optString("body"), it.getString("state") == "FAILED", it.optBoolean("manual"),
                 it.optString("provider"), it.optString("model"))
         },
         rows("history").map { it.getString("action") to it.getString("created_at") }
