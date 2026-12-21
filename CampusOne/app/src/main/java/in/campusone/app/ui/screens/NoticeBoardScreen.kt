@@ -201,7 +201,7 @@ fun NoticeBoardScreen(
     val searched = remember(uiState.notices, query, selectedCategory) { uiState.notices.filter { notice ->
         query.isBlank() ||
             notice.title.contains(query, ignoreCase = true) ||
-            notice.body.contains(query, ignoreCase = true) ||
+            notice.readerBody().contains(query, ignoreCase = true) ||
             notice.authorName.contains(query, ignoreCase = true)
     }.filter { selectedCategory == null || it.category == selectedCategory } }
     val displayedNotices = remember(searched, filter) { when (filter) {
@@ -504,8 +504,9 @@ private fun NoticeListCard(
             Text(notice.title, style = MaterialTheme.typography.titleLarge,
                 fontWeight = if (notice.isRead) FontWeight.SemiBold else FontWeight.Bold,
                 color = scheme.onSurface, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            if (notice.body.isNotBlank() && notice.body.trim() != notice.title.trim()) {
-                Text(notice.body, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant,
+            val excerpt = remember(notice) { notice.readerBody() }
+            if (excerpt.isNotBlank() && excerpt.trim() != notice.title.trim()) {
+                Text(excerpt, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm),
@@ -561,7 +562,19 @@ private fun NoticeDetail(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val unavailableMessage = stringResource(R.string.attachment_unavailable)
+    val excerpt = remember(notice) { notice.readerBody() }
     val attachment = notice.attachmentUrl.orEmpty().trim()
+    val original = remember(notice) {
+        if (notice.isOfficial && notice.authorUid == "hnbgu-official-source") {
+            val stored = context.getSharedPreferences("official_sources", Context.MODE_PRIVATE)
+                .getString(attachment, null)
+            (stored ?: notice.body.substringAfterLast("\nOfficial source: ", "")).trim()
+                .takeIf {
+                    val uri = Uri.parse(it)
+                    uri.scheme == "https" && (uri.host == "hnbgu.ac.in" || uri.host?.endsWith(".hnbgu.ac.in") == true)
+                }
+        } else null
+    }
     val isPdf = attachment.isNotEmpty() && (notice.attachmentType == AttachmentType.PDF ||
         attachment.substringBefore('?').substringBefore('#').endsWith(".pdf", ignoreCase = true))
     var pdfRequested by rememberSaveable(notice.id, attachment) { mutableStateOf(false) }
@@ -655,7 +668,8 @@ private fun NoticeDetail(
                     }
                     NoticeLocalizedContent(
                         title = notice.title,
-                        body = notice.body
+                        body = excerpt,
+                        sourceExcerpt = notice.isOfficial && notice.authorUid == "hnbgu-official-source"
                     )
                     Text(
                         text = notice.authorName,
@@ -723,11 +737,13 @@ private fun NoticeDetail(
                         }
                     }
                 }
-                if (isPdf && notice.isOfficial && Uri.parse(attachment).scheme == "https") item {
-                    TextButton(onClick = {
-                        if (!openUrl(context, attachment)) scope.launch { snackbarHostState.showSnackbar(unavailableMessage) }
-                    }) { Text(stringResource(R.string.notice_open_original)) }
-                }
+            }
+            val source = original ?: attachment.takeIf { isPdf && notice.isOfficial &&
+                !it.contains("/storage/v1/") && Uri.parse(it).scheme == "https" }
+            if (!source.isNullOrBlank() && (isPdf || attachment.isBlank() || source != attachment)) item {
+                TextButton(onClick = {
+                    if (!openUrl(context, source)) scope.launch { snackbarHostState.showSnackbar(unavailableMessage) }
+                }) { Text(stringResource(R.string.owner_source_page)) }
             }
         }
     }
@@ -997,6 +1013,11 @@ private fun PostNoticeDialog(
             )
         }
     )
+}
+
+private fun NoticeItem.readerBody(): String {
+    if (!isOfficial || authorUid != "hnbgu-official-source") return body
+    return cleanOfficialNoticeBody(body)
 }
 
 private fun openUrl(context: Context, url: String): Boolean = runCatching {
