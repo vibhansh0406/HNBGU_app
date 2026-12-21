@@ -173,3 +173,9 @@ jobs:
           DB="postgresql://postgres:postgres@127.0.0.1:55322/postgres"
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261220024700_academic_review_keyset.sql
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/tests/academic_review_keyset.sql
+      - name: Verify owner dashboard counts and access
+        run: |
+          set -euo pipefail
+          DB="postgresql://postgres:postgres@127.0.0.1:55322/postgres"
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261221000100_owner_overview.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/tests/owner_overview.sql
