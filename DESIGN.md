@@ -196,3 +196,10 @@ One record per class (slot key `tHHmm`). Tapping the selected status clears it. 
 - Today puts the class list before reminders. Align start and end times in the leading column, stack for larger type, and reserve the solid primary fill for the ongoing class. Use an outlined card for the upcoming class.
 - Attendance opens at the saved value. Animate subsequent changes only. Surface the target and the number of classes the student can miss or needs to attend. With no history, offer guidance instead of a zero reading.
 - Use the same wrapping unread, category, pin and priority labels on Home and the notice board. Keep the full preview and attachment context on the board. Filters expose their selected state to accessibility services.
+
+## Owner and admin tools
+
+- Reuse the More header. Show review queues before operations. Pending content reports and flagged items are distinct. Moderator management uses registered profiles and server-confirmed role and course-scope changes.
+- Profile totals, completed onboarding, enabled accounts and suspended accounts describe account state. Do not label them active users. The user directory count is a loaded list size. Platform counts come from the owner-only overview, independently of that list limit.
+- The analytics chart shows seven or thirty calendar days in India, including today. Offer an exact daily breakdown. Failed refreshes keep the last same-account snapshot with its timestamp. Without one, label local counts separately and keep navigation usable.
+- Automated notice descriptions quote the listing, article or document. The model selects sentences only. Show the original document or link when no excerpt is available. Preserve the original notice and translation fallback.
