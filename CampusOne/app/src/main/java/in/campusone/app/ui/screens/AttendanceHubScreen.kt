@@ -380,56 +380,55 @@ fun AttendanceHubScreen(
 // ---------------------------------------------------------------------------
 
 @Composable
+internal fun attendanceAdvice(insight: AttendanceInsight): String = when {
+    insight.health == AttendanceHealth.NO_DATA -> stringResource(R.string.att2_no_data)
+    insight.classesCanMissSafely > 0 -> pluralStringResource(
+        R.plurals.att2_can_miss, insight.classesCanMissSafely, insight.classesCanMissSafely
+    )
+    insight.classesMustAttendToRecover == Int.MAX_VALUE -> stringResource(R.string.att2_target_unreachable)
+    insight.classesMustAttendToRecover > 0 -> pluralStringResource(
+        R.plurals.att2_recover, insight.classesMustAttendToRecover, insight.classesMustAttendToRecover
+    )
+    else -> stringResource(R.string.day_protect_target)
+}
+
+@Composable
 private fun OverviewCard(
     insight: AttendanceInsight,
     target: Int,
     onTargetChange: (Int) -> Unit
 ) {
-    val (chipTone, chipLabel) = when (insight.health) {
-        AttendanceHealth.SAFE -> C1Tone.SUCCESS to stringResource(R.string.attendance_safe_zone)
-        AttendanceHealth.ON_EDGE -> C1Tone.WARNING to stringResource(R.string.attendance_on_edge)
-        AttendanceHealth.WARNING -> C1Tone.WARNING to stringResource(R.string.attendance_recovery_needed)
-        AttendanceHealth.CRITICAL -> C1Tone.DANGER to stringResource(R.string.attendance_recovery_needed)
-        AttendanceHealth.NO_DATA -> C1Tone.NEUTRAL to stringResource(R.string.attendance_tracking)
+    val scheme = MaterialTheme.colorScheme
+    val hasData = insight.health != AttendanceHealth.NO_DATA
+    val (chipTone, chipLabel) = when {
+        !hasData -> C1Tone.NEUTRAL to R.string.attendance_tracking
+        insight.classesCanMissSafely > 0 -> C1Tone.SUCCESS to R.string.attendance_safe_zone
+        insight.classesMustAttendToRecover == 0 -> C1Tone.WARNING to R.string.attendance_on_edge
+        insight.health == AttendanceHealth.CRITICAL -> C1Tone.DANGER to R.string.attendance_recovery_needed
+        else -> C1Tone.WARNING to R.string.attendance_recovery_needed
     }
-    val message = when {
-        insight.health == AttendanceHealth.NO_DATA -> stringResource(R.string.att2_no_data)
-        insight.classesCanMissSafely > 0 -> pluralStringResource(
-            R.plurals.att2_can_miss, insight.classesCanMissSafely, insight.classesCanMissSafely
-        )
-        insight.classesMustAttendToRecover == Int.MAX_VALUE ->
-            stringResource(R.string.att2_target_unreachable)
-        insight.classesMustAttendToRecover > 0 -> pluralStringResource(
-            R.plurals.att2_recover, insight.classesMustAttendToRecover, insight.classesMustAttendToRecover
-        )
-        else -> stringResource(R.string.att2_on_target)
-    }
-
     FlagshipCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                Text(
-                    stringResource(R.string.attendance_overall_label),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                C1StatusChip(text = chipLabel, tone = chipTone)
-                Text(message, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                Text(
-                    stringResource(R.string.attendance_classes_attended, insight.attended, insight.totalConducted),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            AnimatedAttendanceRing(
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(C1Spacing.lg)) {
+            if (hasData) AnimatedAttendanceRing(
                 percentage = insight.currentPercentage,
                 health = insight.health,
-                size = 92.dp,
+                size = if (LocalDensity.current.fontScale > 1.15f) 112.dp else 100.dp,
                 strokeWidth = 9.dp,
-                modifier = Modifier.padding(start = C1Spacing.md),
                 targetPercentage = target
             )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+                Text(stringResource(R.string.attendance_overall_label),
+                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                if (hasData) {
+                    Text(stringResource(R.string.attendance_classes_attended, insight.attended, insight.totalConducted),
+                        style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                    C1StatusChip(text = stringResource(chipLabel), tone = chipTone)
+                }
+            }
         }
+        Text(attendanceAdvice(insight), modifier = Modifier.fillMaxWidth().padding(top = C1Spacing.md),
+            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         HorizontalDivider(
             modifier = Modifier.padding(vertical = C1Spacing.md),
             color = MaterialTheme.colorScheme.outlineVariant
@@ -640,13 +639,13 @@ private fun ClassCheckInRow(
                     status = AttendanceStatus.ABSENT,
                     selected = occurrence.status == AttendanceStatus.ABSENT,
                     onClick = { onSet(AttendanceCheckIn.toggled(occurrence.status, AttendanceStatus.ABSENT)) },
-                    modifier = Modifier.weight(1.15f)
+                    modifier = Modifier.weight(1f)
                 )
                 StatusToggle(
                     status = AttendanceStatus.CANCELLED,
                     selected = occurrence.status == AttendanceStatus.CANCELLED,
                     onClick = { onSet(AttendanceCheckIn.toggled(occurrence.status, AttendanceStatus.CANCELLED)) },
-                    modifier = Modifier.weight(0.9f)
+                    modifier = Modifier.weight(1.2f)
                 )
             }
         }
@@ -672,7 +671,7 @@ private fun StatusToggle(
         border = if (selected) null else BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 6.dp),
+            modifier = Modifier.padding(horizontal = C1Spacing.xs, vertical = C1Spacing.xs),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
@@ -690,8 +689,7 @@ private fun StatusToggle(
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 color = content,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                textAlign = TextAlign.Center
             )
         }
     }

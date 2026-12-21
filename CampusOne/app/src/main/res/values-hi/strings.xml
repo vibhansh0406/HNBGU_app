@@ -569,4 +569,17 @@
     <string name="home_agenda_class">कक्षा</string>
     <string name="home_agenda_assignment">समय-सीमा</string>
     <string name="home_agenda_exam">परीक्षा</string>
+
+    <string name="day_classes_progress">आज · %2$d में से %1$d कक्षाएँ पूरी</string>
+    <string name="day_upcoming">अगली कक्षा · %1$s</string>
+    <string name="day_schedule">समय सारणी</string>
+    <string name="day_weekly">साप्ताहिक</string>
+    <string name="day_grid">ग्रिड</string>
+    <string name="day_calendar">कैलेंडर</string>
+    <string name="day_attendance_readout">उपस्थिति %1$s</string>
+    <string name="day_protect_target">लक्ष्य बनाए रखने के लिए अगली कक्षा में जाएँ।</string>
+    <string name="day_timetable_missing">अभी कोई समय सारणी सहेजी नहीं गई है</string>
+    <string name="day_retry_schedule">रीफ़्रेश करने के लिए नीचे खींचें या बाद में देखें।</string>
+    <string name="day_no_class_hint">बाकी हफ़्ते की कक्षाओं के लिए समय सारणी देखें।</string>
+    <string name="day_clear_category">श्रेणी फ़िल्टर हटाएँ</string>
 </resources>

@@ -1,5 +1,13 @@
 package `in`.campusone.app.ui.screens
 import android.net.Uri
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.widthIn
+import `in`.campusone.app.ui.theme.windowSize
+import `in`.campusone.app.ui.theme.C1Depth
+import `in`.campusone.app.ui.components.C1SkeletonRows
+import `in`.campusone.app.domain.usecase.TimetableEngine
+import java.time.LocalTime
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
@@ -109,7 +117,6 @@ import `in`.campusone.app.ui.viewmodel.CoreUiState
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import java.time.format.TextStyle as JavaTextStyle
 import java.util.Locale
 
@@ -128,23 +135,32 @@ fun TimetableScreen(
         mutableIntStateOf(LocalDate.now().dayOfWeek.value)
     }
 
-    val locale = Locale.getDefault()
-    val todayLabel = remember { LocalDate.now().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)) }
-    val availableDays: List<Int> = uiState.allTimetableSlots
-        .map { it.dayOfWeek }
-        .filter { it in 1..7 }
-        .distinct()
-        .sorted()
-    val scopeLabel = remember(uiState.profile) {
-        listOfNotNull(
-            uiState.profile.courseName.takeIf { it.isNotBlank() },
-            uiState.profile.semester.takeIf { it > 0 }?.let { "Semester $it" },
-            uiState.profile.section.takeIf { it.isNotBlank() }?.let { "Section $it" }
-        ).joinToString(" · ")
+    val locale = LocalConfiguration.current.locales[0]
+    val today by produceState(initialValue = LocalDate.now()) {
+        while (true) {
+            value = LocalDate.now()
+            delay(60_000L)
+        }
     }
+    val todayLabel = remember(today, locale) { today.format(DateTimeFormatter.ofPattern("EEEE, d MMM", locale)) }
+    val byDay = remember(uiState.allTimetableSlots) {
+        uiState.allTimetableSlots.filter { it.dayOfWeek in 1..7 }
+            .sortedWith(compareBy<TimetableSlot> { it.dayOfWeek }
+                .thenBy { TimetableEngine.parseTimeOrNull(it.startTime) ?: LocalTime.MAX })
+            .groupBy { it.dayOfWeek }
+    }
+    val availableDays = byDay.keys.toList()
+    val scopeLabel = listOfNotNull(
+        uiState.profile.courseName.takeIf { it.isNotBlank() },
+        uiState.profile.semester.takeIf { it > 0 }?.let { stringResource(R.string.cal_semester, it) },
+        uiState.profile.section.takeIf { it.isNotBlank() }?.let { stringResource(R.string.home_profile_section, it) }
+    ).joinToString(" · ")
     val listState = rememberLazyListState()
+    val pagePadding = C1Spacing.pagePadding(windowSize)
+    val tabs = listOf(R.string.tab_today, R.string.day_schedule, R.string.day_weekly,
+        R.string.day_grid, R.string.day_calendar)
 
-    LaunchedEffect(availableDays.size, availableDays.hashCode()) {
+    LaunchedEffect(availableDays) {
         if (availableDays.isNotEmpty() && selectedDayOfWeek !in availableDays) {
             selectedDayOfWeek = availableDays.first()
         }
@@ -177,11 +193,16 @@ fun TimetableScreen(
                     edgePadding = C1Spacing.sm,
                     divider = {}
                 ) {
-                    listOf("Today", "Schedule", "Weekly", "Grid", "Calendar").forEachIndexed { index, label ->
+                    tabs.forEachIndexed { index, label ->
                         Tab(
                             selected = selectedTab == index,
-                            onClick = { selectedTab = index },
-                            text = { Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
+                            onClick = {
+                                if (selectedTab != index) {
+                                    listState.requestScrollToItem(0)
+                                    selectedTab = index
+                                }
+                            },
+                            text = { Text(stringResource(label), style = MaterialTheme.typography.labelLarge) }
                         )
                     }
                 }
@@ -192,191 +213,140 @@ fun TimetableScreen(
                 onRefresh = onRefresh,
                 modifier = Modifier.fillMaxSize()
             ) {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = C1Spacing.lg),
-                contentPadding = PaddingValues(top = C1Spacing.lg, bottom = C1Spacing.xxxl),
-                verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
-            ) {
-            if (selectedTab != 4) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
-                    FlagshipPageTitle(
-                        title = "Academic timetable",
-                        subtitle = scopeLabel.ifBlank { "Your published weekly class plan" }
-                    )
-                    if (selectedTab == 0) {
-                    FlagshipCard(containerColor = MaterialTheme.colorScheme.primaryContainer) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(stringResource(R.string.timetable_today_glance), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
-                                Text(
-                                    if (uiState.todaySchedule.isEmpty()) "No classes scheduled today" else "${uiState.todaySchedule.size} classes on your plan",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                                Text(
-                                    if (uiState.allTimetableSlots.isEmpty()) "Your timetable will appear here after it is published." else "Class times and venues are shown from your saved timetable.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
-                                )
-                            }
-                            Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(30.dp))
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = pagePadding),
+                    contentPadding = PaddingValues(top = C1Spacing.lg, bottom = C1Spacing.xxxl),
+                    verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
+                ) {
+                    if (selectedTab != 4) {
+                        item(key = "schedule_title") {
+                            FlagshipPageTitle(
+                                title = if (selectedTab == 0) todayLabel else stringResource(R.string.timetable_title),
+                                subtitle = scopeLabel
+                            )
                         }
                     }
-                    }
-                }
-            }
-            }
-
-                if (selectedTab != 4) {
-                    item {
-                        ReminderLeadTimeCard(
-                            reminderLeadMinutes = uiState.profile.reminderLeadMinutes,
-                            onUpdateReminderMinutes = onUpdateReminderMinutes
-                        )
-                    }
-                }
-
                     if (selectedTab == 4) {
-                        val calendarEvents = uiState.academicCalendarEvents
-                        item { AcademicCalendarMonthGrid(events = calendarEvents, scopeLabel = scopeLabel) }
+                        item(key = "calendar_month") {
+                            AcademicCalendarMonthGrid(events = uiState.academicCalendarEvents, scopeLabel = scopeLabel)
+                        }
+                    } else if (uiState.isLoading && byDay.isEmpty()) {
+                        item { C1SkeletonRows(rows = 3) }
                     } else if (selectedTab == 0) {
-                        item {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = todayLabel,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                if (uiState.todaySchedule.isNotEmpty()) {
-                                    C1StatusChip(
-                                        text = stringResource(R.string.timetable_classes_today, uiState.todaySchedule.size),
-                                        tone = C1Tone.NEUTRAL
+                        if (uiState.todaySchedule.isNotEmpty()) {
+                            item(key = "day_progress") {
+                                DayStrip(uiState.todaySchedule, Modifier.fillMaxWidth().clip(C1Radius.card)
+                                    .background(MaterialTheme.colorScheme.primaryContainer).padding(C1Spacing.lg))
+                            }
+                        }
+                        if (uiState.todaySchedule.isEmpty()) {
+                            item {
+                                if (uiState.allTimetableSlots.isEmpty()) {
+                                    EmptySchedule(
+                                        title = stringResource(R.string.day_timetable_missing),
+                                        message = stringResource(R.string.day_retry_schedule),
                                     )
+                                } else {
+                                    EmptySchedule(
+                                        title = stringResource(R.string.timetable_no_classes_day),
+                                        message = stringResource(R.string.day_no_class_hint)
+                                    )
+                                }
+                            }
+                        } else {
+                            items(uiState.todaySchedule, key = { it.slot.id }) { evaluated ->
+                                TimetableSlotCard(slot = evaluated.slot, evaluated = evaluated)
+                            }
+                        }
+                    } else if (selectedTab == 1) {
+                        if (byDay.isEmpty()) {
+                            item {
+                                EmptySchedule(
+                                    title = stringResource(R.string.day_timetable_missing),
+                                    message = stringResource(R.string.day_retry_schedule)
+                                )
+                            }
+                        } else {
+                            byDay.forEach { (day, slots) ->
+                                item(key = "schedule_day_$day") {
+                                    Text(
+                                        DayOfWeek.of(day).getDisplayName(JavaTextStyle.FULL, locale),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                items(slots, key = { "schedule_" + it.id }) { slot ->
+                                    TimetableSlotCard(slot = slot, evaluated = null)
+                                }
+                            }
+                        }
+                    } else if (selectedTab == 2) {
+                        if (availableDays.isNotEmpty()) {
+                            item {
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                                    availableDays.forEach { dayNum ->
+                                        `in`.campusone.app.ui.components.C1FilterChip(
+                                            selected = selectedDayOfWeek == dayNum,
+                                            onClick = { selectedDayOfWeek = dayNum },
+                                            label = DayOfWeek.of(dayNum)
+                                                .getDisplayName(JavaTextStyle.SHORT, locale)
+                                        )
+                                    }
                                 }
                             }
                         }
 
-                    if (uiState.todaySchedule.isEmpty()) {
-                        item {
-                            if (uiState.allTimetableSlots.isEmpty()) {
+                        val daySlots = byDay[selectedDayOfWeek].orEmpty()
+                        if (availableDays.isEmpty()) {
+                            item {
                                 EmptySchedule(
-                                    title = stringResource(R.string.timetable_not_published),
-                                    message = stringResource(R.string.timetable_not_published_hint),
+                                    title = stringResource(R.string.day_timetable_missing),
+                                    message = stringResource(R.string.day_retry_schedule),
                                 )
-                            } else {
+                            }
+                        } else if (daySlots.isEmpty()) {
+                            item {
                                 EmptySchedule(
                                     title = stringResource(R.string.timetable_no_classes_day),
-                                    message = stringResource(R.string.no_more_classes_today)
+                                    message = stringResource(R.string.timetable_day_empty_hint)
                                 )
                             }
-                        }
-                    } else {
-                        items(uiState.todaySchedule, key = { it.slot.id }) { evaluated ->
-                            TimetableSlotCard(slot = evaluated.slot, evaluated = evaluated)
-                        }
-                    }
-                } else if (selectedTab == 1) {
-                    val allSlots = uiState.allTimetableSlots
-                        .sortedWith(compareBy<TimetableSlot> { it.dayOfWeek }.thenBy { it.startTime })
-                    if (allSlots.isEmpty()) {
-                        item {
-                            EmptySchedule(
-                                title = stringResource(R.string.timetable_not_published),
-                                message = stringResource(R.string.timetable_not_published_hint)
-                            )
-                        }
-                    } else {
-                        allSlots.groupBy { it.dayOfWeek }.forEach { (day, slots) ->
-                            item(key = "schedule_day_$day") {
-                                Text(
-                                    DayOfWeek.of(day).getDisplayName(JavaTextStyle.FULL, locale),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                            items(slots, key = { "schedule_" + it.id }) { slot ->
+                        } else {
+                            items(daySlots, key = { it.id }) { slot ->
                                 TimetableSlotCard(slot = slot, evaluated = null)
                             }
                         }
-                    }
-                } else if (selectedTab == 2) {
-                    if (availableDays.isNotEmpty()) {
-                        item {
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                                availableDays.forEach { dayNum ->
-                                    `in`.campusone.app.ui.components.C1FilterChip(
-                                        selected = selectedDayOfWeek == dayNum,
-                                        onClick = { selectedDayOfWeek = dayNum },
-                                        label = DayOfWeek.of(dayNum)
-                                            .getDisplayName(JavaTextStyle.SHORT, locale)
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    val daySlots: List<TimetableSlot> = uiState.allTimetableSlots.filter { it.dayOfWeek == selectedDayOfWeek }
-                    if (availableDays.isEmpty()) {
-                        item {
-                            EmptySchedule(
-                                title = stringResource(R.string.timetable_not_published),
-                                message = stringResource(R.string.timetable_not_published_hint),
-                            )
-                        }
-                    } else if (daySlots.isEmpty()) {
-                        item {
-                            EmptySchedule(
-                                title = stringResource(R.string.timetable_no_classes_day),
-                                message = stringResource(R.string.timetable_day_empty_hint)
-                            )
-                        }
                     } else {
-                        items(daySlots, key = { it.id }) { slot ->
-                            TimetableSlotCard(slot = slot, evaluated = null)
-                        }
-                    }
-                } else {
-                    item {
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            maxItemsInEachRow = 2,
-                            horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm),
-                            verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
-                        ) {
-                            (1..7).forEach { day ->
-                                val slots = uiState.allTimetableSlots.filter { it.dayOfWeek == day }.sortedBy { it.startTime }
-                                C1SurfaceCard(
-                                    modifier = Modifier.fillMaxWidth(0.48f),
-                                    containerColor = MaterialTheme.colorScheme.surface
-                                ) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                                        Text(
-                                            DayOfWeek.of(day).getDisplayName(JavaTextStyle.SHORT, locale),
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        if (slots.isEmpty()) {
-                                            Text(stringResource(R.string.timetable_no_classes), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        } else {
-                                            slots.forEach { slot ->
-                                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                    Text(slot.startTime + "–" + slot.endTime, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
-                                                    Text(slot.subjectName, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                        item {
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                maxItemsInEachRow = 2,
+                                horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm),
+                                verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
+                            ) {
+                                (1..7).forEach { day ->
+                                    val slots = byDay[day].orEmpty()
+                                    C1SurfaceCard(
+                                        modifier = Modifier.fillMaxWidth(0.48f),
+                                        containerColor = MaterialTheme.colorScheme.surface
+                                    ) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+                                            Text(
+                                                DayOfWeek.of(day).getDisplayName(JavaTextStyle.SHORT, locale),
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            if (slots.isEmpty()) {
+                                                Text(stringResource(R.string.timetable_no_classes), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            } else {
+                                                slots.forEach { slot ->
+                                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                        Text(slot.startTime + "–" + slot.endTime, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                                                        Text(slot.subjectName, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                                                    }
                                                 }
                                             }
                                         }
@@ -385,12 +355,15 @@ fun TimetableScreen(
                             }
                         }
                     }
+                    if (selectedTab != 4) {
+                        item(key = "reminder_settings") {
+                            ReminderLeadTimeCard(uiState.profile.reminderLeadMinutes, onUpdateReminderMinutes)
+                        }
+                    }
                 }
             }
         }
     }
-}
-
 }
 
 private const val CALENDAR_PAGE_COUNT = 1200
@@ -1031,7 +1004,7 @@ private fun ReminderLeadTimeCard(
         contentPadding = PaddingValues(C1Spacing.lg),
         containerColor = MaterialTheme.colorScheme.surface
     ) {
-        Column(modifier = Modifier.padding(horizontal = C1Spacing.lg)) {
+        Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     imageVector = Icons.Default.NotificationsActive,
@@ -1081,66 +1054,42 @@ private fun EmptySchedule(
 
 @Composable
 private fun TimetableSlotCard(slot: TimetableSlot, evaluated: EvaluatedSlot?) {
-    val highlighted = evaluated?.state == SlotLiveState.ONGOING || evaluated?.state == SlotLiveState.UP_NEXT
-
+    val scheme = MaterialTheme.colorScheme
+    val live = evaluated?.state == SlotLiveState.ONGOING
+    val next = evaluated?.state == SlotLiveState.UP_NEXT
+    val ink = if (live) scheme.onPrimary else scheme.onSurface
+    val secondary = if (live) scheme.onPrimary else scheme.onSurfaceVariant
+    val stacked = LocalDensity.current.fontScale > 1.2f || slot.startTime.length > 5 || slot.endTime.length > 5
     C1SurfaceCard(
-        modifier = Modifier.fillMaxWidth(),
-        containerColor = if (highlighted) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.15f)
-        } else {
-            MaterialTheme.colorScheme.surface
-        },
-        borderColor = if (highlighted) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outlineVariant
+        containerColor = if (live) scheme.primary else scheme.surface,
+        borderColor = if (live || next) scheme.primary else scheme.outlineVariant,
+        depth = if (live || next) C1Depth.Raised else C1Depth.Flat,
+        contentPadding = PaddingValues(C1Spacing.lg)
     ) {
-        Column(modifier = Modifier.padding(C1Spacing.lg)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Default.Schedule,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.width(C1Spacing.xs))
-                Text(
-                    text = "${slot.startTime} – ${slot.endTime}",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(modifier = Modifier.weight(1f))
-                Text(
-                    text = slot.subjectCode,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+        Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+            horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
+            if (!stacked) {
+                Column(Modifier.widthIn(min = 64.dp), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+                    Text(slot.startTime, style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold, color = if (next) scheme.primary else ink)
+                    Text(slot.endTime, style = MaterialTheme.typography.bodyMedium, color = secondary)
+                }
             }
-
-            Spacer(modifier = Modifier.height(C1Spacing.sm))
-            Text(
-                text = slot.subjectName,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
-            )
-
-            Spacer(modifier = Modifier.height(C1Spacing.xs))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Default.Place,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(14.dp)
-                )
-                Spacer(modifier = Modifier.width(C1Spacing.xs))
-                Text(
-                    text = slot.roomNumber,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            if (evaluated != null) {
-                Spacer(modifier = Modifier.height(C1Spacing.sm))
-                SlotStateChip(evaluated = evaluated)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+                if (stacked) Text(stringResource(R.string.att2_time_range, slot.startTime, slot.endTime),
+                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = ink)
+                Text(slot.subjectName, style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold, color = ink)
+                val details = listOf(slot.roomNumber, slot.subjectCode).filter { it.isNotBlank() }
+                if (details.isNotEmpty()) {
+                    Row(verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+                        if (slot.roomNumber.isNotBlank()) Icon(Icons.Default.Place, null,
+                            tint = secondary, modifier = Modifier.size(16.dp))
+                        Text(details.joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = secondary)
+                    }
+                }
+                if (evaluated != null) SlotStateChip(evaluated)
             }
         }
     }

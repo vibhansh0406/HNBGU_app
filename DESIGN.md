@@ -52,7 +52,7 @@ spacing: { xs: "4dp", sm: "8dp", md: "12dp", lg: "16dp", xl: "20dp", xxl: "24dp"
 CampusOne is a practical student super-app: quick to scan between classes, reliable on mid-range Android devices, and useful even when connectivity is poor. **Evergreen Studio** uses deep evergreen as the primary identity, sage as a supporting highlight, muted teal for supporting information, and warm amber for tertiary emphasis. The interface should feel calm, clear and dependable—not like a generic blue dashboard.
 
 ## Colour system
-CampusOne is light-only. There is no dark palette, no system dark-mode branch, and no in-app theme chooser.
+Light is the primary palette. Use the matching semantic colors from NightScheme when dark mode is active.
 
 | Role | Light | Intended use |
 |---|---|---|
@@ -123,7 +123,7 @@ Primary bottom navigation remains **Home / Attendance / Timetable / Notices / Mo
 Home prioritises the next actionable academic item, then attendance and today's schedule, then notices and shortcuts. Avoid a long stack of equally weighted cards; use section hierarchy and compact summaries.
 
 ## Settings behaviour
-- Theme is fixed to light. There is no theme chooser and no stored theme mode.
+- Preserve the existing theme preference and light and dark color pairs.
 - Language (English / Hindi) uses the existing AppCompat locale mechanism and persists through DataStore.
 - Notification master and category switches are persisted and enforced in the FCM message handler.
 - Local class, assignment, exam and event reminder switches are persisted and enforced by the periodic reminder worker.
@@ -162,7 +162,7 @@ Preserve package `in.campusone.app`, Supabase auth and RLS, role enforcement, ex
 Order: profile strip (one row) → search entry (opens the command palette) → Study group → Campus group → Account group → role-gated Administration. Study and Campus use compact rows inside a single surface for each group; counts remain visible via plurals. One tint per group (brand foreground for Study, teal for Campus). No ALL-CAPS labels, no nested cards. Timetable and Attendance are not repeated here; they are bottom tabs.
 
 ## Balanced Futurism (visual direction, locked)
-Premium minimalism first. CampusOne ships light-only; the light palette is the only palette. Brand identity (Evergreen, Manrope/Inter, C mark) is unchanged. Flat solid background, moderate depth, solid surfaces. Liquid glass is reserved for the floating bottom bar; everything else is solid. Futuristic but not overwhelming; animated but performance-conscious.
+Premium minimalism first. Light is the default. Verify the night palette as well. Brand identity (Evergreen, Manrope/Inter, C mark) is unchanged. Flat solid background, moderate depth, solid surfaces. Liquid glass is reserved for the floating bottom bar; everything else is solid. Futuristic but not overwhelming; animated but performance-conscious.
 
 | Layer | Implementation | Where it is allowed |
 |---|---|---|
@@ -188,3 +188,11 @@ One record per class (slot key `tHHmm`). Tapping the selected status clears it. 
 - Notification inbox: grouped chronological rows, one accessible mark-all-read action, type label, date, real title/body and explicit unread state. Refresh uses Room data when available, with a cached-data warning after failure.
 - Bell count follows the current account on primary headers; system notifications use the existing app mark and Evergreen accent, expanded message, localized category/action and private lock-screen preview. Android controls visibility, channel settings and heads-up placement.
 - Use native press feedback and reduced-motion-aware transitions. No animated or duplicate alert overlays.
+
+## Daily screens
+
+- Home opens with the existing identity header and greeting. One evergreen card links to the timetable. Show the current class or next class, its time and room, then a separate sage strip for today. A future weekday belongs to the class heading, never to today's progress. When no timetable is saved, keep the card neutral.
+- Home and Today share a duration-based timeline with a text count of completed classes. A completed time slot says nothing about attendance. Use static status labels and animate minute changes only when motion is enabled.
+- Today puts the class list before reminders. Align start and end times in the leading column, stack for larger type, and reserve the solid primary fill for the ongoing class. Use an outlined card for the upcoming class.
+- Attendance opens at the saved value. Animate subsequent changes only. Surface the target and the number of classes the student can miss or needs to attend. With no history, offer guidance instead of a zero reading.
+- Use the same wrapping unread, category, pin and priority labels on Home and the notice board. Keep the full preview and attachment context on the board. Filters expose their selected state to accessibility services.
