@@ -343,6 +343,8 @@ def source_version_fingerprint(item: dict, *, parser_versioned: bool = False) ->
     ]
     if parser_versioned:
         parts.append(ACADEMIC_DOCUMENT_PARSER_VERSION)
+        if "holiday" in (parts[0] + " " + parts[2]).casefold():
+            parts.append("holiday-text-v1")
     return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()
 
 
@@ -702,7 +704,7 @@ COURSE_PATTERNS = {
 }
 
 
-def extract_pdf_text(data: bytes, max_pages: int = 8) -> str:
+def extract_pdf_text(data: bytes, max_pages: int = 8, *, keep_lines: bool = False) -> str:
     """Extract bounded native/OCR text for routing; the source PDF stays unchanged."""
     if not data:
         return ""
@@ -710,6 +712,8 @@ def extract_pdf_text(data: bytes, max_pages: int = 8) -> str:
         raw = extract_pdf_text_with_ocr(
             data, max_pages=max_pages, max_ocr_pages=min(max_pages, 6)
         )
+        if keep_lines:
+            return raw[:16000]
         # Keep blank-line boundaries so a PDF masthead with phone/email is
         # filtered separately from the first instruction. Join wrapped lines.
         blocks = re.split(r"\n[ \t\r]*\n", raw)
@@ -2422,7 +2426,10 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                                           f"Private PDF upload failed: {str(exc)[:400]}",
                                           level="ERROR", details={"title": item["title"], "document_url": linked})
                 source_hash = content_hash or current_source_hash
-                pdf_evidence = extract_pdf_text(data) if data else ""
+                holiday_pdf = "holiday" in (item["title"] + " " + (item.get("source_link") or "")).casefold()
+                pdf_evidence = extract_pdf_text(data, keep_lines=True) if data and holiday_pdf else (
+                    extract_pdf_text(data) if data else ""
+                )
                 pdf_text = " ".join(pdf_evidence.split())
                 # Listing titles are often generic (e.g. "Notice"). Inspect the
                 # extracted source text too so dated academic notices enter the
@@ -2730,6 +2737,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                             source_document_key=source_key,
                             source_url=official_source_url,
                             source_page_url=item["source_page_url"],
+                            page_text=pdf_evidence if holiday_pdf else "",
                         )
                         if extracted_events:
                             ai_trace = {
