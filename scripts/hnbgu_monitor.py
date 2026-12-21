@@ -24,6 +24,7 @@ from urllib3.util.retry import Retry
 from bs4 import BeautifulSoup
 from hnbgu_academic_documents import dates_in_text, extract_academic_events, extract_pdf_text_with_ocr
 from hnbgu_ai_calendar import extract_events_with_ai
+from hnbgu_notice_excerpt import NoticeExcerpt, describe_notice
 from hnbgu_content_router import extract_academic_content
 from hnbgu_source_index import read_source_key_pages
 from hnbgu_run_guard import latest_production_run, should_start_automatic
@@ -1630,7 +1631,7 @@ def should_retry_private_pdf_attachment(linked_url: str, previous: dict | None) 
     return attachment_type != "PDF" and parsed_path.endswith(".pdf")
 
 
-def download_pdf(url: str) -> bytes | None:
+def download_pdf(url: str, *, article: list[str] | None = None) -> bytes | None:
     try:
         response = SOURCE_FETCHER.fetch(url, max_bytes=MAX_PDF_BYTES,
                                         read_timeout=25, budget_seconds=85)
@@ -1639,6 +1640,14 @@ def download_pdf(url: str) -> bytes | None:
         return None
     content_type = response.headers.get("Content-Type", "").lower()
     if "pdf" not in content_type and ".pdf" not in urlparse(url).path.lower():
+        if article is not None and "text/html" in content_type and allowed_url(response.url):
+            # Use the same bounded request. Never summarize navigation, a listing or another notice.
+            soup = BeautifulSoup(response.content[:512000], "html.parser")
+            for node in soup.select("nav, footer, aside, form, script, style, .views-row"):
+                node.decompose()
+            roots = soup.select("article, main .field--name-body")
+            if len(roots) == 1 or (roots and all(roots[0] in r.parents for r in roots[1:])):
+                article.extend(p.get_text(" ", strip=True) for p in roots[0].select("p")[:20])
         return None
     return response.content if response.content.startswith(b"%PDF") else None
 
@@ -1706,30 +1715,12 @@ def build_notice_payload(item: dict, source_key: str, attachment_url: str,
     if contains_devanagari(item.get("title", "")):
         raise ValueError("Hindi-script source titles are excluded from canonical notice records.")
     is_important = notify if important is None else important
-    source_excerpt = " ".join(str(
-        item.get("description") or item.get("summary") or item.get("excerpt") or ""
-    ).split())[:1200]
-    if source_excerpt:
-        notice_summary = source_excerpt
-    elif attachment_url:
-        notice_summary = "The official PDF copy is attached and available from this notice."
-    elif item.get("source_link"):
-        notice_summary = (
-            "HNBGU listed this notice without a downloadable PDF copy for in-app viewing. "
-            "Open the official source link below for the complete notice and any attachments."
-        )
-    else:
-        notice_summary = (
-            "The HNBGU listing did not include a document link. Open the official notice page "
-            "below to check the full details and any updated attachments."
-        )
-    body = (
-        f"{notice_summary}\n\n"
-        f"Classification: {'Important' if is_important else 'Moderate'}\n"
-        f"Audience: {scope}\n"
-        f"Last updated: {item['source_last_updated'] or 'Not specified'}\n"
-        f"Official source: {item['source_link'] or item['source_page_url']}"
-    )
+    excerpt = item.get("_notice_excerpt")
+    if not isinstance(excerpt, NoticeExcerpt):
+        excerpt = describe_notice(item)
+    # Audience, priority, dates and source are already structured fields.
+    # An empty body is a source-only notice; never fabricate an instruction.
+    body = excerpt.text
     return {
         # Do not send an id: public.notices.id is UUID with a database default.
         "section_key": "global",
@@ -1738,8 +1729,8 @@ def build_notice_payload(item: dict, source_key: str, attachment_url: str,
         "category": category,
         # When no PDF copy is available, keep the newly discovered official
         # HTML/result page as a normal external link inside the app.
-        "attachment_url": attachment_url or item.get("source_link", ""),
-        "attachment_type": "PDF" if attachment_url else ("LINK" if item.get("source_link") else "NONE"),
+        "attachment_url": attachment_url or item.get("source_link") or item["source_page_url"],
+        "attachment_type": "PDF" if attachment_url else "LINK",
         "is_pinned": False,
         "priority": "HIGH" if is_important else "NORMAL",
         "is_official": True,
@@ -1812,6 +1803,13 @@ def build_notification_digest_payload(kind: str, bucket: dict, digest_key: str, 
         category = "announcement"
     names = [str(item.get("title") or "") for item in items[:3] if item.get("title")]
     body = " • ".join(names)
+    if len(items) == 1:
+        line = str(items[0].get("excerpt") or "").strip()
+        if line and names:
+            title = names[0]
+            body = line
+        elif kind != "urgent":
+            title = "HNBGU: 1 new update"
     if len(items) > 3:
         body += f" • and {len(items) - 3} more. Open CampusOne for details."
     return {
@@ -2183,6 +2181,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
     scanned_documents = existing_academic_scans(api_url, service_key)
     academic_scans = academic_events = 0
     digest_buckets: dict[tuple[str, str], dict] = {}
+    excerpt_budget = 8  # New/revised recent notices only. Historical loads stay local.
     processed, skipped, errors = 0, 0, 0
     trace_errors = 0
     archived_skipped = 0
@@ -2339,7 +2338,8 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     not has_published_date and not previous
                     and not same_academic_source_version
                 )
-                attachment_url = previous.get("attachment_url", "") if same_version else ""
+                article: list[str] = []
+                attachment_url = previous.get("attachment_url", "") if same_version and previous.get("attachment_type") == "PDF" else ""
                 data = None
                 pdf_fetch_failed = False
                 if linked and (
@@ -2350,7 +2350,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     or needs_academic_scan
                 ):
                     try:
-                        data = download_pdf(linked)
+                        data = download_pdf(linked, article=article)
                         if data:
                             metrics["pdfs_downloaded"] += 1
                             monitor_event(api_url, service_key, run_id, "pdf",
@@ -2684,6 +2684,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                                 level="ERROR", details={"source_key": source_key},
                             )
                 notice_id = ""
+                excerpt = NoticeExcerpt("", "NOT_PUBLISHED")
                 if hold_for_review:
                     monitor_event(api_url, service_key, run_id, "notice-routing",
                                   "Student-facing notice suppressed; academic document requires private manual review.",
@@ -2695,6 +2696,13 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                                                or "This source version is already queued for private review; retry is deferred."
                                            )[:400]})
                 elif not route_only_document:
+                    eligible = not dry_run and recent_for_push and excerpt_budget > 0 and (
+                        not previous or not same_version or previous.get("source_hash") != source_hash
+                    )
+                    excerpt = describe_notice(item, pdf_text, "\n\n".join(article), allow_ai=eligible)
+                    if excerpt.method in {"AI_EXTRACT", "EXCERPT_FALLBACK"} or excerpt.provider:
+                        excerpt_budget -= 1
+                    item = {**item, "_notice_excerpt": excerpt}
                     if not dry_run:
                         notice_id = publish_notice(
                             api_url, service_key, item, source_key, attachment_url,
@@ -2723,6 +2731,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     bucket["items"].append({
                         "source_key": source_key,
                         "notice_id": notice_id,
+                        "excerpt": excerpt.text,
                         "title": item["title"],
                         "category": classification["category"],
                         "source_url": item["source_link"] or item["source_page_url"],
@@ -2918,7 +2927,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                 # Structured extraction can use a different provider from calendar
                 # extraction. Record both immediately, before the next long PDF starts.
                 live_ai_models = metrics.setdefault("_ai_models_used", [])
-                for trace in (structured_trace, ai_trace):
+                for trace in (structured_trace, ai_trace, {"provider": excerpt.provider, "model": excerpt.model}):
                     provider_name = str(trace.get("provider") or "").strip()
                     model_name = str(trace.get("model") or "").strip()
                     if provider_name and model_name:
@@ -2999,7 +3008,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                             f"{structured_result.get('review', 0)} items held for review."
                         )
                         if route_only_document else
-                        "Notice upsert completed."
+                        f"Notice published. Description: {excerpt.method}."
                     ),
                 })
                 processed += 1
@@ -3016,6 +3025,9 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                               ),
                               details={"source_key": source_key, "decision": decision,
                                        "importance": level,
+                                       "description_method": excerpt.method,
+                                       "description_provider": excerpt.provider,
+                                       "description_model": excerpt.model,
                                        "notify": False if hold_for_review else publish_classification["notify"],
                                        "review_required": hold_for_review,
                                        "routing_reason": (

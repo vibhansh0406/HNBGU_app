@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from bs4 import BeautifulSoup
 from hnbgu_content_router import validate_academic_content
+from hnbgu_notice_excerpt import describe_notice
 from hnbgu_monitor import normalize_monitor_item_row, save_monitor_items
 
 from hnbgu_monitor import (
@@ -136,7 +137,7 @@ class HnbguMonitorTests(unittest.TestCase):
         )
         self.assertEqual(post.call_args.kwargs["params"]["select"], "id")
 
-    def test_notice_without_private_pdf_explains_the_official_source_fallback(self):
+    def test_notice_without_private_pdf_preserves_link_without_invented_copy(self):
         item = {
             "title": "Revised examination dates",
             "description": "",
@@ -151,8 +152,8 @@ class HnbguMonitorTests(unittest.TestCase):
         )
         self.assertEqual(payload["attachment_type"], "LINK")
         self.assertEqual(payload["attachment_url"], item["source_link"])
-        self.assertIn("without a downloadable PDF copy", payload["body"])
-        self.assertIn(item["source_link"], payload["body"])
+        self.assertEqual(payload["body"], "")
+        self.assertEqual(payload["source_url"], item["source_link"])
 
     def test_notice_prefers_source_listing_excerpt_over_generic_fallback(self):
         excerpt = "Students must submit the revised examination form before the stated deadline."
@@ -170,6 +171,49 @@ class HnbguMonitorTests(unittest.TestCase):
         )
         self.assertTrue(payload["body"].startswith(excerpt))
         self.assertNotIn("without a downloadable PDF copy", payload["body"])
+
+    @patch("hnbgu_notice_excerpt.has_configured_provider_key", return_value=True)
+    @patch("hnbgu_notice_excerpt.chat_completion")
+    def test_notice_ai_can_only_select_real_evidence(self, chat, _):
+        item = {"title": "Practical examination", "source_last_updated": "21/12/2026",
+                "source_link": "https://www.hnbgu.ac.in/exam.pdf",
+                "source_page_url": "https://www.hnbgu.ac.in/allwhatsnew"}
+        action = "Students must bring their original identity cards."
+        pdf = "The timetable is available at the department. " + action
+        chat.return_value = {"choices": [{"message": {"content": '{"indices":[1],"body":"pay Rs 999"}'}}],
+                             "_campusone_ai_provider": "test"}
+        result = describe_notice(item, pdf, allow_ai=True)
+        self.assertEqual((result.method, result.text), ("AI_EXTRACT", action))
+        item["_notice_excerpt"] = result
+        payload = build_notice_payload(item, "k", "private.pdf", "abc", 100, "EXAM", True)
+        self.assertEqual(payload["body"], action)
+        bucket = {"audience": payload["audience"], "items": [{"title": item["title"],
+                  "category": "EXAM", "excerpt": payload["body"], "notice_id": "real-id"}]}
+        push = build_notification_digest_payload("urgent", bucket, "key")
+        self.assertEqual((push["title"], push["body"], push["target_id"]),
+                         (item["title"], action, "real-id"))
+
+    @patch("hnbgu_notice_excerpt.has_configured_provider_key", return_value=True)
+    @patch("hnbgu_notice_excerpt.chat_completion")
+    def test_invalid_ai_and_timeout_use_only_source_sentences(self, chat, _):
+        deadline = "All applicants must submit the forms by 25 December 2026."
+        pdf = "Registration is available online for all candidates. " + deadline
+        for data in ('{"indices":[-1]}', '{"indices":[true]}', '{"indices":[99]}', 'bad'):
+            chat.return_value = {"choices": [{"message": {"content": data}}]}
+            result = describe_notice({"title": "Admissions"}, pdf, allow_ai=True)
+            self.assertEqual((result.text, result.method), (deadline, "EXCERPT_FALLBACK"))
+        chat.side_effect = TimeoutError("private provider failure")
+        self.assertEqual(describe_notice({"title": "Admissions"}, pdf, allow_ai=True).text, deadline)
+
+    @patch("hnbgu_notice_excerpt.chat_completion")
+    def test_no_ai_for_sparse_sensitive_or_single_sentence_sources(self, chat):
+        item = {"title": "Examination", "description": "Download PDF · 355KB"}
+        self.assertEqual(describe_notice(item, "Submit to contact@example.org before March.",
+                                         allow_ai=True).text, "")
+        article = "Candidates must report at the department on 2 January 2027."
+        self.assertEqual(describe_notice(item, page_text=article, allow_ai=True).text, article)
+        self.assertEqual(describe_notice(item, article + " The fee must be paid online.").text, article)
+        chat.assert_not_called()
 
     def test_urgent_and_routine_digests_persist_inbox_and_link_to_real_notice(self):
         bucket = {
@@ -1195,7 +1239,7 @@ class HnbguMonitorTests(unittest.TestCase):
                                            "source-test-3", "https://www.hnbgu.ac.in/s.pdf", "hash")
         self.assertEqual(len(result["syllabus_topics"]), 1)
 
-    def test_notice_without_pdf_keeps_source_page_and_no_attachment(self):
+    def test_notice_without_pdf_exposes_the_listing_as_an_action(self):
         item = {
             "title": "General university update",
             "source_link": "",
@@ -1204,8 +1248,8 @@ class HnbguMonitorTests(unittest.TestCase):
         }
         payload = build_notice_payload(item, "c" * 64, "", "", 1_797_264_000_000, "GENERAL", False)
         self.assertEqual(payload["source_url"], item["source_page_url"])
-        self.assertEqual(payload["attachment_type"], "NONE")
-        self.assertEqual(payload["attachment_url"], "")
+        self.assertEqual(payload["attachment_type"], "LINK")
+        self.assertEqual(payload["attachment_url"], item["source_page_url"])
         self.assertFalse(payload["notify_students"])
 
 
