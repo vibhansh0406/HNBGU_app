@@ -2082,63 +2082,10 @@ def enqueue_notification(api_url: str, service_key: str, notification_id: str, p
 
 
 def dispatch_pending_notifications(api_url: str, service_key: str) -> tuple[int, int]:
-    """Retry server-side push deliveries; queue rows are idempotent across monitor runs."""
-    response = SESSION.get(
-        f"{api_url}/rest/v1/hnbgu_notification_outbox",
-        headers=supabase_headers(service_key),
-        params={"select": "id,payload,attempts", "status": "eq.PENDING", "order": "created_at.asc", "limit": "50"},
-        timeout=30,
-    )
-    response.raise_for_status()
-    sent = failed = 0
-    for row in response.json():
-        queue_id = row["id"]
-        try:
-            push = SESSION.post(
-                f"{api_url}/functions/v1/send-notification",
-                # Legacy service_role is a project-signed JWT; the Edge Gateway
-                # verifies it, then the function recognizes its verified role claim.
-                headers={**supabase_headers(service_key), "Authorization": f"Bearer {service_key}"},
-                json=row["payload"],
-                timeout=90,
-            )
-            if not push.ok:
-                raise RuntimeError(f"push function returned HTTP {push.status_code}: {push.text[:500]}")
-            result = push.json()
-            if result.get("ok") is not True:
-                raise RuntimeError(str(result.get("error", "push delivery was not accepted"))[:500])
-            update = SESSION.patch(
-                f"{api_url}/rest/v1/hnbgu_notification_outbox",
-                params={"id": f"eq.{queue_id}"},
-                headers={**supabase_headers(service_key), "Prefer": "return=minimal"},
-                json={
-                    "status": "SENT",
-                    "attempts": int(row.get("attempts") or 0) + 1,
-                    "last_error": "",
-                    "sent_at": int(datetime.now(timezone.utc).timestamp() * 1000),
-                    "updated_at": int(datetime.now(timezone.utc).timestamp() * 1000),
-                },
-                timeout=30,
-            )
-            update.raise_for_status()
-            sent += 1
-        except Exception as exc:
-            attempts = int(row.get("attempts") or 0) + 1
-            SESSION.patch(
-                f"{api_url}/rest/v1/hnbgu_notification_outbox",
-                params={"id": f"eq.{queue_id}"},
-                headers={**supabase_headers(service_key), "Prefer": "return=minimal"},
-                json={
-                    "attempts": attempts,
-                    "last_error": str(exc)[:1000],
-                    "updated_at": int(datetime.now(timezone.utc).timestamp() * 1000),
-                    "status": "FAILED" if attempts >= 10 else "PENDING",
-                },
-                timeout=30,
-            ).raise_for_status()
-            failed += 1
-            print(f"WARNING push queue {queue_id} will retry (attempt {attempts}): {exc}")
-    return sent, failed
+    from monitor_push_dispatch import dispatch
+    # The queue owns retries. Do not transparently replay a claim or push POST.
+    with requests.Session() as session:
+        return dispatch(session, api_url, supabase_headers(service_key))
 
 
 def run() -> int:
@@ -2161,6 +2108,10 @@ def run() -> int:
     if not dry_run and os.environ.get("CAMPUSONE_AUTOMATIC_MONITOR", "").lower() == "true":
         latest = latest_production_run(SESSION, api_url, supabase_headers(service_key))
         if not should_start_automatic(latest, monitor_now_ms()):
+            try:
+                dispatch_pending_notifications(api_url, service_key)
+            except Exception as exc:
+                print(f"WARNING delivery worker unavailable ({type(exc).__name__})")
             print("Automatic monitor skipped: a recent or active production run already covers this cycle.")
             return 0
     run_id = start_monitor_run(api_url, service_key)
@@ -2171,7 +2122,16 @@ def run() -> int:
                   if dry_run else "Production ingestion mode enabled.",
                   details={"dry_run": dry_run})
     try:
-        return _run_monitor(api_url, service_key, run_id, dry_run=dry_run)
+        result = _run_monitor(api_url, service_key, run_id, dry_run=dry_run)
+        if not dry_run:
+            try:
+                from monitor_study_drafts import generate_pending
+                with requests.Session() as session:
+                    count = generate_pending(session, api_url, supabase_headers(service_key))
+                    print(f"Study drafts prepared for review={count}")
+            except Exception as exc:
+                print(f"WARNING study worker unavailable ({type(exc).__name__})")
+        return result
     except Exception as exc:
         monitor_event(api_url, service_key, run_id, "runner",
                       f"Run aborted: {type(exc).__name__}: {str(exc)[:700]}",
@@ -2502,6 +2462,13 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                                 api_url, service_key, source_key, structured_content,
                                 replace_records=not has_review_items,
                             )
+                            if not has_review_items and structured_content.get("syllabus_topics"):
+                                try:
+                                    from monitor_study_drafts import enqueue
+                                    enqueue(SESSION, api_url, supabase_headers(service_key), structured_content["syllabus_topics"])
+                                except Exception as exc:
+                                    structured_result["review_error"] = "Study draft enqueue failed"
+                                    print(f"WARNING study enqueue failed ({type(exc).__name__})")
                         elif dry_run:
                             structured_result = {k: len(structured_content.get(k, [])) for k in structured_result}
                         monitor_event(api_url, service_key, run_id, "academic-routing",

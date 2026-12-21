@@ -76,3 +76,6 @@ rollback;
 -- Include the owner security inbox regression in the isolated migration bootstrap job.
 \ir ../migrations/20261221000200_owner_security_alerts.sql
 \ir owner_security_alerts.sql
+
+\ir ../migrations/20261221000300_monitor_delivery_and_study_drafts.sql
+\ir monitor_delivery.sql

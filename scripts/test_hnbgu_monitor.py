@@ -74,38 +74,48 @@ class HnbguMonitorTests(unittest.TestCase):
             SOURCES.index("https://hnbgu.ac.in/admission-prospectus"),
         )
 
-    def test_notification_worker_sends_secret_api_key_without_bearer_jwt(self):
-        class FakeResponse:
-            ok = True
-            text = ""
+    def test_notification_worker_checks_lease_and_provider_result(self):
+        from unittest.mock import Mock
+        for result, finish, outcome, counts in [
+            ({"ok": True, "sent": 1}, True, "FCM_ACCEPTED", (1, 0)),
+            ({"ok": True, "sent": 0, "inbox_count": 2}, True, "INBOX_ONLY", (0, 0)),
+            ({"ok": True, "sent": 0}, True, "RETRY", (0, 1)),
+            ({"ok": False, "sent": 2, "failed": 1}, True, "RETRY", (0, 1)),
+            ({"ok": True, "sent": 1}, False, "FCM_ACCEPTED", (0, 1)),
+        ]:
+            with self.subTest(result=result, finish=finish), patch("hnbgu_monitor.requests.Session") as client:
+                row = {"id": "digest", "lease_id": "lease", "payload": {"persist_inbox": True}}
+                post = client.return_value.__enter__.return_value.post
+                post.side_effect = [Mock(**{"json.return_value": data}) for data in (row,result,finish,None)]
+                self.assertEqual(dispatch_pending_notifications("https://example.invalid","test-key"), counts)
+                headers = post.call_args_list[1].kwargs["headers"]
+                self.assertEqual(headers["apikey"], "test-key")
+                self.assertEqual(headers["Authorization"], "Bearer test-key")
+                payload = post.call_args_list[2].kwargs["json"]
+                self.assertEqual(payload["p_lease"], "lease")
+                self.assertEqual(payload["p_outcome"], outcome)
 
-            def __init__(self, payload):
-                self._payload = payload
+    def test_study_drafts_filter_sources_and_duplicates(self):
+        from unittest.mock import Mock
+        from monitor_study_drafts import enqueue
+        session = Mock()
+        row = {"source_url":"https://hnbgu.ac.in/syllabus.pdf","source_document_key":"key",
+               "source_hash":"hash","subject_name":"Geology","unit_number":1,"topic_title":"Rocks",
+               "audience":{"courseIds":["geo"],"semesters":[1]}}
+        enqueue(session,"https://example.invalid",{},[dict(row,source_url="https://hnbgu.ac.in.fake.org/file"),
+                dict(row,audience={})])
+        session.post.assert_not_called()
+        enqueue(session,"https://example.invalid",{},[row,row])
+        data = session.post.call_args.kwargs["json"]
+        self.assertEqual(len(data),1)
+        self.assertEqual(len(data[0]["topics"]),1)
 
-            def raise_for_status(self):
-                return None
-
-            def json(self):
-                return self._payload
-
-        queue_response = FakeResponse([{
-            "id": "digest-123",
-            "payload": {"title": "HNBGU update", "body": "Notice"},
-            "attempts": 0,
-        }])
-        push_response = FakeResponse({"ok": True, "sent": 1, "total": 1})
-        with patch("hnbgu_monitor.SESSION.get", return_value=queue_response), \
-             patch("hnbgu_monitor.SESSION.post", return_value=push_response) as post, \
-             patch("hnbgu_monitor.SESSION.patch", return_value=FakeResponse({})) as patch_request:
-            sent, failed = dispatch_pending_notifications(
-                "https://project.supabase.co", "service-role-jwt",
-            )
-
-        self.assertEqual((sent, failed), (1, 0))
-        headers = post.call_args.kwargs["headers"]
-        self.assertEqual(headers["apikey"], "service-role-jwt")
-        self.assertEqual(headers["Authorization"], "Bearer service-role-jwt")
-        self.assertEqual(patch_request.call_args.kwargs["json"]["status"], "SENT")
+    def test_study_draft_rejects_missing_explanations(self):
+        from monitor_study_drafts import format_draft
+        with self.assertRaises(ValueError):
+            format_draft({"sections":[{"title":"Rocks","explanation":""}],"questions":["Why?"]})
+        self.assertIn("Why?",format_draft({"sections":[{"title":"Rocks","explanation":"Example"}],
+                                          "questions":["Why?"]}))
 
     def test_publish_notice_returns_real_database_id_for_notification_deep_link(self):
         class FakeResponse:
@@ -677,8 +687,8 @@ class HnbguMonitorTests(unittest.TestCase):
             "SUPABASE_URL": "https://campusone.supabase.co",
             "SUPABASE_SERVICE_ROLE_KEY": "test-service-role",
             "CAMPUSONE_AUTOMATIC_MONITOR": "true",
-        }), patch("hnbgu_monitor.sys.argv", ["hnbgu_monitor.py"]), \
-             patch("hnbgu_monitor.latest_production_run", return_value={
+        }), patch("owner_security_push.deliver", return_value=(0,0)), patch("hnbgu_monitor.sys.argv", ["hnbgu_monitor.py"]), \
+             patch("hnbgu_monitor.dispatch_pending_notifications"), patch("hnbgu_monitor.latest_production_run", return_value={
                  "status": "SUCCESS", "started_at": 1000, "heartbeat_at": 2000
              }), patch("hnbgu_monitor.monitor_now_ms", return_value=3000), \
              patch("hnbgu_monitor.start_monitor_run") as start, \
@@ -692,7 +702,7 @@ class HnbguMonitorTests(unittest.TestCase):
             "SUPABASE_URL": "https://campusone.supabase.co",
             "SUPABASE_SERVICE_ROLE_KEY": "test-service-role",
             "CAMPUSONE_AUTOMATIC_MONITOR": "false",
-        }), patch("hnbgu_monitor.sys.argv", ["hnbgu_monitor.py"]), \
+        }), patch("owner_security_push.deliver", return_value=(0,0)), patch("hnbgu_monitor.sys.argv", ["hnbgu_monitor.py"]), \
              patch("hnbgu_monitor.start_monitor_run", return_value=None), \
              patch("hnbgu_monitor._run_monitor") as execute:
             with self.assertRaisesRegex(RuntimeError, "untracked ingestion"):
