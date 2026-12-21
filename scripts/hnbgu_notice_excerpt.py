@@ -19,7 +19,9 @@ _ACTION = re.compile(
     r"\b(?:must|shall|required|invited|advised|requested|submit|apply|attend|register|"
     r"deadline|last date|before|no later than|extended|postponed|revised|rescheduled|"
     r"cancelled|scheduled|will be|has been|declared|published|available|pay|upload|"
-    r"bring|report to|report at|held on|closed|commence|conducted|eligible)\b", re.I
+    r"bring|report to|report at|held on|closed|commence|conducted|eligible|"
+    r"will take place|to be held|begins? on|starts? on|resumes? on|opens? on|"
+    r"closes? on|is open|remain open|remain closed|stands cancelled)\b", re.I
 )
 _DATE = re.compile(r"\b\d{1,2}(?:[./-]\d{1,2}[./-]\d{2,4}|\s+[A-Za-z]{3,9}\s+\d{4})\b")
 

@@ -707,12 +707,13 @@ def extract_pdf_text(data: bytes, max_pages: int = 8) -> str:
     if not data:
         return ""
     try:
-        return re.sub(
-            r"\s+", " ",
-            extract_pdf_text_with_ocr(
-                data, max_pages=max_pages, max_ocr_pages=min(max_pages, 6)
-            )
-        )[:16000]
+        raw = extract_pdf_text_with_ocr(
+            data, max_pages=max_pages, max_ocr_pages=min(max_pages, 6)
+        )
+        # Keep blank-line boundaries so a PDF masthead with phone/email is
+        # filtered separately from the first instruction. Join wrapped lines.
+        blocks = re.split(r"\n[ \t\r]*\n", raw)
+        return "\n\n".join(" ".join(block.split()) for block in blocks if block.strip())[:16000]
     except Exception as exc:
         print(f"WARNING PDF text extraction unavailable: {exc}")
         return ""
@@ -2453,7 +2454,8 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                                           f"Private PDF upload failed: {str(exc)[:400]}",
                                           level="ERROR", details={"title": item["title"], "document_url": linked})
                 source_hash = content_hash or current_source_hash
-                pdf_text = extract_pdf_text(data) if data else ""
+                pdf_evidence = extract_pdf_text(data) if data else ""
+                pdf_text = " ".join(pdf_evidence.split())
                 # Listing titles are often generic (e.g. "Notice"). Inspect the
                 # extracted source text too so dated academic notices enter the
                 # same validated calendar pipeline.
@@ -2699,7 +2701,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     eligible = not dry_run and recent_for_push and excerpt_budget > 0 and (
                         not previous or not same_version or previous.get("source_hash") != source_hash
                     )
-                    excerpt = describe_notice(item, pdf_text, "\n\n".join(article), allow_ai=eligible)
+                    excerpt = describe_notice(item, pdf_evidence, "\n\n".join(article), allow_ai=eligible)
                     if excerpt.method in {"AI_EXTRACT", "EXCERPT_FALLBACK"} or excerpt.provider:
                         excerpt_budget -= 1
                     item = {**item, "_notice_excerpt": excerpt}

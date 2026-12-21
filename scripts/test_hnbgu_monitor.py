@@ -7,7 +7,7 @@ from unittest.mock import patch
 from bs4 import BeautifulSoup
 from hnbgu_content_router import validate_academic_content
 from hnbgu_notice_excerpt import describe_notice
-from hnbgu_monitor import normalize_monitor_item_row, save_monitor_items
+from hnbgu_monitor import extract_pdf_text, normalize_monitor_item_row, save_monitor_items
 
 from hnbgu_monitor import (
     allowed_url, build_notice_payload, canonical_url, classify, classify_content, DISCOVERY_SEEDS, SOURCES,
@@ -154,6 +154,17 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertEqual(payload["attachment_url"], item["source_link"])
         self.assertEqual(payload["body"], "")
         self.assertEqual(payload["source_url"], item["source_link"])
+
+    @patch("hnbgu_monitor.extract_pdf_text_with_ocr")
+    def test_pdf_contact_header_does_not_hide_first_wrapped_instruction(self, extract):
+        extract.return_value = (
+            "University office | help@example.invalid\n    \n"
+            "The B.Sc. Geology practical examination will take\n   place on 7 January 2027."
+        )
+        result = describe_notice({"title": "Practical notice"}, extract_pdf_text(b"pdf"))
+        self.assertEqual(result.text,
+                         "The B.Sc. Geology practical examination will take place on 7 January 2027.")
+        self.assertEqual(result.method, "EXCERPT")
 
     def test_notice_prefers_source_listing_excerpt_over_generic_fallback(self):
         excerpt = "Students must submit the revised examination form before the stated deadline."
