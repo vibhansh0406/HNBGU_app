@@ -700,4 +700,31 @@
     <string name="delivery_duplicate">इस PDF के लिए यह विषय पहले ही माँगा जा चुका है।</string>
     <string name="delivery_invalid">अनुरोध विफल रहा। आधिकारिक PDF लिंक, विषय और कनेक्शन जाँचें।</string>
     <string name="delivery_failed_draft">ड्राफ्ट उपलब्ध नहीं है। स्रोत और विषय जाँचें या AI सेवा बहाल होने पर फिर कोशिश करें।</string>
+
+    <!-- Super Admin push notification diagnostics -->
+    <string name="push_test_menu_title">पुश नोटिफिकेशन टेस्टर</string>
+    <string name="push_test_menu_subtitle">सिर्फ इसी खाते पर अस्थायी टेस्ट भेजें</string>
+    <string name="push_test_title">पुश नोटिफिकेशन टेस्टर</string>
+    <string name="push_test_intro">CampusOne पुश डिलीवरी जाँचें। इससे छात्रों, मॉडरेटर या दूसरे कैंपस खातों को कोई नोटिफिकेशन नहीं जाएगा।</string>
+    <string name="push_test_recipient">प्राप्तकर्ता</string>
+    <string name="push_test_recipient_value">सिर्फ इस Super Admin खाते का सबसे नया सक्रिय Android डिवाइस</string>
+    <string name="push_test_schedule">4 टेस्ट नोटिफिकेशन, हर 15 सेकंड के अंतर पर</string>
+    <string name="push_test_cooldown">बार-बार टेस्ट रोकने के लिए 5 मिनट का अंतर रखा गया है।</string>
+    <string name="push_test_send">4 टेस्ट नोटिफिकेशन भेजें</string>
+    <string name="push_test_confirmation_title">टेस्ट नोटिफिकेशन भेजें?</string>
+    <string name="push_test_confirmation_body">CampusOne इस खाते के सबसे नए सक्रिय Android डिवाइस पर चार अस्थायी नोटिफिकेशन भेजेगा। किसी कैंपस ऑडियंस को नहीं चुना जाएगा।</string>
+    <string name="push_test_cancel">रद्द करें</string>
+    <string name="push_test_confirm_send">टेस्ट भेजें</string>
+    <string name="push_test_sending">टेस्ट नोटिफिकेशन भेजे जा रहे हैं। परिणाम आने तक CampusOne खुला रखें।</string>
+    <string name="push_test_result_title">टेस्ट परिणाम</string>
+    <string name="push_test_device_name">डिवाइस: %1$s</string>
+    <string name="push_test_accepted_count">FCM ने स्वीकार किए: %1$d</string>
+    <string name="push_test_failed_count">FCM ने अस्वीकार किए: %1$d</string>
+    <string name="push_test_result_accepted">नोटिफिकेशन %1$d FCM ने स्वीकार किया</string>
+    <string name="push_test_result_rejected">नोटिफिकेशन %1$d अस्वीकार हुआ (%2$s)</string>
+    <string name="push_test_fcm_note">FCM की स्वीकृति का अर्थ है कि Google ने भेजने का अनुरोध स्वीकार किया। इस फोन पर नोटिफिकेशन दिखा या नहीं, यह भी जाँचें।</string>
+    <string name="push_test_owner_required">यह जाँच सिर्फ सत्यापित Super Admin खाते के लिए है।</string>
+    <string name="push_test_error_detail">टेस्ट पूरा नहीं हो सका: %1$s</string>
+    <string name="push_test_back">वापस</string>
+
 </resources>
