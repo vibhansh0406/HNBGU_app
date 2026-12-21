@@ -30,13 +30,14 @@ object SmartAgenda {
         slots: List<TimetableSlot>,
         assignments: List<AssignmentEntity>,
         exams: List<ExamEntity>,
-        now: ZonedDateTime
+        now: ZonedDateTime,
+        featuredClassId: String? = null
     ): List<AgendaEntry> {
         val today = now.toLocalDate()
         val horizon = today.plusDays(6)
         val entries = mutableListOf<AgendaEntry>()
         TimetableEngine.evaluateTodaySchedule(slots, now.toLocalDateTime(), profile.selectedSubjectIds.toSet())
-            .filter { it.state != SlotLiveState.COMPLETED }
+            .filter { it.state != SlotLiveState.COMPLETED && it.slot.id != featuredClassId }
             .forEach { evaluated ->
                 val slot = evaluated.slot
                 val start = TimetableEngine.parseTimeOrNull(slot.startTime) ?: return@forEach
@@ -68,7 +69,15 @@ object SmartAgenda {
             }
         }
         // Avoid a large backlog of old deadlines hiding today's classes and exams.
-        val order = compareBy<AgendaEntry>({ it.date }, { it.time ?: LocalTime.MAX }, { it.kind }, { it.id })
+        // Apply priority before the preview cap, even on days with eight or more classes.
+        val order = compareBy<AgendaEntry> { it.date }.thenBy {
+            when {
+                it.isLive -> 0
+                it.date == today && it.kind == AgendaKind.EXAM -> 1
+                it.date == today && it.kind == AgendaKind.ASSIGNMENT -> 2
+                else -> 3
+            }
+        }.thenBy { it.time ?: LocalTime.MAX }.thenBy { it.kind }.thenBy { it.id }
         val unique = entries.distinctBy { it.kind to it.id }
         return unique.filterNot { it.isOverdue }.sortedWith(order).take(8) +
             unique.filter { it.isOverdue }.sortedWith(order).take(2)

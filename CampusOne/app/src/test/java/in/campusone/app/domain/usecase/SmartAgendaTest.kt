@@ -51,4 +51,38 @@ class SmartAgendaTest {
         assertEquals("today", rows.first().id)
         assertEquals(2, rows.count { it.isOverdue })
     }
+
+    @Test fun homeTracksTimeAndElectivesWithoutRepeatingTheFeaturedClass() {
+        val slots = listOf(
+            slot("other", "09:00", "12:00").copy(isElective = true, subjectId = "other"),
+            slot("bad", "10:15", "10:00"),
+            slot("geo", "10:00", "11:00"),
+            slot("lab", "11:00", "12:00")
+        )
+        fun plan(hours: Long) = HomePlan.build(profile.copy(selectedSubjectIds = listOf("geo")),
+            slots, listOf(deadline("geo", 0)), listOf(exam("exam", "2026-12-21")), now.plusHours(hours))
+        val active = plan(0)
+        assertEquals("geo", active.next?.slot?.id)
+        assertEquals(listOf("geo", "lab"), active.today.map { it.slot.id })
+        assertEquals(listOf(AgendaKind.EXAM, AgendaKind.ASSIGNMENT, AgendaKind.CLASS),
+            active.agenda.map { it.kind })
+        assertEquals("lab", plan(1).next?.slot?.id)
+        assertTrue(plan(1).agenda.none { it.kind == AgendaKind.CLASS })
+        assertEquals(false, plan(2).next?.isToday)
+        assertTrue(plan(24).today.isEmpty())
+    }
+
+    @Test fun homeWithNoTimetableStillShowsDueWork() {
+        val plan = HomePlan.build(profile, emptyList(), listOf(deadline("report", 0)), emptyList(), now)
+        assertTrue(plan.next == null && plan.today.isEmpty())
+        assertEquals("report", plan.agenda.single().id)
+    }
+
+    @Test fun todaysDeadlineAndExamSurviveThePreviewLimit() {
+        val slots = (10..19).map { slot("class-$it", "$it:00", "$it:45") }
+        val plan = HomePlan.build(profile, slots, listOf(deadline("report", 0)),
+            listOf(exam("exam", "2026-12-21")), now)
+        assertEquals(listOf("exam", "report"), plan.agenda.take(2).map { it.id })
+        assertEquals(8, plan.agenda.size)
+    }
 }

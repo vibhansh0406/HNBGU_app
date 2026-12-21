@@ -781,4 +781,8 @@
     <string name="push_test_error_detail">Could not complete the test: %1$s</string>
     <string name="push_test_back">Back</string>
 
+    <string name="home_agenda_all">Show all (%1$d)</string>
+    <string name="home_agenda_less">Show less</string>
+    <string name="home_agenda_clear">Nothing else on your agenda.</string>
+    <string name="home_attendance_percent">%1$.1f%%</string>
 </resources>
