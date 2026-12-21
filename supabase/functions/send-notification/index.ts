@@ -632,7 +632,7 @@ serve(async (req) => {
     }
 
     if (!tokens || tokens.length === 0) {
-      return new Response(JSON.stringify({ ok: true, message: "No active device tokens found", sent: 0 }), {
+      return new Response(JSON.stringify({ ok: true, message: "No active device tokens found", sent: 0, inbox_count: body.persist_inbox === true ? targetUserIds.length : 0 }), {
         status: 200,
         headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
       });
@@ -651,17 +651,35 @@ serve(async (req) => {
       ...(typeof body.dedupe_key === "string" ? { dedupe_key: body.dedupe_key } : {}),
     };
 
+    // The server-only digest path validates this key before writing the inbox.
+    const receiptKey = body.persist_inbox === true && isTrustedServer ? String(body.dedupe_key) : null;
+    const hashToken = async (token: string) => {
+      const bytes = new TextEncoder().encode(receiptKey + ":" + token);
+      const digest = await crypto.subtle.digest("SHA-256", bytes);
+      return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+    };
     let sentCount = 0;
     let failedCount = 0;
     let invalidTokenCount = 0;
     for (let offset = 0; offset < tokens.length; offset += 100) {
       const batch = tokens.slice(offset, offset + 100);
+      const hashes = receiptKey ? await Promise.all(batch.map(d => hashToken(d.fcm_token))) : [];
+      const accepted = new Set<string>();
+      if (receiptKey) {
+        const { data, error } = await supabase.from("monitor_push_receipts")
+          .select("token_hash").eq("digest_key", receiptKey).in("token_hash", hashes);
+        if (error) throw error;
+        for (const receipt of data || []) accepted.add(receipt.token_hash);
+      }
       const results = await Promise.allSettled(
-        batch.map(async (device) => ({
-          device,
-          result: await sendFcmMessage(fcmToken, device.fcm_token, title, notificationBody, dataPayload),
-        }))
+        batch.map(async (device, index) => {
+          const prior = receiptKey !== null && accepted.has(hashes[index]);
+          const result = prior ? { delivered: true, unregistered: false }
+            : await sendFcmMessage(fcmToken, device.fcm_token, title, notificationBody, dataPayload);
+          return { device, index, result, prior };
+        })
       );
+      const receipts: { digest_key: string; token_hash: string }[] = [];
       for (const result of results) {
         if (result.status !== "fulfilled") {
           failedCount++;
@@ -669,6 +687,9 @@ serve(async (req) => {
         }
         const { device, result: delivery } = result.value;
         if (delivery.delivered) {
+          if (receiptKey && !result.value.prior) {
+            receipts.push({ digest_key: receiptKey, token_hash: hashes[result.value.index] });
+          }
           sentCount++;
           continue;
         }
@@ -688,6 +709,11 @@ serve(async (req) => {
         }
         failedCount++;
       }
+      if (receipts.length) {
+        const { error } = await supabase.from("monitor_push_receipts")
+          .upsert(receipts, { onConflict: "digest_key,token_hash", ignoreDuplicates: true });
+        if (error) throw error;
+      }
     }
 
     const allDeliveriesResolved = failedCount === 0;
@@ -697,6 +723,7 @@ serve(async (req) => {
       sent: sentCount,
       failed: failedCount,
       invalid_tokens: invalidTokenCount,
+      inbox_count: body.persist_inbox === true ? targetUserIds.length : 0,
       total: tokens.length,
     }), {
       status: 200,
