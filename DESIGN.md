@@ -203,3 +203,7 @@ One record per class (slot key `tHHmm`). Tapping the selected status clears it. 
 - Profile totals, completed onboarding, enabled accounts and suspended accounts describe account state. Do not label them active users. The user directory count is a loaded list size. Platform counts come from the owner-only overview, independently of that list limit.
 - The analytics chart shows seven or thirty calendar days in India, including today. Offer an exact daily breakdown. Failed refreshes keep the last same-account snapshot with its timestamp. Without one, label local counts separately and keep navigation usable.
 - Automated notice descriptions quote the listing, article or document. The model selects sentences only. Show the original document or link when no excerpt is available. Preserve the original notice and translation fallback.
+
+## Home section colors
+
+The next-class hero remains Evergreen. Attendance uses muted blue, notices amber, agenda violet and campus events rose. Use the paired light and dark colors in `HomeSectionColors` for surfaces, icon wells and borders. Preserve semantic colors for attendance health, overdue items and notification priority. Quick actions use the corresponding section accent on their icons. Keep labels and icons visible so color never carries meaning alone.

@@ -70,6 +70,8 @@ import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.C1Tone
 import `in`.campusone.app.ui.components.HubGroupCard
 import `in`.campusone.app.ui.components.HubRowItem
+import `in`.campusone.app.ui.theme.HomeSection
+import `in`.campusone.app.ui.theme.homeSectionColors
 import `in`.campusone.app.ui.theme.C1Radius
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.motion.sessionEntrance
@@ -241,6 +243,9 @@ private fun SmartAgendaSection(
     val entries = remember(uiState.profile, uiState.allTimetableSlots, assignments, exams, now) {
         SmartAgenda.build(uiState.profile, uiState.allTimetableSlots, assignments, exams, now)
     }
+    val palette = homeSectionColors(HomeSection.AGENDA)
+    val timetablePalette = homeSectionColors(HomeSection.TIMETABLE)
+    val noticePalette = homeSectionColors(HomeSection.NOTICES)
     val today = now.toLocalDate()
     val dateFormat = DateTimeFormatter.ofPattern("EEE, d MMM", Locale.getDefault())
     Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
@@ -249,7 +254,8 @@ private fun SmartAgendaSection(
             action = stringResource(R.string.timetable_title),
             onAction = onOpenTimetable
         )
-        C1SurfaceCard(contentPadding = PaddingValues(0.dp)) {
+        C1SurfaceCard(contentPadding = PaddingValues(0.dp), containerColor = palette.surface,
+            borderColor = palette.border) {
             if (entries.isEmpty()) {
                 Text(stringResource(R.string.home_agenda_empty),
                     modifier = Modifier.padding(C1Spacing.lg),
@@ -279,10 +285,14 @@ private fun SmartAgendaSection(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
                 ) {
-                    Box(Modifier.size(40.dp).clip(C1Radius.md)
-                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    val accent = when (entry.kind) {
+                        AgendaKind.CLASS -> timetablePalette
+                        AgendaKind.ASSIGNMENT -> palette
+                        AgendaKind.EXAM -> noticePalette
+                    }
+                    Box(Modifier.size(40.dp).clip(C1Radius.md).background(accent.well),
                         contentAlignment = Alignment.Center) {
-                        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Icon(icon, contentDescription = null, tint = accent.ink)
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text("$kind · $date", style = MaterialTheme.typography.labelSmall,
@@ -311,6 +321,7 @@ private fun CampusBuzzSection(
             .take(2)
     }
     if (upcoming.isEmpty()) return
+    val palette = homeSectionColors(HomeSection.EVENTS)
     Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
         FlagshipSectionTitle(
             title = stringResource(R.string.home_upcoming_events),
@@ -320,15 +331,16 @@ private fun CampusBuzzSection(
         upcoming.forEach { event ->
             C1SurfaceCard(
                 modifier = Modifier.fillMaxWidth(),
-                containerColor = MaterialTheme.colorScheme.surface,
+                containerColor = palette.surface,
+                borderColor = palette.border,
                 contentPadding = PaddingValues(C1Spacing.lg),
                 onClick = onOpenEvents
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
                     Box(
-                        modifier = Modifier.size(44.dp).clip(C1Radius.md).background(MaterialTheme.colorScheme.tertiaryContainer),
+                        modifier = Modifier.size(44.dp).clip(C1Radius.md).background(palette.well),
                         contentAlignment = Alignment.Center
-                    ) { Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = MaterialTheme.colorScheme.onTertiaryContainer) }
+                    ) { Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = palette.ink) }
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(event.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text("${event.clubName} · ${event.eventDateFormatted}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -348,7 +360,9 @@ private fun AttendanceSummaryCard(
 ) {
     val scheme = MaterialTheme.colorScheme
     val hasData = insight.health != AttendanceHealth.NO_DATA
-    C1SurfaceCard(onClick = onClick, contentPadding = PaddingValues(C1Spacing.lg)) {
+    val palette = homeSectionColors(HomeSection.ATTENDANCE)
+    C1SurfaceCard(onClick = onClick, containerColor = palette.surface, borderColor = palette.border,
+        contentPadding = PaddingValues(C1Spacing.lg)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
             if (hasData) {
@@ -365,7 +379,7 @@ private fun AttendanceSummaryCard(
                     style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
                 if (!hasData || LocalDensity.current.fontScale <= 1.15f) SmartCalculatorBanner(insight)
             }
-            Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = scheme.primary, modifier = Modifier.size(20.dp))
+            Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = palette.ink, modifier = Modifier.size(20.dp))
         }
         if (hasData && LocalDensity.current.fontScale > 1.15f) {
             Spacer(Modifier.height(C1Spacing.sm))
@@ -395,9 +409,16 @@ private fun QuickActionsSection(onOpenMore: (MoreSubScreen) -> Unit) {
             title = stringResource(R.string.home_quick_actions)
         )
         HubGroupCard(rows = actions.map { action ->
+            val section = when (action.screen) {
+                MoreSubScreen.ASSIGNMENTS, MoreSubScreen.NOTES_PYQ -> HomeSection.AGENDA
+                MoreSubScreen.EXAMS_SYLLABUS -> HomeSection.NOTICES
+                MoreSubScreen.LOST_FOUND -> HomeSection.EVENTS
+                else -> HomeSection.ATTENDANCE
+            }
             HubRowItem(
                 title = stringResource(action.labelRes),
                 icon = action.icon,
+                tint = homeSectionColors(section).ink,
                 onClick = { onOpenMore(action.screen) }
             )
         })
@@ -413,6 +434,7 @@ private fun AnnouncementsSection(
     onRetryRefresh: () -> Unit
 ) {
     val hairline = extendedColors.hairline
+    val palette = homeSectionColors(HomeSection.NOTICES)
     val visibleNotices = remember(uiState.notices) {
         uiState.notices
             .sortedWith(
@@ -432,7 +454,8 @@ private fun AnnouncementsSection(
             uiState.isLoading && visibleNotices.isEmpty() -> C1SurfaceCard(
                 modifier = Modifier.fillMaxWidth(),
                 contentPadding = PaddingValues(0.dp),
-                containerColor = MaterialTheme.colorScheme.surface
+                containerColor = palette.surface,
+                borderColor = palette.border
             ) {
                 C1SkeletonRows(
                     modifier = Modifier.padding(C1Spacing.lg),
@@ -443,7 +466,8 @@ private fun AnnouncementsSection(
             dataRefreshError && visibleNotices.isEmpty() -> C1SurfaceCard(
                 modifier = Modifier.fillMaxWidth(),
                 contentPadding = PaddingValues(0.dp),
-                containerColor = MaterialTheme.colorScheme.surface
+                containerColor = palette.surface,
+                borderColor = palette.border
             ) {
                 C1ErrorState(
                     title = stringResource(R.string.home_announcements_error),
@@ -456,7 +480,8 @@ private fun AnnouncementsSection(
             visibleNotices.isEmpty() -> C1SurfaceCard(
                 modifier = Modifier.fillMaxWidth(),
                 contentPadding = PaddingValues(0.dp),
-                containerColor = MaterialTheme.colorScheme.surface
+                containerColor = palette.surface,
+                borderColor = palette.border
             ) {
                 C1EmptyState(
                     icon = Icons.Default.Campaign,
@@ -483,7 +508,8 @@ private fun AnnouncementsSection(
                 }
                 C1SurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
-                    containerColor = MaterialTheme.colorScheme.surface,
+                    containerColor = palette.surface,
+                borderColor = palette.border,
                     contentPadding = PaddingValues(0.dp)
                 ) {
                     Column {
