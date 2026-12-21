@@ -47,7 +47,8 @@ data class AdminUserRecord(
     val section: String,
     val isSuspended: Boolean,
     val createdAtMillis: Long,
-    val updatedAtMillis: Long
+    val updatedAtMillis: Long,
+    val moderatorScope: String = ""
 )
 
 data class RoleRequestRecord(
@@ -201,11 +202,16 @@ class AdminRepository @Inject constructor(
         )
     }
 
+    suspend fun loadOwnerOverview(uid: String) = supabaseSync.downloadOwnerOverview(uid)
+
     suspend fun loadAllUsers(): List<AdminUserRecord> {
         // Registered auth users that never finished onboarding have no profile
         // row yet, so repair the directory before reading it.
         supabaseSync.syncRegisteredProfiles()
-        val profiles = supabaseSync.downloadAllProfiles().mapNotNull { it.toAdminUserRecord() }
+        val directory = supabaseSync.downloadAllProfiles()
+        // Include earlier appointments outside the general directory's latest page.
+        val roster = if (directory.size >= SupabaseSyncRepository.ADMIN_PAGE_LIMIT) supabaseSync.adminListModerators() else emptyList()
+        val profiles = (roster + directory).mapNotNull { it.toAdminUserRecord() }.distinctBy { it.uid }
         val seenUids = profiles.map { it.uid }.toMutableSet()
         val seenEmails = mutableSetOf<String>()
         profiles.forEach { record ->
@@ -251,9 +257,13 @@ class AdminRepository @Inject constructor(
             section = this["section"] as? String ?: "A",
             isSuspended = this["is_suspended"] == true,
             createdAtMillis = this["created_at"].toEpochMillis(),
-            updatedAtMillis = this["updated_at"].toEpochMillis()
+            updatedAtMillis = this["updated_at"].toEpochMillis(),
+            moderatorScope = (this["moderator_scope"] as? String).orEmpty()
         )
     }
+
+    suspend fun saveModeratorScope(uid: String, scope: String): Boolean =
+        supabaseSync.adminSetModeratorScope(uid, scope)
 
     suspend fun updateUserRole(uid: String, role: UserRole): AdminActionResult {
         if (role.name !in ASSIGNABLE_ROLE_NAMES) {

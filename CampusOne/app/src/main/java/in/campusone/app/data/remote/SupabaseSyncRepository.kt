@@ -181,8 +181,12 @@ class SupabaseSyncRepository @Inject constructor(
         if (!response.isSuccess) return null
         val map = response.data as? Map<String, Any> ?: return null
         if (map["signedIn"] != true) return null
-        val permissions = (map["permissions"] as? List<*>)?.mapNotNull { it as? String }?.toSet()
-            ?: emptySet()
+        // parseRpcJson converts the top-level object only. Nested arrays remain JSONArray.
+        val permissions = when (val raw = map["permissions"]) {
+            is org.json.JSONArray -> (0 until raw.length()).mapNotNull { raw.opt(it) as? String }.toSet()
+            is List<*> -> raw.filterIsInstance<String>().toSet()
+            else -> emptySet()
+        }
         return AdminState(
             role = map["role"] as? String ?: "STUDENT",
             isOwner = map["isOwner"] == true,
@@ -224,7 +228,14 @@ class SupabaseSyncRepository @Inject constructor(
             logFailure("admin moderator roster", response.error)
             return emptyList()
         }
-        return response.data as? List<Map<String, Any>> ?: emptyList()
+        // SETOF functions return a top-level array. The HTTP RPC parser keeps these as JSON text.
+        val rows = when (val raw = response.data) {
+            is String -> runCatching { noticeJson(org.json.JSONArray(raw)) }.getOrNull()
+            is org.json.JSONArray -> noticeJson(raw)
+            else -> raw
+        }
+        @Suppress("UNCHECKED_CAST")
+        return (rows as? List<*>)?.mapNotNull { it as? Map<String, Any> }.orEmpty()
     }
 
     suspend fun adminDeleteUser(uid: String): Boolean =
@@ -299,6 +310,21 @@ class SupabaseSyncRepository @Inject constructor(
             .execute()
         if (!result.isSuccess) throw IllegalStateException(result.error ?: "Monitor item query failed")
         return result.data as? List<Map<String, Any>> ?: emptyList()
+    }
+
+    suspend fun downloadOwnerOverview(uid: String): OwnerOverview {
+        check(uid.isNotBlank() && currentUserId == uid)
+        val response = supabaseClient.rpc("campusone_owner_overview")
+        check(response.isSuccess && currentUserId == uid)
+        val data = response.data as? Map<*, *> ?: error("Missing owner totals")
+        val rows = data["days"] as? org.json.JSONArray ?: error("Missing owner trend")
+        require(rows.length() == 30)
+        val days = List(rows.length()) { i ->
+            val row = rows.getJSONArray(i)
+            require(row.length() == OwnerMetric.entries.size)
+            List(row.length()) { column -> row.get(column) }
+        }
+        return decodeOwnerOverview(data, days)
     }
 
     /** Bounded, RLS-scoped owner or moderator page. No successful empty result on session failure. */

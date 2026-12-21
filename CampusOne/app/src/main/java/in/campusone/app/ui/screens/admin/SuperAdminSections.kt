@@ -49,6 +49,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
@@ -79,6 +80,10 @@ import `in`.campusone.app.ui.components.C1TextField
 import `in`.campusone.app.ui.viewmodel.AdminViewModel
 import `in`.campusone.app.ui.viewmodel.AdminViewModel.AdminUiState
 import `in`.campusone.app.ui.theme.extendedColors
+import `in`.campusone.app.ui.theme.C1Spacing
+import `in`.campusone.app.ui.theme.windowSize
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -103,10 +108,15 @@ private fun formatMillis(millis: Long): String =
 fun SuperAdminUsersScreen(
     uiState: AdminUiState,
     viewModel: AdminViewModel,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    moderatorsFirst: Boolean = false
 ) {
+    if (!uiState.ownerAccess) {
+        OwnerAccessState(uiState, onBack)
+        return
+    }
     var query by remember { mutableStateOf("") }
-    var roleFilter by remember { mutableStateOf<UserRole?>(null) }
+    var roleFilter by remember(moderatorsFirst) { mutableStateOf<UserRole?>(if (moderatorsFirst) UserRole.MODERATOR else null) }
     var statusFilter by remember { mutableStateOf<String?>(null) }
     var selected by remember { mutableStateOf<AdminUserRecord?>(null) }
     var confirmSuspend by remember { mutableStateOf<AdminUserRecord?>(null) }
@@ -130,47 +140,20 @@ fun SuperAdminUsersScreen(
         matchesQuery && matchesRole && matchesStatus
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("User management") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                actions = {
-                    IconButton(onClick = {
-                        viewModel.refreshRemoteData()
-                        viewModel.refreshAssignedAcademicReviews()
-                    }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh")
-                    }
-                }
-            )
-        }
-    ) { padding ->
+    val horizontal = C1Spacing.pagePadding(windowSize)
+    Box(Modifier.fillMaxSize()) {
         LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = PaddingValues(vertical = 16.dp)
+            modifier = Modifier.fillMaxSize().padding(horizontal = horizontal),
+            verticalArrangement = Arrangement.spacedBy(C1Spacing.md),
+            contentPadding = PaddingValues(vertical = C1Spacing.lg)
         ) {
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    MiniStat("Total", uiState.users.size.toString(), Modifier.weight(1f))
-                    MiniStat(
-                        "Active",
-                        uiState.users.count { !it.isSuspended }.toString(),
-                        Modifier.weight(1f)
-                    )
-                    MiniStat(
-                        "Suspended",
-                        uiState.users.count { it.isSuspended }.toString(),
-                        Modifier.weight(1f)
-                    )
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.owner_loaded) + " · " + uiState.users.size,
+                        Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    IconButton(onClick = { viewModel.refreshRemoteData() }, enabled = !uiState.remoteLoading) {
+                        Icon(Icons.Default.Refresh, stringResource(R.string.owner_refresh))
+                    }
                 }
             }
 
@@ -178,7 +161,7 @@ fun SuperAdminUsersScreen(
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    label = { Text("Search name, email, college or course") },
+                    label = { Text(stringResource(R.string.owner_search)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -254,6 +237,7 @@ fun SuperAdminUsersScreen(
         UserDetailDialog(
             user = user,
             isSelf = user.uid == uiState.profile.uid,
+            onScopeChange = { scope -> viewModel.saveModeratorScope(user.uid, scope) },
             canManageUsers = canManageUsers,
             canManageRoles = canManageRoles,
             attendance = uiState.selectedUserAttendance.takeIf { uiState.attendanceUserId == user.uid },
@@ -399,6 +383,7 @@ private fun UserRow(user: AdminUserRecord, onClick: () -> Unit) {
 private fun UserDetailDialog(
     user: AdminUserRecord,
     isSelf: Boolean,
+    onScopeChange: suspend (String) -> Boolean,
     canManageUsers: Boolean,
     canManageRoles: Boolean,
     attendance: List<`in`.campusone.app.data.repository.UserAttendanceRow>?,
@@ -409,8 +394,11 @@ private fun UserDetailDialog(
     onDismiss: () -> Unit
 ) {
     var selectedRole by remember(user.uid, user.role) { mutableStateOf(user.role) }
-    val isOwnerAccount = user.email.equals("", ignoreCase = true)
-    val locked = isOwnerAccount || isSelf
+    val locked = isSelf
+    val coroutineScope = rememberCoroutineScope()
+    var scopeText by remember(user.uid) { mutableStateOf(user.moderatorScope.ifBlank { user.courseName }) }
+    var saving by remember(user.uid) { mutableStateOf(false) }
+    var saveFailed by remember(user.uid) { mutableStateOf(false) }
 
     LaunchedEffect(user.uid) { onLoadAttendance() }
 
@@ -456,11 +444,7 @@ private fun UserDetailDialog(
                     )
                 } else if (locked) {
                     Text(
-                        text = if (isOwnerAccount) {
-                            "Owner account — role is protected by the server."
-                        } else {
-                            "You cannot change your own role."
-                        },
+                        text = "You cannot change your own role.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -478,6 +462,22 @@ private fun UserDetailDialog(
 
                 HorizontalDivider()
 
+                if (canManageUsers && !locked && user.role == UserRole.MODERATOR && selectedRole == user.role) {
+                    OutlinedTextField(value = scopeText, onValueChange = { scopeText = it; saveFailed = false },
+                        modifier = Modifier.fillMaxWidth(), enabled = !saving, singleLine = true,
+                        label = { Text(stringResource(R.string.owner_scope)) }, isError = saveFailed)
+                    if (saveFailed) Text(stringResource(R.string.owner_scope_error), color = MaterialTheme.colorScheme.error)
+                    TextButton(enabled = !saving && scopeText.isNotBlank() && scopeText.trim() != user.moderatorScope,
+                        onClick = {
+                            saving = true
+                            coroutineScope.launch {
+                                saveFailed = !onScopeChange(scopeText)
+                                saving = false
+                                if (!saveFailed) onDismiss()
+                            }
+                        }) { Text(stringResource(R.string.owner_save_scope)) }
+                    HorizontalDivider()
+                }
                 Text(text = "Attendance", style = MaterialTheme.typography.labelLarge)
                 when {
                     attendance == null -> Text(
