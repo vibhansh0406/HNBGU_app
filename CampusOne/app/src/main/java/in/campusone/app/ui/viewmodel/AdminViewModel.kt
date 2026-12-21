@@ -17,6 +17,10 @@ import `in`.campusone.app.data.local.entity.SyllabusTopicEntity
 import `in`.campusone.app.data.local.entity.TimetableSlotEntity
 import `in`.campusone.app.data.remote.SupabaseSession
 import `in`.campusone.app.data.remote.AuthManager
+import `in`.campusone.app.data.remote.AcademicReviewPage
+import `in`.campusone.app.data.remote.OwnerOverview
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import `in`.campusone.app.data.repository.AdminIdentity
 import `in`.campusone.app.data.repository.CoreCampusRepository
 import `in`.campusone.app.data.repository.AdminPermission
@@ -43,13 +47,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
-
-private data class Quadruple<A, B, C, D>(
-    val first: A,
-    val second: B,
-    val third: C,
-    val fourth: D
-)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -104,15 +101,20 @@ class AdminViewModel @Inject constructor(
         val settings: PlatformSettings = PlatformSettings(),
         val selectedUserAttendance: List<UserAttendanceRow> = emptyList(),
         val attendanceUserId: String = "",
+        val overview: OwnerOverview? = null,
+        val overviewLoading: Boolean = false,
+        val overviewFailed: Boolean = false,
         val remoteLoading: Boolean = false,
         val remoteError: String? = null,
         // Owner-only HNBGU monitor terminal telemetry.
         val monitorRuns: List<Map<String, Any>> = emptyList(),
         val monitorEvents: List<Map<String, Any>> = emptyList(),
         val monitorItems: List<Map<String, Any>> = emptyList(),
-        val academicReviewQueue: List<Map<String, Any>> = emptyList(),
+        val ownerReviewPage: AcademicReviewPage? = null,
+        val ownerReviewLoading: Boolean = false,
+        val ownerReviewError: Boolean = false,
         val academicReviewModerators: List<Map<String, Any>> = emptyList(),
-        val assignedAcademicReviews: List<Map<String, Any>> = emptyList(),
+        val assignedReviewPage: AcademicReviewPage? = null,
         val academicReviewTasksLoading: Boolean = false,
         val academicReviewTasksError: String? = null,
         val monitorSelectedRunId: String = "",
@@ -120,6 +122,8 @@ class AdminViewModel @Inject constructor(
         val monitorError: String? = null,
         val monitorLastRefreshAt: Long = 0L
     ) {
+        val academicReviewQueue: List<Map<String, Any>> get() = ownerReviewPage?.rows.orEmpty()
+        val assignedAcademicReviews: List<Map<String, Any>> get() = assignedReviewPage?.rows.orEmpty()
         fun can(permission: AdminPermission): Boolean = identity.can(permission)
     }
 
@@ -129,11 +133,38 @@ class AdminViewModel @Inject constructor(
     private var remoteLoaded = false
     private var localCollectorsStarted = false
     private var lastSessionId: String? = null
+    private var reviewAccount: String? = null
+    private var overviewJob: Job? = null
+    private var ownerReviewJob: Job? = null
+    private var assignedReviewJob: Job? = null
+    private var ownerReviewGeneration = 0
+    private var assignedReviewGeneration = 0
 
     init {
         viewModelScope.launch {
             authManager.session.collect { session ->
                 val sessionId = session?.accessToken?.take(24)
+                val account = session?.user?.id
+                if (account != reviewAccount) {
+                    reviewAccount = account
+                    overviewJob?.cancel()
+                    lastSessionId = null
+                    remoteLoaded = false
+                    ownerReviewGeneration++
+                    assignedReviewGeneration++
+                    ownerReviewJob?.cancel()
+                    assignedReviewJob?.cancel()
+                    _uiState.update { it.copy(identity = AdminIdentity.Anonymous, identityLoaded = false,
+                        overview = null, overviewFailed = false, overviewLoading = false,
+                        users = emptyList(), roleRequests = emptyList(), auditLogs = emptyList(),
+                        contentReports = emptyList(), flaggedContent = emptyList(), reportPreview = null,
+                        selectedUserAttendance = emptyList(), attendanceUserId = "",
+                        monitorRuns = emptyList(), monitorEvents = emptyList(), monitorItems = emptyList(),
+                        settings = PlatformSettings(), remoteLoading = false, remoteError = null,
+                        ownerReviewPage = null, ownerReviewLoading = false, ownerReviewError = false,
+                        academicReviewModerators = emptyList(), assignedReviewPage = null,
+                        academicReviewTasksLoading = false, academicReviewTasksError = null) }
+                }
                 if (session == null) {
                     lastSessionId = null
                     _uiState.update {
@@ -149,9 +180,11 @@ class AdminViewModel @Inject constructor(
                             monitorRuns = emptyList(),
                             monitorEvents = emptyList(),
                             monitorItems = emptyList(),
-                            academicReviewQueue = emptyList(),
+                            ownerReviewPage = null,
+                            ownerReviewLoading = false,
+                            ownerReviewError = false,
                             academicReviewModerators = emptyList(),
-                            assignedAcademicReviews = emptyList(),
+                            assignedReviewPage = null,
                             academicReviewTasksLoading = false,
                             academicReviewTasksError = null,
                             monitorSelectedRunId = "",
@@ -198,10 +231,6 @@ class AdminViewModel @Inject constructor(
 
         viewModelScope.launch {
             refreshIdentity()
-            val identity = _uiState.value.identity
-            if (identity.isOwner || identity.permissions.isNotEmpty()) {
-                loadRemoteData()
-            }
             if (profile.role == UserRole.MODERATOR && profile.isModeratorApproved) {
                 refreshAssignedAcademicReviews()
             }
@@ -299,14 +328,18 @@ class AdminViewModel @Inject constructor(
             }
             val identity = runCatching { repository.loadIdentity() }
                 .getOrDefault(AdminIdentity.Anonymous)
+            if (authManager.currentUserId() != session.user?.id) return@launch
+            if (!identity.isOwner || identity.isSuspended) overviewJob?.cancel()
             _uiState.update {
                 it.copy(
-                    identity = identity,
+                    identity = if (identity.isSuspended) AdminIdentity.Anonymous else identity,
+                    overview = it.overview.takeIf { identity.isOwner && !identity.isSuspended },
+                    overviewLoading = it.overviewLoading && identity.isOwner && !identity.isSuspended,
                     identityLoaded = true,
                     sessionExpired = false
                 )
             }
-            if (identity.permissions.isEmpty() && !identity.isOwner) {
+            if (identity.isSuspended || (identity.permissions.isEmpty() && !identity.isOwner)) {
                 _uiState.update { it.copy(users = emptyList(), auditLogs = emptyList()) }
                 return@launch
             }
@@ -749,9 +782,60 @@ class AdminViewModel @Inject constructor(
     // REMOTE USERS / ROLE REQUESTS / MODERATION
     // =========================================================================
     fun refreshRemoteData() {
-        viewModelScope.launch {
-            refreshIdentity()
-            loadRemoteData()
+        remoteLoaded = false
+        refreshIdentity()
+    }
+
+    /** Load only when an owner opens the dashboard. Never expose a prior account's snapshot. */
+    suspend fun loadOwnerSecurityPage(before: Long? = null, id: String? = null): `in`.campusone.app.data.remote.OwnerSecurityPage {
+        val uid = authManager.currentUserId() ?: error("Sign in required")
+        val state = _uiState.value
+        check(state.identityLoaded && state.identity.isOwner && !state.identity.isSuspended && !state.sessionExpired)
+        val page = repository.loadOwnerSecurityPage(uid, before, id)
+        check(authManager.currentUserId() == uid && _uiState.value.identity.isOwner)
+        return page
+    }
+
+    suspend fun markOwnerSecurityRead(id: String): Boolean {
+        val uid = authManager.currentUserId() ?: return false
+        val state = _uiState.value
+        if (!state.identityLoaded || !state.identity.isOwner || state.identity.isSuspended || state.sessionExpired) return false
+        return repository.markOwnerSecurityRead(uid, id)
+    }
+
+    private fun deliveryOwnerId(): String {
+        val state = _uiState.value
+        check(state.identityLoaded && state.identity.isOwner && !state.identity.isSuspended && !state.sessionExpired)
+        return authManager.currentUserId() ?: error("Session expired")
+    }
+
+    suspend fun deliveryDashboard() = repository.deliveryDashboard(deliveryOwnerId())
+    suspend fun requestStudyDraft(url: String, topic: String) =
+        repository.requestStudyDraft(deliveryOwnerId(), url, topic)
+    suspend fun deliveryAction(action: String, id: String?) =
+        repository.deliveryAction(deliveryOwnerId(), action, id)
+
+    fun refreshOwnerOverview() {
+        val uid = authManager.currentUserId() ?: return
+        val state = _uiState.value
+        if (!state.identityLoaded || !state.identity.isOwner || state.identity.isSuspended ||
+            state.sessionExpired || overviewJob?.isActive == true) return
+        overviewJob = viewModelScope.launch {
+            _uiState.update { it.copy(overviewLoading = true, overviewFailed = false) }
+            try {
+                val overview = repository.loadOwnerOverview(uid)
+                _uiState.update {
+                    if (uid == authManager.currentUserId() && it.identity.isOwner && !it.sessionExpired)
+                        it.copy(overview = overview, overviewLoading = false)
+                    else it
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (uid == authManager.currentUserId()) {
+                    _uiState.update { it.copy(overviewLoading = false, overviewFailed = true) }
+                }
+            }
         }
     }
 
@@ -765,13 +849,26 @@ class AdminViewModel @Inject constructor(
             _uiState.update { it.copy(monitorLoading = it.monitorRuns.isEmpty(), monitorError = null) }
             try {
                 val runs = repository.loadHnbguMonitorRuns()
-                val requested = runId ?: _uiState.value.monitorSelectedRunId
+                // No explicit selection means follow the newest run on refresh.
+                val requested = runId.orEmpty()
                 val selectedId = requested.takeIf { id -> id.isNotBlank() && runs.any { it["id"] == id } }
                     ?: runs.firstOrNull()?.get("id")?.toString().orEmpty()
 
+                // Publish the fresh run before loading its potentially slow details.
+                _uiState.update { current ->
+                    current.copy(
+                        monitorRuns = runs,
+                        monitorSelectedRunId = selectedId,
+                        monitorEvents = if (current.monitorSelectedRunId == selectedId) current.monitorEvents else emptyList(),
+                        monitorItems = if (current.monitorSelectedRunId == selectedId) current.monitorItems else emptyList(),
+                        monitorLoading = false,
+                        monitorLastRefreshAt = System.currentTimeMillis()
+                    )
+                }
+
                 // These panels are independent. A slow item trace must not blank the
                 // runner status or block event history from rendering.
-                val (eventsResult, itemsResult, reviewResult, moderatorsResult) = supervisorScope {
+                val (eventsResult, itemsResult) = supervisorScope {
                     val events = async {
                         runCatching {
                             if (selectedId.isNotBlank()) repository.loadHnbguMonitorEvents(selectedId)
@@ -784,15 +881,11 @@ class AdminViewModel @Inject constructor(
                             else emptyList()
                         }
                     }
-                    val review = async { runCatching { repository.loadAcademicReviewQueue() } }
-                    val moderators = async { runCatching { repository.loadAcademicReviewModerators() } }
-                    Quadruple(events.await(), items.await(), review.await(), moderators.await())
+                    events.await() to items.await()
                 }
                 val warnings = listOfNotNull(
                     eventsResult.exceptionOrNull()?.message?.let { "Event history: $it" },
-                    itemsResult.exceptionOrNull()?.message?.let { "Document traces: $it" },
-                    reviewResult.exceptionOrNull()?.message?.let { "Review queue: $it" },
-                    moderatorsResult.exceptionOrNull()?.message?.let { "Moderator roster: $it" }
+                    itemsResult.exceptionOrNull()?.message?.let { "Document traces: $it" }
                 )
                 _uiState.update { current ->
                     current.copy(
@@ -803,8 +896,6 @@ class AdminViewModel @Inject constructor(
                         monitorItems = itemsResult.getOrElse {
                             if (current.monitorSelectedRunId == selectedId) current.monitorItems else emptyList()
                         },
-                        academicReviewQueue = reviewResult.getOrElse { current.academicReviewQueue },
-                        academicReviewModerators = moderatorsResult.getOrElse { current.academicReviewModerators },
                         monitorSelectedRunId = selectedId,
                         monitorLoading = false,
                         monitorError = warnings.takeIf { it.isNotEmpty() }
@@ -825,32 +916,72 @@ class AdminViewModel @Inject constructor(
         }
     }
 
-    fun refreshAssignedAcademicReviews() {
+    fun refreshOwnerAcademicReviews(loadMore: Boolean = false) {
+        val uid = authManager.currentUserId() ?: return
+        if (!_uiState.value.identity.isOwner) return
+        val current = _uiState.value.ownerReviewPage
+        val cursor = if (loadMore) current?.next ?: return else null
+        if (loadMore && _uiState.value.ownerReviewLoading) return
+        ownerReviewJob?.cancel()
+        val generation = ++ownerReviewGeneration
+        _uiState.update { it.copy(ownerReviewLoading = true, ownerReviewError = false) }
+        ownerReviewJob = viewModelScope.launch {
+            try {
+                val page = repository.loadAcademicReviewQueue(uid, cursor)
+                var rosterError = false
+                val roster = if (!loadMore) try {
+                    repository.loadAcademicReviewModerators()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    rosterError = true
+                    emptyList()
+                } else null
+                if (generation != ownerReviewGeneration || uid != authManager.currentUserId() || !_uiState.value.identity.isOwner) return@launch
+                _uiState.update { state ->
+                    state.copy(ownerReviewPage = if (loadMore) current?.append(page) ?: page else page,
+                        academicReviewModerators = roster ?: state.academicReviewModerators,
+                        ownerReviewLoading = false, ownerReviewError = rosterError)
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                if (generation == ownerReviewGeneration && uid == authManager.currentUserId())
+                    _uiState.update { it.copy(ownerReviewLoading = false, ownerReviewError = true) }
+            }
+        }
+    }
+
+    fun refreshAssignedAcademicReviews(loadMore: Boolean = false) {
         val profile = _uiState.value.profile
-        if (profile.role != UserRole.MODERATOR || !profile.isModeratorApproved || profile.uid.isBlank()) {
-            _uiState.update { it.copy(assignedAcademicReviews = emptyList(), academicReviewTasksLoading = false) }
+        if (profile.role != UserRole.MODERATOR || !profile.isModeratorApproved || profile.uid.isBlank() ||
+            profile.uid != authManager.currentUserId()) {
+            assignedReviewJob?.cancel()
+            assignedReviewGeneration++
+            _uiState.update { it.copy(assignedReviewPage = null, academicReviewTasksLoading = false) }
             return
         }
-        viewModelScope.launch {
-            _uiState.update { it.copy(academicReviewTasksLoading = true, academicReviewTasksError = null) }
-            runCatching { repository.loadAssignedAcademicReviews(profile.uid) }
-                .onSuccess { tasks ->
-                    _uiState.update {
-                        it.copy(
-                            assignedAcademicReviews = tasks,
-                            academicReviewTasksLoading = false,
-                            academicReviewTasksError = null
-                        )
-                    }
+        val current = _uiState.value.assignedReviewPage
+        val cursor = if (loadMore) current?.next ?: return else null
+        if (loadMore && _uiState.value.academicReviewTasksLoading) return
+        assignedReviewJob?.cancel()
+        val generation = ++assignedReviewGeneration
+        _uiState.update { it.copy(academicReviewTasksLoading = true, academicReviewTasksError = null) }
+        assignedReviewJob = viewModelScope.launch {
+            try {
+                val page = repository.loadAssignedAcademicReviews(profile.uid, cursor)
+                if (generation != assignedReviewGeneration || profile.uid != authManager.currentUserId() ||
+                    _uiState.value.profile.role != UserRole.MODERATOR || !_uiState.value.profile.isModeratorApproved) return@launch
+                _uiState.update {
+                    it.copy(assignedReviewPage = if (loadMore) current?.append(page) ?: page else page,
+                        academicReviewTasksLoading = false, academicReviewTasksError = null)
                 }
-                .onFailure { error ->
-                    _uiState.update {
-                        it.copy(
-                            academicReviewTasksLoading = false,
-                            academicReviewTasksError = error.message ?: "Could not load assigned academic reviews."
-                        )
-                    }
-                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                if (generation == assignedReviewGeneration && profile.uid == authManager.currentUserId())
+                    _uiState.update { it.copy(academicReviewTasksLoading = false, academicReviewTasksError = "Could not load assigned academic reviews.") }
+            }
         }
     }
 
@@ -859,13 +990,7 @@ class AdminViewModel @Inject constructor(
         if (!assigned) return
         viewModelScope.launch {
             if (repository.startAcademicReview(id)) {
-                _uiState.update { state ->
-                    state.copy(
-                        assignedAcademicReviews = state.assignedAcademicReviews.map { row ->
-                            if (row["id"]?.toString() == id) row + mapOf("task_status" to "IN_REVIEW") else row
-                        }
-                    )
-                }
+                refreshAssignedAcademicReviews()
             } else {
                 _uiState.update { it.copy(academicReviewTasksError = "Could not start this review task.") }
             }
@@ -883,18 +1008,7 @@ class AdminViewModel @Inject constructor(
                 val pushSent = runCatching {
                     repository.pushAcademicReviewSubmissionToOwner(id, note.trim())
                 }.getOrDefault(false)
-                _uiState.update { state ->
-                    state.copy(
-                        assignedAcademicReviews = state.assignedAcademicReviews.map { row ->
-                            if (row["id"]?.toString() == id) row + mapOf(
-                                "task_status" to "SUBMITTED",
-                                "moderator_note" to note.trim(),
-                                "submitted_at" to System.currentTimeMillis()
-                            ) else row
-                        },
-                        academicReviewTasksError = null
-                    )
-                }
+                refreshAssignedAcademicReviews()
                 _messages.emit(
                     if (pushSent) "Findings sent to Super Admin."
                     else "Findings saved. Super Admin inbox updated; push could not be delivered."
@@ -915,20 +1029,7 @@ class AdminViewModel @Inject constructor(
                 val pushSent = runCatching {
                     repository.pushAcademicReviewAssignment(moderatorId, id)
                 }.getOrDefault(false)
-                _uiState.update { state ->
-                    state.copy(
-                        academicReviewQueue = state.academicReviewQueue.map { row ->
-                            if (row["id"]?.toString() == id) row + mapOf(
-                                "assigned_to" to moderatorId,
-                                "task_status" to "ASSIGNED",
-                                "assigned_at" to System.currentTimeMillis(),
-                                "moderator_note" to "",
-                                "owner_feedback" to ""
-                            ) else row
-                        },
-                        monitorError = null
-                    )
-                }
+                refreshOwnerAcademicReviews()
                 _messages.emit(
                     if (pushSent) "Review assigned to ${moderatorName.ifBlank { "moderator" }}."
                     else "Review assigned. In-app notification saved; push could not be delivered."
@@ -951,9 +1052,7 @@ class AdminViewModel @Inject constructor(
                         repository.pushAcademicReviewResolutionToModerator(moderatorId, id, ownerFeedback)
                     }.getOrDefault(false)
                 } else false
-                _uiState.update { state ->
-                    state.copy(academicReviewQueue = state.academicReviewQueue.filterNot { it["id"]?.toString() == id })
-                }
+                refreshOwnerAcademicReviews()
                 _messages.emit(
                     if (pushSent) "Review closed and feedback sent to Moderator."
                     else "Review closed. In-app notification saved; push could not be delivered."
@@ -970,9 +1069,7 @@ class AdminViewModel @Inject constructor(
             runCatching { repository.dismissAcademicReview(id) }
                 .onSuccess { dismissed ->
                     if (dismissed) {
-                        _uiState.update { state ->
-                            state.copy(academicReviewQueue = state.academicReviewQueue.filterNot { it["id"]?.toString() == id })
-                        }
+                        refreshOwnerAcademicReviews()
                     } else {
                         _uiState.update { it.copy(monitorError = "Could not dismiss this review item.") }
                     }
@@ -984,6 +1081,7 @@ class AdminViewModel @Inject constructor(
     }
 
     private suspend fun loadRemoteData() {
+        val uid = authManager.currentUserId() ?: return
         val identity = _uiState.value.identity
         if (!identity.isOwner && identity.permissions.isEmpty()) {
             _uiState.update { it.copy(remoteLoading = false, remoteError = "Admin access required") }
@@ -1022,6 +1120,7 @@ class AdminViewModel @Inject constructor(
             _uiState.value.settings
         }
 
+        if (uid != authManager.currentUserId() || _uiState.value.identity != identity) return
         _uiState.update {
             it.copy(
                 users = users,
@@ -1033,6 +1132,55 @@ class AdminViewModel @Inject constructor(
                 remoteLoading = false
             )
         }
+    }
+
+    /** Fetch only on an explicit owner search. Reuse the same account records for audited actions. */
+    suspend fun searchOwnerDirectory(
+        term: String, role: UserRole?, status: String?, after: String
+    ): Pair<List<String>, Boolean>? {
+        val caller = authManager.currentUserId() ?: return null
+        fun permitted(state: AdminUiState) = state.identityLoaded && state.identity.isOwner &&
+            !state.identity.isSuspended && !state.sessionExpired && !state.remoteLoading &&
+            caller == authManager.currentUserId()
+        if (!permitted(_uiState.value)) return null
+        val (records, more) = try {
+            repository.searchOwnerDirectory(caller, term, role, status, after)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return null
+        }
+        if (!permitted(_uiState.value)) return null
+        val updates = records.associateBy { it.uid }
+        _uiState.update { state ->
+            if (!permitted(state)) state else {
+                val combined = state.users.associateByTo(linkedMapOf()) { it.uid }
+                combined.putAll(updates)
+                state.copy(users = combined.values.toList())
+            }
+        }
+        return updates.keys.toList() to more
+    }
+
+    suspend fun saveModeratorScope(uid: String, scope: String): Boolean {
+        val state = _uiState.value
+        val caller = authManager.currentUserId() ?: return false
+        if (!state.identity.isOwner || state.identity.isSuspended || state.sessionExpired ||
+            caller == uid || scope.isBlank() || state.users.none { it.uid == uid && it.role == UserRole.MODERATOR }
+        ) return false
+        val saved = try {
+            repository.saveModeratorScope(uid, scope.trim())
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        }
+        if (!saved || authManager.currentUserId() != caller || !_uiState.value.identity.isOwner) return false
+        _uiState.update { current ->
+            current.copy(users = current.users.map { if (it.uid == uid) it.copy(moderatorScope = scope.trim()) else it })
+        }
+        loadAuditLogs()
+        return true
     }
 
     fun changeUserRole(uid: String, role: UserRole) {

@@ -25,7 +25,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.res.stringResource
+import `in`.campusone.app.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -37,16 +39,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlinx.coroutines.launch
 
-/**
- * Attendance ring v2.
- *  - Draws in from 0 the first time it appears (the old one started at its final value,
- *    so it only animated on later changes).
- *  - Arc springs with a slight overshoot; the number counts up on a separate monotonic tween
- *    so it never reads 77% and then falls back to 75%.
- *  - Stroke is inset by half its width, so the ring no longer bleeds past its layout bounds.
- *  - Optional [targetPercentage] notch shows the required threshold on the ring itself.
- * Public signatures are unchanged (targetPercentage is an optional extra).
- */
+/** Show the current value immediately and animate only subsequent changes. */
 @Composable
 fun AnimatedAttendanceRing(
     percentage: Double,
@@ -65,7 +58,7 @@ fun AnimatedAttendanceRing(
         strokeWidth = strokeWidth,
         modifier = modifier,
         targetPercentage = targetPercentage,
-        semanticsText = "Attendance percentage ${formatPct(percentage, health)}, status ${health.name}"
+        semanticsText = attendanceDescription(percentage, health)
     ) { shown ->
         if (showLabel) {
             Column(
@@ -106,7 +99,7 @@ fun CompactAttendanceRing(
         strokeWidth = strokeWidth,
         modifier = modifier,
         targetPercentage = null,
-        semanticsText = "Attendance ${formatPct(percentage, health)}"
+        semanticsText = attendanceDescription(percentage, health)
     ) { shown ->
         Text(
             text = formatPct(shown.toDouble(), health),
@@ -116,6 +109,11 @@ fun CompactAttendanceRing(
         )
     }
 }
+
+@Composable
+private fun attendanceDescription(value: Double, health: AttendanceHealth): String =
+    if (health == AttendanceHealth.NO_DATA) stringResource(R.string.no_classes_recorded)
+    else stringResource(R.string.day_attendance_readout, formatPct(value, health))
 
 private fun formatPct(value: Double, health: AttendanceHealth): String =
     if (health == AttendanceHealth.NO_DATA) "--" else String.format(Locale.US, "%.0f%%", value)
@@ -133,11 +131,11 @@ private fun RingGraphic(
 ) {
     val reduced = LocalReducedMotion.current
     val target = percentage.toFloat().coerceIn(0f, 100f)
-    val sweep = remember { Animatable(if (reduced) target else 0f) }
-    val shown = remember { Animatable(if (reduced) target else 0f) }
+    val sweep = remember { Animatable(target) }
+    val shown = remember { Animatable(target) }
 
     LaunchedEffect(target, reduced) {
-        if (reduced) {
+        if (reduced || (shown.value == target && sweep.value == target)) {
             sweep.snapTo(target)
             shown.snapTo(target)
         } else {
@@ -158,7 +156,7 @@ private fun RingGraphic(
         AttendanceHealth.CRITICAL -> MaterialTheme.colorScheme.error
         AttendanceHealth.NO_DATA -> MaterialTheme.colorScheme.outline
     }
-    val ringColor by animateColorAsState(ringTarget, tween(400), label = "ringColor")
+    val ringColor = if (reduced) ringTarget else animateColorAsState(ringTarget, tween(400), label = "ringColor").value
     val trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
     val notchColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
 
@@ -166,7 +164,7 @@ private fun RingGraphic(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .size(diameter)
-            .semantics { contentDescription = semanticsText }
+            .clearAndSetSemantics { contentDescription = semanticsText }
     ) {
         Canvas(modifier = Modifier.size(diameter)) {
             val strokePx = strokeWidth.toPx()

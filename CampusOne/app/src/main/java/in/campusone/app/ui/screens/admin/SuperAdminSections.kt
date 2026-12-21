@@ -49,8 +49,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import `in`.campusone.app.ui.components.C1SkeletonRows
+import `in`.campusone.app.ui.theme.c1ScreenBackground
+import androidx.compose.ui.res.stringResource
+import `in`.campusone.app.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.data.local.entity.AssignmentEntity
@@ -77,6 +82,10 @@ import `in`.campusone.app.ui.components.C1TextField
 import `in`.campusone.app.ui.viewmodel.AdminViewModel
 import `in`.campusone.app.ui.viewmodel.AdminViewModel.AdminUiState
 import `in`.campusone.app.ui.theme.extendedColors
+import `in`.campusone.app.ui.theme.C1Spacing
+import `in`.campusone.app.ui.theme.windowSize
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -101,10 +110,15 @@ private fun formatMillis(millis: Long): String =
 fun SuperAdminUsersScreen(
     uiState: AdminUiState,
     viewModel: AdminViewModel,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    moderatorsFirst: Boolean = false
 ) {
+    if (!uiState.ownerAccess) {
+        OwnerAccessState(uiState, onBack)
+        return
+    }
     var query by remember { mutableStateOf("") }
-    var roleFilter by remember { mutableStateOf<UserRole?>(null) }
+    var roleFilter by remember(moderatorsFirst) { mutableStateOf<UserRole?>(if (moderatorsFirst) UserRole.MODERATOR else null) }
     var statusFilter by remember { mutableStateOf<String?>(null) }
     var selected by remember { mutableStateOf<AdminUserRecord?>(null) }
     var confirmSuspend by remember { mutableStateOf<AdminUserRecord?>(null) }
@@ -113,12 +127,43 @@ fun SuperAdminUsersScreen(
     val canManageUsers = uiState.identity.can(AdminPermission.MANAGE_USERS)
     val canManageRoles = uiState.identity.can(AdminPermission.MANAGE_ROLES)
 
-    val filtered = uiState.users.filter { user ->
-        val matchesQuery = query.isBlank() ||
-            user.name.contains(query, ignoreCase = true) ||
-            user.email.contains(query, ignoreCase = true) ||
-            user.collegeName.contains(query, ignoreCase = true) ||
-            user.courseName.contains(query, ignoreCase = true)
+    // A changed filter or a full refresh invalidates the previous server cursor.
+    val scope = rememberCoroutineScope()
+    var pageIds by remember(query, roleFilter, statusFilter, uiState.remoteLoading) { mutableStateOf<List<String>?>(null) }
+    var more by remember(query, roleFilter, statusFilter, uiState.remoteLoading) { mutableStateOf(false) }
+    var failed by remember(query, roleFilter, statusFilter, uiState.remoteLoading) { mutableStateOf(false) }
+    var searching by remember { mutableStateOf(false) }
+    fun search(append: Boolean) {
+        if (searching || uiState.remoteLoading) return
+        val previous = if (append) pageIds.orEmpty() else emptyList()
+        searching = true
+        failed = false
+        scope.launch {
+            try {
+                val page = viewModel.searchOwnerDirectory(query, roleFilter, statusFilter, previous.lastOrNull().orEmpty())
+                if (page == null) {
+                    failed = true
+                } else {
+                    pageIds = previous + page.first
+                    more = page.second
+                }
+            } finally {
+                searching = false
+            }
+        }
+    }
+    val searchIds = pageIds
+    val source = if (searchIds == null) uiState.users else {
+        val lookup = uiState.users.associateBy { it.uid }
+        searchIds.mapNotNull { lookup[it] }
+    }
+    val term = query.trim()
+    val filtered = source.filter { user ->
+        val matchesQuery = searchIds != null || term.isBlank() ||
+            user.name.contains(term, ignoreCase = true) ||
+            user.email.contains(term, ignoreCase = true) ||
+            user.collegeName.contains(term, ignoreCase = true) ||
+            user.courseName.contains(term, ignoreCase = true)
         val matchesRole = roleFilter == null || user.role == roleFilter
         val matchesStatus = when (statusFilter) {
             "ACTIVE" -> !user.isSuspended
@@ -128,55 +173,29 @@ fun SuperAdminUsersScreen(
         matchesQuery && matchesRole && matchesStatus
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("User management") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                actions = {
-                    IconButton(onClick = {
-                        viewModel.refreshRemoteData()
-                        viewModel.refreshAssignedAcademicReviews()
-                    }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh")
-                    }
-                }
-            )
-        }
-    ) { padding ->
+    val horizontal = C1Spacing.pagePadding(windowSize)
+    Box(Modifier.fillMaxSize().c1ScreenBackground()) {
         LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = PaddingValues(vertical = 16.dp)
+            modifier = Modifier.fillMaxSize().padding(horizontal = horizontal),
+            verticalArrangement = Arrangement.spacedBy(C1Spacing.md),
+            contentPadding = PaddingValues(vertical = C1Spacing.lg)
         ) {
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    MiniStat("Total", uiState.users.size.toString(), Modifier.weight(1f))
-                    MiniStat(
-                        "Active",
-                        uiState.users.count { !it.isSuspended }.toString(),
-                        Modifier.weight(1f)
-                    )
-                    MiniStat(
-                        "Suspended",
-                        uiState.users.count { it.isSuspended }.toString(),
-                        Modifier.weight(1f)
-                    )
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.owner_loaded) + " · " + uiState.users.size,
+                        Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    IconButton(onClick = { viewModel.refreshRemoteData() }, enabled = !uiState.remoteLoading && !searching) {
+                        Icon(Icons.Default.Refresh, stringResource(R.string.owner_directory_refresh))
+                    }
                 }
             }
 
             item {
                 OutlinedTextField(
                     value = query,
-                    onValueChange = { query = it },
-                    label = { Text("Search name, email, college or course") },
+                    onValueChange = { query = it.take(254) },
+                    enabled = !searching,
+                    label = { Text(stringResource(R.string.owner_search)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -185,15 +204,20 @@ fun SuperAdminUsersScreen(
             item {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
-                        selected = roleFilter == null,
+                        selected = roleFilter == null, enabled = !searching,
                         onClick = { roleFilter = null },
-                        label = { Text("All roles") }
+                        label = { Text(stringResource(R.string.owner_directory_all_roles)) }
                     )
                     UserRole.entries.forEach { role ->
                         FilterChip(
-                            selected = roleFilter == role,
+                            selected = roleFilter == role, enabled = !searching,
                             onClick = { roleFilter = role },
-                            label = { Text(role.name) }
+                            label = { Text(stringResource(when (role) {
+                                UserRole.STUDENT -> R.string.owner_directory_student
+                                UserRole.MODERATOR -> R.string.owner_directory_moderator
+                                UserRole.CR -> R.string.owner_directory_cr
+                                UserRole.ADMIN -> R.string.owner_directory_admin
+                            })) }
                         )
                     }
                 }
@@ -201,49 +225,67 @@ fun SuperAdminUsersScreen(
 
             item {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("ALL" to null, "ACTIVE" to "ACTIVE", "SUSPENDED" to "SUSPENDED")
-                        .forEach { (label, value) ->
+                    listOf(R.string.owner_directory_all to null, R.string.owner_directory_enabled to "ACTIVE",
+                        R.string.owner_directory_suspended to "SUSPENDED").forEach { (label, value) ->
                             FilterChip(
-                                selected = statusFilter == value,
+                                selected = statusFilter == value, enabled = !searching,
                                 onClick = { statusFilter = value },
-                                label = { Text(label) }
+                                label = { Text(stringResource(label)) }
                             )
                         }
                 }
             }
 
-            item {
-                Text(
-                    text = "${filtered.size} of ${uiState.users.size} users",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            item("directory") {
+                Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                        TextButton(enabled = !uiState.remoteLoading && !searching, onClick = { search(false) }) {
+                            Text(stringResource(R.string.owner_directory_search))
+                        }
+                        if (query.isNotEmpty() || roleFilter != null || statusFilter != null || searchIds != null) {
+                            TextButton(enabled = !searching, onClick = {
+                                query = ""
+                                roleFilter = null
+                                statusFilter = null
+                                pageIds = null
+                                more = false
+                                failed = false
+                            }) { Text(stringResource(R.string.owner_directory_reset)) }
+                        }
+                    }
+                    Text(
+                        text = when {
+                            searching && searchIds == null -> stringResource(R.string.owner_directory_loading)
+                            searchIds != null -> stringResource(R.string.owner_directory_matches, filtered.size)
+                            else -> stringResource(R.string.owner_directory_local, filtered.size, uiState.users.size)
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (failed && !more) Text(stringResource(R.string.owner_directory_failed),
+                        color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                }
             }
-
             if (uiState.remoteLoading && uiState.users.isEmpty()) {
-                item {
-                    Text(
-                        text = "Loading users from the server...",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                item("loading") { C1SkeletonRows(rows = 3) }
+            } else if (!searching && filtered.isEmpty()) {
+                item("empty") {
+                    Text(stringResource(if (searchIds == null && uiState.users.isEmpty()) R.string.owner_directory_empty
+                        else R.string.owner_directory_no_matches), style = MaterialTheme.typography.bodyMedium)
                 }
             }
-
-            if (!uiState.remoteLoading && uiState.users.isEmpty()) {
-                item {
-                    Text(
-                        text = uiState.remoteError ?: "No users found.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+            if (!searching || searchIds != null) items(filtered, key = { "account-" + it.uid }) { user ->
+                UserRow(user = user, onClick = { if (!searching) selected = user })
+            }
+            if (more) item("next") {
+                Column {
+                    if (failed) Text(stringResource(R.string.owner_directory_failed),
+                        color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                    TextButton(enabled = !searching && !uiState.remoteLoading, onClick = { search(true) }) {
+                        Text(stringResource(if (searching) R.string.owner_directory_loading else R.string.owner_directory_next))
+                    }
                 }
             }
-
-            items(filtered, key = { it.uid }) { user ->
-                UserRow(user = user, onClick = { selected = user })
-            }
-
             item { Spacer(modifier = Modifier.height(24.dp)) }
         }
     }
@@ -252,6 +294,7 @@ fun SuperAdminUsersScreen(
         UserDetailDialog(
             user = user,
             isSelf = user.uid == uiState.profile.uid,
+            onScopeChange = { scope -> viewModel.saveModeratorScope(user.uid, scope) },
             canManageUsers = canManageUsers,
             canManageRoles = canManageRoles,
             attendance = uiState.selectedUserAttendance.takeIf { uiState.attendanceUserId == user.uid },
@@ -397,6 +440,7 @@ private fun UserRow(user: AdminUserRecord, onClick: () -> Unit) {
 private fun UserDetailDialog(
     user: AdminUserRecord,
     isSelf: Boolean,
+    onScopeChange: suspend (String) -> Boolean,
     canManageUsers: Boolean,
     canManageRoles: Boolean,
     attendance: List<`in`.campusone.app.data.repository.UserAttendanceRow>?,
@@ -407,8 +451,11 @@ private fun UserDetailDialog(
     onDismiss: () -> Unit
 ) {
     var selectedRole by remember(user.uid, user.role) { mutableStateOf(user.role) }
-    val isOwnerAccount = user.email.equals("", ignoreCase = true)
-    val locked = isOwnerAccount || isSelf
+    val locked = isSelf
+    val coroutineScope = rememberCoroutineScope()
+    var scopeText by remember(user.uid) { mutableStateOf(user.moderatorScope.ifBlank { user.courseName }) }
+    var saving by remember(user.uid) { mutableStateOf(false) }
+    var saveFailed by remember(user.uid) { mutableStateOf(false) }
 
     LaunchedEffect(user.uid) { onLoadAttendance() }
 
@@ -454,11 +501,7 @@ private fun UserDetailDialog(
                     )
                 } else if (locked) {
                     Text(
-                        text = if (isOwnerAccount) {
-                            "Owner account — role is protected by the server."
-                        } else {
-                            "You cannot change your own role."
-                        },
+                        text = "You cannot change your own role.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -476,6 +519,22 @@ private fun UserDetailDialog(
 
                 HorizontalDivider()
 
+                if (canManageUsers && !locked && user.role == UserRole.MODERATOR && selectedRole == user.role) {
+                    OutlinedTextField(value = scopeText, onValueChange = { scopeText = it; saveFailed = false },
+                        modifier = Modifier.fillMaxWidth(), enabled = !saving, singleLine = true,
+                        label = { Text(stringResource(R.string.owner_scope)) }, isError = saveFailed)
+                    if (saveFailed) Text(stringResource(R.string.owner_scope_error), color = MaterialTheme.colorScheme.error)
+                    TextButton(enabled = !saving && scopeText.isNotBlank() && scopeText.trim() != user.moderatorScope,
+                        onClick = {
+                            saving = true
+                            coroutineScope.launch {
+                                saveFailed = !onScopeChange(scopeText)
+                                saving = false
+                                if (!saveFailed) onDismiss()
+                            }
+                        }) { Text(stringResource(R.string.owner_save_scope)) }
+                    HorizontalDivider()
+                }
                 Text(text = "Attendance", style = MaterialTheme.typography.labelLarge)
                 when {
                     attendance == null -> Text(
@@ -1527,7 +1586,10 @@ fun SuperAdminModerationScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { viewModel.refreshRemoteData() }) {
+                    IconButton(onClick = {
+                        viewModel.refreshRemoteData()
+                        if (isModerator) viewModel.refreshAssignedAcademicReviews()
+                    }) {
                         Icon(Icons.Default.Refresh, contentDescription = "Refresh")
                     }
                 }
@@ -1561,9 +1623,17 @@ fun SuperAdminModerationScreen(
                 uiState.academicReviewTasksError?.let { error ->
                     item { Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 }
+                uiState.assignedReviewPage?.let { page ->
+                    item { Text(stringResource(R.string.review_page_summary, page.rows.size, page.counts.total),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
                 if (uiState.academicReviewTasksLoading && uiState.assignedAcademicReviews.isEmpty()) {
                     item { Text("Loading assigned academic reviews…", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                } else if (uiState.assignedAcademicReviews.isEmpty()) {
+                } else if (uiState.assignedAcademicReviews.isEmpty() && uiState.academicReviewTasksError != null) {
+                    item { TextButton(onClick = { viewModel.refreshAssignedAcademicReviews() }) {
+                        Text(stringResource(R.string.review_refresh))
+                    } }
+                } else if (uiState.assignedAcademicReviews.isEmpty() && uiState.assignedReviewPage != null) {
                     item {
                         C1SurfaceCard(modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1585,6 +1655,12 @@ fun SuperAdminModerationScreen(
                                 viewModel.submitAcademicReview(task["id"]?.toString().orEmpty(), note)
                             }
                         )
+                    }
+                }
+                if (uiState.assignedReviewPage?.next != null) item {
+                    TextButton(onClick = { viewModel.refreshAssignedAcademicReviews(loadMore = true) },
+                        enabled = !uiState.academicReviewTasksLoading, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(if (uiState.academicReviewTasksLoading) R.string.monitor_review_loading else R.string.review_load_more))
                     }
                 }
                 item { HorizontalDivider() }

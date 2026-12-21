@@ -34,7 +34,8 @@ import kotlinx.coroutines.tasks.await
 internal fun NoticeLocalizedContent(
     title: String,
     body: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    sourceExcerpt: Boolean = false
 ) {
     val isHindi = LocalConfiguration.current.locales[0]?.language == "hi"
     var translatedContent by remember(title, body, isHindi) {
@@ -117,10 +118,18 @@ internal fun NoticeLocalizedContent(
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold
         )
-        Text(
-            text = translated?.second ?: body,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.padding(top = 16.dp)
-        )
+        if (body.isNotBlank()) {
+            if (sourceExcerpt) Text(
+                text = androidx.compose.ui.res.stringResource(`in`.campusone.app.R.string.owner_notice_excerpt),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(top = 16.dp)
+            )
+            Text(
+                text = translated?.second ?: body,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.padding(top = if (sourceExcerpt) 4.dp else 16.dp)
+            )
+        }
     }
 }

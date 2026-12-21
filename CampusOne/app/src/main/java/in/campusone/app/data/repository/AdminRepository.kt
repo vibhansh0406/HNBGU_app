@@ -21,6 +21,8 @@ import `in`.campusone.app.data.local.entity.SyllabusTopicEntity
 import `in`.campusone.app.data.local.entity.TimetableSlotEntity
 import `in`.campusone.app.data.preferences.UserPreferencesRepository
 import `in`.campusone.app.data.remote.SupabaseSyncRepository
+import `in`.campusone.app.data.remote.AcademicReviewCursor
+import `in`.campusone.app.data.remote.AcademicReviewPage
 import `in`.campusone.app.domain.model.AudienceTarget
 import `in`.campusone.app.domain.model.UserProfile
 import `in`.campusone.app.domain.model.UserRole
@@ -45,7 +47,8 @@ data class AdminUserRecord(
     val section: String,
     val isSuspended: Boolean,
     val createdAtMillis: Long,
-    val updatedAtMillis: Long
+    val updatedAtMillis: Long,
+    val moderatorScope: String = ""
 )
 
 data class RoleRequestRecord(
@@ -199,11 +202,27 @@ class AdminRepository @Inject constructor(
         )
     }
 
+    suspend fun loadOwnerSecurityPage(uid: String, before: Long?, id: String?) =
+        supabaseSync.ownerSecurityPage(uid, before, id)
+
+    suspend fun markOwnerSecurityRead(uid: String, id: String) = supabaseSync.markOwnerSecurityRead(uid, id)
+
+    suspend fun deliveryDashboard(uid: String) = supabaseSync.deliveryDashboard(uid)
+    suspend fun requestStudyDraft(uid: String, url: String, topic: String) =
+        supabaseSync.requestStudyDraft(uid, url, topic)
+    suspend fun deliveryAction(uid: String, action: String, id: String?) =
+        supabaseSync.deliveryAction(uid, action, id)
+
+    suspend fun loadOwnerOverview(uid: String) = supabaseSync.downloadOwnerOverview(uid)
+
     suspend fun loadAllUsers(): List<AdminUserRecord> {
         // Registered auth users that never finished onboarding have no profile
         // row yet, so repair the directory before reading it.
         supabaseSync.syncRegisteredProfiles()
-        val profiles = supabaseSync.downloadAllProfiles().mapNotNull { it.toAdminUserRecord() }
+        val directory = supabaseSync.downloadAllProfiles()
+        // Include earlier appointments outside the general directory's latest page.
+        val roster = if (directory.size >= SupabaseSyncRepository.ADMIN_PAGE_LIMIT) supabaseSync.adminListModerators() else emptyList()
+        val profiles = (roster + directory).mapNotNull { it.toAdminUserRecord() }.distinctBy { it.uid }
         val seenUids = profiles.map { it.uid }.toMutableSet()
         val seenEmails = mutableSetOf<String>()
         profiles.forEach { record ->
@@ -236,6 +255,13 @@ class AdminRepository @Inject constructor(
         return (profiles + legacy).sortedByDescending { it.createdAtMillis }
     }
 
+    suspend fun searchOwnerDirectory(
+        uid: String, term: String, role: UserRole?, status: String?, after: String
+    ): Pair<List<AdminUserRecord>, Boolean> {
+        val (rows, more) = supabaseSync.ownerDirectoryPage(uid, term, role?.name.orEmpty(), status.orEmpty(), after)
+        return rows.map { requireNotNull(it.toAdminUserRecord()) } to more
+    }
+
     private fun Map<String, Any>.toAdminUserRecord(): AdminUserRecord? {
         val uid = this["id"] as? String ?: return null
         return AdminUserRecord(
@@ -249,9 +275,13 @@ class AdminRepository @Inject constructor(
             section = this["section"] as? String ?: "A",
             isSuspended = this["is_suspended"] == true,
             createdAtMillis = this["created_at"].toEpochMillis(),
-            updatedAtMillis = this["updated_at"].toEpochMillis()
+            updatedAtMillis = this["updated_at"].toEpochMillis(),
+            moderatorScope = (this["moderator_scope"] as? String).orEmpty()
         )
     }
+
+    suspend fun saveModeratorScope(uid: String, scope: String): Boolean =
+        supabaseSync.adminSetModeratorScope(uid, scope)
 
     suspend fun updateUserRole(uid: String, role: UserRole): AdminActionResult {
         if (role.name !in ASSIGNABLE_ROLE_NAMES) {
@@ -442,14 +472,14 @@ class AdminRepository @Inject constructor(
     suspend fun loadHnbguMonitorItems(runId: String): List<Map<String, Any>> =
         supabaseSync.downloadHnbguMonitorItems(runId)
 
-    suspend fun loadAcademicReviewQueue(): List<Map<String, Any>> =
-        supabaseSync.downloadAcademicReviewQueue()
+    suspend fun loadAcademicReviewQueue(uid: String, cursor: AcademicReviewCursor? = null): AcademicReviewPage =
+        supabaseSync.downloadAcademicReviewPage(uid, assignedOnly = false, cursor = cursor)
 
     suspend fun loadAcademicReviewModerators(): List<Map<String, Any>> =
         supabaseSync.downloadAcademicReviewModerators()
 
-    suspend fun loadAssignedAcademicReviews(uid: String): List<Map<String, Any>> =
-        supabaseSync.downloadAssignedAcademicReviews(uid)
+    suspend fun loadAssignedAcademicReviews(uid: String, cursor: AcademicReviewCursor? = null): AcademicReviewPage =
+        supabaseSync.downloadAcademicReviewPage(uid, assignedOnly = true, cursor = cursor)
 
     suspend fun assignAcademicReview(id: String, moderatorId: String): Boolean =
         supabaseSync.assignAcademicReview(id, moderatorId)

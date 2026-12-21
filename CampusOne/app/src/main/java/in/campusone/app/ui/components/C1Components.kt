@@ -14,6 +14,7 @@ import `in`.campusone.app.ui.motion.shimmer
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -228,7 +229,7 @@ fun C1FilterChip(
         modifier = modifier
             .heightIn(min = C1Height.touch)
             .clip(C1Radius.pill)
-            .clickable(onClick = onClick),
+            .selectable(selected = selected, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Surface(

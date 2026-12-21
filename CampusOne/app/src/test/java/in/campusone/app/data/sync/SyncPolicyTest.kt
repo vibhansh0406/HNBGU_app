@@ -20,6 +20,13 @@ class SyncPolicyTest {
         assertFalse(SyncPolicy.withinCheckInterval(now, now + 10 * minute))
     }
 
+    @Test fun cacheKeysIncludeAccountAndSection() {
+        assertEquals("core:u1:bsc-life-1-A", SyncPolicy.coreKey("u1", "bsc-life-1-A"))
+        assertFalse(SyncPolicy.coreKey("u1", "bsc-life-1-A") == SyncPolicy.coreKey("u1", "bsc-life-2-A"))
+        assertFalse(SyncPolicy.timetableKey("u1", "scope") == SyncPolicy.timetableKey("u2", "scope"))
+        assertFalse(SyncPolicy.coreKey("u1", "scope") == SyncPolicy.calendarKey("u1", "scope"))
+    }
+
     @Test fun firstSyncAlwaysDownloads() {
         assertEquals(SyncPolicy.Action.DOWNLOAD, SyncPolicy.decide(now, 0L, null, "a", false))
     }
