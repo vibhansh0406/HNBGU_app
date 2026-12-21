@@ -727,4 +727,8 @@
     <string name="push_test_error_detail">टेस्ट पूरा नहीं हो सका: %1$s</string>
     <string name="push_test_back">वापस</string>
 
+    <string name="home_agenda_all">सभी देखें (%1$d)</string>
+    <string name="home_agenda_less">कम दिखाएँ</string>
+    <string name="home_agenda_clear">इस सप्ताह की सूची में और कुछ नहीं है।</string>
+    <string name="home_attendance_percent">%1$.1f%%</string>
 </resources>

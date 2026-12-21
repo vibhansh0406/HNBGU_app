@@ -71,7 +71,8 @@ import kotlinx.coroutines.delay
 fun NextClassHero(
     uiState: CoreUiState,
     onOpenTimetable: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    minuteOfDay: Float? = null
 ) {
     val next = uiState.nextClass
     val scheme = MaterialTheme.colorScheme
@@ -92,7 +93,7 @@ fun NextClassHero(
         borderColor = if (next == null) scheme.outlineVariant else background,
         contentPadding = PaddingValues(0.dp)
     ) {
-        Column(Modifier.padding(C1Spacing.xl), verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+        Column(Modifier.padding(C1Spacing.lg), verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                 if (next == null) {
                     Icon(Icons.Default.Schedule, null, tint = scheme.primary)
@@ -137,7 +138,7 @@ fun NextClassHero(
                 Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = ink, modifier = Modifier.size(20.dp))
             }
             if (next != null) {
-                Text(next.slot.subjectName, style = MaterialTheme.typography.headlineMedium,
+                Text(next.slot.subjectName, style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold, color = ink, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.lg),
                     verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
@@ -163,7 +164,7 @@ fun NextClassHero(
         }
         if (schedule.isNotEmpty()) {
             DayStrip(schedule, Modifier.fillMaxWidth().background(scheme.primaryContainer)
-                .padding(horizontal = C1Spacing.xl, vertical = C1Spacing.md))
+                .padding(horizontal = C1Spacing.lg, vertical = C1Spacing.sm), minuteOfDay = minuteOfDay, compact = true)
         }
     }
 }
@@ -189,7 +190,9 @@ private data class Span(
 @Composable
 internal fun DayStrip(
     schedule: List<EvaluatedSlot>,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    minuteOfDay: Float? = null,
+    compact: Boolean = false
 ) {
     val color = MaterialTheme.colorScheme.onPrimaryContainer
     val reduced = LocalReducedMotion.current
@@ -214,7 +217,7 @@ internal fun DayStrip(
     val dayEnd = last.end
     val total = (dayEnd - dayStart).coerceAtLeast(1f)
 
-    val nowTarget by rememberNowMinutes()
+    val nowTarget = minuteOfDay ?: rememberNowMinutes().value
     val now = if (reduced) nowTarget else animateFloatAsState(
         targetValue = nowTarget,
         animationSpec = tween(900, easing = FastOutSlowInEasing),
@@ -268,7 +271,7 @@ internal fun DayStrip(
                 drawCircle(color, radius = 4.5.dp.toPx(), center = Offset(cx, cy))
             }
         }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        if (!compact) Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(first.startLabel, style = MaterialTheme.typography.labelMedium, color = color)
             Text(last.endLabel, style = MaterialTheme.typography.labelMedium, color = color)
         }

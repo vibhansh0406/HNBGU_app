@@ -207,3 +207,7 @@ One record per class (slot key `tHHmm`). Tapping the selected status clears it. 
 ## Home section colors
 
 Use solid Evergreen for the next-class hero when a class is available. Keep attendance, notices, agenda and campus event cards on the theme surface with subtle borders. Use neutral icon wells and text for secondary actions. Reserve Evergreen containers for the live class and selected controls. Keep attendance health, overdue dates and notice priority in their existing semantic colors. Apply the same hierarchy in light and dark themes.
+
+## Home layout
+
+Keep the existing campus header. Pair the greeting with the local date and academic details. The timetable hero uses a compact daily strip. Put attendance and study shortcuts in one neutral surface, switching to rows when the translated labels need more space. Keep the agenda preview to two entries, with today’s exams and deadlines before later classes. Do not repeat the featured class. Follow with notices, events and campus links. Use paired columns when at least 624 dp of content width remains after navigation and margins and font scale is at most 1.3.
