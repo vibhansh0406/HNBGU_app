@@ -8,7 +8,7 @@ import `in`.campusone.app.ui.components.HubGroupCard
 import `in`.campusone.app.ui.components.HubProfileStrip
 import `in`.campusone.app.ui.components.HubRowItem
 import `in`.campusone.app.ui.components.HubSearchEntry
-import `in`.campusone.app.ui.components.HubTileGrid
+import `in`.campusone.app.ui.components.HubFeatureGroup
 import `in`.campusone.app.ui.components.HubTileItem
 import `in`.campusone.app.ui.components.LocalOpenCommandPalette
 import android.graphics.Bitmap
@@ -242,7 +242,8 @@ enum class MoreSubScreen {
     SUPER_ADMIN_AUDIT,
     SUPER_ADMIN_ANALYTICS,
     SUPER_ADMIN_ACADEMIC,
-    SUPER_ADMIN_MONITOR
+    SUPER_ADMIN_MONITOR,
+    SUPER_ADMIN_SECURITY
 }
 
 private val requestableRoles = listOf(UserRole.CR)
@@ -269,7 +270,8 @@ private val screenParent: Map<MoreSubScreen, MoreSubScreen> = mapOf(
     MoreSubScreen.SUPER_ADMIN_AUDIT to MoreSubScreen.SUPER_ADMIN,
     MoreSubScreen.SUPER_ADMIN_ANALYTICS to MoreSubScreen.SUPER_ADMIN,
     MoreSubScreen.SUPER_ADMIN_ACADEMIC to MoreSubScreen.SUPER_ADMIN,
-    MoreSubScreen.SUPER_ADMIN_MONITOR to MoreSubScreen.SUPER_ADMIN
+    MoreSubScreen.SUPER_ADMIN_MONITOR to MoreSubScreen.SUPER_ADMIN,
+    MoreSubScreen.SUPER_ADMIN_SECURITY to MoreSubScreen.SUPER_ADMIN
 )
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -291,6 +293,7 @@ private fun MoreHubBody(
     focusAssignmentId: String? = null,
     onFocusAssignmentConsumed: () -> Unit = {}
 ) {
+    var showModeratorsFirst by rememberSaveable { mutableStateOf(false) }
     var showRoleRequest by rememberSaveable { mutableStateOf(false) }
     var requestedRole by rememberSaveable { mutableStateOf(UserRole.CR.name) }
     var roleRequestNote by rememberSaveable { mutableStateOf("") }
@@ -470,7 +473,7 @@ private fun MoreHubBody(
             // ===== Study =====
             item { C1SectionHeader(title = stringResource(R.string.cmd_group_study)) }
             item {
-                HubTileGrid(
+                HubFeatureGroup(
                     tint = extendedColors.brandForeground,
                     items = listOf(
                         HubTileItem(
@@ -499,7 +502,7 @@ private fun MoreHubBody(
             // ===== Campus =====
             item { C1SectionHeader(title = stringResource(R.string.cmd_group_campus)) }
             item {
-                HubTileGrid(
+                HubFeatureGroup(
                     tint = MaterialTheme.colorScheme.secondary,
                     items = listOf(
                         HubTileItem(
@@ -697,7 +700,7 @@ private fun MoreHubBody(
             MoreSubScreen.EXAMS_SYLLABUS -> "Exams & Syllabus"
             MoreSubScreen.SETTINGS -> "Settings"
             MoreSubScreen.PRIVACY_POLICY -> "Privacy & Security"
-            MoreSubScreen.ADMIN_PANEL -> "Administration"
+            MoreSubScreen.ADMIN_PANEL -> stringResource(R.string.owner_administration)
             MoreSubScreen.ADMIN_MODERATORS -> "Moderator Access"
             MoreSubScreen.ADMIN_SUBJECTS -> "Subject Management"
             MoreSubScreen.ADMIN_TIMETABLE -> "Timetable Operations"
@@ -709,19 +712,22 @@ private fun MoreHubBody(
             MoreSubScreen.ADMIN_LOST_FOUND -> "Lost & Found Operations"
             MoreSubScreen.ADMIN_DIRECTORY -> "Directory Operations"
             MoreSubScreen.ADMIN_MODERATION -> "Content Moderation"
-            MoreSubScreen.SUPER_ADMIN -> "Super Admin"
-            MoreSubScreen.SUPER_ADMIN_USERS -> "User Management"
+            MoreSubScreen.SUPER_ADMIN -> stringResource(R.string.owner_title)
+            MoreSubScreen.SUPER_ADMIN_USERS -> stringResource(R.string.admin_manage_users)
             MoreSubScreen.SUPER_ADMIN_ROLES -> "Role Management"
             MoreSubScreen.SUPER_ADMIN_CONTENT -> "Content Governance"
             MoreSubScreen.SUPER_ADMIN_MODERATION -> "Platform Moderation"
             MoreSubScreen.SUPER_ADMIN_SETTINGS -> "Platform Settings"
             MoreSubScreen.SUPER_ADMIN_AUDIT -> "Audit Log"
-            MoreSubScreen.SUPER_ADMIN_ANALYTICS -> "Analytics & Reporting"
+            MoreSubScreen.SUPER_ADMIN_ANALYTICS -> stringResource(R.string.owner_analytics)
             MoreSubScreen.SUPER_ADMIN_ACADEMIC -> "Academic Structure"
+            MoreSubScreen.SUPER_ADMIN_SECURITY -> stringResource(R.string.owner_security_inbox)
             MoreSubScreen.SUPER_ADMIN_MONITOR -> "HNBGU Monitor Terminal"
             else -> activeScreen.name.replace("_", " ")
         }
         val moduleSubtitle = when (activeScreen) {
+            MoreSubScreen.SUPER_ADMIN, MoreSubScreen.SUPER_ADMIN_ANALYTICS,
+            MoreSubScreen.ADMIN_PANEL, MoreSubScreen.SUPER_ADMIN_USERS -> null
             MoreSubScreen.NOTES_PYQ, MoreSubScreen.ASSIGNMENTS, MoreSubScreen.EXAMS_SYLLABUS -> "Academic workspace"
             MoreSubScreen.SETTINGS, MoreSubScreen.PRIVACY_POLICY -> "Account and preferences"
             else -> "Authorized campus operations"
@@ -771,8 +777,8 @@ private fun MoreHubBody(
                         onSaveProfile = coreViewModel::updateAcademicProfile
                     )
                     MoreSubScreen.PRIVACY_POLICY -> PrivacyPolicyScreen()
-MoreSubScreen.ADMIN_PANEL -> AdminHubScreen(
-                        uiState = adminViewModel.uiState.value,
+                    MoreSubScreen.ADMIN_PANEL -> AdminHubScreen(
+                        uiState = adminState,
                         viewModel = adminViewModel,
                         onBack = {
                             onNavigate(if (isSuperAdmin) MoreSubScreen.SUPER_ADMIN else MoreSubScreen.HUB)
@@ -789,7 +795,10 @@ MoreSubScreen.ADMIN_PANEL -> AdminHubScreen(
                                 "EVENTS" -> MoreSubScreen.ADMIN_EVENTS
                                 "LOST_FOUND" -> MoreSubScreen.ADMIN_LOST_FOUND
                                 "DIRECTORY" -> MoreSubScreen.ADMIN_DIRECTORY
-                                "USERS" -> if (adminState.identity.isOwner) MoreSubScreen.SUPER_ADMIN_USERS else MoreSubScreen.ADMIN_PANEL
+                                "USERS" -> if (adminState.identity.isOwner) {
+                                    showModeratorsFirst = false
+                                    MoreSubScreen.SUPER_ADMIN_USERS
+                                } else MoreSubScreen.ADMIN_PANEL
                                 "REVIEW" -> MoreSubScreen.ADMIN_MODERATION
                                 else -> MoreSubScreen.ADMIN_PANEL
                             })
@@ -835,7 +844,10 @@ MoreSubScreen.ADMIN_PANEL -> AdminHubScreen(
                         viewModel = adminViewModel,
                         onBack = { onNavigate(MoreSubScreen.HUB) },
                         onOpenSection = { section ->
+                            showModeratorsFirst = section == SuperAdminSection.MODERATORS
                             onNavigate(when (section) {
+                                SuperAdminSection.NOTICES -> MoreSubScreen.ADMIN_NOTICES
+                                SuperAdminSection.MODERATORS -> MoreSubScreen.SUPER_ADMIN_USERS
                                 SuperAdminSection.USERS -> MoreSubScreen.SUPER_ADMIN_USERS
                                 SuperAdminSection.ROLES -> MoreSubScreen.SUPER_ADMIN_ROLES
                                 SuperAdminSection.CONTENT -> MoreSubScreen.SUPER_ADMIN_CONTENT
@@ -844,6 +856,7 @@ MoreSubScreen.ADMIN_PANEL -> AdminHubScreen(
                                 SuperAdminSection.AUDIT -> MoreSubScreen.SUPER_ADMIN_AUDIT
                                 SuperAdminSection.ANALYTICS -> MoreSubScreen.SUPER_ADMIN_ANALYTICS
                                 SuperAdminSection.ACADEMIC -> MoreSubScreen.SUPER_ADMIN_ACADEMIC
+                                SuperAdminSection.SECURITY -> MoreSubScreen.SUPER_ADMIN_SECURITY
                                 SuperAdminSection.MONITOR -> MoreSubScreen.SUPER_ADMIN_MONITOR
                                 SuperAdminSection.OPERATIONS -> MoreSubScreen.ADMIN_PANEL
                                 SuperAdminSection.OVERVIEW -> MoreSubScreen.SUPER_ADMIN
@@ -851,7 +864,8 @@ MoreSubScreen.ADMIN_PANEL -> AdminHubScreen(
                         }
                     )
                     MoreSubScreen.SUPER_ADMIN_USERS -> SuperAdminUsersScreen(
-                        adminState, adminViewModel, onBack = { onNavigate(MoreSubScreen.SUPER_ADMIN) }
+                        adminState, adminViewModel, onBack = { onNavigate(MoreSubScreen.SUPER_ADMIN) },
+                        moderatorsFirst = showModeratorsFirst
                     )
                     MoreSubScreen.SUPER_ADMIN_ROLES -> SuperAdminRolesScreen(
                         adminState, adminViewModel, onBack = { onNavigate(MoreSubScreen.SUPER_ADMIN) }
@@ -873,6 +887,9 @@ MoreSubScreen.ADMIN_PANEL -> AdminHubScreen(
                     )
                     MoreSubScreen.SUPER_ADMIN_ACADEMIC -> SuperAdminAcademicScreen(
                         adminState, adminViewModel, onBack = { onNavigate(MoreSubScreen.SUPER_ADMIN) }
+                    )
+                    MoreSubScreen.SUPER_ADMIN_SECURITY -> `in`.campusone.app.ui.screens.admin.OwnerSecurityInboxScreen(
+                        adminState, adminViewModel
                     )
                     MoreSubScreen.SUPER_ADMIN_MONITOR -> SuperAdminMonitorTerminalScreen(
                         state = adminState,

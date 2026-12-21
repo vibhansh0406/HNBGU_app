@@ -24,9 +24,13 @@ from urllib3.util.retry import Retry
 from bs4 import BeautifulSoup
 from hnbgu_academic_documents import dates_in_text, extract_academic_events, extract_pdf_text_with_ocr
 from hnbgu_ai_calendar import extract_events_with_ai
+from hnbgu_notice_excerpt import NoticeExcerpt, describe_notice
 from hnbgu_content_router import extract_academic_content
+from hnbgu_source_index import read_source_key_pages
+from hnbgu_run_guard import latest_production_run, should_start_automatic
+from hnbgu_source_fetch import (SourceFetcher, SourceTooLarge, SourceResponse, allowed_url,
+                                BASE_DOMAIN, USER_AGENT)
 
-BASE_DOMAIN = "hnbgu.ac.in"
 DISCOVERY_SEEDS = (
     "https://www.hnbgu.ac.in/index.php/sitemap",
     "https://www.hnbgu.ac.in/",
@@ -54,12 +58,11 @@ BUCKET = "hnbgu-official-documents"
 MAX_PDF_BYTES = 24 * 1024 * 1024
 MAX_ITEMS_PER_SOURCE = 20
 MAX_DYNAMIC_SOURCE_PAGES = 16
-SOURCE_FETCH_WORKERS = 4
+SOURCE_FETCH_WORKERS = 3
 ARCHIVE_WINDOW_DAYS = 180
 _HEARTBEAT_LAST_WRITE = 0.0
 _EVENT_BATCHES: dict[tuple[str, str], list[dict]] = {}
 _EVENT_LAST_FLUSH: dict[tuple[str, str], float] = {}
-USER_AGENT = "CampusOneAcademicMonitor/1.0 (+https://github.com/vibhansh0406/HNBGU_app)"
 SESSION = requests.Session()
 SESSION.headers.update({"User-Agent": USER_AGENT, "Accept": "text/html,application/pdf;q=0.9,*/*;q=0.8"})
 # Retry transient upstream and Supabase failures. POSTs here are safe to retry:
@@ -75,25 +78,7 @@ ADAPTER = HTTPAdapter(max_retries=RETRY_POLICY, pool_connections=10, pool_maxsiz
 SESSION.mount("https://", ADAPTER)
 SESSION.mount("http://", ADAPTER)
 
-PDF_RETRY_POLICY = Retry(
-    total=2, connect=2, read=1, status=2, backoff_factor=0.4,
-    respect_retry_after_header=True,
-    status_forcelist=(408, 425, 429, 500, 502, 503, 504),
-    allowed_methods=frozenset({"GET"}),
-    raise_on_status=False,
-)
-PDF_ADAPTER = HTTPAdapter(max_retries=PDF_RETRY_POLICY, pool_connections=4, pool_maxsize=4)
-PDF_SESSION = requests.Session()
-PDF_SESSION.headers.update({"User-Agent": USER_AGENT, "Accept": "application/pdf,*/*;q=0.8"})
-PDF_SESSION.mount("https://", PDF_ADAPTER)
-
-
-def allowed_url(url: str) -> bool:
-    parsed = urlparse(url)
-    host = (parsed.hostname or "").lower()
-    return parsed.scheme == "https" and (
-        host == BASE_DOMAIN or host.endswith("." + BASE_DOMAIN)
-    )
+SOURCE_FETCHER = SourceFetcher()
 
 
 VIDEO_HOSTS = ("youtube.com", "youtu.be", "youtube-nocookie.com", "vimeo.com", "dailymotion.com", "dai.ly")
@@ -128,15 +113,10 @@ def canonical_url(url: str) -> str:
     return urlunparse(("https", host, path, "", parsed.query, ""))
 
 
-def fetch(url: str, timeout: int = 35) -> requests.Response:
-    if not allowed_url(url):
-        raise ValueError(f"Refusing non-HNBGU URL: {url}")
-    response = SESSION.get(url, timeout=timeout, allow_redirects=True, stream=True)
-    if not allowed_url(response.url):
-        response.close()
-        raise ValueError("HNBGU URL redirected outside the official university domain")
-    response.raise_for_status()
-    return response
+def fetch(url: str, timeout: int = 35) -> SourceResponse:
+    # Cache only successful public page reads for this invocation, including the
+    # discovery scan. All body reads are retried by the bounded source transport.
+    return SOURCE_FETCHER.fetch(url, read_timeout=min(timeout, 25), cache=True)
 
 
 def is_relevant_source(url: str, label: str = "") -> bool:
@@ -550,7 +530,7 @@ def discover_source_pages() -> list[str]:
 
     def inspect_seed(seed: str, depth: int = 0) -> None:
         nonlocal discovery_failures
-        if seed in visited_sitemaps or depth > 2:
+        if seed in visited_sitemaps or depth > 2 or len(visited_sitemaps) >= 8:
             return
         visited_sitemaps.add(seed)
         response = None
@@ -727,12 +707,13 @@ def extract_pdf_text(data: bytes, max_pages: int = 8) -> str:
     if not data:
         return ""
     try:
-        return re.sub(
-            r"\s+", " ",
-            extract_pdf_text_with_ocr(
-                data, max_pages=max_pages, max_ocr_pages=min(max_pages, 6)
-            )
-        )[:16000]
+        raw = extract_pdf_text_with_ocr(
+            data, max_pages=max_pages, max_ocr_pages=min(max_pages, 6)
+        )
+        # Keep blank-line boundaries so a PDF masthead with phone/email is
+        # filtered separately from the first instruction. Join wrapped lines.
+        blocks = re.split(r"\n[ \t\r]*\n", raw)
+        return "\n\n".join(" ".join(block.split()) for block in blocks if block.strip())[:16000]
     except Exception as exc:
         print(f"WARNING PDF text extraction unavailable: {exc}")
         return ""
@@ -1491,13 +1472,16 @@ def start_monitor_run(api_url: str, service_key: str) -> str | None:
         # Keep the run table bounded during production cycles. A diagnostic run
         # must not delete even old telemetry; it writes only its own trace rows.
         if "--dry-run" not in sys.argv[1:]:
-            expire_monitor_details(api_url, service_key, now)
-            cutoff = now - 45 * 24 * 60 * 60 * 1000
-            SESSION.delete(
-                f"{api_url}/rest/v1/hnbgu_monitor_runs",
-                params={"started_at": f"lt.{cutoff}"},
-                headers=supabase_headers(service_key), timeout=30,
-            ).raise_for_status()
+            try:
+                expire_monitor_details(api_url, service_key, now)
+                cutoff = now - 45 * 24 * 60 * 60 * 1000
+                SESSION.delete(
+                    f"{api_url}/rest/v1/hnbgu_monitor_runs",
+                    params={"started_at": f"lt.{cutoff}"},
+                    headers=supabase_headers(service_key), timeout=30,
+                ).raise_for_status()
+            except Exception:
+                print("WARNING monitor retention maintenance will retry on a later cycle")
         monitor_event(api_url, service_key, run_id, "runner",
                       "Runner started; connecting to official HNBGU sources.",
                       details={"trigger": payload["trigger_type"], "dry_run": "--dry-run" in sys.argv[1:]})
@@ -1615,16 +1599,10 @@ def save_monitor_items(api_url: str, service_key: str, rows: list[dict]) -> int:
 
 
 def existing_sources(api_url: str, service_key: str) -> dict[str, dict[str, str]]:
-    response = SESSION.get(
-        f"{api_url}/rest/v1/notices",
-        headers=supabase_headers(service_key),
-        params={
-            "source_origin": "eq.HNBGU_AUTO",
-            "select": "source_key,title,category,priority,notify_students,source_last_updated,source_url,source_page_url,attachment_url,attachment_type,source_hash,audience",
-        },
-        timeout=30,
-    )
-    response.raise_for_status()
+    rows = read_source_key_pages(SESSION, api_url, supabase_headers(service_key), "notices", {
+        "source_origin": "eq.HNBGU_AUTO",
+        "select": "source_key,title,category,priority,notify_students,source_last_updated,source_url,source_page_url,attachment_url,attachment_type,source_hash,audience",
+    })
     return {
         row["source_key"]: {
             "last_updated": row.get("source_last_updated", ""),
@@ -1639,7 +1617,7 @@ def existing_sources(api_url: str, service_key: str) -> dict[str, dict[str, str]
             "source_url": row.get("source_url", ""),
             "source_page_url": row.get("source_page_url", ""),
         }
-        for row in response.json() if row.get("source_key")
+        for row in rows or [] if row.get("source_key")
     }
 
 def should_retry_private_pdf_attachment(linked_url: str, previous: dict | None) -> bool:
@@ -1654,32 +1632,25 @@ def should_retry_private_pdf_attachment(linked_url: str, previous: dict | None) 
     return attachment_type != "PDF" and parsed_path.endswith(".pdf")
 
 
-def download_pdf(url: str) -> bytes | None:
-    if not allowed_url(url):
-        raise ValueError(f"Refusing non-HNBGU PDF URL: {url}")
-    response = PDF_SESSION.get(
-        url, timeout=(10, 25), allow_redirects=True, stream=True
-    )
+def download_pdf(url: str, *, article: list[str] | None = None) -> bytes | None:
     try:
-        if not allowed_url(response.url):
-            raise ValueError("HNBGU PDF URL redirected outside the official university domain")
-        response.raise_for_status()
-        content_type = response.headers.get("Content-Type", "").lower()
-        if "pdf" not in content_type and ".pdf" not in urlparse(url).path.lower():
-            return None
-        chunks, total = [], 0
-        for chunk in response.iter_content(64 * 1024):
-            if not chunk:
-                continue
-            total += len(chunk)
-            if total > MAX_PDF_BYTES:
-                print(f"SKIP oversized PDF ({total} bytes): {url}")
-                return None
-            chunks.append(chunk)
-        data = b"".join(chunks)
-        return data if data.startswith(b"%PDF") else None
-    finally:
-        response.close()
+        response = SOURCE_FETCHER.fetch(url, max_bytes=MAX_PDF_BYTES,
+                                        read_timeout=25, budget_seconds=85)
+    except SourceTooLarge:
+        print(f"SKIP oversized PDF: {url}")
+        return None
+    content_type = response.headers.get("Content-Type", "").lower()
+    if "pdf" not in content_type and ".pdf" not in urlparse(url).path.lower():
+        if article is not None and "text/html" in content_type and allowed_url(response.url):
+            # Use the same bounded request. Never summarize navigation, a listing or another notice.
+            soup = BeautifulSoup(response.content[:512000], "html.parser")
+            for node in soup.select("nav, footer, aside, form, script, style, .views-row"):
+                node.decompose()
+            roots = soup.select("article, main .field--name-body")
+            if len(roots) == 1 or (roots and all(roots[0] in r.parents for r in roots[1:])):
+                article.extend(p.get_text(" ", strip=True) for p in roots[0].select("p")[:20])
+        return None
+    return response.content if response.content.startswith(b"%PDF") else None
 
 
 STORAGE_UPLOAD_MAX_ATTEMPTS = 4
@@ -1745,30 +1716,12 @@ def build_notice_payload(item: dict, source_key: str, attachment_url: str,
     if contains_devanagari(item.get("title", "")):
         raise ValueError("Hindi-script source titles are excluded from canonical notice records.")
     is_important = notify if important is None else important
-    source_excerpt = " ".join(str(
-        item.get("description") or item.get("summary") or item.get("excerpt") or ""
-    ).split())[:1200]
-    if source_excerpt:
-        notice_summary = source_excerpt
-    elif attachment_url:
-        notice_summary = "The official PDF copy is attached and available from this notice."
-    elif item.get("source_link"):
-        notice_summary = (
-            "HNBGU listed this notice without a downloadable PDF copy for in-app viewing. "
-            "Open the official source link below for the complete notice and any attachments."
-        )
-    else:
-        notice_summary = (
-            "The HNBGU listing did not include a document link. Open the official notice page "
-            "below to check the full details and any updated attachments."
-        )
-    body = (
-        f"{notice_summary}\n\n"
-        f"Classification: {'Important' if is_important else 'Moderate'}\n"
-        f"Audience: {scope}\n"
-        f"Last updated: {item['source_last_updated'] or 'Not specified'}\n"
-        f"Official source: {item['source_link'] or item['source_page_url']}"
-    )
+    excerpt = item.get("_notice_excerpt")
+    if not isinstance(excerpt, NoticeExcerpt):
+        excerpt = describe_notice(item)
+    # Audience, priority, dates and source are already structured fields.
+    # An empty body is a source-only notice; never fabricate an instruction.
+    body = excerpt.text
     return {
         # Do not send an id: public.notices.id is UUID with a database default.
         "section_key": "global",
@@ -1777,8 +1730,8 @@ def build_notice_payload(item: dict, source_key: str, attachment_url: str,
         "category": category,
         # When no PDF copy is available, keep the newly discovered official
         # HTML/result page as a normal external link inside the app.
-        "attachment_url": attachment_url or item.get("source_link", ""),
-        "attachment_type": "PDF" if attachment_url else ("LINK" if item.get("source_link") else "NONE"),
+        "attachment_url": attachment_url or item.get("source_link") or item["source_page_url"],
+        "attachment_type": "PDF" if attachment_url else "LINK",
         "is_pinned": False,
         "priority": "HIGH" if is_important else "NORMAL",
         "is_official": True,
@@ -1851,6 +1804,13 @@ def build_notification_digest_payload(kind: str, bucket: dict, digest_key: str, 
         category = "announcement"
     names = [str(item.get("title") or "") for item in items[:3] if item.get("title")]
     body = " • ".join(names)
+    if len(items) == 1:
+        line = str(items[0].get("excerpt") or "").strip()
+        if line and names:
+            title = names[0]
+            body = line
+        elif kind != "urgent":
+            title = "HNBGU: 1 new update"
     if len(items) > 3:
         body += f" • and {len(items) - 3} more. Open CampusOne for details."
     return {
@@ -1963,18 +1923,15 @@ def hide_existing_notice(api_url: str, service_key: str, source_key: str) -> Non
     )
     response.raise_for_status()
 
-def existing_academic_scans(api_url: str, service_key: str) -> dict[str, str] | None:
-    """Return scanned PDF hashes; None means the migration is not installed."""
-    response = SESSION.get(
-        f"{api_url}/rest/v1/academic_document_scans",
-        headers=supabase_headers(service_key),
-        params={"select": "source_key,source_hash,source_version,status,scanned_at"},
-        timeout=30,
+def existing_academic_scans(api_url: str, service_key: str) -> dict[str, dict] | None:
+    """Return all scanned PDF identities; None means the migration is not installed."""
+    rows = read_source_key_pages(
+        SESSION, api_url, supabase_headers(service_key), "academic_document_scans",
+        {"select": "source_key,source_hash,source_version,status,scanned_at"}, optional=True,
     )
-    if response.status_code in (400, 404):
+    if rows is None:
         print("INFO academic document pipeline is waiting for its Supabase migration")
         return None
-    response.raise_for_status()
     return {
         row["source_key"]: {
             "source_hash": row.get("source_hash", ""),
@@ -1982,7 +1939,7 @@ def existing_academic_scans(api_url: str, service_key: str) -> dict[str, str] | 
             "status": row.get("status", ""),
             "scanned_at": int(row.get("scanned_at", 0) or 0),
         }
-        for row in response.json() if row.get("source_key")
+        for row in rows if row.get("source_key")
     }
 
 
@@ -2125,63 +2082,10 @@ def enqueue_notification(api_url: str, service_key: str, notification_id: str, p
 
 
 def dispatch_pending_notifications(api_url: str, service_key: str) -> tuple[int, int]:
-    """Retry server-side push deliveries; queue rows are idempotent across monitor runs."""
-    response = SESSION.get(
-        f"{api_url}/rest/v1/hnbgu_notification_outbox",
-        headers=supabase_headers(service_key),
-        params={"select": "id,payload,attempts", "status": "eq.PENDING", "order": "created_at.asc", "limit": "50"},
-        timeout=30,
-    )
-    response.raise_for_status()
-    sent = failed = 0
-    for row in response.json():
-        queue_id = row["id"]
-        try:
-            push = SESSION.post(
-                f"{api_url}/functions/v1/send-notification",
-                # Legacy service_role is a project-signed JWT; the Edge Gateway
-                # verifies it, then the function recognizes its verified role claim.
-                headers={**supabase_headers(service_key), "Authorization": f"Bearer {service_key}"},
-                json=row["payload"],
-                timeout=90,
-            )
-            if not push.ok:
-                raise RuntimeError(f"push function returned HTTP {push.status_code}: {push.text[:500]}")
-            result = push.json()
-            if result.get("ok") is not True:
-                raise RuntimeError(str(result.get("error", "push delivery was not accepted"))[:500])
-            update = SESSION.patch(
-                f"{api_url}/rest/v1/hnbgu_notification_outbox",
-                params={"id": f"eq.{queue_id}"},
-                headers={**supabase_headers(service_key), "Prefer": "return=minimal"},
-                json={
-                    "status": "SENT",
-                    "attempts": int(row.get("attempts") or 0) + 1,
-                    "last_error": "",
-                    "sent_at": int(datetime.now(timezone.utc).timestamp() * 1000),
-                    "updated_at": int(datetime.now(timezone.utc).timestamp() * 1000),
-                },
-                timeout=30,
-            )
-            update.raise_for_status()
-            sent += 1
-        except Exception as exc:
-            attempts = int(row.get("attempts") or 0) + 1
-            SESSION.patch(
-                f"{api_url}/rest/v1/hnbgu_notification_outbox",
-                params={"id": f"eq.{queue_id}"},
-                headers={**supabase_headers(service_key), "Prefer": "return=minimal"},
-                json={
-                    "attempts": attempts,
-                    "last_error": str(exc)[:1000],
-                    "updated_at": int(datetime.now(timezone.utc).timestamp() * 1000),
-                    "status": "FAILED" if attempts >= 10 else "PENDING",
-                },
-                timeout=30,
-            ).raise_for_status()
-            failed += 1
-            print(f"WARNING push queue {queue_id} will retry (attempt {attempts}): {exc}")
-    return sent, failed
+    from monitor_push_dispatch import dispatch
+    # The queue owns retries. Do not transparently replay a claim or push POST.
+    with requests.Session() as session:
+        return dispatch(session, api_url, supabase_headers(service_key))
 
 
 def run() -> int:
@@ -2193,13 +2097,41 @@ def run() -> int:
         raise RuntimeError("SUPABASE_URL must be an HTTPS Supabase project URL")
 
     dry_run = "--dry-run" in sys.argv[1:]
+    # Dispatch independently of ingestion's freshness guard. Never send during diagnostics.
+    if not dry_run:
+        try:
+            from owner_security_push import deliver
+            sent, deferred = deliver(api_url, service_key)
+            print(f"Owner security push accepted={sent}, deferred={deferred}")
+        except Exception as exc:
+            print(f"WARNING owner security dispatch unavailable ({type(exc).__name__})")
+    if not dry_run and os.environ.get("CAMPUSONE_AUTOMATIC_MONITOR", "").lower() == "true":
+        latest = latest_production_run(SESSION, api_url, supabase_headers(service_key))
+        if not should_start_automatic(latest, monitor_now_ms()):
+            try:
+                dispatch_pending_notifications(api_url, service_key)
+            except Exception as exc:
+                print(f"WARNING delivery worker unavailable ({type(exc).__name__})")
+            print("Automatic monitor skipped: a recent or active production run already covers this cycle.")
+            return 0
     run_id = start_monitor_run(api_url, service_key)
+    if not run_id:
+        raise RuntimeError("Monitor baseline telemetry unavailable; refusing untracked ingestion")
     monitor_event(api_url, service_key, run_id, "mode",
                   "Diagnostic mode: no notices, document storage, calendar rows or push notifications will be written."
                   if dry_run else "Production ingestion mode enabled.",
                   details={"dry_run": dry_run})
     try:
-        return _run_monitor(api_url, service_key, run_id, dry_run=dry_run)
+        result = _run_monitor(api_url, service_key, run_id, dry_run=dry_run)
+        if not dry_run:
+            try:
+                from monitor_study_drafts import generate_pending
+                with requests.Session() as session:
+                    count = generate_pending(session, api_url, supabase_headers(service_key))
+                    print(f"Study drafts prepared for review={count}")
+            except Exception as exc:
+                print(f"WARNING study worker unavailable ({type(exc).__name__})")
+        return result
     except Exception as exc:
         monitor_event(api_url, service_key, run_id, "runner",
                       f"Run aborted: {type(exc).__name__}: {str(exc)[:700]}",
@@ -2215,13 +2147,10 @@ def run() -> int:
 def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                  dry_run: bool = False) -> int:
     known = existing_sources(api_url, service_key)
-    try:
-        scanned_documents = existing_academic_scans(api_url, service_key)
-    except Exception as exc:
-        scanned_documents = None
-        print(f"WARNING academic document scan index unavailable: {exc}")
+    scanned_documents = existing_academic_scans(api_url, service_key)
     academic_scans = academic_events = 0
     digest_buckets: dict[tuple[str, str], dict] = {}
+    excerpt_budget = 8  # New/revised recent notices only. Historical loads stay local.
     processed, skipped, errors = 0, 0, 0
     trace_errors = 0
     archived_skipped = 0
@@ -2378,7 +2307,8 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     not has_published_date and not previous
                     and not same_academic_source_version
                 )
-                attachment_url = previous.get("attachment_url", "") if same_version else ""
+                article: list[str] = []
+                attachment_url = previous.get("attachment_url", "") if same_version and previous.get("attachment_type") == "PDF" else ""
                 data = None
                 pdf_fetch_failed = False
                 if linked and (
@@ -2389,7 +2319,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     or needs_academic_scan
                 ):
                     try:
-                        data = download_pdf(linked)
+                        data = download_pdf(linked, article=article)
                         if data:
                             metrics["pdfs_downloaded"] += 1
                             monitor_event(api_url, service_key, run_id, "pdf",
@@ -2492,7 +2422,8 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                                           f"Private PDF upload failed: {str(exc)[:400]}",
                                           level="ERROR", details={"title": item["title"], "document_url": linked})
                 source_hash = content_hash or current_source_hash
-                pdf_text = extract_pdf_text(data) if data else ""
+                pdf_evidence = extract_pdf_text(data) if data else ""
+                pdf_text = " ".join(pdf_evidence.split())
                 # Listing titles are often generic (e.g. "Notice"). Inspect the
                 # extracted source text too so dated academic notices enter the
                 # same validated calendar pipeline.
@@ -2531,6 +2462,13 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                                 api_url, service_key, source_key, structured_content,
                                 replace_records=not has_review_items,
                             )
+                            if not has_review_items and structured_content.get("syllabus_topics"):
+                                try:
+                                    from monitor_study_drafts import enqueue
+                                    enqueue(SESSION, api_url, supabase_headers(service_key), structured_content["syllabus_topics"])
+                                except Exception as exc:
+                                    structured_result["review_error"] = "Study draft enqueue failed"
+                                    print(f"WARNING study enqueue failed ({type(exc).__name__})")
                         elif dry_run:
                             structured_result = {k: len(structured_content.get(k, [])) for k in structured_result}
                         monitor_event(api_url, service_key, run_id, "academic-routing",
@@ -2723,6 +2661,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                                 level="ERROR", details={"source_key": source_key},
                             )
                 notice_id = ""
+                excerpt = NoticeExcerpt("", "NOT_PUBLISHED")
                 if hold_for_review:
                     monitor_event(api_url, service_key, run_id, "notice-routing",
                                   "Student-facing notice suppressed; academic document requires private manual review.",
@@ -2734,6 +2673,13 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                                                or "This source version is already queued for private review; retry is deferred."
                                            )[:400]})
                 elif not route_only_document:
+                    eligible = not dry_run and recent_for_push and excerpt_budget > 0 and (
+                        not previous or not same_version or previous.get("source_hash") != source_hash
+                    )
+                    excerpt = describe_notice(item, pdf_evidence, "\n\n".join(article), allow_ai=eligible)
+                    if excerpt.method in {"AI_EXTRACT", "EXCERPT_FALLBACK"} or excerpt.provider:
+                        excerpt_budget -= 1
+                    item = {**item, "_notice_excerpt": excerpt}
                     if not dry_run:
                         notice_id = publish_notice(
                             api_url, service_key, item, source_key, attachment_url,
@@ -2762,6 +2708,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     bucket["items"].append({
                         "source_key": source_key,
                         "notice_id": notice_id,
+                        "excerpt": excerpt.text,
                         "title": item["title"],
                         "category": classification["category"],
                         "source_url": item["source_link"] or item["source_page_url"],
@@ -2957,7 +2904,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                 # Structured extraction can use a different provider from calendar
                 # extraction. Record both immediately, before the next long PDF starts.
                 live_ai_models = metrics.setdefault("_ai_models_used", [])
-                for trace in (structured_trace, ai_trace):
+                for trace in (structured_trace, ai_trace, {"provider": excerpt.provider, "model": excerpt.model}):
                     provider_name = str(trace.get("provider") or "").strip()
                     model_name = str(trace.get("model") or "").strip()
                     if provider_name and model_name:
@@ -3038,7 +2985,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                             f"{structured_result.get('review', 0)} items held for review."
                         )
                         if route_only_document else
-                        "Notice upsert completed."
+                        f"Notice published. Description: {excerpt.method}."
                     ),
                 })
                 processed += 1
@@ -3055,6 +3002,9 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                               ),
                               details={"source_key": source_key, "decision": decision,
                                        "importance": level,
+                                       "description_method": excerpt.method,
+                                       "description_provider": excerpt.provider,
+                                       "description_model": excerpt.model,
                                        "notify": False if hold_for_review else publish_classification["notify"],
                                        "review_required": hold_for_review,
                                        "routing_reason": (
@@ -3216,7 +3166,7 @@ def validate_sources() -> int:
     except Exception as exc:
         failures += 1
         print(f"ERROR validating dynamic discovery: {exc}")
-    source_pages = list(dict.fromkeys(source_pages))[:25]
+    source_pages = list(dict.fromkeys(source_pages))
     print(f"Validating {len(source_pages)} fixed/discovered source pages concurrently (bounded CI smoke test)")
     # Match production's bounded parallel fetch strategy; sequential CI validation
     # can otherwise spend many minutes waiting on unrelated slow university pages.

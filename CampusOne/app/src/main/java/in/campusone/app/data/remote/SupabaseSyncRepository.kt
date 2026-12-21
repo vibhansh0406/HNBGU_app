@@ -181,8 +181,12 @@ class SupabaseSyncRepository @Inject constructor(
         if (!response.isSuccess) return null
         val map = response.data as? Map<String, Any> ?: return null
         if (map["signedIn"] != true) return null
-        val permissions = (map["permissions"] as? List<*>)?.mapNotNull { it as? String }?.toSet()
-            ?: emptySet()
+        // parseRpcJson converts the top-level object only. Nested arrays remain JSONArray.
+        val permissions = when (val raw = map["permissions"]) {
+            is org.json.JSONArray -> (0 until raw.length()).mapNotNull { raw.opt(it) as? String }.toSet()
+            is List<*> -> raw.filterIsInstance<String>().toSet()
+            else -> emptySet()
+        }
         return AdminState(
             role = map["role"] as? String ?: "STUDENT",
             isOwner = map["isOwner"] == true,
@@ -224,7 +228,14 @@ class SupabaseSyncRepository @Inject constructor(
             logFailure("admin moderator roster", response.error)
             return emptyList()
         }
-        return response.data as? List<Map<String, Any>> ?: emptyList()
+        // SETOF functions return a top-level array. The HTTP RPC parser keeps these as JSON text.
+        val rows = when (val raw = response.data) {
+            is String -> runCatching { noticeJson(org.json.JSONArray(raw)) }.getOrNull()
+            is org.json.JSONArray -> noticeJson(raw)
+            else -> raw
+        }
+        @Suppress("UNCHECKED_CAST")
+        return (rows as? List<*>)?.mapNotNull { it as? Map<String, Any> }.orEmpty()
     }
 
     suspend fun adminDeleteUser(uid: String): Boolean =
@@ -301,35 +312,115 @@ class SupabaseSyncRepository @Inject constructor(
         return result.data as? List<Map<String, Any>> ?: emptyList()
     }
 
-    /** Super Admin review queue. The full extraction preview is kept private behind owner RLS. */
-    suspend fun downloadAcademicReviewQueue(limit: Int = 24): List<Map<String, Any>> {
-        if (!isSyncedEnabled()) return emptyList()
-        val result = supabaseClient.from("academic_content_review_queue")
-            .select("id,status,source_document_key,source_url,source_hash,proposed_category,confidence,reason,extracted_payload,created_at,updated_at,assigned_to,assigned_by,assigned_at,task_status,moderator_note,moderator_response,started_at,submitted_at,owner_feedback,resolved_at,resolved_by")
-            .eq("status", "PENDING")
-            .neq("task_status", "RESOLVED")
-            .order("created_at", ascending = false)
-            .limit(limit.coerceIn(1, 60))
-            .readTimeout(45_000)
-            .execute()
-        if (!result.isSuccess) throw IllegalStateException(result.error ?: "Academic review queue query failed")
-        return result.data as? List<Map<String, Any>> ?: emptyList()
+    suspend fun ownerDirectoryPage(
+        uid: String, term: String, role: String, status: String, after: String
+    ): Pair<List<Map<String, Any>>, Boolean> {
+        check(uid.isNotBlank() && currentUserId == uid)
+        val response = supabaseClient.rpc("campusone_owner_profiles", mapOf(
+            "p_query" to term.trim(), "p_role" to role, "p_status" to status, "p_after" to after
+        ))
+        check(response.isSuccess && currentUserId == uid)
+        val data = response.data as? Map<*, *> ?: error("Directory response missing")
+        val raw = data["rows"] as? org.json.JSONArray ?: error("Directory rows missing")
+        val more = data["more"] as? Boolean ?: error("Missing directory cursor flag")
+        require(raw.length() in 0..50 && (!more || raw.length() == 50))
+        @Suppress("UNCHECKED_CAST")
+        val rows = List(raw.length()) { noticeJson(raw.getJSONObject(it)) as Map<String, Any> }
+        return rows to more
     }
 
-    /** Assigned moderator view. RLS independently restricts every row to the signed-in moderator. */
-    suspend fun downloadAssignedAcademicReviews(userId: String, limit: Int = 40): List<Map<String, Any>> {
-        if (!isSyncedEnabled() || userId.isBlank() || currentUserId != userId) return emptyList()
-        val result = supabaseClient.from("academic_content_review_queue")
-            .select("id,status,source_document_key,source_url,source_hash,proposed_category,confidence,reason,extracted_payload,created_at,assigned_at,task_status,moderator_note,moderator_response,started_at,submitted_at,owner_feedback")
-            .eq("assigned_to", userId)
-            .eq("status", "PENDING")
-            .neq("task_status", "RESOLVED")
-            .order("created_at", ascending = false)
-            .limit(limit.coerceIn(1, 60))
-            .readTimeout(45_000)
-            .execute()
-        if (!result.isSuccess) throw IllegalStateException(result.error ?: "Assigned academic review query failed")
-        return result.data as? List<Map<String, Any>> ?: emptyList()
+    suspend fun ownerSecurityPage(uid: String, before: Long?, id: String?): OwnerSecurityPage {
+        check(uid.isNotBlank() && currentUserId == uid)
+        val args = mutableMapOf<String, Any>()
+        if (before != null && id != null) {
+            args["p_before"] = before
+            args["p_id"] = id
+        }
+        val response = supabaseClient.rpc("owner_security_page", args)
+        check(response.isSuccess && currentUserId == uid)
+        val data = response.data as? Map<*, *> ?: error("Missing security inbox")
+        val raw = data["rows"] as? org.json.JSONArray ?: error("Missing security alerts")
+        val rows = (0 until raw.length()).map { index ->
+            val row = raw.getJSONObject(index)
+            OwnerSecurityAlert(row.getString("id"), row.getString("kind"), row.getString("title"),
+                row.getString("detail"), row.getLong("created_at"),
+                if (row.isNull("read_at")) null else row.getLong("read_at"))
+        }
+        return OwnerSecurityPage(rows, data["more"] == true)
+    }
+
+    suspend fun markOwnerSecurityRead(uid: String, id: String): Boolean {
+        check(uid.isNotBlank() && currentUserId == uid)
+        val result = supabaseClient.rpc("owner_security_mark_read", mapOf("p_id" to id))
+        return result.isSuccess && currentUserId == uid &&
+            (result.data == true || result.data == "true")
+    }
+
+    suspend fun deliveryDashboard(uid: String): DeliveryDashboard {
+        check(uid.isNotBlank() && currentUserId == uid)
+        val response = supabaseClient.rpc("owner_monitor_delivery_status")
+        check(response.isSuccess && currentUserId == uid)
+        return decodeDeliveryDashboard(response.data as? Map<*, *> ?: error("Missing monitor status"))
+    }
+
+    suspend fun requestStudyDraft(uid: String, url: String, topic: String): Boolean {
+        check(uid.isNotBlank() && currentUserId == uid)
+        val response = supabaseClient.rpc("owner_request_study_draft",
+            mapOf("p_url" to url, "p_topic" to topic))
+        check(response.isSuccess && currentUserId == uid)
+        return response.data == true || response.data == "true"
+    }
+
+    suspend fun deliveryAction(uid: String, action: String, id: String?): Boolean {
+        check(uid.isNotBlank() && currentUserId == uid)
+        val args = mutableMapOf<String, Any>("p_action" to action)
+        if (id != null) args["p_id"] = id
+        val response = supabaseClient.rpc("owner_monitor_delivery_action", args)
+        return response.isSuccess && currentUserId == uid && (response.data == true || response.data == "true")
+    }
+
+    suspend fun downloadOwnerOverview(uid: String): OwnerOverview {
+        check(uid.isNotBlank() && currentUserId == uid)
+        val response = supabaseClient.rpc("campusone_owner_overview")
+        if (!response.isSuccess) {
+            Log.w("OwnerOverview", "Overview RPC failed with HTTP ${response.statusCode}")
+            error("Owner overview request failed")
+        }
+        check(currentUserId == uid)
+        val data = response.data as? Map<*, *> ?: error("Missing owner totals")
+        val rows = data["days"] as? org.json.JSONArray ?: error("Missing owner trend")
+        require(rows.length() == 30)
+        val days = List(rows.length()) { i ->
+            val row = rows.getJSONArray(i)
+            require(row.length() == OwnerMetric.entries.size)
+            List(row.length()) { column -> row.get(column) }
+        }
+        return decodeOwnerOverview(data, days)
+    }
+
+    /** Bounded, RLS-scoped owner or moderator page. No successful empty result on session failure. */
+    suspend fun downloadAcademicReviewPage(
+        userId: String,
+        assignedOnly: Boolean,
+        cursor: AcademicReviewCursor? = null
+    ): AcademicReviewPage {
+        check(userId.isNotBlank() && currentUserId == userId) { "Academic review account unavailable" }
+        val limit = if (assignedOnly) 40 else 24
+        val args = mutableMapOf<String, Any>("p_assigned_only" to assignedOnly, "p_limit" to limit)
+        cursor?.let {
+            args["p_before_created_at"] = it.createdAt
+            args["p_before_id"] = it.id
+        }
+        val result = supabaseClient.rpc("campusone_academic_review_page", args)
+        check(result.isSuccess) { result.error ?: "Academic review page unavailable" }
+        check(currentUserId == userId) { "Academic review account changed" }
+        val payload = result.data as? Map<*, *> ?: error("Invalid academic review response")
+        val raw = payload["rows"] as? org.json.JSONArray ?: error("Missing academic review rows")
+        val rows = (0 until raw.length()).map { index ->
+            @Suppress("UNCHECKED_CAST")
+            (noticeJson(raw.getJSONObject(index)) as Map<String, Any>)
+        }
+        return decodeAcademicReviewPage(payload, rows, limit)
     }
 
     suspend fun downloadAcademicReviewModerators(): List<Map<String, Any>> =
@@ -1207,7 +1298,7 @@ class SupabaseSyncRepository @Inject constructor(
     // NOTIFICATIONS SYNC
     // =========================================================================
     suspend fun downloadNotifications(uid: String, limit: Int = 500): List<Map<String, Any>> {
-        if (!isSyncedEnabled()) return emptyList()
+        check(isSyncedEnabled() && uid == currentUserId) { "Notification account unavailable" }
         val result = supabaseClient.from("notifications")
             .select("*")
             .eq("user_id", uid)
@@ -1228,7 +1319,7 @@ class SupabaseSyncRepository @Inject constructor(
     }
 
     suspend fun markAllNotificationsRead(uid: String): Boolean {
-        if (!isSyncedEnabled()) return false
+        if (!isSyncedEnabled() || uid != currentUserId) return false
         val result = supabaseClient.from("notifications")
             .eq("user_id", uid)
             .update(mapOf("is_read" to true))

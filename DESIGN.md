@@ -52,7 +52,7 @@ spacing: { xs: "4dp", sm: "8dp", md: "12dp", lg: "16dp", xl: "20dp", xxl: "24dp"
 CampusOne is a practical student super-app: quick to scan between classes, reliable on mid-range Android devices, and useful even when connectivity is poor. **Evergreen Studio** uses deep evergreen as the primary identity, sage as a supporting highlight, muted teal for supporting information, and warm amber for tertiary emphasis. The interface should feel calm, clear and dependable—not like a generic blue dashboard.
 
 ## Colour system
-CampusOne is light-only. There is no dark palette, no system dark-mode branch, and no in-app theme chooser.
+Light is the primary palette. Use the matching semantic colors from NightScheme when dark mode is active.
 
 | Role | Light | Intended use |
 |---|---|---|
@@ -103,8 +103,8 @@ Use each semantic foreground/background pair from the theme rather than choosing
 - **Entry and identity:** silent intro, Google sign-in, student onboarding, profile.
 - **Primary tabs:** Home, Attendance, Timetable and Notices; More is the feature library.
 - **Home:** student greeting/profile, next class, attendance summary, quick actions, announcements and upcoming assignments/exam at-a-glance.
-- **Study:** Notes & PYQ, Assignments, Exams & Syllabus, GPA Calculator.
-- **Campus:** Community, Notifications, Events & Clubs, Lost & Found, Campus Directory.
+- **Study:** Notes & PYQ, Assignments, Exams & Syllabus.
+- **Campus:** Notifications, Events & Clubs, Lost & Found, Campus Directory.
 - **Account:** Profile, Settings and Privacy Policy.
 - **Administration:** Admin Hub, moderators, subjects, timetable, notices, assignments, exams, clubs, events, lost-and-found and directory management.
 - **Super Admin:** users, roles, content, moderation, settings and audit.
@@ -115,15 +115,15 @@ No existing destination was removed. The role-gated administration branches rema
 Primary bottom navigation remains **Home / Attendance / Timetable / Notices / More**. This keeps the four highest-frequency academic destinations one tap away and avoids a risky rewrite of the existing state-based navigation.
 
 **More** is the organised feature library:
-- **Study:** Notes & PYQ, Assignments, Exams & Syllabus, GPA Calculator.
-- **Campus:** Community, Events & Clubs, Lost & Found, Campus Directory.
+- **Study:** Notes & PYQ, Assignments, Exams & Syllabus.
+- **Campus:** Events & Clubs, Lost & Found, Campus Directory.
 - **Account:** Profile, Settings, Privacy Policy, Sign out.
 - **Administration:** admin and super-admin destinations remain visible only to authorised roles. Never expose privileged controls to students.
 
 Home prioritises the next actionable academic item, then attendance and today's schedule, then notices and shortcuts. Avoid a long stack of equally weighted cards; use section hierarchy and compact summaries.
 
 ## Settings behaviour
-- Theme is fixed to light. There is no theme chooser and no stored theme mode.
+- Preserve the existing theme preference and light and dark color pairs.
 - Language (English / Hindi) uses the existing AppCompat locale mechanism and persists through DataStore.
 - Notification master and category switches are persisted and enforced in the FCM message handler.
 - Local class, assignment, exam and event reminder switches are persisted and enforced by the periodic reminder worker.
@@ -159,10 +159,10 @@ Preserve package `in.campusone.app`, Supabase auth and RLS, role enforcement, ex
 - New destinations are added in `C1AppCommands.kt` with en + hi strings and English `keywords`.
 
 ## More hub (finder, not poster)
-Order: profile strip (one row) → search entry (opens the command palette) → Study tiles → Campus tiles → Account group card → role-gated Administration. Tiles show a short live count via plurals. One tint per group (brand foreground for Study, teal for Campus). No ALL-CAPS labels, no nested cards. Timetable and Attendance are not repeated here; they are bottom tabs.
+Order: profile strip (one row) → search entry (opens the command palette) → Study group → Campus group → Account group → role-gated Administration. Study and Campus use compact rows inside a single surface for each group; counts remain visible via plurals. One tint per group (brand foreground for Study, teal for Campus). No ALL-CAPS labels, no nested cards. Timetable and Attendance are not repeated here; they are bottom tabs.
 
 ## Balanced Futurism (visual direction, locked)
-Premium minimalism first. CampusOne ships light-only; the light palette is the only palette. Brand identity (Evergreen, Manrope/Inter, C mark) is unchanged. Flat solid background, moderate depth, solid surfaces. Liquid glass is reserved for the floating bottom bar; everything else is solid. Futuristic but not overwhelming; animated but performance-conscious.
+Premium minimalism first. Light is the default. Verify the night palette as well. Brand identity (Evergreen, Manrope/Inter, C mark) is unchanged. Flat solid background, moderate depth, solid surfaces. Liquid glass is reserved for the floating bottom bar; everything else is solid. Futuristic but not overwhelming; animated but performance-conscious.
 
 | Layer | Implementation | Where it is allowed |
 |---|---|---|
@@ -181,3 +181,29 @@ Budgets: no blur or `RenderEffect` on scrolling content; at most one tilt surfac
 ## Attendance
 Hierarchy: overall standing -> today (check-in) -> unmarked past classes -> subjects -> insights.
 One record per class (slot key `tHHmm`). Tapping the selected status clears it. Status colors: present = success container, absent = error container, cancelled = neutral. No per-row cards for lists of classes: one card, dividers between rows.
+
+## Notice and notification surfaces
+- Notice feed: visible All / Pinned / Unread / Official filters; pinned group before the chronological remainder. Explicit unread label and restrained primary tint; warning and danger statuses only for existing priority values. Document actions appear only when an attachment exists.
+- Notice detail: original content first, then intentional in-app PDF loading, retry and the existing original HTTPS link when available. Do not present the ingestion timestamp as an official revision.
+- Notification inbox: grouped chronological rows, one accessible mark-all-read action, type label, date, real title/body and explicit unread state. Refresh uses Room data when available, with a cached-data warning after failure.
+- Bell count follows the current account on primary headers; system notifications use the existing app mark and Evergreen accent, expanded message, localized category/action and private lock-screen preview. Android controls visibility, channel settings and heads-up placement.
+- Use native press feedback and reduced-motion-aware transitions. No animated or duplicate alert overlays.
+
+## Daily screens
+
+- Home opens with the existing identity header and greeting. One evergreen card links to the timetable. Show the current class or next class, its time and room, then a separate sage strip for today. A future weekday belongs to the class heading, never to today's progress. When no timetable is saved, keep the card neutral.
+- Home and Today share a duration-based timeline with a text count of completed classes. A completed time slot says nothing about attendance. Use static status labels and animate minute changes only when motion is enabled.
+- Today puts the class list before reminders. Align start and end times in the leading column, stack for larger type, and reserve the solid primary fill for the ongoing class. Use an outlined card for the upcoming class.
+- Attendance opens at the saved value. Animate subsequent changes only. Surface the target and the number of classes the student can miss or needs to attend. With no history, offer guidance instead of a zero reading.
+- Use the same wrapping unread, category, pin and priority labels on Home and the notice board. Keep the full preview and attachment context on the board. Filters expose their selected state to accessibility services.
+
+## Owner and admin tools
+
+- Reuse the More header. Show review queues before operations. Pending content reports and flagged items are distinct. Moderator management uses registered profiles and server-confirmed role and course-scope changes.
+- Profile totals, completed onboarding, enabled accounts and suspended accounts describe account state. Do not label them active users. The user directory count is a loaded list size. Platform counts come from the owner-only overview, independently of that list limit.
+- The analytics chart shows seven or thirty calendar days in India, including today. Offer an exact daily breakdown. Failed refreshes keep the last same-account snapshot with its timestamp. Without one, label local counts separately and keep navigation usable.
+- Automated notice descriptions quote the listing, article or document. The model selects sentences only. Show the original document or link when no excerpt is available. Preserve the original notice and translation fallback.
+
+## Home section colors
+
+Use solid Evergreen for the next-class hero when a class is available. Keep attendance, notices, agenda and campus event cards on the theme surface with subtle borders. Use neutral icon wells and text for secondary actions. Reserve Evergreen containers for the live class and selected controls. Keep attendance health, overdue dates and notice priority in their existing semantic colors. Apply the same hierarchy in light and dark themes.

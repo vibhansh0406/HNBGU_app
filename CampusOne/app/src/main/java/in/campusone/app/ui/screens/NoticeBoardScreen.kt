@@ -24,6 +24,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.stateDescription
+import `in`.campusone.app.ui.components.C1SkeletonRows
+import `in`.campusone.app.ui.theme.C1Depth
+import `in`.campusone.app.ui.theme.windowSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -37,12 +48,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Attachment
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -98,7 +112,6 @@ import `in`.campusone.app.ui.components.C1EmptyState
 import `in`.campusone.app.ui.components.C1ErrorState
 import `in`.campusone.app.ui.components.C1SectionHeader
 import `in`.campusone.app.ui.components.C1SurfaceCard
-import `in`.campusone.app.ui.components.C1LoadingState
 import `in`.campusone.app.ui.components.rememberTitleCollapse
 import `in`.campusone.app.ui.components.C1StatusChip
 import `in`.campusone.app.ui.components.C1SegmentedButton
@@ -119,7 +132,7 @@ private enum class NoticeFilter { ALL, PINNED, UNREAD, OFFICIAL }
 private val noticeCategories = listOf("GENERAL", "ACADEMIC", "EXAM", "EVENT", "URGENT", "PLACEMENT")
 private val noticePriorities = listOf("LOW", "NORMAL", "HIGH", "URGENT")
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun NoticeBoardScreen(
     uiState: CoreUiState,
@@ -153,6 +166,7 @@ fun NoticeBoardScreen(
     var selectedNoticeId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedCategory by rememberSaveable { mutableStateOf<String?>(null) }
     val filter = NoticeFilter.entries[filterIndex]
+    val pagePadding = C1Spacing.pagePadding(windowSize)
     val listState = rememberLazyListState()
     val collapseProgress = rememberTitleCollapse(listState)
 
@@ -184,18 +198,18 @@ fun NoticeBoardScreen(
         uiState.profile.role == UserRole.ADMIN ||
         uiState.profile.role == UserRole.MODERATOR
 
-    val searched = uiState.notices.filter { notice ->
+    val searched = remember(uiState.notices, query, selectedCategory) { uiState.notices.filter { notice ->
         query.isBlank() ||
             notice.title.contains(query, ignoreCase = true) ||
-            notice.body.contains(query, ignoreCase = true) ||
+            notice.readerBody().contains(query, ignoreCase = true) ||
             notice.authorName.contains(query, ignoreCase = true)
-    }.filter { selectedCategory == null || it.category == selectedCategory }
-    val displayedNotices = when (filter) {
+    }.filter { selectedCategory == null || it.category == selectedCategory } }
+    val displayedNotices = remember(searched, filter) { when (filter) {
         NoticeFilter.ALL -> searched
         NoticeFilter.PINNED -> searched.filter { it.isPinned }
         NoticeFilter.UNREAD -> searched.filter { !it.isRead }
         NoticeFilter.OFFICIAL -> searched.filter { it.isOfficial }
-    }
+    }.sortedWith(compareByDescending<NoticeItem> { it.isPinned }.thenByDescending { it.createdAtMillis }) }
 
     NoticeSharedHost(targetId = selectedNoticeId) { openId ->
         if (openId != null) {
@@ -248,8 +262,8 @@ fun NoticeBoardScreen(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
-                start = C1Spacing.lg,
-                end = C1Spacing.lg,
+                start = pagePadding,
+                end = pagePadding,
                 top = C1Spacing.lg,
                 bottom = 96.dp
             ),
@@ -258,9 +272,14 @@ fun NoticeBoardScreen(
             // Header item: title, search, filters
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
+                    val audienceLabel = listOfNotNull(
+                        uiState.profile.courseName.takeIf { it.isNotBlank() },
+                        uiState.profile.semester.takeIf { it > 0 }?.let { stringResource(R.string.cal_semester, it) },
+                        uiState.profile.section.takeIf { it.isNotBlank() }?.let { stringResource(R.string.home_profile_section, it) }
+                    ).joinToString(" · ")
                     FlagshipPageTitle(
                         title = stringResource(R.string.notices_title),
-                        subtitle = "${uiState.profile.courseName} · Sem ${uiState.profile.semester} · Section ${uiState.profile.section}",
+                        subtitle = audienceLabel,
                         trailing = if (uiState.unreadNoticeCount > 0) {
                             {
                                 TextButton(onClick = onMarkAllRead) {
@@ -272,74 +291,66 @@ fun NoticeBoardScreen(
                             }
                         } else null
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                        FlagshipPill(
-                            text = "${uiState.unreadNoticeCount} unread",
-                            background = if (uiState.unreadNoticeCount > 0) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                            foreground = if (uiState.unreadNoticeCount > 0) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        FlagshipPill(
-                            text = "${uiState.notices.size} updates",
-                            background = MaterialTheme.colorScheme.surfaceVariant,
-                            foreground = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    C1TextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        label = stringResource(R.string.notices_search_hint),
-                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp)) }
-                    )
-
-                    // Compact dropdown filter (saves vertical space)
-                    var filterExpanded by remember { mutableStateOf(false) }
                     var categoryExpanded by remember { mutableStateOf(false) }
-                    Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                        C1TextField(
+                            value = query,
+                            onValueChange = { query = it },
+                            label = stringResource(R.string.notices_search_hint),
+                            modifier = Modifier.weight(1f),
+                            leadingIcon = { Icon(Icons.Default.Search, null, modifier = Modifier.size(20.dp)) }
+                        )
                         Box {
-                            C1Button(
-                                text = stringResource(R.string.notices_filter_all) + " ▾",
-                                onClick = { filterExpanded = true },
-                                intent = C1ButtonIntent.TONAL
-                            )
-                            DropdownMenu(expanded = filterExpanded, onDismissRequest = { filterExpanded = false }) {
-                                listOf(
-                                    stringResource(R.string.notices_filter_all),
-                                    stringResource(R.string.home_pinned),
-                                    if (uiState.unreadNoticeCount > 0) "${stringResource(R.string.notices_filter_unread)} (${uiState.unreadNoticeCount})" else stringResource(R.string.notices_filter_unread),
-                                    stringResource(R.string.notice_official)
-                                ).forEachIndexed { i, label ->
-                                    DropdownMenuItem(text = { Text(label) }, onClick = { filterIndex = i; filterExpanded = false })
-                                }
-                            }
-                        }
-                        Box {
-                            C1Button(
-                                text = (selectedCategory ?: stringResource(R.string.notices_filter_all)) + " ▾",
+                            IconButton(
                                 onClick = { categoryExpanded = true },
-                                intent = C1ButtonIntent.TONAL
-                            )
+                                modifier = Modifier.size(48.dp).clip(C1Radius.control)
+                                    .background(if (selectedCategory == null) MaterialTheme.colorScheme.surfaceVariant
+                                        else MaterialTheme.colorScheme.primary)
+                            ) {
+                                Icon(Icons.Default.Tune, stringResource(R.string.notice_composer_category),
+                                    tint = if (selectedCategory == null) MaterialTheme.colorScheme.onSurfaceVariant
+                                        else MaterialTheme.colorScheme.onPrimary)
+                            }
                             DropdownMenu(expanded = categoryExpanded, onDismissRequest = { categoryExpanded = false }) {
-                                DropdownMenuItem(text = { Text(stringResource(R.string.notices_filter_all)) }, onClick = { selectedCategory = null; categoryExpanded = false })
+                                DropdownMenuItem(text = { Text(stringResource(R.string.notices_filter_all)) },
+                                    onClick = { selectedCategory = null; categoryExpanded = false })
                                 noticeCategories.forEach { category ->
-                                    DropdownMenuItem(text = { Text(noticeCategoryLabel(category)) }, onClick = { selectedCategory = category; categoryExpanded = false })
+                                    DropdownMenuItem(text = { Text(noticeCategoryLabel(category)) },
+                                        onClick = { selectedCategory = category; categoryExpanded = false })
                                 }
                             }
                         }
                     }
-
-
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                        items(NoticeFilter.entries) { choice ->
+                            val label = stringResource(when (choice) {
+                                NoticeFilter.ALL -> R.string.notices_filter_all
+                                NoticeFilter.PINNED -> R.string.home_pinned
+                                NoticeFilter.UNREAD -> R.string.notices_filter_unread
+                                NoticeFilter.OFFICIAL -> R.string.notice_official
+                            })
+                            `in`.campusone.app.ui.components.C1FilterChip(
+                                label = if (choice == NoticeFilter.UNREAD && uiState.unreadNoticeCount > 0)
+                                    "$label (${uiState.unreadNoticeCount})" else label,
+                                selected = filter == choice,
+                                onClick = { filterIndex = choice.ordinal }
+                            )
+                        }
+                    }
+                    selectedCategory?.let { category ->
+                        TextButton(onClick = { selectedCategory = null }) {
+                            Text(noticeCategoryLabel(category))
+                            Spacer(Modifier.width(C1Spacing.sm))
+                            Icon(Icons.Default.Close, stringResource(R.string.day_clear_category), Modifier.size(18.dp))
+                        }
+                    }
                 }
             }
 
-            // State-dependent content — error and empty states are mutually exclusive
             if (uiState.isLoading && uiState.notices.isEmpty()) {
-                // State 1: Loading, no cached data yet
-                item {
-                    C1LoadingState(label = stringResource(R.string.home_loading_announcements))
-                }
+                item { C1SkeletonRows(rows = 4) }
             } else if (dataRefreshError && uiState.notices.isEmpty()) {
-                // State 2: Request failed, no cached data — error state with retry
                 item {
                     C1ErrorState(
                         title = stringResource(R.string.home_announcements_error),
@@ -348,67 +359,47 @@ fun NoticeBoardScreen(
                         onRetry = onRetryRefresh
                     )
                 }
-            } else if (dataRefreshError && uiState.notices.isNotEmpty()) {
-                // State 3: Request failed but cached data exists — warning banner + cached notices
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                        C1Banner(
-                            text = stringResource(R.string.notices_sync_failed),
-                            tone = C1Tone.WARNING,
-                            icon = Icons.Default.Info,
-                            actionLabel = stringResource(R.string.home_retry),
-                            onAction = onRetryRefresh
-                        )
-                    }
-                }
-                items(displayedNotices, key = { it.id }) { notice ->
-                    androidx.compose.foundation.layout.Box(modifier = Modifier) {
-                        NoticeListCard(
-                            notice = notice,
-                            onClick = {
-                                if (!notice.isRead) onMarkNoticeRead(notice.id)
-                                selectedNoticeId = notice.id
-                            },
-                            canModerateContent = canModerateContent,
-                            onModerateContent = { action ->
-                                moderationViewModel.moderateSharedContent("NOTICE", notice.id, action)
-                            }
-                        )
-                    }
-                }
-            } else if (uiState.notices.isEmpty()) {
-                // State 4: Successfully loaded, genuinely empty
-                item {
-                    NoticeEmptyState(
-                        icon = Icons.Default.Campaign,
-                        title = stringResource(R.string.empty_notices),
-                        message = stringResource(R.string.empty_notices_hint)
-                    )
-                }
-            } else if (displayedNotices.isEmpty()) {
-                // State 5: Filter applied, no matches
-                item {
-                    NoticeEmptyState(
-                        icon = Icons.Default.Search,
-                        title = stringResource(R.string.notices_none_match),
-                        message = stringResource(R.string.notices_none_match_hint)
-                    )
-                }
             } else {
-                // State 6: Successfully loaded with announcements
-                items(displayedNotices, key = { it.id }) { notice ->
-                    androidx.compose.foundation.layout.Box(modifier = Modifier) {
-                        NoticeListCard(
-                            notice = notice,
-                            onClick = {
-                                if (!notice.isRead) onMarkNoticeRead(notice.id)
-                                selectedNoticeId = notice.id
-                            },
-                            canModerateContent = canModerateContent,
-                            onModerateContent = { action ->
-                                moderationViewModel.moderateSharedContent("NOTICE", notice.id, action)
-                            }
-                        )
+                if (dataRefreshError) item {
+                    C1Banner(
+                        text = stringResource(R.string.notices_sync_failed),
+                        tone = C1Tone.WARNING,
+                        icon = Icons.Default.Info,
+                        actionLabel = stringResource(R.string.home_retry),
+                        onAction = onRetryRefresh
+                    )
+                }
+                if (displayedNotices.isEmpty()) item {
+                    val filtered = uiState.notices.isNotEmpty()
+                    C1EmptyState(
+                        icon = if (filtered) Icons.Default.Search else Icons.Default.Campaign,
+                        title = stringResource(if (filtered) R.string.notices_none_match else R.string.empty_notices),
+                        message = stringResource(if (filtered) R.string.notices_none_match_hint else R.string.empty_notices_hint),
+                        actionLabel = stringResource(if (filtered) R.string.notice_clear_filters else R.string.home_retry),
+                        onAction = if (filtered) { { query = ""; filterIndex = 0; selectedCategory = null } } else onRefresh
+                    )
+                }
+                listOf(true, false).forEach { pinned ->
+                    val entries = displayedNotices.filter { it.isPinned == pinned }
+                    if (entries.isNotEmpty()) {
+                        item(key = "notice_group_$pinned") {
+                            Text(
+                                stringResource(if (pinned) R.string.home_pinned else R.string.notice_latest),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.semantics { heading() }
+                            )
+                        }
+                        items(entries, key = { it.id }) { notice ->
+                            NoticeListCard(
+                                notice = notice,
+                                onClick = { selectedNoticeId = notice.id },
+                                canModerateContent = canModerateContent,
+                                onModerateContent = { action ->
+                                    moderationViewModel.moderateSharedContent("NOTICE", notice.id, action)
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -433,17 +424,33 @@ fun NoticeBoardScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun NoticeEmptyState(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    title: String,
-    message: String
-) {
-    C1SurfaceCard(
-        modifier = Modifier.fillMaxWidth(),
-        containerColor = MaterialTheme.colorScheme.surface
+internal fun NoticeLabels(notice: NoticeItem, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    FlowRow(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)
     ) {
-        C1EmptyState(icon = icon, title = title, message = message)
+        if (!notice.isRead) {
+            Text(stringResource(R.string.notifications_unread),
+                Modifier.clip(C1Radius.sm).background(scheme.primary)
+                    .padding(horizontal = C1Spacing.sm, vertical = C1Spacing.xs),
+                style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
+                color = scheme.onPrimary)
+        }
+        Row(Modifier.padding(vertical = C1Spacing.xs), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+            if (notice.isPinned) Icon(Icons.Default.PushPin, stringResource(R.string.home_pinned),
+                modifier = Modifier.size(16.dp), tint = scheme.primary)
+            Text(noticeCategoryLabel(notice.category), style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold, color = scheme.primary)
+        }
+        if (notice.priority == "HIGH" || notice.priority == "URGENT") {
+            C1StatusChip(noticePriorityLabel(notice.priority),
+                tone = if (notice.priority == "URGENT") C1Tone.DANGER else C1Tone.WARNING)
+        }
     }
 }
 
@@ -457,137 +464,76 @@ private fun NoticeListCard(
 ) {
     var showContentActions by remember(notice.id) { mutableStateOf(false) }
     var confirmDelete by remember(notice.id) { mutableStateOf(false) }
+    val scheme = MaterialTheme.colorScheme
+    val readLabel = stringResource(R.string.inbox_read)
+    val moderate = canModerateContent && onModerateContent != null
     C1SurfaceCard(
-        onClick = null,
-        modifier = Modifier.fillMaxWidth().combinedClickable(
-            onClick = onClick,
-            onLongClick = {
-                if (canModerateContent && onModerateContent != null) showContentActions = true
-            }
-        ),
-        containerColor = MaterialTheme.colorScheme.surface,
-        borderColor = if (!notice.isRead) {
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
-        } else {
-            MaterialTheme.colorScheme.outlineVariant
-        }
+        modifier = Modifier.fillMaxWidth().semantics { if (notice.isRead) stateDescription = readLabel },
+        onClick = if (moderate) null else onClick,
+        containerColor = scheme.surface,
+        borderColor = if (notice.isRead) scheme.outlineVariant else scheme.primaryContainer,
+        depth = if (notice.isRead) C1Depth.Flat else C1Depth.Raised,
+        contentPadding = PaddingValues(C1Spacing.lg)
     ) {
-        Column(modifier = Modifier.padding(C1Spacing.lg)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+        Column(
+            modifier = if (moderate) Modifier.fillMaxWidth().combinedClickable(
+                onClick = onClick, onLongClick = { showContentActions = true }
+            ) else Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                NoticeLabels(notice, Modifier.weight(1f))
+                if (moderate) Box {
+                    IconButton(onClick = { showContentActions = true }) {
+                        Icon(Icons.Default.MoreVert, stringResource(R.string.notice_actions))
+                    }
+                    DropdownMenu(expanded = showContentActions, onDismissRequest = { showContentActions = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(if (notice.isHidden) R.string.notice_restore else R.string.notice_hold)) },
+                            onClick = { showContentActions = false; onModerateContent?.invoke(if (notice.isHidden) "RESTORE" else "HIDE") }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(if (notice.isPinned) R.string.notice_unpin else R.string.notice_pin)) },
+                            onClick = { showContentActions = false; onModerateContent?.invoke(if (notice.isPinned) "UNPIN" else "PIN") }
+                        )
+                        DropdownMenuItem(text = { Text(stringResource(R.string.notice_delete)) },
+                            onClick = { showContentActions = false; confirmDelete = true })
+                    }
+                }
+            }
+            Text(notice.title, style = MaterialTheme.typography.titleLarge,
+                fontWeight = if (notice.isRead) FontWeight.SemiBold else FontWeight.Bold,
+                color = scheme.onSurface, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            val excerpt = remember(notice) { notice.readerBody() }
+            if (excerpt.isNotBlank() && excerpt.trim() != notice.title.trim()) {
+                Text(excerpt, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+                if (notice.isOfficial) Text(stringResource(R.string.notice_official), style = MaterialTheme.typography.labelMedium,
+                    color = scheme.primary, fontWeight = FontWeight.SemiBold)
+                if (notice.authorName.isNotBlank()) Text(notice.authorName,
+                    style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+                Text(formatNoticeDate(notice.createdAtMillis), style = MaterialTheme.typography.labelMedium,
+                    color = scheme.onSurfaceVariant)
+            }
+            if (!notice.attachmentUrl.isNullOrBlank()) {
+                val pdf = notice.attachmentType == AttachmentType.PDF ||
+                    notice.attachmentUrl.substringBefore('?').substringBefore('#').endsWith(".pdf", true)
+                val image = notice.attachmentType == AttachmentType.IMAGE
                 Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier.fillMaxWidth().clip(C1Radius.tile).background(scheme.surfaceVariant)
+                        .heightIn(min = 48.dp).padding(horizontal = C1Spacing.md, vertical = C1Spacing.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)
                 ) {
-                    if (notice.isPinned) {
-                        Icon(
-                            imageVector = Icons.Default.PushPin,
-                            contentDescription = stringResource(R.string.home_pinned),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(C1Spacing.xs))
-                    }
-                    Text(
-                        text = "${notice.authorName} · ${notice.authorRole.name}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                if (!notice.isRead) {
-                    Spacer(modifier = Modifier.width(C1Spacing.sm))
-                    C1StatusChip(
-                        text = stringResource(R.string.new_badge),
-                        tone = C1Tone.INFO
-                    )
-                }
-                if (canModerateContent && onModerateContent != null) {
-                    DropdownMenu(
-                        expanded = showContentActions,
-                        onDismissRequest = { showContentActions = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text(if (notice.isHidden) "Restore notice" else "Hold notice") },
-                            onClick = {
-                                showContentActions = false
-                                onModerateContent(if (notice.isHidden) "RESTORE" else "HIDE")
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text(if (notice.isPinned) "Unpin notice" else "Pin notice") },
-                            onClick = {
-                                showContentActions = false
-                                onModerateContent(if (notice.isPinned) "UNPIN" else "PIN")
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Delete notice") },
-                            onClick = {
-                                showContentActions = false
-                                confirmDelete = true
-                            }
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(C1Spacing.xs))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                if (notice.isOfficial) {
-                    C1StatusChip(
-                        text = stringResource(R.string.notice_official),
-                        tone = C1Tone.SUCCESS
-                    )
-                }
-                C1StatusChip(text = noticeCategoryLabel(notice.category), tone = C1Tone.NEUTRAL)
-                if (notice.priority == "HIGH" || notice.priority == "URGENT") {
-                    C1StatusChip(
-                        text = noticePriorityLabel(notice.priority),
-                        tone = if (notice.priority == "URGENT") C1Tone.DANGER else C1Tone.WARNING
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(C1Spacing.xs))
-            Text(
-                text = notice.title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            Spacer(modifier = Modifier.height(C1Spacing.xs))
-            Text(
-                text = notice.body,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            Spacer(modifier = Modifier.height(C1Spacing.sm))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = formatNoticeDate(notice.createdAtMillis),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (!notice.attachmentUrl.isNullOrBlank()) {
-                    Icon(
-                        imageVector = Icons.Default.Attachment,
-                        contentDescription = stringResource(R.string.notice_attachment),
-                        tint = MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    Icon(when { pdf -> Icons.Default.Description; image -> Icons.Default.Image; else -> Icons.Default.Link },
+                        contentDescription = null, tint = scheme.primary, modifier = Modifier.size(20.dp))
+                    Text(stringResource(when { pdf -> R.string.notice_view_pdf; image -> R.string.notice_image_description; else -> R.string.notice_open_website }),
+                        style = MaterialTheme.typography.labelLarge, color = scheme.primary, modifier = Modifier.weight(1f))
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null,
+                        modifier = Modifier.size(16.dp), tint = scheme.primary)
                 }
             }
         }
@@ -595,17 +541,11 @@ private fun NoticeListCard(
     if (confirmDelete && onModerateContent != null) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete notice?") },
-            text = { Text("This removes the notice for its entire audience.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmDelete = false
-                    onModerateContent("DELETE")
-                }) { Text("Delete") }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text("Cancel") }
-            }
+            title = { Text(stringResource(R.string.notice_delete_title)) },
+            text = { Text(stringResource(R.string.notice_delete_message)) },
+            confirmButton = { TextButton(onClick = { confirmDelete = false; onModerateContent("DELETE") }) {
+                Text(stringResource(R.string.notice_delete)) } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.action_cancel)) } }
         )
     }
 }
@@ -622,10 +562,22 @@ private fun NoticeDetail(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val unavailableMessage = stringResource(R.string.attachment_unavailable)
+    val excerpt = remember(notice) { notice.readerBody() }
     val attachment = notice.attachmentUrl.orEmpty().trim()
+    val original = remember(notice) {
+        if (notice.isOfficial && notice.authorUid == "hnbgu-official-source") {
+            val stored = context.getSharedPreferences("official_sources", Context.MODE_PRIVATE)
+                .getString(attachment, null)
+            (stored ?: notice.body.substringAfterLast("\nOfficial source: ", "")).trim()
+                .takeIf {
+                    val uri = Uri.parse(it)
+                    uri.scheme == "https" && (uri.host == "hnbgu.ac.in" || uri.host?.endsWith(".hnbgu.ac.in") == true)
+                }
+        } else null
+    }
     val isPdf = attachment.isNotEmpty() && (notice.attachmentType == AttachmentType.PDF ||
         attachment.substringBefore('?').substringBefore('#').endsWith(".pdf", ignoreCase = true))
-    var pdfRequested by rememberSaveable(notice.id, attachment) { mutableStateOf(isPdf) }
+    var pdfRequested by rememberSaveable(notice.id, attachment) { mutableStateOf(false) }
     var pdfBytes by remember(notice.id, attachment) { mutableStateOf<ByteArray?>(null) }
     var pdfFailed by remember(notice.id, attachment) { mutableStateOf(false) }
     val pdfLoading = pdfRequested && pdfBytes == null
@@ -716,15 +668,16 @@ private fun NoticeDetail(
                     }
                     NoticeLocalizedContent(
                         title = notice.title,
-                        body = notice.body
+                        body = excerpt,
+                        sourceExcerpt = notice.isOfficial && notice.authorUid == "hnbgu-official-source"
                     )
                     Text(
-                        text = "${notice.authorName} · ${notice.authorRole.name}",
+                        text = notice.authorName,
                         style = MaterialTheme.typography.labelLarge,
                         color = extendedColors.brandForeground
                     )
                     Text(
-                        text = formatNoticeDate(notice.createdAtMillis),
+                        text = stringResource(R.string.notice_posted_on, formatNoticeDate(notice.createdAtMillis)),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -760,17 +713,18 @@ private fun NoticeDetail(
                             Spacer(modifier = Modifier.width(C1Spacing.sm))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = stringResource(R.string.notice_attachment),
+                                    text = stringResource(if (isPdf) R.string.notice_document else R.string.notice_source),
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
-                                    text = if (pdfFailed) unavailableMessage else if (isPdf) "PDF" else notice.attachmentType.name,
+                                    text = if (pdfFailed) unavailableMessage else if (isPdf) "PDF" else Uri.parse(attachment).host.orEmpty(),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             Text(
+                                modifier = Modifier.weight(1f),
                                 text = stringResource(when {
                                     pdfLoading -> R.string.notice_loading_pdf
                                     pdfFailed -> R.string.home_retry
@@ -783,6 +737,13 @@ private fun NoticeDetail(
                         }
                     }
                 }
+            }
+            val source = original ?: attachment.takeIf { isPdf && notice.isOfficial &&
+                !it.contains("/storage/v1/") && Uri.parse(it).scheme == "https" }
+            if (!source.isNullOrBlank() && (isPdf || attachment.isBlank() || source != attachment)) item {
+                TextButton(onClick = {
+                    if (!openUrl(context, source)) scope.launch { snackbarHostState.showSnackbar(unavailableMessage) }
+                }) { Text(stringResource(R.string.owner_source_page)) }
             }
         }
     }
@@ -1052,6 +1013,11 @@ private fun PostNoticeDialog(
             )
         }
     )
+}
+
+private fun NoticeItem.readerBody(): String {
+    if (!isOfficial || authorUid != "hnbgu-official-source") return body
+    return cleanOfficialNoticeBody(body)
 }
 
 private fun openUrl(context: Context, url: String): Boolean = runCatching {

@@ -4,6 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import `in`.campusone.app.ui.components.C1CommandPalette
 import `in`.campusone.app.ui.components.C1NavRail
 import `in`.campusone.app.ui.components.LocalOpenCommandPalette
+import `in`.campusone.app.ui.screens.LocalUnreadNotificationCount
 import `in`.campusone.app.ui.components.c1GlobalShortcuts
 import `in`.campusone.app.ui.components.rememberAppCommands
 import `in`.campusone.app.ui.theme.C1WindowSize
@@ -558,6 +559,7 @@ fun CampusOneRoot(
             "PROFILE" -> MoreSubScreen.PROFILE
             "ADMIN" -> if (isStaff || coreState.profile.isActiveModerator) MoreSubScreen.ADMIN_PANEL else MoreSubScreen.NOTIFICATIONS
             "ROLE_REQUEST" -> if (isStaff) MoreSubScreen.SUPER_ADMIN_ROLES else MoreSubScreen.NOTIFICATIONS
+            "OWNER_SECURITY" -> MoreSubScreen.SUPER_ADMIN_SECURITY
             "ACADEMIC_REVIEW" -> if (isStaff || coreState.profile.isActiveModerator) MoreSubScreen.ACADEMIC_REVIEW_TASKS else MoreSubScreen.NOTIFICATIONS
             else -> MoreSubScreen.NOTIFICATIONS
         }
@@ -592,7 +594,8 @@ fun CampusOneRoot(
         C1NavDestination(Icons.Filled.MenuBook, Icons.Filled.MenuBook, stringResource(R.string.nav_more), unreadNotifications)
     )
     val railMode = LocalWindowSize.current != C1WindowSize.COMPACT
-    CompositionLocalProvider(LocalOpenCommandPalette provides { paletteOpen = true }) {
+    CompositionLocalProvider(LocalOpenCommandPalette provides { paletteOpen = true },
+        LocalUnreadNotificationCount provides unreadNotifications) {
         Row(
             modifier = Modifier
                 .fillMaxSize()
@@ -655,8 +658,17 @@ fun CampusOneRoot(
                                 BottomNavTab.HOME -> HomeScreen(
                                 uiState = coreState,
                                 campusEvents = studyCampusState.events,
-                                nextThreeDeadlines = studyCampusState.nextThreeDeadlines,
-                                nextUpcomingExam = studyCampusState.nextUpcomingExam,
+                                assignments = studyCampusState.assignments.takeIf {
+                                    studyCampusState.profile.uid == coreState.profile.uid &&
+                                        studyCampusState.profile.sectionKey == coreState.profile.sectionKey &&
+                                        studyCampusState.profile.collegeName == coreState.profile.collegeName
+                                }.orEmpty(),
+                                exams = studyCampusState.exams.takeIf {
+                                    studyCampusState.profile.uid == coreState.profile.uid &&
+                                        studyCampusState.profile.sectionKey == coreState.profile.sectionKey &&
+                                        studyCampusState.profile.collegeName == coreState.profile.collegeName
+                                }.orEmpty(),
+                                onOpenAssignment = { id -> openNotification("ASSIGNMENT", id) },
                                 dataRefreshError = noticesSyncError,
                                 onOpenProfile = {
                                     pendingMoreScreen = MoreSubScreen.PROFILE

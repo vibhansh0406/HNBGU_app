@@ -1,15 +1,17 @@
 import hashlib
 import unittest
+from test_owner_security_push import OwnerPushTests
 
 import requests
 from unittest.mock import patch
 
 from bs4 import BeautifulSoup
 from hnbgu_content_router import validate_academic_content
-from hnbgu_monitor import normalize_monitor_item_row, save_monitor_items
+from hnbgu_notice_excerpt import describe_notice
+from hnbgu_monitor import extract_pdf_text, normalize_monitor_item_row, save_monitor_items
 
 from hnbgu_monitor import (
-    allowed_url, build_notice_payload, canonical_url, classify, classify_content, DISCOVERY_SEEDS, SOURCES, PDF_SESSION,
+    allowed_url, build_notice_payload, canonical_url, classify, classify_content, DISCOVERY_SEEDS, SOURCES,
     contains_devanagari, hide_legacy_auto_notices, is_hindi_locale_url, is_video_url, extract_sitemap_locations, find_pdf_link, is_academic_document_candidate, is_academic_event_text_candidate,
     is_academic_scan_reusable, hide_existing_notice, is_navigation_only_label, is_calendar_event_candidate, is_exam_center_document, is_deterministic_calendar_document, apply_official_reference_routing, is_listing_source_page, is_relevant_source, is_recent_source_item, source_item_key, should_hold_document_for_review, should_suppress_notice_feed, build_live_progress_payload, build_structured_failure_review, build_calendar_failure_review, sanitize_postgres_value, is_student_academic_document_candidate,
     parse_date, parse_source_page, dispatch_pending_notifications, publish_notice, build_notification_digest_payload, publish_structured_academic_content, source_version_fingerprint, SESSION, run, upload_pdf, should_retry_private_pdf_attachment,
@@ -72,38 +74,75 @@ class HnbguMonitorTests(unittest.TestCase):
             SOURCES.index("https://hnbgu.ac.in/admission-prospectus"),
         )
 
-    def test_notification_worker_sends_secret_api_key_without_bearer_jwt(self):
-        class FakeResponse:
-            ok = True
-            text = ""
+    def test_notification_worker_checks_lease_and_provider_result(self):
+        from unittest.mock import Mock
+        for result, finish, outcome, counts in [
+            ({"ok": True, "sent": 1}, True, "FCM_ACCEPTED", (1, 0)),
+            ({"ok": True, "sent": 0, "inbox_count": 2}, True, "INBOX_ONLY", (0, 0)),
+            ({"ok": True, "sent": 0}, True, "RETRY", (0, 1)),
+            ({"ok": False, "sent": 2, "failed": 1}, True, "RETRY", (0, 1)),
+            ({"ok": True, "sent": 1}, False, "FCM_ACCEPTED", (0, 1)),
+        ]:
+            with self.subTest(result=result, finish=finish), patch("hnbgu_monitor.requests.Session") as client:
+                row = {"id": "digest", "lease_id": "lease", "payload": {"persist_inbox": True}}
+                post = client.return_value.__enter__.return_value.post
+                post.side_effect = [Mock(**{"json.return_value": data}) for data in (row,result,finish,None)]
+                self.assertEqual(dispatch_pending_notifications("https://example.invalid","test-key"), counts)
+                headers = post.call_args_list[1].kwargs["headers"]
+                self.assertEqual(headers["apikey"], "test-key")
+                self.assertEqual(headers["Authorization"], "Bearer test-key")
+                payload = post.call_args_list[2].kwargs["json"]
+                self.assertEqual(payload["p_lease"], "lease")
+                self.assertEqual(payload["p_outcome"], outcome)
 
-            def __init__(self, payload):
-                self._payload = payload
+    def test_private_pdf_source_and_topic_must_match(self):
+        from unittest.mock import Mock
+        from monitor_study_drafts import verify_pdf_topic
+        url = "https://hnbgu.ac.in/sites/default/files/geology.pdf"
+        # The Android parser job intentionally omits the monitor PDF stack.
+        # Supply a fake parser boundary so the same source checks run in both jobs.
+        from unittest.mock import MagicMock
+        parser = MagicMock()
+        with patch("hnbgu_source_fetch.SourceFetcher.fetch") as fetch, patch.dict("sys.modules", {"pdfplumber": parser}):
+            pdf = parser.open
+            for bad in ("https://example.invalid/test.pdf", url + "?redirect=1", url.replace("geology", "%2e%2e/geology")):
+                with self.assertRaises(ValueError):
+                    verify_pdf_topic(bad, "Igneous rocks")
+            fetch.assert_not_called()
+            fetch.return_value = Mock(url=url, content=b"%PDF-fixture")
+            page = Mock(page_number=3)
+            pdf.return_value.__enter__.return_value.pages = [page]
+            page.extract_text.return_value = "Syllabus · Igneous    rocks"
+            digest, number = verify_pdf_topic(url,"Igneous rocks")
+            self.assertEqual(number,3)
+            self.assertEqual(len(digest),64)
+            with self.assertRaises(ValueError):
+                verify_pdf_topic(url,"Mineralogy")
+            page.extract_text.return_value = "Student names · Igneous rocks"
+            with self.assertRaises(ValueError):
+                verify_pdf_topic(url,"Igneous rocks")
 
-            def raise_for_status(self):
-                return None
+    def test_study_drafts_filter_sources_and_duplicates(self):
+        from unittest.mock import Mock
+        from monitor_study_drafts import enqueue
+        session = Mock()
+        row = {"source_url":"https://hnbgu.ac.in/syllabus.pdf","source_document_key":"key",
+               "source_hash":"hash","subject_name":"Geology","unit_number":1,"topic_title":"Rocks",
+               "audience":{"courseIds":["geo"],"semesters":[1]}}
+        enqueue(session,"https://example.invalid",{},[dict(row,source_url="https://hnbgu.ac.in.fake.org/file"),
+                dict(row,audience={})])
+        session.post.assert_not_called()
+        enqueue(session,"https://example.invalid",{},[row,row])
+        data = session.post.call_args.kwargs["json"]
+        self.assertEqual(len(data),1)
+        self.assertEqual(len(data[0]["topics"]),1)
 
-            def json(self):
-                return self._payload
-
-        queue_response = FakeResponse([{
-            "id": "digest-123",
-            "payload": {"title": "HNBGU update", "body": "Notice"},
-            "attempts": 0,
-        }])
-        push_response = FakeResponse({"ok": True, "sent": 1, "total": 1})
-        with patch("hnbgu_monitor.SESSION.get", return_value=queue_response), \
-             patch("hnbgu_monitor.SESSION.post", return_value=push_response) as post, \
-             patch("hnbgu_monitor.SESSION.patch", return_value=FakeResponse({})) as patch_request:
-            sent, failed = dispatch_pending_notifications(
-                "https://project.supabase.co", "service-role-jwt",
-            )
-
-        self.assertEqual((sent, failed), (1, 0))
-        headers = post.call_args.kwargs["headers"]
-        self.assertEqual(headers["apikey"], "service-role-jwt")
-        self.assertEqual(headers["Authorization"], "Bearer service-role-jwt")
-        self.assertEqual(patch_request.call_args.kwargs["json"]["status"], "SENT")
+    def test_study_draft_rejects_missing_explanations(self):
+        from monitor_study_drafts import format_draft
+        with self.assertRaises(ValueError):
+            format_draft({"sections":[{"title":"Rocks","explanation":""}],"questions":["Why?"]})
+        self.assertIn("Why?",format_draft({"sections":[{"title":"Rocks","explanation":"Example"}],
+                                          "questions":["Why?"]}))
 
     def test_publish_notice_returns_real_database_id_for_notification_deep_link(self):
         class FakeResponse:
@@ -136,7 +175,7 @@ class HnbguMonitorTests(unittest.TestCase):
         )
         self.assertEqual(post.call_args.kwargs["params"]["select"], "id")
 
-    def test_notice_without_private_pdf_explains_the_official_source_fallback(self):
+    def test_notice_without_private_pdf_preserves_link_without_invented_copy(self):
         item = {
             "title": "Revised examination dates",
             "description": "",
@@ -151,8 +190,19 @@ class HnbguMonitorTests(unittest.TestCase):
         )
         self.assertEqual(payload["attachment_type"], "LINK")
         self.assertEqual(payload["attachment_url"], item["source_link"])
-        self.assertIn("without a downloadable PDF copy", payload["body"])
-        self.assertIn(item["source_link"], payload["body"])
+        self.assertEqual(payload["body"], "")
+        self.assertEqual(payload["source_url"], item["source_link"])
+
+    @patch("hnbgu_monitor.extract_pdf_text_with_ocr")
+    def test_pdf_contact_header_does_not_hide_first_wrapped_instruction(self, extract):
+        extract.return_value = (
+            "University office | help@example.invalid\n    \n"
+            "The B.Sc. Geology practical examination will take\n   place on 7 January 2027."
+        )
+        result = describe_notice({"title": "Practical notice"}, extract_pdf_text(b"pdf"))
+        self.assertEqual(result.text,
+                         "The B.Sc. Geology practical examination will take place on 7 January 2027.")
+        self.assertEqual(result.method, "EXCERPT")
 
     def test_notice_prefers_source_listing_excerpt_over_generic_fallback(self):
         excerpt = "Students must submit the revised examination form before the stated deadline."
@@ -170,6 +220,49 @@ class HnbguMonitorTests(unittest.TestCase):
         )
         self.assertTrue(payload["body"].startswith(excerpt))
         self.assertNotIn("without a downloadable PDF copy", payload["body"])
+
+    @patch("hnbgu_notice_excerpt.has_configured_provider_key", return_value=True)
+    @patch("hnbgu_notice_excerpt.chat_completion")
+    def test_notice_ai_can_only_select_real_evidence(self, chat, _):
+        item = {"title": "Practical examination", "source_last_updated": "21/12/2026",
+                "source_link": "https://www.hnbgu.ac.in/exam.pdf",
+                "source_page_url": "https://www.hnbgu.ac.in/allwhatsnew"}
+        action = "Students must bring their original identity cards."
+        pdf = "The timetable is available at the department. " + action
+        chat.return_value = {"choices": [{"message": {"content": '{"indices":[1],"body":"pay Rs 999"}'}}],
+                             "_campusone_ai_provider": "test"}
+        result = describe_notice(item, pdf, allow_ai=True)
+        self.assertEqual((result.method, result.text), ("AI_EXTRACT", action))
+        item["_notice_excerpt"] = result
+        payload = build_notice_payload(item, "k", "private.pdf", "abc", 100, "EXAM", True)
+        self.assertEqual(payload["body"], action)
+        bucket = {"audience": payload["audience"], "items": [{"title": item["title"],
+                  "category": "EXAM", "excerpt": payload["body"], "notice_id": "real-id"}]}
+        push = build_notification_digest_payload("urgent", bucket, "key")
+        self.assertEqual((push["title"], push["body"], push["target_id"]),
+                         (item["title"], action, "real-id"))
+
+    @patch("hnbgu_notice_excerpt.has_configured_provider_key", return_value=True)
+    @patch("hnbgu_notice_excerpt.chat_completion")
+    def test_invalid_ai_and_timeout_use_only_source_sentences(self, chat, _):
+        deadline = "All applicants must submit the forms by 25 December 2026."
+        pdf = "Registration is available online for all candidates. " + deadline
+        for data in ('{"indices":[-1]}', '{"indices":[true]}', '{"indices":[99]}', 'bad'):
+            chat.return_value = {"choices": [{"message": {"content": data}}]}
+            result = describe_notice({"title": "Admissions"}, pdf, allow_ai=True)
+            self.assertEqual((result.text, result.method), (deadline, "EXCERPT_FALLBACK"))
+        chat.side_effect = TimeoutError("private provider failure")
+        self.assertEqual(describe_notice({"title": "Admissions"}, pdf, allow_ai=True).text, deadline)
+
+    @patch("hnbgu_notice_excerpt.chat_completion")
+    def test_no_ai_for_sparse_sensitive_or_single_sentence_sources(self, chat):
+        item = {"title": "Examination", "description": "Download PDF · 355KB"}
+        self.assertEqual(describe_notice(item, "Submit to contact@example.org before March.",
+                                         allow_ai=True).text, "")
+        article = "Candidates must report at the department on 2 January 2027."
+        self.assertEqual(describe_notice(item, page_text=article, allow_ai=True).text, article)
+        self.assertEqual(describe_notice(item, article + " The fee must be paid online.").text, article)
+        chat.assert_not_called()
 
     def test_urgent_and_routine_digests_persist_inbox_and_link_to_real_notice(self):
         bucket = {
@@ -553,12 +646,6 @@ class HnbguMonitorTests(unittest.TestCase):
         ).tr
         self.assertTrue(find_pdf_link(row, "https://www.hnbgu.ac.in/main-examination").endswith(".pdf"))
 
-    def test_pdf_session_has_bounded_retry_budget(self):
-        retry = PDF_SESSION.get_adapter("https://").max_retries
-        self.assertLessEqual(retry.total, 2)
-        self.assertEqual(retry.read, 1)
-        self.assertTrue(retry.respect_retry_after_header)
-
     def test_non_pdf_official_destination_is_preserved(self):
         row = BeautifulSoup(
             '<tr><td>Result</td><td><a href="/result/2026/semester-one">Result details</a></td></tr>',
@@ -621,6 +708,33 @@ class HnbguMonitorTests(unittest.TestCase):
                                     "run-id",
                                     dry_run=True
                                 )
+
+    def test_automatic_duplicate_is_skipped_before_starting_telemetry(self):
+        with patch.dict("os.environ", {
+            "SUPABASE_URL": "https://campusone.supabase.co",
+            "SUPABASE_SERVICE_ROLE_KEY": "test-service-role",
+            "CAMPUSONE_AUTOMATIC_MONITOR": "true",
+        }), patch("owner_security_push.deliver", return_value=(0,0)), patch("hnbgu_monitor.sys.argv", ["hnbgu_monitor.py"]), \
+             patch("hnbgu_monitor.dispatch_pending_notifications"), patch("hnbgu_monitor.latest_production_run", return_value={
+                 "status": "SUCCESS", "started_at": 1000, "heartbeat_at": 2000
+             }), patch("hnbgu_monitor.monitor_now_ms", return_value=3000), \
+             patch("hnbgu_monitor.start_monitor_run") as start, \
+             patch("hnbgu_monitor._run_monitor") as execute:
+            self.assertEqual(run(), 0)
+            start.assert_not_called()
+            execute.assert_not_called()
+
+    def test_missing_baseline_telemetry_prevents_publication(self):
+        with patch.dict("os.environ", {
+            "SUPABASE_URL": "https://campusone.supabase.co",
+            "SUPABASE_SERVICE_ROLE_KEY": "test-service-role",
+            "CAMPUSONE_AUTOMATIC_MONITOR": "false",
+        }), patch("owner_security_push.deliver", return_value=(0,0)), patch("hnbgu_monitor.sys.argv", ["hnbgu_monitor.py"]), \
+             patch("hnbgu_monitor.start_monitor_run", return_value=None), \
+             patch("hnbgu_monitor._run_monitor") as execute:
+            with self.assertRaisesRegex(RuntimeError, "untracked ingestion"):
+                run()
+            execute.assert_not_called()
 
     def test_generic_bsc_notice_targets_all_bsc_programmes(self):
         result = classify_content("B.Sc. Semester 2 Examination Schedule")
@@ -1174,7 +1288,7 @@ class HnbguMonitorTests(unittest.TestCase):
                                            "source-test-3", "https://www.hnbgu.ac.in/s.pdf", "hash")
         self.assertEqual(len(result["syllabus_topics"]), 1)
 
-    def test_notice_without_pdf_keeps_source_page_and_no_attachment(self):
+    def test_notice_without_pdf_exposes_the_listing_as_an_action(self):
         item = {
             "title": "General university update",
             "source_link": "",
@@ -1183,8 +1297,8 @@ class HnbguMonitorTests(unittest.TestCase):
         }
         payload = build_notice_payload(item, "c" * 64, "", "", 1_797_264_000_000, "GENERAL", False)
         self.assertEqual(payload["source_url"], item["source_page_url"])
-        self.assertEqual(payload["attachment_type"], "NONE")
-        self.assertEqual(payload["attachment_url"], "")
+        self.assertEqual(payload["attachment_type"], "LINK")
+        self.assertEqual(payload["attachment_url"], item["source_page_url"])
         self.assertFalse(payload["notify_students"])
 
 
