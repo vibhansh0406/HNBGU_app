@@ -332,7 +332,11 @@ class SupabaseSyncRepository @Inject constructor(
     suspend fun downloadOwnerOverview(uid: String): OwnerOverview {
         check(uid.isNotBlank() && currentUserId == uid)
         val response = supabaseClient.rpc("campusone_owner_overview")
-        check(response.isSuccess && currentUserId == uid)
+        if (!response.isSuccess) {
+            Log.w("OwnerOverview", "Overview RPC failed with HTTP ${response.statusCode}")
+            error("Owner overview request failed")
+        }
+        check(currentUserId == uid)
         val data = response.data as? Map<*, *> ?: error("Missing owner totals")
         val rows = data["days"] as? org.json.JSONArray ?: error("Missing owner trend")
         require(rows.length() == 30)
