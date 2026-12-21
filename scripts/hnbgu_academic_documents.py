@@ -351,6 +351,99 @@ def _is_day_label(value: str) -> bool:
     ))
 
 
+def _text_date_matches(value: str):
+    """Return non-overlapping date tokens with their source offsets."""
+    matches = []
+    for pattern in DATE_PATTERNS:
+        matches.extend(pattern.finditer(value or ""))
+    matches.sort(key=lambda match: (match.start(), -(match.end() - match.start())))
+    selected = []
+    last_end = -1
+    for match in matches:
+        if match.start() < last_end:
+            continue
+        selected.append(match)
+        last_end = match.end()
+    return selected
+
+
+def _clean_calendar_label(value: str) -> str:
+    value = normalize_cell(value).strip(" |:;,-")
+    value = re.sub(
+        r"^(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)[ |,:-]+",
+        "", value, flags=re.I,
+    )
+    value = re.sub(
+        r"^(?:(?:s[.]? *n[.]?|sr[.]? *no[.]?|no[.]?) *)?[0-9]{1,3}[.)]? *",
+        "", value, flags=re.I,
+    )
+    return normalize_cell(value).strip(" |:;,-")
+
+def parse_text_calendar_rows(page_text: str, document_title: str, source_document_key: str,
+                             source_url: str, source_page_url: str, source_hash: str) -> list[dict]:
+    """Fallback for source PDFs whose visual tables have no detectable grid.
+
+    Holiday rows are safe to route university-wide because the official source
+    explicitly identifies them as university holidays. Exam rows are deliberately
+    not inferred here: they require a positively mapped course and semester.
+    """
+    evidence = (document_title + " " + source_url).casefold()
+    holiday_document = any(term in evidence for term in (
+        "holiday list", "gazette and restricted holiday", "gazetted holidays",
+    ))
+    if not holiday_document or course_scope(document_title) or semester_from_text(document_title):
+        return []
+    if re.search(r"\b(?:campus|department|hostel|school of|examination|date sheet)\b", document_title, re.I):
+        return []
+
+    events = {}
+    restricted_section = "restricted" in document_title.casefold() and "gazette" not in document_title.casefold()
+    for raw_line in (page_text or "").splitlines():
+        line = normalize_cell(raw_line)
+        if not line or len(line) > 1600:
+            continue
+        section_text = line.casefold()
+        if "restricted" in section_text and ("holiday" in section_text or "hotiday" in section_text):
+            restricted_section = True
+        elif "gazetted" in section_text and ("holiday" in section_text or "hotiday" in section_text):
+            restricted_section = False
+        matches = _text_date_matches(line)
+        if not matches:
+            continue
+        for index, match in enumerate(matches):
+            parsed = dates_in_text(match.group(0))
+            if not parsed:
+                continue
+            previous_end = matches[index - 1].end() if index else 0
+            segment = line[previous_end:match.start()]
+            following_end = matches[index + 1].start() if index + 1 < len(matches) else len(line)
+            suffix = line[match.end():following_end]
+            title = _clean_calendar_label(segment)
+            if not title or title.casefold() in {
+                "s n holiday", "s.n holiday", "holiday", "date", "day", "s.n", "sr no",
+            }:
+                title = _clean_calendar_label(suffix)
+            if not title or title.casefold() in {
+                "s n holiday", "s.n holiday", "holiday", "date", "day", "s.n", "sr no",
+            }:
+                continue
+            if not re.search(r"[A-Za-z]", title):
+                continue
+            event = _event_payload(
+                source_document_key, source_url, source_page_url, source_hash,
+                parsed[0], title,
+                (
+                    "Official HNBGU restricted holiday listing. This is an optional observance, not confirmation of university closure."
+                    if restricted_section else
+                    "Official HNBGU gazetted university holiday."
+                ),
+                "HOLIDAY", [], "HNBGU", None,
+            )
+            if event:
+                events[event["source_key"]] = event
+    return list(events.values())
+
+
 def parse_tables_to_events(tables, document_title, source_document_key, source_url,
                            source_page_url, source_hash, page_text="", table_contexts=None) -> list[dict]:
     events: list[dict] = []
@@ -544,6 +637,16 @@ def parse_tables_to_events(tables, document_title, source_document_key, source_u
                 if event:
                     events.append(event)
 
+    # Some official HNBGU PDFs are visually tabular but have no detectable
+    # ruling/grid, so pdfplumber returns no tables. Use the extracted page text
+    # for explicitly-labelled university holiday lists; never infer exam scope.
+    if not events and page_text and ("holiday" in document_title.casefold() or "holiday" in str(source_url).casefold()):
+        for event in parse_text_calendar_rows(
+            page_text, document_title, source_document_key, source_url,
+            source_page_url, source_hash,
+        ):
+            events.append(event)
+
     unique = {event["source_key"]: event for event in events}
     return list(unique.values())
 
@@ -569,7 +672,8 @@ def _table_section_context(page, table_top: float) -> str:
 
 
 def extract_academic_events(pdf_bytes: bytes, document_title: str, source_document_key: str,
-                            source_url: str, source_page_url: str, max_pages: int = 80) -> list[dict]:
+                            source_url: str, source_page_url: str, max_pages: int = 80,
+                            page_text: str = "") -> list[dict]:
     if not pdf_bytes:
         return []
     try:
@@ -608,7 +712,11 @@ def extract_academic_events(pdf_bytes: bytes, document_title: str, source_docume
                     page_contexts = []
             tables.extend(page_tables)
             table_contexts.extend(page_contexts)
+    # The monitor already performs bounded OCR for sparse pages before this
+    # call. Reuse that text rather than repeating OCR or losing scanned holiday
+    # tables when pdfplumber cannot extract a native text layer.
+    combined_page_text = page_text.strip() or "\n".join(page_texts)
     return parse_tables_to_events(
         tables, document_title, source_document_key, source_url, source_page_url,
-        digest, "\n".join(page_texts), table_contexts=table_contexts,
+        digest, combined_page_text, table_contexts=table_contexts,
     )
