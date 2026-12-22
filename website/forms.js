@@ -2,6 +2,7 @@
   'use strict';
   const $=(q,parent=document)=>parent.querySelector(q);
   const all=(q,parent=document)=>[...parent.querySelectorAll(q)];
+  const root=document.documentElement, titleEn=document.title, titleHi=root.dataset.titleHi;
   const mode=document.body.dataset.page, review=mode==='review', form=$('form');
   const started=Date.now();
   let current=0, sending=false, lang='en', receipt='';
@@ -53,29 +54,31 @@
     }
   }
   function showReceipt(){
-    const confirmed=receipt==='review'||receipt==='join';
     const card=$('#receipt');
+    if(!card)return;
+    const confirmed=receipt==='review'||receipt==='join';
     card.hidden=false;
     $('.success',card).hidden=!confirmed;
     $('h2',card).textContent=!confirmed?tr('CampusOne forms','CampusOne फ़ॉर्म'):
       receipt==='review'?tr('Thanks for your review.','रिव्यू के लिए धन्यवाद।'):tr('Application received.','फ़ॉर्म मिल गया।');
-    $('p',card).textContent=!confirmed?tr('Choose Early Access or App review above.','ऊपर अर्ली एक्सेस या ऐप रिव्यू चुनो।'):
+    $('p',card).textContent=!confirmed?tr('Choose Early Access or App review to continue.','जारी रखने के लिए अर्ली एक्सेस या ऐप रिव्यू चुनो।'):
       receipt==='review'?tr('Your feedback has reached the CampusOne team.','तुम्हारी राय CampusOne टीम को मिल गई है।'):
       tr('Thanks for sharing your interest. Look out for updates from CampusOne.','जुड़ने के लिए धन्यवाद। CampusOne के अगले अपडेट पर नज़र रखो।');
   }
   function translate(next){
     lang=next==='hi'?'hi':'en';
-    document.documentElement.lang=lang;
+    root.lang=lang;
+    document.title=lang==='hi'&&titleHi?titleHi:titleEn;
     phrases.forEach(el=>el.textContent=el.dataset[lang]);
     fields.forEach(el=>el.placeholder=lang==='hi'?el.dataset.placeholder:el.dataset.en);
-    all('.languages button').forEach(el=>el.setAttribute('aria-pressed',String(el.lang===lang)));
+    all('.lang button').forEach(el=>el.setAttribute('aria-pressed',String(el.lang===lang)));
     if(form && !form.hidden){display();if(!sending)message()}
     else showReceipt();
     try{localStorage.setItem('co-lang',lang)}catch{}
   }
-  all('.languages button').forEach(el=>el.onclick=()=>translate(el.lang));
+  all('.lang button').forEach(el=>el.onclick=()=>translate(el.lang));
   if(form)form.hidden=false;
-  if(!form){
+  if(mode==='submitted'){
     // Only a confirmed response in this tab can supply a success state.
     try{
       receipt=sessionStorage.getItem('co-receipt');
