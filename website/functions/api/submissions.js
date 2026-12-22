@@ -17,6 +17,9 @@ async function fetchAll(env, table) {
 }
 
 export async function onRequest(context) {
+  if (context.request.method !== 'GET') {
+    return json({ status: 'error', message: 'Invalid request.' }, 405);
+  }
   const g = await guard(context.request, context.env);
   if (g.error) return g.error;
 
@@ -61,8 +64,4 @@ export async function onRequest(context) {
   normalized.sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
 
   return json({ count: normalized.length, submissions: normalized });
-}
-
-export async function onRequest() {
-  return json({ status: 'error', message: 'Invalid request.' }, 405);
 }
