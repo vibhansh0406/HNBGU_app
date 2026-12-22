@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const $=(q,parent=document)=>parent.querySelector(q);
+  const $=$(q,parent=document)=>parent.querySelector(q);
   const all=(q,parent=document)=>[...parent.querySelectorAll(q)];
   const root=document.documentElement, titleEn=document.title, titleHi=root.dataset.titleHi;
   const mode=document.body.dataset.page, review=mode==='review', form=$('form');
@@ -79,7 +79,6 @@
   all('.lang button').forEach(el=>el.onclick=()=>translate(el.lang));
   if(form)form.hidden=false;
   if(mode==='submitted'){
-    // Only a confirmed response in this tab can supply a success state.
     try{
       receipt=sessionStorage.getItem('co-receipt');
       sessionStorage.removeItem('co-receipt');
@@ -153,6 +152,119 @@
       {...common,course:v('course'),year:v('year'),interest:v('interest'),problems:data.getAll('experience'),
        contributions:data.getAll('contribution'),availability:v('availability'),note:v('note'),contact:normalize(v('contact'))};
   }
+
+  // ============ Apps Script Integration ============
+  // REPLACE THESE THREE VALUES FROM YOUR APPS SCRIPT PROJECT:
+  // 1. APPS_SCRIPT_URL — Deploy > Manage deployments > Web app URL
+  // 2. EA_WEBHOOK_SECRET — Script Properties > EARLY_ACCESS_WEBHOOK_SECRET
+  // 3. AR_WEBHOOK_SECRET — Script Properties > APP_REVIEW_WEBHOOK_SECRET
+  const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec';
+  const EA_WEBHOOK_SECRET = 'YOUR_EARLY_ACCESS_WEBHOOK_SECRET';
+  const AR_WEBHOOK_SECRET = 'YOUR_APP_REVIEW_WEBHOOK_SECRET';
+
+  // Auto version detection from GitHub releases (auto-evolve)
+  const GITHUB_API = 'https://api.github.com/repos/vibhansh0406/HNBGU_app/releases/latest';
+  const VERSION_CACHE_KEY = 'co-app-version';
+  const VERSION_CACHE_TTL = 60 * 60 * 1000; // 60 minutes
+
+  let latestVersion = null;
+  let latestApkUrl = null;
+
+  async function fetchLatestVersion() {
+    try {
+      const cached = get(VERSION_CACHE_KEY);
+      if (cached) {
+        try {
+          const parsed = JSON.parse(cached);
+          if (parsed && parsed.ts && Date.now() - parsed.ts < VERSION_CACHE_TTL) {
+            latestVersion = parsed.version;
+            latestApkUrl = parsed.apkUrl;
+            updateDownloadLinks();
+            return parsed;
+          }
+        } catch {}
+      }
+      const res = await fetch(GITHUB_API, { cache: 'no-store' });
+      if (!res.ok) return null;
+      const data = await res.json();
+      latestVersion = data.tag_name || '';
+      latestApkUrl = (data.assets && data.assets[0] && data.assets[0].browser_download_url) || '';
+      try {
+        localStorage.setItem(VERSION_CACHE_KEY, JSON.stringify({ ts: Date.now(), version: latestVersion, apkUrl: latestApkUrl }));
+      } catch {}
+      updateDownloadLinks();
+      return data;
+    } catch {
+      return null;
+    }
+  }
+
+  function updateDownloadLinks() {
+    if (!latestApkUrl) return;
+    // Update all GitHub release download links on the page
+    all('a[href*="github.com/vibhansh0406/HNBGU_app/releases"]').forEach(el => {
+      el.href = latestApkUrl;
+    });
+    // Update version text badges
+    all('.app-version, [data-app-version]').forEach(el => {
+      if (latestVersion) el.textContent = latestVersion.replace(/^v/, '');
+    });
+  }
+
+  function buildAppsScriptPayload(body) {
+    const isReview = body.appVersion !== undefined;
+    const payload = {
+      action: isReview ? 'app_review' : 'early_access',
+      webhookSecret: isReview ? AR_WEBHOOK_SECRET : EA_WEBHOOK_SECRET,
+      ...body
+    };
+
+    if (isReview) {
+      // App Review mapping — website has one star rating, map to all four
+      const r = body.overallRating || 0;
+      payload.overallRating = r;
+      payload.easeRating = r;
+      payload.designRating = r;
+      payload.performanceRating = r;
+      payload.sectionsTested = Array.isArray(body.sectionsTested) ? body.sectionsTested : [];
+      payload.followUpConsent = body.useAfterLaunch === 'Yes';
+      payload.osVersion = ''; // website doesn't collect Android version separately
+    } else {
+      // Early Access mapping — split contact into email/phone
+      const contact = body.contact || '';
+      if (contact.includes('@')) {
+        payload.email = contact;
+        payload.phone = '';
+      } else {
+        payload.email = '';
+        payload.phone = contact;
+      }
+      payload.authenticated = false;
+      payload.emailVerified = false;
+      payload.college = body.course || ''; // website uses course as college
+    }
+    return payload;
+  }
+
+  async function submitToAppsScript(body) {
+    if (!APPS_SCRIPT_URL.includes('YOUR_DEPLOYMENT_ID')) {
+      console.warn('Apps Script URL not configured — skipping Apps Script submission');
+      return { skipped: true };
+    }
+    const asPayload = buildAppsScriptPayload(body);
+    try {
+      const res = await fetch(APPS_SCRIPT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(asPayload)
+      });
+      return await res.json().catch(() => ({ status: res.ok ? 'success' : 'error' }));
+    } catch (e) {
+      return { status: 'error', message: String(e) };
+    }
+  }
+  // ============ End Apps Script Integration ============
+
   function busy(state){
     sending=state;
     form.setAttribute('aria-busy',String(state));
@@ -173,8 +285,17 @@
     const stop=setTimeout(()=>controller.abort(),35000);
     let confirmed=false;
     try{
+      // Auto-evolve: fetch latest version before submitting
+      await fetchLatestVersion();
+
+      // Submit to Supabase (existing backend)
       const response=await fetch(form.action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:controller.signal});
       const result=await response.json().catch(()=>null);
+
+      // Also submit to Google Apps Script (auto email + Sheets)
+      const asBody = { ...body, appVersion: latestVersion || body.appVersion || '' };
+      const asResult = await submitToAppsScript(asBody);
+
       if(response.status===409||result?.status==='duplicate'){
         message(review?tr('A review already exists for this email.','इस ईमेल का रिव्यू पहले ही मिल चुका है।'):tr('This email or phone number has already been used.','यह ईमेल या नंबर पहले ही इस्तेमाल हो चुका है।'),true);
       }else if(response.ok&&result?.status==='success'){
@@ -192,4 +313,8 @@
       if(!confirmed)busy(false);
     }
   };
+
+  // Initialize version detection on page load (non-blocking)
+  fetchLatestVersion();
+
 })();
