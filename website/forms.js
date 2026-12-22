@@ -162,8 +162,8 @@
   const EA_WEBHOOK_SECRET = 'YOUR_EARLY_ACCESS_WEBHOOK_SECRET';
   const AR_WEBHOOK_SECRET = 'YOUR_APP_REVIEW_WEBHOOK_SECRET';
 
-  // Auto version detection from GitHub releases (auto-evolve)
-  const GITHUB_API = 'https://api.github.com/repos/vibhansh0406/HNBGU_app/releases/latest';
+  // Auto version detection from same-origin proxy (auto-evolve)
+  const VERSION_API = '/api/version';
   const VERSION_CACHE_KEY = 'co-app-version';
   const VERSION_CACHE_TTL = 60 * 60 * 1000; // 60 minutes
 
@@ -184,11 +184,12 @@
           }
         } catch {}
       }
-      const res = await fetch(GITHUB_API, { cache: 'no-store' });
+      const res = await fetch(VERSION_API, { cache: 'no-store' });
       if (!res.ok) return null;
       const data = await res.json();
-      latestVersion = data.tag_name || '';
-      latestApkUrl = (data.assets && data.assets[0] && data.assets[0].browser_download_url) || '';
+      if (data.status !== 'success') return null;
+      latestVersion = data.version || '';
+      latestApkUrl = data.apkUrl || '';
       try {
         localStorage.setItem(VERSION_CACHE_KEY, JSON.stringify({ ts: Date.now(), version: latestVersion, apkUrl: latestApkUrl }));
       } catch {}
