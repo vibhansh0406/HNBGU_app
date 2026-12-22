@@ -89,6 +89,9 @@ google-services.json
 .opencode/skills/
 .and-code/
 __pycache__/
+
+# Cloudflare Pages local dev
+.wrangler/
 *.pyc
 .env.*
 !.env.example
