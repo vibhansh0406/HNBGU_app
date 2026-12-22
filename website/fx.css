@@ -1,0 +1,182 @@
+/* CampusOne website — motion layer (fx). Enhances the shipped design;
+   every effect is disabled under prefers-reduced-motion, and content is
+   fully visible when this file or fx.js fails to load. */
+
+::selection { background: #1e634b; color: #f6f7f2; }
+
+/* ---------- Loader curtain + cursor glow ---------- */
+#fxLoader {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: #1e634b;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.62s cubic-bezier(0.76, 0, 0.24, 1);
+}
+#fxLoader.fx-done { transform: translateY(-101%); }
+.fx-loader-mark {
+  color: #f6f7f2;
+  font-family: Manrope, system-ui, sans-serif;
+  font-weight: 800;
+  font-size: 30px;
+  letter-spacing: -0.02em;
+}
+.fx-loader-bar {
+  width: 180px;
+  height: 3px;
+  background: rgba(246, 247, 242, 0.28);
+  border-radius: 99px;
+  overflow: hidden;
+}
+.fx-loader-bar i { display: block; height: 100%; width: 0; background: #f6f7f2; }
+@media (prefers-reduced-motion: reduce) {
+  #fxLoader { display: none; }
+}
+
+#fxCursor {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 520px;
+  height: 520px;
+  margin: -260px 0 0 -260px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(30, 99, 75, 0.13), rgba(30, 99, 75, 0) 62%);
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+@media (pointer: coarse) {
+  #fxCursor { display: none; }
+}
+
+/* ---------- Desktop hero: canvas + 3D stage ---------- */
+#fxCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+@media (min-width: 961px) {
+  #home .stage { perspective: 1400px; }
+  #home .phone { transform-style: preserve-3d; will-change: transform; }
+  /* gentle idle float on the inner card (motion.js positions the .orbit
+     wrappers themselves, so the animation lives on the inner widget) */
+  .orbit a.widget { animation: fxFloat 6s ease-in-out infinite alternate; }
+  .orbit:nth-of-type(2n) a.widget { animation-delay: -2s; animation-duration: 7s; }
+  .orbit:nth-of-type(3n) a.widget { animation-delay: -4s; animation-duration: 8s; }
+}
+
+@keyframes fxFloat {
+  from { transform: translateY(-4px); }
+  to { transform: translateY(7px); }
+}
+
+/* ---------- Marquee strip ---------- */
+.fx-marquee {
+  overflow: hidden;
+  background: #1e634b;
+  color: #f6f7f2;
+  transform: rotate(-1.1deg) scale(1.02);
+  margin: 8px 0 0;
+  padding: 12px 0;
+  user-select: none;
+}
+.fx-track {
+  display: flex;
+  width: max-content;
+  animation: fxMarquee 26s linear infinite;
+}
+.fx-track span {
+  font-family: Manrope, system-ui, sans-serif;
+  font-weight: 800;
+  font-size: 15px;
+  letter-spacing: 0.22em;
+  padding: 0 18px;
+  white-space: nowrap;
+}
+.fx-track i { font-style: normal; color: #e8b34b; }
+@keyframes fxMarquee {
+  to { transform: translateX(-50%); }
+}
+.fx-marquee:hover .fx-track { animation-play-state: paused; }
+
+/* ---------- Scroll reveals (activated only when JS + motion OK) ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .fx-on .fx-reveal {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  .fx-on .fx-reveal.fx-in {
+    opacity: 1;
+    transform: none;
+    transition: opacity 0.85s cubic-bezier(0.22, 1, 0.36, 1),
+      transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+/* ---------- Mobile story progress (feature tabs) ---------- */
+.fx-prog {
+  display: block;
+  height: 3px;
+  border-radius: 99px;
+  background: rgba(30, 99, 75, 0.18);
+  overflow: hidden;
+  margin-top: 7px;
+}
+.fx-prog b {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: #1e634b;
+  border-radius: 99px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fx-active .fx-prog b { animation: fxProg 5.2s linear forwards; }
+}
+@keyframes fxProg {
+  to { width: 100%; }
+}
+
+/* ---------- Mobile hero: living gradient blobs ---------- */
+.m-home-hero { position: relative; overflow: hidden; }
+.m-home-hero::before,
+.m-home-hero::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(42px);
+  pointer-events: none;
+}
+.m-home-hero::before {
+  width: 240px; height: 240px;
+  background: rgba(30, 99, 75, 0.20);
+  top: -70px; right: -50px;
+}
+.m-home-hero::after {
+  width: 180px; height: 180px;
+  background: rgba(185, 121, 55, 0.20);
+  bottom: -60px; left: -40px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .m-home-hero::before { animation: fxBlob 11s ease-in-out infinite alternate; }
+  .m-home-hero::after { animation: fxBlob 13s ease-in-out infinite alternate-reverse; }
+}
+@keyframes fxBlob {
+  from { transform: translate(0, 0) scale(1); }
+  to { transform: translate(-26px, 20px) scale(1.12); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-track,
+  .orbit a.widget,
+  .m-home-hero::before,
+  .m-home-hero::after { animation: none !important; }
+}
