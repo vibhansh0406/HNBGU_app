@@ -69,7 +69,7 @@
     featureButtons.forEach(el => el.setAttribute('aria-pressed', String(el.dataset.mFeature === key)));
     featurePanels.forEach(el => {
       const selected = el.dataset.mPanel === key;
-      el.hidden = !selected;
+      el.hidden = false; // stacked page: every feature section stays visible
       if (selected && motion) animate(el);
     });
   }
@@ -88,13 +88,8 @@
   function route({scroll = true} = {}) {
     if (!phone.matches) return;
     const {view, feature} = parseRoute();
-    const changed = currentView !== view;
-    showFeature(feature, !changed);
-    views.forEach(el => {
-      const selected = el.dataset.mView === view;
-      el.hidden = !selected;
-      if (selected && changed) animate(el);
-    });
+    showFeature(feature, false);
+    views.forEach(el => { el.hidden = false; }); // one stacked page: views are sections, not screens
     nav.forEach(el => {
       if (el.dataset.mNav === view) el.setAttribute('aria-current','page');
       else el.removeAttribute('aria-current');
@@ -107,18 +102,16 @@
         if(a.left<r.left||a.right>r.right)rail.scrollTo({left:rail.scrollLeft+a.left-r.left,behavior:'instant'});
       }
     }
-    if (changed && scroll) window.scrollTo({top:0,behavior:'instant'});
-    if (focusAfterRoute && changed) {
-      const heading = q('[data-m-view="'+view+'"] h1');
-      heading.tabIndex = -1;
-      heading.focus({preventScroll:true});
-    }
     focusAfterRoute = false;
   }
   function navigate(view, feature) {
     const hash = '#m-' + view + (feature ? '/' + feature : '');
     if (location.hash !== hash) history.pushState(null,'',hash);
-    route();
+    if (feature) showFeature(feature, true);
+    const target = feature
+      ? q('[data-m-panel="' + feature + '"]')
+      : q('[data-m-view="' + view + '"]');
+    if (target) target.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block:'start'});
   }
   function switchMode() {
     if (phone.matches) {

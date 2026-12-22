@@ -153,3 +153,29 @@
   .btn:active, .m-button:active, .button:active,
   .m-site .m-feature-tabs [data-m-feature]:active { transform: none; }
 }
+
+/* ---------- Mobile: one scrolling page, not app screens ---------- */
+.m-site .m-dock { display: none !important; }
+.m-site .m-view { display: block !important; }
+.m-site .m-feature-detail { display: block !important; }
+.m-site .m-view + .m-view {
+  border-top: 1px solid var(--m-line);
+  margin-top: 34px;
+  padding-top: 10px;
+}
+.m-site .m-copyright { padding-bottom: calc(26px + env(safe-area-inset-bottom, 0px)); }
+.m-site .m-topnav { display: none; }
+@media (min-width: 500px) {
+  .m-site .m-topnav { display: flex; gap: 14px; align-items: center; }
+}
+.m-site .m-topnav a {
+  font-size: 0.82rem;
+  font-weight: 650;
+  color: var(--m-ink);
+  text-decoration: none;
+  padding: 6px 2px;
+}
+
+/* Desktop phone mock: product content only, no OS chrome */
+#home .phone .status,
+#home .phone .tabs { display: none !important; }
