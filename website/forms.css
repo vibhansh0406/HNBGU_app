@@ -276,3 +276,21 @@ html:lang(hi) .status-head h1 { line-height: 1.18; }
   /* The busy spinner is state, not decoration: keep it turning. */
   [aria-busy="true"] .button::after { animation: spin .9s linear infinite !important; }
 }
+
+/* ---------- Submissions review table ---------- */
+.submissions-table { width: 100%; overflow-x: auto; }
+.submissions-table table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+.submissions-table th,
+.submissions-table td { text-align: left; padding: .55rem .7rem; border-bottom: 1px solid #d9e4da; white-space: nowrap; }
+.submissions-table th { background: #f2f6f0; color: var(--ink); font-weight: 650; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; }
+.submissions-table tr:last-child td { border-bottom: none; }
+.submissions-table tr td:nth-child(2) { font-weight: 600; }
+.submissions-table tr td:nth-child(4) { font-variant-numeric: tabular-nums; }
+.submissions-table .type-badge { display: inline-block; padding: .1rem .55rem; border-radius: 999px; font-size: .72rem; font-weight: 600; border: 1px solid #d9e4da; }
+.submissions-table .type-early { background: #e3f0e8; color: #1e634b; border-color: #b8d9c6; }
+.submissions-table .type-review { background: #eef2f7; color: #24425a; border-color: #c9d6e0; }
+
+@media (max-width: 760px) {
+  .submissions-table th,
+  .submissions-table td { padding: .4rem .5rem; font-size: .78rem; }
+}
