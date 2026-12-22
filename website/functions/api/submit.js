@@ -18,6 +18,9 @@ export async function onRequestPost(context) {
   const existing = await findBy(context.env, 'public_early_access_submissions', 'contact', contact);
   if (existing) return duplicate('This email or phone number has already been used.');
 
+  const ip = context.request.headers.get('cf-connecting-ip') || '';
+  const ua = context.request.headers.get('user-agent') || '';
+
   const row = {
     name,
     course,
@@ -28,6 +31,8 @@ export async function onRequestPost(context) {
     availability: s(b.availability, 80),
     note: s(b.note, 2000),
     contact,
+    ip_address: ip,
+    user_agent: ua,
   };
   const inserted = await insertRow(context.env, 'public_early_access_submissions', row);
   if (inserted.duplicate) return duplicate('This email or phone number has already been used.');
