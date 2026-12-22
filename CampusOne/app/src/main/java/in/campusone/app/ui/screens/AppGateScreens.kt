@@ -63,6 +63,7 @@ fun AppGate(
     onStartUpdate: () -> Unit,
     onInstallUpdate: () -> Unit,
     onCancelDownload: () -> Unit,
+    onOpenInBrowser: () -> Unit = {},
     onDismissUpdate: (Int) -> Unit,
     onRetry: () -> Unit,
     content: @Composable () -> Unit
@@ -73,7 +74,8 @@ fun AppGate(
             currentVersionName = currentVersionName,
             downloadState = downloadState,
             onUpdate = { updateAction(downloadState, onStartUpdate, onInstallUpdate) },
-            onRetry = onRetry
+            onRetry = onRetry,
+            onOpenInBrowser = onOpenInBrowser
         )
         return
     }
@@ -86,7 +88,8 @@ fun AppGate(
             onLater = {
                 if (downloadState.phase == ApkUpdatePhase.DOWNLOADING) onCancelDownload()
                 onDismissUpdate(status.versionCode)
-            }
+            },
+            onOpenInBrowser = onOpenInBrowser
         )
     }
 }
@@ -160,7 +163,8 @@ fun UpdateRequiredScreen(
     currentVersionName: String,
     downloadState: ApkUpdateState,
     onUpdate: () -> Unit,
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
+    onOpenInBrowser: () -> Unit = {}
 ) {
     val versionLine = if (status.versionName.isNotBlank()) {
         tr(
@@ -184,7 +188,7 @@ fun UpdateRequiredScreen(
         onPrimary = onUpdate,
         secondaryLabel = tr("I already updated, retry", "अपडेट कर लिया, फिर कोशिश करें"),
         onSecondary = onRetry,
-        supportingContent = { UpdateProgressContent(downloadState) }
+        supportingContent = { UpdateProgressContent(downloadState, onOpenInBrowser) }
     )
 }
 
@@ -193,10 +197,12 @@ fun OptionalUpdateDialog(
     status: UpdateStatus,
     downloadState: ApkUpdateState,
     onUpdate: () -> Unit,
-    onLater: () -> Unit
+    onLater: () -> Unit,
+    onOpenInBrowser: () -> Unit = {}
 ) {
     AlertDialog(
-        onDismissRequest = onLater,
+        // Outside taps/back must not cancel a download or suppress the prompt for days.
+        onDismissRequest = {},
         title = { Text(tr("Update available", "नया अपडेट उपलब्ध")) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
@@ -213,7 +219,7 @@ fun OptionalUpdateDialog(
                     },
                     style = MaterialTheme.typography.bodyMedium
                 )
-                UpdateProgressContent(downloadState)
+                UpdateProgressContent(downloadState, onOpenInBrowser)
             }
         },
         confirmButton = {
@@ -249,7 +255,7 @@ private fun updateButtonLabel(state: ApkUpdateState): String = when (state.phase
 }
 
 @Composable
-private fun UpdateProgressContent(state: ApkUpdateState) {
+private fun UpdateProgressContent(state: ApkUpdateState, onOpenInBrowser: () -> Unit = {}) {
     when (state.phase) {
         ApkUpdatePhase.IDLE -> Unit
         ApkUpdatePhase.DOWNLOADING -> {
@@ -274,6 +280,11 @@ private fun UpdateProgressContent(state: ApkUpdateState) {
                 style = MaterialTheme.typography.bodySmall,
                 color = if (state.phase == ApkUpdatePhase.ERROR) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
             )
+            if (state.phase == ApkUpdatePhase.ERROR) {
+                TextButton(onClick = onOpenInBrowser) {
+                    Text(tr("Open download page instead", "इसके बजाय डाउनलोड पेज खोलें"))
+                }
+            }
         }
     }
 }
