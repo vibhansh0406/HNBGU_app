@@ -69,7 +69,10 @@ jobs:
             echo "::error::Version segments exceed the supported Android versionCode range."
             exit 1
           fi
-          VERSION_CODE=$((MAJOR_NUM * 1000000 + MINOR_NUM * 1000 + PATCH_NUM))
+          # 3,000,000 offset keeps codes above the legacy v1.1.5 code (300002);
+          # without it the in-app update popup never fires for v1.1.5 installs.
+          # Must match announce-release.yml exactly.
+          VERSION_CODE=$((3000000 + MAJOR_NUM * 1000000 + MINOR_NUM * 1000 + PATCH_NUM))
           {
             echo "VERSION_NAME=$VERSION_NAME"
             echo "VERSION_CODE=$VERSION_CODE"
