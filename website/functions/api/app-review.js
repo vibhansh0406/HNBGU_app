@@ -19,6 +19,9 @@ export async function onRequestPost(context) {
   const existing = await findBy(context.env, 'public_app_reviews', 'email', email);
   if (existing) return duplicate('A review already exists for this email.');
 
+  const ip = context.request.headers.get('cf-connecting-ip') || '';
+  const ua = context.request.headers.get('user-agent') || '';
+
   const row = {
     name,
     email,
@@ -30,6 +33,8 @@ export async function onRequestPost(context) {
     suggestions: s(b.suggestions, 4000),
     what_worked: s(b.whatWorked, 2000),
     use_after_launch: useAfterLaunch,
+    ip_address: ip,
+    user_agent: ua,
   };
   const inserted = await insertRow(context.env, 'public_app_reviews', row);
   if (inserted.duplicate) return duplicate('A review already exists for this email.');
