@@ -168,7 +168,7 @@ private fun RowScope.NavSlot(
         label = "navIconTint"
     )
     val labelColor by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.onSurface
+        targetValue = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
         else MaterialTheme.colorScheme.onSurfaceVariant,
         animationSpec = tween(160),
         label = "navLabelColor"
