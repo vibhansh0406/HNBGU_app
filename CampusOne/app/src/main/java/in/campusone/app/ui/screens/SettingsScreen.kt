@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.LightMode
@@ -297,6 +298,7 @@ fun SettingsScreen(
                 val websiteUrl = stringResource(R.string.url_official_website)
                 val joinUrl = stringResource(R.string.url_early_access_form)
                 val reviewUrl = stringResource(R.string.url_app_review_form)
+                val statusUrl = stringResource(R.string.url_system_status)
                 C1SurfaceCard(modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(C1Spacing.md)) {
                     SettingsActionRow(
                         title = stringResource(R.string.settings_web_main),
@@ -315,6 +317,12 @@ fun SettingsScreen(
                         subtitle = stringResource(R.string.settings_web_review_hint),
                         icon = Icons.Default.Star,
                         onClick = { openWebLink(context, reviewUrl) }
+                    )
+                    SettingsActionRow(
+                        title = stringResource(R.string.settings_web_status),
+                        subtitle = stringResource(R.string.settings_web_status_hint),
+                        icon = Icons.Default.MonitorHeart,
+                        onClick = { openWebLink(context, statusUrl) }
                     )
                 }
             }

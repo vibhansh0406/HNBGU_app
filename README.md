@@ -5,13 +5,14 @@ CampusOne is a campus management application built independently by students for
 **Free Android app for HNBGU students** — attendance tracker, class timetable, official notices, notes & PYQ (previous year papers), exam dates, assignments and campus updates in one place. Works offline, in English and Hindi.
 
 [![Download latest release](https://img.shields.io/github/v/release/vibhansh0406/HNBGU_app?label=Download%20latest%20APK&color=1E634B)](https://github.com/vibhansh0406/HNBGU_app/releases/latest)
-[![Website](https://img.shields.io/badge/Website-campusone--hnbgu.vercel.app-476C78)](https://campusone-hnbgu.vercel.app/)
+[![Website](https://img.shields.io/badge/Website-campusonehnbgu.pages.dev-476C78)](https://campusonehnbgu.pages.dev/)
 [![Platform](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)](https://github.com/vibhansh0406/HNBGU_app/releases/latest)
 
-- **Website:** https://campusone-hnbgu.vercel.app/
+- **Website:** https://campusonehnbgu.pages.dev/
 - **Download CampusOne (free APK):** https://github.com/vibhansh0406/HNBGU_app/releases/latest
-- **Join early access:** https://campusone-form.vercel.app/join.html
-- **Write a review:** https://campusone-form.vercel.app/app-review
+- **Join early access:** https://campusonehnbgu.pages.dev/early-access
+- **Write a review:** https://campusonehnbgu.pages.dev/app-review
+- **System status:** https://campusonehnbgu.pages.dev/status
 
 CampusOne is an independent student project and is not affiliated with HNB Garhwal University.
 
@@ -103,7 +104,7 @@ Release builds use the permanent release keystore configured in GitHub Actions s
 
 ## Public website and releases
 
-- Website: https://campusone-hnbgu.vercel.app/
+- Website: https://campusonehnbgu.pages.dev/
 - APK: https://github.com/vibhansh0406/HNBGU_app/releases/latest
 - Studio: VEDA LAB. Android 8.0+ (API 26).
 - Verify published release assets before announcing a version. Preview APKs are not public releases.
