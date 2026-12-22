@@ -77,6 +77,7 @@ import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.components.C1ButtonIntent
 import `in`.campusone.app.ui.components.C1Dialog
 import `in`.campusone.app.ui.components.C1EmptyState
+import `in`.campusone.app.ui.components.C1SkeletonRows
 import `in`.campusone.app.ui.components.C1FilterChip
 import `in`.campusone.app.ui.components.C1StatusChip
 import `in`.campusone.app.ui.components.C1TextField
@@ -218,6 +219,15 @@ fun AttendanceHubScreen(
                 FlagshipPageTitle(stringResource(R.string.attendance_page_title), subtitle)
             }
 
+            if (uiState.isLoading) {
+                item(key = "loading") {
+                    FlagshipCard {
+                        C1SkeletonRows(rows = 4)
+                    }
+                }
+            }
+
+            if (!uiState.isLoading) {
             item(key = "overview") {
                 OverviewCard(
                     insight = uiState.overallInsight,
@@ -324,6 +334,7 @@ fun AttendanceHubScreen(
                     insight = uiState.overallInsight,
                     target = target
                 )
+            }
             }
 
             item(key = "footnote") {
