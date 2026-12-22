@@ -158,9 +158,9 @@
   // 1. APPS_SCRIPT_URL — Deploy > Manage deployments > Web app URL
   // 2. EA_WEBHOOK_SECRET — Script Properties > EARLY_ACCESS_WEBHOOK_SECRET
   // 3. AR_WEBHOOK_SECRET — Script Properties > APP_REVIEW_WEBHOOK_SECRET
-  const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec';
-  const EA_WEBHOOK_SECRET = 'YOUR_EARLY_ACCESS_WEBHOOK_SECRET';
-  const AR_WEBHOOK_SECRET = 'YOUR_APP_REVIEW_WEBHOOK_SECRET';
+  const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbysMhkR1XbGp_6eqsUit8NiO81OmGuIeaFcaZTblROhrCzmi4a-4mSHZ0aV2wqcx8kR/exec';
+  const EA_WEBHOOK_SECRET = 'ea_sk_live_campusone_early_access_2026';
+  const AR_WEBHOOK_SECRET = 'ar_sk_live_campusone_app_review_2026';
 
   // Auto version detection from same-origin proxy (auto-evolve)
   const VERSION_API = '/api/version';
