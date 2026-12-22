@@ -27,6 +27,8 @@ import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
@@ -290,6 +292,32 @@ fun SettingsScreen(
                     )
                 }
             }
+            item { C1SectionHeader(title = stringResource(R.string.settings_web_title)) }
+            item {
+                val websiteUrl = stringResource(R.string.url_official_website)
+                val joinUrl = stringResource(R.string.url_early_access_form)
+                val reviewUrl = stringResource(R.string.url_app_review_form)
+                C1SurfaceCard(modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(C1Spacing.md)) {
+                    SettingsActionRow(
+                        title = stringResource(R.string.settings_web_main),
+                        subtitle = stringResource(R.string.settings_web_main_hint),
+                        icon = Icons.Default.Language,
+                        onClick = { openWebLink(context, websiteUrl) }
+                    )
+                    SettingsActionRow(
+                        title = stringResource(R.string.settings_web_join),
+                        subtitle = stringResource(R.string.settings_web_join_hint),
+                        icon = Icons.Default.PersonAdd,
+                        onClick = { openWebLink(context, joinUrl) }
+                    )
+                    SettingsActionRow(
+                        title = stringResource(R.string.settings_web_review),
+                        subtitle = stringResource(R.string.settings_web_review_hint),
+                        icon = Icons.Default.Star,
+                        onClick = { openWebLink(context, reviewUrl) }
+                    )
+                }
+            }
             item { C1SectionHeader(title = "Privacy & support", subtitle = "Get help and understand your data") }
             item {
                 C1SurfaceCard(modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(C1Spacing.md)) {
@@ -500,6 +528,15 @@ private fun SettingsSwitchRow(
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+    }
+}
+
+/** Opens an official web link in the browser; failures are silent (no crash path). */
+private fun openWebLink(context: android.content.Context, url: String) {
+    runCatching {
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)
+        )
     }
 }
 

@@ -731,4 +731,11 @@
     <string name="home_agenda_less">कम दिखाएँ</string>
     <string name="home_agenda_clear">इस सप्ताह की सूची में और कुछ नहीं है।</string>
     <string name="home_attendance_percent">%1$.1f%%</string>
+    <string name="settings_web_title">वेब पर CampusOne</string>
+    <string name="settings_web_main">आधिकारिक वेबसाइट</string>
+    <string name="settings_web_main_hint">सुविधाएँ, प्रीव्यू और डाउनलोड</string>
+    <string name="settings_web_join">अर्ली एक्सेस से जुड़ें</string>
+    <string name="settings_web_join_hint">अपडेट पाएं और फोन या ईमेल साझा करें</string>
+    <string name="settings_web_review">समीक्षा लिखें</string>
+    <string name="settings_web_review_hint">बताएं क्या अच्छा है और क्या बदलना चाहिए</string>
 </resources>
