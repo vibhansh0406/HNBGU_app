@@ -347,10 +347,10 @@ fun C1SectionHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
@@ -614,7 +614,7 @@ fun C1SurfaceCard(
     val shape = if (onClick != null && !`in`.campusone.app.ui.motion.LocalReducedMotion.current) {
         val pressed by interactionSource.collectIsPressedAsState()
         val corner by androidx.compose.animation.core.animateDpAsState(
-            if (pressed) 11.dp else 16.dp,
+            if (pressed) 14.dp else 20.dp,
             animationSpec = `in`.campusone.app.ui.motion.C1Springs.snappy(),
             label = "cardCorner"
         )
@@ -1465,7 +1465,7 @@ fun C1Button(
             onClick = { if (!loading) onClick() },
             modifier = buttonModifier,
             enabled = enabled && !loading,
-            shape = C1Radius.sm,
+            shape = C1Radius.pill,
             colors = colors,
             border = BorderStroke(C1Border.thin, MaterialTheme.colorScheme.outlineVariant),
             contentPadding = PaddingValues(horizontal = padding, vertical = C1Spacing.md),
@@ -1477,7 +1477,7 @@ fun C1Button(
             onClick = { if (!loading) onClick() },
             modifier = buttonModifier,
             enabled = enabled && !loading,
-            shape = C1Radius.sm,
+            shape = C1Radius.pill,
             colors = colors,
             contentPadding = PaddingValues(horizontal = padding, vertical = C1Spacing.md),
             interactionSource = interactionSource
@@ -1488,7 +1488,7 @@ fun C1Button(
             onClick = { if (!loading) onClick() },
             modifier = buttonModifier,
             enabled = enabled && !loading,
-            shape = C1Radius.sm,
+            shape = C1Radius.pill,
             colors = colors,
             elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
             contentPadding = PaddingValues(horizontal = padding, vertical = C1Spacing.md),

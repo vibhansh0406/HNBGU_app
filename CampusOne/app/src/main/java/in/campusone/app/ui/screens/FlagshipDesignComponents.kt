@@ -171,7 +171,7 @@ fun FlagshipAppHeader(
     ) {
         Box(
             modifier = Modifier
-                .size(36.dp)
+                .size(40.dp)
                 .clip(C1Radius.tile)
                 .background(CampusOneBrandGreen)
                 .graphicsLayer {
@@ -183,7 +183,7 @@ fun FlagshipAppHeader(
             androidx.compose.foundation.Image(
                 painter = painterResource(R.drawable.ic_campusone_c_mark),
                 contentDescription = null,
-                modifier = Modifier.size(23.dp),
+                modifier = Modifier.size(26.dp),
                 colorFilter = ColorFilter.tint(Color.White)
             )
         }
@@ -196,7 +196,7 @@ fun FlagshipAppHeader(
                 ) {
                     Text(
                         "CampusOne",
-                        style = MaterialTheme.typography.titleSmall,
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = FlagshipBrand
                     )
@@ -205,7 +205,7 @@ fun FlagshipAppHeader(
                 collapsedTitle?.let { title ->
                     Text(
                         title,
-                        style = MaterialTheme.typography.titleSmall,
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = FlagshipBrand,
                         maxLines = 1,
@@ -258,6 +258,7 @@ fun FlagshipAppHeader(
                                 .heightIn(min = 18.dp)
                                 .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.primary)
+                                .border(1.5.dp, MaterialTheme.colorScheme.background, CircleShape)
                                 .padding(horizontal = 3.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -346,9 +347,9 @@ fun FlagshipPageTitle(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Top
     ) {
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = FlagshipInk, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = FlagshipMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+            Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = FlagshipInk, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = FlagshipMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         trailing?.let { Box(modifier = Modifier.padding(start = 8.dp), contentAlignment = Alignment.CenterEnd) { it() } }
     }
@@ -399,8 +400,8 @@ fun FlagshipSectionTitle(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = FlagshipInk, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+            Text(title, style = MaterialTheme.typography.titleLarge, color = FlagshipInk, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (!subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = FlagshipMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         if (action != null && onAction != null) TextButton(onClick = onAction, modifier = Modifier.heightIn(min = C1Height.touch)) {
