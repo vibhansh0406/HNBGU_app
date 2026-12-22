@@ -40,7 +40,7 @@
   }
 
   /* ---------- Scroll reveals (enter/exit = ease-out, short) ---------- */
-  const revealSel = '#features article, .garwhal, #community article, #download .wrap > *, .faq details, .faq .label, .faq h2';
+  const revealSel = '#features article, .garwhal, #community article, #download .wrap > *, .faq details, .faq .label, .faq h2, .m-white-card, .m-attendance-card, .m-join-card, .m-stat';
   const revealEls = [...document.querySelectorAll(revealSel)];
   if (revealEls.length) {
     revealEls.forEach((el, i) => {
