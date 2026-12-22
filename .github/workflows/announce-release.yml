@@ -76,7 +76,9 @@ jobs:
                 echo "::error::Version segments exceed the supported Android versionCode range."
                 exit 1
               fi
-              CODE=$((MAJOR_NUM * 1000000 + MINOR_NUM * 1000 + PATCH_NUM))
+              # Must match release.yml exactly (incl. the 3,000,000 offset above
+              # the legacy v1.1.5 code 300002) or the in-app popup never fires.
+              CODE=$((3000000 + MAJOR_NUM * 1000000 + MINOR_NUM * 1000 + PATCH_NUM))
             fi
             MIN=""; NOTES=""; DOWN="false"
           fi
