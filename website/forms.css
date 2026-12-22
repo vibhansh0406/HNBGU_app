@@ -268,3 +268,11 @@ html:lang(hi) .step h2, html:lang(hi) #receipt h2 { letter-spacing: 0; line-heig
 html:lang(hi) .role b, html:lang(hi) legend, html:lang(hi) .field label, html:lang(hi) .role small, html:lang(hi) .list .choice > span { letter-spacing: 0; }
 html:lang(hi) .button, html:lang(hi) .back { letter-spacing: 0; }
 html:lang(hi) .status-head h1 { line-height: 1.18; }
+
+/* ---------- Reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: .001ms !important; animation-delay: 0ms !important; transition-duration: .001ms !important; }
+  /* The busy spinner is state, not decoration: keep it turning. */
+  [aria-busy="true"] .button::after { animation: spin .9s linear infinite !important; }
+}
