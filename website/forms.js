@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const $=$(q,parent=document)=>parent.querySelector(q);
+  const $=(q,parent=document)=>parent.querySelector(q);
   const all=(q,parent=document)=>[...parent.querySelectorAll(q)];
   const root=document.documentElement, titleEn=document.title, titleHi=root.dataset.titleHi;
   const mode=document.body.dataset.page, review=mode==='review', form=$('form');
