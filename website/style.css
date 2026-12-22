@@ -269,12 +269,13 @@ footer nav a:hover { color: var(--green); text-decoration: underline; text-under
   .grid { gap: 1rem; }
   .grid .lab, .grid .library { grid-column: 1 / -1; }
   .community, .dl, .faq { grid-template-columns: 1fr; gap: 2.75rem; }
+  #download .dl { grid-template-columns: 1fr; }
   .community h2 { max-width: 16em; }
   .dl-card { max-width: 36rem; }
   .place { padding-top: clamp(3.75rem, 7vw, 5.5rem); }
 }
 
-/* ---------- Small tablet / large phone (mobile site takes over at 700px) ---------- */
+/* ---------- Small tablet / large phone ---------- */
 @media (max-width: 900px) {
   .copy { width: 100%; max-width: 36rem; }
   .mountains { opacity: .62; }
@@ -282,22 +283,145 @@ footer nav a:hover { color: var(--green); text-decoration: underline; text-under
   .sky { background: radial-gradient(ellipse at 76% 44%, #befadc 0, transparent 48%), linear-gradient(116deg, #fbfcf6 30%, #ecfaf2 62%, #d7f6ec); }
 }
 
+/* ---------- Phone: one editorial page, tuned for touch ---------- */
 @media (max-width: 760px) {
-  :root { --width: 92vw; --bar: 4.5rem; }
-  .top { height: 4.5rem; }
-  .brand { font-size: 1.2rem; }
+  :root { --width: min(90%, 34rem); --bar: 4.5rem; }
+  html { scroll-padding-top: 5.25rem; }
+  body { overflow-x: clip; }
+  .block { padding: clamp(4.25rem, 15vw, 5.25rem) 0; }
+  h2 { font-size: clamp(2.15rem, 9.2vw, 2.65rem); line-height: 1.06; }
+  h3 { font-size: 1.3rem; }
+  .btn { width: 100%; min-height: 3.125rem; padding: 0 1.25rem; font-size: .9375rem; }
+  .buttons { flex-direction: column; align-items: stretch; gap: .625rem; }
+
+  /* Header: transparent over the hero, glass pill once scrolled */
+  .top { height: 4.5rem; gap: .75rem; }
+  .brand { font-size: 1.1875rem; gap: .45rem; }
   .mark { width: 1.75rem; height: 1.75rem; }
   .top-cta { display: none; }
-  .stage { padding: 6.5rem 0 5rem; }
-  .bottom { bottom: 1.25rem; }
-  .trial { grid-template-columns: 1fr; gap: 1.75rem; }
-  .trial .ring { width: min(11rem, 60%); }
-  .daily { grid-template-columns: 1fr; }
-  .day-item { grid-template-columns: 2.5rem minmax(0, 1fr); gap: .75rem; }
-  .dl-card { flex-direction: column; align-items: flex-start; }
-  .foot { flex-wrap: wrap; gap: 1rem; }
-  .foot .to-top { margin-left: auto; }
-  .fine { flex-direction: column; }
+  .lang { border-radius: 12px; }
+  .lang button { min-width: 2.75rem; height: 2.75rem; border-radius: 9px; font-size: .8125rem; }
+  .menu { width: 2.875rem; height: 2.875rem; }
+  .scrolled .top { height: 3.875rem; padding: 0 .75rem 0 1rem; }
+  .scrolled .menu { width: 2.75rem; height: 2.75rem; }
+  .open .top { height: 4.5rem; padding: 0 5vw; }
+  .open #menu { inset: 5rem 5vw auto; font-size: clamp(1.75rem, 7.2vw, 2.25rem); }
+  .open #menu a { display: inline-flex; align-items: center; min-height: 3rem; padding: .35rem 0; }
+  .open .lang button { height: 2.75rem; min-width: 2.75rem; }
+
+  /* Hero: sky, type, then the valley in its true proportions */
+  .stage { align-items: flex-start; min-height: clamp(43rem, 100svh, 54rem); padding: 6.5rem 0 4.75rem; }
+  .sky { background: radial-gradient(ellipse at 78% 30%, #befadc 0, transparent 50%), linear-gradient(165deg, #fbfcf6 20%, #ecfaf2 54%, #d7f6ec 100%); }
+  .mountains { height: clamp(10.5rem, 42vw, 15rem); opacity: 1; background-size: cover; background-position: center 70%; -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 38%, #000 100%); mask-image: linear-gradient(180deg, transparent 0%, #000 38%, #000 100%); }
+  .mountains::after { background: linear-gradient(0deg, rgba(227, 248, 235, .22), transparent 36%), linear-gradient(180deg, #f0f9f3 0%, rgba(240, 249, 243, 0) 38%); }
+  .copy { width: 100%; max-width: none; padding-top: clamp(.75rem, 6svh, 3rem); }
+  .eyebrow { margin-bottom: 1.1rem; font-size: .8125rem; }
+  h1 { font-size: clamp(2.6rem, 12.6vw, 3.5rem); line-height: 1.02; letter-spacing: -.05em; }
+  .copy p { margin: 1.1rem 0 1.6rem; max-width: 28em; font-size: 1.0625rem; line-height: 1.55; color: #365348; }
+  .copy .buttons { max-width: 24rem; }
+  .meta { margin-top: 1.15rem; font-size: .8125rem; gap: .4rem .5rem; }
+  .meta i { margin: 0 .15rem; }
+  .bottom { bottom: 1.1rem; }
+  .scroll { font-size: .8125rem; color: #f2f9f2; text-shadow: 0 1px 12px rgba(7, 40, 28, .5); }
+
+  /* A campus day, in five parts */
+  .day-grid { gap: 2.25rem; padding: clamp(4.25rem, 15vw, 5.5rem) 0; }
+  .day-lead h2 { margin: .75rem 0 1rem; font-size: clamp(2.2rem, 9.6vw, 2.75rem); }
+  .day-lead p { font-size: 1rem; }
+  .day-link { margin-top: 1.5rem; }
+  .day-item { grid-template-columns: 2.25rem minmax(0, 1fr); gap: .75rem; padding: 1.25rem 0; }
+  .day-num { padding-top: .3rem; font-size: .75rem; }
+  .day-item p { margin-top: .3rem; font-size: .9375rem; line-height: 1.55; }
+
+  /* Interactive examples */
+  #features .label, .community-copy .label { margin-bottom: .9rem; }
+  .section-sub { margin-top: .85rem; font-size: 1rem; }
+  .grid { grid-template-columns: 1fr; gap: .875rem; margin-top: 2rem; }
+  .grid article { padding: 1.5rem 1.25rem; border-radius: 20px; }
+  .grid article > p { margin: .4rem 0 1.35rem; font-size: .9375rem; }
+  .trial { grid-template-columns: 1fr; gap: 1.4rem; }
+  .trial .ring { width: 9.5rem; }
+  .ring > * { font-size: 2rem; }
+  .heat { gap: .3rem; }
+  .heat i { height: .95rem; border-radius: 3px; }
+  .trial .heat { margin-bottom: 1rem; }
+  .options { flex-wrap: nowrap; gap: .5rem; }
+  .options button { flex: 1; min-height: 3rem; padding: 0 .5rem; font-size: .875rem; }
+  .options button[data-delta="reset"] { flex: 0 0 3rem; padding: 0; }
+  .library .options { margin: 1.15rem 0 1rem; }
+  .files .row { gap: .75rem; padding: .8rem .85rem; border-radius: 14px; }
+  .row .tile { width: 2.4rem; height: 2.4rem; border-radius: .65rem; }
+  .agenda .options { margin: 1.15rem 0 1.25rem; }
+  .daily { grid-template-columns: 1fr; gap: .625rem; }
+  .daily .row { flex-direction: row; gap: .75rem; padding: .95rem 1rem; border-radius: 14px; text-align: left; }
+
+  /* Garhwal art band */
+  .garwhal { height: clamp(26rem, 112vw, 34rem); }
+  .sun { top: 40%; width: 34vw; max-width: 10rem; box-shadow: 0 0 4.5rem 2.25rem #fff9cf; }
+  .land { bottom: 0; height: 74%; background-size: cover; background-position: center 74%; -webkit-mask-image: linear-gradient(transparent, #000 28%); mask-image: linear-gradient(transparent, #000 28%); }
+  .place { padding-top: 2.75rem; }
+  .place .label { margin-bottom: .9rem; font-size: .78rem; }
+  .place h2 { font-size: clamp(2.65rem, 11.8vw, 3.5rem); line-height: 1; }
+  .place p { margin-top: .9rem; padding: 0 .25rem; font-size: .9375rem; }
+
+  /* Community */
+  .community { gap: 1.75rem; }
+  .community h2 { max-width: 14em; }
+  .community-copy p { margin-top: .85rem; font-size: 1rem; }
+  .community-links { gap: .625rem; }
+  .join-card { min-height: 5.25rem; padding: 1rem; gap: .875rem; border-radius: 18px; }
+  .join-icon { width: 2.75rem; height: 2.75rem; border-radius: 11px; }
+  .join-text b { font-size: 1rem; }
+  .join-text small { margin-top: .15rem; font-size: .8125rem; }
+
+  /* Download */
+  #download > .mark { top: auto; bottom: -4rem; right: -30%; width: 18rem; opacity: .1; }
+  #download .dl { gap: 2rem; }
+  .dl-copy .label { margin-bottom: .9rem; }
+  .dl-copy p { margin-top: 1rem; font-size: 1rem; }
+  .dl-copy .buttons { margin-top: 1.6rem; }
+  .dl-card { flex-direction: column; align-items: flex-start; gap: 1rem; padding: 1.25rem; border-radius: 20px; }
+  .dl-card img { width: 7rem; height: 7rem; padding: .45rem; border-radius: 14px; }
+  .dl-body p { margin: .35rem 0 .75rem; font-size: .875rem; }
+
+  /* FAQ */
+  .faq { gap: 1.6rem; }
+  summary { min-height: 3.5rem; padding: 1.15rem 0; font-size: 1.0625rem; }
+  details p { padding: 0 0 1.2rem; font-size: .9375rem; }
+
+  /* Footer */
+  footer { padding: 2.75rem 0 calc(2rem + env(safe-area-inset-bottom, 0px)); }
+  .foot { flex-wrap: wrap; gap: .75rem 1rem; }
+  .foot .brand { font-size: 1.125rem; }
+  .foot .mark { width: 1.7rem; height: 1.7rem; }
+  .foot .to-top { margin-left: 0; min-height: 2.75rem; white-space: nowrap; }
+  footer nav { gap: 0 1.35rem; margin: 1.25rem 0 1.4rem; }
+  footer nav a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0; }
+  .fine { flex-direction: column; gap: .4rem; padding-top: 1.15rem; font-size: .78rem; }
+}
+
+@media (max-width: 370px) {
+  .top { gap: .5rem; }
+  .brand { gap: .4rem; font-size: 1.0625rem; }
+  .top > .brand .mark { width: 1.6rem; height: 1.6rem; }
+  .top .lang button { min-width: 2.5rem; }
+  .grid article { padding: 1.3rem 1.05rem; }
+  .options button { padding: 0 .3rem; font-size: .8125rem; }
+  .join-card { padding: .9rem; gap: .75rem; }
+}
+
+@media (max-width: 760px) and (max-height: 480px) and (orientation: landscape) {
+  .stage { min-height: 0; padding: 5.5rem 0 4rem; }
+  .mountains { height: 7.5rem; }
+}
+
+/* ---------- Hindi: Devanagari needs looser leading and no negative tracking ---------- */
+html:lang(hi) :is(h1, h2, h3) { letter-spacing: 0; line-height: 1.22; }
+html:lang(hi) .day-lead h2, html:lang(hi) .place h2 { line-height: 1.18; }
+html:lang(hi) .eyebrow, html:lang(hi) .label { letter-spacing: 0; }
+@media (max-width: 760px) {
+  html:lang(hi) h1 { font-size: clamp(2.35rem, 11.2vw, 3rem); line-height: 1.18; }
+  html:lang(hi) .place h2 { font-size: clamp(2.35rem, 10.4vw, 3rem); }
 }
 
 /* ---------- Reduced motion ---------- */
@@ -305,8 +429,3 @@ footer nav a:hover { color: var(--green); text-decoration: underline; text-under
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: .001ms !important; animation-delay: 0ms !important; transition-duration: .001ms !important; }
 }
-
-/* Hindi: Devanagari needs looser leading and no negative tracking */
-html:lang(hi) :is(h1, h2, h3) { letter-spacing: 0; line-height: 1.22; }
-html:lang(hi) .day-lead h2, html:lang(hi) .place h2 { line-height: 1.18; }
-html:lang(hi) .eyebrow, html:lang(hi) .label { letter-spacing: 0; }

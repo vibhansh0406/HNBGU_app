@@ -1,11 +1,10 @@
-/* CampusOne website — desktop behaviour for the editorial page.
-   Scope: language toggle (shared with the mobile experience through
-   localStorage and the campus:language event), tablet menu overlay,
-   scrolled header pill + progress bar + active nav link, and the three
-   sample-data demos. No timelines, no idle loops, no phone choreography. */
+/* CampusOne website — behaviour for the single editorial page.
+   One responsive document at every width: language toggle (persisted in
+   localStorage), menu overlay below 1050px, scrolled header pill, reading
+   progress, active nav link, and the three sample-data demos. No timelines,
+   no idle loops, no phone choreography. */
 (() => {
   'use strict';
-  const phoneMode = matchMedia('(max-width:700px), (max-width:960px) and (max-height:540px) and (orientation:landscape)');
   const root = document.documentElement, body = document.body;
   const $ = (q, scope = document) => scope.querySelector(q);
   const all = (q, scope = document) => [...scope.querySelectorAll(q)];
@@ -25,38 +24,31 @@
   let currentLang = get('co-lang') === 'hi' ? 'hi' : 'en';
   function language(lang, persist = true) {
     currentLang = lang === 'hi' ? 'hi' : 'en';
+    root.lang = currentLang;
+    words.forEach(el => { el.textContent = el.dataset[currentLang]; });
     all('.lang button').forEach(el => el.setAttribute('aria-pressed', String(el.lang === currentLang)));
-    if (!phoneMode.matches) {
-      root.lang = currentLang;
-      words.forEach(el => { el.textContent = el.dataset[currentLang]; });
-      document.title = titles[currentLang];
-    }
+    document.title = titles[currentLang];
     if (persist) save('co-lang', currentLang);
   }
   language(currentLang, false);
-  all('.lang button').forEach(el => el.addEventListener('click', () => {
-    language(el.lang);
-    document.dispatchEvent(new CustomEvent('campus:language', { detail: currentLang }));
-  }));
-  document.addEventListener('campus:language', e => {
-    if (e.detail === currentLang) return;
-    language(e.detail);
-  });
+  all('.lang button').forEach(el => el.addEventListener('click', () => language(el.lang)));
 
-  /* ---------- Tablet menu overlay ---------- */
+  /* ---------- Menu overlay (below 1050px) ---------- */
   const toggle = $('.menu'), top = $('.top'), menuNav = $('#menu'), mainEl = $('main'), footEl = $('footer');
-  function setMenu(open) {
+  function setMenu(open, restoreFocus = false) {
     body.classList.toggle('open', open);
     toggle.setAttribute('aria-expanded', String(open));
     mainEl.inert = footEl.inert = open;
     if (open) $('a', menuNav).focus({ preventScroll: true });
+    else if (restoreFocus) toggle.focus();
   }
   toggle.addEventListener('click', () => setMenu(!body.classList.contains('open')));
-  top.addEventListener('click', e => { if (e.target.closest('a')) setMenu(false); });
+  top.addEventListener('click', e => { if (e.target.closest('a') && body.classList.contains('open')) setMenu(false); });
   document.addEventListener('keydown', e => {
-    if (phoneMode.matches) return;
-    if (e.key === 'Escape' && body.classList.contains('open')) { setMenu(false); toggle.focus(); }
+    if (e.key === 'Escape' && body.classList.contains('open')) setMenu(false, true);
   });
+  const wide = matchMedia('(min-width: 1051px)');
+  wide.addEventListener('change', e => { if (e.matches && body.classList.contains('open')) setMenu(false); });
 
   /* ---------- Header pill, progress bar, active nav link ---------- */
   const mark = $('#progress');
@@ -64,7 +56,6 @@
   let scheduled = false;
   function update() {
     scheduled = false;
-    if (phoneMode.matches) return;
     const y = scrollY;
     body.classList.toggle('scrolled', y > 24);
     const max = Math.max(1, root.scrollHeight - innerHeight);
@@ -106,12 +97,6 @@
     }));
   }
 
-  /* ---------- Mode switches ---------- */
-  phoneMode.addEventListener('change', () => {
-    if (body.classList.contains('open')) setMenu(false);
-    language(get('co-lang'), false);
-    request();
-  });
   document.fonts.ready.then(request);
   update();
 })();
