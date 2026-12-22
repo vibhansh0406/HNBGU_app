@@ -1,10 +1,13 @@
 /* CampusOne shared chrome for subpages: scrolled header pill, reading
    progress, and the full-screen menu overlay below 1050px. Mirrors the
    behaviour in motion.js on the home page. */
+/* Auto version detection: fetches latest release from /api/version and
+   updates download links + version badges on every page. */
 (() => {
   'use strict';
   const root = document.documentElement, body = document.body;
   const $ = (q, scope = document) => scope.querySelector(q);
+  const all = (q, scope = document) => [...scope.querySelectorAll(q)];
   root.classList.add('js');
 
   const top = $('.top'), toggle = $('.menu'), menu = $('#menu');
@@ -49,4 +52,44 @@
   });
   if (document.fonts) document.fonts.ready.then(request);
   update();
+
+  // ---------- Auto version + download link update ----------
+  async function refreshVersion() {
+    try {
+      const res = await fetch('/api/version?v=' + Date.now(), { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.status !== 'success') return;
+
+      const version = data.version || '';
+      const apkUrl = data.apkUrl || '';
+
+      // Update version badges
+      all('.app-version').forEach(el => {
+        el.textContent = version;
+      });
+
+      // Update download links that have data-download-url attribute
+      all('a[data-download-url]').forEach(el => {
+        if (apkUrl) el.href = apkUrl;
+      });
+
+      // Update any link pointing to github releases/latest to use the actual APK URL
+      if (apkUrl) {
+        all('a[href*="github.com/vibhansh0406/HNBGU_app/releases"]').forEach(el => {
+          el.href = apkUrl;
+        });
+      }
+    } catch {
+      // Silent fail — version update is non-critical
+    }
+  }
+
+  // Run once when DOM ready, then every 10 min to catch new releases
+  if (document.readyState === 'loading') {
+    addEventListener('DOMContentLoaded', refreshVersion);
+  } else {
+    refreshVersion();
+  }
+  setInterval(refreshVersion, 10 * 60 * 1000);
 })();
