@@ -2,6 +2,19 @@
 
 CampusOne is a campus management application built independently by students for HNB Garhwal University (HNBGU), Birla and Chauras campuses. It is not an official university product. It provides a unified platform for academic resources, attendance tracking, timetables, notices, assignments, exams, syllabus tracking, campus events, clubs, lost & found, and campus directory services.
 
+**Free Android app for HNBGU students** — attendance tracker, class timetable, official notices, notes & PYQ (previous year papers), exam dates, assignments and campus updates in one place. Works offline, in English and Hindi.
+
+[![Download latest release](https://img.shields.io/github/v/release/vibhansh0406/HNBGU_app?label=Download%20latest%20APK&color=1E634B)](https://github.com/vibhansh0406/HNBGU_app/releases/latest)
+[![Website](https://img.shields.io/badge/Website-campusone--hnbgu.vercel.app-476C78)](https://campusone-hnbgu.vercel.app/)
+[![Platform](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)](https://github.com/vibhansh0406/HNBGU_app/releases/latest)
+
+- **Website:** https://campusone-hnbgu.vercel.app/
+- **Download CampusOne (free APK):** https://github.com/vibhansh0406/HNBGU_app/releases/latest
+- **Join early access:** https://campusone-form.vercel.app/join.html
+- **Write a review:** https://campusone-form.vercel.app/app-review
+
+CampusOne is an independent student project and is not affiliated with HNB Garhwal University.
+
 ## Core Features
 
 `PRODUCT.md` defines the current product scope. Main-branch capabilities may be newer than the latest published APK. GPA/SGPA/CGPA tools and the Community feed are retired and must not be marketed or reintroduced; legacy code and archived records do not constitute active features.
