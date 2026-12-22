@@ -11,6 +11,7 @@ import `in`.campusone.app.ui.components.HubSearchEntry
 import `in`.campusone.app.ui.components.HubFeatureGroup
 import `in`.campusone.app.ui.components.HubTileItem
 import `in`.campusone.app.ui.components.LocalOpenCommandPalette
+import `in`.campusone.app.ui.navigation.MoreSubScreen
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.pdf.PdfRenderer
@@ -206,75 +207,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-enum class MoreSubScreen {
-    HUB,
-    CAMPUS_COMMUNITY,
-    COMMUNITY,
-    NOTIFICATIONS,
-    PROFILE,
-    SETTINGS,
-    NOTES_PYQ,
-    ASSIGNMENTS,
-    EXAMS_SYLLABUS,
-    EVENTS_CLUBS,
-    LOST_FOUND,
-    DIRECTORY,
-    PRIVACY_POLICY,
-    ADMIN_PANEL,
-    ADMIN_MODERATORS,
-    ADMIN_SUBJECTS,
-    ADMIN_TIMETABLE,
-    ADMIN_NOTICES,
-    ADMIN_ASSIGNMENTS,
-    ADMIN_EXAMS,
-    ADMIN_CLUBS,
-    ADMIN_EVENTS,
-    ADMIN_LOST_FOUND,
-    ADMIN_DIRECTORY,
-    ADMIN_MODERATION,
-    ACADEMIC_REVIEW_TASKS,
-    SUPER_ADMIN,
-    SUPER_ADMIN_USERS,
-    SUPER_ADMIN_ROLES,
-    SUPER_ADMIN_CONTENT,
-    SUPER_ADMIN_MODERATION,
-    SUPER_ADMIN_SETTINGS,
-    SUPER_ADMIN_AUDIT,
-    SUPER_ADMIN_ANALYTICS,
-    SUPER_ADMIN_ACADEMIC,
-    SUPER_ADMIN_MONITOR,
-    SUPER_ADMIN_PUSH_TEST,
-    SUPER_ADMIN_SECURITY
-}
-
 private val requestableRoles = listOf(UserRole.CR)
-
-/** Each sub-screen's parent for system Back navigation. Screens not listed go to HUB. */
-private val screenParent: Map<MoreSubScreen, MoreSubScreen> = mapOf(
-    MoreSubScreen.ADMIN_MODERATORS to MoreSubScreen.ADMIN_PANEL,
-    MoreSubScreen.ADMIN_SUBJECTS to MoreSubScreen.ADMIN_PANEL,
-    MoreSubScreen.ADMIN_TIMETABLE to MoreSubScreen.ADMIN_PANEL,
-    MoreSubScreen.ADMIN_NOTICES to MoreSubScreen.ADMIN_PANEL,
-    MoreSubScreen.ADMIN_ASSIGNMENTS to MoreSubScreen.ADMIN_PANEL,
-    MoreSubScreen.ADMIN_EXAMS to MoreSubScreen.ADMIN_PANEL,
-    MoreSubScreen.ADMIN_CLUBS to MoreSubScreen.ADMIN_PANEL,
-    MoreSubScreen.ADMIN_EVENTS to MoreSubScreen.ADMIN_PANEL,
-    MoreSubScreen.ADMIN_LOST_FOUND to MoreSubScreen.ADMIN_PANEL,
-    MoreSubScreen.ADMIN_DIRECTORY to MoreSubScreen.ADMIN_PANEL,
-    MoreSubScreen.ADMIN_MODERATION to MoreSubScreen.ADMIN_PANEL,
-    MoreSubScreen.ACADEMIC_REVIEW_TASKS to MoreSubScreen.HUB,
-    MoreSubScreen.SUPER_ADMIN_USERS to MoreSubScreen.SUPER_ADMIN,
-    MoreSubScreen.SUPER_ADMIN_ROLES to MoreSubScreen.SUPER_ADMIN,
-    MoreSubScreen.SUPER_ADMIN_CONTENT to MoreSubScreen.SUPER_ADMIN,
-    MoreSubScreen.SUPER_ADMIN_MODERATION to MoreSubScreen.SUPER_ADMIN,
-    MoreSubScreen.SUPER_ADMIN_SETTINGS to MoreSubScreen.SUPER_ADMIN,
-    MoreSubScreen.SUPER_ADMIN_AUDIT to MoreSubScreen.SUPER_ADMIN,
-    MoreSubScreen.SUPER_ADMIN_ANALYTICS to MoreSubScreen.SUPER_ADMIN,
-    MoreSubScreen.SUPER_ADMIN_ACADEMIC to MoreSubScreen.SUPER_ADMIN,
-    MoreSubScreen.SUPER_ADMIN_MONITOR to MoreSubScreen.SUPER_ADMIN,
-    MoreSubScreen.SUPER_ADMIN_PUSH_TEST to MoreSubScreen.SUPER_ADMIN,
-    MoreSubScreen.SUPER_ADMIN_SECURITY to MoreSubScreen.SUPER_ADMIN
-)
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -314,7 +247,7 @@ private fun MoreHubBody(
         adminState.identity.isOwner,
         uiState.profile.role
     ) {
-        if ((activeScreen == MoreSubScreen.ACADEMIC_REVIEW_TASKS || activeScreen.name.startsWith("SUPER_ADMIN")) && !adminState.identityLoaded) {
+        if ((activeScreen == MoreSubScreen.ACADEMIC_REVIEW_TASKS || activeScreen.isSuperAdminSection) && !adminState.identityLoaded) {
             return@LaunchedEffect
         }
         if (activeScreen == MoreSubScreen.ACADEMIC_REVIEW_TASKS) {
@@ -325,11 +258,11 @@ private fun MoreHubBody(
                 else -> onNavigate(MoreSubScreen.HUB)
             }
         }
-        if (!adminState.identity.isOwner && activeScreen.name.startsWith("SUPER_ADMIN")) {
+        if (!adminState.identity.isOwner && activeScreen.isSuperAdminSection) {
             onNavigate(MoreSubScreen.HUB)
         }
         if (
-            activeScreen.name.startsWith("ADMIN_") &&
+            activeScreen.isAdminSection &&
             !adminState.identity.isOwner &&
             uiState.profile.role != UserRole.ADMIN &&
             !(uiState.profile.role == UserRole.MODERATOR && uiState.profile.isModeratorApproved)
@@ -740,7 +673,7 @@ private fun MoreHubBody(
                 Column(modifier = Modifier) {
                     FlagshipSubHeader(
                         title = moduleTitle,
-                        onBack = { onNavigate(screenParent[activeScreen] ?: MoreSubScreen.HUB) },
+                        onBack = { onNavigate(activeScreen.parent) },
                         subtitle = moduleSubtitle
                     )
                 }
@@ -941,12 +874,12 @@ fun MoreHubScreen(
         }
     }
     BackHandler(enabled = activeScreen != MoreSubScreen.HUB) {
-        onNavigate(screenParent[activeScreen] ?: MoreSubScreen.HUB)
+        onNavigate(activeScreen.parent)
     }
     AnimatedContent(
         targetState = activeScreen,
         transitionSpec = sharedAxisX { from, to ->
-            to != MoreSubScreen.HUB && screenParent[from] != to
+            to != MoreSubScreen.HUB && from.parent != to
         },
         label = "moreHub"
     ) { screen ->

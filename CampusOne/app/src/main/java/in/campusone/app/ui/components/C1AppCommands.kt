@@ -19,7 +19,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import `in`.campusone.app.R
-import `in`.campusone.app.ui.screens.MoreSubScreen
+import `in`.campusone.app.ui.navigation.MoreSubScreen
 
 /**
  * Student-level destinations only. Admin, moderator and super-admin screens are
