@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://campusone-hnbgu.vercel.app/sitemap.xml
+Sitemap: https://campusonehnbgu.pages.dev/sitemap.xml

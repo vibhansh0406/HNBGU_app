@@ -1,0 +1,46 @@
+name: Deploy website to Cloudflare Pages
+
+# Production site lives on Cloudflare Pages project "campusonehnbgu"
+# (https://campusonehnbgu.pages.dev). Deploy root is website/ in this repo.
+# Form endpoints are Pages Functions under website/functions/ writing to
+# Supabase with the service-role key (set as Pages secrets below, never in code).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "website/**"
+      - ".github/workflows/deploy-web.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-web-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set Pages secrets (Supabase form writes)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          printf '{"SUPABASE_URL":"%s","SUPABASE_SERVICE_ROLE_KEY":"%s"}' "$SUPABASE_URL" "$SUPABASE_SERVICE_ROLE_KEY" > /tmp/pages-secrets.json
+          npx --yes wrangler@4 pages secret bulk /tmp/pages-secrets.json --project-name campusonehnbgu
+          rm -f /tmp/pages-secrets.json
+
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy website --project-name campusonehnbgu --branch main --commit-dirty=true
