@@ -318,6 +318,7 @@ class MainActivity : AppCompatActivity() {
                         onStartUpdate = { apkUpdateManager.startDownload(updateStatus.url, updateStatus.versionCode) },
                         onInstallUpdate = { apkUpdateManager.install() },
                         onCancelDownload = { apkUpdateManager.cancelDownload() },
+                        onOpenInBrowser = { openUpdateUrl(updateStatus.url) },
                         onDismissUpdate = { code -> appConfigRepository.dismissOptionalUpdate(code) },
                         onRetry = { lifecycleScope.launch { appConfigRepository.refresh(force = true) } }
                     ) { CampusOneRoot(
@@ -393,6 +394,19 @@ class MainActivity : AppCompatActivity() {
             ).orEmpty()
             apkUpdateManager.handleInstallStatus(status, statusMessage)
             android.util.Log.i("CampusOneUpdater", "PackageInstaller status: $status $statusMessage")
+        }
+    }
+
+    /** Fallback when the in-app download fails: open the official release page. */
+    private fun openUpdateUrl(url: String) {
+        if (!UpdatePolicy.isSafeUpdateUrl(url)) return
+        try {
+            startActivity(
+                Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                    .addCategory(Intent.CATEGORY_BROWSABLE)
+            )
+        } catch (_: android.content.ActivityNotFoundException) {
+            android.widget.Toast.makeText(this, getString(R.string.update_no_browser), android.widget.Toast.LENGTH_LONG).show()
         }
     }
 
