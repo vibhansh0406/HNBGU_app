@@ -179,3 +179,62 @@
 /* Desktop phone mock: product content only, no OS chrome */
 #home .phone .status,
 #home .phone .tabs { display: none !important; }
+
+/* ---------- No app preview anywhere: content, not device mockups ---------- */
+@media (min-width: 961px) {
+  #home .rig,
+  #home .orbit,
+  .showcase .demo { display: none !important; }
+  .motion #home { height: auto !important; min-height: 0 !important; }
+  #home .stage {
+    position: relative !important;
+    height: auto !important;
+    min-height: 0 !important;
+    padding: 150px 0 90px;
+  }
+  #home .copy { max-width: 1120px; opacity: 1 !important; transform: none !important; }
+  #home .copy h1 { font-size: clamp(3rem, 6.5vw, 6.25rem); line-height: 1.02; }
+  .showcase .slides article {
+    position: static !important;
+    opacity: 1 !important;
+    transform: none !important;
+    margin: 0 0 36px;
+  }
+  .showcase .chapters, .showcase .controls { display: none !important; }
+}
+
+/* Mobile: editorial sections, no app tabs / app-card mimicry */
+.m-site .m-feature-tabs { display: none !important; }
+.m-site .m-feature-detail {
+  border-top: 1px solid var(--m-line);
+  margin-top: 30px;
+  padding-top: 24px;
+}
+.m-site .m-white-card,
+.m-site .m-attendance-card {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 20px 2px;
+}
+.m-site .m-stat,
+.m-site .m-join-card,
+.m-site .m-sample-row {
+  background: #ffffff;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border: 1px solid var(--m-line);
+  border-radius: 16px;
+  box-shadow: none;
+}
+.m-site .m-next-class {
+  background: #e6f0e8;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border: 1px solid var(--m-line);
+  border-radius: 18px;
+  box-shadow: none;
+}
