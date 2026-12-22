@@ -1,6 +1,6 @@
 // GET /api/submissions — all early-access applications + app reviews.
 // Used by the submissions review page so the core team can shortlist applicants.
-import { guard, json, s } from '../_lib/formkit.js';
+import { json, s } from '../_lib/formkit.js';
 
 async function fetchAll(env, table) {
   const res = await fetch(
@@ -20,8 +20,9 @@ export async function onRequest(context) {
   if (context.request.method !== 'GET') {
     return json({ status: 'error', message: 'Invalid request.' }, 405);
   }
-  const g = await guard(context.request, context.env);
-  if (g.error) return g.error;
+  if (!context.env.SUPABASE_URL || !context.env.SUPABASE_SERVICE_ROLE_KEY) {
+    return json({ status: 'error', message: 'Server not configured.' }, 500);
+  }
 
   const [joins, reviews] = await Promise.all([
     fetchAll(context.env, 'public_early_access_submissions'),
