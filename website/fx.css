@@ -238,3 +238,19 @@
   border-radius: 18px;
   box-shadow: none;
 }
+
+/* ---------- Spacing rhythm (desktop unslop + mobile breathing) ---------- */
+@media (min-width: 961px) {
+  #home .stage { padding: 118px 0 72px; }
+  #home .copy { max-width: 980px; }
+  #experience .slides article { margin: 0 0 44px; }
+  #experience .slides article + article {
+    border-top: 1px solid rgba(23, 56, 44, 0.12);
+    padding-top: 40px;
+  }
+}
+.m-site .m-view + .m-view { margin-top: 44px; }
+.m-site .m-feature-detail { margin-top: 36px; padding-top: 28px; }
+.m-site .m-dashboard { margin-top: 26px; }
+.m-site .m-stat-grid { gap: 12px; }
+.m-site .m-join-list { gap: 14px; }
