@@ -7,5 +7,5 @@
 - Join early access: https://campusonehnbgu.pages.dev/early-access
 - Write a review: https://campusonehnbgu.pages.dev/app-review
 - System status: https://campusonehnbgu.pages.dev/status
-- Submissions review: https://campusonehnbgu.pages.dev/submissions
+
 - Source code: https://github.com/vibhansh0406/HNBGU_app
