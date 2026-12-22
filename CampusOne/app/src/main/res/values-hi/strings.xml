@@ -738,4 +738,6 @@
     <string name="settings_web_join_hint">अपडेट पाएं और फोन या ईमेल साझा करें</string>
     <string name="settings_web_review">समीक्षा लिखें</string>
     <string name="settings_web_review_hint">बताएं क्या अच्छा है और क्या बदलना चाहिए</string>
+    <string name="settings_web_status">सिस्टम स्थिति</string>
+    <string name="settings_web_status_hint">देखें कौन सी सेवा चालू है</string>
 </resources>
