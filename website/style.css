@@ -71,6 +71,9 @@ header { position: fixed; inset: 0 0 auto; z-index: 40; pointer-events: none; }
 #menu a:hover::after, #menu a.active::after { transform: scaleX(1); }
 .lang { display: flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid rgba(21, 60, 48, .16); border-radius: 10px; flex: none; }
 .lang button { min-width: 2.375rem; height: 2rem; padding: 0 .5rem; border-radius: 7px; font-size: .78rem; font-weight: 650; line-height: 1; color: #3d5a4f; }
+@media (min-width: 761px) {
+  .lang button { min-width: 2.75rem; height: 2.75rem; }
+}
 .lang [aria-pressed="true"] { background: #e3ede1; color: var(--green); box-shadow: inset 0 0 0 1px rgba(21, 90, 56, .14); }
 .top .btn { min-height: 2.625rem; padding: 0 1.125rem; font-size: .8125rem; }
 .menu { display: none; }
