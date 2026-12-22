@@ -99,4 +99,30 @@
 
   document.fonts.ready.then(request);
   update();
+
+  /* ---------- Auto version + download link update ---------- */
+  async function refreshVersion() {
+    try {
+      const res = await fetch('/api/version?v=' + Date.now(), { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.status !== 'success') return;
+
+      const version = data.version || '';
+      const apkUrl = data.apkUrl || '';
+
+      all('.app-version').forEach(el => { el.textContent = version; });
+      if (apkUrl) {
+        all('a[data-download-url]').forEach(el => { el.href = apkUrl; });
+        all('a[href*="github.com/vibhansh0406/HNBGU_app/releases"]').forEach(el => { el.href = apkUrl; });
+      }
+    } catch {}
+  }
+
+  if (document.readyState === 'loading') {
+    addEventListener('DOMContentLoaded', refreshVersion);
+  } else {
+    refreshVersion();
+  }
+  setInterval(refreshVersion, 10 * 60 * 1000);
 })();
