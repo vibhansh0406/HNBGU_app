@@ -1,0 +1,36 @@
+# CampusOne website — Cloudflare Pages deployment
+
+Production: https://campusonehnbgu.pages.dev (Pages project `campusonehnbgu`).
+Deploy root is this `website/` folder. CI (`.github/workflows/deploy-web.yml`)
+deploys on every push to `main` touching `website/**`, after setting the
+Pages secrets `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` from repo secrets.
+
+Manual deploy:
+
+```bash
+npx wrangler@4 pages deploy website --project-name campusonehnbgu --branch main
+```
+
+## Routes
+
+- `/` main website (index.html)
+- `/form` forms hub (form.html)
+- `/early-access` early-access application (early-access.html, POST /api/submit)
+- `/app-review` app review (app-review.html, POST /api/app-review)
+- `/status` status page (status.html + status.js, data via /status/api/status
+  proxying the existing campusone-status Worker)
+- `/submitted` submission receipt (submitted.html)
+
+Pages Functions live in `functions/`:
+`api/submit.js`, `api/app-review.js` (shared logic in `_lib/formkit.js`,
+writes to `public_early_access_submissions` / `public_app_reviews` with the
+service-role key; RLS enabled with no public policies),
+`status/api/status.js` (proxy to the status Worker).
+
+## Rollback
+
+List deployments: `npx wrangler@4 pages deployment list --project-name campusonehnbgu`
+Roll back in the Cloudflare dashboard (Pages project → Deployments → previous
+deployment → Rollback), or redeploy the previous commit's `website/` tree.
+The previous Vercel deployments stay untouched until Cloudflare cutover is
+accepted; DNS/canonical domains can be moved back by redeploying there.
