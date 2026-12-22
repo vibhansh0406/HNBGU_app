@@ -11,7 +11,7 @@
   const featureButtons = all('[data-m-feature]');
   const featurePanels = all('[data-m-panel]');
   const validViews = new Set(views.map(el => el.dataset.mView));
-  const validFeatures = new Set(featureButtons.map(el => el.dataset.mFeature));
+  const validFeatures = new Set(featurePanels.map(el => el.dataset.mPanel));
   const desktopAnchors = {home:'home',experience:'explore',features:'explore',community:'join',download:'install',faq:'install',main:'home'};
   const mobileAnchors = {home:'home',explore:'experience',join:'community',install:'download'};
   const words = all('[data-m-hi]');
@@ -64,13 +64,13 @@
   }
   function showFeature(key, motion = false) {
     if (!validFeatures.has(key)) key = 'attendance';
-    if (key === currentFeature && featurePanels.every(el => el.hidden === (el.dataset.mPanel !== key))) return;
+    const changed = key !== currentFeature;
     currentFeature = key;
     featureButtons.forEach(el => el.setAttribute('aria-pressed', String(el.dataset.mFeature === key)));
     featurePanels.forEach(el => {
       const selected = el.dataset.mPanel === key;
       el.hidden = false; // stacked page: every feature section stays visible
-      if (selected && motion) animate(el);
+      if (selected && motion && changed) animate(el);
     });
   }
   function parseRoute() {
@@ -95,13 +95,6 @@
       else el.removeAttribute('aria-current');
     });
     currentView = view;
-    if(view==='explore'){
-      const rail=q('.m-feature-tabs'), selected=q('[data-m-feature="'+feature+'"]');
-      if(selected && rail.clientWidth){
-        const a=selected.getBoundingClientRect(), r=rail.getBoundingClientRect();
-        if(a.left<r.left||a.right>r.right)rail.scrollTo({left:rail.scrollLeft+a.left-r.left,behavior:'instant'});
-      }
-    }
     focusAfterRoute = false;
   }
   function navigate(view, feature) {
@@ -169,23 +162,6 @@
       all('[data-m-study-panel]').forEach(el => {el.hidden = el.dataset.mStudyPanel !== value;});
     }
   });
-  let touchStart = null;
-  q('#m-explore').addEventListener('touchstart', e => {
-    if (e.touches.length === 1 && !e.target.closest('button,a,summary,.m-feature-tabs')) {
-      touchStart = {x:e.touches[0].clientX,y:e.touches[0].clientY};
-    } else touchStart = null;
-  },{passive:true});
-  q('#m-explore').addEventListener('touchcancel', () => {touchStart=null;},{passive:true});
-  q('#m-explore').addEventListener('touchend', e => {
-    if (!touchStart) return;
-    const touch=e.changedTouches[0];
-    const dx=touch.clientX-touchStart.x, dy=touch.clientY-touchStart.y;
-    touchStart=null;
-    if (Math.abs(dx)<65 || Math.abs(dx)<Math.abs(dy)*1.6) return;
-    const keys=[...validFeatures];
-    const next=keys[keys.indexOf(currentFeature)+(dx<0?1:-1)];
-    if(next) navigate('explore',next);
-  },{passive:true});
   addEventListener('popstate',() => route());
   addEventListener('hashchange',() => route());
   document.addEventListener('campus:language', e => {if(!phone.matches)language(e.detail);});
