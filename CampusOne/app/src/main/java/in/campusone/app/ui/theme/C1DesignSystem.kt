@@ -140,7 +140,7 @@ object C1Radius {
     val circle = RoundedCornerShape(50)
 
     /** Grouping surfaces: cards, sheets and list containers. */
-    val card = RoundedCornerShape(16.dp)
+    val card = RoundedCornerShape(20.dp)
 
     /** Interactive controls: buttons, inputs and dropdown surfaces. */
     val control = RoundedCornerShape(12.dp)
@@ -322,10 +322,10 @@ val LightSemanticColors = C1SemanticColors(
     onError = Color.White,
     errorContainer = Color(0xFFFBE5E2),
     onErrorContainer = Color(0xFF4A0E08),
-    background = Color(0xFFF9FAF5),
-    onBackground = Color(0xFF1A1C19),
+    background = Color(0xFFF6F7F2),
+    onBackground = Color(0xFF17231F),
     surface = Color.White,
-    onSurface = Color(0xFF1A1C19),
+    onSurface = Color(0xFF17231F),
     surfaceVariant = Color(0xFFEAF0E9),
     onSurfaceVariant = Color(0xFF53665A),
     outline = Color(0xFFCED7CE),
