@@ -785,4 +785,14 @@
     <string name="home_agenda_less">Show less</string>
     <string name="home_agenda_clear">Nothing else on your agenda.</string>
     <string name="home_attendance_percent">%1$.1f%%</string>
+    <string name="settings_web_title">CampusOne on the web</string>
+    <string name="settings_web_main">Official website</string>
+    <string name="settings_web_main_hint">Features, preview and download</string>
+    <string name="settings_web_join">Join early access</string>
+    <string name="settings_web_join_hint">Get updates and share your phone or email</string>
+    <string name="settings_web_review">Write a review</string>
+    <string name="settings_web_review_hint">Tell us what works and what should change</string>
+    <string name="url_official_website">https://campusone-hnbgu.vercel.app/</string>
+    <string name="url_early_access_form">https://campusone-form.vercel.app/join.html</string>
+    <string name="url_app_review_form">https://campusone-form.vercel.app/app-review</string>
 </resources>
