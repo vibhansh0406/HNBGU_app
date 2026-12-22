@@ -1,5 +1,6 @@
 package `in`.campusone.app.ui.screens
 
+import `in`.campusone.app.ui.navigation.MoreSubScreen
 import `in`.campusone.app.ui.theme.c1ScreenBackground
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -46,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight

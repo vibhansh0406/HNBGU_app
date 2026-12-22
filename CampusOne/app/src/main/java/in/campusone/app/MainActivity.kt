@@ -121,7 +121,8 @@ import `in`.campusone.app.ui.screens.BrandSignIn
 import `in`.campusone.app.ui.screens.AttendanceHubScreen
 import `in`.campusone.app.ui.screens.HomeScreen
 import `in`.campusone.app.ui.screens.MoreHubScreen
-import `in`.campusone.app.ui.screens.MoreSubScreen
+import `in`.campusone.app.ui.navigation.BottomNavTab
+import `in`.campusone.app.ui.navigation.MoreSubScreen
 import `in`.campusone.app.ui.screens.NoticeBoardScreen
 import `in`.campusone.app.ui.screens.OnboardingScreen
 import `in`.campusone.app.ui.screens.TimetableScreen
@@ -137,10 +138,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
-
-enum class BottomNavTab {
-    HOME, ATTENDANCE, TIMETABLE, NOTICES, MORE
-}
 
 @AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
@@ -463,6 +460,7 @@ fun CampusOneRoot(
     val timetableRefreshing by coreViewModel.timetableRefreshing.collectAsStateWithLifecycle()
     val unreadNotifications by communityViewModel.unreadNotificationCount.collectAsStateWithLifecycle()
 
+
     LaunchedEffect(Unit) {
         coreViewModel.uiMessages.collect { msg ->
             snackbarHostState.showSnackbar(msg)
@@ -601,14 +599,14 @@ fun CampusOneRoot(
                 .fillMaxSize()
                 .c1GlobalShortcuts(
                     onPalette = { paletteOpen = true },
-                    onTab = { currentTab = BottomNavTab.entries[it] }
+                    onTab = { BottomNavTab.fromIndex(it)?.let { tab -> currentTab = tab } }
                 )
         ) {
             if (railMode) {
                 C1NavRail(
                     destinations = navDestinations,
                     selectedIndex = currentTab.ordinal,
-                    onSelect = { currentTab = BottomNavTab.entries[it] },
+                    onSelect = { BottomNavTab.fromIndex(it)?.let { tab -> currentTab = tab } },
                     searchLabel = stringResource(R.string.cmd_open),
                     onSearch = { paletteOpen = true }
                 )
@@ -622,7 +620,7 @@ fun CampusOneRoot(
                         C1BottomBar(
                             destinations = navDestinations,
                             selectedIndex = currentTab.ordinal,
-                            onSelect = { currentTab = BottomNavTab.entries[it] }
+                            onSelect = { BottomNavTab.fromIndex(it)?.let { tab -> currentTab = tab } }
                         )
                     }
                 }
@@ -782,7 +780,7 @@ fun CampusOneRoot(
             C1CommandPalette(
                 commands = rememberAppCommands(
                     showShortcuts = railMode,
-                    onTab = { currentTab = BottomNavTab.entries[it] },
+                    onTab = { BottomNavTab.fromIndex(it)?.let { tab -> currentTab = tab } },
                     onMore = {
                         pendingMoreScreen = it
                         currentTab = BottomNavTab.MORE
