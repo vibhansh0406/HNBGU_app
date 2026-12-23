@@ -74,6 +74,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import `in`.campusone.app.BuildConfig
 import `in`.campusone.app.domain.model.HnbguAcademicCatalog
 import `in`.campusone.app.domain.model.UserProfile
+import `in`.campusone.app.domain.model.UserRole
 import `in`.campusone.app.ui.components.C1SectionHeader
 import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.C1TextField
@@ -121,6 +122,14 @@ fun SettingsScreen(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
+    val roleLabel = stringResource(
+        when (profile.role) {
+            UserRole.STUDENT -> R.string.role_student
+            UserRole.CR -> R.string.role_cr
+            UserRole.MODERATOR -> R.string.role_moderator
+            UserRole.ADMIN -> R.string.role_admin
+        }
+    )
 
     LazyColumn(
             modifier = Modifier
@@ -171,7 +180,7 @@ fun SettingsScreen(
                                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f)
                                 )
                                 Text(
-                                    profile.role.name.replace("_", " "),
+                                    roleLabel,
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
