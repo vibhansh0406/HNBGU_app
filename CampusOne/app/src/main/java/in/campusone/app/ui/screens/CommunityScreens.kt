@@ -263,7 +263,7 @@ private fun CommunityFeed(
                     Text(
                         text = stringResource(R.string.community_title),
                         style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.semantics { heading() }
                     )
@@ -368,7 +368,7 @@ private fun CommunityFeed(
                     stringResource(R.string.community_tab_discussions)
                 },
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.SemiBold
             )
             C1Button(
                 text = stringResource(R.string.community_new_post),
@@ -460,7 +460,7 @@ private fun CommunityPostCard(
                 Text(
                     text = post.title,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -549,7 +549,7 @@ private fun CommunityPostDetail(
                     Text(
                         text = stringResource(R.string.community_tab_discussions),
                         style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
         }
@@ -580,7 +580,7 @@ private fun CommunityPostDetail(
                         Text(
                             text = post.title,
                             style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                         Text(text = post.body, style = MaterialTheme.typography.bodyLarge)
                         Row(
@@ -616,7 +616,7 @@ private fun CommunityPostDetail(
                 Text(
                     text = stringResource(R.string.community_comments),
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold
                 )
             }
             if (comments.isEmpty()) {
@@ -726,7 +726,7 @@ private fun AuthorRow(name: String, role: UserRole, createdAt: Long, isOwn: Bool
             Text(
                 text = if (isOwn) stringResource(R.string.community_author_you) else name,
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.SemiBold
             )
             Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
                 if (role != UserRole.STUDENT) {
@@ -923,7 +923,7 @@ fun NotificationsScreen(
                     Text(
                         text = stringResource(R.string.notifications_title),
                         style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                         Text(
@@ -995,7 +995,7 @@ private fun NotificationRow(notification: AppNotification, onClick: () -> Unit) 
                 Text(
                     text = notification.title,
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f)
                 )
                 if (!notification.isRead) {
@@ -1092,7 +1092,7 @@ fun StudentProfileScreen(
                     fontSize = 24
                 )
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                    Text(profile.name.ifBlank { "CampusOne student" }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(profile.name.ifBlank { "CampusOne student" }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(profile.email, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     C1StatusChip(
                         text = profile.role.name.lowercase().replaceFirstChar { it.uppercase() },

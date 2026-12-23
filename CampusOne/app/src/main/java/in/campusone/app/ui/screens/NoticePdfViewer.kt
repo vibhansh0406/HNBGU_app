@@ -204,7 +204,7 @@ fun NoticePdfViewerDialog(
                         text = title,
                         modifier = Modifier.weight(1f).semantics { heading() },
                         style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 2
                     )
                     IconButton(onClick = { saveLauncher.launch(title.replace(Regex("[^A-Za-z0-9 _-]"), "_").take(70).trim().ifBlank { "HNBGU_notice" } + ".pdf") }) {

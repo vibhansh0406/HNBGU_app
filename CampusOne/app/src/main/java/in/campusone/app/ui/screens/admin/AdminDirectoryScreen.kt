@@ -64,13 +64,13 @@ fun AdminDirectoryScreen(
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column {
-                                Text(text = contact.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text(text = contact.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                 Text(text = contact.designation, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(text = contact.department, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(text = contact.officeLocation, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Column(horizontalAlignment = Alignment.End) {
-                                Text(text = contact.phone, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = extendedColors.brandForeground)
+                                Text(text = contact.phone, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = extendedColors.brandForeground)
                                 Icon(Icons.Default.Call, contentDescription = "Call", tint = extendedColors.brandForeground)
                             }
                         }

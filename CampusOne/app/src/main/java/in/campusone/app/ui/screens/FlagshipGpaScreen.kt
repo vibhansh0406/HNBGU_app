@@ -110,7 +110,7 @@ fun FlagshipGpaCalculatorScreen(
             item {
                 FlagshipCard(containerColor = MaterialTheme.colorScheme.primaryContainer) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Baseline standing", modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold, color = GpaInk)
+                        Text("Baseline standing", modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold, color = GpaInk)
                         FlagshipPill(if (past.isNotEmpty()) past.size.toString() + " saved semesters" else "Awaiting history")
                     }
                     Spacer(Modifier.height(10.dp))
@@ -143,7 +143,7 @@ fun FlagshipGpaCalculatorScreen(
                     Spacer(Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Equivalent percentage", modifier = Modifier.weight(1f), fontSize = 11.sp, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        Text(current.formattedPercentage, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Text(current.formattedPercentage, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
                     }
                 }
             }
@@ -168,7 +168,7 @@ fun FlagshipGpaCalculatorScreen(
                     FlagshipSectionTitle("Target CGPA planner", "What grade point do you need in upcoming credits?")
                     Spacer(Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Target " + String.format(Locale.getDefault(), "%.2f", uiState.targetCgpaInput), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = GpaGreen, modifier = Modifier.weight(1f))
+                        Text("Target " + String.format(Locale.getDefault(), "%.2f", uiState.targetCgpaInput), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = GpaGreen, modifier = Modifier.weight(1f))
                         Text(uiState.upcomingCreditsInput.toString() + " upcoming credits", fontSize = 10.sp, color = GpaMuted)
                     }
                     Slider(
@@ -187,7 +187,7 @@ fun FlagshipGpaCalculatorScreen(
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Semester " + uiState.profile.semester + " course matrix", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = GpaInk)
+                        Text("Semester " + uiState.profile.semester + " course matrix", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = GpaInk)
                         Text(uiState.gpaCourses.size.toString() + " subjects · " + uiState.gpaCourses.sumOf { it.credits } + " credits entered", fontSize = 11.sp, color = GpaMuted)
                     }
                     Button(onClick = { showAdd = true }, shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)) {
@@ -200,7 +200,7 @@ fun FlagshipGpaCalculatorScreen(
             if (uiState.gpaCourses.isEmpty()) {
                 item {
                     FlagshipCard {
-                        Text("No semester subjects entered", fontWeight = FontWeight.Bold, color = GpaInk)
+                        Text("No semester subjects entered", fontWeight = FontWeight.SemiBold, color = GpaInk)
                         Text("Add your current subjects and credit values. The projection updates as you change grades.", fontSize = 12.sp, color = GpaMuted)
                         Spacer(Modifier.height(8.dp))
                         FlagshipPrimaryButton("Add first subject", onClick = { showAdd = true }, modifier = Modifier.fillMaxWidth())
@@ -228,7 +228,7 @@ fun FlagshipGpaCalculatorScreen(
                             row.forEach { pair ->
                                 Surface(modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(8.dp)) {
                                     Column(modifier = Modifier.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text(pair.second.toString(), fontWeight = FontWeight.Bold, fontSize = 15.sp, color = GpaGreen)
+                                        Text(pair.second.toString(), fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = GpaGreen)
                                         Text(pair.first.substringBefore(" "), fontSize = 9.sp, color = GpaMuted)
                                     }
                                 }
@@ -333,11 +333,11 @@ private fun FlagshipCourseGradeCard(
     FlagshipCard(contentPadding = PaddingValues(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(course.subjectCode, fontSize = 10.sp, color = extendedColors.info, fontWeight = FontWeight.Bold)
+                Text(course.subjectCode, fontSize = 10.sp, color = extendedColors.info, fontWeight = FontWeight.SemiBold)
                 Text(course.subjectName, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = GpaInk)
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text(String.format(Locale.getDefault(), "%.1f", course.gradePoint), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = GpaGreen)
+                Text(String.format(Locale.getDefault(), "%.1f", course.gradePoint), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = GpaGreen)
                 Text("Grade point", fontSize = 9.sp, color = GpaMuted)
             }
         }

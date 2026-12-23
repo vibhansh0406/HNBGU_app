@@ -67,7 +67,7 @@ fun AdminClubsScreen(
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column {
-                                Text(text = "${club.logoEmojiOrUrl}  ${club.name}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text(text = "${club.logoEmojiOrUrl}  ${club.name}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                 Text(text = club.category, style = MaterialTheme.typography.bodyMedium, color = extendedColors.brandForeground)
                                 Text(text = "${club.memberCount} members • ${club.adminName}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 if (club.description.isNotBlank()) {

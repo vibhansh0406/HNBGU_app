@@ -214,7 +214,7 @@ private fun RailSlot(
                             Text(
                                 text = if (destination.badgeCount > 9) "9+" else destination.badgeCount.toString(),
                                 style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }

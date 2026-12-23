@@ -55,7 +55,7 @@ private fun SecurityInboxContent(viewModel: AdminViewModel) {
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Text(stringResource(R.string.owner_security_inbox), style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold)
+                fontWeight = FontWeight.SemiBold)
             Text(stringResource(R.string.owner_security_description), style = MaterialTheme.typography.bodyMedium)
             TextButton(onClick = { refresh++ }, enabled = !busy) { Text(stringResource(R.string.home_retry)) }
         }

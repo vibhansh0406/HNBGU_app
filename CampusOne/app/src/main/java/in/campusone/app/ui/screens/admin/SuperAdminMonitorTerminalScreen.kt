@@ -98,7 +98,7 @@ fun SuperAdminMonitorTerminalScreen(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("HNBGU Monitor", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("HNBGU Monitor", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                     Text(
                         "Execution terminal · auto-refresh every 30 seconds",
                         style = MaterialTheme.typography.bodySmall,
@@ -143,7 +143,7 @@ fun SuperAdminMonitorTerminalScreen(
 
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.monitor_review_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.monitor_review_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 if (state.ownerReviewError) {
                     Text(stringResource(R.string.monitor_review_unavailable),
                         color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -189,13 +189,13 @@ fun SuperAdminMonitorTerminalScreen(
 
         selectedRun?.let { run ->
             item {
-                Text("THIS RUN", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                Text("THIS RUN", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                 MetricRows(run)
             }
 
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Run history", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("Run history", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     state.monitorRuns.take(12).forEach { history ->
                         val id = history.text("id")
                         ElevatedCard(
@@ -233,7 +233,7 @@ fun SuperAdminMonitorTerminalScreen(
                                 Text(
                                     "${history.int("notices_new")} new",
                                     style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             }
                         }
@@ -243,7 +243,7 @@ fun SuperAdminMonitorTerminalScreen(
 
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Execution timeline", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("Execution timeline", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     if (state.monitorEvents.isEmpty()) {
                         Text("No event logs were recorded for this run.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
@@ -262,7 +262,7 @@ fun SuperAdminMonitorTerminalScreen(
 
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Document intelligence trace", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("Document intelligence trace", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(
                         "Each source item shows the parser decision, importance, notification rule and audience routing.",
                         style = MaterialTheme.typography.bodySmall,
@@ -329,7 +329,7 @@ private fun RunnerStatusCard(run: Map<String, Any>?, isLatest: Boolean, refreshA
     if (run == null) {
         ElevatedCard(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Runner status · UNKNOWN", fontWeight = FontWeight.Bold)
+                Text("Runner status · UNKNOWN", fontWeight = FontWeight.SemiBold)
                 Text("No heartbeat has been recorded yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -370,7 +370,7 @@ private fun RunnerStatusCard(run: Map<String, Any>?, isLatest: Boolean, refreshA
         colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("RUNNER STATUS  /  ${status.ifBlank { "UNKNOWN" }}", fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
+            Text("RUNNER STATUS  /  ${status.ifBlank { "UNKNOWN" }}", fontWeight = FontWeight.SemiBold, letterSpacing = 0.5.sp)
             freshnessLabel?.let {
                 Text(
                     it,
@@ -428,7 +428,7 @@ private fun MetricRows(run: Map<String, Any>) {
                 row.forEach { (label, value) ->
                     ElevatedCard(modifier = Modifier.weight(1f)) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(value.toString(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Text(value.toString(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -450,7 +450,7 @@ private fun TerminalLine(time: String, stage: String, level: String, message: St
                 "$time  [$level]  $stage",
                 fontFamily = FontFamily.Monospace,
                 fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = if (level == "ERROR") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
             )
             Text(message, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
@@ -480,7 +480,7 @@ private fun DocumentTraceCard(item: Map<String, Any>) {
                 Text(
                     if (item.bool("notify_students")) "PUSH YES" else "PUSH NO",
                     style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold
                 )
             }
             TraceField("Published date", item.text("published_at_text"))
@@ -492,12 +492,12 @@ private fun DocumentTraceCard(item: Map<String, Any>) {
             TraceField("Source page", item.text("source_page_url"))
             if (sourceUrl.isNotBlank()) TraceField(if (videoUrl != null) "Video source" else "Document URL", sourceUrl)
             if (videoUrl != null) {
-                Text("VIDEO PREVIEW", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                Text("VIDEO PREVIEW", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                 CampusVideoPlayer(sourceUrl = videoUrl)
             }
             if (item.int("pdf_bytes") > 0) TraceField("PDF", "${item.int("pdf_bytes")} bytes · ${item.text("source_hash").take(18)}")
             HorizontalDivider()
-            Text("ACADEMIC CALENDAR / AI TRACE", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+            Text("ACADEMIC CALENDAR / AI TRACE", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
             TraceField("AI status", item.text("ai_status").ifBlank { "Not recorded" })
             TraceField("Provider / model", listOf(item.text("ai_provider"), item.text("ai_model")).filter { it.isNotBlank() }.joinToString(" / ").ifBlank { "AI not called" })
             if (item["ai_attempts"]?.toString()?.let { it.isNotBlank() && it != "[]" } == true) {
@@ -524,7 +524,7 @@ private fun ReviewQueueMetric(
             modifier = Modifier.fillMaxWidth().padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            Text(count.toString(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(count.toString(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -559,12 +559,12 @@ private fun AcademicReviewCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text(
                         "${item.text("proposed_category")} · ${taskStatus.replace('_', ' ')}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
                 TraceField("Confidence", item.text("confidence"))
