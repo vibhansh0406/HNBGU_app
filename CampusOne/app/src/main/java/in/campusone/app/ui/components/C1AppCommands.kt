@@ -7,9 +7,9 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Event
-import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Quiz
@@ -41,6 +41,7 @@ fun rememberAppCommands(
         C1Command("tab_attendance", stringResource(R.string.nav_attendance), go, Icons.Filled.CheckCircle, "bunk present absent percentage safe", key(2)) { onTab(1) },
         C1Command("tab_timetable", stringResource(R.string.nav_timetable), go, Icons.Filled.Schedule, "schedule class routine period", key(3)) { onTab(2) },
         C1Command("tab_notices", stringResource(R.string.nav_notices), go, Icons.Filled.Campaign, "announcement circular board", key(4)) { onTab(3) },
+        C1Command("tab_more", stringResource(R.string.nav_more), go, Icons.Filled.MenuBook, "hub campus tools explore events settings profile", key(5)) { onTab(4) },
         C1Command("more_notes", stringResource(R.string.cmd_notes), study, Icons.Filled.Description, "pdf study material pyq papers previous year") { onMore(MoreSubScreen.NOTES_PYQ) },
         C1Command("more_assignments", stringResource(R.string.cmd_assignments), study, Icons.AutoMirrored.Filled.Assignment, "homework deadline submission") { onMore(MoreSubScreen.ASSIGNMENTS) },
         C1Command("more_exams", stringResource(R.string.cmd_exams), study, Icons.Filled.Quiz, "exam date syllabus datesheet") { onMore(MoreSubScreen.EXAMS_SYLLABUS) },

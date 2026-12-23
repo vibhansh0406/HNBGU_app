@@ -59,6 +59,7 @@ class UserPreferencesRepository @Inject constructor(
         val EXAM_REMINDERS_ENABLED = booleanPreferencesKey("exam_reminders_enabled")
         val EVENT_REMINDERS_ENABLED = booleanPreferencesKey("event_reminders_enabled")
         val PENDING_ATTENDANCE_DELETES = stringSetPreferencesKey("pending_attendance_deletes")
+        val SAVED_NOTICE_IDS = stringSetPreferencesKey("saved_notice_ids")
     }
 
     val isOnboarded: Flow<Boolean> = context.dataStore.data.map { it[Keys.IS_ONBOARDED] ?: false }
@@ -96,6 +97,20 @@ class UserPreferencesRepository @Inject constructor(
     val assignmentRemindersEnabled: Flow<Boolean> = context.dataStore.data.map { it[Keys.ASSIGNMENT_REMINDERS_ENABLED] ?: true }
     val examRemindersEnabled: Flow<Boolean> = context.dataStore.data.map { it[Keys.EXAM_REMINDERS_ENABLED] ?: true }
     val eventRemindersEnabled: Flow<Boolean> = context.dataStore.data.map { it[Keys.EVENT_REMINDERS_ENABLED] ?: true }
+
+    /** Locally saved notice bookmarks. Device-scoped and private to this install. */
+    val savedNoticeIds: Flow<Set<String>> = context.dataStore.data.map {
+        it[Keys.SAVED_NOTICE_IDS] ?: emptySet()
+    }
+
+    suspend fun toggleSavedNotice(noticeId: String) {
+        if (noticeId.isBlank()) return
+        context.dataStore.edit { prefs ->
+            val current = prefs[Keys.SAVED_NOTICE_IDS]?.toMutableSet() ?: mutableSetOf()
+            if (!current.add(noticeId)) current.remove(noticeId)
+            prefs[Keys.SAVED_NOTICE_IDS] = current
+        }
+    }
 
     suspend fun setNotificationsEnabled(enabled: Boolean) {
         context.dataStore.edit { it[Keys.NOTIFICATIONS_ENABLED] = enabled }
@@ -218,5 +233,12 @@ class UserPreferencesRepository @Inject constructor(
             timetableSync?.let { prefs[Keys.LAST_TIMETABLE_SYNC] = it }
             noticeSync?.let { prefs[Keys.LAST_NOTICE_SYNC] = it }
         }
+    }
+
+    /** Most recent successful server sync for either timetable or notices. */
+    val lastSyncTimestamps: Flow<Pair<Long, Long>> = context.dataStore.data.map { prefs ->
+        val timetable = prefs[Keys.LAST_TIMETABLE_SYNC] ?: 0L
+        val notices = prefs[Keys.LAST_NOTICE_SYNC] ?: 0L
+        timetable to notices
     }
 }

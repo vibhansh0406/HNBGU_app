@@ -1,5 +1,6 @@
 package `in`.campusone.app.ui.screens
 
+import `in`.campusone.app.R
 import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
@@ -46,6 +47,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -58,7 +62,9 @@ import java.security.MessageDigest
 private class NoticePdfDocument(
     val file: File,
     val descriptor: ParcelFileDescriptor,
-    private val renderer: PdfRenderer
+    private val renderer: PdfRenderer,
+    private val unavailableMessage: String,
+    private val noPagesMessage: String
 ) : AutoCloseable {
     private val rendererLock = Any()
     @Volatile private var closed = false
@@ -70,9 +76,9 @@ private class NoticePdfDocument(
         get() = cachedPageCount
 
     fun renderPage(index: Int): Pair<Bitmap, Int> = synchronized(rendererLock) {
-        check(!closed) { "PDF document is no longer available" }
+        check(!closed) { unavailableMessage }
         val count = cachedPageCount
-        if (count <= 0) throw IllegalStateException("This PDF contains no pages")
+        if (count <= 0) throw IllegalStateException(noPagesMessage)
         val safeIndex = index.coerceIn(0, count - 1)
         val output = renderer.openPage(safeIndex).use { page ->
             // Render a little above screen resolution so zoomed text remains readable,
@@ -139,7 +145,13 @@ fun NoticePdfViewerDialog(
                 val file = File(context.cacheDir, "notice_$digest.pdf")
                 file.writeBytes(bytes)
                 val descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
-                NoticePdfDocument(file, descriptor, PdfRenderer(descriptor))
+                NoticePdfDocument(
+                    file,
+                    descriptor,
+                    PdfRenderer(descriptor),
+                    context.getString(R.string.pdf_error_unavailable),
+                    context.getString(R.string.pdf_error_no_pages)
+                )
             }
         }
         document = opened.getOrNull()
@@ -186,17 +198,17 @@ fun NoticePdfViewerDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Close PDF")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.pdf_close))
                     }
                     Text(
                         text = title,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).semantics { heading() },
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         maxLines = 2
                     )
                     IconButton(onClick = { saveLauncher.launch(title.replace(Regex("[^A-Za-z0-9 _-]"), "_").take(70).trim().ifBlank { "HNBGU_notice" } + ".pdf") }) {
-                        Icon(Icons.Default.Download, contentDescription = "Download PDF")
+                        Icon(Icons.Default.Download, contentDescription = stringResource(R.string.pdf_download))
                     }
                 }
 
@@ -204,7 +216,7 @@ fun NoticePdfViewerDialog(
                     when {
                         loading -> CircularProgressIndicator()
                         error != null -> Text(
-                            text = "Could not open PDF: $error",
+                            text = stringResource(R.string.pdf_open_error, error.orEmpty()),
                             modifier = Modifier.padding(24.dp),
                             color = MaterialTheme.colorScheme.error
                         )
@@ -258,7 +270,7 @@ fun NoticePdfViewerDialog(
                             ) {
                                 Image(
                                     bitmap = pageBitmap.asImageBitmap(),
-                                    contentDescription = "PDF page ${pageIndex + 1}",
+                                    contentDescription = stringResource(R.string.pdf_page_content_description, pageIndex + 1),
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .graphicsLayer {
@@ -272,7 +284,7 @@ fun NoticePdfViewerDialog(
                                 )
                             }
                         }
-                        else -> Text("This PDF has no readable pages.")
+                        else -> Text(stringResource(R.string.pdf_no_pages))
                     }
                 }
 
@@ -283,9 +295,9 @@ fun NoticePdfViewerDialog(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Page ${pageIndex + 1} of $pageCount", style = MaterialTheme.typography.labelLarge)
+                            Text(stringResource(R.string.pdf_page_of, pageIndex + 1, pageCount), style = MaterialTheme.typography.labelLarge)
                             Text(
-                                "Pinch to zoom · ${String.format(java.util.Locale.US, "%.1f", zoom)}×",
+                                stringResource(R.string.pdf_pinch_zoom, String.format(java.util.Locale.US, "%.1f", zoom)),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -297,17 +309,17 @@ fun NoticePdfViewerDialog(
                                     panOffset = Offset.Zero
                                 },
                                 enabled = zoom > 1f
-                            ) { Text("Fit") }
+                            ) { Text(stringResource(R.string.pdf_fit)) }
                             Text(
-                                "Previous",
+                                stringResource(R.string.pdf_previous),
                                 modifier = Modifier.padding(horizontal = 8.dp),
                                 color = if (pageIndex > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             IconButton(onClick = { pageIndex = (pageIndex - 1).coerceAtLeast(0) }, enabled = pageIndex > 0) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Previous page")
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.pdf_previous_page))
                             }
                             IconButton(onClick = { pageIndex = (pageIndex + 1).coerceAtMost(pageCount - 1) }, enabled = pageIndex < pageCount - 1) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Next page", modifier = Modifier.size(20.dp))
+                                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = stringResource(R.string.pdf_next_page), modifier = Modifier.size(20.dp))
                             }
                         }
                     }

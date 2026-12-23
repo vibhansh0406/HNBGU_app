@@ -108,6 +108,7 @@ import `in`.campusone.app.domain.model.TimetableSlot
 import `in`.campusone.app.domain.usecase.EvaluatedSlot
 import `in`.campusone.app.domain.usecase.SlotLiveState
 import `in`.campusone.app.ui.components.C1EmptyState
+import `in`.campusone.app.ui.components.C1FreshnessNote
 import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.C1StatusChip
 import `in`.campusone.app.ui.components.C1Tone
@@ -127,6 +128,7 @@ fun TimetableScreen(
     onUpdateReminderMinutes: (Int) -> Unit,
     onRefresh: () -> Unit,
     isRefreshing: Boolean = false,
+    lastSyncedAtMillis: Long = 0L,
     onOpenNotifications: () -> Unit = {},
     onOpenProfile: () -> Unit = {}
 ) {
@@ -223,10 +225,13 @@ fun TimetableScreen(
                 ) {
                     if (selectedTab != 4) {
                         item(key = "schedule_title") {
-                            FlagshipPageTitle(
-                                title = if (selectedTab == 0) todayLabel else stringResource(R.string.timetable_title),
-                                subtitle = scopeLabel
-                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+                                FlagshipPageTitle(
+                                    title = if (selectedTab == 0) todayLabel else stringResource(R.string.timetable_title),
+                                    subtitle = scopeLabel
+                                )
+                                C1FreshnessNote(updatedAtMillis = lastSyncedAtMillis)
+                            }
                         }
                     }
                     if (selectedTab == 4) {

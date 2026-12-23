@@ -438,7 +438,6 @@
     <string name="cmd_notes">Notes &amp; PYQ</string>
     <string name="cmd_assignments">Assignments</string>
     <string name="cmd_exams">Exams &amp; syllabus</string>
-    <string name="cmd_community">Community</string>
     <string name="cmd_events">Events &amp; clubs</string>
     <string name="cmd_lostfound">Lost &amp; found</string>
     <string name="cmd_directory">Campus directory</string>
@@ -798,4 +797,297 @@
     <string name="url_system_status" translatable="false">https://campusonehnbgu.pages.dev/status</string>
     <string name="settings_web_status">System status</string>
     <string name="settings_web_status_hint">See which services are running</string>
+
+    <!-- ===== Added: strings_polish_extra ===== -->
+<!-- Shared actions -->
+    <string name="action_search">Search</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_share">Share</string>
+
+    <!-- Sync freshness -->
+    <string name="sync_updated_just_now">Updated just now</string>
+    <plurals name="sync_updated_minutes_ago">
+        <item quantity="one">Updated %1$d minute ago</item>
+        <item quantity="other">Updated %1$d minutes ago</item>
+    </plurals>
+    <plurals name="sync_updated_hours_ago">
+        <item quantity="one">Updated %1$d hour ago</item>
+        <item quantity="other">Updated %1$d hours ago</item>
+    </plurals>
+    <plurals name="sync_updated_days_ago">
+        <item quantity="one">Updated %1$d day ago</item>
+        <item quantity="other">Updated %1$d days ago</item>
+    </plurals>
+    <string name="sync_updated_on">Updated %1$s</string>
+
+    <!-- Home Today glance strip -->
+    <string name="home_today_title">Today at a glance</string>
+    <string name="home_today_next_class">Next class</string>
+    <string name="home_today_no_class">No class soon</string>
+    <string name="home_today_class_value">%1$s · %2$s</string>
+    <string name="home_today_attendance">Attendance</string>
+    <string name="home_today_attendance_value">%1$d%% · %2$s</string>
+    <string name="home_today_no_data">Not marked yet</string>
+    <string name="home_today_notices">Notices</string>
+    <string name="home_today_unread_count">%1$d unread</string>
+    <string name="home_today_all_read">All caught up</string>
+
+    <!-- Notice Board additions -->
+    <string name="notice_group_today">Today</string>
+    <string name="notice_group_this_week">This week</string>
+    <string name="notice_group_earlier">Earlier</string>
+    <string name="notices_filter_saved">Saved</string>
+    <string name="notices_saved_empty_hint">Bookmark notices to find them here quickly.</string>
+    <string name="notice_save">Bookmark</string>
+    <string name="notice_remove_saved">Remove bookmark</string>
+    <string name="notice_mark_unread">Mark unread</string>
+    <string name="share_notice">Share notice</string>
+    <string name="notice_upload_uploading">Uploading…</string>
+    <string name="notice_upload_pdf">Upload PDF</string>
+    <string name="notice_upload_image">Upload image</string>
+    <string name="notice_upload_done">Attachment uploaded (%1$s)</string>
+    <string name="notice_upload_failed">Attachment upload failed</string>
+    <string name="notice_composer_audience_section">Audience: Your assigned academic section</string>
+
+    <!-- ===== Added: strings_settings_extra ===== -->
+<!-- Settings screen -->
+    <string name="settings_subtitle">Make CampusOne work the way you do.</string>
+    <string name="settings_default_student_name">CampusOne student</string>
+    <string name="settings_account_unavailable">Account details unavailable</string>
+    <string name="settings_edit_profile">Edit academic profile</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_language_summary">App language</string>
+    <string name="settings_notifications_title">Notifications</string>
+    <string name="settings_notifications_subtitle">Choose which updates reach this device</string>
+    <string name="settings_notifications_note">Control the updates CampusOne sends to this device</string>
+    <string name="settings_all_notifications">All notifications</string>
+    <string name="settings_all_notifications_summary">Master switch for CampusOne notifications</string>
+    <string name="settings_college_announcements">College announcements</string>
+    <string name="settings_college_announcements_summary">University-wide updates</string>
+    <string name="settings_section_notices">Section notices</string>
+    <string name="settings_section_notices_summary">Updates from your class and faculty</string>
+    <string name="settings_exam_updates">Examination updates</string>
+    <string name="settings_exam_updates_summary">Exam schedules and changes</string>
+    <string name="settings_assignment_updates">Assignment updates</string>
+    <string name="settings_assignment_updates_summary">New assignments and deadlines</string>
+    <string name="settings_study_material">Study material</string>
+    <string name="settings_study_material_summary">New notes and resource uploads</string>
+    <string name="settings_popup_enabled">Pop-up notifications are enabled</string>
+    <string name="settings_popup_enable">Enable pop-up notifications</string>
+    <string name="settings_popup_enabled_summary">Android allows CampusOne alerts. Set each channel to Alerting for heads-up banners.</string>
+    <string name="settings_popup_disabled_summary">Android is blocking CampusOne alerts on this device. Open system settings to allow them.</string>
+    <string name="settings_reminders_title">Academic reminders</string>
+    <string name="settings_reminders_subtitle">Helpful reminders generated on your device</string>
+    <string name="settings_reminders_note">Local reminders generated on this device</string>
+    <string name="settings_upcoming_classes">Upcoming classes</string>
+    <string name="settings_upcoming_classes_summary">Remind me before a scheduled class</string>
+    <string name="settings_assignment_deadlines">Assignment deadlines</string>
+    <string name="settings_assignment_deadlines_summary">Reminders for pending work</string>
+    <string name="settings_exams">Exams</string>
+    <string name="settings_exams_summary">Reminders before examinations</string>
+    <string name="settings_campus_events">Campus events</string>
+    <string name="settings_campus_events_summary">Reminders for events you joined</string>
+    <string name="settings_app_updates_title">App updates</string>
+    <string name="settings_app_updates_subtitle">Get the verified Android installer from the official release page</string>
+    <string name="settings_download_latest">Download latest CampusOne version</string>
+    <string name="settings_download_latest_summary">Open the official GitHub Releases page. Install only the signed APK asset.</string>
+    <string name="settings_open_releases">Open CampusOne releases</string>
+    <string name="settings_privacy_support_title">Privacy &amp; support</string>
+    <string name="settings_privacy_support_subtitle">Get help and understand your data</string>
+    <string name="settings_feedback_title">Send feedback</string>
+    <string name="settings_feedback_summary">Share feedback using an app on your device</string>
+    <string name="settings_feedback_subject">CampusOne feedback</string>
+    <string name="settings_feedback_body">CampusOne %1$s (%2$d)\n\nFeedback:\n</string>
+    <string name="settings_privacy_policy">Privacy policy</string>
+    <string name="settings_privacy_policy_summary">How CampusOne handles your information</string>
+    <string name="settings_account_title">Account</string>
+    <string name="settings_account_subtitle">Manage access to this device</string>
+    <string name="settings_sign_out">Sign out</string>
+    <string name="settings_sign_out_summary">Sign out of this device</string>
+    <string name="settings_version_format">Version %1$s (%2$d)</string>
+    <string name="settings_made_for_campus">Made for your campus</string>
+    <string name="settings_edit_profile_note">Your changes are saved to your HNBGU account and restored on your next install.</string>
+    <string name="settings_change">Change</string>
+    <string name="settings_semester_option">Semester %1$d</string>
+    <string name="settings_section_option">Section %1$s</string>
+    <string name="settings_sign_out_title">Sign out?</string>
+    <string name="settings_sign_out_message">You can sign in again at any time. Your campus data remains linked to your account.</string>
+
+    <!-- Onboarding screen -->
+    <string name="onboarding_verify_title">Verify your campus identity.</string>
+    <string name="onboarding_verify_subtitle">Confirm the account you signed in with, then connect it to your HNBGU campus and programme.</string>
+    <string name="onboarding_google_signin_note">Google sign-in is active on this device. Confirm the campus contact details below before continuing.</string>
+    <string name="onboarding_student_name">Student name</string>
+    <string name="onboarding_full_name_placeholder">Enter your full name</string>
+    <string name="onboarding_google_email">Google account email</string>
+    <string name="onboarding_email_placeholder">name@example.com</string>
+    <string name="onboarding_email_invalid">Enter a valid email address.</string>
+    <string name="onboarding_campus_main">Srinagar · Main campus</string>
+    <string name="onboarding_campus_chauras">Srinagar · Chauras campus</string>
+    <string name="onboarding_choose_programme">Choose your programme</string>
+    <string name="onboarding_selected">Selected</string>
+    <string name="onboarding_programme_note">Your campus and programme are used to scope academic information. You can edit them later from your profile.</string>
+    <string name="onboarding_academic_title">Set up your academic space.</string>
+    <string name="onboarding_academic_subtitle">Choose your current semester and section so your timetable, attendance and notices stay relevant.</string>
+    <string name="onboarding_programme_not_selected">Programme not selected</string>
+    <string name="onboarding_section_option">Section %1$s</string>
+    <string name="onboarding_owner_detected">Owner account detected. Administrative access is assigned by the server.</string>
+    <string name="onboarding_cr_review_note">CR access requests are reviewed by an administrator. Selecting CR here does not grant permissions.</string>
+    <string name="onboarding_academic_saved_note">Academic details are saved to your campus profile. Reminder and offline-storage preferences can be changed later in Settings.</string>
+
+    <!-- ===== Added: strings_campus_extra ===== -->
+<!-- Campus & Community overview -->
+    <string name="campus_hub_title">Campus &amp; Community</string>
+    <string name="campus_hub_subtitle">Birla &amp; Chauras campus life and utilities</string>
+    <string name="campus_hub_hero_title">Your campus, connected</string>
+    <string name="campus_hub_hero_body">Discover verified events, recover belongings and reach university contacts.</string>
+    <string name="campus_metric_events">Events</string>
+    <string name="campus_metric_societies">Societies</string>
+    <string name="campus_metric_open_items">Open items</string>
+    <string name="campus_metric_contacts">Contacts</string>
+    <string name="campus_section_events">Events &amp; Societies</string>
+    <string name="campus_section_events_sub">Published campus activity</string>
+    <string name="campus_empty_activity_title">No verified campus activity yet</string>
+    <string name="campus_empty_activity_body">Published events and approved societies will appear here.</string>
+    <string name="campus_lost_found_title">Lost &amp; Found</string>
+    <string name="campus_lost_found_subtitle">Campus recovery board</string>
+    <string name="campus_open_board">Open board</string>
+    <string name="campus_empty_open_reports_title">No open reports</string>
+    <string name="campus_empty_open_reports_body">Lost and found reports from the university community will appear here.</string>
+    <string name="campus_directory_title">Campus Directory</string>
+    <string name="campus_directory_subtitle">University offices and academic contacts</string>
+    <string name="campus_directory_action">Directory</string>
+    <string name="campus_empty_directory_title">Directory details are not available yet</string>
+    <string name="campus_empty_directory_body">The directory will populate from the verified campus contact list.</string>
+    <string name="campus_club_meta">%1$s · %2$d members</string>
+    <string name="campus_status_active">Active</string>
+    <string name="campus_badge_found">Found</string>
+    <string name="campus_badge_lost">Lost</string>
+    <string name="campus_badge_found_upper">FOUND</string>
+    <string name="campus_badge_lost_upper">LOST</string>
+    <string name="campus_badge_priority">Priority</string>
+
+    <!-- Events & Clubs -->
+    <string name="campus_events_subtitle">Verified student activities and registered societies</string>
+    <string name="campus_create_event">Create event</string>
+    <string name="campus_events_search_hint">Search events, societies or venues</string>
+    <string name="campus_category_tech">Tech</string>
+    <string name="campus_category_cultural">Cultural</string>
+    <string name="campus_category_sports">Sports</string>
+    <string name="campus_category_literary">Literary</string>
+    <string name="campus_category_social">Social</string>
+    <string name="campus_section_verified_events">Verified Events</string>
+    <string name="campus_events_published_count">%1$d published</string>
+    <string name="campus_empty_events_title">No events match this view</string>
+    <string name="campus_empty_events_body">New verified events will appear here when published by an approved society.</string>
+    <string name="campus_section_society_directory">Institutional Society Directory</string>
+    <string name="campus_societies_approved_count">%1$d approved societies</string>
+    <string name="campus_empty_societies_title">No approved societies available</string>
+    <string name="campus_empty_societies_body">Society pages appear after moderator approval.</string>
+    <string name="campus_propose_event_title">Propose campus event</string>
+    <string name="campus_propose_requires_society">An approved society is required before an event can be proposed.</string>
+    <string name="campus_propose_society_label">Society: %1$s</string>
+    <string name="campus_choose_another_society">Choose another society</string>
+    <string name="campus_field_event_title">Event title</string>
+    <string name="campus_field_category_hint">Category (TECH / CULTURAL / SPORTS)</string>
+    <string name="campus_field_description">Description</string>
+    <string name="campus_field_venue">Venue</string>
+    <string name="campus_field_days_from_now">Days from now</string>
+    <string name="campus_submit_proposal">Submit proposal</string>
+    <string name="campus_date_today">Today</string>
+    <string name="campus_date_in_days">In %1$d days</string>
+    <string name="campus_organised_by">Organised by %1$s</string>
+    <string name="campus_badge_verified">Verified</string>
+    <string name="campus_rsvp_going_count">Going %1$d</string>
+    <string name="campus_rsvp_interested_count">Interested %1$d</string>
+    <string name="campus_club_joined">Joined</string>
+    <string name="campus_club_join">Join society</string>
+
+    <!-- Lost & Found -->
+    <string name="campus_report_item">Report item</string>
+    <string name="campus_privacy_title">Private contact protocol</string>
+    <string name="campus_privacy_body">Your contact details are shared only after the item poster accepts a claim request.</string>
+    <string name="campus_lost_search_hint">Search item or location</string>
+    <string name="campus_all_campus">All campus</string>
+    <string name="campus_filter_all_items_count">All Items (%1$d)</string>
+    <string name="campus_section_claim_requests">Claim requests</string>
+    <string name="campus_claim_awaiting">%1$d awaiting your response</string>
+    <string name="campus_claim_request_message">%1$s wants to contact you about %2$s</string>
+    <string name="campus_accept_and_share">Accept &amp; share</string>
+    <string name="campus_ignore">Ignore</string>
+    <string name="campus_section_reported_items">Reported items</string>
+    <string name="campus_open_reports_count">%1$d open reports</string>
+    <string name="campus_empty_matching_reports_title">No matching reports</string>
+    <string name="campus_empty_matching_reports_body">Try a different search or report a lost/found item to get started.</string>
+    <string name="campus_verify_claim_title">Verify claim · %1$s</string>
+    <string name="campus_verify_claim_body">Describe a detail that helps the poster verify ownership. Contact information stays private until accepted.</string>
+    <string name="campus_field_verification_message">Verification message</string>
+    <string name="campus_send_request">Send request</string>
+    <string name="campus_posted_by">Posted by %1$s</string>
+    <string name="campus_badge_resolved">Resolved</string>
+    <string name="campus_claim_with_verification">Claim with verification</string>
+    <string name="campus_mark_resolved">Mark resolved</string>
+    <string name="campus_report_item_dialog_title">Report an item</string>
+    <string name="campus_field_item_name">Item name</string>
+    <string name="campus_field_category">Category</string>
+    <string name="campus_field_last_seen">Last seen / found at</string>
+    <string name="campus_field_preferred_contact">Preferred contact (private)</string>
+    <string name="campus_submit_report">Submit report</string>
+
+    <!-- Campus Directory -->
+    <string name="campus_directory_screen_subtitle">Find university offices, faculty and support</string>
+    <string name="campus_directory_search_hint">Search department, faculty, cabin or intercom</string>
+    <string name="campus_filter_all_contacts">All contacts</string>
+    <string name="campus_campus_birla">Birla Campus</string>
+    <string name="campus_campus_chauras">Chauras Campus</string>
+    <string name="campus_filter_emergency_priority">Emergency &amp; Priority</string>
+    <string name="campus_category_faculty">Faculty</string>
+    <string name="campus_category_department">Department</string>
+    <string name="campus_category_facility">Facility</string>
+    <string name="campus_section_emergency_desk">Emergency &amp; Priority Desk</string>
+    <string name="campus_priority_contacts_count">%1$d priority contacts</string>
+    <string name="campus_empty_contacts_title">No contacts found</string>
+    <string name="campus_empty_contacts_body">Try another campus, category or search term. Contact information is shown only when available in the verified directory.</string>
+    <string name="campus_suggest_correction_title">Suggest directory correction</string>
+    <string name="campus_correction_for">For %1$s</string>
+    <string name="campus_field_proposed_update">Proposed update</string>
+    <string name="campus_submit">Submit</string>
+    <string name="campus_badge_priority_contact">Priority contact</string>
+    <string name="campus_cd_call">Call %1$s</string>
+    <string name="campus_cd_email">Email %1$s</string>
+    <string name="campus_suggest_correction_action">Suggest correction</string>
+
+    <!-- Notice PDF viewer -->
+    <string name="pdf_close">Close PDF</string>
+    <string name="pdf_download">Download PDF</string>
+    <string name="pdf_open_error">Could not open PDF: %1$s</string>
+    <string name="pdf_page_content_description">PDF page %1$d</string>
+    <string name="pdf_no_pages">This PDF has no readable pages.</string>
+    <string name="pdf_page_of">Page %1$d of %2$d</string>
+    <string name="pdf_pinch_zoom">Pinch to zoom · %1$s×</string>
+    <string name="pdf_fit">Fit</string>
+    <string name="pdf_previous">Previous</string>
+    <string name="pdf_previous_page">Previous page</string>
+    <string name="pdf_next_page">Next page</string>
+    <string name="pdf_error_unavailable">PDF document is no longer available</string>
+    <string name="pdf_error_no_pages">This PDF contains no pages</string>
+
+    <!-- Audience targeting selector -->
+    <string name="audience_title">Who should receive this?</string>
+    <string name="audience_moderator_scope">Moderator access scope</string>
+    <string name="audience_moderator_scope_body">Campus and Course are assigned by Admin. You can select multiple semesters and sections within this scope.</string>
+    <string name="audience_locked_campus">Campus • %1$s</string>
+    <string name="audience_locked_course">Course • %1$s</string>
+    <string name="audience_campus">Campus</string>
+    <string name="audience_course">Course</string>
+    <string name="audience_semester">Semester</string>
+    <string name="audience_section">Section</string>
+    <string name="audience_entire_university">Entire HNBGU</string>
+    <string name="audience_all_campuses">All campuses</string>
+    <string name="audience_all_courses">All courses</string>
+    <string name="audience_all_semesters">All semesters</string>
+    <string name="audience_all_sections">All sections</string>
+    <string name="audience_semester_option">Semester %1$d</string>
+    <string name="audience_section_option">Section %1$s</string>
+
 </resources>
