@@ -247,19 +247,45 @@
     return payload;
   }
 
-  async function submitToAppsScript(body) {
-    if (!APPS_SCRIPT_URL.includes('YOUR_DEPLOYMENT_ID')) {
-      console.warn('Apps Script URL not configured — skipping Apps Script submission');
+  // Apps Script web apps reject programmatic fetch/sendBeacon POSTs with a
+  // Google "protected page", and they never answer CORS preflights. The
+  // reliable path is a real form navigation: we submit a hidden form into a
+  // hidden iframe. Apps Script reads the fields from e.parameter and runs
+  // doPost, while the page itself never leaves.
+  function submitToAppsScript(body) {
+    if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.includes('YOUR_DEPLOYMENT_ID')) {
       return { skipped: true };
     }
-    const asPayload = buildAppsScriptPayload(body);
+    const payload = buildAppsScriptPayload(body);
     try {
-      const res = await fetch(APPS_SCRIPT_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(asPayload)
-      });
-      return await res.json().catch(() => ({ status: res.ok ? 'success' : 'error' }));
+      let frame = document.getElementById('fx-as-frame');
+      if (!frame) {
+        frame = document.createElement('iframe');
+        frame.id = 'fx-as-frame';
+        frame.name = 'fx-as-frame';
+        frame.style.cssText = 'position:absolute;width:0;height:0;border:0;visibility:hidden';
+        frame.setAttribute('aria-hidden', 'true');
+        frame.tabIndex = -1;
+        document.body.appendChild(frame);
+      }
+      const form = document.createElement('form');
+      form.method = 'POST';
+      form.action = APPS_SCRIPT_URL;
+      form.target = 'fx-as-frame';
+      form.style.display = 'none';
+      for (const key of Object.keys(payload)) {
+        const value = payload[key];
+        if (value === undefined || value === null) continue;
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = key;
+        input.value = Array.isArray(value) ? JSON.stringify(value) : String(value);
+        form.appendChild(input);
+      }
+      document.body.appendChild(form);
+      form.submit();
+      setTimeout(() => { try { form.remove(); } catch {} }, 4000);
+      return { status: 'sent' };
     } catch (e) {
       return { status: 'error', message: String(e) };
     }
