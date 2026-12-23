@@ -621,16 +621,13 @@
   }
 
   /* ---------- Lifecycle ---------------------------------------------- */
+  // Unslop: ship only the two effects that fit the calm Evergreen character.
+  // Tap-pill glide and the origin-aware mobile menu. The squash, hold-to-confirm,
+  // magnetic CTA, skeleton drift, busy sheen, velocity tilt and liquid heart are
+  // intentionally not initialised: they add motion the product does not need.
   function init() {
-    initToggleSquash();
-    initHoldConfirm();
-    initMagnetic();
     initPills();
-    initSkeletons();
-    initBusyProgress();
     initMenuOrigin();
-    initTilt();
-    initHeart();
   }
 
   function enable() {
