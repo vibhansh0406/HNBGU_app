@@ -30,10 +30,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import `in`.campusone.app.R
 import `in`.campusone.app.data.config.ApkUpdatePhase
 import `in`.campusone.app.data.config.ApkUpdateState
 import `in`.campusone.app.data.config.DismissedUpdate
@@ -44,11 +45,6 @@ import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.theme.LocalWindowSize
 import `in`.campusone.app.ui.theme.c1ScreenBackground
-
-/** English / Hindi without touching the resource files (keeps this patch merge-safe). */
-@Composable
-private fun tr(en: String, hi: String): String =
-    if (LocalConfiguration.current.locales[0].language == "hi") hi else en
 
 /**
  * Wraps the whole app. A REQUIRED update blocks everything (even sign-in); an
@@ -173,26 +169,20 @@ fun UpdateRequiredScreen(
     onOpenInBrowser: () -> Unit = {}
 ) {
     val versionLine = if (status.versionName.isNotBlank()) {
-        tr(
-            "Version ${status.versionName} is available. You are on $currentVersionName.",
-            "वर्शन ${status.versionName} उपलब्ध है। आप $currentVersionName पर हैं।"
-        )
+        stringResource(R.string.update_version_line, status.versionName, currentVersionName)
     } else ""
     val notes = status.notes.trim()
     FullScreenMessage(
         icon = Icons.Filled.Info,
-        title = tr("Update required", "अपडेट ज़रूरी है"),
+        title = stringResource(R.string.update_required_title),
         message = listOf(
-            tr(
-                "This version of CampusOne is no longer supported. Please install the latest version to continue.",
-                "CampusOne का यह वर्शन अब सपोर्टेड नहीं है। जारी रखने के लिए नया वर्शन इंस्टॉल करें।"
-            ),
+            stringResource(R.string.update_required_message),
             versionLine,
             notes
         ).filter { it.isNotBlank() }.joinToString("\n\n"),
         primaryLabel = updateButtonLabel(downloadState),
         onPrimary = onUpdate,
-        secondaryLabel = tr("I already updated, retry", "अपडेट कर लिया, फिर कोशिश करें"),
+        secondaryLabel = stringResource(R.string.update_retry_action),
         onSecondary = onRetry,
         primaryLoading = downloadState.phase == ApkUpdatePhase.DOWNLOADING ||
             downloadState.phase == ApkUpdatePhase.INSTALLING,
@@ -211,19 +201,19 @@ fun OptionalUpdateDialog(
     AlertDialog(
         // Outside taps/back must not cancel a download or suppress the prompt for days.
         onDismissRequest = {},
-        title = { Text(tr("Update available", "नया अपडेट उपलब्ध")) },
+        title = { Text(stringResource(R.string.update_available_title)) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 if (status.versionName.isNotBlank()) {
                     Text(
-                        text = tr("Version ${status.versionName}", "वर्शन ${status.versionName}"),
+                        text = stringResource(R.string.update_version_short, status.versionName),
                         style = MaterialTheme.typography.titleSmall
                     )
                     Spacer(Modifier.height(C1Spacing.sm))
                 }
                 Text(
                     text = status.notes.trim().ifBlank {
-                        tr("Bug fixes and improvements.", "बग फिक्स और सुधार।")
+                        stringResource(R.string.update_default_notes)
                     },
                     style = MaterialTheme.typography.bodyMedium
                 )
@@ -240,7 +230,7 @@ fun OptionalUpdateDialog(
                 loading = busy
             )
         },
-        dismissButton = { TextButton(onClick = onLater) { Text(if (downloadState.phase == ApkUpdatePhase.DOWNLOADING) tr("Cancel download", "डाउनलोड रद्द करें") else tr("Later", "बाद में")) } }
+        dismissButton = { TextButton(onClick = onLater) { Text(if (downloadState.phase == ApkUpdatePhase.DOWNLOADING) stringResource(R.string.update_cancel_download) else stringResource(R.string.update_later)) } }
     )
 }
 
@@ -259,12 +249,12 @@ private fun updateAction(
 
 @Composable
 private fun updateButtonLabel(state: ApkUpdateState): String = when (state.phase) {
-    ApkUpdatePhase.IDLE -> tr("Download update", "अपडेट डाउनलोड करें")
-    ApkUpdatePhase.DOWNLOADING -> tr("Downloading…", "डाउनलोड हो रहा है…")
-    ApkUpdatePhase.READY -> tr("Install update", "अपडेट इंस्टॉल करें")
-    ApkUpdatePhase.NEEDS_PERMISSION -> tr("Continue installation", "इंस्टॉलेशन जारी रखें")
-    ApkUpdatePhase.INSTALLING -> tr("Opening installer…", "इंस्टॉलर खुल रहा है…")
-    ApkUpdatePhase.ERROR -> tr("Retry download", "फिर से डाउनलोड करें")
+    ApkUpdatePhase.IDLE -> stringResource(R.string.update_download)
+    ApkUpdatePhase.DOWNLOADING -> stringResource(R.string.update_downloading)
+    ApkUpdatePhase.READY -> stringResource(R.string.update_install)
+    ApkUpdatePhase.NEEDS_PERMISSION -> stringResource(R.string.update_continue_install)
+    ApkUpdatePhase.INSTALLING -> stringResource(R.string.update_opening_installer)
+    ApkUpdatePhase.ERROR -> stringResource(R.string.update_retry_download)
 }
 
 @Composable
@@ -283,7 +273,7 @@ private fun UpdateProgressContent(state: ApkUpdateState, onOpenInBrowser: () -> 
                 )
             } else {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                Text(tr("Preparing download…", "डाउनलोड तैयार हो रहा है…"), style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(R.string.update_preparing), style = MaterialTheme.typography.labelMedium)
             }
         }
         ApkUpdatePhase.READY, ApkUpdatePhase.NEEDS_PERMISSION, ApkUpdatePhase.INSTALLING, ApkUpdatePhase.ERROR -> {
@@ -295,7 +285,7 @@ private fun UpdateProgressContent(state: ApkUpdateState, onOpenInBrowser: () -> 
             )
             if (state.phase == ApkUpdatePhase.ERROR) {
                 TextButton(onClick = onOpenInBrowser) {
-                    Text(tr("Open download page instead", "इसके बजाय डाउनलोड पेज खोलें"))
+                    Text(stringResource(R.string.update_open_page))
                 }
             }
         }
@@ -306,14 +296,11 @@ private fun UpdateProgressContent(state: ApkUpdateState, onOpenInBrowser: () -> 
 fun MaintenanceScreen(message: String, onRetry: () -> Unit) {
     FullScreenMessage(
         icon = Icons.Filled.Build,
-        title = tr("Under maintenance", "मेंटेनेंस जारी है"),
+        title = stringResource(R.string.maintenance_title),
         message = message.ifBlank {
-            tr(
-                "CampusOne is being updated. Please try again in a little while.",
-                "CampusOne पर काम चल रहा है। थोड़ी देर बाद फिर कोशिश करें।"
-            )
+            stringResource(R.string.maintenance_message)
         },
-        primaryLabel = tr("Try again", "फिर कोशिश करें"),
+        primaryLabel = stringResource(R.string.maintenance_retry),
         onPrimary = onRetry,
         secondaryLabel = null,
         onSecondary = {}
@@ -324,11 +311,8 @@ fun MaintenanceScreen(message: String, onRetry: () -> Unit) {
 fun FeatureUnavailableScreen(featureName: String) {
     FullScreenMessage(
         icon = Icons.Filled.Info,
-        title = tr("$featureName is paused", "$featureName अभी बंद है"),
-        message = tr(
-            "This section is temporarily unavailable. It will be back soon.",
-            "यह सेक्शन कुछ समय के लिए बंद है। जल्द ही वापस आएगा।"
-        ),
+        title = stringResource(R.string.feature_paused_title, featureName),
+        message = stringResource(R.string.feature_paused_message),
         primaryLabel = null,
         onPrimary = {},
         secondaryLabel = null,

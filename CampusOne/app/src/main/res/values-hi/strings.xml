@@ -1062,4 +1062,56 @@
     <string name="privacy_screen_open_source_title">ओपन सोर्स और लाइसेंस</string>
     <string name="privacy_screen_open_source_body">CampusOne MIT लाइसेंस के तहत है — इसे मुफ़्त में उपयोग, बदलाव और वितरित किया जा सकता है। सोर्स कोड, रिलीज़ और सुरक्षा नीति:</string>
 
+    <!-- App update and gate screens -->
+    <string name="update_version_line">वर्शन %1$s उपलब्ध है। आप %2$s पर हैं।</string>
+    <string name="update_required_title">अपडेट ज़रूरी है</string>
+    <string name="update_required_message">CampusOne का यह वर्शन अब सपोर्टेड नहीं है। जारी रखने के लिए नया वर्शन इंस्टॉल करें।</string>
+    <string name="update_retry_action">अपडेट कर लिया, फिर कोशिश करें</string>
+    <string name="update_available_title">नया अपडेट उपलब्ध</string>
+    <string name="update_version_short">वर्शन %1$s</string>
+    <string name="update_default_notes">बग फिक्स और सुधार।</string>
+    <string name="update_cancel_download">डाउनलोड रद्द करें</string>
+    <string name="update_later">बाद में</string>
+    <string name="update_download">अपडेट डाउनलोड करें</string>
+    <string name="update_downloading">डाउनलोड हो रहा है…</string>
+    <string name="update_install">अपडेट इंस्टॉल करें</string>
+    <string name="update_continue_install">इंस्टॉलेशन जारी रखें</string>
+    <string name="update_opening_installer">इंस्टॉलर खुल रहा है…</string>
+    <string name="update_retry_download">फिर से डाउनलोड करें</string>
+    <string name="update_preparing">डाउनलोड तैयार हो रहा है…</string>
+    <string name="update_open_page">इसके बजाय डाउनलोड पेज खोलें</string>
+    <string name="maintenance_title">मेंटेनेंस जारी है</string>
+    <string name="maintenance_message">CampusOne पर काम चल रहा है। थोड़ी देर बाद फिर कोशिश करें।</string>
+    <string name="maintenance_retry">फिर कोशिश करें</string>
+    <string name="feature_paused_title">%1$s अभी बंद है</string>
+    <string name="feature_paused_message">यह सेक्शन कुछ समय के लिए बंद है। जल्द ही वापस आएगा।</string>
+
+    <!-- Parity: legacy hub, timetable and attendance labels -->
+    <string name="sign_in_subtitle">ऑफ़लाइन पहले। सिंक सिर्फ़ आपके लिए।</string>
+    <string name="hub_quick_actions">तुरंत काम</string>
+    <string name="hub_timetable_sub">इस हफ़्ते %1$d कक्षाएँ • आज का शेड्यूल देखें</string>
+    <string name="hub_attendance_sub">कुल %1$d%% • अपनी उपस्थिति ट्रैक करें</string>
+    <string name="hub_community_events">समुदाय और इवेंट</string>
+    <string name="hub_campus_resources">कैम्पस संसाधन</string>
+    <string name="hub_up_next">आगे</string>
+    <string name="hub_next_class">अगली कक्षा</string>
+    <string name="hub_tap_view_timetable">टाइमटेबल देखने के लिए टैप करें</string>
+    <string name="hub_attendance_title">उपस्थिति</string>
+    <string name="hub_overall_attendance">कुल उपस्थिति</string>
+    <string name="hub_todays_schedule">आज का शेड्यूल</string>
+    <string name="hub_todays_classes">आज की कक्षाएँ</string>
+    <string name="hub_announcements">सूचनाएँ</string>
+    <string name="hub_no_announcements">अभी कोई सूचना नहीं</string>
+    <string name="action_refresh">रीफ़्रेश करें</string>
+    <string name="admin_timetable_upload">CSV अपलोड करें</string>
+    <string name="admin_timetable_history">इम्पोर्ट इतिहास</string>
+    <string name="admin_timetable_template_hint">टेम्पलेट: विषय कोड, विषय नाम, कमरा, दिन (1-7), शुरू (HH:mm), ख़त्म (HH:mm)</string>
+    <string name="admin_timetable_no_imports">अभी कोई इम्पोर्ट नहीं</string>
+    <string name="admin_timetable_no_imports_hint">प्रकाशित टाइमटेबल यहाँ दिखेंगे।</string>
+    <string name="attendance_overall_card">कुल उपस्थिति</string>
+    <string name="attendance_present">उपस्थित</string>
+    <string name="attendance_absent">अनुपस्थित</string>
+    <string name="attendance_cancelled">रद्द</string>
+    <string name="notices_sync_error">सूचनाएँ लोड नहीं हो सकीं। रीफ़्रेश करने के लिए नीचे खींचें।</string>
+
 </resources>
