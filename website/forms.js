@@ -58,12 +58,16 @@
     if(!card)return;
     const confirmed=receipt==='review'||receipt==='join';
     card.hidden=false;
+    card.dataset.state=confirmed?'confirmed':'empty';
     $('.success',card).hidden=!confirmed;
-    $('h2',card).textContent=!confirmed?tr('CampusOne forms','CampusOne फ़ॉर्म'):
+    $('h1, h2',card).textContent=!confirmed?tr('Submission receipt','सबमिशन रसीद'):
       receipt==='review'?tr('Thanks for your review.','रिव्यू के लिए धन्यवाद।'):tr('Application received.','फ़ॉर्म मिल गया।');
-    $('p',card).textContent=!confirmed?tr('Choose Early Access or App review to continue.','जारी रखने के लिए अर्ली एक्सेस या ऐप रिव्यू चुनो।'):
+    $('p',card).textContent=!confirmed?tr('No recent submission was found','कोई हालिया सबमिशन नहीं मिला'):
       receipt==='review'?tr('Your feedback has reached the CampusOne team.','तुम्हारी राय CampusOne टीम को मिल गई है।'):
       tr('Thanks for sharing your interest. Look out for updates from CampusOne.','जुड़ने के लिए धन्यवाद। CampusOne के अगले अपडेट पर नज़र रखो।');
+    all('[data-receipt-actions]',card).forEach(el=>{el.hidden=el.dataset.receiptActions!==(confirmed?'confirmed':'empty')});
+    const alt=$('.receipt-alt',card);
+    if(alt)alt.hidden=!confirmed;
   }
   function translate(next){
     lang=next==='hi'?'hi':'en';
