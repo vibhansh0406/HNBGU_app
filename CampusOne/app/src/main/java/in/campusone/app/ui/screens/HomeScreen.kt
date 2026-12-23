@@ -156,7 +156,7 @@ fun HomeScreen(
                 NextClassHero(
                     uiState = uiState.copy(nextClass = plan.next, todaySchedule = plan.today),
                     onOpenTimetable = onOpenTimetable,
-                    modifier = Modifier.sessionEntrance("home.hero", 1),
+                    modifier = Modifier,
                     minuteOfDay = now.hour * 60f + now.minute
                 )
             }

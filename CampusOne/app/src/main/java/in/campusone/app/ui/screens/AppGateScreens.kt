@@ -21,7 +21,6 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LinearProgressIndicator
@@ -41,6 +40,7 @@ import `in`.campusone.app.data.config.DismissedUpdate
 import `in`.campusone.app.data.config.UpdateKind
 import `in`.campusone.app.data.config.UpdatePolicy
 import `in`.campusone.app.data.config.UpdateStatus
+import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.theme.LocalWindowSize
 import `in`.campusone.app.ui.theme.c1ScreenBackground
@@ -103,6 +103,7 @@ private fun FullScreenMessage(
     onPrimary: () -> Unit,
     secondaryLabel: String?,
     onSecondary: () -> Unit,
+    primaryLoading: Boolean = false,
     supportingContent: (@Composable () -> Unit)? = null
 ) {
     Box(
@@ -147,7 +148,12 @@ private fun FullScreenMessage(
             }
             if (primaryLabel != null) {
                 Spacer(Modifier.height(C1Spacing.xxl))
-                Button(onClick = onPrimary, modifier = Modifier.fillMaxWidth()) { Text(primaryLabel) }
+                C1Button(
+                    text = primaryLabel,
+                    onClick = onPrimary,
+                    loading = primaryLoading,
+                    fullWidth = true
+                )
             }
             if (secondaryLabel != null) {
                 Spacer(Modifier.height(C1Spacing.sm))
@@ -188,6 +194,8 @@ fun UpdateRequiredScreen(
         onPrimary = onUpdate,
         secondaryLabel = tr("I already updated, retry", "अपडेट कर लिया, फिर कोशिश करें"),
         onSecondary = onRetry,
+        primaryLoading = downloadState.phase == ApkUpdatePhase.DOWNLOADING ||
+            downloadState.phase == ApkUpdatePhase.INSTALLING,
         supportingContent = { UpdateProgressContent(downloadState, onOpenInBrowser) }
     )
 }
@@ -223,9 +231,14 @@ fun OptionalUpdateDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onUpdate, enabled = downloadState.phase != ApkUpdatePhase.DOWNLOADING && downloadState.phase != ApkUpdatePhase.INSTALLING) {
-                Text(updateButtonLabel(downloadState))
-            }
+            val busy = downloadState.phase == ApkUpdatePhase.DOWNLOADING ||
+                downloadState.phase == ApkUpdatePhase.INSTALLING
+            C1Button(
+                text = updateButtonLabel(downloadState),
+                onClick = onUpdate,
+                enabled = !busy,
+                loading = busy
+            )
         },
         dismissButton = { TextButton(onClick = onLater) { Text(if (downloadState.phase == ApkUpdatePhase.DOWNLOADING) tr("Cancel download", "डाउनलोड रद्द करें") else tr("Later", "बाद में")) } }
     )

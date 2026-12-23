@@ -115,6 +115,7 @@ fun AdminLostFoundScreen(
                 pendingDelete = null
             },
             confirmIntent = C1ButtonIntent.DANGER,
+            confirmHoldMillis = 700,
             content = {
                 Text(
                     "\"${pendingDelete?.itemTitle.orEmpty()}\" will be removed permanently.",

@@ -69,6 +69,7 @@ import `in`.campusone.app.data.local.entity.DirectoryContactEntity
 import `in`.campusone.app.data.local.entity.LostFoundEntity
 import `in`.campusone.app.domain.model.EventRsvpStatus
 import `in`.campusone.app.domain.model.UserRole
+import `in`.campusone.app.ui.components.C1LiquidToggleChip
 import `in`.campusone.app.ui.viewmodel.StudyAndCampusUiState
 import `in`.campusone.app.ui.theme.extendedColors
 import `in`.campusone.app.ui.viewmodel.StudyAndCampusViewModel
@@ -400,8 +401,16 @@ private fun FlagshipEventCard(event: CampusEventEntity, onRsvp: (EventRsvpStatus
         }
         Spacer(Modifier.height(7.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            FilterChip(selected = event.myRsvpStatus == "GOING", onClick = { onRsvp(if (event.myRsvpStatus == "GOING") EventRsvpStatus.NONE else EventRsvpStatus.GOING) }, label = { Text("Going " + event.goingCount, fontSize = 10.sp) })
-            FilterChip(selected = event.myRsvpStatus == "INTERESTED", onClick = { onRsvp(if (event.myRsvpStatus == "INTERESTED") EventRsvpStatus.NONE else EventRsvpStatus.INTERESTED) }, label = { Text("Interested " + event.interestedCount, fontSize = 10.sp) })
+            C1LiquidToggleChip(
+                label = "Going " + event.goingCount,
+                selected = event.myRsvpStatus == "GOING",
+                onClick = { onRsvp(if (event.myRsvpStatus == "GOING") EventRsvpStatus.NONE else EventRsvpStatus.GOING) }
+            )
+            C1LiquidToggleChip(
+                label = "Interested " + event.interestedCount,
+                selected = event.myRsvpStatus == "INTERESTED",
+                onClick = { onRsvp(if (event.myRsvpStatus == "INTERESTED") EventRsvpStatus.NONE else EventRsvpStatus.INTERESTED) }
+            )
             Spacer(Modifier.weight(1f))
             TextButton(onClick = onReport) { Text("Report", color = CampusPageMuted, fontSize = 11.sp) }
         }
