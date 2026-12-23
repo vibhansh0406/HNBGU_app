@@ -9,8 +9,14 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import `in`.campusone.app.ui.motion.magneticHover
+import `in`.campusone.app.ui.motion.LocalReducedMotion
 import `in`.campusone.app.ui.motion.pressScale
 import `in`.campusone.app.ui.motion.shimmer
+import `in`.campusone.app.ui.motion.toggleSquash
+import androidx.compose.animation.core.snap
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -225,11 +231,19 @@ fun C1FilterChip(
     trailingIcon: (@Composable () -> Unit)? = null
 ) {
     val compColors = componentColors
+    val interaction = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
             .heightIn(min = C1Height.touch)
+            .pressScale(interaction, pressedScale = 0.96f)
+            .toggleSquash(selected)
             .clip(C1Radius.pill)
-            .selectable(selected = selected, onClick = onClick),
+            .selectable(
+                selected = selected,
+                interactionSource = interaction,
+                indication = ripple(),
+                onClick = onClick
+            ),
         contentAlignment = Alignment.Center
     ) {
         Surface(
@@ -252,7 +266,7 @@ fun C1FilterChip(
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                     color = if (selected) {
-                        MaterialTheme.colorScheme.onPrimary
+                        compColors.chipContentSelected
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     }
@@ -276,15 +290,19 @@ fun C1ToggleButton(
     icon: (@Composable () -> Unit)? = null
 ) {
     val compColors = componentColors
+    val interaction = remember { MutableInteractionSource() }
     Surface(
         modifier = modifier
-            .heightIn(min = C1Height.chip),
+            .heightIn(min = C1Height.chip)
+            .pressScale(interaction, pressedScale = 0.96f)
+            .toggleSquash(selected),
         shape = C1Radius.pill,
         color = if (selected) compColors.chipBackgroundSelected else compColors.chipBackground,
         border = BorderStroke(
             C1Border.hairline,
             if (selected) compColors.chipBorderSelected else compColors.chipBorder
         ),
+        interactionSource = interaction,
         onClick = onClick
     ) {
         Row(
@@ -297,7 +315,7 @@ fun C1ToggleButton(
                 text = text,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (selected) compColors.chipContentSelected else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -315,16 +333,20 @@ fun C1IconToggleButton(
     icon: (@Composable () -> Unit)? = null
 ) {
     val compColors = componentColors
+    val interaction = remember { MutableInteractionSource() }
     Surface(
         modifier = modifier
             .size(C1Height.touch)
-            .aspectRatio(1f),
+            .aspectRatio(1f)
+            .pressScale(interaction, pressedScale = 0.94f)
+            .toggleSquash(selected),
         shape = C1Radius.circle,
         color = if (selected) compColors.chipBackgroundSelected else compColors.chipBackground,
         border = BorderStroke(
             C1Border.hairline,
             if (selected) compColors.chipBorderSelected else compColors.chipBorder
         ),
+        interactionSource = interaction,
         onClick = onClick
     ) {
         icon?.invoke()
@@ -1280,10 +1302,12 @@ fun C1Dialog(
     confirmIntent: C1ButtonIntent = C1ButtonIntent.PRIMARY,
     dismissLabel: String? = "Cancel",
     content: @Composable () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    confirmHoldMillis: Int? = null
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = modifier,
         text = {
             Column {
                 if (title != null) {
@@ -1295,13 +1319,23 @@ fun C1Dialog(
         },
         confirmButton = {
             if (confirmLabel != null) {
-                C1Button(
-                    text = confirmLabel,
-                    onClick = onConfirm ?: { },
-                    intent = confirmIntent,
-                    enabled = onConfirm != null,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                if (confirmHoldMillis != null && confirmIntent == C1ButtonIntent.DANGER) {
+                    C1HoldToConfirmButton(
+                        text = confirmLabel,
+                        onConfirm = onConfirm ?: { },
+                        enabled = onConfirm != null,
+                        holdMillis = confirmHoldMillis,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    C1Button(
+                        text = confirmLabel,
+                        onClick = onConfirm ?: { },
+                        intent = confirmIntent,
+                        enabled = onConfirm != null,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
         },
         dismissButton = {
@@ -1420,6 +1454,7 @@ fun C1Button(
         .heightIn(min = height)
         .widthIn(min = 88.dp)
         .pressScale(interactionSource)
+        .then(if (intent == C1ButtonIntent.PRIMARY) Modifier.magneticHover() else Modifier)
     // Use one-line labels and a consistent touch target even in compact button groups.
     val buttonModifier = if (fullWidth) m.fillMaxWidth() else m
 
@@ -1733,11 +1768,18 @@ fun C1SegmentedButton(
     ) {
         labels.forEachIndexed { index, label ->
             val isSelected = selected == index
+            val interaction = remember { MutableInteractionSource() }
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .clickable {
+                    .pressScale(interaction, pressedScale = 0.96f)
+                    .toggleSquash(isSelected)
+                    .clip(C1Radius.md)
+                    .clickable(
+                        interactionSource = interaction,
+                        indication = ripple()
+                    ) {
                         onSelectionChange(index)
                     }
                     .background(
@@ -1855,10 +1897,11 @@ fun C1SearchBar(
 ) {
     val compColors = componentColors
     val extColors = extendedColors
+    val reducedMotion = LocalReducedMotion.current
     val isFocusedState = remember { mutableStateOf<Boolean>(false) }
     val focusEffect by animateFloatAsState(
         targetValue = if (isFocusedState.value) 1f else 0f,
-        animationSpec = tween(durationMillis = C1Motion.fastMillis),
+        animationSpec = if (reducedMotion) snap() else tween(durationMillis = C1Motion.fastMillis),
         label = "searchFocus"
     )
 
@@ -1877,7 +1920,15 @@ fun C1SearchBar(
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
-            modifier = modifier.fillMaxWidth(),
+            modifier = modifier
+                .fillMaxWidth()
+                .onFocusChanged { isFocusedState.value = it.isFocused }
+                .graphicsLayer {
+                    val expand = 1f + focusEffect * 0.012f
+                    scaleX = expand
+                    scaleY = expand
+                    transformOrigin = TransformOrigin(0.5f, 0.5f)
+                },
             enabled = enabled,
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
