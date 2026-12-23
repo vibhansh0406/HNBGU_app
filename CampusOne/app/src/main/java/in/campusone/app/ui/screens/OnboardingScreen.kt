@@ -1,6 +1,7 @@
 package `in`.campusone.app.ui.screens
 
 import `in`.campusone.app.ui.theme.c1ScreenBackground
+import `in`.campusone.app.ui.motion.c1PopupOrigin
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -284,7 +285,9 @@ fun OnboardingScreen(
                                 DropdownMenu(
                                     expanded = showCourseMenu,
                                     onDismissRequest = { showCourseMenu = false },
-                                    modifier = Modifier.heightIn(max = 420.dp)
+                                    modifier = Modifier
+                                        .heightIn(max = 420.dp)
+                                        .c1PopupOrigin()
                                 ) {
                                     courses.forEachIndexed { index, course ->
                                         DropdownMenuItem(

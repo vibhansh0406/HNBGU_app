@@ -95,3 +95,9 @@ __pycache__/
 *.pyc
 .env.*
 !.env.example
+
+# Local vendored tooling / audit output
+node_modules/
+.jury/
+unslop/
+
