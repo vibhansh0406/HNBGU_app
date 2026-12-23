@@ -132,6 +132,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -1245,7 +1246,8 @@ private fun StudyResourceCard(
             onClick = onOpenViewer,
             onLongClick = {
                 if (canModerateContent) showModerationMenu = true
-            }
+            },
+            role = Role.Button
         ),
         containerColor = MaterialTheme.colorScheme.surface
     ) {

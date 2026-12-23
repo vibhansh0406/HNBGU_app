@@ -58,6 +58,10 @@ import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -147,6 +151,7 @@ fun C1CommandPalette(
                 modifier = Modifier
                     .widthIn(max = 560.dp)
                     .fillMaxWidth()
+                    .semantics { paneTitle = placeholder }
                     .c1PopupOrigin(origin = TransformOrigin(0.5f, 0f), startScale = 0.92f)
                     .c1Depth(C1Radius.xl, C1Depth.Floating),
                 shape = C1Radius.xl,
@@ -159,6 +164,7 @@ fun C1CommandPalette(
                         onValueChange = { query = it },
                         modifier = Modifier
                             .fillMaxWidth()
+                            .semantics { contentDescription = placeholder }
                             .focusRequester(focus)
                             .onPreviewKeyEvent { e ->
                                 if (e.type != KeyEventType.KeyDown) {
@@ -246,7 +252,7 @@ private fun CommandRow(command: C1Command, selected: Boolean, onClick: () -> Uni
             .fillMaxWidth()
             .clip(C1Radius.sm)
             .background(rowColor)
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .heightIn(min = 52.dp)
             .padding(horizontal = C1Spacing.md, vertical = C1Spacing.sm),
         verticalAlignment = Alignment.CenterVertically

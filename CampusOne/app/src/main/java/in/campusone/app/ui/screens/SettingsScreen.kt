@@ -47,6 +47,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import `in`.campusone.app.R
 import androidx.compose.material3.Switch
@@ -146,6 +148,7 @@ fun SettingsScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
                         Text(
                             stringResource(R.string.cmd_settings),
+                            modifier = Modifier.semantics { heading() },
                             style = MaterialTheme.typography.headlineLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onBackground
@@ -557,6 +560,8 @@ private fun SettingsSwitchRow(
 ) {
     Row(
         modifier = Modifier.fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .semantics(mergeDescendants = true) {}
             .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
             .padding(vertical = C1Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
@@ -592,7 +597,8 @@ private fun SettingsActionRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
-            .clickable(onClick = onClick)
+            .semantics(mergeDescendants = true) {}
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = C1Spacing.xs, vertical = C1Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)

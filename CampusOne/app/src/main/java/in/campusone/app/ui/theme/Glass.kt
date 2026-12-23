@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
@@ -182,6 +183,7 @@ fun C1GlassSurface(
             interactionSource = interactionSource,
             indication = ripple(),
             enabled = enabled,
+            role = Role.Button,
             onClick = onClick
         )
     } else {

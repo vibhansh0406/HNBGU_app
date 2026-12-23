@@ -739,7 +739,7 @@ private fun SubjectRow(subject: SubjectWithInsight, onClick: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = C1Spacing.lg, vertical = C1Spacing.md),
         verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
     ) {

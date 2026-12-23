@@ -61,6 +61,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -230,7 +231,7 @@ private fun OverviewClubRow(club: ClubEntity) {
 
 @Composable
 private fun OverviewLostFoundRow(item: LostFoundEntity, onClick: () -> Unit) {
-    FlagshipCard(modifier = Modifier.clickable(onClick = onClick), contentPadding = PaddingValues(13.dp)) {
+    FlagshipCard(onClick = onClick, contentPadding = PaddingValues(13.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Surface(color = if (item.type == "LOST") CampusPageOchre else CampusPageBlue, shape = RoundedCornerShape(12.dp)) {
                 Icon(Icons.Default.Key, contentDescription = null, modifier = Modifier.padding(11.dp).size(20.dp), tint = CampusPageGreen)
@@ -780,8 +781,30 @@ private fun FlagshipDirectoryContactCard(
             }
             if (contact.phone.isNotBlank() || contact.email.isNotBlank()) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (contact.phone.isNotBlank()) Surface(color = CampusPageGreenSoft, shape = CircleShape, modifier = Modifier.clickable(onClick = onCall)) { Icon(Icons.Default.Call, contentDescription = stringResource(R.string.campus_cd_call, contact.name), tint = CampusPageGreen, modifier = Modifier.padding(10.dp).size(18.dp)) }
-                    if (contact.email.isNotBlank()) Surface(color = CampusPageBlue, shape = CircleShape, modifier = Modifier.clickable(onClick = onEmail)) { Icon(Icons.Default.Email, contentDescription = stringResource(R.string.campus_cd_email, contact.name), tint = extendedColors.info, modifier = Modifier.padding(10.dp).size(18.dp)) }
+                    if (contact.phone.isNotBlank()) Surface(
+                        color = CampusPageGreenSoft,
+                        shape = CircleShape,
+                        modifier = Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onCall)
+                    ) {
+                        Icon(
+                            Icons.Default.Call,
+                            contentDescription = stringResource(R.string.campus_cd_call, contact.name),
+                            tint = CampusPageGreen,
+                            modifier = Modifier.padding(14.dp).size(20.dp)
+                        )
+                    }
+                    if (contact.email.isNotBlank()) Surface(
+                        color = CampusPageBlue,
+                        shape = CircleShape,
+                        modifier = Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onEmail)
+                    ) {
+                        Icon(
+                            Icons.Default.Email,
+                            contentDescription = stringResource(R.string.campus_cd_email, contact.name),
+                            tint = extendedColors.info,
+                            modifier = Modifier.padding(14.dp).size(20.dp)
+                        )
+                    }
                 }
             }
         }
