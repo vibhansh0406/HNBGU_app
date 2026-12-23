@@ -252,7 +252,7 @@ fun ModeratorPanelScreen(
                             Text(
                                 text = notice.title,
                                 style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 text = notice.body.take(80),
@@ -336,7 +336,7 @@ fun ModeratorPanelScreen(
                             Text(
                                 text = resource.title,
                                 style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 text = "${resource.subjectName} · ${resource.category} · Sem ${resource.semester}",
@@ -383,7 +383,7 @@ fun ModeratorPanelScreen(
                             Text(
                                 text = assignment.title,
                                 style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 text = "${assignment.subjectTag} • Due: ${assignment.dueDateFormatted}",
@@ -418,7 +418,7 @@ fun ModeratorPanelScreen(
                             Text(
                                 text = event.title,
                                 style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 text = "${event.clubName} • ${event.eventDateFormatted}",
@@ -449,7 +449,7 @@ fun ModeratorPanelScreen(
                             Text(
                                 text = "${club.logoEmojiOrUrl}  ${club.name}",
                                 style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 text = club.category,
@@ -480,7 +480,7 @@ fun ModeratorPanelScreen(
                             Text(
                                 text = item.itemTitle,
                                 style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 text = "${item.type} • ${item.location}",
@@ -528,7 +528,7 @@ fun ModeratorPanelScreen(
                             Text(
                                 text = contact.name,
                                 style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 text = "${contact.designation} • ${contact.department}",
@@ -798,7 +798,7 @@ private fun ModeratorBanner(
                     Text(
                         text = name,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = email,
@@ -821,7 +821,7 @@ private fun ModeratorBanner(
                 Text(
                     text = if (canModerateReports) "Moderator • Can review reports" else "Moderator • Content management",
                     style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.secondary
                 )
             }
@@ -845,7 +845,7 @@ private fun ModeratorQuickStats(
         Text(
             text = "Quick Stats",
             style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface
         )
         Spacer(modifier = Modifier.height(12.dp))
@@ -930,7 +930,7 @@ private fun RowScope.QuickStatCard(
                             text = badge,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onError,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
@@ -938,7 +938,7 @@ private fun RowScope.QuickStatCard(
             Text(
                 text = value,
                 style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1
             )
@@ -987,7 +987,7 @@ private fun <T> ModeratorContentCard(
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
@@ -1125,7 +1125,7 @@ private fun NoticeEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Notice", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) },
+        title = { Text("Notice", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -1288,7 +1288,7 @@ private fun AssignmentEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Assignment", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) },
+        title = { Text("Assignment", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) },
         text = {
             Column(
                 modifier = Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
@@ -1391,7 +1391,7 @@ private fun EventEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Event", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) },
+        title = { Text("Event", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) },
         text = {
             Column(
                 modifier = Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
@@ -1493,7 +1493,7 @@ private fun ClubEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Club", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) },
+        title = { Text("Club", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                 androidx.compose.material3.TextField(
@@ -1570,7 +1570,7 @@ private fun DirectoryEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Directory Contact", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) },
+        title = { Text("Directory Contact", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                 androidx.compose.material3.TextField(

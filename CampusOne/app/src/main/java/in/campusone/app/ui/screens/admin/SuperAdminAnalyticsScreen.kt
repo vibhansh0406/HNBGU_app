@@ -91,7 +91,7 @@ fun SuperAdminAnalyticsScreen(uiState: AdminUiState, viewModel: AdminViewModel, 
             C1SurfaceCard {
                 Text(stringResource(metric.label), style = MaterialTheme.typography.titleMedium)
                 Text(values.sum().toString(), style = MaterialTheme.typography.displayMedium,
-                    fontWeight = FontWeight.Bold, color = scheme.primary)
+                    fontWeight = FontWeight.SemiBold, color = scheme.primary)
                 Text(stringResource(R.string.owner_trend_range, days.first(), days.last()),
                     style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
                 Spacer(Modifier.height(C1Spacing.lg))
@@ -196,6 +196,6 @@ private fun CountRow(label: String, value: Int) {
     Row(Modifier.fillMaxWidth().padding(vertical = C1Spacing.sm),
         horizontalArrangement = Arrangement.spacedBy(C1Spacing.md), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        Text(value.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(value.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
     }
 }

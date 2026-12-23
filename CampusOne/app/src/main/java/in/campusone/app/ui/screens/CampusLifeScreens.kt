@@ -165,7 +165,7 @@ private fun EventsList(
                         Text(event.category, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
                     }
                     Spacer(modifier = Modifier.height(C1Spacing.sm))
-                    Text(event.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(event.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(event.clubName, style = MaterialTheme.typography.bodySmall)
                     Spacer(modifier = Modifier.height(C1Spacing.xs))
                     Text(event.description, style = MaterialTheme.typography.bodyMedium, maxLines = 3)
@@ -221,7 +221,7 @@ private fun ClubsList(
                         Text(club.logoEmojiOrUrl, style = MaterialTheme.typography.headlineMedium)
                         Spacer(modifier = Modifier.width(C1Spacing.md))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(club.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(club.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Text("${club.category} • ${club.memberCount} members", style = MaterialTheme.typography.bodySmall)
                         }
                     }
@@ -372,7 +372,7 @@ fun LostAndFoundScreen(
                 Text(
                     text = "Claim requests for your items",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(horizontal = C1Spacing.lg, vertical = C1Spacing.sm)
                 )
                 myPendingClaims.forEach { req ->
@@ -383,7 +383,7 @@ fun LostAndFoundScreen(
                         Column(modifier = Modifier.padding(C1Spacing.md)) {
                             Text(
                                 text = "${req.requesterName} wants to contact you",
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 style = MaterialTheme.typography.bodyMedium
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
@@ -415,7 +415,7 @@ fun LostAndFoundScreen(
                                     Text(
                                         text = item.type,
                                         style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.Bold,
+                                        fontWeight = FontWeight.SemiBold,
                                         color = if (item.type == "LOST") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                                     )
                                     Spacer(modifier = Modifier.width(C1Spacing.sm))
@@ -426,7 +426,7 @@ fun LostAndFoundScreen(
                                     }
                                 }
                                 Spacer(modifier = Modifier.height(C1Spacing.sm))
-                                Text(item.itemTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text(item.itemTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                 Text(item.description, style = MaterialTheme.typography.bodyMedium, maxLines = 3)
                                 Spacer(modifier = Modifier.height(C1Spacing.xs))
                                 Text("Location: ${item.location} | ${item.dateFormatted}", style = MaterialTheme.typography.bodySmall)
@@ -672,7 +672,7 @@ fun CampusDirectoryScreen(
                             containerColor = MaterialTheme.colorScheme.surface
                         ) {
                             Column(modifier = Modifier.padding(C1Spacing.lg)) {
-                                Text(contact.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text(contact.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                 Text(
                                     "${contact.designation}, ${contact.department}",
                                     style = MaterialTheme.typography.bodySmall

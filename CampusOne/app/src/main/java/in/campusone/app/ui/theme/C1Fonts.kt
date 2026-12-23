@@ -20,8 +20,8 @@ import `in`.campusone.app.R
 private val weights = listOf(
     FontWeight.Normal,
     FontWeight.Medium,
-    FontWeight.SemiBold,
     FontWeight.Bold,
+    FontWeight.SemiBold,
     FontWeight.ExtraBold
 )
 

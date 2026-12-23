@@ -96,7 +96,7 @@ fun ModeratorManagementScreen(
                 Text(
                     text = stringResource(R.string.moderator_title),
                     style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     color = extendedColors.brandForeground
                 )
                 Spacer(modifier = Modifier.height(4.dp))
@@ -123,7 +123,7 @@ fun ModeratorManagementScreen(
                                 text = stringResource(R.string.security_access_denied),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onErrorContainer,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
@@ -137,7 +137,7 @@ fun ModeratorManagementScreen(
                     Text(
                         text = stringResource(R.string.moderator_approved),
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = extendedColors.brandForeground
                     )
                 }
@@ -176,7 +176,7 @@ fun ModeratorManagementScreen(
                     Text(
                         text = "Approved • HNBGU publishing enabled",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.primary
                     )
                     Text(
@@ -215,7 +215,7 @@ fun ModeratorManagementScreen(
                     Text(
                         text = stringResource(R.string.moderator_pending),
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.secondary
                     )
                 }
@@ -300,7 +300,7 @@ private fun ModeratorRow(
                     Text(
                         text = mod.name.ifEmpty { "Moderator" },
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = mod.email.ifEmpty { "no email" },

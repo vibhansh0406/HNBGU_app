@@ -116,7 +116,7 @@ internal fun NoticeLocalizedContent(
         Text(
             text = translated?.first ?: title,
             style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.SemiBold
         )
         if (body.isNotBlank()) {
             if (sourceExcerpt) Text(
