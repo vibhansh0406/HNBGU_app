@@ -153,12 +153,14 @@
        contributions:data.getAll('contribution'),availability:v('availability'),note:v('note'),contact:normalize(v('contact'))};
   }
 
-  // ============ Apps Script Integration ============
-  // REPLACE THESE THREE VALUES FROM YOUR APPS SCRIPT PROJECT:
-  // 1. APPS_SCRIPT_URL — Deploy > Manage deployments > Web app URL
-  // 2. EA_WEBHOOK_SECRET — Script Properties > EARLY_ACCESS_WEBHOOK_SECRET
-  // 3. AR_WEBHOOK_SECRET — Script Properties > APP_REVIEW_WEBHOOK_SECRET
-  const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbysMhkR1XbGp_6eqsUit8NiO81OmGuIeaFcaZTblROhrCzmi4a-4mSHZ0aV2wqcx8kR/exec';
+  // ============ Google Sheets delivery ============
+  // Submissions go to Supabase (via /api/submit, /api/app-review). A
+  // time-driven Apps Script (syncCampusOneFromSupabase) pulls new Supabase
+  // rows into Google Sheets every 5 minutes and the existing mailer sends the
+  // access email. The direct Apps Script web-app POST is left disabled: the
+  // deployment currently answers with Google's "unable to open the file"
+  // page, so it is not a reliable delivery path. Empty URL = skip.
+  const APPS_SCRIPT_URL = '';
   const EA_WEBHOOK_SECRET = 'ea_sk_live_campusone_early_access_2026';
   const AR_WEBHOOK_SECRET = 'ar_sk_live_campusone_app_review_2026';
 
