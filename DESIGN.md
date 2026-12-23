@@ -144,10 +144,12 @@ A setting is not a setting unless it changes app behaviour and survives process 
 - Respect system animator/reduced-motion settings where practical. New motion must honour `LocalReducedMotion`; there is no motion-only information.
 
 ## Accessibility and responsiveness
-- Use semantic headings and meaningful content descriptions for non-decorative icons.
+- Use semantic headings (`heading()`) on screen titles and section headers; give non-decorative icons localized content descriptions. The command palette exposes its localized placeholder as the pane title and search-field description.
+- Every clickable card, row and segmented cell declares a role: buttons use `Role.Button`, tabs and exclusive segments announce selection, filter/event toggles use `Role.Checkbox`, switches use `Role.Switch`. Merge card/row descendants so TalkBack reads one target with its state (for example read/unread via `stateDescription`).
+- Snackbars are polite live regions (`LiveRegionMode.Polite`) so status messages are announced without stealing focus.
 - Maintain AA contrast, scalable typography, keyboard focus and clear error messages.
 - Compact phones use one column; medium windows may use two columns; larger windows may use three only when content supports it.
-- No horizontal overflow, clipped controls or bottom-navigation overlap. Test narrow widths and font scaling.
+- No horizontal overflow, clipped controls or bottom-navigation overlap. Test narrow widths and font scaling. Keep every interactive target at least 48dp, including secondary icon actions such as directory call/email buttons.
 
 ## Engineering boundaries
 Preserve package `in.campusone.app`, Supabase auth and RLS, role enforcement, existing repositories/ViewModels, FCM, WorkManager, Room and storage contracts. Keep privileged actions server-authorised. Do not add mock production data or unnecessary dependencies. The release certificate is fixed at `50:34:1B:DA:AE:1E:1C:FC:C7:E2:68:93:D3:CF:8A:1F:7A:FC:35:A2`; the release pipeline and secrets are immutable.
@@ -159,7 +161,8 @@ Preserve package `in.campusone.app`, Supabase auth and RLS, role enforcement, ex
 ## Command palette
 - Header search icon (phones) or Ctrl+K / Ctrl+/ (keyboard) opens a quick-jump palette, `C1CommandPalette`, for student-level destinations only. Admin routes are never listed.
 - Hardware keyboard: Ctrl+1..5 switches tabs; arrows move, Enter runs, Esc closes.
-- New destinations are added in `C1AppCommands.kt` with en + hi strings and English `keywords`.
+- Filtering matches command title, English `keywords` and group name so localized group labels stay searchable. Command rows are single merged button targets with a 52dp minimum height.
+- New destinations are added in `C1AppCommands.kt` with en + hi strings and English `keywords`. Include the More hub tab as `tab_more` (`MenuBook`).
 
 ## More hub (finder, not poster)
 Order: profile strip (one row) → search entry (opens the command palette) → Study group → Campus group → Account group → role-gated Administration. Study and Campus use compact rows inside a single surface for each group; counts remain visible via plurals. One tint per group (brand foreground for Study, teal for Campus). No ALL-CAPS labels, no nested cards. Timetable and Attendance are not repeated here; they are bottom tabs.
@@ -185,16 +188,25 @@ Budgets: no blur or `RenderEffect` on scrolling content; at most one tilt surfac
 Hierarchy: overall standing -> today (check-in) -> unmarked past classes -> subjects -> insights.
 One record per class (slot key `tHHmm`). Tapping the selected status clears it. Status colors: present = success container, absent = error container, cancelled = neutral. No per-row cards for lists of classes: one card, dividers between rows.
 
+## Shared feedback components
+
+- `C1SearchBar`: single-line search with a leading Search icon, localized placeholder hint and a clear icon button that appears only when text exists (localized `action_clear` label). No duplicate hint label.
+- `C1FreshnessNote`: quiet `CloudDone` row showing when local data was last synced from the server. States: just now, N minutes/hours/days ago (plurals), a dated fallback after 7 days, and `saved_on_device` when this install has never synced. Rendered as one merged semantics node; shown on Home, Notice Board and Timetable.
+- `C1SegmentedButton`: exclusive selection with `Role.RadioButton` and announced selected state.
+- Clickable `C1SurfaceCard`, `C1ElevatedCard`, `C1HeroCard`, `C1FeatureCard`, `C1ListRow`, `C1ListItem`, `C1Avatar`, `HubActionCard`, `HubListRow` and `FlagshipNotificationCard` expose `Role.Button` with ripple feedback; merged card/row content reads as one target and interactive rows keep at least 48dp minimum height.
+
 ## Notice and notification surfaces
-- Notice feed: visible All / Pinned / Unread / Official filters; pinned group before the chronological remainder. Explicit unread label and restrained primary tint; warning and danger statuses only for existing priority values. Document actions appear only when an attachment exists.
-- Notice detail: original content first, then intentional in-app PDF loading, retry and the existing original HTTPS link when available. Do not present the ingestion timestamp as an official revision.
+- Notice feed: visible All / Pinned / Unread / Official / Saved filters; pinned group before the chronological remainder. The Saved filter reads `saved_notice_ids` from DataStore (no Room migration) and shows bookmarked notices with the same card toggle.
+- Feed grouping: pinned first, then Today / This week / Earlier date-group headers. Cards keep always-bold titles in every state; read state is conveyed by surface/border/depth plus `stateDescription`. Each card offers a bookmark toggle with localized save/remove label.
+- Notice detail: original content first, then intentional in-app PDF loading, retry and the existing original HTTPS link when available. Actions: bookmark toggle, share (`ACTION_SEND`) and mark unread (deletes local read state and syncs it). Do not present the ingestion timestamp as an official revision.
 - Notification inbox: grouped chronological rows, one accessible mark-all-read action, type label, date, real title/body and explicit unread state. Refresh uses Room data when available, with a cached-data warning after failure.
 - Bell count follows the current account on primary headers; system notifications use the existing app mark and Evergreen accent, expanded message, localized category/action and private lock-screen preview. Android controls visibility, channel settings and heads-up placement.
 - Use native press feedback and reduced-motion-aware transitions. No animated or duplicate alert overlays.
 
 ## Daily screens
 
-- Home opens with the existing identity header and greeting. One evergreen card links to the timetable. Show the current class or next class, its time and room, then a separate sage strip for today. A future weekday belongs to the class heading, never to today's progress. When no timetable is saved, keep the card neutral.
+- Home opens with the existing identity header and greeting. Directly under the header, `HomeTodayGlance` shows up to three compact tappable cells (next class, attendance health and percentage, unread notices) with 64dp-min targets that jump to Timetable, Attendance or Notices. Then one evergreen card links to the timetable. Show the current class or next class, its time and room, then a separate sage strip for today. A future weekday belongs to the class heading, never to today's progress. When no timetable is saved, keep the card neutral.
+- Show `C1FreshnessNote` on Home, Notice Board and Timetable using the persisted last successful sync timestamp; the Home header keeps it quiet beneath the title row.
 - Home and Today share a duration-based timeline with a text count of completed classes. A completed time slot says nothing about attendance. Use static status labels and animate minute changes only when motion is enabled.
 - Today puts the class list before reminders. Align start and end times in the leading column, stack for larger type, and reserve the solid primary fill for the ongoing class. Use an outlined card for the upcoming class.
 - Attendance opens at the saved value. Animate subsequent changes only. Surface the target and the number of classes the student can miss or needs to attend. With no history, offer guidance instead of a zero reading.
