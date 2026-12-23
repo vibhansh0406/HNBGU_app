@@ -1,0 +1,16 @@
+---
+description: Web performance engineering, clean architecture, and technical SEO rules
+globs: ["**/*.{html,js,ts,jsx,tsx,vue,svelte,astro,py,php,sql}"]
+---
+
+# Web Performance & Technical SEO Rules
+
+When generating or refactoring web code:
+1. **Images & Media**: Always use WebP/AVIF format with explicit `width` and `height` (or CSS `aspect-ratio`). Add `loading="lazy"` to below-the-fold images and `fetchpriority="high"` to hero LCP images.
+2. **Bundle & Scripts**: Code-split large dependencies using dynamic `import()`. Defer non-critical scripts (`defer`/`async`).
+3. **Re-renders & Events**: Debounce rapid input events (250–400ms). Colocate state and memoize expensive computations.
+4. **Database & Queries**: Never issue SQL/ORM queries inside loops (eliminate N+1). Ensure indexes exist on filtered/joined columns. Always use connection pooling.
+5. **Caching & Compression**: Send HTTP caching headers (`Cache-Control`) on API responses; enable Brotli/Gzip compression.
+6. **Architecture**: Separate business logic from framework/database layers (Clean Architecture). Keep functions focused and small.
+7. **SEO & Accessibility**: Exactly 1 `<h1>` per page. No skipping heading levels (H1 -> H2 -> H3). Descriptive `alt` attributes on images. Canonical tags on indexable pages. No accidental `noindex` in production. Include JSON-LD schema and Open Graph tags.
+8. **Modern UI/UX & Components**: Support dark mode (`prefers-color-scheme`), sticky header, accessible mobile drawer, hover/focus-visible states, scroll progress bar, back-to-top button, button loading spinners, search dialog (`Cmd+K`), skip-to-content link, floating contact button, FAQ section with schema, newsletter validation, password toggle, zero-CLS cookie banner, `<dialog>` confirmation modals, true 404 page, print stylesheet, UTM tracking persistence, copy-to-clipboard feedback, and machine-readable last updated dates (`dateModified`).

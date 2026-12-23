@@ -1,0 +1,16 @@
+# Cursor Rules - Web Performance & Technical SEO Engineering
+
+Always apply the following web performance and SEO best practices:
+- Convert images to WebP/AVIF and define width/height to prevent layout shifts (CLS).
+- Add loading="lazy" on below-the-fold media; eager load LCP hero images.
+- Code-split routes and heavy components using dynamic import().
+- Defer non-critical scripts; minify JS and CSS; prune unused dependencies.
+- Debounce search/input handlers (250-400ms); reduce re-renders; virtualize large lists.
+- Avoid N+1 database queries via batching/joins; index queried columns; use connection pooling.
+- Cache expensive computed results in Redis/memory; set Cache-Control headers on APIs.
+- Separate Domain, Application, Infrastructure, and Presentation layers (Clean Architecture).
+- Ensure exactly one <h1> per page; preserve heading hierarchy (H1 -> H2 -> H3).
+- Provide descriptive image alt text, JSON-LD schema markup, and Open Graph tags.
+- Enforce self-referential canonical tags and ensure no accidental noindex tags in production.
+- Enforce HTTPS and clean lowercase hyphenated URL slugs.
+- Support dark mode, sticky header, mobile drawer, hover/focus-visible states, scroll progress bar, back-to-top, button loading states, search, skip-to-content, floating contact button, FAQ section with schema, newsletter signup, password toggle, cookie banner, confirmation modals, true 404 page, print stylesheet, UTM tracking, copy-to-clipboard, and last updated dates.
