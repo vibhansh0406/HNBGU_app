@@ -91,7 +91,7 @@ private fun filterCommands(all: List<C1Command>, query: String): List<C1Command>
     if (tokens.isEmpty()) return all
     return all.mapNotNull { c ->
         val title = c.title.lowercase()
-        val hay = title + " " + c.keywords.lowercase()
+        val hay = title + " " + c.group.lowercase() + " " + c.keywords.lowercase()
         if (!tokens.all { hay.contains(it) }) null
         else c to (if (title.startsWith(tokens[0])) 0 else if (title.contains(tokens[0])) 1 else 2)
     }.sortedBy { it.second }.map { it.first }
