@@ -1107,4 +1107,28 @@
     <string name="privacy_screen_open_source_body">CampusOne is licensed under the MIT License — free to use, modify and distribute. Source code, releases and the security policy:</string>
     <string name="privacy_screen_source_url" translatable="false">https://github.com/vibhansh0406/HNBGU_app</string>
 
+    <!-- App update and gate screens -->
+    <string name="update_version_line">Version %1$s is available. You are on %2$s.</string>
+    <string name="update_required_title">Update required</string>
+    <string name="update_required_message">This version of CampusOne is no longer supported. Please install the latest version to continue.</string>
+    <string name="update_retry_action">I already updated, retry</string>
+    <string name="update_available_title">Update available</string>
+    <string name="update_version_short">Version %1$s</string>
+    <string name="update_default_notes">Bug fixes and improvements.</string>
+    <string name="update_cancel_download">Cancel download</string>
+    <string name="update_later">Later</string>
+    <string name="update_download">Download update</string>
+    <string name="update_downloading">Downloading…</string>
+    <string name="update_install">Install update</string>
+    <string name="update_continue_install">Continue installation</string>
+    <string name="update_opening_installer">Opening installer…</string>
+    <string name="update_retry_download">Retry download</string>
+    <string name="update_preparing">Preparing download…</string>
+    <string name="update_open_page">Open download page instead</string>
+    <string name="maintenance_title">Under maintenance</string>
+    <string name="maintenance_message">CampusOne is being updated. Please try again in a little while.</string>
+    <string name="maintenance_retry">Try again</string>
+    <string name="feature_paused_title">%1$s is paused</string>
+    <string name="feature_paused_message">This section is temporarily unavailable. It will be back soon.</string>
+
 </resources>
