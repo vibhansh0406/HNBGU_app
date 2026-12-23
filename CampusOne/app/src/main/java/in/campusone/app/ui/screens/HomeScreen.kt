@@ -73,6 +73,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import `in`.campusone.app.ui.components.C1Banner
 import `in`.campusone.app.ui.components.C1EmptyState
 import `in`.campusone.app.ui.components.C1ErrorState
+import `in`.campusone.app.ui.components.C1FreshnessNote
 import `in`.campusone.app.ui.components.C1SkeletonRows
 import `in`.campusone.app.ui.components.C1SectionHeader
 import `in`.campusone.app.ui.components.C1SurfaceCard
@@ -112,7 +113,8 @@ fun HomeScreen(
     onRetryRefresh: () -> Unit,
     campusEvents: List<CampusEventEntity> = emptyList(),
     onOpenNotifications: () -> Unit = onOpenNotices,
-    unreadNotifications: Int = 0
+    unreadNotifications: Int = 0,
+    lastSyncedAtMillis: Long = 0L
 ) {
     val ws = windowSize
     val owner = LocalLifecycleOwner.current
@@ -179,7 +181,7 @@ fun HomeScreen(
             ) {
                 item(key = "header") {
                     Box(Modifier.sessionEntrance("home.header", 0)) {
-                        HomeHeader(uiState, now.toLocalDate())
+                        HomeHeader(uiState, now.toLocalDate(), lastSyncedAtMillis)
                     }
                 }
                 if (wide) {
@@ -222,7 +224,8 @@ private fun HomeColumns(left: @Composable () -> Unit, right: @Composable () -> U
 @Composable
 private fun HomeHeader(
     uiState: CoreUiState,
-    today: LocalDate
+    today: LocalDate,
+    lastSyncedAtMillis: Long
 ) {
     val firstName = uiState.profile.name.trim().substringBefore(" ")
         .ifBlank { stringResource(R.string.home_student) }
@@ -258,6 +261,7 @@ private fun HomeHeader(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        C1FreshnessNote(updatedAtMillis = lastSyncedAtMillis)
     }
 }
 

@@ -760,6 +760,22 @@
     <string name="action_clear">साफ़ करें</string>
     <string name="action_share">साझा करें</string>
 
+    <!-- Sync freshness -->
+    <string name="sync_updated_just_now">अभी अपडेट किया गया</string>
+    <plurals name="sync_updated_minutes_ago">
+        <item quantity="one">%1$d मिनट पहले अपडेट किया गया</item>
+        <item quantity="other">%1$d मिनट पहले अपडेट किया गया</item>
+    </plurals>
+    <plurals name="sync_updated_hours_ago">
+        <item quantity="one">%1$d घंटे पहले अपडेट किया गया</item>
+        <item quantity="other">%1$d घंटे पहले अपडेट किया गया</item>
+    </plurals>
+    <plurals name="sync_updated_days_ago">
+        <item quantity="one">%1$d दिन पहले अपडेट किया गया</item>
+        <item quantity="other">%1$d दिन पहले अपडेट किया गया</item>
+    </plurals>
+    <string name="sync_updated_on">%1$s को अपडेट किया गया</string>
+
     <!-- Notice Board additions -->
     <string name="notice_group_today">आज</string>
     <string name="notice_group_this_week">इस सप्ताह</string>

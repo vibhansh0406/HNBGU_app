@@ -41,6 +41,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
@@ -307,6 +308,7 @@ class CoreCampusRepository @Inject constructor(
         // A successful empty response means the administrator has not published
         // this course yet: clear stale rows instead of showing a hardcoded table.
         timetableDao.replaceSectionTimetable(sectionKey, slots)
+        prefs.updateSyncTimestamps(timetableSync = System.currentTimeMillis())
 
         val subjects = slots
             .filter { it.subjectId.isNotBlank() }
@@ -457,6 +459,7 @@ class CoreCampusRepository @Inject constructor(
                 )
             })
         }
+        prefs.updateSyncTimestamps(noticeSync = System.currentTimeMillis())
         return true
     }
 
@@ -739,6 +742,10 @@ class CoreCampusRepository @Inject constructor(
     suspend fun toggleSavedNotice(noticeId: String) {
         prefs.toggleSavedNotice(noticeId)
     }
+
+    /** Epoch millis of the most recent successful timetable or notice sync, 0 before first sync. */
+    fun observeLastSyncedAtMillis(): Flow<Long> =
+        prefs.lastSyncTimestamps.map { (timetable, notices) -> maxOf(timetable, notices) }
 
     suspend fun markNoticeRead(noticeId: String) {
         val userId = authManager.currentUserId()?.takeIf { it.isNotBlank() } ?: return
