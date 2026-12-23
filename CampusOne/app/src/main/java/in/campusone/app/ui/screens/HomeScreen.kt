@@ -522,7 +522,7 @@ private fun AnnouncementsSection(
                 compareByDescending<NoticeItem> { it.isPinned }
                     .thenByDescending { it.createdAtMillis }
             )
-            .take(3)
+            .take(2)
     }
 
     Column {
