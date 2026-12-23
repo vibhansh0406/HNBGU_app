@@ -820,6 +820,18 @@
     </plurals>
     <string name="sync_updated_on">Updated %1$s</string>
 
+    <!-- Home Today glance strip -->
+    <string name="home_today_title">Today at a glance</string>
+    <string name="home_today_next_class">Next class</string>
+    <string name="home_today_no_class">No class soon</string>
+    <string name="home_today_class_value">%1$s · %2$s</string>
+    <string name="home_today_attendance">Attendance</string>
+    <string name="home_today_attendance_value">%1$d%% · %2$s</string>
+    <string name="home_today_no_data">Not marked yet</string>
+    <string name="home_today_notices">Notices</string>
+    <string name="home_today_unread_count">%1$d unread</string>
+    <string name="home_today_all_read">All caught up</string>
+
     <!-- Notice Board additions -->
     <string name="notice_group_today">Today</string>
     <string name="notice_group_this_week">This week</string>

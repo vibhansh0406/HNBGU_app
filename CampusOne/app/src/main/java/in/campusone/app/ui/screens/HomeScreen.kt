@@ -60,6 +60,8 @@ import `in`.campusone.app.data.local.entity.ExamEntity
 import `in`.campusone.app.domain.model.NoticeItem
 import `in`.campusone.app.domain.usecase.AttendanceHealth
 import `in`.campusone.app.domain.usecase.AttendanceInsight
+import `in`.campusone.app.domain.usecase.NextClassResult
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -184,6 +186,16 @@ fun HomeScreen(
                         HomeHeader(uiState, now.toLocalDate(), lastSyncedAtMillis)
                     }
                 }
+                item(key = "today_glance") {
+                    HomeTodayGlance(
+                        nextClass = plan.next,
+                        insight = uiState.overallInsight,
+                        unreadNotices = uiState.unreadNoticeCount,
+                        onOpenTimetable = onOpenTimetable,
+                        onOpenAttendance = onOpenAttendance,
+                        onOpenNotices = onOpenNotices
+                    )
+                }
                 if (wide) {
                     item(key = "overview") { HomeColumns(hero, study) }
                     item(key = "updates") { HomeColumns(agenda, notices) }
@@ -262,6 +274,120 @@ private fun HomeHeader(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         C1FreshnessNote(updatedAtMillis = lastSyncedAtMillis)
+    }
+}
+
+/**
+ * Compact "Today" glance strip: next class, attendance standing and unread notices.
+ * Each cell jumps to its full screen.
+ */
+@Composable
+private fun HomeTodayGlance(
+    nextClass: NextClassResult?,
+    insight: AttendanceInsight,
+    unreadNotices: Int,
+    onOpenTimetable: () -> Unit,
+    onOpenAttendance: () -> Unit,
+    onOpenNotices: () -> Unit
+) {
+    val palette = homeSurfaceColors()
+    val nextValue = when {
+        nextClass == null -> stringResource(R.string.home_today_no_class)
+        nextClass.isOngoing -> "${nextClass.slot.subjectName} · ${stringResource(R.string.home_slot_live)}"
+        else -> stringResource(R.string.home_today_class_value, nextClass.slot.subjectName, nextClass.slot.startTime)
+    }
+    val attendanceValue = when (insight.health) {
+        AttendanceHealth.NO_DATA -> stringResource(R.string.home_today_no_data)
+        AttendanceHealth.SAFE -> stringResource(
+            R.string.home_today_attendance_value,
+            insight.currentPercentage.roundToInt(),
+            stringResource(R.string.attendance_safe)
+        )
+        AttendanceHealth.ON_EDGE -> stringResource(
+            R.string.home_today_attendance_value,
+            insight.currentPercentage.roundToInt(),
+            stringResource(R.string.attendance_on_edge)
+        )
+        AttendanceHealth.WARNING, AttendanceHealth.CRITICAL -> stringResource(
+            R.string.home_today_attendance_value,
+            insight.currentPercentage.roundToInt(),
+            stringResource(R.string.attendance_recover)
+        )
+    }
+    val noticesValue = if (unreadNotices > 0) {
+        stringResource(R.string.home_today_unread_count, unreadNotices)
+    } else {
+        stringResource(R.string.home_today_all_read)
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+        C1SectionHeader(title = stringResource(R.string.home_today_title))
+        C1SurfaceCard(
+            contentPadding = PaddingValues(0.dp),
+            containerColor = palette.surface,
+            borderColor = palette.border
+        ) {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                HomeGlanceCell(
+                    label = stringResource(R.string.home_today_next_class),
+                    value = nextValue,
+                    onClick = onOpenTimetable,
+                    modifier = Modifier.weight(1f)
+                )
+                VerticalDivider(
+                    modifier = Modifier.fillMaxHeight().padding(vertical = C1Spacing.sm),
+                    color = extendedColors.hairline
+                )
+                HomeGlanceCell(
+                    label = stringResource(R.string.home_today_attendance),
+                    value = attendanceValue,
+                    onClick = onOpenAttendance,
+                    modifier = Modifier.weight(1f)
+                )
+                VerticalDivider(
+                    modifier = Modifier.fillMaxHeight().padding(vertical = C1Spacing.sm),
+                    color = extendedColors.hairline
+                )
+                HomeGlanceCell(
+                    label = stringResource(R.string.home_today_notices),
+                    value = noticesValue,
+                    onClick = onOpenNotices,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeGlanceCell(
+    label: String,
+    value: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) {}
+            .heightIn(min = 64.dp)
+            .padding(horizontal = C1Spacing.sm, vertical = C1Spacing.md),
+        verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
