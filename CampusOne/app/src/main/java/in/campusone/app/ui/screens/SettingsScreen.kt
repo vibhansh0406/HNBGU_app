@@ -23,8 +23,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Assignment
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
@@ -318,6 +320,7 @@ fun SettingsScreen(
                 val joinUrl = stringResource(R.string.url_early_access_form)
                 val reviewUrl = stringResource(R.string.url_app_review_form)
                 val statusUrl = stringResource(R.string.url_system_status)
+                val instagramUrl = stringResource(R.string.url_instagram)
                 C1SurfaceCard(modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(C1Spacing.md)) {
                     SettingsActionRow(
                         title = stringResource(R.string.settings_web_main),
@@ -343,26 +346,26 @@ fun SettingsScreen(
                         icon = Icons.Default.MonitorHeart,
                         onClick = { openWebLink(context, statusUrl) }
                     )
+                    SettingsActionRow(
+                        title = stringResource(R.string.settings_web_instagram),
+                        subtitle = stringResource(R.string.settings_web_instagram_hint),
+                        icon = Icons.Default.CameraAlt,
+                        onClick = { openWebLink(context, instagramUrl) }
+                    )
                 }
             }
             item { C1SectionHeader(title = stringResource(R.string.settings_privacy_support_title), subtitle = stringResource(R.string.settings_privacy_support_subtitle)) }
             item {
+                val supportEmail = stringResource(R.string.support_email)
                 val feedbackTitle = stringResource(R.string.settings_feedback_title)
                 val feedbackSubject = stringResource(R.string.settings_feedback_subject)
                 val feedbackBody = stringResource(R.string.settings_feedback_body, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)
                 C1SurfaceCard(modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(C1Spacing.md)) {
                     SettingsActionRow(
                         title = feedbackTitle,
-                        subtitle = stringResource(R.string.settings_feedback_summary),
-                        icon = Icons.Default.Info,
-                        onClick = {
-                            val intent = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_SUBJECT, feedbackSubject)
-                                putExtra(Intent.EXTRA_TEXT, feedbackBody)
-                            }
-                            context.startActivity(Intent.createChooser(intent, feedbackTitle))
-                        }
+                        subtitle = stringResource(R.string.settings_feedback_summary, supportEmail),
+                        icon = Icons.Default.Email,
+                        onClick = { openSupportEmail(context, supportEmail, feedbackSubject, feedbackBody) }
                     )
                     SettingsActionRow(stringResource(R.string.settings_privacy_policy), stringResource(R.string.settings_privacy_policy_summary), Icons.Default.PrivacyTip, onOpenPrivacy)
                 }
@@ -576,12 +579,28 @@ private fun SettingsSwitchRow(
     }
 }
 
-/** Opens an official web link in the browser; failures are silent (no crash path). */
+/** Opens an external web link in the browser; failures are silent (no crash path). */
 private fun openWebLink(context: android.content.Context, url: String) {
     runCatching {
         context.startActivity(
             Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)
         )
+    }
+}
+
+/** Opens the user's email app addressed to the public support inbox; failures are silent (no crash path). */
+private fun openSupportEmail(
+    context: android.content.Context,
+    email: String,
+    subject: String,
+    body: String
+) {
+    runCatching {
+        val intent = Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", email, null)).apply {
+            putExtra(Intent.EXTRA_SUBJECT, subject)
+            putExtra(Intent.EXTRA_TEXT, body)
+        }
+        context.startActivity(intent)
     }
 }
 
