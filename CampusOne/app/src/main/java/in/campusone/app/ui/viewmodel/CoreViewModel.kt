@@ -100,6 +100,10 @@ class CoreViewModel @Inject constructor(
 
     private val _avatarUrl = MutableStateFlow(authManager.currentUserAvatarUrl())
 
+    /** Locally bookmarked notice ids (device-scoped). */
+    val savedNoticeIds: StateFlow<Set<String>> = repository.observeSavedNoticeIds()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
     val introSeen: StateFlow<Boolean?> = prefs.hasSeenIntro
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -561,6 +565,18 @@ class CoreViewModel @Inject constructor(
     fun markNoticeRead(noticeId: String) {
         viewModelScope.launch {
             repository.markNoticeRead(noticeId)
+        }
+    }
+
+    fun markNoticeUnread(noticeId: String) {
+        viewModelScope.launch {
+            repository.markNoticeUnread(noticeId)
+        }
+    }
+
+    fun toggleSavedNotice(noticeId: String) {
+        viewModelScope.launch {
+            repository.toggleSavedNotice(noticeId)
         }
     }
 

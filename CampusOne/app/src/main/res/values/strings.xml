@@ -797,4 +797,28 @@
     <string name="url_system_status" translatable="false">https://campusonehnbgu.pages.dev/status</string>
     <string name="settings_web_status">System status</string>
     <string name="settings_web_status_hint">See which services are running</string>
+
+    <!-- ===== Added: strings_polish_extra ===== -->
+<!-- Shared actions -->
+    <string name="action_search">Search</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_share">Share</string>
+
+    <!-- Notice Board additions -->
+    <string name="notice_group_today">Today</string>
+    <string name="notice_group_this_week">This week</string>
+    <string name="notice_group_earlier">Earlier</string>
+    <string name="notices_filter_saved">Saved</string>
+    <string name="notices_saved_empty_hint">Bookmark notices to find them here quickly.</string>
+    <string name="notice_save">Bookmark</string>
+    <string name="notice_remove_saved">Remove bookmark</string>
+    <string name="notice_mark_unread">Mark unread</string>
+    <string name="share_notice">Share notice</string>
+    <string name="notice_upload_uploading">Uploading…</string>
+    <string name="notice_upload_pdf">Upload PDF</string>
+    <string name="notice_upload_image">Upload image</string>
+    <string name="notice_upload_done">Attachment uploaded (%1$s)</string>
+    <string name="notice_upload_failed">Attachment upload failed</string>
+    <string name="notice_composer_audience_section">Audience: Your assigned academic section</string>
+
 </resources>

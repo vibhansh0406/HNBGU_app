@@ -1294,6 +1294,16 @@ class SupabaseSyncRepository @Inject constructor(
         return result.isSuccess
     }
 
+    suspend fun deleteReadNoticeId(uid: String, noticeId: String): Boolean {
+        if (!isSyncedEnabled() || uid != currentUserId) return false
+        val result = supabaseClient.from("notice_reads")
+            .eq("user_id", uid)
+            .eq("notice_id", noticeId)
+            .delete()
+        if (!result.isSuccess) logFailure("notice read-state delete", result.error)
+        return result.isSuccess
+    }
+
     // =========================================================================
     // NOTIFICATIONS SYNC
     // =========================================================================
