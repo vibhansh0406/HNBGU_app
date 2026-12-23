@@ -67,7 +67,7 @@ Explicitly undecided or pending:
 
 GPA/SGPA/CGPA tools (including grade planners) and the Community/social feed are retired. Do not advertise, restore, or include them in demos or navigation. Teacher and Club Admin roles are retired. Events & Clubs is not the Community feed and remains in scope. Legacy code, tables, tests, archived docs and branches may exist for compatibility; none prove active product capabilities.
 
-Public marketing must reflect the published APK, not unmerged branches or main-only work. Verify GitHub Releases and label sample UI/data explicitly. The website is https://campusone-hnbgu.vercel.app/ and the release channel is https://github.com/vibhansh0406/HNBGU_app/releases/latest. Do not claim guaranteed real-time ingestion, universal notification delivery, official endorsement, or unverified counts.
+Public marketing must reflect the published APK, not unmerged branches or main-only work. Verify GitHub Releases and label sample UI/data explicitly. The website is https://campusonehnbgu.pages.dev/ and the release channel is https://github.com/vibhansh0406/HNBGU_app/releases/latest. Do not claim guaranteed real-time ingestion, universal notification delivery, official endorsement, or unverified counts.
 
 ## Brand Commitments
 

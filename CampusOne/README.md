@@ -31,7 +31,7 @@ Kotlin, Jetpack Compose, Hilt, Room, WorkManager, DataStore, Glance, Supabase Au
 
 ## Published APKs
 
-Download the signed APK from https://github.com/vibhansh0406/HNBGU_app/releases/latest. Website: https://campusone-hnbgu.vercel.app/.
+Download the signed APK from https://github.com/vibhansh0406/HNBGU_app/releases/latest. Website: https://campusonehnbgu.pages.dev/.
 
 - Only published release assets are public releases. CI preview artifacts are for testing.
 - Preserve package ID `in.campusone.app`, permanent release signing key and increasing versionCode. Verify signature schemes v2/v3, package, checksum, manifest and real-device installation/update behavior.
