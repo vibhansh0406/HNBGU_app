@@ -1061,5 +1061,7 @@
     <string name="privacy_screen_controls_body">आप सेटिंग्स में अपनी अकादमिक प्रोफ़ाइल और भाषा बदल सकते हैं। सवाल, बग या कंटेंट रिपोर्ट के लिए %1$s पर ईमेल करें। ऐप में स्टडी रिसोर्स, इवेंट और Lost &amp; Found आइटम को उनके अपने एक्शन से रिपोर्ट किया जा सकता है।</string>
     <string name="privacy_screen_open_source_title">ओपन सोर्स और लाइसेंस</string>
     <string name="privacy_screen_open_source_body">CampusOne MIT लाइसेंस के तहत है — इसे मुफ़्त में उपयोग, बदलाव और वितरित किया जा सकता है। सोर्स कोड, रिलीज़ और सुरक्षा नीति:</string>
+    <string name="settings_web_vedalab">VEDA LAB</string>
+    <string name="settings_web_vedalab_hint">Vibhansh Bamnia द्वारा बनाया गया खुले भार वाला AI और नेटिव Android सॉफ्टवेयर</string>
 
 </resources>
