@@ -161,7 +161,7 @@ fun OnboardingScreen(
                             )
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                            Text("CampusOne", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("CampusOne", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         }
                     }
                     Spacer(Modifier.weight(1f))
@@ -317,9 +317,9 @@ fun OnboardingScreen(
                             )
                             Spacer(Modifier.height(C1Spacing.lg))
                             FlagshipCard(containerColor = MaterialTheme.colorScheme.primaryContainer) {
-                                Text(stringResource(R.string.selected_programme), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.selected_programme), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.SemiBold)
                                 Spacer(Modifier.height(C1Spacing.xs))
-                                Text(courses.getOrNull(selectedCourseIndex)?.second ?: stringResource(R.string.onboarding_programme_not_selected), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                Text(courses.getOrNull(selectedCourseIndex)?.second ?: stringResource(R.string.onboarding_programme_not_selected), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
                                 Text(selectedCampus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f))
                             }
                             Spacer(Modifier.height(C1Spacing.xl))
@@ -479,7 +479,7 @@ private fun StepHeading(
             title,
             style = MaterialTheme.typography.headlineLarge,
             color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             modifier = Modifier.semantics { heading() }
         )
         Text(
@@ -497,7 +497,7 @@ private fun FieldLabel(text: String, modifier: Modifier = Modifier) {
         modifier = modifier.semantics { heading() },
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        fontWeight = FontWeight.Bold
+        fontWeight = FontWeight.SemiBold
     )
 }
 

@@ -512,7 +512,7 @@ internal fun NoticeLabels(notice: NoticeItem, modifier: Modifier = Modifier) {
             Text(stringResource(R.string.notifications_unread),
                 Modifier.clip(C1Radius.sm).background(scheme.primary)
                     .padding(horizontal = C1Spacing.sm, vertical = C1Spacing.xs),
-                style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
                 color = scheme.onPrimary)
         }
         Row(Modifier.padding(vertical = C1Spacing.xs), verticalAlignment = Alignment.CenterVertically,
@@ -534,7 +534,7 @@ private fun NoticeGroupHeader(label: String) {
     Text(
         text = label,
         style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier
             .padding(top = C1Spacing.xs)
@@ -609,7 +609,7 @@ private fun NoticeListCard(
                 }
             }
             Text(notice.title, style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = scheme.onSurface, maxLines = 3, overflow = TextOverflow.Ellipsis)
             val excerpt = remember(notice) { notice.readerBody() }
             if (excerpt.isNotBlank() && excerpt.trim() != notice.title.trim()) {

@@ -63,7 +63,7 @@ fun AdminReviewScreen(
                     Text(
                         text = "Reported content",
                         style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = extendedColors.brandForeground
                     )
                     Spacer(modifier = Modifier.height(4.dp))
@@ -115,12 +115,12 @@ private fun ReviewCard(
                 text = item.kind.name.lowercase().replaceFirstChar { it.uppercase() },
                 style = MaterialTheme.typography.labelSmall,
                 color = extendedColors.brandForeground,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.SemiBold
             )
             Text(
                 text = item.title,
                 style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.SemiBold
             )
             Text(
                 text = item.subtitle,

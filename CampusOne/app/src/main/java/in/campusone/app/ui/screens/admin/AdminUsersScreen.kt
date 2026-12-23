@@ -208,7 +208,7 @@ private fun StatTile(label: String, value: String, modifier: Modifier = Modifier
             Text(
                 text = value,
                 style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = extendedColors.brandForeground
             )
             Text(
@@ -225,7 +225,7 @@ private fun SectionTitle(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.SemiBold,
         color = extendedColors.brandForeground
     )
 }
@@ -246,7 +246,7 @@ private fun RoleRequestCard(
             Text(
                 text = request.email.ifBlank { "Unknown user" },
                 style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.SemiBold
             )
             Text(
                 text = "Requests ${request.requestedRole.name}" +
@@ -276,7 +276,7 @@ private fun UserCard(user: AdminUserRecord, onClick: () -> Unit) {
                 Text(
                     text = user.name.ifBlank { "Unnamed user" },
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     text = user.email,
@@ -297,7 +297,7 @@ private fun UserCard(user: AdminUserRecord, onClick: () -> Unit) {
             Text(
                 text = if (isOwner) "OWNER" else user.role.name,
                 style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = extendedColors.brandForeground
             )
         }

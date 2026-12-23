@@ -372,7 +372,7 @@ private fun MiniStat(label: String, value: String, modifier: Modifier = Modifier
             Text(
                 text = value,
                 style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = extendedColors.brandForeground
             )
             Text(
@@ -397,7 +397,7 @@ private fun UserRow(user: AdminUserRecord, onClick: () -> Unit) {
                 Text(
                     text = user.name.ifBlank { "Unnamed user" },
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     text = user.email,
@@ -419,14 +419,14 @@ private fun UserRow(user: AdminUserRecord, onClick: () -> Unit) {
                 Text(
                     text = user.role.name,
                     style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     color = extendedColors.brandForeground
                 )
                 if (user.isSuspended) {
                     Text(
                         text = "SUSPENDED",
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.error
                     )
                 }
@@ -635,7 +635,7 @@ fun SuperAdminRolesScreen(
                 Text(
                     text = "Capability matrix",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     color = extendedColors.brandForeground
                 )
             }
@@ -647,7 +647,7 @@ fun SuperAdminRolesScreen(
                 Text(
                     text = "Pending requests (${pending.size})",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     color = extendedColors.brandForeground
                 )
             }
@@ -675,7 +675,7 @@ fun SuperAdminRolesScreen(
                     Text(
                         text = "Recently reviewed",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = extendedColors.brandForeground
                     )
                 }
@@ -731,7 +731,7 @@ private fun PermissionMatrixCard(uiState: AdminUiState) {
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     text = if (granted.size == AdminPermission.entries.size) {
@@ -752,7 +752,7 @@ private fun PermissionMatrixCard(uiState: AdminUiState) {
                         uiState.identity.permissions.joinToString(", ") { it.code }.ifBlank { "none" }
                     },
                 style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = extendedColors.brandForeground
             )
         }
@@ -775,7 +775,7 @@ private fun RoleRequestCard(
             Text(
                 text = request.email.ifBlank { "Unknown user" },
                 style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.SemiBold
             )
             Text(
                 text = "Requests ${request.requestedRole.name}" +
@@ -828,19 +828,19 @@ private fun AssignedAcademicReviewCard(
                 verticalAlignment = Alignment.Top
             ) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text(
                         "${item["proposed_category"]?.toString().orEmpty()} · ${status.replace('_', ' ')}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
                 Text(
                     "AI REVIEW",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold
                 )
             }
             Text(
@@ -885,7 +885,7 @@ private fun AssignedAcademicReviewCard(
                 }
             }
             if (preview.isNotBlank()) {
-                Text("SOURCE TEXT PREVIEW", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                Text("SOURCE TEXT PREVIEW", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
                 Text(
                     preview.take(2400),
                     style = MaterialTheme.typography.bodySmall,
@@ -1013,7 +1013,7 @@ fun SuperAdminContentScreen(
                 Text(
                     text = "Live content counts",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     color = extendedColors.brandForeground
                 )
             }
@@ -1043,7 +1043,7 @@ fun SuperAdminContentScreen(
                 Text(
                     text = "Flagged for review",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     color = extendedColors.brandForeground
                 )
             }
@@ -1516,7 +1516,7 @@ private fun ContentCountRow(label: String, value: String) {
         Text(
             text = value,
             style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             color = extendedColors.brandForeground
         )
     }
@@ -1541,12 +1541,12 @@ private fun FlaggedRow(
                 text = item.kind.name.lowercase().replaceFirstChar { it.uppercase() },
                 style = MaterialTheme.typography.labelSmall,
                 color = extendedColors.brandForeground,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.SemiBold
             )
             Text(
                 text = item.title,
                 style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.SemiBold
             )
             Text(
                 text = item.subtitle,
@@ -1610,7 +1610,7 @@ fun SuperAdminModerationScreen(
                         Text(
                             "Academic documents assigned to you",
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             color = extendedColors.brandForeground
                         )
                         Text(
@@ -1670,7 +1670,7 @@ fun SuperAdminModerationScreen(
                 Text(
                     text = "Reported content (${uiState.flaggedContent.size})",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     color = extendedColors.brandForeground
                 )
             }
@@ -1700,7 +1700,7 @@ fun SuperAdminModerationScreen(
                     Text(
                         text = "Submitted reports (${uiState.contentReports.size})",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = extendedColors.brandForeground
                     )
                 }
@@ -1716,7 +1716,7 @@ fun SuperAdminModerationScreen(
                                 text = "${report.targetType} • ${report.status}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = extendedColors.brandForeground,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 text = report.reason.ifBlank { "No reason given" },
@@ -1943,7 +1943,7 @@ private fun SettingsGroupTitle(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.SemiBold,
         color = extendedColors.brandForeground
     )
 }
@@ -2055,12 +2055,12 @@ private fun AuditRow(entry: AuditEntry) {
                 Text(
                     text = entry.action,
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     text = entry.result,
                     style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     color = if (entry.result == "SUCCESS") {
                         MaterialTheme.colorScheme.primary
                     } else {
@@ -2272,7 +2272,7 @@ private fun SectionHeader(title: String, subtitle: String) {
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             color = extendedColors.brandForeground
         )
         Text(
@@ -2303,7 +2303,7 @@ private fun SubjectRow(
                     Text(
                         text = subject.subjectName,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = subject.subjectCode,
@@ -2350,7 +2350,7 @@ private fun TimetableRow(
                     Text(
                         text = subjectName,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "${slot.subjectCode} • Day ${slot.dayOfWeek} • ${slot.startTime}–${slot.endTime}",
@@ -2455,7 +2455,7 @@ private fun NoticeRow(
                     Text(
                         text = notice.title,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = notice.body,
@@ -2592,7 +2592,7 @@ private fun ResourceRow(
                     Text(
                         text = resource.title,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "${resource.subjectName} • ${resource.category} • Sem ${resource.semester}",
@@ -2740,7 +2740,7 @@ private fun AssignmentRow(
                     Text(
                         text = assignment.title,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "${assignment.subjectTag} • ${assignment.priority} • Due ${assignment.dueDateFormatted}",
@@ -2789,7 +2789,7 @@ private fun ExamRow(
                     Text(
                         text = exam.examTitle,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "${exam.subjectName} (${exam.subjectCode}) • ${exam.examDateFormatted}",
@@ -2835,7 +2835,7 @@ private fun SyllabusRow(
                     Text(
                         text = topic.topicTitle,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "${topic.subjectName} • Unit ${topic.unitNumber}",
