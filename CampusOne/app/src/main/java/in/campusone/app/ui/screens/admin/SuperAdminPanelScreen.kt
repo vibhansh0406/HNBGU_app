@@ -141,7 +141,7 @@ fun SuperAdminPanelScreen(
                             Text(stringResource(R.string.owner_profiles), style = MaterialTheme.typography.titleMedium,
                                 color = scheme.onPrimary)
                             Text(data.profiles.toString(), style = MaterialTheme.typography.displayMedium,
-                                fontWeight = FontWeight.Bold, color = scheme.onPrimary)
+                                fontWeight = FontWeight.SemiBold, color = scheme.onPrimary)
                         }
                         Text(stringResource(R.string.owner_analytics), style = MaterialTheme.typography.titleMedium,
                             color = scheme.onPrimary)

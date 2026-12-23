@@ -104,7 +104,7 @@ fun CompactAttendanceRing(
         Text(
             text = formatPct(shown.toDouble(), health),
             style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface
         )
     }

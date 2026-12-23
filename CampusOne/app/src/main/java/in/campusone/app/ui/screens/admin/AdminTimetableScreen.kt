@@ -158,7 +158,7 @@ fun AdminTimetableScreen(
                             Text(
                                 text = "$courseName · Semester $semester · Section $section",
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
@@ -287,7 +287,7 @@ fun AdminTimetableScreen(
                     .padding(C1Spacing.lg),
                 verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
             ) {
-                Text("Paste CSV Content", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("Paste CSV Content", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                 C1TextField(
                     value = csvText,
                     onValueChange = { csvText = it },
@@ -328,7 +328,7 @@ fun AdminTimetableScreen(
                     .padding(C1Spacing.lg),
                 verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
             ) {
-                Text("Import History", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("Import History", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                 if (historyLoading) {
                     CircularProgressIndicator(modifier = Modifier.fillMaxWidth().padding(C1Spacing.xxxl))
                 } else if (historyImports.isEmpty()) {

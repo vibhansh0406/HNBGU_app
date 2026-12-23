@@ -202,7 +202,7 @@ private fun RowScope.NavSlot(
                                 text = if (destination.badgeCount > 9) "9+" else destination.badgeCount.toString(),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }

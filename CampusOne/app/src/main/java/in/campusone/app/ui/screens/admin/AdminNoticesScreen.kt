@@ -166,7 +166,7 @@ fun AdminNoticesScreen(
                             Text(
                                 text = notice.title,
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold
                             )
                             if (notice.isPinned) {
                                 Icon(Icons.Default.PushPin, contentDescription = "Pinned", tint = extendedColors.brandForeground)
