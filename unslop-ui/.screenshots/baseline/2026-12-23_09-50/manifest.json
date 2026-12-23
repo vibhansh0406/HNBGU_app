@@ -1,0 +1,280 @@
+{
+  "commitTimestamp": "2026-12-23_09-50",
+  "capturedAt": "2026-12-23T04:21:59.239Z",
+  "generator": "snapshot.mjs + full-page Playwright companion",
+  "websiteRoot": "website/",
+  "snapshotScript": ".agents/skills/unslop-ui/skills/unslop/scripts/snapshot.mjs",
+  "colorScheme": "light",
+  "viewports": [
+    {
+      "name": "desktop",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "name": "mobile",
+      "width": 390,
+      "height": 844
+    }
+  ],
+  "pages": [
+    {
+      "route": "/early-access",
+      "resolvedFile": "early-access.html",
+      "httpStatus": 200,
+      "fallbackToHome": false,
+      "captures": [
+        {
+          "viewport": {
+            "name": "desktop",
+            "width": 1440,
+            "height": 900
+          },
+          "files": {
+            "snapshotHtml": "unslop-ui/.screenshots/baseline/2026-12-23_09-50/website/early-access-desktop-2026-12-23_09-50.html",
+            "viewportScreenshot": "unslop-ui/.screenshots/baseline/2026-12-23_09-50/website/early-access-desktop-2026-12-23_09-50.live.png",
+            "fullPageScreenshot": "unslop-ui/.screenshots/baseline/2026-12-23_09-50/website/early-access-desktop-2026-12-23_09-50.full.png"
+          },
+          "snapshotBytes": 432632,
+          "viewportPngBytes": 640153,
+          "fullPngBytes": 660573,
+          "observed": {
+            "title": "Join Early Access · CampusOne",
+            "lang": "en",
+            "bodyPage": "join",
+            "scrollWidth": 1440,
+            "scrollHeight": 1172,
+            "viewportWidth": 1440,
+            "viewportHeight": 900,
+            "visibleForm": true,
+            "h1": [
+              "Join\nCampusOne"
+            ]
+          }
+        },
+        {
+          "viewport": {
+            "name": "mobile",
+            "width": 390,
+            "height": 844
+          },
+          "files": {
+            "snapshotHtml": "unslop-ui/.screenshots/baseline/2026-12-23_09-50/website/early-access-mobile-2026-12-23_09-50.html",
+            "viewportScreenshot": "unslop-ui/.screenshots/baseline/2026-12-23_09-50/website/early-access-mobile-2026-12-23_09-50.live.png",
+            "fullPageScreenshot": "unslop-ui/.screenshots/baseline/2026-12-23_09-50/website/early-access-mobile-2026-12-23_09-50.full.png"
+          },
+          "snapshotBytes": 432639,
+          "viewportPngBytes": 137560,
+          "fullPngBytes": 211824,
+          "observed": {
+            "title": "Join Early Access · CampusOne",
+            "lang": "en",
+            "bodyPage": "join",
+            "scrollWidth": 390,
+            "scrollHeight": 1364,
+            "viewportWidth": 390,
+            "viewportHeight": 844,
+            "visibleForm": true,
+            "h1": [
+              "Join\nCampusOne"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "route": "/app-review",
+      "resolvedFile": "app-review.html",
+      "httpStatus": 200,
+      "fallbackToHome": false,
+      "captures": [
+        {
+          "viewport": {
+            "name": "desktop",
+            "width": 1440,
+            "height": 900
+          },
+          "files": {
+            "snapshotHtml": "unslop-ui/.screenshots/baseline/2026-12-23_09-50/website/app-review-desktop-2026-12-23_09-50.html",
+            "viewportScreenshot": "unslop-ui/.screenshots/baseline/2026-12-23_09-50/website/app-review-desktop-2026-12-23_09-50.live.png",
+            "fullPageScreenshot": "unslop-ui/.screenshots/baseline/2026-12-23_09-50/website/app-review-desktop-2026-12-23_09-50.full.png"
+          },
+          "snapshotBytes": 432977,
+          "viewportPngBytes": 603194,
+          "fullPngBytes": 633700,
+          "observed": {
+            "title": "Review the app · CampusOne",
+            "lang": "en",
+            "bodyPage": "review",
+            "scrollWidth": 1440,
+            "scrollHeight": 1172,
+            "viewportWidth": 1440,
+            "viewportHeight": 900,
+            "visibleForm": true,
+            "h1": [
+              "Review\nCampusOne"
+            ]
+          }
+        },
+        {
+          "viewport": {
+            "name": "mobile",
+            "width": 390,
+            "height": 844
+          },
+          "files": {
+            "snapshotHtml": "unslop-ui/.screenshots/baseline/2026-12-23_09-50/website/app-review-mobile-2026-12-23_09-50.html",
+            "viewportScreenshot": "unslop-ui/.screenshots/baseline/2026-12-23_09-50/website/app-review-mobile-2026-12-23_09-50.live.png",
+            "fullPageScreenshot": "unslop-ui/.screenshots/baseline/2026-12-23_09-50/website/app-review-mobile-2026-12-23_09-50.full.png"
+          },
+          "snapshotBytes": 432984,
+          "viewportPngBytes": 135233,
+          "fullPngBytes": 219986,
+          "observed": {
+            "title": "Review the app · CampusOne",
+            "lang": "en",
+            "bodyPage": "review",
+            "scrollWidth": 390,
+            "scrollHeight": 1474,
+            "viewportWidth": 390,
+            "viewportHeight": 844,
+            "visibleForm": true,
+            "h1": [
+              "Review\nCampusOne"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "route": "/submitted",
+      "resolvedFile": "submitted.html",
+      "httpStatus": 200,
+      "fallbackToHome": false,
+      "captures": [
+        {
+          "viewport": {
+            "name": "desktop",
+            "width": 1440,
+            "height": 900
+          },
+          "files": {
+            "snapshotHtml": "unslop-ui/.screenshots/baseline/2026-12-23_09-50/website/submitted-desktop-2026-12-23_09-50.html",
+            "viewportScreenshot": "unslop-ui/.screenshots/baseline/2026-12-23_09-50/website/submitted-desktop-2026-12-23_09-50.live.png",
+            "fullPageScreenshot": "unslop-ui/.screenshots/baseline/2026-12-23_09-50/website/submitted-desktop-2026-12-23_09-50.full.png"
+          },
+          "snapshotBytes": 418644,
+          "viewportPngBytes": 685917,
+          "fullPngBytes": 718867,
+          "observed": {
+            "title": "Submission · CampusOne",
+            "lang": "en",
+            "bodyPage": "submitted",
+            "scrollWidth": 1440,
+            "scrollHeight": 1172,
+            "viewportWidth": 1440,
+            "viewportHeight": 900,
+            "visibleForm": false,
+            "h1": []
+          }
+        },
+        {
+          "viewport": {
+            "name": "mobile",
+            "width": 390,
+            "height": 844
+          },
+          "files": {
+            "snapshotHtml": "unslop-ui/.screenshots/baseline/2026-12-23_09-50/website/submitted-mobile-2026-12-23_09-50.html",
+            "viewportScreenshot": "unslop-ui/.screenshots/baseline/2026-12-23_09-50/website/submitted-mobile-2026-12-23_09-50.live.png",
+            "fullPageScreenshot": "unslop-ui/.screenshots/baseline/2026-12-23_09-50/website/submitted-mobile-2026-12-23_09-50.full.png"
+          },
+          "snapshotBytes": 418651,
+          "viewportPngBytes": 159990,
+          "fullPngBytes": 180814,
+          "observed": {
+            "title": "Submission · CampusOne",
+            "lang": "en",
+            "bodyPage": "submitted",
+            "scrollWidth": 390,
+            "scrollHeight": 1220,
+            "viewportWidth": 390,
+            "viewportHeight": 844,
+            "visibleForm": false,
+            "h1": []
+          }
+        }
+      ]
+    },
+    {
+      "route": "/404",
+      "resolvedFile": "index.html",
+      "httpStatus": 200,
+      "fallbackToHome": true,
+      "captures": [
+        {
+          "viewport": {
+            "name": "desktop",
+            "width": 1440,
+            "height": 900
+          },
+          "files": {
+            "snapshotHtml": "unslop-ui/.screenshots/baseline/2026-12-23_09-50/website/404-desktop-2026-12-23_09-50.html",
+            "viewportScreenshot": "unslop-ui/.screenshots/baseline/2026-12-23_09-50/website/404-desktop-2026-12-23_09-50.live.png",
+            "fullPageScreenshot": "unslop-ui/.screenshots/baseline/2026-12-23_09-50/website/404-desktop-2026-12-23_09-50.full.png"
+          },
+          "snapshotBytes": 439193,
+          "viewportPngBytes": 817013,
+          "fullPngBytes": 1978510,
+          "observed": {
+            "title": "CampusOne — Notices, attendance and timetable for HNBGU students",
+            "lang": "en",
+            "bodyPage": null,
+            "scrollWidth": 1440,
+            "scrollHeight": 5472,
+            "viewportWidth": 1440,
+            "viewportHeight": 900,
+            "visibleForm": false,
+            "h1": [
+              "Your campus,\nin one place."
+            ]
+          }
+        },
+        {
+          "viewport": {
+            "name": "mobile",
+            "width": 390,
+            "height": 844
+          },
+          "files": {
+            "snapshotHtml": "unslop-ui/.screenshots/baseline/2026-12-23_09-50/website/404-mobile-2026-12-23_09-50.html",
+            "viewportScreenshot": "unslop-ui/.screenshots/baseline/2026-12-23_09-50/website/404-mobile-2026-12-23_09-50.live.png",
+            "fullPageScreenshot": "unslop-ui/.screenshots/baseline/2026-12-23_09-50/website/404-mobile-2026-12-23_09-50.full.png"
+          },
+          "snapshotBytes": 439200,
+          "viewportPngBytes": 203207,
+          "fullPngBytes": 726009,
+          "observed": {
+            "title": "CampusOne — Notices, attendance and timetable for HNBGU students",
+            "lang": "en",
+            "bodyPage": null,
+            "scrollWidth": 390,
+            "scrollHeight": 5906,
+            "viewportWidth": 390,
+            "viewportHeight": 844,
+            "visibleForm": false,
+            "h1": [
+              "Your campus,\nin one place."
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "notes": [
+    "snapshot.mjs accepts one URL per invocation; its CLI has no --dir flag.",
+    "Each *.html and *.live.png pair is produced by the upstream snapshot.mjs.",
+    "Each *.full.png is an additional full-page viewport capture of the same page.",
+    "Unslop story-only classes/attributes were not injected."
+  ]
+}
