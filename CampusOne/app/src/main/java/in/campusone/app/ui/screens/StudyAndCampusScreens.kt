@@ -666,20 +666,12 @@ private fun MoreHubBody(
             MoreSubScreen.SUPER_ADMIN_MONITOR -> "HNBGU Monitor Terminal"
             else -> activeScreen.name.replace("_", " ")
         }
-        val moduleSubtitle = when (activeScreen) {
-            MoreSubScreen.SUPER_ADMIN, MoreSubScreen.SUPER_ADMIN_ANALYTICS,
-            MoreSubScreen.ADMIN_PANEL, MoreSubScreen.SUPER_ADMIN_USERS -> null
-            MoreSubScreen.NOTES_PYQ, MoreSubScreen.ASSIGNMENTS, MoreSubScreen.EXAMS_SYLLABUS -> "Academic workspace"
-            MoreSubScreen.SETTINGS, MoreSubScreen.PRIVACY_POLICY -> "Account and preferences"
-            else -> "Authorized campus operations"
-        }
         Scaffold(
             topBar = {
                 Column(modifier = Modifier) {
                     FlagshipSubHeader(
                         title = moduleTitle,
-                        onBack = { onNavigate(activeScreen.parent) },
-                        subtitle = moduleSubtitle
+                        onBack = { onNavigate(activeScreen.parent) }
                     )
                 }
             }
@@ -1054,10 +1046,7 @@ fun NotesAndPyqScreen(
             if (savedOffline.isNotEmpty()) {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                        FlagshipSectionTitle(
-                            title = "Offline vault",
-                            subtitle = "${savedOffline.size} resources saved on this device"
-                        )
+                        FlagshipSectionTitle(title = "Offline vault")
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                             items(savedOffline.take(5), key = { it.id }) { resource ->
                                 Surface(
@@ -2429,18 +2418,7 @@ fun ExamsAndSyllabusScreen(
                 verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
             ) {
                 if (selectedExamTab == 0) {
-                    item {
-                        FlagshipCard(containerColor = MaterialTheme.colorScheme.primaryContainer) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
-                                Icon(Icons.Default.EventNote, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(28.dp))
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text("Official examination schedule", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                                    Text("${uiState.exams.size} published exam records", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f))
-                                }
-                            }
-                        }
-                    }
-                    item { FlagshipSectionTitle("Exam schedule & notices", "Dates and venues published for your programme") }
+                    item { FlagshipSectionTitle("Exam schedule & notices") }
                     if (uiState.exams.isEmpty()) {
                         item {
                             C1EmptyState(
@@ -2487,7 +2465,6 @@ fun ExamsAndSyllabusScreen(
                     item {
                         FlagshipSectionTitle(
                             title = "Subject-wise syllabus",
-                            subtitle = "Track units and topics from your current course",
                             action = if (canPublish) "Add topic" else null,
                             onAction = if (canPublish) ({ showAddTopicDialog = true }) else null
                         )

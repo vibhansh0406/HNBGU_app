@@ -456,7 +456,7 @@ private fun AcademicCalendarMonthGrid(
     val upcoming = remember(filtered, selectedDateText) {
         filtered.filter { it.eventDateIso.take(10) > selectedDateText }
             .sortedBy { it.eventDateIso }
-            .take(3)
+            .take(2)
     }
 
     fun goToPage(page: Int) {
