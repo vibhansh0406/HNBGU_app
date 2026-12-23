@@ -391,6 +391,7 @@ fun NoticeBoardScreen(
                             Text(
                                 stringResource(if (pinned) R.string.home_pinned else R.string.notice_latest),
                                 style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.semantics { heading() }
                             )
@@ -511,7 +512,7 @@ private fun NoticeListCard(
                 }
             }
             Text(notice.title, style = MaterialTheme.typography.titleLarge,
-                fontWeight = if (notice.isRead) FontWeight.SemiBold else FontWeight.Bold,
+                fontWeight = FontWeight.Bold,
                 color = scheme.onSurface, maxLines = 3, overflow = TextOverflow.Ellipsis)
             val excerpt = remember(notice) { notice.readerBody() }
             if (excerpt.isNotBlank() && excerpt.trim() != notice.title.trim()) {
