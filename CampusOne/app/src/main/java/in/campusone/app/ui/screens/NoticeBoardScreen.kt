@@ -114,6 +114,7 @@ import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.components.C1ButtonIntent
 import `in`.campusone.app.ui.components.C1EmptyState
 import `in`.campusone.app.ui.components.C1ErrorState
+import `in`.campusone.app.ui.components.C1FreshnessNote
 import `in`.campusone.app.ui.components.C1SectionHeader
 import `in`.campusone.app.ui.components.C1SearchBar
 import `in`.campusone.app.ui.components.C1SurfaceCard
@@ -181,7 +182,8 @@ fun NoticeBoardScreen(
     onRefresh: () -> Unit = {},
     onMarkNoticeUnread: (String) -> Unit = {},
     savedNoticeIds: Set<String> = emptySet(),
-    onToggleSavedNotice: (String) -> Unit = {}
+    onToggleSavedNotice: (String) -> Unit = {},
+    lastSyncedAtMillis: Long = 0L
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var filterIndex by rememberSaveable { mutableIntStateOf(0) }
@@ -326,6 +328,7 @@ fun NoticeBoardScreen(
                             }
                         } else null
                     )
+                    C1FreshnessNote(updatedAtMillis = lastSyncedAtMillis)
                     var categoryExpanded by remember { mutableStateOf(false) }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {

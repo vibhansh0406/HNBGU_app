@@ -52,6 +52,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
@@ -86,6 +87,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -99,6 +101,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.geometry.Offset
 import coil.compose.SubcomposeAsyncImage
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import `in`.campusone.app.R
 import `in`.campusone.app.ui.theme.CampusOneBrandGreen
 import `in`.campusone.app.ui.theme.C1Border
@@ -1960,6 +1965,54 @@ fun C1SearchBar(
             )
         }
     )
+}
+
+/**
+ * Quiet "last updated" line for data screens. Falls back to the saved-on-device
+ * message when this install has never completed a server sync.
+ */
+@Composable
+fun C1FreshnessNote(
+    updatedAtMillis: Long,
+    modifier: Modifier = Modifier
+) {
+    val now = remember(updatedAtMillis) { System.currentTimeMillis() }
+    val label = when {
+        updatedAtMillis <= 0L -> stringResource(R.string.saved_on_device)
+        else -> {
+            val diff = (now - updatedAtMillis).coerceAtLeast(0L)
+            val minutes = (diff / 60_000L).toInt()
+            val hours = (diff / 3_600_000L).toInt()
+            val days = (diff / 86_400_000L).toInt()
+            when {
+                minutes < 1 -> stringResource(R.string.sync_updated_just_now)
+                minutes < 60 -> pluralStringResource(R.plurals.sync_updated_minutes_ago, minutes, minutes)
+                hours < 24 -> pluralStringResource(R.plurals.sync_updated_hours_ago, hours, hours)
+                days < 7 -> pluralStringResource(R.plurals.sync_updated_days_ago, days, days)
+                else -> stringResource(
+                    R.string.sync_updated_on,
+                    SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(updatedAtMillis))
+                )
+            }
+        }
+    }
+    Row(
+        modifier = modifier.semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)
+    ) {
+        Icon(
+            imageVector = Icons.Default.CloudDone,
+            contentDescription = null,
+            modifier = Modifier.size(14.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
 }
 
 /**

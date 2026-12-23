@@ -473,6 +473,7 @@ fun CampusOneRoot(
     val noticesRefreshing by coreViewModel.noticesRefreshing.collectAsStateWithLifecycle()
     val timetableRefreshing by coreViewModel.timetableRefreshing.collectAsStateWithLifecycle()
     val savedNoticeIds by coreViewModel.savedNoticeIds.collectAsStateWithLifecycle()
+    val lastSyncedAtMillis by coreViewModel.lastSyncedAtMillis.collectAsStateWithLifecycle()
     val unreadNotifications by communityViewModel.unreadNotificationCount.collectAsStateWithLifecycle()
 
 
@@ -703,7 +704,8 @@ fun CampusOneRoot(
                                     currentTab = BottomNavTab.MORE
                                 },
                                 onRetryRefresh = coreViewModel::refreshNotices,
-                                unreadNotifications = unreadNotifications
+                                unreadNotifications = unreadNotifications,
+                                lastSyncedAtMillis = lastSyncedAtMillis
                             )
                                 BottomNavTab.ATTENDANCE -> if (!appConfig.featureAttendance && !isStaff) {
                                     FeatureUnavailableScreen(stringResource(R.string.nav_attendance))
@@ -730,6 +732,7 @@ fun CampusOneRoot(
                                 onUpdateReminderMinutes = coreViewModel::updateReminderLeadMinutes,
                                 onRefresh = coreViewModel::refreshTimetable,
                                 isRefreshing = timetableRefreshing,
+                                lastSyncedAtMillis = lastSyncedAtMillis,
                                 onOpenNotifications = {
                                     pendingMoreScreen = MoreSubScreen.NOTIFICATIONS
                                     currentTab = BottomNavTab.MORE
@@ -757,6 +760,7 @@ fun CampusOneRoot(
                                 onMarkNoticeUnread = coreViewModel::markNoticeUnread,
                                 savedNoticeIds = savedNoticeIds,
                                 onToggleSavedNotice = coreViewModel::toggleSavedNotice,
+                                lastSyncedAtMillis = lastSyncedAtMillis,
                                 onOpenNotifications = {
                                     pendingMoreScreen = MoreSubScreen.NOTIFICATIONS
                                     currentTab = BottomNavTab.MORE

@@ -235,4 +235,10 @@ class UserPreferencesRepository @Inject constructor(
         }
     }
 
+    /** Most recent successful server sync for either timetable or notices. */
+    val lastSyncTimestamps: Flow<Pair<Long, Long>> = context.dataStore.data.map { prefs ->
+        val timetable = prefs[Keys.LAST_TIMETABLE_SYNC] ?: 0L
+        val notices = prefs[Keys.LAST_NOTICE_SYNC] ?: 0L
+        timetable to notices
+    }
 }

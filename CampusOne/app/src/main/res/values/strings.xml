@@ -804,6 +804,22 @@
     <string name="action_clear">Clear</string>
     <string name="action_share">Share</string>
 
+    <!-- Sync freshness -->
+    <string name="sync_updated_just_now">Updated just now</string>
+    <plurals name="sync_updated_minutes_ago">
+        <item quantity="one">Updated %1$d minute ago</item>
+        <item quantity="other">Updated %1$d minutes ago</item>
+    </plurals>
+    <plurals name="sync_updated_hours_ago">
+        <item quantity="one">Updated %1$d hour ago</item>
+        <item quantity="other">Updated %1$d hours ago</item>
+    </plurals>
+    <plurals name="sync_updated_days_ago">
+        <item quantity="one">Updated %1$d day ago</item>
+        <item quantity="other">Updated %1$d days ago</item>
+    </plurals>
+    <string name="sync_updated_on">Updated %1$s</string>
+
     <!-- Notice Board additions -->
     <string name="notice_group_today">Today</string>
     <string name="notice_group_this_week">This week</string>

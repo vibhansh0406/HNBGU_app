@@ -104,6 +104,10 @@ class CoreViewModel @Inject constructor(
     val savedNoticeIds: StateFlow<Set<String>> = repository.observeSavedNoticeIds()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
+    /** Epoch millis of the latest successful server sync, or 0 before the first one. */
+    val lastSyncedAtMillis: StateFlow<Long> = repository.observeLastSyncedAtMillis()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
+
     val introSeen: StateFlow<Boolean?> = prefs.hasSeenIntro
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
