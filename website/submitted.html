@@ -1,7 +1,7 @@
 <!doctype html>
-<html lang="en" data-title-hi="सबमिशन · CampusOne"><head>
+<html lang="en" data-title-hi="सबमिशन रसीद · CampusOne"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Submission · CampusOne</title>
+<title>Submission receipt · CampusOne</title>
 <meta name="description" content="Submission receipt for CampusOne forms.">
 <meta name="theme-color" content="#effaf4">
 <link rel="canonical" href="https://campusonehnbgu.pages.dev/submitted">
@@ -10,6 +10,31 @@
 <link rel="preload" as="font" type="font/woff2" href="/assets/manrope-latin.woff2" crossorigin>
 <link rel="stylesheet" href="/style.css?v=4">
 <link rel="stylesheet" href="/forms.css?v=4">
+<style>
+/* Receipt — the static HTML is the no-session fallback; forms.js swaps in the confirmed state. */
+.receipt-stage { background: var(--paper, #f6f7f2); }
+.receipt-stage .sky { background: var(--paper, #f6f7f2); }
+.receipt-stage .mountains { opacity: .22; }
+#receipt { width: 100%; animation: receipt-rise .45s var(--ease, cubic-bezier(.23, 1, .32, 1)) both; }
+#receipt h1 { margin: 0; font-size: clamp(1.9rem, 3.4vw, 2.6rem); font-weight: 560; line-height: 1.08; letter-spacing: -.04em; color: var(--ink, #17231f); }
+#receipt h1:focus { outline: 0; }
+#receipt p { max-width: 27em; margin: .5rem 0 0; }
+.receipt-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; width: 100%; margin-top: 1.5rem; }
+.receipt-actions .btn { min-height: 3rem; padding: 0 1.35rem; border-radius: var(--radius-control, 12px); font-size: .9375rem; font-weight: 650; letter-spacing: 0; }
+.receipt-actions .btn.primary { box-shadow: none; }
+.receipt-actions .btn.secondary { border-color: var(--line, rgba(19, 50, 40, .13)); background: var(--surface, #fff); color: var(--ink, #17231f); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.receipt-actions .btn.secondary:hover { border-color: var(--green, #1e634b); background: var(--surface, #fff); }
+@keyframes receipt-rise { from { opacity: 0; transform: translateY(10px); } }
+html:lang(hi) #receipt h1 { letter-spacing: 0; line-height: 1.28; }
+@media (max-width: 760px) {
+  .receipt-stage .mountains { opacity: .16; }
+  .receipt-actions { flex-direction: column; align-items: stretch; gap: .625rem; }
+  .receipt-actions .btn { width: 100%; min-height: 3.125rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #receipt { animation: none; }
+}
+</style>
 <script src="/site.js?v=3" defer></script>
 <script src="/forms.js?v=3" defer></script>
 </head>
@@ -20,14 +45,22 @@
 <section class="page-stage receipt-stage">
  <div class="sky"><div class="mountains"></div></div>
  <div class="wrap">
-  <section id="receipt" class="card" hidden>
-<div class="success"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></div>
-<h2 tabindex="-1"></h2>
-<p></p>
-<a href="/" class="button"><span data-hi="CampusOne पर जाएँ">Back to CampusOne</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a>
-<div class="receipt-alt"><a href="/early-access"><span data-hi="अर्ली एक्सेस से जुड़ें">Join Early Access</span></a><a href="/app-review"><span data-hi="ऐप रिव्यू लिखें">Write an app review</span></a></div>
-</section>
-  <noscript class="card">Enable JavaScript to use this form. <a href="/">CampusOne home</a></noscript>
+  <section id="receipt" class="card" aria-labelledby="receipt-title">
+   <div class="success" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></div>
+   <h1 id="receipt-title" tabindex="-1" data-hi="सबमिशन रसीद">Submission receipt</h1>
+   <p data-hi="कोई हालिया सबमिशन नहीं मिला">No recent submission was found</p>
+   <div class="receipt-actions" data-receipt-actions="empty">
+    <a class="btn primary" href="/early-access"><span data-hi="अर्ली एक्सेस">Early Access</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+    <a class="btn secondary" href="/app-review"><span data-hi="ऐप रिव्यू">App Review</span></a>
+   </div>
+   <div class="receipt-actions" data-receipt-actions="confirmed" hidden>
+    <a class="btn primary" href="/"><span data-hi="CampusOne पर जाएँ">Back to CampusOne</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+   </div>
+   <div class="receipt-alt" hidden>
+    <a href="/early-access"><span data-hi="अर्ली एक्सेस से जुड़ें">Join Early Access</span></a>
+    <a href="/app-review"><span data-hi="ऐप रिव्यू लिखें">Write an app review</span></a>
+   </div>
+  </section>
  </div>
 </section>
 </main>

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en" data-title-hi="पेज नहीं मिला · CampusOne"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Page not found · CampusOne</title>
+<meta name="description" content="Page not found on CampusOne. Go to the home page or join Early Access.">
+<meta name="theme-color" content="#f6f7f2">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/campusone-mark.svg">
+<link rel="preload" as="font" type="font/woff2" href="/assets/manrope-latin.woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=4">
+<style>
+/* 404 — flat Evergreen canvas, one heading, two actions, low-emphasis valley. */
+.not-found { position: relative; isolation: isolate; overflow: clip; display: flex; align-items: center; min-height: 100svh; padding: clamp(7.5rem, 16vh, 10rem) 0 clamp(10rem, 26vh, 14rem); background: var(--paper, #f6f7f2); }
+.not-found-art { position: absolute; inset: auto 0 0; z-index: -1; height: clamp(9rem, 28vh, 16rem); background: url(/assets/valley.webp) center bottom / cover no-repeat; opacity: .22; pointer-events: none; -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 58%); mask-image: linear-gradient(180deg, transparent 0%, #000 58%); }
+.not-found-copy { max-width: 34rem; }
+.not-found h1 { margin: 0; font-size: clamp(2.5rem, 5vw, 4rem); font-weight: 540; line-height: 1.05; letter-spacing: -.04em; color: var(--ink, #17231f); }
+.not-found p { margin: 1rem 0 0; max-width: 30em; font-size: clamp(1rem, 1.3vw, 1.125rem); line-height: 1.55; color: var(--muted, #53665a); }
+.not-found-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-top: 1.75rem; }
+.not-found-actions .btn { border-radius: var(--radius-control, 12px); letter-spacing: 0; }
+.not-found-actions .btn.primary { box-shadow: none; }
+.not-found-actions .btn.secondary { border-color: var(--line, rgba(19, 50, 40, .13)); background: var(--surface, #fff); color: var(--ink, #17231f); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.not-found-actions .btn.secondary:hover { border-color: var(--green, #1e634b); background: var(--surface, #fff); }
+.not-found-copy > * { animation: nf-rise .5s var(--ease, cubic-bezier(.23, 1, .32, 1)) both; }
+.not-found-copy > :nth-child(2) { animation-delay: .06s; }
+.not-found-copy > :nth-child(3) { animation-delay: .12s; }
+@keyframes nf-rise { from { opacity: 0; transform: translateY(10px); } }
+html:lang(hi) .not-found h1 { letter-spacing: 0; line-height: 1.26; }
+@media (max-width: 760px) {
+  .not-found { align-items: flex-start; padding: clamp(8rem, 20vh, 9.5rem) 0 11.5rem; }
+  .not-found-art { height: 10rem; opacity: .18; }
+  .not-found-actions { flex-direction: column; align-items: stretch; gap: .625rem; max-width: 22rem; margin-top: 1.5rem; }
+  .not-found-actions .btn { width: 100%; min-height: 3.125rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .not-found-copy > * { animation: none; }
+}
+</style>
+<script src="/site.js?v=3" defer></script>
+<!-- forms.js provides the shared EN/हिंदी toggle and exits before form setup when the page has no form. -->
+<script src="/forms.js?v=3" defer></script>
+</head>
+<body data-page="not-found">
+<a class="skip" href="#main"><span data-hi="सीधे मुख्य भाग पर जाएँ">Skip to content</span></a>
+<header><div class="top"><a class="brand" href="/"><svg aria-hidden="true" class="mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000"><rect width="1000" height="1000" rx="230" fill="#1E634B"/><path pathLength="1" d="M 327.73,8.50 L 305.32,19.83 L 270.31,46.74 L 33.61,281.87 L 12.61,310.20 L 4.20,330.03 L 0.00,349.86 L 0.00,658.64 L 5.60,679.89 L 18.21,703.97 L 36.41,726.63 L 263.31,953.26 L 289.92,973.09 L 313.73,987.25 L 331.93,994.33 L 362.75,1000.00 L 652.66,1000.00 L 689.08,991.50 L 708.68,981.59 L 729.69,966.01 L 970.59,728.05 L 995.80,705.38 L 1000.00,698.30 L 1000.00,689.80 L 997.20,685.55 L 735.29,575.07 L 721.29,575.07 L 708.68,583.57 L 544.82,739.38 L 521.01,750.71 L 495.80,750.71 L 471.99,739.38 L 245.10,525.50 L 229.69,507.08 L 229.69,487.25 L 236.69,475.92 L 471.99,249.29 L 487.39,240.79 L 497.20,237.96 L 521.01,237.96 L 533.61,242.21 L 547.62,250.71 L 708.68,392.35 L 718.49,398.02 L 732.49,398.02 L 981.79,290.37 L 988.80,286.12 L 991.60,280.45 L 990.20,273.37 L 956.58,240.79 L 731.09,38.24 L 704.48,18.41 L 684.87,8.50 L 661.06,1.42 L 648.46,0.00 L 365.55,0.00 L 345.94,2.83 Z" transform="translate(198 198) scale(.604)" fill="#FFFFFF"/></svg><span>CampusOne</span></a><nav id="menu" aria-label="Main"><a href="/#experience"><span data-hi="अंदर क्या है">What's inside</span></a><a href="/#features"><span data-hi="आज़माएँ">Try it</span></a><a href="/#download"><span data-hi="डाउनलोड">Download</span></a><a href="/app-review"><span data-hi="रिव्यू">Reviews</span></a><a href="/early-access"><span data-hi="अर्ली एक्सेस">Early Access</span></a></nav><div class="lang"><button type="button" lang="en" aria-pressed="true">EN</button><button type="button" lang="hi" aria-pressed="false">हिंदी</button></div><a class="btn primary top-cta" href="/#download" data-download-url><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg><span data-hi="ऐप डाउनलोड करें">Download App</span><span class="app-version" data-app-version>v1.1.5</span></a><button class="menu" aria-controls="menu" aria-expanded="false"><span class="sr"><span data-hi="मेन्यू">Menu</span></span></button></div><div id="progress"></div></header>
+<main id="main">
+<section class="not-found" aria-labelledby="not-found-title">
+ <div class="not-found-art" aria-hidden="true"></div>
+ <div class="wrap">
+  <div class="not-found-copy">
+   <h1 id="not-found-title" data-hi="पेज नहीं मिला">Page not found</h1>
+   <p data-hi="आप जो पेज ढूँढ रहे थे वह यहाँ नहीं है। हो सकता है वह हट गया हो या लिंक गलत हो।">The page you were looking for isn’t here. It may have moved, or the link may be wrong.</p>
+   <div class="not-found-actions">
+    <a class="btn primary" href="/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span data-hi="होम">Home</span></a>
+    <a class="btn secondary" href="/early-access"><span data-hi="अर्ली एक्सेस">Early Access</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+   </div>
+  </div>
+ </div>
+</section>
+</main>
+<footer><div class="wrap">
+ <div class="foot"><a class="brand" href="/"><svg aria-hidden="true" class="mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000"><rect width="1000" height="1000" rx="230" fill="#1E634B"/><path pathLength="1" d="M 327.73,8.50 L 305.32,19.83 L 270.31,46.74 L 33.61,281.87 L 12.61,310.20 L 4.20,330.03 L 0.00,349.86 L 0.00,658.64 L 5.60,679.89 L 18.21,703.97 L 36.41,726.63 L 263.31,953.26 L 289.92,973.09 L 313.73,987.25 L 331.93,994.33 L 362.75,1000.00 L 652.66,1000.00 L 689.08,991.50 L 708.68,981.59 L 729.69,966.01 L 970.59,728.05 L 995.80,705.38 L 1000.00,698.30 L 1000.00,689.80 L 997.20,685.55 L 735.29,575.07 L 721.29,575.07 L 708.68,583.57 L 544.82,739.38 L 521.01,750.71 L 495.80,750.71 L 471.99,739.38 L 245.10,525.50 L 229.69,507.08 L 229.69,487.25 L 236.69,475.92 L 471.99,249.29 L 487.39,240.79 L 497.20,237.96 L 521.01,237.96 L 533.61,242.21 L 547.62,250.71 L 708.68,392.35 L 718.49,398.02 L 732.49,398.02 L 981.79,290.37 L 988.80,286.12 L 991.60,280.45 L 990.20,273.37 L 956.58,240.79 L 731.09,38.24 L 704.48,18.41 L 684.87,8.50 L 661.06,1.42 L 648.46,0.00 L 365.55,0.00 L 345.94,2.83 Z" transform="translate(198 198) scale(.604)" fill="#FFFFFF"/></svg><span>CampusOne</span></a><div class="lang"><button type="button" lang="en" aria-pressed="true">EN</button><button type="button" lang="hi" aria-pressed="false">हिंदी</button></div><a class="to-top" href="#main"><span data-hi="ऊपर जाएँ">Back to top</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></a></div>
+ <nav aria-label="Footer"><a href="/#experience"><span data-hi="अंदर क्या है">What's inside</span></a><a href="/#features"><span data-hi="आज़माएँ">Try it</span></a><a href="/#download"><span data-hi="डाउनलोड">Download</span></a><a href="/app-review"><span data-hi="रिव्यू">Reviews</span></a><a href="/early-access"><span data-hi="अर्ली एक्सेस">Early Access</span></a><a href="/status"><span data-hi="स्थिति">Status</span></a></nav>
+ <div class="fine">© 2026 CampusOne <span data-hi="यह छात्रों की स्वतंत्र पहल है। यह HNBGU का आधिकारिक ऐप नहीं है।">An independent student project. Unaffiliated with HNBGU.</span></div>
+</div></footer>
+</body></html>
