@@ -1,5 +1,6 @@
 package `in`.campusone.app.ui.components
 
+import `in`.campusone.app.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.domain.model.AudienceTarget
 import `in`.campusone.app.domain.model.HnbguAcademicCatalog
@@ -33,30 +35,30 @@ fun AudienceTargetingSelector(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text("Who should receive this?", style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.audience_title), style = MaterialTheme.typography.titleSmall)
         if (moderatorLocked) {
-            Text("Moderator access scope", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.audience_moderator_scope), style = MaterialTheme.typography.labelLarge)
             Text(
-                "Campus and Course are assigned by Admin. You can select multiple semesters and sections within this scope.",
+                stringResource(R.string.audience_moderator_scope_body),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             AudienceCheckRow(
-                label = "Campus • ${lockedCampus.orEmpty()}",
+                label = stringResource(R.string.audience_locked_campus, lockedCampus.orEmpty()),
                 checked = true,
                 onCheckedChange = {},
                 enabled = false
             )
             AudienceCheckRow(
-                label = "Course • $lockedCourseLabel",
+                label = stringResource(R.string.audience_locked_course, lockedCourseLabel),
                 checked = true,
                 onCheckedChange = {},
                 enabled = false
             )
-            Text("Semester", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.audience_semester), style = MaterialTheme.typography.labelLarge)
             MultiAudienceOptions(
-                allLabel = "All semesters",
-                options = (1..8).map { it.toString() to "Semester $it" },
+                allLabel = stringResource(R.string.audience_all_semesters),
+                options = (1..8).map { it.toString() to stringResource(R.string.audience_semester_option, it) },
                 allSelected = value.allSemesters,
                 selected = value.semesters.map(Int::toString),
                 onAllChange = { all ->
@@ -85,10 +87,10 @@ fun AudienceTargetingSelector(
                 }
             )
             if (value.allSemesters || value.semesters.isNotEmpty()) {
-                Text("Section", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.audience_section), style = MaterialTheme.typography.labelLarge)
                 MultiAudienceOptions(
-                    allLabel = "All sections",
-                    options = listOf("A" to "Section A", "B" to "Section B", "C" to "Section C"),
+                    allLabel = stringResource(R.string.audience_all_sections),
+                    options = listOf("A" to stringResource(R.string.audience_section_option, "A"), "B" to stringResource(R.string.audience_section_option, "B"), "C" to stringResource(R.string.audience_section_option, "C")),
                     allSelected = value.allSections,
                     selected = value.sections,
                     onAllChange = { all ->
@@ -117,7 +119,7 @@ fun AudienceTargetingSelector(
             }
         } else {
             AudienceCheckRow(
-                label = "Entire HNBGU",
+                label = stringResource(R.string.audience_entire_university),
                 checked = value.isEntireUniversity,
                 onCheckedChange = { checked ->
                     onValueChange(if (checked) AudienceTarget(isEntireUniversity = true) else AudienceTarget())
@@ -125,9 +127,9 @@ fun AudienceTargetingSelector(
             )
         }
         if (!value.isEntireUniversity && !moderatorLocked) {
-            Text("Campus", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.audience_campus), style = MaterialTheme.typography.labelLarge)
             MultiAudienceOptions(
-                allLabel = "All campuses",
+                allLabel = stringResource(R.string.audience_all_campuses),
                 options = HnbguAcademicCatalog.campuses.map { it to it },
                 allSelected = value.allCampuses,
                 selected = value.campuses,
@@ -140,9 +142,9 @@ fun AudienceTargetingSelector(
             )
 
             if (value.allCampuses || value.campuses.isNotEmpty()) {
-                Text("Course", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.audience_course), style = MaterialTheme.typography.labelLarge)
                 MultiAudienceOptions(
-                    allLabel = "All courses",
+                    allLabel = stringResource(R.string.audience_all_courses),
                     options = HnbguAcademicCatalog.courses.map { it.first to it.second },
                     allSelected = value.allCourses,
                     selected = value.courseIds,
@@ -156,10 +158,10 @@ fun AudienceTargetingSelector(
             }
 
             if (value.allCourses || value.courseIds.isNotEmpty()) {
-                Text("Semester", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.audience_semester), style = MaterialTheme.typography.labelLarge)
                 MultiAudienceOptions(
-                    allLabel = "All semesters",
-                    options = (1..8).map { it.toString() to "Semester $it" },
+                    allLabel = stringResource(R.string.audience_all_semesters),
+                    options = (1..8).map { it.toString() to stringResource(R.string.audience_semester_option, it) },
                     allSelected = value.allSemesters,
                     selected = value.semesters.map(Int::toString),
                     onAllChange = { all ->
@@ -172,10 +174,10 @@ fun AudienceTargetingSelector(
             }
 
             if (value.allSemesters || value.semesters.isNotEmpty()) {
-                Text("Section", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.audience_section), style = MaterialTheme.typography.labelLarge)
                 MultiAudienceOptions(
-                    allLabel = "All sections",
-                    options = listOf("A" to "Section A", "B" to "Section B", "C" to "Section C"),
+                    allLabel = stringResource(R.string.audience_all_sections),
+                    options = listOf("A" to stringResource(R.string.audience_section_option, "A"), "B" to stringResource(R.string.audience_section_option, "B"), "C" to stringResource(R.string.audience_section_option, "C")),
                     allSelected = value.allSections,
                     selected = value.sections,
                     onAllChange = { all ->

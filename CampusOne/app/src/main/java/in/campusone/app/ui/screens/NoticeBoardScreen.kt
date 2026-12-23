@@ -50,11 +50,15 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Attachment
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MarkEmailUnread
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
@@ -88,7 +92,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -110,7 +117,9 @@ import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.components.C1ButtonIntent
 import `in`.campusone.app.ui.components.C1EmptyState
 import `in`.campusone.app.ui.components.C1ErrorState
+import `in`.campusone.app.ui.components.C1FreshnessNote
 import `in`.campusone.app.ui.components.C1SectionHeader
+import `in`.campusone.app.ui.components.C1SearchBar
 import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.rememberTitleCollapse
 import `in`.campusone.app.ui.components.C1StatusChip
@@ -125,10 +134,24 @@ import `in`.campusone.app.ui.theme.extendedColors
 import `in`.campusone.app.ui.viewmodel.CoreUiState
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
 
-private enum class NoticeFilter { ALL, PINNED, UNREAD, OFFICIAL }
+private enum class NoticeFilter { ALL, PINNED, UNREAD, SAVED, OFFICIAL }
+
+private enum class NoticeDateGroup { TODAY, THIS_WEEK, EARLIER }
+
+private fun noticeDateGroup(createdAtMillis: Long, today: LocalDate, zone: ZoneId): NoticeDateGroup {
+    val date = Instant.ofEpochMilli(createdAtMillis).atZone(zone).toLocalDate()
+    return when {
+        !date.isBefore(today) -> NoticeDateGroup.TODAY
+        !date.isBefore(today.minusDays(6)) -> NoticeDateGroup.THIS_WEEK
+        else -> NoticeDateGroup.EARLIER
+    }
+}
 
 private val noticeCategories = listOf("GENERAL", "ACADEMIC", "EXAM", "EVENT", "URGENT", "PLACEMENT")
 private val noticePriorities = listOf("LOW", "NORMAL", "HIGH", "URGENT")
@@ -159,7 +182,11 @@ fun NoticeBoardScreen(
     onOpenNotifications: () -> Unit = {},
     onOpenProfile: () -> Unit = {},
     isRefreshing: Boolean = false,
-    onRefresh: () -> Unit = {}
+    onRefresh: () -> Unit = {},
+    onMarkNoticeUnread: (String) -> Unit = {},
+    savedNoticeIds: Set<String> = emptySet(),
+    onToggleSavedNotice: (String) -> Unit = {},
+    lastSyncedAtMillis: Long = 0L
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var filterIndex by rememberSaveable { mutableIntStateOf(0) }
@@ -205,12 +232,21 @@ fun NoticeBoardScreen(
             notice.readerBody().contains(query, ignoreCase = true) ||
             notice.authorName.contains(query, ignoreCase = true)
     }.filter { selectedCategory == null || it.category == selectedCategory } }
-    val displayedNotices = remember(searched, filter) { when (filter) {
+    val displayedNotices = remember(searched, filter, savedNoticeIds) { when (filter) {
         NoticeFilter.ALL -> searched
         NoticeFilter.PINNED -> searched.filter { it.isPinned }
         NoticeFilter.UNREAD -> searched.filter { !it.isRead }
+        NoticeFilter.SAVED -> searched.filter { it.id in savedNoticeIds }
         NoticeFilter.OFFICIAL -> searched.filter { it.isOfficial }
-    }.sortedWith(compareByDescending<NoticeItem> { it.isPinned }.thenByDescending { it.createdAtMillis }) }
+    }.sortedByDescending { it.createdAtMillis } }
+    val pinnedNotices = remember(displayedNotices) { displayedNotices.filter { it.isPinned } }
+    val groupedNotices = remember(displayedNotices) {
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
+        displayedNotices
+            .filterNot { it.isPinned }
+            .groupBy { noticeDateGroup(it.createdAtMillis, today, zone) }
+    }
 
     NoticeSharedHost(targetId = selectedNoticeId) { openId ->
         if (openId != null) {
@@ -221,6 +257,9 @@ fun NoticeBoardScreen(
                         notice = notice,
                         onBack = { selectedNoticeId = null },
                         onMarkRead = onMarkNoticeRead,
+                        onMarkUnread = onMarkNoticeUnread,
+                        isSaved = openId in savedNoticeIds,
+                        onToggleSaved = { onToggleSavedNotice(openId) },
                         onDownloadAttachment = onDownloadNoticeAttachment
                     )
                 }
@@ -292,16 +331,18 @@ fun NoticeBoardScreen(
                             }
                         } else null
                     )
+                    C1FreshnessNote(updatedAtMillis = lastSyncedAtMillis)
                     var categoryExpanded by remember { mutableStateOf(false) }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                        C1TextField(
-                            value = query,
-                            onValueChange = { query = it },
-                            label = stringResource(R.string.notices_search_hint),
-                            modifier = Modifier.weight(1f),
-                            leadingIcon = { Icon(Icons.Default.Search, null, modifier = Modifier.size(20.dp)) }
-                        )
+                        Box(Modifier.weight(1f)) {
+                            C1SearchBar(
+                                value = query,
+                                onValueChange = { query = it },
+                                hint = stringResource(R.string.notices_search_hint),
+                                onClear = { query = "" }
+                            )
+                        }
                         Box {
                             IconButton(
                                 onClick = { categoryExpanded = true },
@@ -333,11 +374,16 @@ fun NoticeBoardScreen(
                                 NoticeFilter.ALL -> R.string.notices_filter_all
                                 NoticeFilter.PINNED -> R.string.home_pinned
                                 NoticeFilter.UNREAD -> R.string.notices_filter_unread
+                                NoticeFilter.SAVED -> R.string.notices_filter_saved
                                 NoticeFilter.OFFICIAL -> R.string.notice_official
                             })
+                            val count = when (choice) {
+                                NoticeFilter.UNREAD -> uiState.unreadNoticeCount
+                                NoticeFilter.SAVED -> savedNoticeIds.size
+                                else -> 0
+                            }
                             `in`.campusone.app.ui.components.C1FilterChip(
-                                label = if (choice == NoticeFilter.UNREAD && uiState.unreadNoticeCount > 0)
-                                    "$label (${uiState.unreadNoticeCount})" else label,
+                                label = if (count > 0) "$label ($count)" else label,
                                 selected = filter == choice,
                                 onClick = { filterIndex = choice.ordinal }
                             )
@@ -376,31 +422,54 @@ fun NoticeBoardScreen(
                 }
                 if (displayedNotices.isEmpty()) item {
                     val filtered = uiState.notices.isNotEmpty()
+                    val noMatchMessage = if (filter == NoticeFilter.SAVED && query.isBlank() && selectedCategory == null) {
+                        R.string.notices_saved_empty_hint
+                    } else {
+                        R.string.notices_none_match_hint
+                    }
                     C1EmptyState(
                         icon = if (filtered) Icons.Default.Search else Icons.Default.Campaign,
                         title = stringResource(if (filtered) R.string.notices_none_match else R.string.empty_notices),
-                        message = stringResource(if (filtered) R.string.notices_none_match_hint else R.string.empty_notices_hint),
+                        message = stringResource(if (filtered) noMatchMessage else R.string.empty_notices_hint),
                         actionLabel = stringResource(if (filtered) R.string.notice_clear_filters else R.string.home_retry),
                         onAction = if (filtered) { { query = ""; filterIndex = 0; selectedCategory = null } } else onRefresh
                     )
                 }
-                listOf(true, false).forEach { pinned ->
-                    val entries = displayedNotices.filter { it.isPinned == pinned }
+                if (pinnedNotices.isNotEmpty()) {
+                    item(key = "notice_group_pinned") {
+                        NoticeGroupHeader(stringResource(R.string.home_pinned))
+                    }
+                    items(pinnedNotices, key = { it.id }) { notice ->
+                        NoticeListCard(
+                            notice = notice,
+                            onClick = { selectedNoticeId = notice.id },
+                            canModerateContent = canModerateContent,
+                            isSaved = notice.id in savedNoticeIds,
+                            onToggleSaved = { onToggleSavedNotice(notice.id) },
+                            onModerateContent = { action ->
+                                moderationViewModel.moderateSharedContent("NOTICE", notice.id, action)
+                            }
+                        )
+                    }
+                }
+                NoticeDateGroup.entries.forEach { group ->
+                    val entries = groupedNotices[group] ?: return@forEach
                     if (entries.isNotEmpty()) {
-                        item(key = "notice_group_$pinned") {
-                            Text(
-                                stringResource(if (pinned) R.string.home_pinned else R.string.notice_latest),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.semantics { heading() }
-                            )
+                        item(key = "notice_group_${group.name}") {
+                            val label = stringResource(when (group) {
+                                NoticeDateGroup.TODAY -> R.string.notice_group_today
+                                NoticeDateGroup.THIS_WEEK -> R.string.notice_group_this_week
+                                NoticeDateGroup.EARLIER -> R.string.notice_group_earlier
+                            })
+                            NoticeGroupHeader(label)
                         }
                         items(entries, key = { it.id }) { notice ->
                             NoticeListCard(
                                 notice = notice,
                                 onClick = { selectedNoticeId = notice.id },
                                 canModerateContent = canModerateContent,
+                                isSaved = notice.id in savedNoticeIds,
+                                onToggleSaved = { onToggleSavedNotice(notice.id) },
                                 onModerateContent = { action ->
                                     moderationViewModel.moderateSharedContent("NOTICE", notice.id, action)
                                 }
@@ -460,21 +529,40 @@ internal fun NoticeLabels(notice: NoticeItem, modifier: Modifier = Modifier) {
     }
 }
 
+@Composable
+private fun NoticeGroupHeader(label: String) {
+    Text(
+        text = label,
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier
+            .padding(top = C1Spacing.xs)
+            .semantics { heading() }
+    )
+}
+
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 private fun NoticeListCard(
     notice: NoticeItem,
     onClick: () -> Unit,
     canModerateContent: Boolean = false,
+    isSaved: Boolean = false,
+    onToggleSaved: (() -> Unit)? = null,
     onModerateContent: ((String) -> Unit)? = null
 ) {
     var showContentActions by remember(notice.id) { mutableStateOf(false) }
     var confirmDelete by remember(notice.id) { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
     val readLabel = stringResource(R.string.inbox_read)
+    val unreadLabel = stringResource(R.string.notifications_unread)
+    val saveLabel = stringResource(if (isSaved) R.string.notice_remove_saved else R.string.notice_save)
     val moderate = canModerateContent && onModerateContent != null
     C1SurfaceCard(
-        modifier = Modifier.fillMaxWidth().semantics { if (notice.isRead) stateDescription = readLabel },
+        modifier = Modifier.fillMaxWidth().semantics {
+            stateDescription = if (notice.isRead) readLabel else unreadLabel
+        },
         onClick = if (moderate) null else onClick,
         containerColor = scheme.surface,
         borderColor = if (notice.isRead) scheme.outlineVariant else scheme.primaryContainer,
@@ -483,12 +571,21 @@ private fun NoticeListCard(
     ) {
         Column(
             modifier = if (moderate) Modifier.fillMaxWidth().combinedClickable(
-                onClick = onClick, onLongClick = { showContentActions = true }
+                onClick = onClick, onLongClick = { showContentActions = true }, role = Role.Button
             ) else Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 NoticeLabels(notice, Modifier.weight(1f))
+                if (onToggleSaved != null) {
+                    IconButton(onClick = onToggleSaved) {
+                        Icon(
+                            imageVector = if (isSaved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                            contentDescription = saveLabel,
+                            tint = if (isSaved) scheme.primary else scheme.onSurfaceVariant
+                        )
+                    }
+                }
                 if (moderate) Box {
                     IconButton(onClick = { showContentActions = true }) {
                         Icon(Icons.Default.MoreVert, stringResource(R.string.notice_actions))
@@ -566,12 +663,17 @@ private fun NoticeDetail(
     notice: NoticeItem,
     onBack: () -> Unit,
     onMarkRead: (String) -> Unit,
+    onMarkUnread: (String) -> Unit,
+    isSaved: Boolean,
+    onToggleSaved: () -> Unit,
     onDownloadAttachment: suspend (String) -> Result<ByteArray>
 ) {
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val unavailableMessage = stringResource(R.string.attachment_unavailable)
+    val saveLabel = stringResource(if (isSaved) R.string.notice_remove_saved else R.string.notice_save)
+    val shareLabel = stringResource(R.string.action_share)
     val excerpt = remember(notice) { notice.readerBody() }
     val attachment = notice.attachmentUrl.orEmpty().trim()
     val original = remember(notice) {
@@ -613,7 +715,7 @@ private fun NoticeDetail(
     }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) }
+        snackbarHost = { SnackbarHost(snackbarHostState, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier
@@ -629,17 +731,37 @@ private fun NoticeDetail(
             verticalArrangement = Arrangement.spacedBy(C1Spacing.lg)
         ) {
             item {
-                TextButton(onClick = onBack) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)
-                    ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = onBack) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(stringResource(R.string.action_back))
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    IconButton(onClick = onToggleSaved) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                            imageVector = if (isSaved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                            contentDescription = saveLabel,
+                            tint = if (isSaved) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Text(stringResource(R.string.action_back))
+                    }
+                    IconButton(onClick = { shareNotice(context, notice) }) {
+                        Icon(
+                            imageVector = Icons.Default.Share,
+                            contentDescription = shareLabel,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
@@ -691,6 +813,22 @@ private fun NoticeDetail(
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    if (notice.isRead) {
+                        TextButton(
+                            onClick = {
+                                onMarkUnread(notice.id)
+                                onBack()
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.MarkEmailUnread,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(C1Spacing.xs))
+                            Text(stringResource(R.string.notice_mark_unread))
+                        }
+                    }
                 }
             }
 
@@ -853,6 +991,7 @@ private fun PostNoticeDialog(
     var attachmentUploadError by rememberSaveable { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val uploadFailedMessage = stringResource(R.string.notice_upload_failed)
     val attachmentPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { selectedUri ->
@@ -870,7 +1009,7 @@ private fun PostNoticeDialog(
                     ) AttachmentType.PDF.name else AttachmentType.IMAGE.name
                 } else {
                     attachmentUploadError = result.exceptionOrNull()?.message
-                        ?: "Attachment upload failed"
+                        ?: uploadFailedMessage
                 }
                 isUploadingAttachment = false
             }
@@ -903,7 +1042,7 @@ private fun PostNoticeDialog(
                         modifier = Modifier.fillMaxWidth()
                     )
                 } else {
-                    Text("Audience: Your assigned academic section", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.notice_composer_audience_section), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Text(
                     text = stringResource(R.string.notice_composer_category),
@@ -944,7 +1083,7 @@ private fun PostNoticeDialog(
                     horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)
                 ) {
                     C1Button(
-                        text = if (isUploadingAttachment) "Uploading..." else "Upload PDF",
+                        text = if (isUploadingAttachment) stringResource(R.string.notice_upload_uploading) else stringResource(R.string.notice_upload_pdf),
                         onClick = { attachmentPicker.launch(arrayOf("application/pdf")) },
                         modifier = Modifier.weight(1f),
                         intent = C1ButtonIntent.OUTLINED,
@@ -953,7 +1092,7 @@ private fun PostNoticeDialog(
                         icon = { Icon(Icons.Default.Attachment, contentDescription = null) }
                     )
                     C1Button(
-                        text = "Upload Image",
+                        text = stringResource(R.string.notice_upload_image),
                         onClick = { attachmentPicker.launch(arrayOf("image/*")) },
                         modifier = Modifier.weight(1f),
                         intent = C1ButtonIntent.OUTLINED,
@@ -962,7 +1101,7 @@ private fun PostNoticeDialog(
                 }
                 if (attachmentUrl.isNotBlank() && uploadedAttachmentType != AttachmentType.NONE.name) {
                     Text(
-                        text = "Attachment uploaded (${uploadedAttachmentType})",
+                        text = stringResource(R.string.notice_upload_done, uploadedAttachmentType),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.secondary
                     )
@@ -1028,6 +1167,26 @@ private fun PostNoticeDialog(
 private fun NoticeItem.readerBody(): String {
     if (!isOfficial || authorUid != "hnbgu-official-source") return body
     return cleanOfficialNoticeBody(body)
+}
+
+private fun shareNotice(context: Context, notice: NoticeItem) {
+    val text = buildString {
+        append(notice.title.trim())
+        append("\n\n")
+        append(notice.readerBody().trim())
+        notice.attachmentUrl?.takeIf { it.isNotBlank() }?.let { url ->
+            append("\n\n")
+            append(url)
+        }
+    }
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_SUBJECT, notice.title)
+        putExtra(Intent.EXTRA_TEXT, text)
+    }
+    runCatching {
+        context.startActivity(Intent.createChooser(intent, context.getString(R.string.share_notice)))
+    }
 }
 
 private fun openUrl(context: Context, url: String): Boolean = runCatching {

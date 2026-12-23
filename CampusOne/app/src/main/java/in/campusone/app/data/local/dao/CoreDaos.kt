@@ -143,6 +143,9 @@ interface NoticeDao {
     @Query("UPDATE notices SET isRead = 1 WHERE id = :noticeId")
     suspend fun markNoticeAsRead(noticeId: String)
 
+    @Query("UPDATE notices SET isRead = 0 WHERE id = :noticeId")
+    suspend fun markNoticeAsUnread(noticeId: String)
+
     @Query("UPDATE notices SET isRead = 1 WHERE sectionKey = :sectionKey")
     suspend fun markAllAsRead(sectionKey: String)
 }
@@ -158,4 +161,7 @@ interface NoticeReadStateDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertReadStates(states: List<NoticeReadStateEntity>)
+
+    @Query("DELETE FROM notice_read_states WHERE userId = :userId AND noticeId = :noticeId")
+    suspend fun deleteReadState(userId: String, noticeId: String)
 }

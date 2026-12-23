@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import `in`.campusone.app.ui.motion.liquidFill
 import `in`.campusone.app.ui.motion.pressScale
@@ -62,6 +63,7 @@ fun C1LiquidToggleChip(
                 selected = selected,
                 interactionSource = interaction,
                 indication = ripple(),
+                role = Role.Checkbox,
                 onClick = onClick
             ),
         contentAlignment = Alignment.Center

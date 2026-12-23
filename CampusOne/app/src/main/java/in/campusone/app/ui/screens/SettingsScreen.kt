@@ -47,6 +47,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import `in`.campusone.app.R
 import androidx.compose.material3.Switch
@@ -145,13 +147,14 @@ fun SettingsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
                     Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
                         Text(
-                            "Settings",
+                            stringResource(R.string.cmd_settings),
+                            modifier = Modifier.semantics { heading() },
                             style = MaterialTheme.typography.headlineLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
-                            "Make CampusOne work the way you do.",
+                            stringResource(R.string.settings_subtitle),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -173,12 +176,12 @@ fun SettingsScreen(
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    profile.name.ifBlank { "CampusOne student" },
+                                    profile.name.ifBlank { stringResource(R.string.settings_default_student_name) },
                                     style = MaterialTheme.typography.titleLarge,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
                                 Text(
-                                    profile.email.ifBlank { "Account details unavailable" },
+                                    profile.email.ifBlank { stringResource(R.string.settings_account_unavailable) },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f)
                                 )
@@ -200,7 +203,7 @@ fun SettingsScreen(
                                 showEditProfile = true
                             }
                         ) {
-                            Text("Edit academic profile", color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            Text(stringResource(R.string.settings_edit_profile), color = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
                     }
                 }
@@ -215,8 +218,8 @@ fun SettingsScreen(
                         onCheckedChange = viewModel::setDarkMode
                     )
                     SettingsChoiceRow(
-                        title = "Language",
-                        subtitle = "App language",
+                        title = stringResource(R.string.settings_language),
+                        subtitle = stringResource(R.string.settings_language_summary),
                         options = listOf("en" to "English", "hi" to "हिन्दी"),
                         selected = language,
                         onSelect = { viewModel.setLanguage(it) }
@@ -225,37 +228,39 @@ fun SettingsScreen(
             }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                    C1SectionHeader(title = "Notifications", subtitle = "Choose which updates reach this device")
-                    Text("Control the updates CampusOne sends to this device", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    C1SectionHeader(title = stringResource(R.string.settings_notifications_title), subtitle = stringResource(R.string.settings_notifications_subtitle))
+                    Text(stringResource(R.string.settings_notifications_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             item {
                 C1SurfaceCard(modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(C1Spacing.md)) {
-                    SettingsSwitchRow("All notifications", "Master switch for CampusOne notifications", Icons.Default.Notifications, notifications) {
+                    SettingsSwitchRow(stringResource(R.string.settings_all_notifications), stringResource(R.string.settings_all_notifications_summary), Icons.Default.Notifications, notifications) {
                         viewModel.setNotificationsEnabled(it)
                     }
-                    SettingsSwitchRow("College announcements", "University-wide updates", Icons.Default.Campaign, announcements, notifications) {
+                    SettingsSwitchRow(stringResource(R.string.settings_college_announcements), stringResource(R.string.settings_college_announcements_summary), Icons.Default.Campaign, announcements, notifications) {
                         viewModel.setNotificationCategory("announcement", it)
                     }
-                    SettingsSwitchRow("Section notices", "Updates from your class and faculty", Icons.Default.School, notices, notifications) {
+                    SettingsSwitchRow(stringResource(R.string.settings_section_notices), stringResource(R.string.settings_section_notices_summary), Icons.Default.School, notices, notifications) {
                         viewModel.setNotificationCategory("notice", it)
                     }
-                    SettingsSwitchRow("Examination updates", "Exam schedules and changes", Icons.Default.Shield, examUpdates, notifications) {
+                    SettingsSwitchRow(stringResource(R.string.settings_exam_updates), stringResource(R.string.settings_exam_updates_summary), Icons.Default.Shield, examUpdates, notifications) {
                         viewModel.setNotificationCategory("exam", it)
                     }
-                    SettingsSwitchRow("Assignment updates", "New assignments and deadlines", Icons.Default.Assignment, assignmentUpdates, notifications) {
+                    SettingsSwitchRow(stringResource(R.string.settings_assignment_updates), stringResource(R.string.settings_assignment_updates_summary), Icons.Default.Assignment, assignmentUpdates, notifications) {
                         viewModel.setNotificationCategory("assignment", it)
                     }
-                    SettingsSwitchRow("Study material", "New notes and resource uploads", Icons.Default.Info, studyUpdates, notifications) {
+                    SettingsSwitchRow(stringResource(R.string.settings_study_material), stringResource(R.string.settings_study_material_summary), Icons.Default.Info, studyUpdates, notifications) {
                         viewModel.setNotificationCategory("study_material", it)
                     }
                     SettingsActionRow(
-                        title = if (systemNotificationsEnabled) "Pop-up notifications are enabled" else "Enable pop-up notifications",
-                        subtitle = if (systemNotificationsEnabled) {
-                            "Android allows CampusOne alerts. Set each channel to Alerting for heads-up banners."
-                        } else {
-                            "Android is blocking CampusOne alerts on this device. Open system settings to allow them."
-                        },
+                        title = stringResource(if (systemNotificationsEnabled) R.string.settings_popup_enabled else R.string.settings_popup_enable),
+                        subtitle = stringResource(
+                            if (systemNotificationsEnabled) {
+                                R.string.settings_popup_enabled_summary
+                            } else {
+                                R.string.settings_popup_disabled_summary
+                            }
+                        ),
                         icon = Icons.Default.Notifications,
                         onClick = {
                             val intent = Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
@@ -269,39 +274,40 @@ fun SettingsScreen(
             }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                    C1SectionHeader(title = "Academic reminders", subtitle = "Helpful reminders generated on your device")
-                    Text("Local reminders generated on this device", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    C1SectionHeader(title = stringResource(R.string.settings_reminders_title), subtitle = stringResource(R.string.settings_reminders_subtitle))
+                    Text(stringResource(R.string.settings_reminders_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             item {
                 C1SurfaceCard(modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(C1Spacing.md)) {
-                    SettingsSwitchRow("Upcoming classes", "Remind me before a scheduled class", Icons.Default.Schedule, classReminders, notifications) {
+                    SettingsSwitchRow(stringResource(R.string.settings_upcoming_classes), stringResource(R.string.settings_upcoming_classes_summary), Icons.Default.Schedule, classReminders, notifications) {
                         viewModel.setLocalReminder("class", it)
                     }
-                    SettingsSwitchRow("Assignment deadlines", "Reminders for pending work", Icons.Default.Assignment, assignmentReminders, notifications) {
+                    SettingsSwitchRow(stringResource(R.string.settings_assignment_deadlines), stringResource(R.string.settings_assignment_deadlines_summary), Icons.Default.Assignment, assignmentReminders, notifications) {
                         viewModel.setLocalReminder("assignment", it)
                     }
-                    SettingsSwitchRow("Exams", "Reminders before examinations", Icons.Default.School, examReminders, notifications) {
+                    SettingsSwitchRow(stringResource(R.string.settings_exams), stringResource(R.string.settings_exams_summary), Icons.Default.School, examReminders, notifications) {
                         viewModel.setLocalReminder("exam", it)
                     }
-                    SettingsSwitchRow("Campus events", "Reminders for events you joined", Icons.Default.Event, eventReminders, notifications) {
+                    SettingsSwitchRow(stringResource(R.string.settings_campus_events), stringResource(R.string.settings_campus_events_summary), Icons.Default.Event, eventReminders, notifications) {
                         viewModel.setLocalReminder("event", it)
                     }
                 }
             }
-            item { C1SectionHeader(title = "App updates", subtitle = "Get the verified Android installer from the official release page") }
+            item { C1SectionHeader(title = stringResource(R.string.settings_app_updates_title), subtitle = stringResource(R.string.settings_app_updates_subtitle)) }
             item {
+                val openReleasesTitle = stringResource(R.string.settings_open_releases)
                 C1SurfaceCard(modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(C1Spacing.md)) {
                     SettingsActionRow(
-                        title = "Download latest CampusOne version",
-                        subtitle = "Open the official GitHub Releases page. Install only the signed APK asset.",
+                        title = stringResource(R.string.settings_download_latest),
+                        subtitle = stringResource(R.string.settings_download_latest_summary),
                         icon = Icons.Default.Info,
                         onClick = {
                             val intent = Intent(
                                 Intent.ACTION_VIEW,
                                 Uri.parse("https://github.com/vibhansh0406/HNBGU_app/releases/latest")
                             )
-                            context.startActivity(Intent.createChooser(intent, "Open CampusOne releases"))
+                            context.startActivity(Intent.createChooser(intent, openReleasesTitle))
                         }
                     )
                 }
@@ -339,29 +345,32 @@ fun SettingsScreen(
                     )
                 }
             }
-            item { C1SectionHeader(title = "Privacy & support", subtitle = "Get help and understand your data") }
+            item { C1SectionHeader(title = stringResource(R.string.settings_privacy_support_title), subtitle = stringResource(R.string.settings_privacy_support_subtitle)) }
             item {
+                val feedbackTitle = stringResource(R.string.settings_feedback_title)
+                val feedbackSubject = stringResource(R.string.settings_feedback_subject)
+                val feedbackBody = stringResource(R.string.settings_feedback_body, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)
                 C1SurfaceCard(modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(C1Spacing.md)) {
                     SettingsActionRow(
-                        title = "Send feedback",
-                        subtitle = "Share feedback using an app on your device",
+                        title = feedbackTitle,
+                        subtitle = stringResource(R.string.settings_feedback_summary),
                         icon = Icons.Default.Info,
                         onClick = {
                             val intent = Intent(Intent.ACTION_SEND).apply {
                                 type = "text/plain"
-                                putExtra(Intent.EXTRA_SUBJECT, "CampusOne feedback")
-                                putExtra(Intent.EXTRA_TEXT, "CampusOne " + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")\\n\\nFeedback:\\n")
+                                putExtra(Intent.EXTRA_SUBJECT, feedbackSubject)
+                                putExtra(Intent.EXTRA_TEXT, feedbackBody)
                             }
-                            context.startActivity(Intent.createChooser(intent, "Send feedback"))
+                            context.startActivity(Intent.createChooser(intent, feedbackTitle))
                         }
                     )
-                    SettingsActionRow("Privacy policy", "How CampusOne handles your information", Icons.Default.PrivacyTip, onOpenPrivacy)
+                    SettingsActionRow(stringResource(R.string.settings_privacy_policy), stringResource(R.string.settings_privacy_policy_summary), Icons.Default.PrivacyTip, onOpenPrivacy)
                 }
             }
-            item { C1SectionHeader(title = "Account", subtitle = "Manage access to this device") }
+            item { C1SectionHeader(title = stringResource(R.string.settings_account_title), subtitle = stringResource(R.string.settings_account_subtitle)) }
             item {
                 C1SurfaceCard(modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(C1Spacing.md)) {
-                    SettingsActionRow("Sign out", "Sign out of this device", Icons.Default.Logout, { showSignOut = true }, danger = true)
+                    SettingsActionRow(stringResource(R.string.settings_sign_out), stringResource(R.string.settings_sign_out_summary), Icons.Default.Logout, { showSignOut = true }, danger = true)
                 }
             }
             item {
@@ -369,8 +378,8 @@ fun SettingsScreen(
                     Icon(Icons.Default.Palette, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(24.dp))
                     Spacer(Modifier.height(C1Spacing.xs))
                     Text("CampusOne", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Made for your campus", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.settings_version_format, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.settings_made_for_campus), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             item { Spacer(Modifier.height(C1Spacing.xl)) }
@@ -381,31 +390,31 @@ fun SettingsScreen(
             .distinctBy { it.first }
         AlertDialog(
             onDismissRequest = { showEditProfile = false },
-            title = { Text("Edit academic profile") },
+            title = { Text(stringResource(R.string.settings_edit_profile)) },
             text = {
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
                 ) {
                     Text(
-                        "Your changes are saved to your HNBGU account and restored on your next install.",
+                        stringResource(R.string.settings_edit_profile_note),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     C1TextField(
                         value = editedName,
                         onValueChange = { editedName = it },
-                        label = "Full name",
+                        label = stringResource(R.string.profile_name),
                         modifier = Modifier.fillMaxWidth()
                     )
                     ProfileDropdownField(
-                        label = "Campus",
+                        label = stringResource(R.string.profile_college),
                         selectedValue = editedCampus,
                         options = HnbguAcademicCatalog.campuses.map { it to it },
                         onSelected = { editedCampus = it }
                     )
                     ProfileDropdownField(
-                        label = "Course",
+                        label = stringResource(R.string.profile_course),
                         selectedValue = editedCourseId,
                         options = courseOptions,
                         onSelected = { id ->
@@ -414,15 +423,15 @@ fun SettingsScreen(
                         }
                     )
                     ProfileDropdownField(
-                        label = "Semester",
+                        label = stringResource(R.string.profile_semester),
                         selectedValue = editedSemester,
-                        options = (1..8).map { it.toString() to "Semester $it" },
+                        options = (1..8).map { it.toString() to stringResource(R.string.settings_semester_option, it) },
                         onSelected = { editedSemester = it }
                     )
                     ProfileDropdownField(
-                        label = "Section",
+                        label = stringResource(R.string.profile_section),
                         selectedValue = editedSection,
-                        options = listOf("A" to "Section A", "B" to "Section B", "C" to "Section C"),
+                        options = listOf("A", "B", "C").map { it to stringResource(R.string.settings_section_option, it) },
                         onSelected = { editedSection = it }
                     )
                 }
@@ -443,28 +452,32 @@ fun SettingsScreen(
                         )
                         showEditProfile = false
                     }
-                ) { Text("Save changes") }
+                ) { Text(stringResource(R.string.profile_save)) }
             },
             dismissButton = {
-                TextButton(onClick = { showEditProfile = false }) { Text("Cancel") }
+                TextButton(onClick = { showEditProfile = false }) { Text(stringResource(R.string.action_cancel)) }
             }
         )
     }
 
     if (showSignOut) {
+        val signOutTitle = stringResource(R.string.settings_sign_out_title)
+        val signOutLabel = stringResource(R.string.settings_sign_out)
+        val cancelLabel = stringResource(R.string.action_cancel)
+        val signOutMessage = stringResource(R.string.settings_sign_out_message)
         C1Dialog(
-            title = "Sign out?",
+            title = signOutTitle,
             onDismiss = { showSignOut = false },
-            confirmLabel = "Sign out",
+            confirmLabel = signOutLabel,
             onConfirm = {
                 showSignOut = false
                 onSignOut()
             },
             confirmIntent = C1ButtonIntent.DANGER,
-            dismissLabel = "Cancel",
+            dismissLabel = cancelLabel,
             confirmHoldMillis = 700,
             content = {
-                Text("You can sign in again at any time. Your campus data remains linked to your account.")
+                Text(signOutMessage)
             }
         )
     }
@@ -491,7 +504,7 @@ private fun ProfileDropdownField(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(selectedLabel, maxLines = 2)
-                    Text("Change")
+                    Text(stringResource(R.string.settings_change))
                 }
             }
             DropdownMenu(
@@ -547,6 +560,8 @@ private fun SettingsSwitchRow(
 ) {
     Row(
         modifier = Modifier.fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .semantics(mergeDescendants = true) {}
             .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
             .padding(vertical = C1Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
@@ -582,7 +597,8 @@ private fun SettingsActionRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
-            .clickable(onClick = onClick)
+            .semantics(mergeDescendants = true) {}
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = C1Spacing.xs, vertical = C1Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)

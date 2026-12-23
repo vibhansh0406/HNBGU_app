@@ -52,8 +52,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
@@ -85,7 +87,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -98,6 +102,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.geometry.Offset
 import coil.compose.SubcomposeAsyncImage
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import `in`.campusone.app.R
 import `in`.campusone.app.ui.theme.CampusOneBrandGreen
 import `in`.campusone.app.ui.theme.C1Border
@@ -242,6 +249,7 @@ fun C1FilterChip(
                 selected = selected,
                 interactionSource = interaction,
                 indication = ripple(),
+                role = Role.Checkbox,
                 onClick = onClick
             ),
         contentAlignment = Alignment.Center
@@ -657,7 +665,7 @@ fun C1SurfaceCard(
         base.pressScale(interactionSource)
             .c1Depth(shape, if (elevation > 0.dp) C1Depth.Flat else depth)
             .clip(shape)
-            .clickable(interactionSource = interactionSource, indication = ripple(), onClick = onClick)
+            .clickable(interactionSource = interactionSource, indication = ripple(), role = Role.Button, onClick = onClick)
     } else {
         base.c1Depth(shape, if (elevation > 0.dp) C1Depth.Flat else depth)
     }
@@ -698,6 +706,7 @@ fun C1ElevatedCard(
         base.clickable(
             interactionSource = interactionSource,
             indication = ripple(),
+            role = Role.Button,
             onClick = onClick
         )
     } else {
@@ -760,6 +769,7 @@ fun C1ListRow(
         base.clickable(
             interactionSource = interactionSource,
             indication = ripple(),
+            role = Role.Button,
             onClick = onClick
         )
     } else {
@@ -1085,6 +1095,7 @@ fun C1HeroCard(
         base.clickable(
             interactionSource = interactionSource,
             indication = ripple(),
+            role = Role.Button,
             onClick = onClick
         )
     } else {
@@ -1172,6 +1183,7 @@ fun C1FeatureCard(
         base.clickable(
             interactionSource = interactionSource,
             indication = ripple(),
+            role = Role.Button,
             onClick = onClick
         )
     } else {
@@ -1678,6 +1690,7 @@ fun C1Avatar(
         base.clickable(
             interactionSource = remember { MutableInteractionSource() },
             indication = ripple(),
+            role = Role.Button,
             onClick = onClick
         )
     } else {
@@ -1776,9 +1789,11 @@ fun C1SegmentedButton(
                     .pressScale(interaction, pressedScale = 0.96f)
                     .toggleSquash(isSelected)
                     .clip(C1Radius.md)
-                    .clickable(
+                    .selectable(
+                        selected = isSelected,
                         interactionSource = interaction,
-                        indication = ripple()
+                        indication = ripple(),
+                        role = Role.RadioButton
                     ) {
                         onSelectionChange(index)
                     }
@@ -1834,6 +1849,7 @@ fun C1ListItem(
         base.clickable(
             interactionSource = interactionSource,
             indication = ripple(),
+            role = Role.Button,
             onClick = onClick
         )
     } else {
@@ -1890,9 +1906,10 @@ fun C1ListItem(
 fun C1SearchBar(
     value: String,
     onValueChange: (String) -> Unit,
-    hint: String = "Search",
+    hint: String = stringResource(R.string.action_search),
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    clearLabel: String = stringResource(R.string.action_clear),
     onClear: (() -> Unit)? = null
 ) {
     val compColors = componentColors
@@ -1905,62 +1922,105 @@ fun C1SearchBar(
         label = "searchFocus"
     )
 
-    Column(
-        modifier = modifier.fillMaxWidth()
-    ) {
-        if (hint.isNotEmpty()) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier
+            .fillMaxWidth()
+            .onFocusChanged { isFocusedState.value = it.isFocused }
+            .graphicsLayer {
+                val expand = 1f + focusEffect * 0.012f
+                scaleX = expand
+                scaleY = expand
+                transformOrigin = TransformOrigin(0.5f, 0.5f)
+            },
+        enabled = enabled,
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+        shape = C1Radius.md,
+        leadingIcon = {
+            Icon(
+                Icons.Default.Search,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        },
+        trailingIcon = @Composable {
+            if (value.isNotEmpty() && onClear != null) {
+                IconButton(onClick = onClear) {
+                    Icon(Icons.Default.Close, contentDescription = clearLabel, modifier = Modifier.size(20.dp))
+                }
+            } else {
+                Box(Modifier.size(20.dp))
+            }
+        },
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = extendedColors.brandForeground.copy(alpha = 0.5f + focusEffect * 0.5f),
+            unfocusedBorderColor = compColors.inputBorder,
+            errorBorderColor = MaterialTheme.colorScheme.error,
+            cursorColor = extendedColors.brandForeground,
+            focusedContainerColor = compColors.inputBackground,
+            unfocusedContainerColor = compColors.inputBackground,
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            disabledBorderColor = extColors.hairline
+        ),
+        textStyle = MaterialTheme.typography.bodyMedium,
+        placeholder = @Composable {
             Text(
                 text = hint,
                 style = MaterialTheme.typography.bodyMedium.copy(
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                ),
-                modifier = Modifier.padding(bottom = C1Spacing.xs)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                )
             )
         }
-        OutlinedTextField(
-            value = value,
-            onValueChange = onValueChange,
-            modifier = modifier
-                .fillMaxWidth()
-                .onFocusChanged { isFocusedState.value = it.isFocused }
-                .graphicsLayer {
-                    val expand = 1f + focusEffect * 0.012f
-                    scaleX = expand
-                    scaleY = expand
-                    transformOrigin = TransformOrigin(0.5f, 0.5f)
-                },
-            enabled = enabled,
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-            shape = C1Radius.md,
-            trailingIcon = @Composable {
-                if (value.isNotEmpty() && onClear != null) {
-                    IconButton(onClick = onClear) {
-                        Icon(Icons.Default.Close, contentDescription = "Clear", modifier = Modifier.size(20.dp))
-                    }
-                } else {
-                    Box(Modifier.size(20.dp))
-                }
-            },
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = extendedColors.brandForeground.copy(alpha = 0.5f + focusEffect * 0.5f),
-                unfocusedBorderColor = compColors.inputBorder,
-                errorBorderColor = MaterialTheme.colorScheme.error,
-                cursorColor = extendedColors.brandForeground,
-                focusedContainerColor = compColors.inputBackground,
-                unfocusedContainerColor = compColors.inputBackground,
-                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                disabledBorderColor = extColors.hairline
-            ),
-            textStyle = MaterialTheme.typography.bodyMedium,
-            placeholder = @Composable {
-                Text(
-                    text = hint,
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                    )
+    )
+}
+
+/**
+ * Quiet "last updated" line for data screens. Falls back to the saved-on-device
+ * message when this install has never completed a server sync.
+ */
+@Composable
+fun C1FreshnessNote(
+    updatedAtMillis: Long,
+    modifier: Modifier = Modifier
+) {
+    val now = remember(updatedAtMillis) { System.currentTimeMillis() }
+    val label = when {
+        updatedAtMillis <= 0L -> stringResource(R.string.saved_on_device)
+        else -> {
+            val diff = (now - updatedAtMillis).coerceAtLeast(0L)
+            val minutes = (diff / 60_000L).toInt()
+            val hours = (diff / 3_600_000L).toInt()
+            val days = (diff / 86_400_000L).toInt()
+            when {
+                minutes < 1 -> stringResource(R.string.sync_updated_just_now)
+                minutes < 60 -> pluralStringResource(R.plurals.sync_updated_minutes_ago, minutes, minutes)
+                hours < 24 -> pluralStringResource(R.plurals.sync_updated_hours_ago, hours, hours)
+                days < 7 -> pluralStringResource(R.plurals.sync_updated_days_ago, days, days)
+                else -> stringResource(
+                    R.string.sync_updated_on,
+                    SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(updatedAtMillis))
                 )
             }
+        }
+    }
+    Row(
+        modifier = modifier.semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)
+    ) {
+        Icon(
+            imageVector = Icons.Default.CloudDone,
+            contentDescription = null,
+            modifier = Modifier.size(14.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
@@ -1991,6 +2051,7 @@ fun HubActionCard(
             .clickable(
                 interactionSource = interactionSource,
                 indication = ripple(),
+                role = Role.Button,
                 onClick = onClick
             )
             .graphicsLayer { scaleX = scale; scaleY = scale },
@@ -2066,6 +2127,7 @@ fun HubListRow(
             .clickable(
                 interactionSource = interactionSource,
                 indication = ripple(),
+                role = Role.Button,
                 onClick = onClick
             )
             .graphicsLayer { scaleX = scale; scaleY = scale },
