@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -131,17 +130,10 @@ fun FlagshipCampusCommunityOverview(
                             Icon(Icons.Default.Groups, contentDescription = null, tint = CampusPageGreen, modifier = Modifier.padding(12.dp).size(23.dp))
                         }
                     }
-                    Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OverviewMetric(events.size.toString(), stringResource(R.string.campus_metric_events))
-                        OverviewMetric(clubs.size.toString(), stringResource(R.string.campus_metric_societies))
-                        OverviewMetric(items.size.toString(), stringResource(R.string.campus_metric_open_items))
-                        OverviewMetric(contacts.size.toString(), stringResource(R.string.campus_metric_contacts))
-                    }
                 }
             }
             item {
-                FlagshipSectionTitle(stringResource(R.string.campus_section_events), stringResource(R.string.campus_section_events_sub), stringResource(R.string.home_view_all), onOpenEvents)
+                FlagshipSectionTitle(stringResource(R.string.campus_section_events), null, stringResource(R.string.home_view_all), onOpenEvents)
                 if (events.isEmpty() && clubs.isEmpty()) {
                     FlagshipCard {
                         Text(stringResource(R.string.campus_empty_activity_title), fontWeight = FontWeight.SemiBold, color = CampusPageInk)
@@ -156,7 +148,7 @@ fun FlagshipCampusCommunityOverview(
                 OverviewClubRow(club)
             }
             item {
-                FlagshipSectionTitle(stringResource(R.string.campus_lost_found_title), stringResource(R.string.campus_lost_found_subtitle), stringResource(R.string.campus_open_board), onLostFoundSafe(onOpenLostFound))
+                FlagshipSectionTitle(stringResource(R.string.campus_lost_found_title), null, stringResource(R.string.campus_open_board), onLostFoundSafe(onOpenLostFound))
                 if (items.isEmpty()) {
                     FlagshipCard {
                         Text(stringResource(R.string.campus_empty_open_reports_title), fontWeight = FontWeight.SemiBold, color = CampusPageInk)
@@ -164,11 +156,11 @@ fun FlagshipCampusCommunityOverview(
                     }
                 }
             }
-            items(items.take(3), key = { "lost_" + it.id }) { item ->
+            items(items.take(2), key = { "lost_" + it.id }) { item ->
                 OverviewLostFoundRow(item, onOpenLostFound)
             }
             item {
-                FlagshipSectionTitle(stringResource(R.string.campus_directory_title), stringResource(R.string.campus_directory_subtitle), stringResource(R.string.campus_directory_action), onOpenDirectory)
+                FlagshipSectionTitle(stringResource(R.string.campus_directory_title), null, stringResource(R.string.campus_directory_action), onOpenDirectory)
                 if (contacts.isEmpty()) {
                     FlagshipCard {
                         Text(stringResource(R.string.campus_empty_directory_title), fontWeight = FontWeight.SemiBold, color = CampusPageInk)
@@ -176,7 +168,7 @@ fun FlagshipCampusCommunityOverview(
                     }
                 }
             }
-            items(contacts.take(3), key = { "contact_" + it.id }) { contact ->
+            items(contacts.take(2), key = { "contact_" + it.id }) { contact ->
                 OverviewContactRow(contact)
             }
         }
@@ -184,16 +176,6 @@ fun FlagshipCampusCommunityOverview(
 }
 
 private fun onLostFoundSafe(action: () -> Unit): (() -> Unit) = action
-
-@Composable
-private fun RowScope.OverviewMetric(value: String, label: String) {
-    Surface(modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(12.dp)) {
-        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(value, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = CampusPageGreen)
-            Text(label, fontSize = 9.sp, color = CampusPageMuted)
-        }
-    }
-}
 
 @Composable
 private fun OverviewEventRow(event: CampusEventEntity) {
