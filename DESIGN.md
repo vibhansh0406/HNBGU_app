@@ -137,8 +137,11 @@ A setting is not a setting unless it changes app behaviour and survives process 
 - Press feedback is subtle (about 0.97 scale plus ripple, 120–160ms).
 - Navigation uses a restrained fade and short horizontal movement; preserve state across tab switches.
 - Animate progress only when the value changes; do not continuously animate idle dashboards.
-- Prefer skeletons when content geometry is known. Avoid pulsing, bouncing or shimmer that adds no information.
-- Respect system animator/reduced-motion settings where practical.
+- Prefer skeletons when content geometry is known. Use `C1SkeletonHandoff` when known-geometry loading swaps to content; avoid pulsing, bouncing or shimmer that adds no information.
+- Shared interaction primitives live in `ui/motion/InteractionMotion.kt`: `toggleSquash` (one-shot selection spring, at most 4%), `magneticHover` (pointer-only pull up to 4dp on primary buttons), `c1PopupOrigin` (origin-scaled pop-in for anchored menus and palette), and `liquidFill` (one-shot clipped fill for binary toggles). They are quiet at rest and no-op or snap under `LocalReducedMotion`.
+- Destructive confirmation may add `confirmHoldMillis` to `C1Dialog` / use `C1HoldToConfirmButton`: holding fills the bar, while a normal tap, hardware keyboard and TalkBack still confirm so no action is hold-only.
+- Tilt is reserved for one hero surface per screen; `c1Tilt` may lean slightly with pointer velocity, clamped to its degree cap.
+- Respect system animator/reduced-motion settings where practical. New motion must honour `LocalReducedMotion`; there is no motion-only information.
 
 ## Accessibility and responsiveness
 - Use semantic headings and meaningful content descriptions for non-decorative icons.
