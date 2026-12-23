@@ -733,6 +733,13 @@ class CoreCampusRepository @Inject constructor(
             }
         }
 
+    /** Local, device-scoped notice bookmarks. */
+    fun observeSavedNoticeIds(): Flow<Set<String>> = prefs.savedNoticeIds
+
+    suspend fun toggleSavedNotice(noticeId: String) {
+        prefs.toggleSavedNotice(noticeId)
+    }
+
     suspend fun markNoticeRead(noticeId: String) {
         val userId = authManager.currentUserId()?.takeIf { it.isNotBlank() } ?: return
         val now = System.currentTimeMillis()
@@ -743,6 +750,13 @@ class CoreCampusRepository @Inject constructor(
         // the new user-scoped table exclusively.
         noticeDao.markNoticeAsRead(noticeId)
         supabaseSync.uploadReadNoticeIds(userId, listOf(noticeId))
+    }
+
+    suspend fun markNoticeUnread(noticeId: String) {
+        val userId = authManager.currentUserId()?.takeIf { it.isNotBlank() } ?: return
+        noticeReadStateDao.deleteReadState(userId, noticeId)
+        noticeDao.markNoticeAsUnread(noticeId)
+        supabaseSync.deleteReadNoticeId(userId, noticeId)
     }
 
     suspend fun markAllNoticesRead(sectionKey: String) {

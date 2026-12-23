@@ -472,6 +472,7 @@ fun CampusOneRoot(
     val noticeLoadFailedMessage = stringResource(R.string.notice_load_failed)
     val noticesRefreshing by coreViewModel.noticesRefreshing.collectAsStateWithLifecycle()
     val timetableRefreshing by coreViewModel.timetableRefreshing.collectAsStateWithLifecycle()
+    val savedNoticeIds by coreViewModel.savedNoticeIds.collectAsStateWithLifecycle()
     val unreadNotifications by communityViewModel.unreadNotificationCount.collectAsStateWithLifecycle()
 
 
@@ -753,6 +754,9 @@ fun CampusOneRoot(
                                 onRefresh = coreViewModel::refreshNotices,
                                 focusNoticeId = focusedNoticeId,
                                 onFocusConsumed = coreViewModel::clearFocusedNotice,
+                                onMarkNoticeUnread = coreViewModel::markNoticeUnread,
+                                savedNoticeIds = savedNoticeIds,
+                                onToggleSavedNotice = coreViewModel::toggleSavedNotice,
                                 onOpenNotifications = {
                                     pendingMoreScreen = MoreSubScreen.NOTIFICATIONS
                                     currentTab = BottomNavTab.MORE

@@ -54,6 +54,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
@@ -1890,9 +1891,10 @@ fun C1ListItem(
 fun C1SearchBar(
     value: String,
     onValueChange: (String) -> Unit,
-    hint: String = "Search",
+    hint: String = stringResource(R.string.action_search),
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    clearLabel: String = stringResource(R.string.action_clear),
     onClear: (() -> Unit)? = null
 ) {
     val compColors = componentColors
@@ -1905,64 +1907,59 @@ fun C1SearchBar(
         label = "searchFocus"
     )
 
-    Column(
-        modifier = modifier.fillMaxWidth()
-    ) {
-        if (hint.isNotEmpty()) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier
+            .fillMaxWidth()
+            .onFocusChanged { isFocusedState.value = it.isFocused }
+            .graphicsLayer {
+                val expand = 1f + focusEffect * 0.012f
+                scaleX = expand
+                scaleY = expand
+                transformOrigin = TransformOrigin(0.5f, 0.5f)
+            },
+        enabled = enabled,
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+        shape = C1Radius.md,
+        leadingIcon = {
+            Icon(
+                Icons.Default.Search,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        },
+        trailingIcon = @Composable {
+            if (value.isNotEmpty() && onClear != null) {
+                IconButton(onClick = onClear) {
+                    Icon(Icons.Default.Close, contentDescription = clearLabel, modifier = Modifier.size(20.dp))
+                }
+            } else {
+                Box(Modifier.size(20.dp))
+            }
+        },
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = extendedColors.brandForeground.copy(alpha = 0.5f + focusEffect * 0.5f),
+            unfocusedBorderColor = compColors.inputBorder,
+            errorBorderColor = MaterialTheme.colorScheme.error,
+            cursorColor = extendedColors.brandForeground,
+            focusedContainerColor = compColors.inputBackground,
+            unfocusedContainerColor = compColors.inputBackground,
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            disabledBorderColor = extColors.hairline
+        ),
+        textStyle = MaterialTheme.typography.bodyMedium,
+        placeholder = @Composable {
             Text(
                 text = hint,
                 style = MaterialTheme.typography.bodyMedium.copy(
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                ),
-                modifier = Modifier.padding(bottom = C1Spacing.xs)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                )
             )
         }
-        OutlinedTextField(
-            value = value,
-            onValueChange = onValueChange,
-            modifier = modifier
-                .fillMaxWidth()
-                .onFocusChanged { isFocusedState.value = it.isFocused }
-                .graphicsLayer {
-                    val expand = 1f + focusEffect * 0.012f
-                    scaleX = expand
-                    scaleY = expand
-                    transformOrigin = TransformOrigin(0.5f, 0.5f)
-                },
-            enabled = enabled,
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-            shape = C1Radius.md,
-            trailingIcon = @Composable {
-                if (value.isNotEmpty() && onClear != null) {
-                    IconButton(onClick = onClear) {
-                        Icon(Icons.Default.Close, contentDescription = "Clear", modifier = Modifier.size(20.dp))
-                    }
-                } else {
-                    Box(Modifier.size(20.dp))
-                }
-            },
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = extendedColors.brandForeground.copy(alpha = 0.5f + focusEffect * 0.5f),
-                unfocusedBorderColor = compColors.inputBorder,
-                errorBorderColor = MaterialTheme.colorScheme.error,
-                cursorColor = extendedColors.brandForeground,
-                focusedContainerColor = compColors.inputBackground,
-                unfocusedContainerColor = compColors.inputBackground,
-                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                disabledBorderColor = extColors.hairline
-            ),
-            textStyle = MaterialTheme.typography.bodyMedium,
-            placeholder = @Composable {
-                Text(
-                    text = hint,
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                    )
-                )
-            }
-        )
-    }
+    )
 }
 
 /**

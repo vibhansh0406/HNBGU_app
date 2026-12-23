@@ -753,4 +753,28 @@
     <string name="settings_web_review_hint">बताएं क्या अच्छा है और क्या बदलना चाहिए</string>
     <string name="settings_web_status">सिस्टम स्थिति</string>
     <string name="settings_web_status_hint">देखें कौन सी सेवा चालू है</string>
+
+    <!-- ===== Added: strings_polish_extra_hi ===== -->
+<!-- Shared actions -->
+    <string name="action_search">खोजें</string>
+    <string name="action_clear">साफ़ करें</string>
+    <string name="action_share">साझा करें</string>
+
+    <!-- Notice Board additions -->
+    <string name="notice_group_today">आज</string>
+    <string name="notice_group_this_week">इस सप्ताह</string>
+    <string name="notice_group_earlier">पहले</string>
+    <string name="notices_filter_saved">सहेजे गए</string>
+    <string name="notices_saved_empty_hint">सूचनाओं को बुकमार्क करें ताकि वे यहाँ जल्दी मिलें।</string>
+    <string name="notice_save">बुकमार्क करें</string>
+    <string name="notice_remove_saved">बुकमार्क हटाएँ</string>
+    <string name="notice_mark_unread">अपठित करें</string>
+    <string name="share_notice">सूचना साझा करें</string>
+    <string name="notice_upload_uploading">अपलोड हो रहा है…</string>
+    <string name="notice_upload_pdf">PDF अपलोड करें</string>
+    <string name="notice_upload_image">इमेज अपलोड करें</string>
+    <string name="notice_upload_done">अटैचमेंट अपलोड हो गया (%1$s)</string>
+    <string name="notice_upload_failed">अटैचमेंट अपलोड नहीं हो सका</string>
+    <string name="notice_composer_audience_section">दर्शक: आपका निर्धारित शैक्षणिक सेक्शन</string>
+
 </resources>
