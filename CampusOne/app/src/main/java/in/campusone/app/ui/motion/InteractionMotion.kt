@@ -71,7 +71,7 @@ fun Modifier.magneticHover(
         Modifier
             .pointerInput(maxOffset, strength) {
                 val maxPx = maxOffset.toPx().coerceAtLeast(1f)
-                suspend fun reset() {
+                fun reset() {
                     if (dx.value != 0f || dy.value != 0f) {
                         scope.launch {
                             launch { dx.animateTo(0f, C1Springs.effects()) }
