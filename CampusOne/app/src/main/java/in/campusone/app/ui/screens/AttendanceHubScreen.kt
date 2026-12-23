@@ -299,10 +299,7 @@ fun AttendanceHubScreen(
             }
 
             item(key = "subjects_title") {
-                FlagshipSectionTitle(
-                    title = stringResource(R.string.att2_subjects_title),
-                    subtitle = stringResource(R.string.att2_subjects_hint)
-                )
+                FlagshipSectionTitle(title = stringResource(R.string.att2_subjects_title))
             }
             if (uiState.subjectInsights.isEmpty()) {
                 item(key = "subjects_empty") {
