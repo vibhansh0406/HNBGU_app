@@ -89,6 +89,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -248,6 +249,7 @@ fun C1FilterChip(
                 selected = selected,
                 interactionSource = interaction,
                 indication = ripple(),
+                role = Role.Checkbox,
                 onClick = onClick
             ),
         contentAlignment = Alignment.Center
@@ -663,7 +665,7 @@ fun C1SurfaceCard(
         base.pressScale(interactionSource)
             .c1Depth(shape, if (elevation > 0.dp) C1Depth.Flat else depth)
             .clip(shape)
-            .clickable(interactionSource = interactionSource, indication = ripple(), onClick = onClick)
+            .clickable(interactionSource = interactionSource, indication = ripple(), role = Role.Button, onClick = onClick)
     } else {
         base.c1Depth(shape, if (elevation > 0.dp) C1Depth.Flat else depth)
     }
@@ -704,6 +706,7 @@ fun C1ElevatedCard(
         base.clickable(
             interactionSource = interactionSource,
             indication = ripple(),
+            role = Role.Button,
             onClick = onClick
         )
     } else {
@@ -766,6 +769,7 @@ fun C1ListRow(
         base.clickable(
             interactionSource = interactionSource,
             indication = ripple(),
+            role = Role.Button,
             onClick = onClick
         )
     } else {
@@ -1091,6 +1095,7 @@ fun C1HeroCard(
         base.clickable(
             interactionSource = interactionSource,
             indication = ripple(),
+            role = Role.Button,
             onClick = onClick
         )
     } else {
@@ -1178,6 +1183,7 @@ fun C1FeatureCard(
         base.clickable(
             interactionSource = interactionSource,
             indication = ripple(),
+            role = Role.Button,
             onClick = onClick
         )
     } else {
@@ -1684,6 +1690,7 @@ fun C1Avatar(
         base.clickable(
             interactionSource = remember { MutableInteractionSource() },
             indication = ripple(),
+            role = Role.Button,
             onClick = onClick
         )
     } else {
@@ -1782,9 +1789,11 @@ fun C1SegmentedButton(
                     .pressScale(interaction, pressedScale = 0.96f)
                     .toggleSquash(isSelected)
                     .clip(C1Radius.md)
-                    .clickable(
+                    .selectable(
+                        selected = isSelected,
                         interactionSource = interaction,
-                        indication = ripple()
+                        indication = ripple(),
+                        role = Role.RadioButton
                     ) {
                         onSelectionChange(index)
                     }
@@ -1840,6 +1849,7 @@ fun C1ListItem(
         base.clickable(
             interactionSource = interactionSource,
             indication = ripple(),
+            role = Role.Button,
             onClick = onClick
         )
     } else {
@@ -2041,6 +2051,7 @@ fun HubActionCard(
             .clickable(
                 interactionSource = interactionSource,
                 indication = ripple(),
+                role = Role.Button,
                 onClick = onClick
             )
             .graphicsLayer { scaleX = scale; scaleY = scale },
@@ -2116,6 +2127,7 @@ fun HubListRow(
             .clickable(
                 interactionSource = interactionSource,
                 indication = ripple(),
+                role = Role.Button,
                 onClick = onClick
             )
             .graphicsLayer { scaleX = scale; scaleY = scale },

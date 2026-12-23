@@ -92,7 +92,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -568,7 +571,7 @@ private fun NoticeListCard(
     ) {
         Column(
             modifier = if (moderate) Modifier.fillMaxWidth().combinedClickable(
-                onClick = onClick, onLongClick = { showContentActions = true }
+                onClick = onClick, onLongClick = { showContentActions = true }, role = Role.Button
             ) else Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
         ) {
@@ -712,7 +715,7 @@ private fun NoticeDetail(
     }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) }
+        snackbarHost = { SnackbarHost(snackbarHostState, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier
