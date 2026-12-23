@@ -792,10 +792,10 @@
     <string name="settings_web_join_hint">Get updates and share your phone or email</string>
     <string name="settings_web_review">Write a review</string>
     <string name="settings_web_review_hint">Tell us what works and what should change</string>
-    <string name="url_official_website">https://campusonehnbgu.pages.dev/</string>
-    <string name="url_early_access_form">https://campusonehnbgu.pages.dev/early-access</string>
-    <string name="url_app_review_form">https://campusonehnbgu.pages.dev/app-review</string>
-    <string name="url_system_status">https://campusonehnbgu.pages.dev/status</string>
+    <string name="url_official_website" translatable="false">https://campusonehnbgu.pages.dev/</string>
+    <string name="url_early_access_form" translatable="false">https://campusonehnbgu.pages.dev/early-access</string>
+    <string name="url_app_review_form" translatable="false">https://campusonehnbgu.pages.dev/app-review</string>
+    <string name="url_system_status" translatable="false">https://campusonehnbgu.pages.dev/status</string>
     <string name="settings_web_status">System status</string>
     <string name="settings_web_status_hint">See which services are running</string>
 </resources>
