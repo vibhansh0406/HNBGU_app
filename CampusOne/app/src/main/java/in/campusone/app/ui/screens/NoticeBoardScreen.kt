@@ -118,6 +118,7 @@ import `in`.campusone.app.ui.components.C1SegmentedButton
 import `in`.campusone.app.ui.components.C1SegmentedButtonColors
 import `in`.campusone.app.ui.components.C1TextField
 import `in`.campusone.app.ui.components.C1Tone
+import `in`.campusone.app.ui.motion.c1PopupOrigin
 import `in`.campusone.app.ui.theme.C1Radius
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.theme.extendedColors
@@ -312,7 +313,11 @@ fun NoticeBoardScreen(
                                     tint = if (selectedCategory == null) MaterialTheme.colorScheme.onSurfaceVariant
                                         else MaterialTheme.colorScheme.onPrimary)
                             }
-                            DropdownMenu(expanded = categoryExpanded, onDismissRequest = { categoryExpanded = false }) {
+                            DropdownMenu(
+                                expanded = categoryExpanded,
+                                onDismissRequest = { categoryExpanded = false },
+                                modifier = Modifier.c1PopupOrigin()
+                            ) {
                                 DropdownMenuItem(text = { Text(stringResource(R.string.notices_filter_all)) },
                                     onClick = { selectedCategory = null; categoryExpanded = false })
                                 noticeCategories.forEach { category ->
@@ -487,7 +492,11 @@ private fun NoticeListCard(
                     IconButton(onClick = { showContentActions = true }) {
                         Icon(Icons.Default.MoreVert, stringResource(R.string.notice_actions))
                     }
-                    DropdownMenu(expanded = showContentActions, onDismissRequest = { showContentActions = false }) {
+                    DropdownMenu(
+                        expanded = showContentActions,
+                        onDismissRequest = { showContentActions = false },
+                        modifier = Modifier.c1PopupOrigin()
+                    ) {
                         DropdownMenuItem(
                             text = { Text(stringResource(if (notice.isHidden) R.string.notice_restore else R.string.notice_hold)) },
                             onClick = { showContentActions = false; onModerateContent?.invoke(if (notice.isHidden) "RESTORE" else "HIDE") }

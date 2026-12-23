@@ -577,6 +577,7 @@ fun ModeratorPanelScreen(
                 deletingLostFound = null
             },
             confirmIntent = C1ButtonIntent.DANGER,
+            confirmHoldMillis = 700,
             content = {
                 Text(
                     "\"${deletingLostFound?.itemTitle.orEmpty()}\" will be removed permanently.",

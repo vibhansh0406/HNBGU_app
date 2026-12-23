@@ -1,134 +1,202 @@
-/* CampusOne — motion FX layer.
-   Ten micro-interactions, all gated behind html[data-fx="on"], which
-   motion-fx.js sets only when the user has not asked for reduced motion.
-   Nothing here runs as an idle loop; every effect responds to input. */
+/* CampusOne — motion FX layer (website).
+   Opt-in micro-interactions, all gated behind html[data-fx="on"]. motion-fx.js
+   sets that attribute only after every enhancement has initialised and only
+   while prefers-reduced-motion: reduce does not match. With JS off, reduced
+   motion on, or a failed init, none of these rules apply and the pages render
+   and behave exactly like the base styles.
 
-/* 1 · Toggle squash ------------------------------------------------ */
-html[data-fx="on"] .fx-squash { animation: fx-squash .22s var(--ease); }
+   Search expand is intentionally omitted: the website has no search.
+   Geometry changes are transform/opacity only. No effect runs as an idle
+   loop: the only infinite animations are the loading skeleton tied to media
+   that is actually still downloading and the busy sheen tied to
+   aria-busy="true" while a form submission is in flight. */
+
+/* 1 · Toggle squash: .lang buttons and the .menu toggle (4% max) ------ */
+html[data-fx="on"] .fx-squash { animation: fx-squash .24s var(--ease); }
 @keyframes fx-squash {
   0%   { transform: scale(1); }
-  35%  { transform: scale(.90, .86); }
+  35%  { transform: scale(.96); }
   100% { transform: scale(1); }
 }
 
-/* 2 · Hold to confirm --------------------------------------------- */
-html[data-fx="on"] .button.fx-holding { position: relative; overflow: hidden; }
-html[data-fx="on"] .button.fx-holding::before {
-  content: ""; position: absolute; inset: 0; width: var(--hold, 0%);
-  background: rgba(255, 255, 255, .30); transition: width .75s linear;
-  pointer-events: none;
+/* 2 · Hold to confirm: final-step submit on /early-access and /app-review */
+.fx-hold-hint { display: none; }
+.fx-hold-hint .fx-hint-hi { display: none; }
+html:lang(hi) .fx-hold-hint .fx-hint-en { display: none; }
+html:lang(hi) .fx-hold-hint .fx-hint-hi { display: inline; }
+html[data-fx="on"] .fx-hold-ready .fx-hold-hint {
+  display: block; margin: .7rem 0 0; text-align: center;
+  font-size: .8125rem; line-height: 1.4; color: var(--muted, #47625a);
 }
-html[data-fx="on"] .button.fx-holding::after {
-  content: ""; position: absolute; inset: 0; border-radius: inherit;
-  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .55); pointer-events: none;
+html[data-fx="on"] .button.fx-hold-armed {
+  position: relative; overflow: hidden; isolation: isolate;
+  -webkit-user-select: none; user-select: none;
+  -webkit-touch-callout: none;
+}
+html[data-fx="on"] .button.fx-hold-armed > * { position: relative; z-index: 1; }
+html[data-fx="on"] .button.fx-hold-armed::before {
+  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background: rgba(255, 255, 255, .28);
+  transform: scaleX(0); transform-origin: left center;
+  transition: transform .2s var(--ease);
+}
+html[data-fx="on"] .button.fx-hold-armed.fx-holding::before {
+  transform: scaleX(1);
+  transition: transform 600ms linear;
 }
 
-/* 3 · Magnetic button --------------------------------------------- */
-html[data-fx="on"] .fx-magnetic {
-  will-change: transform;
-  transition: transform .18s var(--ease);
+/* 3 · Magnetic primary CTA: fine pointer only, max ~5px -------------- */
+@media (hover: hover) and (pointer: fine) {
+  html[data-fx="on"] .fx-magnetic {
+    translate: var(--fx-mx, 0px) var(--fx-my, 0px);
+    transition: color .2s, background-color .2s, border-color .2s, box-shadow .25s, transform 160ms var(--ease), translate .26s var(--ease);
+  }
+  html[data-fx="on"] .fx-magnetic.fx-magnet-live {
+    transition: color .2s, background-color .2s, border-color .2s, box-shadow .25s, transform 160ms var(--ease), translate .07s linear;
+  }
 }
-html[data-fx="on"] .fx-magnetic.fx-magnet-live { transition: transform .05s linear; }
 
-/* 4 · Tap pill glide ---------------------------------------------- */
+/* 4 · Tap pill glide: .lang toggles and the library/agenda .options tabs */
+.fx-pill { display: none; }
 html[data-fx="on"] .fx-pill-host { position: relative; }
-html[data-fx="on"] .fx-pill-host .fx-pill {
-  position: absolute; left: 0; top: 0; z-index: 0; border-radius: 999px;
-  background: var(--green); pointer-events: none;
-  transition: transform .32s var(--ease), width .32s var(--ease), height .32s var(--ease);
+html[data-fx="on"] .fx-pill-host > .fx-pill {
+  display: block; position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none;
+  width: 0; height: 0; border-radius: var(--fx-pill-r, 7px);
+  background: #e3ede1;
+  box-shadow: inset 0 0 0 1px rgba(21, 90, 56, .14);
+  transform-origin: 0 0;
+  transform: translate3d(var(--fx-pill-x, 0px), var(--fx-pill-y, 0px), 0) scale(var(--fx-pill-sx, 1), var(--fx-pill-sy, 1));
+  transition: transform .3s var(--ease);
 }
-html[data-fx="on"] .fx-pill-host button { position: relative; z-index: 1; }
-html[data-fx="on"] .lang.fx-pill-host button { background: transparent !important; box-shadow: none !important; }
-html[data-fx="on"] .lang.fx-pill-host button[aria-pressed="true"] { color: #fff; }
+html[data-fx="on"] .fx-pill-host > .fx-pill.fx-pill-snap { transition: none; }
+html[data-fx="on"] .fx-pill-host > button { position: relative; z-index: 1; }
+html[data-fx="on"] .lang.fx-pill-host > button,
+html[data-fx="on"] .lang.fx-pill-host > button[aria-pressed="true"] {
+  background: transparent; box-shadow: none;
+}
+html[data-fx="on"] .lang.fx-pill-host > button[aria-pressed="true"] { color: var(--green); }
+html[data-fx="on"] .options.fx-pill-host > .fx-pill { background: var(--green); box-shadow: none; }
+html[data-fx="on"] .options.fx-pill-host > button[aria-pressed="true"] { background: transparent; color: #fff; }
 
-/* 5 · Skeleton handoff -------------------------------------------- */
+/* 5 · Skeleton handoff: real media that is still downloading ---------- */
+html[data-fx="on"] .fx-skel:not(img) { overflow: hidden; }
+html[data-fx="on"] .fx-skel:not(img)::before,
+html[data-fx="on"] .fx-skel-done:not(img)::before {
+  content: ""; position: absolute; inset: -2px; z-index: 2; pointer-events: none;
+  background: linear-gradient(100deg, #e3ede5 12%, #f4faf5 38%, #e3ede5 62%, #eef6f0 88%);
+  transform: translateX(-6%);
+  opacity: 1;
+  transition: opacity .5s var(--ease);
+}
+html[data-fx="on"] .fx-skel:not(img)::before {
+  animation: fx-skeleton-drift 1.35s ease-in-out infinite alternate;
+}
+html[data-fx="on"] .fx-skel-done:not(img)::before { opacity: 0; }
+@keyframes fx-skeleton-drift {
+  from { transform: translateX(-6%); }
+  to   { transform: translateX(6%); }
+}
 html[data-fx="on"] img.fx-skel {
-  background: linear-gradient(100deg, #e7efe7 30%, #f4f9f4 50%, #e7efe7 70%);
-  background-size: 200% 100%;
-  animation: fx-shimmer 1.1s linear infinite;
+  background: #e7efe7;
+  animation: fx-img-wait 1s ease-in-out infinite alternate;
 }
-html[data-fx="on"] img.fx-skel.fx-skel-done { animation: none; background: none; }
-@keyframes fx-shimmer { to { background-position: -200% 0; } }
+@keyframes fx-img-wait {
+  from { opacity: .45; }
+  to   { opacity: .82; }
+}
+html[data-fx="on"] img.fx-skel-done { animation: fx-img-in .42s var(--ease) both; }
+@keyframes fx-img-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
 
-/* 6 · Button to progress ------------------------------------------ */
-html[data-fx="on"] .button.fx-progress { position: relative; overflow: hidden; }
+/* 6 · Button to progress: sheen while the form is aria-busy="true" ---- */
+html[data-fx="on"] .button.fx-progress {
+  position: relative; overflow: hidden; isolation: isolate;
+}
+html[data-fx="on"] .button.fx-progress > * { position: relative; z-index: 1; }
+html[data-fx="on"] .button.fx-progress::after { position: relative; z-index: 1; }
 html[data-fx="on"] .button.fx-progress::before {
-  content: ""; position: absolute; inset: 0; width: 0;
-  background: rgba(255, 255, 255, .24);
-  animation: fx-btn-progress 6s var(--ease) forwards;
-  pointer-events: none;
+  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0) 20%, rgba(255, 255, 255, .26) 50%, rgba(255, 255, 255, 0) 80%);
+  transform: translateX(-100%);
+  animation: fx-btn-progress 1.25s linear infinite;
 }
-@keyframes fx-btn-progress { to { width: 92%; } }
+@keyframes fx-btn-progress {
+  from { transform: translateX(-100%); }
+  to   { transform: translateX(100%); }
+}
 
-/* 7 · Origin aware menu ------------------------------------------- */
+/* 7 · Origin-aware menu: opens out of the hamburger's own rect ------- */
 @media (max-width: 1050px) {
   html[data-fx="on"] #menu.fx-origin-in {
-    animation: fx-menu-in .38s var(--ease);
     transform-origin: var(--fx-ox, 100%) var(--fx-oy, 0px);
+    animation: fx-menu-in .38s var(--ease) both;
   }
 }
 @keyframes fx-menu-in {
-  from { opacity: 0; transform: scale(.9); }
-  to   { opacity: 1; transform: scale(1); }
+  from { opacity: 0; transform: translate3d(0, 10px, 0) scale(.9); }
+  to   { opacity: 1; transform: none; }
 }
 
-/* 8 · Search expand ----------------------------------------------- */
-html[data-fx="on"] .fx-search {
-  display: flex; align-items: center; gap: .5rem; margin: 0 0 1rem;
-  min-height: 2.75rem;
+/* 9 · Velocity tilt: install card, fine pointer only, max 4deg -------- */
+@media (hover: hover) and (pointer: fine) {
+  html[data-fx="on"] .fx-tilt {
+    transform: perspective(900px) rotateX(var(--fx-rx, 0deg)) rotateY(var(--fx-ry, 0deg));
+    transition: transform .45s var(--ease);
+  }
+  html[data-fx="on"] .fx-tilt.fx-tilt-live {
+    transition: transform .09s linear;
+    will-change: transform;
+  }
 }
-html[data-fx="on"] .fx-search-btn {
-  display: grid; place-items: center; flex: none;
-  width: 2.75rem; height: 2.75rem; border-radius: 999px;
-  border: 1px solid rgba(30, 99, 75, .25); background: #fff; color: var(--green);
-}
-html[data-fx="on"] .fx-search-btn svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-html[data-fx="on"] .fx-search-input {
-  width: 0; min-width: 0; opacity: 0; padding: 0; border: 1px solid transparent;
-  height: 2.75rem; border-radius: 999px; font: inherit; font-size: .9375rem;
-  color: var(--ink); background: #fff;
-  transition: width .3s var(--ease), opacity .2s var(--ease), padding .3s var(--ease), border-color .2s;
-}
-html[data-fx="on"] .fx-search.open .fx-search-input {
-  width: 100%; opacity: 1; padding: 0 1rem;
-  border-color: rgba(30, 99, 75, .3);
-}
-html[data-fx="on"] .fx-search.open .fx-search-btn { background: var(--green); color: #fff; border-color: var(--green); }
-html[data-fx="on"] .fx-hidden { display: none !important; }
 
-/* 9 · Velocity tilt ----------------------------------------------- */
-html[data-fx="on"] .fx-tilt {
-  will-change: transform;
-  transition: transform .45s var(--ease);
-  transform-style: preserve-3d;
-}
-html[data-fx="on"] .fx-tilt.fx-tilt-live { transition: transform .08s linear; }
-
-/* 10 · Liquid heart ----------------------------------------------- */
+/* 10 · Liquid heart: confirmed receipt only (decorative, aria-hidden) -- */
 html[data-fx="on"] .fx-heart {
-  width: 2.4rem; height: 2.4rem; margin: .7rem 0 0; position: relative;
-  background: #e7efe7;
+  display: block; width: 2rem; height: 2rem; margin: .65rem auto 0;
+  position: relative; overflow: hidden; pointer-events: none; background: #e4f1e7;
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21s-7.5-4.9-10-9.4C.4 8.5 2 5 5.4 5 7.4 5 9 6.2 12 9c3-2.8 4.6-4 6.6-4C22 5 23.6 8.5 22 11.6 19.5 16.1 12 21 12 21z'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21s-7.5-4.9-10-9.4C.4 8.5 2 5 5.4 5 7.4 5 9 6.2 12 9c3-2.8 4.6-4 6.6-4C22 5 23.6 8.5 22 11.6 19.5 16.1 12 21 12 21z'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 html[data-fx="on"] .fx-heart-liquid {
-  position: absolute; left: 0; right: 0; bottom: 0; height: var(--fill, 0%);
-  background: var(--green); transition: height .5s var(--ease);
+  position: absolute; inset: 0; display: block; background: var(--green);
+  transform: translate3d(0, 102%, 0);
 }
 html[data-fx="on"] .fx-heart-liquid::before {
-  content: ""; position: absolute; left: -60%; right: -60%; top: -5px; height: 10px;
-  background: var(--green); border-radius: 50%;
-  animation: fx-wave 2.6s ease-in-out infinite alternate;
+  content: ""; position: absolute; left: -25%; right: -25%; top: -18%; height: 40%;
+  border-radius: 50%; background: var(--green);
+  transform: translateX(-8%) rotate(-4deg);
 }
-@keyframes fx-wave {
-  from { transform: translateX(-9%) rotate(-2deg); }
-  to   { transform: translateX(9%) rotate(2deg); }
+html[data-fx="on"] .fx-heart-on .fx-heart-liquid {
+  animation: fx-heart-fill .8s var(--ease) .1s forwards;
+}
+html[data-fx="on"] .fx-heart-on .fx-heart-liquid::before {
+  animation: fx-heart-wave .8s ease-in-out .1s both;
+}
+@keyframes fx-heart-fill {
+  from { transform: translate3d(0, 102%, 0); }
+  to   { transform: translate3d(0, 0, 0); }
+}
+@keyframes fx-heart-wave {
+  0%   { transform: translateX(-14%) rotate(-7deg); }
+  50%  { transform: translateX(10%) rotate(6deg); }
+  100% { transform: translateX(0) rotate(0deg); }
 }
 
-/* Respect reduced motion even if data-fx is somehow on. */
+/* Safety net: even if data-fx is somehow left on, reduced motion wins. */
 @media (prefers-reduced-motion: reduce) {
   html[data-fx="on"] .fx-squash,
-  html[data-fx="on"] .fx-pill-host .fx-pill,
+  html[data-fx="on"] .fx-magnetic,
+  html[data-fx="on"] .fx-pill-host > .fx-pill,
+  html[data-fx="on"] .fx-tilt,
+  html[data-fx="on"] #menu.fx-origin-in,
+  html[data-fx="on"] img.fx-skel,
+  html[data-fx="on"] img.fx-skel-done,
+  html[data-fx="on"] .fx-skel:not(img)::before,
+  html[data-fx="on"] .button.fx-hold-armed,
+  html[data-fx="on"] .button.fx-hold-armed::before,
+  html[data-fx="on"] .button.fx-progress::before,
+  html[data-fx="on"] .fx-heart,
   html[data-fx="on"] .fx-heart-liquid,
-  html[data-fx="on"] #menu.fx-origin-in { animation: none !important; transition: none !important; }
+  html[data-fx="on"] .fx-heart-liquid::before { animation: none !important; transition: none !important; }
 }

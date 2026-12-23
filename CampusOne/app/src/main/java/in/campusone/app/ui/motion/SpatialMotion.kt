@@ -1,9 +1,7 @@
 package `in`.campusone.app.ui.motion
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -17,8 +15,10 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clipToBounds
@@ -29,50 +29,67 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import kotlinx.coroutines.launch
 
 /**
- * Micro-3D tilt. Follows the finger by at most [maxDegrees], springs back on release.
- * Never consumes touches (clicks and scrolling still work) and lets go as soon as a
- * parent starts scrolling. Use on ONE hero surface per screen.
+ * Micro-3D tilt. Follows the finger by at most [maxDegrees] and leans a little further
+ * with pointer velocity (clamped), then springs back on release. Never consumes touches
+ * (clicks and scrolling still work) and lets go as soon as a parent starts scrolling.
+ * Reduced motion returns the modifier untouched. Use on ONE hero surface per screen.
  */
-fun Modifier.c1Tilt(maxDegrees: Float = 4f): Modifier = composed {
+fun Modifier.c1Tilt(maxDegrees: Float = 4f, velocityInfluence: Float = 0.35f): Modifier = composed {
     if (LocalReducedMotion.current) {
         Modifier
     } else {
-        val rotX = remember { Animatable(0f) }
-        val rotY = remember { Animatable(0f) }
-        val scope = rememberCoroutineScope()
+        var targetX by remember { mutableFloatStateOf(0f) }
+        var targetY by remember { mutableFloatStateOf(0f) }
+        val rotX by animateFloatAsState(
+            targetValue = targetX,
+            animationSpec = C1Springs.spatial(),
+            label = "tiltX"
+        )
+        val rotY by animateFloatAsState(
+            targetValue = targetY,
+            animationSpec = C1Springs.spatial(),
+            label = "tiltY"
+        )
         Modifier
-            .pointerInput(maxDegrees) {
+            .pointerInput(maxDegrees, velocityInfluence) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     val w = size.width.toFloat().coerceAtLeast(1f)
                     val h = size.height.toFloat().coerceAtLeast(1f)
-                    fun tilt(p: Offset) {
+                    var lastX = down.position.x
+                    var lastY = down.position.y
+                    var lastT = down.uptimeMillis
+                    fun tilt(p: Offset, t: Long) {
+                        val dt = (t - lastT).coerceAtLeast(1L)
+                        // Normalised velocity over ~160 ms, clamped so a fast flick stays within maxDegrees.
+                        val vx = ((p.x - lastX) / dt / w) * 160f
+                        val vy = ((p.y - lastY) / dt / h) * 160f
                         val nx = ((p.x / w) - 0.5f).coerceIn(-0.5f, 0.5f) * 2f
                         val ny = ((p.y / h) - 0.5f).coerceIn(-0.5f, 0.5f) * 2f
-                        scope.launch {
-                            rotY.snapTo(nx * maxDegrees)
-                            rotX.snapTo(-ny * maxDegrees)
-                        }
+                        targetY = (nx + vx.coerceIn(-0.45f, 0.45f) * velocityInfluence)
+                            .coerceIn(-1f, 1f) * maxDegrees
+                        targetX = (-ny - vy.coerceIn(-0.45f, 0.45f) * velocityInfluence)
+                            .coerceIn(-1f, 1f) * maxDegrees
+                        lastX = p.x
+                        lastY = p.y
+                        lastT = t
                     }
-                    tilt(down.position)
+                    tilt(down.position, down.uptimeMillis)
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
                         val change = event.changes.firstOrNull() ?: break
                         if (!change.pressed || change.isConsumed) break
-                        tilt(change.position)
+                        tilt(change.position, change.uptimeMillis)
                     }
-                    scope.launch {
-                        launch { rotX.animateTo(0f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessLow)) }
-                        launch { rotY.animateTo(0f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessLow)) }
-                    }
+                    targetX = 0f
+                    targetY = 0f
                 }
             }
             .graphicsLayer {
-                rotationX = rotX.value
-                rotationY = rotY.value
+                rotationX = rotX
+                rotationY = rotY
                 cameraDistance = 16f * density
             }
     }
