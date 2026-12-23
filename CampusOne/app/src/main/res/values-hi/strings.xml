@@ -775,6 +775,20 @@
         <item quantity="other">%1$d दिन पहले अपडेट किया गया</item>
     </plurals>
     <string name="sync_updated_on">%1$s को अपडेट किया गया</string>
+    <string name="attendance_safe">सुरक्षित</string>
+    <string name="attendance_recover">सुधार करें</string>
+
+    <!-- Home Today glance strip -->
+    <string name="home_today_title">आज एक नज़र में</string>
+    <string name="home_today_next_class">अगली क्लास</string>
+    <string name="home_today_no_class">जल्द कोई क्लास नहीं</string>
+    <string name="home_today_class_value">%1$s · %2$s</string>
+    <string name="home_today_attendance">उपस्थिति</string>
+    <string name="home_today_attendance_value">%1$d%% · %2$s</string>
+    <string name="home_today_no_data">अभी दर्ज नहीं</string>
+    <string name="home_today_notices">सूचनाएँ</string>
+    <string name="home_today_unread_count">%1$d अपठित</string>
+    <string name="home_today_all_read">सभी पढ़ लिए</string>
 
     <!-- Notice Board additions -->
     <string name="notice_group_today">आज</string>
