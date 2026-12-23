@@ -8,6 +8,7 @@
 - Write a review: https://campusonehnbgu.pages.dev/app-review
 - System status: https://campusonehnbgu.pages.dev/status
 - Instagram: https://www.instagram.com/campus.0ne/ (@campus.0ne)
+- Veda Lab: https://vedalab.pages.dev/
 - Support and content reports: campusone.service@gmail.com
 - Source code: https://github.com/vibhansh0406/HNBGU_app
 - Security policy: https://github.com/vibhansh0406/HNBGU_app/blob/main/SECURITY.md
