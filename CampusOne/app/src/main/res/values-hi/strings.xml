@@ -745,7 +745,7 @@
     <string name="home_agenda_clear">इस सप्ताह की सूची में और कुछ नहीं है।</string>
     <string name="home_attendance_percent">%1$.1f%%</string>
     <string name="settings_web_title">वेब पर CampusOne</string>
-    <string name="settings_web_main">आधिकारिक वेबसाइट</string>
+    <string name="settings_web_main">CampusOne वेबसाइट</string>
     <string name="settings_web_main_hint">सुविधाएँ, प्रीव्यू और डाउनलोड</string>
     <string name="settings_web_join">अर्ली एक्सेस से जुड़ें</string>
     <string name="settings_web_join_hint">अपडेट पाएं और फोन या ईमेल साझा करें</string>
@@ -753,6 +753,8 @@
     <string name="settings_web_review_hint">बताएं क्या अच्छा है और क्या बदलना चाहिए</string>
     <string name="settings_web_status">सिस्टम स्थिति</string>
     <string name="settings_web_status_hint">देखें कौन सी सेवा चालू है</string>
+    <string name="settings_web_instagram">इंस्टाग्राम</string>
+    <string name="settings_web_instagram_hint">अपडेट और कैंपस पोस्ट · @campus.0ne</string>
 
     <!-- ===== Added: strings_polish_extra_hi ===== -->
 <!-- Shared actions -->
@@ -852,10 +854,10 @@
     <string name="settings_open_releases">CampusOne रिलीज़ खोलें</string>
     <string name="settings_privacy_support_title">गोपनीयता और सहायता</string>
     <string name="settings_privacy_support_subtitle">सहायता पाएं और अपने डेटा को समझें</string>
-    <string name="settings_feedback_title">फ़ीडबैक भेजें</string>
-    <string name="settings_feedback_summary">अपने डिवाइस के किसी ऐप से फ़ीडबैक साझा करें</string>
-    <string name="settings_feedback_subject">CampusOne फ़ीडबैक</string>
-    <string name="settings_feedback_body">CampusOne %1$s (%2$d)\n\nफ़ीडबैक:\n</string>
+    <string name="settings_feedback_title">ईमेल सहायता</string>
+    <string name="settings_feedback_summary">सवाल, बग या कंटेंट रिपोर्ट · %1$s</string>
+    <string name="settings_feedback_subject">CampusOne सहायता अनुरोध</string>
+    <string name="settings_feedback_body">CampusOne %1$s (%2$d)\n\nसमस्या या सवाल लिखें:\n</string>
     <string name="settings_privacy_policy">गोपनीयता नीति</string>
     <string name="settings_privacy_policy_summary">CampusOne आपकी जानकारी कैसे संभालता है</string>
     <string name="settings_account_title">खाता</string>
@@ -1047,5 +1049,17 @@
     <string name="audience_all_sections">सभी सेक्शन</string>
     <string name="audience_semester_option">सेमेस्टर %1$d</string>
     <string name="audience_section_option">सेक्शन %1$s</string>
+
+    <!-- Privacy & open source screen -->
+    <string name="privacy_screen_title">गोपनीयता और ओपन सोर्स</string>
+    <string name="privacy_screen_intro">CampusOne एक स्वतंत्र छात्र प्रोजेक्ट है। इसमें कोई विज्ञापन या ट्रैकर नहीं हैं और आपका डेटा बेचा नहीं जाता। सोर्स कोड MIT लाइसेंस के तहत ओपन है।</string>
+    <string name="privacy_screen_device_title">आपके डिवाइस पर क्या रहता है</string>
+    <string name="privacy_screen_device_body">उपस्थिति लॉग, टाइमटेबल और कैश किए गए नोटिस स्थानीय डेटाबेस में रहते हैं ताकि मुख्य स्क्रीन ऑफ़लाइन काम करें। सेव किए गए स्टडी रिसोर्स की ऑफ़लाइन कॉपी आपके डिवाइस पर रहती है।</string>
+    <string name="privacy_screen_cloud_title">क्लाउड से क्या सिंक होता है</string>
+    <string name="privacy_screen_cloud_body">Google से साइन इन करने पर Supabase Authentication आपके खाते की पुष्टि करता है। आपकी अकादमिक प्रोफ़ाइल Supabase में सेव होती है ताकि नए डिवाइस पर बहाल की जा सके। नोटिस, असाइनमेंट और स्टडी रिसोर्स जैसी सेक्शन सामग्री (अपलोड किए गए PDF सहित) Supabase में सेव होती है और ऑनलाइन होने पर सिंक होती है। पुश सूचनाओं के लिए Firebase Cloud Messaging और डिवाइस पर नोटिस अनुवाद के लिए Google ML Kit का उपयोग होता है।</string>
+    <string name="privacy_screen_controls_title">आपकी पसंद और रिपोर्ट</string>
+    <string name="privacy_screen_controls_body">आप सेटिंग्स में अपनी अकादमिक प्रोफ़ाइल और भाषा बदल सकते हैं। सवाल, बग या कंटेंट रिपोर्ट के लिए %1$s पर ईमेल करें। ऐप में स्टडी रिसोर्स, इवेंट और Lost &amp; Found आइटम को उनके अपने एक्शन से रिपोर्ट किया जा सकता है।</string>
+    <string name="privacy_screen_open_source_title">ओपन सोर्स और लाइसेंस</string>
+    <string name="privacy_screen_open_source_body">CampusOne MIT लाइसेंस के तहत है — इसे मुफ़्त में उपयोग, बदलाव और वितरित किया जा सकता है। सोर्स कोड, रिलीज़ और सुरक्षा नीति:</string>
 
 </resources>

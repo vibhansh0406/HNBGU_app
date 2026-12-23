@@ -1,7 +1,7 @@
 // GET /api/version — proxies GitHub latest release to avoid CORS from browser.
 // Auto-evolve: when a new GitHub release is published, website download links and version badges update automatically.
 // Falls back to hardcoded version if GitHub API is unavailable (rate-limited on shared IPs).
-const FALLBACK_VERSION = 'v1.1.5';
+const FALLBACK_VERSION = 'v1.3.0';
 const FALLBACK_APK_URL = 'https://github.com/vibhansh0406/HNBGU_app/releases/latest';
 
 export async function onRequest() {

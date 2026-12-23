@@ -131,6 +131,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -638,7 +639,7 @@ private fun MoreHubBody(
             MoreSubScreen.ASSIGNMENTS -> "Assignments"
             MoreSubScreen.EXAMS_SYLLABUS -> "Exams & Syllabus"
             MoreSubScreen.SETTINGS -> "Settings"
-            MoreSubScreen.PRIVACY_POLICY -> "Privacy & Security"
+            MoreSubScreen.PRIVACY_POLICY -> stringResource(R.string.privacy_screen_title)
             MoreSubScreen.ADMIN_PANEL -> stringResource(R.string.owner_administration)
             MoreSubScreen.ADMIN_MODERATORS -> "Moderator Access"
             MoreSubScreen.ADMIN_SUBJECTS -> "Subject Management"
@@ -2616,28 +2617,77 @@ fun ExamsAndSyllabusScreen(
 
 @Composable
 fun PrivacyPolicyScreen() {
+    val uriHandler = LocalUriHandler.current
+    val supportEmail = stringResource(R.string.support_email)
+    val sourceUrl = stringResource(R.string.privacy_screen_source_url)
+    val pagePadding = C1Spacing.pagePadding(windowSize)
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .c1ScreenBackground()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = pagePadding, vertical = C1Spacing.lg),
+        verticalArrangement = Arrangement.spacedBy(C1Spacing.lg)
     ) {
         Text(
-            text = "Privacy Policy & Open Source",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        Text(
-            text = "CampusOne is built with privacy first. No ads, no trackers, no data sold. All data stays on your device unless you explicitly choose to sync. Licensed under MIT — free to use, modify, and distribute.",
+            text = stringResource(R.string.privacy_screen_intro),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        C1SurfaceCard(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(C1Spacing.lg)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.lg)) {
+                PrivacySection(
+                    title = stringResource(R.string.privacy_screen_device_title),
+                    body = stringResource(R.string.privacy_screen_device_body)
+                )
+                PrivacySection(
+                    title = stringResource(R.string.privacy_screen_cloud_title),
+                    body = stringResource(R.string.privacy_screen_cloud_body)
+                )
+                PrivacySection(
+                    title = stringResource(R.string.privacy_screen_controls_title),
+                    body = stringResource(R.string.privacy_screen_controls_body, supportEmail)
+                )
+                PrivacySection(
+                    title = stringResource(R.string.privacy_screen_open_source_title),
+                    body = stringResource(R.string.privacy_screen_open_source_body)
+                )
+                TextButton(
+                    onClick = { runCatching { uriHandler.openUri(sourceUrl) } }
+                ) {
+                    Text(
+                        text = sourceUrl,
+                        style = MaterialTheme.typography.bodyMedium,
+                        textDecoration = TextDecoration.Underline
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(C1Spacing.sm))
+    }
+}
+
+@Composable
+private fun PrivacySection(
+    title: String,
+    body: String
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
         Text(
-            text = "Source code: github.com/campusone/app",
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.semantics { heading() }
+        )
+        Text(
+            text = body,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.secondary
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }

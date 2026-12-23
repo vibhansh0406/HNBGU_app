@@ -785,7 +785,7 @@
     <string name="home_agenda_clear">Nothing else on your agenda.</string>
     <string name="home_attendance_percent">%1$.1f%%</string>
     <string name="settings_web_title">CampusOne on the web</string>
-    <string name="settings_web_main">Official website</string>
+    <string name="settings_web_main">CampusOne website</string>
     <string name="settings_web_main_hint">Features, preview and download</string>
     <string name="settings_web_join">Join early access</string>
     <string name="settings_web_join_hint">Get updates and share your phone or email</string>
@@ -795,8 +795,12 @@
     <string name="url_early_access_form" translatable="false">https://campusonehnbgu.pages.dev/early-access</string>
     <string name="url_app_review_form" translatable="false">https://campusonehnbgu.pages.dev/app-review</string>
     <string name="url_system_status" translatable="false">https://campusonehnbgu.pages.dev/status</string>
+    <string name="url_instagram" translatable="false">https://www.instagram.com/campus.0ne/</string>
+    <string name="support_email" translatable="false">campusone.service@gmail.com</string>
     <string name="settings_web_status">System status</string>
     <string name="settings_web_status_hint">See which services are running</string>
+    <string name="settings_web_instagram">Instagram</string>
+    <string name="settings_web_instagram_hint">Updates and campus posts · @campus.0ne</string>
 
     <!-- ===== Added: strings_polish_extra ===== -->
 <!-- Shared actions -->
@@ -894,10 +898,10 @@
     <string name="settings_open_releases">Open CampusOne releases</string>
     <string name="settings_privacy_support_title">Privacy &amp; support</string>
     <string name="settings_privacy_support_subtitle">Get help and understand your data</string>
-    <string name="settings_feedback_title">Send feedback</string>
-    <string name="settings_feedback_summary">Share feedback using an app on your device</string>
-    <string name="settings_feedback_subject">CampusOne feedback</string>
-    <string name="settings_feedback_body">CampusOne %1$s (%2$d)\n\nFeedback:\n</string>
+    <string name="settings_feedback_title">Email support</string>
+    <string name="settings_feedback_summary">Questions, bugs or content reports · %1$s</string>
+    <string name="settings_feedback_subject">CampusOne support request</string>
+    <string name="settings_feedback_body">CampusOne %1$s (%2$d)\n\nDescribe the issue or question:\n</string>
     <string name="settings_privacy_policy">Privacy policy</string>
     <string name="settings_privacy_policy_summary">How CampusOne handles your information</string>
     <string name="settings_account_title">Account</string>
@@ -1089,5 +1093,18 @@
     <string name="audience_all_sections">All sections</string>
     <string name="audience_semester_option">Semester %1$d</string>
     <string name="audience_section_option">Section %1$s</string>
+
+    <!-- Privacy & open source screen -->
+    <string name="privacy_screen_title">Privacy &amp; open source</string>
+    <string name="privacy_screen_intro">CampusOne is an independent student project. It has no ads, no trackers and does not sell your data. The source code is open under the MIT License.</string>
+    <string name="privacy_screen_device_title">What stays on your device</string>
+    <string name="privacy_screen_device_body">Attendance logs, your timetable and cached notices are stored in a local database so core screens work offline. Offline copies of saved study resources stay on your device.</string>
+    <string name="privacy_screen_cloud_title">What syncs with the cloud</string>
+    <string name="privacy_screen_cloud_body">When you sign in with Google, Supabase Authentication verifies your account. Your academic profile is stored in Supabase and can be restored on a new device. Section content such as notices, assignments and study resources (including uploaded PDFs) is stored in Supabase and synced when you are online. Push notifications use Firebase Cloud Messaging for eligible recipients, and on-device notice translation uses Google ML Kit.</string>
+    <string name="privacy_screen_controls_title">Your choices and reports</string>
+    <string name="privacy_screen_controls_body">You can update your academic profile and language in Settings. For questions, bugs or content reports, email %1$s. Inside the app, study resources, events and Lost &amp; Found items can be reported from their own actions.</string>
+    <string name="privacy_screen_open_source_title">Open source &amp; license</string>
+    <string name="privacy_screen_open_source_body">CampusOne is licensed under the MIT License — free to use, modify and distribute. Source code, releases and the security policy:</string>
+    <string name="privacy_screen_source_url" translatable="false">https://github.com/vibhansh0406/HNBGU_app</string>
 
 </resources>
