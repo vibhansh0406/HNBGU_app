@@ -430,7 +430,7 @@ private fun OverviewCard(
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
                 Text(stringResource(R.string.attendance_overall_label),
-                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 if (hasData) {
                     Text(stringResource(R.string.attendance_classes_attended, insight.attended, insight.totalConducted),
                         style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
@@ -461,7 +461,7 @@ private fun OverviewCard(
                 text = stringResource(R.string.att2_target_value, target),
                 modifier = Modifier.padding(horizontal = C1Spacing.sm),
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.primary,
                 textAlign = TextAlign.Center
             )
@@ -698,7 +698,7 @@ private fun StatusToggle(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                 color = content,
                 textAlign = TextAlign.Center
             )
@@ -818,7 +818,7 @@ private fun SubjectHistorySheet(
                     Text(
                         summary.subjectName,
                         style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         stringResource(R.string.att2_attended_of, summary.attendedCount, summary.totalClasses),
@@ -1030,7 +1030,7 @@ private fun InsightsCard(
                 Text(
                     stringResource(R.string.att2_insights_title),
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     stringResource(R.string.att2_insights_subtitle),
@@ -1235,7 +1235,7 @@ private fun PlannerStepper(
                 value.toString(),
                 modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center
             )
             IconButton(

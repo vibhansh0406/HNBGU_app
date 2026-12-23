@@ -124,7 +124,7 @@ fun FlagshipCampusCommunityOverview(
                 FlagshipCard(containerColor = MaterialTheme.colorScheme.primaryContainer) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(stringResource(R.string.campus_hub_hero_title), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = CampusPageInk)
+                            Text(stringResource(R.string.campus_hub_hero_title), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = CampusPageInk)
                             Text(stringResource(R.string.campus_hub_hero_body), fontSize = 12.sp, color = CampusPageMuted)
                         }
                         Surface(color = CampusPageGreenSoft, shape = CircleShape) {
@@ -189,7 +189,7 @@ private fun onLostFoundSafe(action: () -> Unit): (() -> Unit) = action
 private fun RowScope.OverviewMetric(value: String, label: String) {
     Surface(modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(12.dp)) {
         Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(value, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = CampusPageGreen)
+            Text(value, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = CampusPageGreen)
             Text(label, fontSize = 9.sp, color = CampusPageMuted)
         }
     }
@@ -398,7 +398,7 @@ private fun FlagshipEventCard(event: CampusEventEntity, onRsvp: (EventRsvpStatus
             }
             Spacer(Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(event.title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = CampusPageInk)
+                Text(event.title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = CampusPageInk)
                 Text(stringResource(R.string.campus_organised_by, event.clubName), fontSize = 11.sp, color = CampusPageMuted)
             }
             FlagshipPill(stringResource(R.string.campus_badge_verified), CampusPageGreenSoft, CampusPageGreen)
@@ -440,7 +440,7 @@ private fun FlagshipClubCard(club: ClubEntity, onFollow: () -> Unit) {
             }
             Spacer(Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(club.name, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = CampusPageInk)
+                Text(club.name, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = CampusPageInk)
                 Text(stringResource(R.string.campus_club_meta, club.category.lowercase().replaceFirstChar { it.uppercase() }, club.memberCount), fontSize = 11.sp, color = CampusPageMuted)
             }
             FlagshipPill(stringResource(if (club.isFollowedByMe) R.string.following_club else R.string.campus_status_active))
@@ -490,7 +490,7 @@ fun FlagshipLostAndFoundScreen(
                 Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     Icon(Icons.Default.Security, contentDescription = null, tint = extendedColors.info, modifier = Modifier.size(20.dp))
                     Column {
-                        Text(stringResource(R.string.campus_privacy_title), fontWeight = FontWeight.Bold, color = extendedColors.onInfoContainer, fontSize = 13.sp)
+                        Text(stringResource(R.string.campus_privacy_title), fontWeight = FontWeight.SemiBold, color = extendedColors.onInfoContainer, fontSize = 13.sp)
                         Text(stringResource(R.string.campus_privacy_body), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -530,7 +530,7 @@ fun FlagshipLostAndFoundScreen(
             if (visible.isEmpty()) {
                 item {
                     FlagshipCard {
-                        Text(stringResource(R.string.campus_empty_matching_reports_title), fontWeight = FontWeight.Bold, color = CampusPageInk)
+                        Text(stringResource(R.string.campus_empty_matching_reports_title), fontWeight = FontWeight.SemiBold, color = CampusPageInk)
                         Text(stringResource(R.string.campus_empty_matching_reports_body), fontSize = 12.sp, color = CampusPageMuted)
                     }
                 }
@@ -580,7 +580,7 @@ private fun FlagshipLostFoundCard(item: LostFoundEntity, isOwner: Boolean, onCla
             }
             Spacer(Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(item.itemTitle, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = CampusPageInk)
+                Text(item.itemTitle, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = CampusPageInk)
                 Text(item.location, fontSize = 11.sp, color = CampusPageMuted)
                 Text(stringResource(R.string.campus_posted_by, item.posterName), fontSize = 10.sp, color = CampusPageMuted)
             }
@@ -739,7 +739,7 @@ fun FlagshipCampusDirectoryScreen(
             if (filtered.isEmpty()) {
                 item {
                     FlagshipCard {
-                        Text(stringResource(R.string.campus_empty_contacts_title), fontWeight = FontWeight.Bold, color = CampusPageInk)
+                        Text(stringResource(R.string.campus_empty_contacts_title), fontWeight = FontWeight.SemiBold, color = CampusPageInk)
                         Text(stringResource(R.string.campus_empty_contacts_body), fontSize = 12.sp, color = CampusPageMuted)
                     }
                 }
@@ -774,7 +774,7 @@ private fun FlagshipDirectoryContactCard(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 if (contact.isEmergencyOrImportant) FlagshipPill(stringResource(R.string.campus_badge_priority_contact), CampusPageOchre, extendedColors.warning)
-                Text(contact.name, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = CampusPageInk)
+                Text(contact.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = CampusPageInk)
                 Text(contact.designation + " · " + contact.department, fontSize = 11.sp, color = CampusPageMuted)
                 Text(contact.officeLocation, fontSize = 10.sp, color = CampusPageGreen, fontWeight = FontWeight.SemiBold)
                 if (contact.officeHours.isNotBlank()) Text(contact.officeHours, fontSize = 10.sp, color = CampusPageMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)

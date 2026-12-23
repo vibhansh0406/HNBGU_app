@@ -256,7 +256,7 @@ private fun HomeHeader(
                 text = stringResource(R.string.home_greeting, firstName),
                 modifier = Modifier.weight(1f).semantics { heading() },
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -508,7 +508,7 @@ private fun CampusBuzzSection(
                             style = MaterialTheme.typography.labelMedium, color = palette.ink)
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                        Text(event.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
+                        Text(event.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(listOf(event.clubName, event.eventDateFormatted, event.venue)
                             .filter(String::isNotBlank).joinToString(" · "),
@@ -545,10 +545,10 @@ private fun StudyTools(
             Row(verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                 Text(stringResource(R.string.attendance_page_title), Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 if (hasData) {
                     Text(stringResource(R.string.home_attendance_percent, insight.currentPercentage),
-                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 }
                 Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = palette.ink, modifier = Modifier.size(20.dp))
             }
@@ -759,7 +759,7 @@ private fun NoticePreview(
             Text(date, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text(notice.title, style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (notice.authorName.isNotBlank()) Text(notice.authorName, style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)

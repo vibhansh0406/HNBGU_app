@@ -519,10 +519,10 @@ fun c1Typography(windowSize: C1WindowSize): C1Typography {
     fun scaled(size: Int): Int = (size * scale).toInt().coerceAtLeast(12)
 
     return C1Typography(
-        displayLarge = c1Type(CampusOneDisplayFamily, FontWeight.Bold, scaled(48), scaled(54), -1.4),
-        displayMedium = c1Type(CampusOneDisplayFamily, FontWeight.Bold, scaled(39), scaled(46), -1.0),
-        displaySmall = c1Type(CampusOneDisplayFamily, FontWeight.Bold, scaled(33), scaled(40), -0.8),
-        headlineLarge = c1Type(CampusOneDisplayFamily, FontWeight.Bold, scaled(28), scaled(36), -0.6),
+        displayLarge = c1Type(CampusOneDisplayFamily, FontWeight.SemiBold, scaled(48), scaled(54), -1.4),
+        displayMedium = c1Type(CampusOneDisplayFamily, FontWeight.SemiBold, scaled(39), scaled(46), -1.0),
+        displaySmall = c1Type(CampusOneDisplayFamily, FontWeight.SemiBold, scaled(33), scaled(40), -0.8),
+        headlineLarge = c1Type(CampusOneDisplayFamily, FontWeight.SemiBold, scaled(28), scaled(36), -0.6),
         headlineMedium = c1Type(CampusOneDisplayFamily, FontWeight.SemiBold, scaled(25), scaled(32), -0.4),
         headlineSmall = c1Type(CampusOneDisplayFamily, FontWeight.SemiBold, scaled(22), scaled(29), -0.3),
         titleLarge = c1Type(CampusOneDisplayFamily, FontWeight.SemiBold, scaled(20), scaled(26), -0.2),

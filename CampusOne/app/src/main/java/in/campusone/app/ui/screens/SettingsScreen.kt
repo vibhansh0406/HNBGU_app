@@ -152,7 +152,7 @@ fun SettingsScreen(
                             stringResource(R.string.cmd_settings),
                             modifier = Modifier.semantics { heading() },
                             style = MaterialTheme.typography.headlineLarge,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
@@ -231,7 +231,6 @@ fun SettingsScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
                     C1SectionHeader(title = stringResource(R.string.settings_notifications_title), subtitle = stringResource(R.string.settings_notifications_subtitle))
-                    Text(stringResource(R.string.settings_notifications_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             item {
@@ -277,7 +276,6 @@ fun SettingsScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
                     C1SectionHeader(title = stringResource(R.string.settings_reminders_title), subtitle = stringResource(R.string.settings_reminders_subtitle))
-                    Text(stringResource(R.string.settings_reminders_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             item {
