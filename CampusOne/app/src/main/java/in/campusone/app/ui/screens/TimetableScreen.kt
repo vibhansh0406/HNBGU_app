@@ -280,7 +280,7 @@ fun TimetableScreen(
                                     Text(
                                         DayOfWeek.of(day).getDisplayName(JavaTextStyle.FULL, locale),
                                         style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.SemiBold
                                     )
                                 }
                                 items(slots, key = { "schedule_" + it.id }) { slot ->
@@ -342,7 +342,7 @@ fun TimetableScreen(
                                             Text(
                                                 DayOfWeek.of(day).getDisplayName(JavaTextStyle.SHORT, locale),
                                                 style = MaterialTheme.typography.titleSmall,
-                                                fontWeight = FontWeight.Bold
+                                                fontWeight = FontWeight.SemiBold
                                             )
                                             if (slots.isEmpty()) {
                                                 Text(stringResource(R.string.timetable_no_classes), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -472,7 +472,7 @@ private fun AcademicCalendarMonthGrid(
             Text(
                 stringResource(R.string.cal_title),
                 style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onBackground
             )
             if (scopeLabel.isNotBlank()) {
@@ -491,7 +491,7 @@ private fun AcademicCalendarMonthGrid(
                 visibleMonth.format(DateTimeFormatter.ofPattern("LLLL yyyy", locale)),
                 modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onBackground
             )
             if (visibleMonth != currentMonth || selectedDateText != today.toString()) {
@@ -612,7 +612,7 @@ private fun AcademicCalendarMonthGrid(
                         selectedDate?.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", locale)).orEmpty(),
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     if (selectedEvents.isNotEmpty()) {
@@ -654,7 +654,7 @@ private fun AcademicCalendarMonthGrid(
                         stringResource(R.string.cal_up_next),
                         modifier = Modifier.padding(top = C1Spacing.sm),
                         style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Surface(
@@ -845,7 +845,7 @@ private fun CalendarDayCell(
                     date.dayOfMonth.toString(),
                     style = MaterialTheme.typography.bodyMedium,
                     color = numberColor,
-                    fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Medium
+                    fontWeight = if (isSelected || isToday) FontWeight.SemiBold else FontWeight.Medium
                 )
             }
         }
@@ -958,7 +958,7 @@ private fun AcademicCalendarUpcomingRow(
             Text(
                 date?.dayOfMonth?.toString() ?: "—",
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
@@ -1076,15 +1076,15 @@ private fun TimetableSlotCard(slot: TimetableSlot, evaluated: EvaluatedSlot?) {
             if (!stacked) {
                 Column(Modifier.widthIn(min = 64.dp), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
                     Text(slot.startTime, style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold, color = if (next) scheme.primary else ink)
+                        fontWeight = FontWeight.SemiBold, color = if (next) scheme.primary else ink)
                     Text(slot.endTime, style = MaterialTheme.typography.bodyMedium, color = secondary)
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
                 if (stacked) Text(stringResource(R.string.att2_time_range, slot.startTime, slot.endTime),
-                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = ink)
+                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = ink)
                 Text(slot.subjectName, style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold, color = ink)
+                    fontWeight = FontWeight.SemiBold, color = ink)
                 val details = listOf(slot.roomNumber, slot.subjectCode).filter { it.isNotBlank() }
                 if (details.isNotEmpty()) {
                     Row(verticalAlignment = Alignment.CenterVertically,

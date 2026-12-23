@@ -198,7 +198,7 @@ fun FlagshipAppHeader(
                     Text(
                         "CampusOne",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = FlagshipBrand
                     )
 
@@ -207,7 +207,7 @@ fun FlagshipAppHeader(
                     Text(
                         title,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = FlagshipBrand,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -267,7 +267,7 @@ fun FlagshipAppHeader(
                                 text = if (unreadCount > 99) "99+" else unreadCount.toString(),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onPrimary,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
@@ -316,7 +316,7 @@ fun FlagshipSubHeader(
                 Text(
                     title,
                     style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     color = FlagshipInk,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -349,7 +349,7 @@ fun FlagshipPageTitle(
         verticalAlignment = Alignment.Top
     ) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-            Text(title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = FlagshipInk, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, color = FlagshipInk, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = FlagshipMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         trailing?.let { Box(modifier = Modifier.padding(start = 8.dp), contentAlignment = Alignment.CenterEnd) { it() } }
@@ -402,7 +402,7 @@ fun FlagshipSectionTitle(
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-            Text(title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, color = FlagshipInk, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, color = FlagshipInk, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (!subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = FlagshipMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         if (action != null && onAction != null) TextButton(onClick = onAction, modifier = Modifier.heightIn(min = C1Height.touch)) {
@@ -581,7 +581,7 @@ private fun FlagshipNotificationCard(notification: AppNotification, onClick: () 
             Text(stringResource(labelRes), style = MaterialTheme.typography.labelMedium,
                 color = scheme.primary, fontWeight = FontWeight.SemiBold)
             Text(notification.title, style = MaterialTheme.typography.titleSmall, color = scheme.onSurface,
-                fontWeight = if (notification.isRead) FontWeight.SemiBold else FontWeight.Bold)
+                fontWeight = if (notification.isRead) FontWeight.SemiBold else FontWeight.SemiBold)
             if (notification.body.isNotBlank() && notification.body.trim() != notification.title.trim())
                 Text(notification.body, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
