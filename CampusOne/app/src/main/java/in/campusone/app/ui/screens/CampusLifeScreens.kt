@@ -62,6 +62,8 @@ import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.components.C1ButtonIntent
 import `in`.campusone.app.ui.components.C1Dialog
 import `in`.campusone.app.ui.components.C1EmptyState
+import `in`.campusone.app.ui.components.C1FilterChip
+import `in`.campusone.app.ui.components.C1LiquidToggleChip
 import `in`.campusone.app.ui.components.C1SectionHeader
 import `in`.campusone.app.ui.components.C1StatusChip
 import `in`.campusone.app.ui.components.C1SurfaceCard
@@ -171,19 +173,19 @@ private fun EventsList(
                     Text("Venue: ${event.venue} | ${event.eventDateFormatted}", style = MaterialTheme.typography.bodySmall)
                     Spacer(modifier = Modifier.height(C1Spacing.sm))
                     Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                        FilterChip(
+                        C1LiquidToggleChip(
+                            label = "Going (${event.goingCount})",
                             selected = event.myRsvpStatus == "GOING",
                             onClick = {
                                 onRsvp(event, if (event.myRsvpStatus == "GOING") EventRsvpStatus.NONE else EventRsvpStatus.GOING)
-                            },
-                            label = { Text("Going (${event.goingCount})") }
+                            }
                         )
-                        FilterChip(
+                        C1LiquidToggleChip(
+                            label = "Interested (${event.interestedCount})",
                             selected = event.myRsvpStatus == "INTERESTED",
                             onClick = {
                                 onRsvp(event, if (event.myRsvpStatus == "INTERESTED") EventRsvpStatus.NONE else EventRsvpStatus.INTERESTED)
-                            },
-                            label = { Text("Interested (${event.interestedCount})") }
+                            }
                         )
                     }
                 }
@@ -229,10 +231,10 @@ private fun ClubsList(
                     Text(club.contactEmail, style = MaterialTheme.typography.bodySmall)
                     Spacer(modifier = Modifier.height(C1Spacing.sm))
                     Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                        FilterChip(
+                        C1FilterChip(
+                            label = if (club.isFollowedByMe) "Following" else "Follow",
                             selected = club.isFollowedByMe,
-                            onClick = { onToggleFollow(club, !club.isFollowedByMe) },
-                            label = { Text(if (club.isFollowedByMe) "Following" else "Follow") }
+                            onClick = { onToggleFollow(club, !club.isFollowedByMe) }
                         )
                     }
                 }

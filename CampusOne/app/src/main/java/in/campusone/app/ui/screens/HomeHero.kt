@@ -21,6 +21,8 @@ import androidx.compose.ui.semantics.semantics
 import `in`.campusone.app.ui.theme.C1Depth
 import `in`.campusone.app.ui.theme.C1Radius
 import `in`.campusone.app.ui.components.C1SkeletonRows
+import `in`.campusone.app.ui.motion.C1SkeletonHandoff
+import `in`.campusone.app.ui.motion.c1Tilt
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -79,92 +81,97 @@ fun NextClassHero(
     val reduced = LocalReducedMotion.current
     val timetable = stringResource(R.string.timetable_title)
     val schedule = uiState.todaySchedule
-    if (uiState.isLoading && next == null && uiState.allTimetableSlots.isEmpty()) {
-        C1SurfaceCard(modifier = modifier) { C1SkeletonRows(rows = 2) }
-        return
-    }
+    val loading = uiState.isLoading && next == null && uiState.allTimetableSlots.isEmpty()
     val ink = if (next == null) scheme.onSurface else scheme.onPrimary
     val background = if (next == null) scheme.surface else scheme.primary
-    C1SurfaceCard(
-        onClick = onOpenTimetable,
-        modifier = modifier.semantics { onClick(label = timetable, action = null) },
-        depth = if (next == null) C1Depth.Raised else C1Depth.Floating,
-        containerColor = background,
-        borderColor = if (next == null) scheme.outlineVariant else background,
-        contentPadding = PaddingValues(0.dp)
+    C1SkeletonHandoff(
+        loading = loading,
+        modifier = modifier.c1Tilt(),
+        skeleton = {
+            C1SurfaceCard(modifier = Modifier.fillMaxWidth()) { C1SkeletonRows(rows = 2) }
+        }
     ) {
-        Column(Modifier.padding(C1Spacing.lg), verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                if (next == null) {
-                    Icon(Icons.Default.Schedule, null, tint = scheme.primary)
-                    Text(timetable, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = ink)
-                } else {
-                    FlowRow(
-                        modifier = Modifier.weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm),
-                        verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)
-                    ) {
-                        val status = when {
-                            next.isOngoing -> stringResource(R.string.ongoing_class_badge)
-                            next.isToday -> stringResource(R.string.next_class_badge)
-                            else -> stringResource(R.string.day_upcoming, dayShort(next.slot))
-                        }
-                        Text(
-                            status,
-                            Modifier.clip(C1Radius.pill).background(scheme.primaryContainer)
-                                .padding(horizontal = C1Spacing.md, vertical = C1Spacing.xs),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold, color = scheme.onPrimaryContainer
-                        )
-                        if (next.isToday) {
-                            val minutes = if (next.isOngoing) {
-                                schedule.firstOrNull { it.slot.id == next.slot.id }?.minutesRemaining
-                            } else next.minutesUntilStart
-                            val format = if (next.isOngoing) R.string.timetable_minutes_left else R.string.starts_in_min
-                            if (minutes != null) {
-                                if (reduced) CountdownText(format, minutes, ink)
-                                else AnimatedContent(
-                                    targetState = minutes,
-                                    transitionSpec = {
-                                        (slideInVertically(tween(C1Motion.normalMillis)) { it } + fadeIn()) togetherWith
-                                            (slideOutVertically(tween(C1Motion.normalMillis)) { -it } + fadeOut())
-                                    },
-                                    label = "classMinutes"
-                                ) { value -> CountdownText(format, value, ink) }
+        C1SurfaceCard(
+            onClick = onOpenTimetable,
+            modifier = Modifier.semantics { onClick(label = timetable, action = null) },
+            depth = if (next == null) C1Depth.Raised else C1Depth.Floating,
+            containerColor = background,
+            borderColor = if (next == null) scheme.outlineVariant else background,
+            contentPadding = PaddingValues(0.dp)
+        ) {
+            Column(Modifier.padding(C1Spacing.lg), verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                    if (next == null) {
+                        Icon(Icons.Default.Schedule, null, tint = scheme.primary)
+                        Text(timetable, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = ink)
+                    } else {
+                        FlowRow(
+                            modifier = Modifier.weight(1f),
+                            horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm),
+                            verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)
+                        ) {
+                            val status = when {
+                                next.isOngoing -> stringResource(R.string.ongoing_class_badge)
+                                next.isToday -> stringResource(R.string.next_class_badge)
+                                else -> stringResource(R.string.day_upcoming, dayShort(next.slot))
+                            }
+                            Text(
+                                status,
+                                Modifier.clip(C1Radius.pill).background(scheme.primaryContainer)
+                                    .padding(horizontal = C1Spacing.md, vertical = C1Spacing.xs),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold, color = scheme.onPrimaryContainer
+                            )
+                            if (next.isToday) {
+                                val minutes = if (next.isOngoing) {
+                                    schedule.firstOrNull { it.slot.id == next.slot.id }?.minutesRemaining
+                                } else next.minutesUntilStart
+                                val format = if (next.isOngoing) R.string.timetable_minutes_left else R.string.starts_in_min
+                                if (minutes != null) {
+                                    if (reduced) CountdownText(format, minutes, ink)
+                                    else AnimatedContent(
+                                        targetState = minutes,
+                                        transitionSpec = {
+                                            (slideInVertically(tween(C1Motion.normalMillis)) { it } + fadeIn()) togetherWith
+                                                (slideOutVertically(tween(C1Motion.normalMillis)) { -it } + fadeOut())
+                                        },
+                                        label = "classMinutes"
+                                    ) { value -> CountdownText(format, value, ink) }
+                                }
                             }
                         }
                     }
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = ink, modifier = Modifier.size(20.dp))
                 }
-                Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = ink, modifier = Modifier.size(20.dp))
-            }
-            if (next != null) {
-                Text(next.slot.subjectName, style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold, color = ink, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.lg),
-                    verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                        Icon(Icons.Default.Schedule, null, tint = ink, modifier = Modifier.size(18.dp))
-                        Text(stringResource(R.string.att2_time_range, next.slot.startTime, next.slot.endTime),
-                            style = MaterialTheme.typography.titleMedium, color = ink)
-                    }
-                    if (next.slot.roomNumber.isNotBlank()) {
+                if (next != null) {
+                    Text(next.slot.subjectName, style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold, color = ink, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.lg),
+                        verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                            Icon(Icons.Default.Place, null, tint = ink, modifier = Modifier.size(18.dp))
-                            Text(next.slot.roomNumber, style = MaterialTheme.typography.titleMedium, color = ink)
+                            Icon(Icons.Default.Schedule, null, tint = ink, modifier = Modifier.size(18.dp))
+                            Text(stringResource(R.string.att2_time_range, next.slot.startTime, next.slot.endTime),
+                                style = MaterialTheme.typography.titleMedium, color = ink)
+                        }
+                        if (next.slot.roomNumber.isNotBlank()) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+                                Icon(Icons.Default.Place, null, tint = ink, modifier = Modifier.size(18.dp))
+                                Text(next.slot.roomNumber, style = MaterialTheme.typography.titleMedium, color = ink)
+                            }
                         }
                     }
+                } else {
+                    Text(stringResource(if (uiState.allTimetableSlots.isEmpty()) R.string.day_timetable_missing
+                        else R.string.no_more_classes_today), style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold, color = ink)
+                    Text(stringResource(R.string.home_view_timetable_hint), color = scheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium)
                 }
-            } else {
-                Text(stringResource(if (uiState.allTimetableSlots.isEmpty()) R.string.day_timetable_missing
-                    else R.string.no_more_classes_today), style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold, color = ink)
-                Text(stringResource(R.string.home_view_timetable_hint), color = scheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium)
             }
-        }
-        if (schedule.isNotEmpty()) {
-            DayStrip(schedule, Modifier.fillMaxWidth().background(scheme.primaryContainer)
-                .padding(horizontal = C1Spacing.lg, vertical = C1Spacing.sm), minuteOfDay = minuteOfDay, compact = true)
+            if (schedule.isNotEmpty()) {
+                DayStrip(schedule, Modifier.fillMaxWidth().background(scheme.primaryContainer)
+                    .padding(horizontal = C1Spacing.lg, vertical = C1Spacing.sm), minuteOfDay = minuteOfDay, compact = true)
+            }
         }
     }
 }

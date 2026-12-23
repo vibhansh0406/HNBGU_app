@@ -43,7 +43,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.selection.toggleable
@@ -75,9 +74,13 @@ import `in`.campusone.app.BuildConfig
 import `in`.campusone.app.domain.model.HnbguAcademicCatalog
 import `in`.campusone.app.domain.model.UserProfile
 import `in`.campusone.app.domain.model.UserRole
+import `in`.campusone.app.ui.components.C1ButtonIntent
+import `in`.campusone.app.ui.components.C1Dialog
+import `in`.campusone.app.ui.components.C1FilterChip
 import `in`.campusone.app.ui.components.C1SectionHeader
 import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.C1TextField
+import `in`.campusone.app.ui.motion.c1PopupOrigin
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.viewmodel.SettingsViewModel
 
@@ -449,15 +452,19 @@ fun SettingsScreen(
     }
 
     if (showSignOut) {
-        AlertDialog(
-            onDismissRequest = { showSignOut = false },
-            title = { Text("Sign out?") },
-            text = { Text("You can sign in again at any time. Your campus data remains linked to your account.") },
-            confirmButton = {
-                TextButton(onClick = { showSignOut = false; onSignOut() }) { Text("Sign out") }
+        C1Dialog(
+            title = "Sign out?",
+            onDismiss = { showSignOut = false },
+            confirmLabel = "Sign out",
+            onConfirm = {
+                showSignOut = false
+                onSignOut()
             },
-            dismissButton = {
-                TextButton(onClick = { showSignOut = false }) { Text("Cancel") }
+            confirmIntent = C1ButtonIntent.DANGER,
+            dismissLabel = "Cancel",
+            confirmHoldMillis = 700,
+            content = {
+                Text("You can sign in again at any time. Your campus data remains linked to your account.")
             }
         )
     }
@@ -489,7 +496,8 @@ private fun ProfileDropdownField(
             }
             DropdownMenu(
                 expanded = expanded,
-                onDismissRequest = { expanded = false }
+                onDismissRequest = { expanded = false },
+                modifier = Modifier.c1PopupOrigin()
             ) {
                 options.forEach { (value, optionLabel) ->
                     DropdownMenuItem(
@@ -518,7 +526,11 @@ private fun SettingsChoiceRow(
         Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
             options.forEach { (value, label) ->
-                FilterChip(selected = selected == value, onClick = { onSelect(value) }, label = { Text(label) })
+                C1FilterChip(
+                    label = label,
+                    selected = selected == value,
+                    onClick = { onSelect(value) }
+                )
             }
         }
     }

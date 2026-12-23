@@ -159,6 +159,7 @@ import `in`.campusone.app.ui.components.C1CompactStatCard
 import `in`.campusone.app.ui.components.C1Dialog
 import `in`.campusone.app.ui.components.C1EmptyState
 import `in`.campusone.app.ui.components.C1FeatureCard
+import `in`.campusone.app.ui.components.C1FilterChip
 import `in`.campusone.app.ui.components.C1SectionHeader
 import `in`.campusone.app.ui.components.C1StatTile
 import `in`.campusone.app.ui.components.C1StatusChip
@@ -170,6 +171,7 @@ import `in`.campusone.app.ui.components.HubListRow
 import `in`.campusone.app.ui.theme.C1Radius
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.theme.C1MaxContentWidth
+import `in`.campusone.app.ui.motion.c1PopupOrigin
 import `in`.campusone.app.ui.motion.sharedAxisX
 import `in`.campusone.app.ui.theme.extendedColors
 import `in`.campusone.app.ui.theme.windowSize
@@ -570,10 +572,10 @@ private fun MoreHubBody(
                         )
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             requestableRoles.forEach { role ->
-                                FilterChip(
+                                C1FilterChip(
+                                    label = role.name,
                                     selected = requestedRole == role.name,
-                                    onClick = { requestedRole = role.name },
-                                    label = { Text(role.name) }
+                                    onClick = { requestedRole = role.name }
                                 )
                             }
                         }
@@ -619,6 +621,7 @@ private fun MoreHubBody(
                 },
                 confirmIntent = C1ButtonIntent.DANGER,
                 dismissLabel = stringResource(R.string.action_cancel),
+                confirmHoldMillis = 700,
                 content = {
                     Text(
                         text = stringResource(R.string.hub_sign_out_dialog_message),
@@ -1273,7 +1276,8 @@ private fun StudyResourceCard(
                     if (canModerateContent) {
                         DropdownMenu(
                             expanded = showModerationMenu,
-                            onDismissRequest = { showModerationMenu = false }
+                            onDismissRequest = { showModerationMenu = false },
+                            modifier = Modifier.c1PopupOrigin()
                         ) {
                             DropdownMenuItem(
                                 text = { Text(if (res.isHidden) "Restore resource" else "Hold resource") },
@@ -1478,7 +1482,8 @@ private fun UploadStudyResourceDialog(
                         }
                         DropdownMenu(
                             expanded = campusMenuExpanded,
-                            onDismissRequest = { campusMenuExpanded = false }
+                            onDismissRequest = { campusMenuExpanded = false },
+                            modifier = Modifier.c1PopupOrigin()
                         ) {
                             campusOptions.forEach { campus ->
                                 DropdownMenuItem(
@@ -1507,7 +1512,8 @@ private fun UploadStudyResourceDialog(
                         }
                         DropdownMenu(
                             expanded = courseMenuExpanded,
-                            onDismissRequest = { courseMenuExpanded = false }
+                            onDismissRequest = { courseMenuExpanded = false },
+                            modifier = Modifier.c1PopupOrigin()
                         ) {
                             courseOptions.forEach { (courseId, courseName) ->
                                 DropdownMenuItem(
