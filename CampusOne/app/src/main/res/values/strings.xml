@@ -412,6 +412,7 @@
     <!-- Timetable Admin -->
     <string name="timetable_title">Timetable</string>
     <string name="action_refresh">Refresh</string>
+    <string name="action_retry">Retry</string>
     <string name="timetable_not_published">Timetable not published yet</string>
     <string name="timetable_not_published_hint">Your administrator will publish the timetable for your course and semester.</string>
     <string name="timetable_day_empty_hint">No classes scheduled for this day.</string>
