@@ -1027,7 +1027,10 @@ class StudyAndCampusRepository @Inject constructor(
         campusLifeDao.observeLostFound(collegeId)
 
     fun observeContactRequests(): Flow<List<LostFoundContactRequestEntity>> =
-        campusLifeDao.observeContactRequests()
+        prefs.userProfile
+            .map { it.uid }
+            .distinctUntilChanged()
+            .flatMapLatest { uid -> campusLifeDao.observeContactRequests(uid) }
 
     suspend fun addLostFoundItem(
         collegeId: String,
