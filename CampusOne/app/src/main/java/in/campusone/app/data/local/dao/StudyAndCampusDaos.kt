@@ -35,6 +35,9 @@ interface StudyDao {
     @Query("SELECT * FROM study_resources WHERE id = :id LIMIT 1")
     suspend fun getResourceById(id: String): StudyResourceEntity?
 
+    @Query("SELECT * FROM study_resources")
+    suspend fun getAllResourcesSnapshot(): List<StudyResourceEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertResources(items: List<StudyResourceEntity>)
 
@@ -92,6 +95,9 @@ interface StudyDao {
     @Query("SELECT * FROM assignments WHERE sectionKey = :sectionKey AND isCompleted = 0 ORDER BY dueDateEpochMillis ASC")
     suspend fun getPendingAssignmentsSnapshot(sectionKey: String): List<AssignmentEntity>
 
+    @Query("SELECT * FROM assignments")
+    suspend fun getAllAssignmentsSnapshot(): List<AssignmentEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAssignments(items: List<AssignmentEntity>)
 
@@ -125,6 +131,9 @@ interface StudyDao {
 
     @Query("SELECT * FROM syllabus_topics ORDER BY subjectId ASC, unitNumber ASC, id ASC")
     fun observeAllSyllabusTopics(): Flow<List<SyllabusTopicEntity>>
+
+    @Query("SELECT * FROM syllabus_topics")
+    suspend fun getAllSyllabusSnapshot(): List<SyllabusTopicEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertSyllabusTopics(items: List<SyllabusTopicEntity>)

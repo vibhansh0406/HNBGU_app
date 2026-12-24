@@ -125,6 +125,11 @@ class StudyAndCampusRepository @Inject constructor(
             null
         }
         if (studyGate != null && studyGate.shouldDownload) {
+            // Snapshot local user state before remote upserts so completion,
+            // bookmarks and offline files are not reset by a sync.
+            val localAssignments = studyDao.getAllAssignmentsSnapshot().associateBy { it.id }
+            val localSyllabus = studyDao.getAllSyllabusSnapshot().associateBy { it.id }
+            val localResources = studyDao.getAllResourcesSnapshot().associateBy { it.id }
             val failuresBefore = supabaseSync.downloadFailureCount()
             val remoteExams = supabaseSync.downloadExams(sectionKey)
                 .distinctBy { it["id"] }
@@ -164,15 +169,16 @@ class StudyAndCampusRepository @Inject constructor(
                 }
             if (remoteSyllabus.isNotEmpty()) {
                 studyDao.upsertSyllabusTopics(remoteSyllabus.map { map ->
+                    val id = map["id"] as? String ?: "syllabus_${System.currentTimeMillis()}"
                     SyllabusTopicEntity(
-                        id = map["id"] as? String ?: "syllabus_${System.currentTimeMillis()}",
+                        id = id,
                         sectionKey = sectionKey,
                         subjectId = map["subject_id"] as? String ?: "",
                         subjectName = map["subject_name"] as? String ?: "",
                         unitNumber = (map["unit_number"] as? Number)?.toInt() ?: 1,
                         unitTitle = map["unit_title"] as? String ?: "Unit ${map["unit_number"] ?: 1}",
                         topicTitle = map["topic_title"] as? String ?: "",
-                        isCompleted = false,
+                        isCompleted = localSyllabus[id]?.isCompleted ?: false,
                         publishedByCrOrTeacher = map["is_official"] as? Boolean ?: true,
                         updatedAtMillis = (map["updated_at"] as? Number)?.toLong() ?: System.currentTimeMillis()
                     )
@@ -192,8 +198,10 @@ class StudyAndCampusRepository @Inject constructor(
                 }
             if (remoteResources.isNotEmpty()) {
                 studyDao.upsertResources(remoteResources.map { map ->
+                    val id = map["id"] as? String ?: "res_${System.currentTimeMillis()}"
+                    val local = localResources[id]
                     StudyResourceEntity(
-                        id = map["id"] as? String ?: "res_${System.currentTimeMillis()}",
+                        id = id,
                         sectionKey = sectionKey,
                         subjectId = map["subject_id"] as? String ?: "",
                         subjectName = map["subject_name"] as? String ?: "",
@@ -203,13 +211,15 @@ class StudyAndCampusRepository @Inject constructor(
                         examYear = (map["exam_year"] as? Number)?.toInt() ?: 2025,
                         fileUrl = map["file_url"] as? String ?: "",
                         fileHash = map["file_hash"] as? String ?: "",
+                        localFilePath = local?.localFilePath,
                         fileType = map["file_type"] as? String ?: "PDF",
                         fileSizeBytes = (map["file_size_bytes"] as? Number)?.toLong() ?: 0L,
                         uploaderUid = map["uploader_uid"] as? String ?: "",
                         uploaderName = map["uploader_name"] as? String ?: "Student",
                         showUploaderName = map["show_uploader_name"] as? Boolean ?: true,
                         upvotes = (map["upvotes"] as? Number)?.toInt() ?: 0,
-                        isBookmarkedOffline = false,
+                        isUpvotedByMe = local?.isUpvotedByMe ?: false,
+                        isBookmarkedOffline = local?.isBookmarkedOffline ?: false,
                         reportCount = (map["report_count"] as? Number)?.toInt() ?: 0,
                         isFlagged = map["is_flagged"] as? Boolean ?: false,
                         isHidden = map["is_hidden"] as? Boolean ?: false,
@@ -306,8 +316,10 @@ class StudyAndCampusRepository @Inject constructor(
                 studyDao.upsertAssignments(remoteAssignments.mapNotNull { map ->
                     val date = (map["due_date_epoch_millis"] as? Number)?.toLong()?.takeIf { it > 0 }
                         ?: return@mapNotNull null
+                    val id = map["id"] as? String ?: "assign_${System.currentTimeMillis()}"
+                    val local = localAssignments[id]
                     AssignmentEntity(
-                        id = map["id"] as? String ?: "assign_${System.currentTimeMillis()}",
+                        id = id,
                         sectionKey = sectionKey,
                         subjectId = map["subject_id"] as? String ?: "",
                         subjectTag = map["subject_tag"] as? String ?: "",
@@ -316,16 +328,17 @@ class StudyAndCampusRepository @Inject constructor(
                         priority = map["priority"] as? String ?: "MEDIUM",
                         dueDateEpochMillis = date,
                         dueDateFormatted = map["due_date_formatted"] as? String ?: "",
-                        reminderEnabled = map["reminder_enabled"] as? Boolean ?: true,
+                        reminderEnabled = local?.reminderEnabled ?: (map["reminder_enabled"] as? Boolean ?: true),
                         remind1DayBefore = map["remind_1_day_before"] as? Boolean ?: true,
                         remind2HoursBefore = map["remind_2_hours_before"] as? Boolean ?: true,
-                        isCompleted = map["is_completed"] as? Boolean ?: false,
+                        isCompleted = local?.isCompleted ?: (map["is_completed"] as? Boolean ?: false),
                         isSharedByCrOrTeacher = map["is_shared_by_cr_or_teacher"] as? Boolean ?: false,
-                        isAddedToPersonalList = map["is_added_to_personal_list"] as? Boolean ?: true,
+                        isAddedToPersonalList = local?.isAddedToPersonalList
+                            ?: (map["is_added_to_personal_list"] as? Boolean ?: true),
                         sharedSourceId = map["shared_source_id"] as? String?,
                         authorName = map["author_name"] as? String ?: "Self",
                         isSynced = map["is_synced"] as? Boolean ?: false,
-                        createdAtMillis = System.currentTimeMillis(),
+                        createdAtMillis = local?.createdAtMillis ?: System.currentTimeMillis(),
                         updatedAtMillis = System.currentTimeMillis(),
                         audienceJson = AudienceTarget.fromRemote(map["audience"])?.toJson()
                     )
