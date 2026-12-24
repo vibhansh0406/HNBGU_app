@@ -248,8 +248,8 @@ interface CampusLifeDao {
     @Query("DELETE FROM lost_found_items WHERE id = :id")
     suspend fun deleteLostFoundById(id: String)
 
-    @Query("SELECT * FROM lost_found_contact_requests ORDER BY createdAtMillis DESC")
-    fun observeContactRequests(): Flow<List<LostFoundContactRequestEntity>>
+    @Query("SELECT * FROM lost_found_contact_requests WHERE requesterUid = :uid OR posterUid = :uid ORDER BY createdAtMillis DESC")
+    fun observeContactRequests(uid: String): Flow<List<LostFoundContactRequestEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertContactRequest(request: LostFoundContactRequestEntity)
