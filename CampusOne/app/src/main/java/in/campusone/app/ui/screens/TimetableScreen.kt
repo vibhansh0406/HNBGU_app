@@ -84,6 +84,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -143,8 +144,17 @@ fun TimetableScreen(
     onOpenNotifications: () -> Unit = {},
     onOpenProfile: () -> Unit = {},
     onPublishClassStatus: suspend (String, ClassStatusKind, String?, String?, String?) -> ClassStatusPublishOutcome =
-        { _, _, _, _, _ -> ClassStatusPublishOutcome.FAILED }
+        { _, _, _, _, _ -> ClassStatusPublishOutcome.FAILED },
+    onStartClassStatusSync: () -> Unit = {},
+    onStopClassStatusSync: () -> Unit = {}
 ) {
+    // Foreground-only: the section status is refreshed while this screen is composed,
+    // and the loop stops as soon as it leaves.
+    DisposableEffect(Unit) {
+        onStartClassStatusSync()
+        onDispose { onStopClassStatusSync() }
+    }
+
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var selectedDayOfWeek by rememberSaveable {
         mutableIntStateOf(LocalDate.now(TIMETABLE_CAMPUS_ZONE).dayOfWeek.value)
