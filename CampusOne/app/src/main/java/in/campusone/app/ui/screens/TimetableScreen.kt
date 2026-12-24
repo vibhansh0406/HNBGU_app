@@ -68,6 +68,7 @@ import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Icon
@@ -101,10 +102,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.R
 import `in`.campusone.app.data.local.entity.AcademicCalendarEventEntity
+import `in`.campusone.app.domain.model.ClassStatus
+import `in`.campusone.app.domain.model.ClassStatusKind
+import `in`.campusone.app.domain.model.ClassStatusPublishOutcome
 import `in`.campusone.app.domain.model.TimetableSlot
+import `in`.campusone.app.domain.model.UserRole
 import `in`.campusone.app.domain.usecase.EvaluatedSlot
 import `in`.campusone.app.domain.usecase.SlotLiveState
 import `in`.campusone.app.ui.components.C1EmptyState
@@ -112,14 +118,19 @@ import `in`.campusone.app.ui.components.C1FreshnessNote
 import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.C1StatusChip
 import `in`.campusone.app.ui.components.C1Tone
+import `in`.campusone.app.ui.components.ClassStatusChips
+import `in`.campusone.app.ui.components.ClassStatusSheet
 import `in`.campusone.app.ui.theme.C1Radius
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.viewmodel.CoreUiState
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle as JavaTextStyle
 import java.util.Locale
+
+private val TIMETABLE_CAMPUS_ZONE: ZoneId = ZoneId.of("Asia/Kolkata")
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -130,20 +141,27 @@ fun TimetableScreen(
     isRefreshing: Boolean = false,
     lastSyncedAtMillis: Long = 0L,
     onOpenNotifications: () -> Unit = {},
-    onOpenProfile: () -> Unit = {}
+    onOpenProfile: () -> Unit = {},
+    onPublishClassStatus: suspend (String, ClassStatusKind, String?, String?, String?) -> ClassStatusPublishOutcome =
+        { _, _, _, _, _ -> ClassStatusPublishOutcome.FAILED }
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var selectedDayOfWeek by rememberSaveable {
-        mutableIntStateOf(LocalDate.now().dayOfWeek.value)
+        mutableIntStateOf(LocalDate.now(TIMETABLE_CAMPUS_ZONE).dayOfWeek.value)
     }
 
     val locale = LocalConfiguration.current.locales[0]
-    val today by produceState(initialValue = LocalDate.now()) {
+    val today by produceState(initialValue = LocalDate.now(TIMETABLE_CAMPUS_ZONE)) {
         while (true) {
-            value = LocalDate.now()
+            value = LocalDate.now(TIMETABLE_CAMPUS_ZONE)
             delay(60_000L)
         }
     }
+    // Same role gate as notices publishing: CR, MODERATOR and ADMIN only.
+    val canPublishStatus = uiState.profile.role == UserRole.CR ||
+        uiState.profile.role == UserRole.MODERATOR ||
+        uiState.profile.role == UserRole.ADMIN
+    var statusSheetSlot by remember { mutableStateOf<TimetableSlot?>(null) }
     val todayLabel = remember(today, locale) { today.format(DateTimeFormatter.ofPattern("EEEE, d MMM", locale)) }
     val byDay = remember(uiState.allTimetableSlots) {
         uiState.allTimetableSlots.filter { it.dayOfWeek in 1..7 }
@@ -263,7 +281,14 @@ fun TimetableScreen(
                             }
                         } else {
                             items(uiState.todaySchedule, key = { it.slot.id }) { evaluated ->
-                                TimetableSlotCard(slot = evaluated.slot, evaluated = evaluated)
+                                TimetableSlotCard(
+                                    slot = evaluated.slot,
+                                    evaluated = evaluated,
+                                    status = uiState.todayClassStatuses[evaluated.slot.id],
+                                    onEditStatus = if (canPublishStatus && evaluated.slot.dayOfWeek == today.dayOfWeek.value) {
+                                        { statusSheetSlot = evaluated.slot }
+                                    } else null
+                                )
                             }
                         }
                     } else if (selectedTab == 1) {
@@ -284,7 +309,14 @@ fun TimetableScreen(
                                     )
                                 }
                                 items(slots, key = { "schedule_" + it.id }) { slot ->
-                                    TimetableSlotCard(slot = slot, evaluated = null)
+                                    TimetableSlotCard(
+                                        slot = slot,
+                                        evaluated = null,
+                                        status = uiState.todayClassStatuses[slot.id],
+                                        onEditStatus = if (canPublishStatus && slot.dayOfWeek == today.dayOfWeek.value) {
+                                            { statusSheetSlot = slot }
+                                        } else null
+                                    )
                                 }
                             }
                         }
@@ -321,7 +353,14 @@ fun TimetableScreen(
                             }
                         } else {
                             items(daySlots, key = { it.id }) { slot ->
-                                TimetableSlotCard(slot = slot, evaluated = null)
+                                TimetableSlotCard(
+                                    slot = slot,
+                                    evaluated = null,
+                                    status = uiState.todayClassStatuses[slot.id],
+                                    onEditStatus = if (canPublishStatus && slot.dayOfWeek == today.dayOfWeek.value) {
+                                        { statusSheetSlot = slot }
+                                    } else null
+                                )
                             }
                         }
                     } else {
@@ -369,6 +408,25 @@ fun TimetableScreen(
             }
         }
     }
+
+    val sheetSlot = statusSheetSlot
+    if (sheetSlot != null && canPublishStatus && sheetSlot.dayOfWeek == today.dayOfWeek.value) {
+        val sheetStatus = uiState.todayClassStatuses[sheetSlot.id]
+        val changedByLabel = when {
+            sheetStatus == null || sheetStatus.createdBy.isBlank() -> null
+            sheetStatus.createdBy == uiState.profile.uid && uiState.profile.name.isNotBlank() ->
+                uiState.profile.name
+            else -> stringResource(R.string.class_status_changed_by_cr)
+        }
+        ClassStatusSheet(
+            status = sheetStatus,
+            onSelect = { kind, newRoom, newStartTime, note ->
+                onPublishClassStatus(sheetSlot.id, kind, newRoom, newStartTime, note)
+            },
+            onDismiss = { statusSheetSlot = null },
+            changedByLabel = changedByLabel
+        )
+    }
 }
 
 private const val CALENDAR_PAGE_COUNT = 1200
@@ -404,10 +462,10 @@ private fun AcademicCalendarMonthGrid(
     scopeLabel: String
 ) {
     val locale = Locale.getDefault()
-    val today by produceState(initialValue = LocalDate.now()) {
+    val today by produceState(initialValue = LocalDate.now(TIMETABLE_CAMPUS_ZONE)) {
         while (true) {
             delay(60_000)
-            value = LocalDate.now()
+            value = LocalDate.now(TIMETABLE_CAMPUS_ZONE)
         }
     }
     val baseMonth = remember { YearMonth.from(today) }
@@ -1058,12 +1116,30 @@ private fun EmptySchedule(
 }
 
 @Composable
-private fun TimetableSlotCard(slot: TimetableSlot, evaluated: EvaluatedSlot?) {
+internal fun TimetableSlotCard(
+    slot: TimetableSlot,
+    evaluated: EvaluatedSlot?,
+    status: ClassStatus? = null,
+    onEditStatus: (() -> Unit)? = null
+) {
     val scheme = MaterialTheme.colorScheme
     val live = evaluated?.state == SlotLiveState.ONGOING
     val next = evaluated?.state == SlotLiveState.UP_NEXT
+    val cancelled = status?.kind == ClassStatusKind.CANCELLED
     val ink = if (live) scheme.onPrimary else scheme.onSurface
     val secondary = if (live) scheme.onPrimary else scheme.onSurfaceVariant
+    val dimmedTime = if (live) scheme.onPrimary else secondary.copy(alpha = 0.6f)
+    val startColor = when {
+        cancelled -> dimmedTime
+        next -> scheme.primary
+        else -> ink
+    }
+    val timeDecoration = if (cancelled) TextDecoration.LineThrough else null
+    val effectiveRoom = if (status != null && status.kind == ClassStatusKind.ROOM_CHANGED) {
+        status.newRoom?.takeIf { it.isNotBlank() } ?: slot.roomNumber
+    } else {
+        slot.roomNumber
+    }
     val stacked = LocalDensity.current.fontScale > 1.2f || slot.startTime.length > 5 || slot.endTime.length > 5
     C1SurfaceCard(
         containerColor = if (live) scheme.primary else scheme.surface,
@@ -1076,25 +1152,50 @@ private fun TimetableSlotCard(slot: TimetableSlot, evaluated: EvaluatedSlot?) {
             if (!stacked) {
                 Column(Modifier.widthIn(min = 64.dp), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
                     Text(slot.startTime, style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold, color = if (next) scheme.primary else ink)
-                    Text(slot.endTime, style = MaterialTheme.typography.bodyMedium, color = secondary)
+                        fontWeight = FontWeight.SemiBold, color = startColor,
+                        textDecoration = timeDecoration)
+                    Text(slot.endTime, style = MaterialTheme.typography.bodyMedium,
+                        color = if (cancelled) dimmedTime else secondary,
+                        textDecoration = timeDecoration)
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
                 if (stacked) Text(stringResource(R.string.att2_time_range, slot.startTime, slot.endTime),
-                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = ink)
+                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                    color = if (cancelled) dimmedTime else ink, textDecoration = timeDecoration)
                 Text(slot.subjectName, style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold, color = ink)
-                val details = listOf(slot.roomNumber, slot.subjectCode).filter { it.isNotBlank() }
+                val details = listOf(effectiveRoom, slot.subjectCode).filter { it.isNotBlank() }
                 if (details.isNotEmpty()) {
                     Row(verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                        if (slot.roomNumber.isNotBlank()) Icon(Icons.Default.Place, null,
+                        if (effectiveRoom.isNotBlank()) Icon(Icons.Default.Place, null,
                             tint = secondary, modifier = Modifier.size(16.dp))
                         Text(details.joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = secondary)
                     }
                 }
-                if (evaluated != null) SlotStateChip(evaluated)
+                if (status != null) {
+                    ClassStatusChips(
+                        status = status,
+                        fallbackRoom = slot.roomNumber,
+                        fallbackTime = slot.startTime
+                    )
+                }
+                if (evaluated != null && !cancelled && status?.kind != ClassStatusKind.DELAYED) {
+                    SlotStateChip(evaluated)
+                }
+            }
+            if (onEditStatus != null) {
+                IconButton(
+                    onClick = onEditStatus,
+                    modifier = Modifier.align(Alignment.CenterVertically)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.MoreVert,
+                        contentDescription = stringResource(R.string.class_status_pick_title),
+                        tint = secondary
+                    )
+                }
             }
         }
     }

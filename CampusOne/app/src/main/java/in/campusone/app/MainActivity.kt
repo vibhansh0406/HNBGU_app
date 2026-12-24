@@ -765,7 +765,8 @@ fun CampusOneRoot(
                                 onOpenProfile = {
                                     pendingMoreScreen = MoreSubScreen.PROFILE
                                     currentTab = BottomNavTab.MORE
-                                }
+                                },
+                                onPublishClassStatus = coreViewModel::publishClassStatus
                                 )
                                 BottomNavTab.NOTICES -> if (!appConfig.featureNotices && !isStaff) {
                                     FeatureUnavailableScreen(stringResource(R.string.nav_notices))

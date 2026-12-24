@@ -97,6 +97,9 @@ import `in`.campusone.app.domain.usecase.HomePlan
 import `in`.campusone.app.domain.usecase.AgendaEntry
 import java.util.Date
 import java.time.LocalDate
+import java.time.ZoneId
+
+private val HOME_CAMPUS_ZONE: ZoneId = ZoneId.of("Asia/Kolkata")
 
 @Composable
 fun HomeScreen(
@@ -119,17 +122,31 @@ fun HomeScreen(
 ) {
     val ws = windowSize
     val owner = LocalLifecycleOwner.current
-    var now by remember { mutableStateOf(ZonedDateTime.now()) }
+    var now by remember { mutableStateOf(ZonedDateTime.now(HOME_CAMPUS_ZONE)) }
     LaunchedEffect(owner) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
-                now = ZonedDateTime.now()
+                now = ZonedDateTime.now(HOME_CAMPUS_ZONE)
                 delay(60_000L - System.currentTimeMillis() % 60_000L)
             }
         }
     }
-    val plan = remember(uiState.profile, uiState.allTimetableSlots, assignments, exams, now) {
-        HomePlan.build(uiState.profile, uiState.allTimetableSlots, assignments, exams, now)
+    val plan = remember(
+        uiState.profile,
+        uiState.allTimetableSlots,
+        uiState.todayClassStatuses,
+        assignments,
+        exams,
+        now
+    ) {
+        HomePlan.build(
+            uiState.profile,
+            uiState.allTimetableSlots,
+            assignments,
+            exams,
+            now,
+            uiState.todayClassStatuses
+        )
     }
     val upcoming = remember(campusEvents, now) {
         val cutoff = now.toInstant().toEpochMilli()
@@ -160,7 +177,8 @@ fun HomeScreen(
                     uiState = uiState.copy(nextClass = plan.next, todaySchedule = plan.today),
                     onOpenTimetable = onOpenTimetable,
                     modifier = Modifier,
-                    minuteOfDay = now.hour * 60f + now.minute
+                    minuteOfDay = now.hour * 60f + now.minute,
+                    cancelledNext = plan.cancelledNext
                 )
             }
             val study: @Composable () -> Unit = {

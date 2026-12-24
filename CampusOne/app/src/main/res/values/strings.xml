@@ -1358,4 +1358,23 @@
     <string name="update_verify_failed">APK verification failed.</string>
     <string name="update_install_start_failed">Could not start installation.</string>
     <string name="update_install_failed">Android could not complete the installation (status %1$d).</string>
+    <string name="class_status_cancelled">Cancelled</string>
+    <string name="class_status_room_changed">Room changed to %1$s</string>
+    <string name="class_status_delayed">Delayed to %1$s</string>
+    <string name="class_status_pick_title">Update class status</string>
+    <string name="class_status_note_label">Note (optional)</string>
+    <string name="class_status_pending_sync">Pending sync</string>
+    <string name="class_status_changed_by">Changed by %1$s</string>
+    <string name="class_status_changed_by_cr">Class representative</string>
+    <string name="class_status_new_room_label">New room</string>
+    <string name="class_status_new_time_label">New start time (HH:mm)</string>
+    <string name="class_status_room_changed_option">Room changed</string>
+    <string name="class_status_delayed_option">Delayed</string>
+    <string name="class_status_confirm">Update class</string>
+    <string name="class_status_close">Close</string>
+    <string name="class_status_invalid_time">Use 24-hour time, like 10:30</string>
+    <string name="class_status_room_required">Enter the new room</string>
+    <string name="class_status_publish_failed">Could not update. Try again.</string>
+    <string name="class_status_next_cancelled">%1$s at %2$s is cancelled</string>
+    <string name="class_status_note_count">%1$d/200</string>
 </resources>
