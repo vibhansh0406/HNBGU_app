@@ -9,7 +9,7 @@ BEFORE doing ANY work, you MUST:
 - Dev: open `CampusOne/` in Android Studio.
 - Build: `cd CampusOne && ./gradlew :app:assembleDebug`
 - Lint: `cd CampusOne && ./gradlew :app:lintDebug`
-- No package.json exists in this repository; npm commands are not applicable. Use GitHub Actions for build verification where Gradle is unavailable.
+- Root `package.json` is for the Playwright website test harness only; Android builds use Gradle. Use GitHub Actions for build verification where Gradle is unavailable.
 
 ## Non-Negotiables
 - No placeholder code. No unsolicited features.

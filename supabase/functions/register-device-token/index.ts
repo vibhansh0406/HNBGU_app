@@ -47,6 +47,23 @@ serve(async (req) => {
       });
     }
 
+    // One device token must belong to one account. Deactivate any previous
+    // user's row for this token before registering the current user, so a
+    // shared/resold device stops receiving the old student's pushes.
+    const { error: deactivateError } = await supabase
+      .from("device_tokens")
+      .update({ is_active: false, updated_at: Date.now() })
+      .eq("fcm_token", fcm_token)
+      .neq("user_id", userId);
+
+    if (deactivateError) {
+      console.error("Token deactivation error:", deactivateError);
+      return new Response(JSON.stringify({ ok: false, error: "Database error" }), {
+        status: 500,
+        headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
+      });
+    }
+
     // Upsert the device token (RLS ensures user can only manage their own tokens)
     const { error: dbError } = await supabase
       .from("device_tokens")

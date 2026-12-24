@@ -1280,7 +1280,8 @@ on conflict (id) do nothing;
 
 drop policy if exists "campusone_storage_read" on storage.objects;
 create policy "campusone_storage_read" on storage.objects
-  for select using (bucket_id = 'study-resources');
+  for select to authenticated
+  using (bucket_id = 'study-resources');
 
 drop policy if exists "campusone_storage_insert" on storage.objects;
 create policy "campusone_storage_insert" on storage.objects
