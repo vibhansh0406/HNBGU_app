@@ -10,6 +10,20 @@ on:
         description: "Semver release tag to publish"
         required: true
         type: string
+      version_code:
+        description: "Optional versionCode override (must be >= the tag-derived code)"
+        required: false
+        type: string
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Semver release tag to publish, e.g. v1.3.0"
+        required: true
+        type: string
+      version_code:
+        description: "Optional versionCode override (must be >= the tag-derived code)"
+        required: false
+        type: string
 
 permissions:
   contents: write
@@ -73,6 +87,23 @@ jobs:
           # without it the in-app update popup never fires for v1.1.5 installs.
           # Must match announce-release.yml exactly.
           VERSION_CODE=$((3000000 + MAJOR_NUM * 1000000 + MINOR_NUM * 1000 + PATCH_NUM))
+          # Optional override: lets a release keep its version name while shipping a
+          # higher versionCode. versionCode is the only value the in-app update gate
+          # compares, so a rebuilt release without this can never reach existing installs.
+          OVERRIDE="${{ inputs.version_code }}"
+          if [ -z "$OVERRIDE" ]; then
+            # Tag pushes have no inputs; a repository variable lets them carry an
+            # override too, so a re-tagged rebuild keeps its bumped versionCode.
+            OVERRIDE="${{ vars.RELEASE_VERSION_CODE_OVERRIDE }}"
+          fi
+          if [ -n "$OVERRIDE" ]; then
+            [[ "$OVERRIDE" =~ ^[0-9]+$ ]] || { echo "::error::version_code override must be numeric"; exit 1; }
+            if (( OVERRIDE < VERSION_CODE )); then
+              echo "::error::version_code override ($OVERRIDE) must be >= the tag-derived code ($VERSION_CODE)"
+              exit 1
+            fi
+            VERSION_CODE="$OVERRIDE"
+          fi
           {
             echo "VERSION_NAME=$VERSION_NAME"
             echo "VERSION_CODE=$VERSION_CODE"
