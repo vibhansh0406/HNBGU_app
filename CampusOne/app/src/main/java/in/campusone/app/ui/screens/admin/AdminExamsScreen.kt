@@ -47,6 +47,7 @@ import `in`.campusone.app.ui.viewmodel.AdminViewModel
 import `in`.campusone.app.ui.viewmodel.AdminViewModel.AdminUiState
 import java.text.SimpleDateFormat
 import java.util.Date
+import androidx.compose.ui.res.stringResource
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -68,7 +69,7 @@ fun AdminExamsScreen(
     Scaffold(
         topBar = {
             C1AppBar(
-                title = "Manage Exams",
+                title = stringResource(R.string.admin_manage_exams),
                 onBack = onBack
             )
         },
@@ -83,7 +84,7 @@ fun AdminExamsScreen(
                 venue = ""
                 showDialog = true
             }) {
-                Icon(Icons.Default.Add, contentDescription = "Add Exam")
+                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.adm_add_exam))
             }
         }
     ) { padding ->
@@ -125,10 +126,10 @@ fun AdminExamsScreen(
                                 venue = exam.roomOrCenter
                                 showDialog = true
                             }) {
-                                Icon(Icons.Default.Edit, contentDescription = "Edit")
+                                Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.community_edit))
                             }
                             IconButton(onClick = { viewModel.deleteExam(exam.id) }) {
-                                Icon(Icons.Default.Delete, contentDescription = "Delete")
+                                Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.community_delete))
                             }
                         }
                     }
@@ -201,42 +202,42 @@ private fun ExamDialog(
                 C1TextField(
                     value = subjectCode,
                     onValueChange = onSubjectCodeChange,
-                    label = "Subject Code",
+                    label = stringResource(R.string.study_field_subject_code),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 C1TextField(
                     value = subjectName,
                     onValueChange = onSubjectNameChange,
-                    label = "Subject Name",
+                    label = stringResource(R.string.study_field_subject_name),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 C1TextField(
                     value = examTitle,
                     onValueChange = onExamTitleChange,
-                    label = "Exam Title",
+                    label = stringResource(R.string.adm_field_exam_title),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 C1TextField(
                     value = examDate,
                     onValueChange = onExamDateChange,
-                    label = "Date (YYYY-MM-DD)",
+                    label = stringResource(R.string.adm_field_date),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 C1TextField(
                     value = examTime,
                     onValueChange = onExamTimeChange,
-                    label = "Time",
+                    label = stringResource(R.string.adm_field_time),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 C1TextField(
                     value = venue,
                     onValueChange = onVenueChange,
-                    label = "Venue / Hall",
+                    label = stringResource(R.string.adm_field_venue),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -244,7 +245,7 @@ private fun ExamDialog(
         },
         confirmButton = {
             C1Button(
-                text = "Save",
+                text = stringResource(R.string.assignment_save),
                 onClick = onSave,
                 intent = C1ButtonIntent.PRIMARY,
                 enabled = subjectCode.isNotBlank() && subjectName.isNotBlank(),
@@ -253,7 +254,7 @@ private fun ExamDialog(
         },
         dismissButton = {
             C1Button(
-                text = "Cancel",
+                text = stringResource(R.string.action_cancel),
                 onClick = onDismiss,
                 intent = C1ButtonIntent.GHOST,
                 modifier = Modifier.fillMaxWidth()

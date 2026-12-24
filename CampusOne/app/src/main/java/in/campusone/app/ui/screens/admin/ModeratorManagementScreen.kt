@@ -69,7 +69,7 @@ fun ModeratorManagementScreen(
                 title = { Text("Manage Moderators") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
                     }
                 }
             )
@@ -82,7 +82,7 @@ fun ModeratorManagementScreen(
                     editScope = ""
                     showDialog = true
                 }) {
-                    Icon(Icons.Default.Add, contentDescription = "Add Moderator")
+                    Icon(Icons.Default.Add, contentDescription = stringResource(R.string.adm_add_moderator))
                 }
             }
         }
@@ -174,13 +174,13 @@ fun ModeratorManagementScreen(
             if (unscoped.isNotEmpty()) {
                 Column {
                     Text(
-                        text = "Approved • HNBGU publishing enabled",
+                        text = stringResource(R.string.adm_approved_publishing),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.primary
                     )
                     Text(
-                        text = "These approved Moderators can already publish across HNBGU. The legacy course-scope field is optional metadata.",
+                        text = stringResource(R.string.adm_moderators_note),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -242,7 +242,7 @@ fun ModeratorManagementScreen(
 
             if (approved.isEmpty() && pending.isEmpty()) {
                 Text(
-                    text = "No moderators yet. Appoint your first department moderator.",
+                    text = stringResource(R.string.adm_moderators_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 24.dp)
@@ -322,11 +322,11 @@ private fun ModeratorRow(
                         )
                         if (mod.role == UserRole.MODERATOR) {
                             IconButton(onClick = onRevoke) {
-                                Icon(Icons.Default.Delete, contentDescription = "Revoke moderator")
+                                Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.adm_revoke_moderator))
                             }
                         }
                         IconButton(onClick = { onEdit?.invoke() }) {
-                            Icon(Icons.Default.Edit, contentDescription = "Edit")
+                            Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.community_edit))
                         }
                     }
                 }

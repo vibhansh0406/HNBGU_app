@@ -52,6 +52,7 @@ import java.io.File
 import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
+import `in`.campusone.app.R
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 @Singleton
@@ -610,7 +611,7 @@ class StudyAndCampusRepository @Inject constructor(
                 check(published) { "Study material could not be published" }
                 if (saved.isApprovedByCr && isAdmin) {
                     supabaseSync.sendPushNotification(
-                        title = "New study material: ${saved.title}",
+                        title = context.getString(R.string.notif_new_study_material, saved.title),
                         body = "${saved.subjectName} • ${saved.category}",
                         category = "study_material",
                         targetType = "STUDY_MATERIAL",

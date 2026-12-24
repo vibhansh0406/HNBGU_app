@@ -29,6 +29,7 @@ import `in`.campusone.app.data.local.HnbguSeedData
 import `in`.campusone.app.domain.model.TimetableSlot
 import `in`.campusone.app.domain.usecase.TimetableEngine
 import java.time.LocalDateTime
+import `in`.campusone.app.R
 
 class NextClassWidget : GlanceAppWidget() {
 
@@ -103,7 +104,7 @@ class NextClassWidget : GlanceAppWidget() {
                 )
             } else {
                 Text(
-                    text = "No classes left today",
+                    text = context.getString(R.string.widget_no_classes_left),
                     style = TextStyle(
                         color = GlanceTheme.colors.onPrimaryContainer,
                         fontSize = 14.sp,

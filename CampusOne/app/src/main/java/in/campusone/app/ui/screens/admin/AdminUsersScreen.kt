@@ -51,6 +51,8 @@ import `in`.campusone.app.data.repository.UserAttendanceRow
 import `in`.campusone.app.domain.model.UserRole
 import `in`.campusone.app.ui.viewmodel.AdminViewModel
 import `in`.campusone.app.ui.viewmodel.AdminViewModel.AdminUiState
+import androidx.compose.ui.res.stringResource
+import `in`.campusone.app.R
 import `in`.campusone.app.ui.theme.extendedColors
 
 private val assignableRoles = listOf(
@@ -83,12 +85,12 @@ fun AdminUsersScreen(
                 title = { Text("Users & Roles") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
                     }
                 },
                 actions = {
                     IconButton(onClick = { viewModel.refreshRemoteData() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh")
+                        Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.action_refresh))
                     }
                 }
             )
@@ -249,7 +251,7 @@ private fun RoleRequestCard(
                 fontWeight = FontWeight.SemiBold
             )
             Text(
-                text = "Requests ${request.requestedRole.name}" +
+                text = stringResource(R.string.adm_requests_role, request.requestedRole.name) +
                     if (request.note.isBlank()) "" else " • ${request.note}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -350,7 +352,7 @@ private fun UserDialog(
 
                 HorizontalDivider()
 
-                Text(text = "Role", style = MaterialTheme.typography.labelLarge)
+                Text(text = stringResource(R.string.adm_role), style = MaterialTheme.typography.labelLarge)
                 if (locked) {
                     Text(
                         text = if (isOwner) "Owner account — always ADMIN" else "You cannot change your own role",
@@ -371,16 +373,16 @@ private fun UserDialog(
 
                 HorizontalDivider()
 
-                Text(text = "Attendance", style = MaterialTheme.typography.labelLarge)
+                Text(text = stringResource(R.string.nav_attendance), style = MaterialTheme.typography.labelLarge)
                 if (attendanceUserId != user.uid) {
                     Text(
-                        text = "Loading...",
+                        text = stringResource(R.string.adm_loading),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 } else if (attendanceRows.isEmpty()) {
                     Text(
-                        text = "No attendance records yet.",
+                        text = stringResource(R.string.adm_attendance_empty),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

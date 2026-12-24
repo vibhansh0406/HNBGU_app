@@ -269,7 +269,7 @@ private fun CreateEventDialog(
     C1Dialog(
         title = stringResource(R.string.campus_event_propose),
         onDismiss = onDismiss,
-        confirmLabel = "Create",
+        confirmLabel = stringResource(R.string.action_create),
         onConfirm = {
             if (clubs.isNotEmpty() && title.isNotBlank() && venue.isNotBlank()) {
                 val club = clubs[clubIndex.coerceIn(0, clubs.lastIndex)]
@@ -565,7 +565,7 @@ private fun AddLostFoundDialog(
     C1Dialog(
         title = stringResource(R.string.campus_report_item),
         onDismiss = onDismiss,
-        confirmLabel = "Submit",
+        confirmLabel = stringResource(R.string.action_submit),
         onConfirm = {
             if (title.isNotBlank() && location.isNotBlank() && contact.isNotBlank()) {
                 onSubmit(type, category.uppercase(), title.trim(), desc.trim(), location.trim(), contact.trim(), photoUri)
@@ -858,7 +858,7 @@ private fun SuggestCorrectionDialog(
     C1Dialog(
         title = stringResource(R.string.campus_suggest_correction_action),
         onDismiss = onDismiss,
-        confirmLabel = "Submit",
+        confirmLabel = stringResource(R.string.action_submit),
         onConfirm = { if (change.isNotBlank()) onSubmit(change.trim()) },
         content = {
             Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
