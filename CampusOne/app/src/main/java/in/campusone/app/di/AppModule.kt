@@ -171,6 +171,13 @@ object AppModule {
         }
     }
 
+    val MIGRATION_9_10 = object : Migration(9, 10) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE attendance_logs ADD COLUMN ownerId TEXT NOT NULL DEFAULT ''")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_attendance_logs_ownerId ON attendance_logs(ownerId)")
+        }
+    }
+
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): CampusOneDatabase {
@@ -179,7 +186,15 @@ object AppModule {
             CampusOneDatabase::class.java,
             "campusone_offline.db"
         )
-            .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+            .addMigrations(
+                MIGRATION_3_4,
+                MIGRATION_4_5,
+                MIGRATION_5_6,
+                MIGRATION_6_7,
+                MIGRATION_7_8,
+                MIGRATION_8_9,
+                MIGRATION_9_10
+            )
             // Versions 1-2 predate schema tracking (pre-launch builds), so only those
             // may reset the local DB. Every shipped version from 3 onward has an
             // explicit, data-preserving migration. A BLANKET fallback would wipe

@@ -135,7 +135,17 @@ class CoreViewModel @Inject constructor(
         val resolvedUid = uid ?: authManager.currentUserId() ?: return
         val email = sessionEmail ?: authManager.currentUserEmail()
         val isOwner = email?.equals(CoreCampusRepository.OWNER_EMAIL, ignoreCase = true) == true
-        val local = prefs.userProfile.first()
+        var local = prefs.userProfile.first()
+        if (local.uid.isNotBlank() && local.uid != resolvedUid) {
+            // A different Google account is signing in on this device. Never let
+            // the previous student's Room rows or preferences reach the new one.
+            repository.clearAccountScopedData()
+            local = UserProfile()
+        } else {
+            // Same account (or a fresh install): claim rows written before the
+            // ownerId column existed.
+            repository.claimLegacyAttendance(resolvedUid)
+        }
         val resolvedEmail = email?.takeIf { it.isNotBlank() } ?: local.email
         val localBelongsToAccount = local.uid == resolvedUid
         val localProfileIsComplete = localBelongsToAccount &&
