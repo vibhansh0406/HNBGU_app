@@ -41,7 +41,9 @@ import `in`.campusone.app.data.sync.SyncPolicy
 import `in`.campusone.app.data.sync.SyncStateStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
@@ -51,6 +53,7 @@ import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
 
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 @Singleton
 class StudyAndCampusRepository @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -122,6 +125,13 @@ class StudyAndCampusRepository @Inject constructor(
             null
         }
         if (studyGate != null && studyGate.shouldDownload) {
+            // Snapshot local user state before remote upserts so completion,
+            // bookmarks and offline files are not reset by a sync.
+            val localAssignments = studyDao.getAllAssignmentsSnapshot().associateBy { it.id }
+            val localSyllabus = studyDao.getAllSyllabusSnapshot().associateBy { it.id }
+            val localResources = studyDao.getAllResourcesSnapshot().associateBy { it.id }
+            val localEvents = campusLifeDao.getAllEventsSnapshot().associateBy { it.id }
+            val localLostFound = campusLifeDao.getAllLostFoundSnapshot().associateBy { it.id }
             val failuresBefore = supabaseSync.downloadFailureCount()
             val remoteExams = supabaseSync.downloadExams(sectionKey)
                 .distinctBy { it["id"] }
@@ -161,15 +171,16 @@ class StudyAndCampusRepository @Inject constructor(
                 }
             if (remoteSyllabus.isNotEmpty()) {
                 studyDao.upsertSyllabusTopics(remoteSyllabus.map { map ->
+                    val id = map["id"] as? String ?: "syllabus_${System.currentTimeMillis()}"
                     SyllabusTopicEntity(
-                        id = map["id"] as? String ?: "syllabus_${System.currentTimeMillis()}",
+                        id = id,
                         sectionKey = sectionKey,
                         subjectId = map["subject_id"] as? String ?: "",
                         subjectName = map["subject_name"] as? String ?: "",
                         unitNumber = (map["unit_number"] as? Number)?.toInt() ?: 1,
                         unitTitle = map["unit_title"] as? String ?: "Unit ${map["unit_number"] ?: 1}",
                         topicTitle = map["topic_title"] as? String ?: "",
-                        isCompleted = false,
+                        isCompleted = localSyllabus[id]?.isCompleted ?: false,
                         publishedByCrOrTeacher = map["is_official"] as? Boolean ?: true,
                         updatedAtMillis = (map["updated_at"] as? Number)?.toLong() ?: System.currentTimeMillis()
                     )
@@ -189,8 +200,10 @@ class StudyAndCampusRepository @Inject constructor(
                 }
             if (remoteResources.isNotEmpty()) {
                 studyDao.upsertResources(remoteResources.map { map ->
+                    val id = map["id"] as? String ?: "res_${System.currentTimeMillis()}"
+                    val local = localResources[id]
                     StudyResourceEntity(
-                        id = map["id"] as? String ?: "res_${System.currentTimeMillis()}",
+                        id = id,
                         sectionKey = sectionKey,
                         subjectId = map["subject_id"] as? String ?: "",
                         subjectName = map["subject_name"] as? String ?: "",
@@ -200,13 +213,15 @@ class StudyAndCampusRepository @Inject constructor(
                         examYear = (map["exam_year"] as? Number)?.toInt() ?: 2025,
                         fileUrl = map["file_url"] as? String ?: "",
                         fileHash = map["file_hash"] as? String ?: "",
+                        localFilePath = local?.localFilePath,
                         fileType = map["file_type"] as? String ?: "PDF",
                         fileSizeBytes = (map["file_size_bytes"] as? Number)?.toLong() ?: 0L,
                         uploaderUid = map["uploader_uid"] as? String ?: "",
                         uploaderName = map["uploader_name"] as? String ?: "Student",
                         showUploaderName = map["show_uploader_name"] as? Boolean ?: true,
                         upvotes = (map["upvotes"] as? Number)?.toInt() ?: 0,
-                        isBookmarkedOffline = false,
+                        isUpvotedByMe = local?.isUpvotedByMe ?: false,
+                        isBookmarkedOffline = local?.isBookmarkedOffline ?: false,
                         reportCount = (map["report_count"] as? Number)?.toInt() ?: 0,
                         isFlagged = map["is_flagged"] as? Boolean ?: false,
                         isHidden = map["is_hidden"] as? Boolean ?: false,
@@ -229,8 +244,10 @@ class StudyAndCampusRepository @Inject constructor(
                 campusLifeDao.upsertEvents(remoteEvents.map { map ->
                     val epoch = (map["event_epoch_millis"] as? Number)?.toLong()
                         ?: System.currentTimeMillis()
+                    val id = map["id"] as? String ?: "event_${System.currentTimeMillis()}"
+                    val local = localEvents[id]
                     CampusEventEntity(
-                        id = map["id"] as? String ?: "event_${System.currentTimeMillis()}",
+                        id = id,
                         collegeId = map["college_id"] as? String ?: collegeId,
                         clubId = map["club_id"] as? String ?: "",
                         clubName = "Campus Event",
@@ -242,6 +259,8 @@ class StudyAndCampusRepository @Inject constructor(
                         goingCount = (map["going_count"] as? Number)?.toInt() ?: 0,
                         interestedCount = (map["interested_count"] as? Number)?.toInt() ?: 0,
                         notGoingCount = (map["not_going_count"] as? Number)?.toInt() ?: 0,
+                        myRsvpStatus = local?.myRsvpStatus ?: "NONE",
+                        reminderLeadMinutes = local?.reminderLeadMinutes ?: 60,
                         isApproved = map["is_approved"] as? Boolean ?: true,
                         isFlagged = map["is_flagged"] as? Boolean ?: false,
                         reportCount = (map["report_count"] as? Number)?.toInt() ?: 0,
@@ -262,6 +281,7 @@ class StudyAndCampusRepository @Inject constructor(
                     val itemId = row["id"] as? String ?: return@mapNotNull null
                     val createdAt = (row["created_at"] as? Number)?.toLong() ?: System.currentTimeMillis()
                     val resolved = row["is_resolved"] as? Boolean ?: false
+                    val local = localLostFound[itemId]
                     LostFoundEntity(
                         id = itemId,
                         collegeId = row["college_id"] as? String ?: collegeId,
@@ -269,18 +289,18 @@ class StudyAndCampusRepository @Inject constructor(
                         category = row["category"] as? String ?: "OTHER",
                         itemTitle = row["title"] as? String ?: "",
                         description = row["description"] as? String ?: "",
-                        photoUri = null,
+                        photoUri = local?.photoUri,
                         location = row["location"] as? String ?: "",
-                        dateFormatted = "Posted recently",
+                        dateFormatted = local?.dateFormatted ?: "Posted recently",
                         posterUid = row["poster_uid"] as? String ?: "",
                         posterName = row["poster_name"] as? String ?: "Campus member",
-                        preferredContactMethod = "",
+                        preferredContactMethod = local?.preferredContactMethod ?: "",
                         status = if (resolved) "RESOLVED" else "OPEN",
                         isResolved = resolved,
-                        isArchived = false,
+                        isArchived = local?.isArchived ?: false,
                         isHidden = row["is_hidden"] as? Boolean ?: false,
                         reportCount = (row["report_count"] as? Number)?.toInt() ?: 0,
-                        isFlagged = false,
+                        isFlagged = local?.isFlagged ?: false,
                         createdAtMillis = createdAt
                     )
                 }
@@ -303,8 +323,10 @@ class StudyAndCampusRepository @Inject constructor(
                 studyDao.upsertAssignments(remoteAssignments.mapNotNull { map ->
                     val date = (map["due_date_epoch_millis"] as? Number)?.toLong()?.takeIf { it > 0 }
                         ?: return@mapNotNull null
+                    val id = map["id"] as? String ?: "assign_${System.currentTimeMillis()}"
+                    val local = localAssignments[id]
                     AssignmentEntity(
-                        id = map["id"] as? String ?: "assign_${System.currentTimeMillis()}",
+                        id = id,
                         sectionKey = sectionKey,
                         subjectId = map["subject_id"] as? String ?: "",
                         subjectTag = map["subject_tag"] as? String ?: "",
@@ -313,16 +335,17 @@ class StudyAndCampusRepository @Inject constructor(
                         priority = map["priority"] as? String ?: "MEDIUM",
                         dueDateEpochMillis = date,
                         dueDateFormatted = map["due_date_formatted"] as? String ?: "",
-                        reminderEnabled = map["reminder_enabled"] as? Boolean ?: true,
+                        reminderEnabled = local?.reminderEnabled ?: (map["reminder_enabled"] as? Boolean ?: true),
                         remind1DayBefore = map["remind_1_day_before"] as? Boolean ?: true,
                         remind2HoursBefore = map["remind_2_hours_before"] as? Boolean ?: true,
-                        isCompleted = map["is_completed"] as? Boolean ?: false,
+                        isCompleted = local?.isCompleted ?: (map["is_completed"] as? Boolean ?: false),
                         isSharedByCrOrTeacher = map["is_shared_by_cr_or_teacher"] as? Boolean ?: false,
-                        isAddedToPersonalList = map["is_added_to_personal_list"] as? Boolean ?: true,
+                        isAddedToPersonalList = local?.isAddedToPersonalList
+                            ?: (map["is_added_to_personal_list"] as? Boolean ?: true),
                         sharedSourceId = map["shared_source_id"] as? String?,
                         authorName = map["author_name"] as? String ?: "Self",
                         isSynced = map["is_synced"] as? Boolean ?: false,
-                        createdAtMillis = System.currentTimeMillis(),
+                        createdAtMillis = local?.createdAtMillis ?: System.currentTimeMillis(),
                         updatedAtMillis = System.currentTimeMillis(),
                         audienceJson = AudienceTarget.fromRemote(map["audience"])?.toJson()
                     )
@@ -681,7 +704,11 @@ class StudyAndCampusRepository @Inject constructor(
     suspend fun moderateDeleteResource(id: String) = studyDao.deleteResourceByCr(id)
     suspend fun moderateDismissReport(id: String) = studyDao.dismissReportByCr(id)
 
-    fun observeAssignments(): Flow<List<AssignmentEntity>> = studyDao.observeAssignments()
+    fun observeAssignments(): Flow<List<AssignmentEntity>> =
+        prefs.userProfile
+            .map { it.sectionKey }
+            .distinctUntilChanged()
+            .flatMapLatest { sectionKey -> studyDao.observeAssignments(sectionKey) }
 
     suspend fun saveAssignment(
         id: String? = null,
@@ -756,8 +783,17 @@ class StudyAndCampusRepository @Inject constructor(
     suspend fun deleteAssignment(id: String) =
         studyDao.deleteAssignment(id)
 
-    fun observeExams(): Flow<List<ExamEntity>> = studyDao.observeExams()
-    fun observeSyllabusTopics(): Flow<List<SyllabusTopicEntity>> = studyDao.observeSyllabusTopics()
+    fun observeExams(): Flow<List<ExamEntity>> =
+        prefs.userProfile
+            .map { it.sectionKey }
+            .distinctUntilChanged()
+            .flatMapLatest { sectionKey -> studyDao.observeExams(sectionKey) }
+
+    fun observeSyllabusTopics(): Flow<List<SyllabusTopicEntity>> =
+        prefs.userProfile
+            .map { it.sectionKey }
+            .distinctUntilChanged()
+            .flatMapLatest { sectionKey -> studyDao.observeSyllabusTopics(sectionKey) }
 
     suspend fun addOrPublishExam(
         sectionKey: String,
