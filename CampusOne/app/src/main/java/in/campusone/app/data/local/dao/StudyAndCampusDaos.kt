@@ -186,6 +186,9 @@ interface CampusLifeDao {
     @Query("SELECT * FROM campus_events WHERE myRsvpStatus = 'GOING' OR myRsvpStatus = 'INTERESTED'")
     suspend fun getRsvpedEventsSnapshot(): List<CampusEventEntity>
 
+    @Query("SELECT * FROM campus_events")
+    suspend fun getAllEventsSnapshot(): List<CampusEventEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertEvents(items: List<CampusEventEntity>)
 
@@ -214,6 +217,9 @@ interface CampusLifeDao {
 
     @Query("SELECT * FROM lost_found_items WHERE id = :id LIMIT 1")
     suspend fun getLostFoundById(id: String): LostFoundEntity?
+
+    @Query("SELECT * FROM lost_found_items")
+    suspend fun getAllLostFoundSnapshot(): List<LostFoundEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertLostFound(items: List<LostFoundEntity>)
