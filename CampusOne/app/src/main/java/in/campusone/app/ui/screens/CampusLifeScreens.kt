@@ -2,6 +2,8 @@ package `in`.campusone.app.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Call
@@ -47,9 +50,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import `in`.campusone.app.R
 import `in`.campusone.app.data.local.entity.CampusEventEntity
 import `in`.campusone.app.data.local.entity.ClubEntity
@@ -394,6 +401,43 @@ fun LostAndFoundScreen(
                     }
                 }
             }
+            val myRequests = uiState.contactRequests.filter {
+                it.requesterUid == uiState.profile.uid
+            }
+            if (myRequests.isNotEmpty()) {
+                Text(
+                    text = stringResource(R.string.lost_found_my_requests),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = C1Spacing.lg, vertical = C1Spacing.sm)
+                )
+                myRequests.forEach { req ->
+                    C1SurfaceCard(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = C1Spacing.lg, vertical = C1Spacing.xs),
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                    ) {
+                        Column(modifier = Modifier.padding(C1Spacing.md)) {
+                            Text(
+                                text = req.itemTitle,
+                                fontWeight = FontWeight.SemiBold,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Text(
+                                text = when (req.status) {
+                                    "ACCEPTED" -> stringResource(
+                                        R.string.lost_found_claim_accepted,
+                                        req.revealedContactInfo.orEmpty()
+                                    )
+                                    "IGNORED" -> stringResource(R.string.lost_found_claim_ignored)
+                                    else -> stringResource(R.string.lost_found_claim_pending)
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
             if (items.isEmpty()) {
                 C1EmptyState(
                     icon = Icons.Default.Search,
@@ -428,6 +472,18 @@ fun LostAndFoundScreen(
                                 Spacer(modifier = Modifier.height(C1Spacing.sm))
                                 Text(item.itemTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                 Text(item.description, style = MaterialTheme.typography.bodyMedium, maxLines = 3)
+                                if (!item.photoUri.isNullOrBlank()) {
+                                    Spacer(modifier = Modifier.height(C1Spacing.sm))
+                                    AsyncImage(
+                                        model = item.photoUri,
+                                        contentDescription = stringResource(R.string.lost_found_item_photo_desc, item.itemTitle),
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(180.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                    )
+                                }
                                 Spacer(modifier = Modifier.height(C1Spacing.xs))
                                 Text("Location: ${item.location} | ${item.dateFormatted}", style = MaterialTheme.typography.bodySmall)
                                 Text("Posted by ${item.posterName}", style = MaterialTheme.typography.bodySmall)
@@ -451,8 +507,8 @@ fun LostAndFoundScreen(
     if (showAddDialog) {
         AddLostFoundDialog(
             onDismiss = { showAddDialog = false },
-            onSubmit = { type, category, title, desc, location, contact ->
-                viewModel.addLostFound(type, category, title, desc, location, contact)
+            onSubmit = { type, category, title, desc, location, contact, photoUri ->
+                viewModel.addLostFound(type, category, title, desc, location, contact, photoUri)
                 showAddDialog = false
             }
         )
@@ -473,7 +529,7 @@ fun LostAndFoundScreen(
 @Composable
 private fun AddLostFoundDialog(
     onDismiss: () -> Unit,
-    onSubmit: (String, String, String, String, String, String) -> Unit
+    onSubmit: (String, String, String, String, String, String, String?) -> Unit
 ) {
     var type by remember { mutableStateOf("LOST") }
     var category by remember { mutableStateOf("ELECTRONICS") }
@@ -481,6 +537,10 @@ private fun AddLostFoundDialog(
     var desc by remember { mutableStateOf("") }
     var location by remember { mutableStateOf("") }
     var contact by remember { mutableStateOf("") }
+    var photoUri by remember { mutableStateOf<String?>(null) }
+    val photoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri -> if (uri != null) photoUri = uri.toString() }
 
     C1Dialog(
         title = "Report Item",
@@ -488,7 +548,7 @@ private fun AddLostFoundDialog(
         confirmLabel = "Submit",
         onConfirm = {
             if (title.isNotBlank() && location.isNotBlank() && contact.isNotBlank()) {
-                onSubmit(type, category.uppercase(), title.trim(), desc.trim(), location.trim(), contact.trim())
+                onSubmit(type, category.uppercase(), title.trim(), desc.trim(), location.trim(), contact.trim(), photoUri)
             }
         },
         content = {
@@ -508,6 +568,25 @@ private fun AddLostFoundDialog(
                 C1TextField(value = location, onValueChange = { location = it }, label = "Location", modifier = Modifier.fillMaxWidth())
                 Spacer(modifier = Modifier.height(C1Spacing.xs))
                 C1TextField(value = contact, onValueChange = { contact = it }, label = "Preferred contact (kept private)", modifier = Modifier.fillMaxWidth())
+                Spacer(modifier = Modifier.height(C1Spacing.sm))
+                photoUri?.let { uri ->
+                    AsyncImage(
+                        model = uri,
+                        contentDescription = stringResource(R.string.lost_found_selected_photo_desc),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(160.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                    )
+                }
+                C1Button(
+                    text = stringResource(
+                        if (photoUri == null) R.string.lost_found_add_photo else R.string.lost_found_change_photo
+                    ),
+                    onClick = { photoPicker.launch("image/*") },
+                    intent = C1ButtonIntent.GHOST
+                )
                 Spacer(modifier = Modifier.height(C1Spacing.md))
             }
         }

@@ -31,6 +31,7 @@ interface FileStore {
 object StorageBuckets {
     const val STUDY_RESOURCES = "study-resources"
     const val HNBGU_OFFICIAL_DOCUMENTS = "hnbgu-official-documents"
+    const val LOST_FOUND = "lost-found"
 }
 
 @Singleton
@@ -192,7 +193,7 @@ class SupabaseFileStore @Inject constructor(
                     )
                     is StorageUrlTarget.AlreadySigned -> target.url
                     is StorageUrlTarget.StorageObject -> {
-                        require(target.bucket in setOf(StorageBuckets.STUDY_RESOURCES, StorageBuckets.HNBGU_OFFICIAL_DOCUMENTS)) {
+                        require(target.bucket in setOf(StorageBuckets.STUDY_RESOURCES, StorageBuckets.HNBGU_OFFICIAL_DOCUMENTS, StorageBuckets.LOST_FOUND)) {
                             "Attachment does not point to an allowed CampusOne storage object"
                         }
                         val encodedPath = target.path.split('/').joinToString("/") { segment ->

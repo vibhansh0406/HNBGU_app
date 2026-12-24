@@ -289,12 +289,14 @@ class StudyAndCampusRepository @Inject constructor(
                         category = row["category"] as? String ?: "OTHER",
                         itemTitle = row["title"] as? String ?: "",
                         description = row["description"] as? String ?: "",
-                        photoUri = local?.photoUri,
+                        photoUri = (row["photo_url"] as? String)?.takeIf { it.isNotBlank() } ?: local?.photoUri,
                         location = row["location"] as? String ?: "",
                         dateFormatted = local?.dateFormatted ?: "Posted recently",
                         posterUid = row["poster_uid"] as? String ?: "",
                         posterName = row["poster_name"] as? String ?: "Campus member",
-                        preferredContactMethod = local?.preferredContactMethod ?: "",
+                        preferredContactMethod = (row["poster_phone"] as? String).orEmpty()
+                            .ifBlank { (row["poster_email"] as? String).orEmpty() }
+                            .ifBlank { local?.preferredContactMethod.orEmpty() },
                         status = if (resolved) "RESOLVED" else "OPEN",
                         isResolved = resolved,
                         isArchived = local?.isArchived ?: false,
@@ -307,6 +309,28 @@ class StudyAndCampusRepository @Inject constructor(
                 // Remove locally cached rows that were deleted or hidden remotely.
                 // On a failed request, keep the cache intact and retry next sync.
                 campusLifeDao.replaceLostFoundForCollege(collegeId, syncedLostFound)
+            }
+
+            val remoteContactRequests = supabaseSync.downloadLostFoundContactRequests()
+            if (remoteContactRequests.isNotEmpty()) {
+                campusLifeDao.upsertContactRequests(remoteContactRequests.mapNotNull { row ->
+                    val id = row["id"] as? String ?: return@mapNotNull null
+                    val itemId = row["item_id"] as? String ?: return@mapNotNull null
+                    val localItem = localLostFound[itemId]
+                    LostFoundContactRequestEntity(
+                        id = id,
+                        itemId = itemId,
+                        itemTitle = row["item_title"] as? String ?: localItem?.itemTitle.orEmpty(),
+                        posterUid = row["poster_uid"] as? String ?: localItem?.posterUid.orEmpty(),
+                        requesterUid = row["requester_uid"] as? String ?: "",
+                        requesterName = row["requester_name"] as? String ?: "",
+                        message = row["message"] as? String ?: "",
+                        status = row["status"] as? String ?: "PENDING",
+                        revealedContactInfo = row["revealed_contact_info"] as? String,
+                        createdAtMillis = (row["created_at"] as? Number)?.toLong()
+                            ?: System.currentTimeMillis()
+                    )
+                })
             }
 
             val remoteAssignments = supabaseSync.downloadAssignments(sectionKey)
@@ -626,7 +650,7 @@ class StudyAndCampusRepository @Inject constructor(
         return when {
             resource.fileUrl.startsWith("http") ->
                 fileStore.download(resource.fileUrl).getOrThrow().also { bytes ->
-                    if (fileStore.isWorkerUrl(resource.fileUrl)) {
+                    if (resource.fileHash.isNotBlank()) {
                         check(sha256Hex(bytes) == resource.fileHash) { "Study file checksum mismatch" }
                     }
                 }
@@ -1041,7 +1065,8 @@ class StudyAndCampusRepository @Inject constructor(
         location: String,
         posterUid: String,
         posterName: String,
-        preferredContactMethod: String
+        preferredContactMethod: String,
+        photoUri: String? = null
     ): Result<Unit> = runCatching {
         checkRateLimit().getOrThrow()
         // Never trust the profile's display UID or a client-provided poster UID.
@@ -1052,8 +1077,22 @@ class StudyAndCampusRepository @Inject constructor(
         val title = itemTitle.trim()
         val details = description.trim()
         val place = location.trim()
+        val contact = preferredContactMethod.trim()
         require(title.isNotBlank() && details.isNotBlank() && place.isNotBlank()) {
             "Add the item name, description and location"
+        }
+
+        val photoUrl = withContext(Dispatchers.IO) {
+            val source = photoUri?.takeIf { it.isNotBlank() } ?: return@withContext ""
+            val bytes = readContentBytes(context.contentResolver, source).getOrThrow()
+            StudyFileAndPdfHelper.validateFileSize(bytes.size.toLong()).getOrThrow()
+            val hash = sha256Hex(bytes)
+            fileStore.upload(
+                bucket = StorageBuckets.LOST_FOUND,
+                path = "lost-found/$verifiedUid/$hash.jpg",
+                bytes = bytes,
+                contentType = "image/jpeg"
+            ) { }.getOrThrow()
         }
 
         val remote = supabaseClient.from("lost_found_items").insert(mapOf(
@@ -1064,10 +1103,11 @@ class StudyAndCampusRepository @Inject constructor(
             "title" to title,
             "description" to details,
             "location" to place,
+            "photo_url" to photoUrl,
             "poster_uid" to verifiedUid,
             "poster_name" to posterName,
-            "poster_phone" to "",
-            "poster_email" to "",
+            "poster_phone" to if (contact.contains("@")) "" else contact,
+            "poster_email" to if (contact.contains("@")) contact else "",
             "is_resolved" to false,
             "is_hidden" to false,
             "report_count" to 0,
@@ -1083,12 +1123,12 @@ class StudyAndCampusRepository @Inject constructor(
             category = category,
             itemTitle = title,
             description = details,
-            photoUri = null,
+            photoUri = photoUrl.ifBlank { photoUri },
             location = place,
             dateFormatted = "Just now",
             posterUid = verifiedUid,
             posterName = posterName,
-            preferredContactMethod = preferredContactMethod.trim(),
+            preferredContactMethod = contact,
             status = "OPEN",
             isResolved = false,
             isArchived = false,
@@ -1103,36 +1143,70 @@ class StudyAndCampusRepository @Inject constructor(
         requesterName: String,
         message: String
     ): Result<Unit> = runCatching {
+        val verifiedUid = authManager.currentUserId()
+            ?: throw IllegalStateException("Sign in before requesting contact")
+        val now = System.currentTimeMillis()
         val req = LostFoundContactRequestEntity(
-            id = "req_${item.id}_$requesterUid",
+            id = "req_${item.id}_$verifiedUid",
             itemId = item.id,
             itemTitle = item.itemTitle,
             posterUid = item.posterUid,
-            requesterUid = requesterUid,
+            requesterUid = verifiedUid,
             requesterName = requesterName,
             message = message.trim(),
             status = "PENDING",
-            revealedContactInfo = null
+            revealedContactInfo = null,
+            createdAtMillis = now
         )
         campusLifeDao.upsertContactRequest(req)
+        supabaseSync.uploadLostFoundContactRequest(
+            mapOf(
+                "id" to req.id,
+                "item_id" to req.itemId,
+                "item_title" to req.itemTitle,
+                "poster_uid" to req.posterUid,
+                "requester_uid" to verifiedUid,
+                "requester_name" to requesterName,
+                "requester_contact" to "",
+                "message" to req.message,
+                "status" to "PENDING",
+                "created_at" to now
+            )
+        )
     }
 
     suspend fun respondToContactRequest(
         request: LostFoundContactRequestEntity,
         accept: Boolean
     ) {
-        if (accept) {
-            val item = campusLifeDao.getLostFoundById(request.itemId)
-            val contactToShare = item?.preferredContactMethod ?: "Verified via CampusOne"
-            campusLifeDao.updateContactRequestStatus(request.id, "ACCEPTED", contactToShare)
+        val status = if (accept) "ACCEPTED" else "IGNORED"
+        val contactToShare = if (accept) {
+            campusLifeDao.getLostFoundById(request.itemId)?.preferredContactMethod
+                ?: "Verified via CampusOne"
         } else {
-            campusLifeDao.updateContactRequestStatus(request.id, "IGNORED", null)
+            null
+        }
+        campusLifeDao.updateContactRequestStatus(request.id, status, contactToShare)
+        val values = mutableMapOf<String, Any>("status" to status)
+        contactToShare?.let { values["revealed_contact_info"] = it }
+        supabaseSync.updateLostFoundContactRequest(request.id, values)
+    }
+
+    suspend fun markLostFoundResolved(id: String) {
+        campusLifeDao.markLostFoundResolved(id)
+        runCatching {
+            supabaseClient.from("lost_found_items")
+                .eq("id", id)
+                .update(mapOf("is_resolved" to true, "updated_at" to System.currentTimeMillis()))
         }
     }
 
-    suspend fun markLostFoundResolved(id: String) = campusLifeDao.markLostFoundResolved(id)
     suspend fun reportLostFound(id: String) = campusLifeDao.reportLostFoundAbuse(id)
-    suspend fun hideLostFoundByCr(id: String) = campusLifeDao.hideLostFoundByCr(id)
+
+    suspend fun hideLostFoundByCr(id: String) {
+        campusLifeDao.hideLostFoundByCr(id)
+        runCatching { supabaseSync.adminModerateContent("LOST_FOUND", id, "HIDE") }
+    }
 
     // Phase 3.3: Campus Directory, Suggestions & Map
     fun observeDirectory(collegeId: String): Flow<List<DirectoryContactEntity>> =

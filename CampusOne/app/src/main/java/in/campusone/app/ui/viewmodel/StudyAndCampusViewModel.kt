@@ -601,7 +601,8 @@ class StudyAndCampusViewModel @Inject constructor(
         title: String,
         desc: String,
         location: String,
-        preferredContactMethod: String
+        preferredContactMethod: String,
+        photoUri: String? = null
     ) {
         val p = uiState.value.profile
         viewModelScope.launch {
@@ -614,10 +615,11 @@ class StudyAndCampusViewModel @Inject constructor(
                 location = location,
                 posterUid = p.uid,
                 posterName = p.name,
-                preferredContactMethod = preferredContactMethod
+                preferredContactMethod = preferredContactMethod,
+                photoUri = photoUri
             )
             if (res.isSuccess) {
-                _statusMessages.emit("Posted with compressed photo! Your contact details remain private until you accept a claim request.")
+                _statusMessages.emit("Item posted. Your contact details stay private until you accept a claim request.")
             } else {
                 _statusMessages.emit(res.exceptionOrNull()?.message ?: "Could not post item")
             }

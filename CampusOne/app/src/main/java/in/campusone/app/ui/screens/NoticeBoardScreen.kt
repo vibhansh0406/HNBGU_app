@@ -1131,12 +1131,16 @@ private fun PostNoticeDialog(
             C1Button(
                 text = stringResource(R.string.notice_publish),
                 onClick = {
+                    val cleanAttachment = attachmentUrl.substringBefore('?').substringBefore('#')
                     val attType = when {
                         attachmentUrl.isBlank() -> AttachmentType.NONE
                         uploadedAttachmentType != AttachmentType.NONE.name ->
                             AttachmentType.valueOf(uploadedAttachmentType)
-                        attachmentUrl.endsWith(".pdf", ignoreCase = true) -> AttachmentType.PDF
-                        attachmentUrl.endsWith(".png", true) || attachmentUrl.endsWith(".jpg", true) -> AttachmentType.IMAGE
+                        cleanAttachment.endsWith(".pdf", ignoreCase = true) -> AttachmentType.PDF
+                        cleanAttachment.endsWith(".png", true) ||
+                            cleanAttachment.endsWith(".jpg", true) ||
+                            cleanAttachment.endsWith(".jpeg", true) ||
+                            cleanAttachment.endsWith(".webp", true) -> AttachmentType.IMAGE
                         else -> AttachmentType.LINK
                     }
                     onSubmit(
