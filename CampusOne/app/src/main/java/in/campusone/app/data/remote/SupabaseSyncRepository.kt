@@ -1055,9 +1055,8 @@ class SupabaseSyncRepository @Inject constructor(
     suspend fun updateLostFoundResolved(id: String): Boolean {
         if (!isSyncedEnabled()) return false
         val result = supabaseClient.from("lost_found_items")
-            .update(mapOf("is_resolved" to true, "updated_at" to System.currentTimeMillis()))
             .eq("id", id)
-            .execute()
+            .update(mapOf("is_resolved" to true, "updated_at" to System.currentTimeMillis()))
         return result.isSuccess
     }
 
@@ -1070,9 +1069,8 @@ class SupabaseSyncRepository @Inject constructor(
     suspend fun updateLostFoundContactRequest(id: String, values: Map<String, Any>): Boolean {
         if (!isSyncedEnabled()) return false
         val result = supabaseClient.from("lost_found_contact_requests")
-            .update(values)
             .eq("id", id)
-            .execute()
+            .update(values)
         return result.isSuccess
     }
 
