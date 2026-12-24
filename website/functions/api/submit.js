@@ -2,6 +2,7 @@
 // Contract mirrors the previous Vercel handler (forms.js): honeypot field
 // `website`, `formStartedAt` timing gate, duplicate contact -> 409.
 import { guard, invalid, duplicate, failed, json, s, arr, normalizeContact, findBy, insertRow } from '../_lib/formkit.js';
+import { enqueue } from '../_lib/queue.js';
 
 export async function onRequestPost(context) {
   const g = await guard(context.request, context.env);
@@ -37,6 +38,9 @@ export async function onRequestPost(context) {
   const inserted = await insertRow(context.env, 'public_early_access_submissions', row);
   if (inserted.duplicate) return duplicate('This email or phone number has already been used.');
   if (!inserted.ok) return failed();
+  if (context.env.QUEUE_WEBHOOK_URL && context.waitUntil) {
+    context.waitUntil(enqueue(context.env, 'early_access_notify', { name, course, contact }));
+  }
   return json({ status: 'success' });
 }
 

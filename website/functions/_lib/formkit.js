@@ -1,6 +1,7 @@
 // Shared helpers for the public form endpoints (submission contract mirrors
 // the previous Vercel handlers: honeypot + minimum-fill-time, duplicate
 // detection, {status:'success'|'duplicate'|'error'} JSON responses).
+import { redisConfigured, redisPipeline } from './redis.js';
 
 export const EMAIL_RE =
   /^[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?(?:\.[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?)*\.[A-Z]{2,}$/i;
@@ -32,10 +33,11 @@ export const failed = () =>
   json({ status: 'error', message: 'Could not confirm submission. Please check your details and try again.' }, 500);
 export const duplicate = (message) => json({ status: 'duplicate', message }, 409);
 
-// Best-effort per-isolate rate limit (5 submissions / minute / IP). Cloudflare
-// edge limits are the real ceiling; this stops casual form spam.
+// Distributed fixed-window limit (5 submissions / minute / IP) via Upstash Redis
+// when configured, so it holds across isolates. Falls back to a best-effort
+// per-isolate limiter when Redis is not configured or unreachable.
 const hits = new Map();
-export function rateLimited(ip) {
+function memoryLimited(ip) {
   const now = Date.now();
   const fresh = (hits.get(ip) || []).filter((t) => now - t < 60000);
   fresh.push(now);
@@ -44,6 +46,15 @@ export function rateLimited(ip) {
     for (const [k, v] of hits) if (!v.some((t) => t >= now - 60000)) hits.delete(k);
   }
   return fresh.length > 5;
+}
+export async function rateLimited(env, ip) {
+  if (redisConfigured(env)) {
+    const window = Math.floor(Date.now() / 60000);
+    const key = `rl:${ip}:${window}`;
+    const out = await redisPipeline(env, [['INCR', key], ['EXPIRE', key, 70]]);
+    if (out && typeof out[0] === 'number') return out[0] > 5;
+  }
+  return memoryLimited(ip);
 }
 
 export async function supabase(env, path, opts = {}) {
@@ -76,7 +87,7 @@ export async function guard(request, env) {
     origin === 'http://127.0.0.1:8788';
   if (origin && !allowedOrigin) return { error: invalid() };
   const ip = request.headers.get('cf-connecting-ip') || 'unknown';
-  if (rateLimited(ip)) {
+  if (await rateLimited(env, ip)) {
     return { error: json({ status: 'error', message: 'Too many attempts. Please try again in a minute.' }, 429) };
   }
   const len = Number(request.headers.get('content-length') || 0);
