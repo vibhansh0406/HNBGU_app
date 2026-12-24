@@ -64,6 +64,7 @@ import `in`.campusone.app.data.local.entity.DirectoryContactEntity
 import `in`.campusone.app.data.local.entity.LostFoundEntity
 import `in`.campusone.app.domain.model.EventRsvpStatus
 import `in`.campusone.app.domain.model.UserRole
+import `in`.campusone.app.domain.usecase.LostFoundMatcher
 import `in`.campusone.app.ui.components.C1AppBar
 import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.components.C1ButtonIntent
@@ -339,6 +340,18 @@ fun LostAndFoundScreen(
     val items = uiState.lostFoundItems
         .filter { !it.isArchived && !it.isHidden && !it.isFlagged }
         .filter { selectedType == "ALL" || it.type == selectedType }
+    val myLostItems = items.filter {
+        it.type == "LOST" && it.posterUid == uiState.profile.uid
+    }
+    val possibleMatchIds = remember(items, uiState.profile.uid) {
+        myLostItems.flatMap { LostFoundMatcher.matches(it, items) }
+            .map { it.item.id }
+            .toSet()
+    }
+    val orderedItems = items.sortedWith(
+        compareByDescending<LostFoundEntity> { it.id in possibleMatchIds }
+            .thenByDescending { it.createdAtMillis }
+    )
 
     Scaffold(
         topBar = {
@@ -449,7 +462,7 @@ fun LostAndFoundScreen(
                     modifier = Modifier.fillMaxSize().padding(C1Spacing.lg),
                     verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
                 ) {
-                    items(items, key = { it.id }) { item ->
+                    items(orderedItems, key = { it.id }) { item ->
                         C1SurfaceCard(
                             modifier = Modifier.fillMaxWidth(),
                             containerColor = MaterialTheme.colorScheme.surface
@@ -464,6 +477,13 @@ fun LostAndFoundScreen(
                                     )
                                     Spacer(modifier = Modifier.width(C1Spacing.sm))
                                     Text(item.category, style = MaterialTheme.typography.labelSmall)
+                                    if (item.id in possibleMatchIds) {
+                                        Spacer(modifier = Modifier.width(C1Spacing.sm))
+                                        C1StatusChip(
+                                            text = stringResource(R.string.lost_found_possible_match),
+                                            tone = C1Tone.SUCCESS
+                                        )
+                                    }
                                     if (item.isResolved) {
                                         Spacer(modifier = Modifier.width(C1Spacing.sm))
                                         Text("Resolved", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)

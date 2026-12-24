@@ -973,6 +973,7 @@
     <string name="lost_found_claim_pending">Waiting for the poster</string>
     <string name="lost_found_claim_accepted">Accepted — contact: %1$s</string>
     <string name="lost_found_claim_ignored">Request ignored</string>
+    <string name="lost_found_possible_match">Possible match</string>
     <string name="campus_open_board">Open board</string>
     <string name="campus_empty_open_reports_title">No open reports</string>
     <string name="campus_empty_open_reports_body">Lost and found reports from the university community will appear here.</string>
