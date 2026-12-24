@@ -1333,4 +1333,6 @@
     <string name="adm_requests_role">%1$s के अनुरोध</string>
     <string name="adm_attachment_added">अटैचमेंट जोड़ा गया (%1$s)</string>
     <string name="widget_no_classes_left">आज कोई क्लास बाकी नहीं</string>
+    <string name="adm_subject_credits">%1$s क्रेडिट</string>
+    <string name="adm_elective">वैकल्पिक</string>
 </resources>

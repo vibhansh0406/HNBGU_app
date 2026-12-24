@@ -105,7 +105,7 @@ fun AdminSubjectsScreen(
                             Column {
                                 Text(text = subject.subjectName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                 Text(text = subject.subjectCode, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(text = "${subject.credits} credits ${if (subject.isElective) "• Elective" else ""}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(text = stringResource(R.string.adm_subject_credits, subject.credits) + if (subject.isElective) " • " + stringResource(R.string.adm_elective) else "", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 IconButton(onClick = {
