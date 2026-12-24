@@ -29,6 +29,8 @@ import androidx.compose.ui.unit.dp
 import `in`.campusone.app.data.local.entity.DirectoryContactEntity
 import `in`.campusone.app.ui.viewmodel.AdminViewModel
 import `in`.campusone.app.ui.viewmodel.AdminViewModel.AdminUiState
+import androidx.compose.ui.res.stringResource
+import `in`.campusone.app.R
 import `in`.campusone.app.ui.theme.extendedColors
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -44,14 +46,14 @@ fun AdminDirectoryScreen(
                 title = { Text("Campus Directory") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
                     }
                 }
             )
         },
         floatingActionButton = {
             androidx.compose.material3.FloatingActionButton(onClick = { }) {
-                Icon(Icons.Default.Add, contentDescription = "Add Contact")
+                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.adm_add_contact))
             }
         }
     ) { padding ->
@@ -71,7 +73,7 @@ fun AdminDirectoryScreen(
                             }
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(text = contact.phone, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = extendedColors.brandForeground)
-                                Icon(Icons.Default.Call, contentDescription = "Call", tint = extendedColors.brandForeground)
+                                Icon(Icons.Default.Call, contentDescription = stringResource(R.string.campus_action_call), tint = extendedColors.brandForeground)
                             }
                         }
                     }

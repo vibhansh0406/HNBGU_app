@@ -424,7 +424,7 @@ private fun UserRow(user: AdminUserRecord, onClick: () -> Unit) {
                 )
                 if (user.isSuspended) {
                     Text(
-                        text = "SUSPENDED",
+                        text = stringResource(R.string.adm_suspended),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.error
@@ -485,23 +485,23 @@ private fun UserDetailDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = "Joined ${formatMillis(user.createdAtMillis)} • updated ${formatMillis(user.updatedAtMillis)}",
+                    text = stringResource(R.string.adm_user_joined_updated, formatMillis(user.createdAtMillis), formatMillis(user.updatedAtMillis)),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
                 HorizontalDivider()
 
-                Text(text = "Role", style = MaterialTheme.typography.labelLarge)
+                Text(text = stringResource(R.string.adm_role), style = MaterialTheme.typography.labelLarge)
                 if (!canManageRoles) {
                     Text(
-                        text = "You do not hold MANAGE_ROLES.",
+                        text = stringResource(R.string.adm_no_manage_roles),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 } else if (locked) {
                     Text(
-                        text = "You cannot change your own role.",
+                        text = stringResource(R.string.adm_own_role_blocked),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -535,15 +535,15 @@ private fun UserDetailDialog(
                         }) { Text(stringResource(R.string.owner_save_scope)) }
                     HorizontalDivider()
                 }
-                Text(text = "Attendance", style = MaterialTheme.typography.labelLarge)
+                Text(text = stringResource(R.string.nav_attendance), style = MaterialTheme.typography.labelLarge)
                 when {
                     attendance == null -> Text(
-                        text = "Loading...",
+                        text = stringResource(R.string.adm_loading),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     attendance.isEmpty() -> Text(
-                        text = "No attendance records.",
+                        text = stringResource(R.string.adm_attendance_empty),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -612,12 +612,12 @@ fun SuperAdminRolesScreen(
                 title = { Text("Roles & permissions") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
                     }
                 },
                 actions = {
                     IconButton(onClick = { viewModel.refreshRemoteData() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh")
+                        Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.action_refresh))
                     }
                 }
             )
@@ -633,7 +633,7 @@ fun SuperAdminRolesScreen(
         ) {
             item {
                 Text(
-                    text = "Capability matrix",
+                    text = stringResource(R.string.adm_capability_matrix),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = extendedColors.brandForeground
@@ -645,7 +645,7 @@ fun SuperAdminRolesScreen(
 
             item {
                 Text(
-                    text = "Pending requests (${pending.size})",
+                    text = stringResource(R.string.adm_pending_requests, pending.size),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = extendedColors.brandForeground
@@ -655,7 +655,7 @@ fun SuperAdminRolesScreen(
             if (pending.isEmpty()) {
                 item {
                     Text(
-                        text = "No pending role requests.",
+                        text = stringResource(R.string.adm_role_requests_empty),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -673,7 +673,7 @@ fun SuperAdminRolesScreen(
             if (reviewed.isNotEmpty()) {
                 item {
                     Text(
-                        text = "Recently reviewed",
+                        text = stringResource(R.string.adm_recently_reviewed),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = extendedColors.brandForeground
@@ -745,7 +745,7 @@ private fun PermissionMatrixCard(uiState: AdminUiState) {
             }
             HorizontalDivider()
             Text(
-                text = "Your server-verified permissions: " +
+                text = stringResource(R.string.adm_permissions_hint) +
                     if (uiState.identity.isOwner) {
                         "all (owner)"
                     } else {
@@ -990,12 +990,12 @@ fun SuperAdminContentScreen(
                 title = { Text("Content management") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
                     }
                 },
                 actions = {
                     IconButton(onClick = { viewModel.refreshRemoteData() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh")
+                        Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.action_refresh))
                     }
                 }
             )
@@ -1011,7 +1011,7 @@ fun SuperAdminContentScreen(
         ) {
             item {
                 Text(
-                    text = "Live content counts",
+                    text = stringResource(R.string.adm_live_counts),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = extendedColors.brandForeground
@@ -1041,7 +1041,7 @@ fun SuperAdminContentScreen(
 
             item {
                 Text(
-                    text = "Flagged for review",
+                    text = stringResource(R.string.adm_flagged_for_review),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = extendedColors.brandForeground
@@ -1051,7 +1051,7 @@ fun SuperAdminContentScreen(
             if (uiState.flaggedContent.isEmpty()) {
                 item {
                     Text(
-                        text = "Nothing is flagged right now.",
+                        text = stringResource(R.string.adm_nothing_flagged),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1073,7 +1073,7 @@ fun SuperAdminContentScreen(
             item {
                 if (uiState.notices.isEmpty()) {
                     Text(
-                        text = "No notices yet.",
+                        text = stringResource(R.string.adm_notices_empty),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1124,7 +1124,7 @@ fun SuperAdminContentScreen(
             item {
                 if (uiState.studyResources.isEmpty()) {
                     Text(
-                        text = "No study resources yet.",
+                        text = stringResource(R.string.adm_resources_empty),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1175,7 +1175,7 @@ fun SuperAdminContentScreen(
             item {
                 if (uiState.assignments.isEmpty()) {
                     Text(
-                        text = "No assignments yet.",
+                        text = stringResource(R.string.adm_assignments_empty),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1224,7 +1224,7 @@ fun SuperAdminContentScreen(
             item {
                 if (uiState.exams.isEmpty()) {
                     Text(
-                        text = "No exams yet.",
+                        text = stringResource(R.string.adm_exams_empty),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1269,7 +1269,7 @@ fun SuperAdminContentScreen(
             item {
                 if (uiState.syllabusTopics.isEmpty()) {
                     Text(
-                        text = "No syllabus topics yet.",
+                        text = stringResource(R.string.syllabus_empty_title),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1306,7 +1306,7 @@ fun SuperAdminContentScreen(
             showNoticeDialog = true
         }
     ) {
-        Icon(Icons.Default.Add, contentDescription = "Add notice")
+        Icon(Icons.Default.Add, contentDescription = stringResource(R.string.adm_add_notice))
     }
 
     pendingDelete?.let { item ->
@@ -1582,7 +1582,7 @@ fun SuperAdminModerationScreen(
                 title = { Text("Reports & moderation") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
                     }
                 },
                 actions = {
@@ -1590,7 +1590,7 @@ fun SuperAdminModerationScreen(
                         viewModel.refreshRemoteData()
                         if (isModerator) viewModel.refreshAssignedAcademicReviews()
                     }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh")
+                        Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.action_refresh))
                     }
                 }
             )
@@ -1668,7 +1668,7 @@ fun SuperAdminModerationScreen(
 
             item {
                 Text(
-                    text = "Reported content (${uiState.flaggedContent.size})",
+                    text = stringResource(R.string.adm_reported_content_count, uiState.flaggedContent.size),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = extendedColors.brandForeground
@@ -1678,7 +1678,7 @@ fun SuperAdminModerationScreen(
             if (uiState.flaggedContent.isEmpty()) {
                 item {
                     Text(
-                        text = "Nothing to review. The queue is clear.",
+                        text = stringResource(R.string.adm_review_empty),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1698,7 +1698,7 @@ fun SuperAdminModerationScreen(
                 item {
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Submitted reports (${uiState.contentReports.size})",
+                        text = stringResource(R.string.adm_submitted_reports_count, uiState.contentReports.size),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = extendedColors.brandForeground
@@ -1783,7 +1783,7 @@ fun SuperAdminSettingsScreen(
                 title = { Text("Platform controls") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
                     }
                 }
             )
@@ -1799,7 +1799,7 @@ fun SuperAdminSettingsScreen(
         ) {
             item {
                 Text(
-                    text = "Changes apply to every user on the next sync.",
+                    text = stringResource(R.string.adm_flag_sync_note),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1808,16 +1808,16 @@ fun SuperAdminSettingsScreen(
             item { SettingsGroupTitle("Availability") }
             item {
                 ToggleRow(
-                    title = "Registration enabled",
-                    subtitle = "Allow new students to sign up",
+                    title = stringResource(R.string.adm_registration_enabled),
+                    subtitle = stringResource(R.string.adm_flag_registration),
                     checked = draft.registrationEnabled,
                     onChange = { draft = draft.copy(registrationEnabled = it) }
                 )
             }
             item {
                 ToggleRow(
-                    title = "Resource uploads",
-                    subtitle = "Allow CRs and moderators to upload files",
+                    title = stringResource(R.string.adm_resource_uploads),
+                    subtitle = stringResource(R.string.adm_flag_uploads),
                     checked = draft.resourceUploadsEnabled,
                     onChange = { draft = draft.copy(resourceUploadsEnabled = it) }
                 )
@@ -1826,35 +1826,35 @@ fun SuperAdminSettingsScreen(
             item { SettingsGroupTitle("Features") }
             item {
                 ToggleRow(
-                    title = "Notices",
+                    title = stringResource(R.string.nav_notices),
                     checked = draft.featureNotices,
                     onChange = { draft = draft.copy(featureNotices = it) }
                 )
             }
             item {
                 ToggleRow(
-                    title = "Study resources",
+                    title = stringResource(R.string.owner_new_resources),
                     checked = draft.featureResources,
                     onChange = { draft = draft.copy(featureResources = it) }
                 )
             }
             item {
                 ToggleRow(
-                    title = "Assignments",
+                    title = stringResource(R.string.qa_assignments),
                     checked = draft.featureAssignments,
                     onChange = { draft = draft.copy(featureAssignments = it) }
                 )
             }
             item {
                 ToggleRow(
-                    title = "Events & clubs",
+                    title = stringResource(R.string.adm_events_clubs),
                     checked = draft.featureEvents,
                     onChange = { draft = draft.copy(featureEvents = it) }
                 )
             }
             item {
                 ToggleRow(
-                    title = "Attendance",
+                    title = stringResource(R.string.nav_attendance),
                     checked = draft.featureAttendance,
                     onChange = { draft = draft.copy(featureAttendance = it) }
                 )
@@ -1871,7 +1871,7 @@ fun SuperAdminSettingsScreen(
             }
             item {
                 ToggleRow(
-                    title = "Show banner",
+                    title = stringResource(R.string.adm_show_banner),
                     checked = draft.announcementEnabled,
                     onChange = { draft = draft.copy(announcementEnabled = it) }
                 )
@@ -1880,8 +1880,8 @@ fun SuperAdminSettingsScreen(
             item { SettingsGroupTitle("Maintenance") }
             item {
                 ToggleRow(
-                    title = "Maintenance mode",
-                    subtitle = "Blocks writes platform-wide",
+                    title = stringResource(R.string.adm_maintenance_mode),
+                    subtitle = stringResource(R.string.adm_flag_blocks_writes),
                     checked = draft.maintenanceMode,
                     onChange = { request ->
                         if (request) confirmMaintenance = true
@@ -1993,12 +1993,12 @@ fun SuperAdminAuditScreen(
                 title = { Text("Audit logs") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
                     }
                 },
                 actions = {
                     IconButton(onClick = { viewModel.refreshRemoteData() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh")
+                        Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.action_refresh))
                     }
                 }
             )
@@ -2014,7 +2014,7 @@ fun SuperAdminAuditScreen(
         ) {
             item {
                 Text(
-                    text = "Append-only. Entries cannot be edited or deleted from the app.",
+                    text = stringResource(R.string.adm_audit_append_only),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -2023,7 +2023,7 @@ fun SuperAdminAuditScreen(
             if (uiState.auditLogs.isEmpty()) {
                 item {
                     Text(
-                        text = "No administrative actions recorded yet.",
+                        text = stringResource(R.string.adm_audit_empty),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -2075,7 +2075,7 @@ private fun AuditRow(entry: AuditEntry) {
             )
             if (entry.targetType.isNotBlank() || entry.targetId.isNotBlank()) {
                 Text(
-                    text = "Target: ${entry.targetType} ${entry.targetId}",
+                    text = stringResource(R.string.adm_audit_target, entry.targetType, entry.targetId),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -2114,12 +2114,12 @@ fun SuperAdminAcademicScreen(
                 title = { Text("Academic structure") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
                     }
                 },
                 actions = {
                     IconButton(onClick = { viewModel.refreshRemoteData() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh")
+                        Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.action_refresh))
                     }
                 }
             )
@@ -2150,12 +2150,12 @@ fun SuperAdminAcademicScreen(
                                 modifier = Modifier.size(40.dp).align(Alignment.CenterHorizontally)
                             )
                             Text(
-                                text = "No subjects yet.",
+                                text = stringResource(R.string.adm_subjects_empty),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                text = "Add subjects to build the academic catalogue.",
+                                text = stringResource(R.string.adm_subjects_empty_hint),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -2196,12 +2196,12 @@ fun SuperAdminAcademicScreen(
                                 modifier = Modifier.size(40.dp).align(Alignment.CenterHorizontally)
                             )
                             Text(
-                                text = "No timetable slots yet.",
+                                text = stringResource(R.string.adm_timetable_slots_empty),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                text = "Add timetable slots to publish the weekly schedule.",
+                                text = stringResource(R.string.adm_timetable_empty_hint),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -2231,7 +2231,7 @@ fun SuperAdminAcademicScreen(
             showSubjectDialog = true
         }
     ) {
-        Icon(Icons.Default.Add, contentDescription = "Add subject")
+        Icon(Icons.Default.Add, contentDescription = stringResource(R.string.adm_add_subject))
     }
 
     if (showSubjectDialog) {
@@ -2318,10 +2318,10 @@ private fun SubjectRow(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     IconButton(onClick = onEdit) {
-                        Icon(Icons.Default.Edit, contentDescription = "Edit subject")
+                        Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.adm_edit_subject))
                     }
                     IconButton(onClick = { onDelete(subject.subjectId) }) {
-                        Icon(Icons.Default.Delete, contentDescription = "Delete subject")
+                        Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.adm_delete_subject))
                     }
                 }
             }
@@ -2359,7 +2359,7 @@ private fun TimetableRow(
                     )
                     if (slot.roomNumber.isNotBlank()) {
                         Text(
-                            text = "Room ${slot.roomNumber}",
+                            text = stringResource(R.string.adm_room_label, slot.roomNumber),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -2391,14 +2391,14 @@ private fun SubjectDialog(
                 C1TextField(
                     value = subjectName,
                     onValueChange = onSubjectNameChange,
-                    label = "Subject Name",
+                    label = stringResource(R.string.study_field_subject_name),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 C1TextField(
                     value = subjectCode,
                     onValueChange = onSubjectCodeChange,
-                    label = "Subject Code",
+                    label = stringResource(R.string.study_field_subject_code),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -2406,7 +2406,7 @@ private fun SubjectDialog(
                     C1TextField(
                         value = credits.toString(),
                         onValueChange = { onCreditsChange(it.toIntOrNull() ?: 4) },
-                        label = "Credits",
+                        label = stringResource(R.string.adm_field_credits),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
@@ -2420,14 +2420,14 @@ private fun SubjectDialog(
         },
         confirmButton = {
             C1Button(
-                text = "Save",
+                text = stringResource(R.string.assignment_save),
                 onClick = onSave,
                 enabled = subjectName.isNotBlank() && subjectCode.isNotBlank()
             )
         },
         dismissButton = {
             C1Button(
-                text = "Cancel",
+                text = stringResource(R.string.action_cancel),
                 onClick = onDismiss,
                 intent = C1ButtonIntent.GHOST
             )
@@ -2471,10 +2471,10 @@ private fun NoticeRow(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     IconButton(onClick = onEdit) {
-                        Icon(Icons.Default.Edit, contentDescription = "Edit notice")
+                        Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.adm_edit_notice))
                     }
                     IconButton(onClick = { onDelete(notice.id) }) {
-                        Icon(Icons.Default.Delete, contentDescription = "Delete notice")
+                        Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.notice_delete))
                     }
                 }
             }
@@ -2512,14 +2512,14 @@ private fun NoticeDialog(
                 C1TextField(
                     value = title,
                     onValueChange = onTitleChange,
-                    label = "Title",
+                    label = stringResource(R.string.community_post_title),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 C1TextField(
                     value = body,
                     onValueChange = onBodyChange,
-                    label = "Body / Details",
+                    label = stringResource(R.string.adm_field_body),
                     modifier = Modifier.fillMaxWidth()
                 )
                 AudienceTargetingSelector(value = audienceTarget, onValueChange = onAudienceTargetChange, modifier = Modifier.fillMaxWidth())
@@ -2527,14 +2527,14 @@ private fun NoticeDialog(
                     C1TextField(
                         value = category,
                         onValueChange = onCategoryChange,
-                        label = "Category",
+                        label = stringResource(R.string.notice_composer_category),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
                     C1TextField(
                         value = priority,
                         onValueChange = onPriorityChange,
-                        label = "Priority",
+                        label = stringResource(R.string.notice_composer_priority),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
@@ -2557,14 +2557,14 @@ private fun NoticeDialog(
         },
         confirmButton = {
             C1Button(
-                text = "Publish notice",
+                text = stringResource(R.string.adm_publish_notice),
                 onClick = onSave,
                 enabled = title.isNotBlank() && body.isNotBlank()
             )
         },
         dismissButton = {
             C1Button(
-                text = "Cancel",
+                text = stringResource(R.string.action_cancel),
                 onClick = onDismiss,
                 intent = C1ButtonIntent.GHOST
             )
@@ -2607,10 +2607,10 @@ private fun ResourceRow(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     IconButton(onClick = onEdit) {
-                        Icon(Icons.Default.Edit, contentDescription = "Edit resource")
+                        Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.adm_edit_resource))
                     }
                     IconButton(onClick = { onDelete(resource.id) }) {
-                        Icon(Icons.Default.Delete, contentDescription = "Delete resource")
+                        Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.adm_delete_resource))
                     }
                 }
             }
@@ -2650,21 +2650,21 @@ private fun ResourceDialog(
                 C1TextField(
                     value = title,
                     onValueChange = onTitleChange,
-                    label = "Title",
+                    label = stringResource(R.string.community_post_title),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 C1TextField(
                     value = subjectName,
                     onValueChange = onSubjectNameChange,
-                    label = "Subject Name",
+                    label = stringResource(R.string.study_field_subject_name),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 C1TextField(
                     value = subjectId,
                     onValueChange = onSubjectIdChange,
-                    label = "Subject ID",
+                    label = stringResource(R.string.adm_field_subject_id),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -2672,14 +2672,14 @@ private fun ResourceDialog(
                     C1TextField(
                         value = category,
                         onValueChange = onCategoryChange,
-                        label = "Category (NOTES/PYQ/ASSIGNMENT/OTHER)",
+                        label = stringResource(R.string.adm_field_category_resource),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
                     C1TextField(
                         value = semester.toString(),
                         onValueChange = { onSemesterChange(it.toIntOrNull() ?: 1) },
-                        label = "Semester",
+                        label = stringResource(R.string.select_semester),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
@@ -2687,7 +2687,7 @@ private fun ResourceDialog(
                 C1TextField(
                     value = fileUrl,
                     onValueChange = onFileUrlChange,
-                    label = "File URL",
+                    label = stringResource(R.string.adm_field_file_url),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -2696,7 +2696,7 @@ private fun ResourceDialog(
                     C1TextField(
                         value = fileType,
                         onValueChange = onFileTypeChange,
-                        label = "File Type (PDF/IMAGE)",
+                        label = stringResource(R.string.adm_field_file_type),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
@@ -2705,14 +2705,14 @@ private fun ResourceDialog(
         },
         confirmButton = {
             C1Button(
-                text = "Save resource",
+                text = stringResource(R.string.adm_save_resource),
                 onClick = onSave,
                 enabled = title.isNotBlank() && subjectId.isNotBlank() && fileUrl.isNotBlank()
             )
         },
         dismissButton = {
             C1Button(
-                text = "Cancel",
+                text = stringResource(R.string.action_cancel),
                 onClick = onDismiss,
                 intent = C1ButtonIntent.GHOST
             )
@@ -2758,10 +2758,10 @@ private fun AssignmentRow(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     IconButton(onClick = onEdit) {
-                        Icon(Icons.Default.Edit, contentDescription = "Edit assignment")
+                        Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.adm_edit_assignment))
                     }
                     IconButton(onClick = { onDelete(assignment.id) }) {
-                        Icon(Icons.Default.Delete, contentDescription = "Delete assignment")
+                        Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.delete_assignment))
                     }
                 }
             }
@@ -2804,10 +2804,10 @@ private fun ExamRow(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     IconButton(onClick = onEdit) {
-                        Icon(Icons.Default.Edit, contentDescription = "Edit exam")
+                        Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.adm_edit_exam))
                     }
                     IconButton(onClick = { onDelete(exam.id) }) {
-                        Icon(Icons.Default.Delete, contentDescription = "Delete exam")
+                        Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.adm_delete_exam))
                     }
                 }
             }
@@ -2845,10 +2845,10 @@ private fun SyllabusRow(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     IconButton(onClick = onEdit) {
-                        Icon(Icons.Default.Edit, contentDescription = "Edit syllabus topic")
+                        Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.adm_edit_topic))
                     }
                     IconButton(onClick = { onDelete(topic.id) }) {
-                        Icon(Icons.Default.Delete, contentDescription = "Delete syllabus topic")
+                        Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.adm_delete_topic))
                     }
                 }
             }
@@ -2886,28 +2886,28 @@ private fun AssignmentDialog(
                 C1TextField(
                     value = title,
                     onValueChange = onTitleChange,
-                    label = "Title",
+                    label = stringResource(R.string.community_post_title),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 C1TextField(
                     value = subjectTag,
                     onValueChange = onSubjectTagChange,
-                    label = "Subject Tag",
+                    label = stringResource(R.string.adm_field_subject_tag),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 C1TextField(
                     value = subjectId,
                     onValueChange = onSubjectIdChange,
-                    label = "Subject ID",
+                    label = stringResource(R.string.adm_field_subject_id),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 C1TextField(
                     value = description,
                     onValueChange = onDescriptionChange,
-                    label = "Description",
+                    label = stringResource(R.string.campus_field_description),
                     modifier = Modifier.fillMaxWidth()
                 )
                 AudienceTargetingSelector(value = audienceTarget, onValueChange = onAudienceTargetChange, modifier = Modifier.fillMaxWidth())
@@ -2915,14 +2915,14 @@ private fun AssignmentDialog(
                     C1TextField(
                         value = priority,
                         onValueChange = onPriorityChange,
-                        label = "Priority (HIGH/MEDIUM/LOW)",
+                        label = stringResource(R.string.adm_field_priority),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
                     C1TextField(
                         value = dueDate,
                         onValueChange = onDueDateChange,
-                        label = "Due Date",
+                        label = stringResource(R.string.adm_field_due_date),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
@@ -2931,14 +2931,14 @@ private fun AssignmentDialog(
         },
         confirmButton = {
             C1Button(
-                text = "Save assignment",
+                text = stringResource(R.string.adm_save_assignment),
                 onClick = onSave,
                 enabled = title.isNotBlank() && subjectId.isNotBlank()
             )
         },
         dismissButton = {
             C1Button(
-                text = "Cancel",
+                text = stringResource(R.string.action_cancel),
                 onClick = onDismiss,
                 intent = C1ButtonIntent.GHOST
             )
@@ -2974,21 +2974,21 @@ private fun ExamDialog(
                 C1TextField(
                     value = title,
                     onValueChange = onTitleChange,
-                    label = "Exam Title",
+                    label = stringResource(R.string.adm_field_exam_title),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 C1TextField(
                     value = subjectName,
                     onValueChange = onSubjectNameChange,
-                    label = "Subject Name",
+                    label = stringResource(R.string.study_field_subject_name),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 C1TextField(
                     value = subjectCode,
                     onValueChange = onSubjectCodeChange,
-                    label = "Subject Code",
+                    label = stringResource(R.string.study_field_subject_code),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -2996,14 +2996,14 @@ private fun ExamDialog(
                     C1TextField(
                         value = date,
                         onValueChange = onDateChange,
-                        label = "Date",
+                        label = stringResource(R.string.att2_add_date),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
                     C1TextField(
                         value = time,
                         onValueChange = onTimeChange,
-                        label = "Time",
+                        label = stringResource(R.string.adm_field_time),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
@@ -3011,7 +3011,7 @@ private fun ExamDialog(
                 C1TextField(
                     value = room,
                     onValueChange = onRoomChange,
-                    label = "Room / Center",
+                    label = stringResource(R.string.adm_field_room),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -3019,14 +3019,14 @@ private fun ExamDialog(
         },
         confirmButton = {
             C1Button(
-                text = "Save exam",
+                text = stringResource(R.string.adm_save_exam),
                 onClick = onSave,
                 enabled = title.isNotBlank() && subjectName.isNotBlank()
             )
         },
         dismissButton = {
             C1Button(
-                text = "Cancel",
+                text = stringResource(R.string.action_cancel),
                 onClick = onDismiss,
                 intent = C1ButtonIntent.GHOST
             )
@@ -3056,21 +3056,21 @@ private fun SyllabusDialog(
                 C1TextField(
                     value = topicTitle,
                     onValueChange = onTopicTitleChange,
-                    label = "Topic Title",
+                    label = stringResource(R.string.adm_field_topic_title),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 C1TextField(
                     value = subjectName,
                     onValueChange = onSubjectNameChange,
-                    label = "Subject Name",
+                    label = stringResource(R.string.study_field_subject_name),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 C1TextField(
                     value = unitNumber.toString(),
                     onValueChange = { onUnitNumberChange(it.toIntOrNull() ?: 1) },
-                    label = "Unit Number",
+                    label = stringResource(R.string.adm_field_unit_number),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -3078,14 +3078,14 @@ private fun SyllabusDialog(
         },
         confirmButton = {
             C1Button(
-                text = "Save topic",
+                text = stringResource(R.string.adm_save_topic),
                 onClick = onSave,
                 enabled = topicTitle.isNotBlank() && subjectName.isNotBlank()
             )
         },
         dismissButton = {
             C1Button(
-                text = "Cancel",
+                text = stringResource(R.string.action_cancel),
                 onClick = onDismiss,
                 intent = C1ButtonIntent.GHOST
             )

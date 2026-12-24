@@ -534,7 +534,7 @@ fun C1Banner(
             }
             if (dismissible) {
                 IconButton(onClick = onDismiss ?: {}) {
-                    Icon(Icons.Default.Close, contentDescription = "Dismiss", tint = fg, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.action_dismiss), tint = fg, modifier = Modifier.size(18.dp))
                 }
             }
         }

@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
 import java.io.FileInputStream
 import java.security.MessageDigest
+import `in`.campusone.app.R
 
 enum class ApkUpdatePhase { IDLE, DOWNLOADING, READY, NEEDS_PERMISSION, INSTALLING, ERROR }
 
@@ -59,7 +60,7 @@ class ApkUpdateManager(context: Context) {
 
     fun startDownload(url: String, versionCode: Int) {
         if (!UpdatePolicy.isSafeUpdateUrl(url) || !url.endsWith(".apk") || versionCode <= 0) {
-            _state.value = ApkUpdateState(phase = ApkUpdatePhase.ERROR, message = "Invalid official update URL.")
+            message = appContext.getString(R.string.update_error_invalid_url)
             return
         }
         if (downloadId > 0L) runCatching { downloadManager.remove(downloadId) }
@@ -84,7 +85,7 @@ class ApkUpdateManager(context: Context) {
         val cursor = downloadManager.query(DownloadManager.Query().setFilterById(id)) ?: return
         cursor.use {
             if (!it.moveToFirst()) {
-                _state.value = ApkUpdateState(phase = ApkUpdatePhase.ERROR, message = "Download record not found. Please retry.")
+                message = appContext.getString(R.string.update_error_record_missing)
                 return
             }
             val status = it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
@@ -148,7 +149,7 @@ class ApkUpdateManager(context: Context) {
     fun install() {
         if (_state.value.phase != ApkUpdatePhase.READY && _state.value.phase != ApkUpdatePhase.NEEDS_PERMISSION) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !appContext.packageManager.canRequestPackageInstalls()) {
-            _state.value = _state.value.copy(phase = ApkUpdatePhase.NEEDS_PERMISSION, message = "Allow CampusOne to install updates, then return here.")
+            message = appContext.getString(R.string.update_needs_permission)
             val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${appContext.packageName}"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             appContext.startActivity(intent)
@@ -176,7 +177,7 @@ class ApkUpdateManager(context: Context) {
                 )
                 session.commit(pending.intentSender)
             }
-            _state.value = _state.value.copy(phase = ApkUpdatePhase.INSTALLING, message = "Android is opening the installer.")
+            message = appContext.getString(R.string.update_opening_installer_status)
         } catch (error: Exception) {
             _state.value = _state.value.copy(phase = ApkUpdatePhase.ERROR, message = error.message ?: "Could not start installation.")
         }

@@ -39,6 +39,8 @@ import `in`.campusone.app.ui.components.C1Tone
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.theme.extendedColors
 import `in`.campusone.app.ui.viewmodel.AdminViewModel
+import androidx.compose.ui.res.stringResource
+import `in`.campusone.app.R
 import `in`.campusone.app.ui.viewmodel.AdminViewModel.AdminUiState
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -53,7 +55,7 @@ fun AdminLostFoundScreen(
     Scaffold(
         topBar = {
             C1AppBar(
-                title = "Lost & Found",
+                title = stringResource(R.string.adm_lost_found),
                 onBack = onBack
             )
         }
@@ -78,17 +80,17 @@ fun AdminLostFoundScreen(
                             Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                                 if (!item.isResolved) {
                                     C1Button(
-                                        text = "Resolve",
+                                        text = stringResource(R.string.adm_resolve),
                                         onClick = { viewModel.resolveLostFound(item.id) },
                                         intent = C1ButtonIntent.PRIMARY
                                     )
                                 } else {
-                                    Icon(Icons.Default.CheckCircle, contentDescription = "Resolved", tint = extendedColors.brandForeground)
+                                    Icon(Icons.Default.CheckCircle, contentDescription = stringResource(R.string.campus_badge_resolved), tint = extendedColors.brandForeground)
                                 }
                                 C1IconButton(
                                     onClick = { pendingDelete = item },
                                     content = {
-                                        Icon(Icons.Default.Delete, contentDescription = "Delete")
+                                        Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.community_delete))
                                     }
                                 )
                             }
@@ -101,9 +103,9 @@ fun AdminLostFoundScreen(
 
     if (pendingDelete != null) {
         C1Dialog(
-            title = "Delete Lost & Found item?",
+            title = stringResource(R.string.adm_delete_lost_found_title),
             onDismiss = { pendingDelete = null },
-            confirmLabel = "Delete",
+            confirmLabel = stringResource(R.string.community_delete),
             onConfirm = {
                 pendingDelete?.let { viewModel.deleteLostFound(it.id) }
                 pendingDelete = null
