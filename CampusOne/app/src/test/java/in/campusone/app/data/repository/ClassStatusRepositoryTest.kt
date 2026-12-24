@@ -89,6 +89,21 @@ class ClassStatusRepositoryTest {
             return result()
         }
 
+        val notified = mutableListOf<String>()
+        var notifyError: Exception? = null
+
+        override suspend fun notifyChange(
+            sectionKey: String,
+            title: String,
+            body: String,
+            slotId: String,
+            dateIso: String
+        ): Boolean {
+            notifyError?.let { throw it }
+            notified.add(title)
+            return true
+        }
+
         override suspend fun publishClassStatus(
             sectionKey: String,
             slotId: String,
@@ -780,5 +795,50 @@ class ClassStatusRepositoryTest {
         assertEquals(9_001L, row.createdAtMillis)
         assertFalse(row.pendingSync)
         assertTrue(dao.pending().isEmpty())
+    }
+
+    @Test
+    fun publishNotifiesTheSectionOnceForANewState() = runTest {
+        val dao = FakeClassStatusDao()
+        val remote = FakeClassStatusRemote()
+        val repository = ClassStatusRepository(dao, remote)
+
+        val result = repository.publish(
+            sectionKey = sectionKey,
+            slotId = "slot-1",
+            date = date,
+            kind = ClassStatusKind.CANCELLED
+        )
+
+        assertTrue(result.isSuccess)
+        assertEquals(listOf("Class cancelled"), remote.notified)
+    }
+
+    @Test
+    fun publishDoesNotNotifyAgainForTheSameRecentState() = runTest {
+        val dao = FakeClassStatusDao()
+        // The stored state is already CANCELLED and was written moments ago, so a
+        // second identical publish is a double tap, not news for the section.
+        dao.rows.value = listOf(
+            entity(
+                id = "stored",
+                slotId = "slot-1",
+                status = "CANCELLED",
+                createdAtMillis = System.currentTimeMillis(),
+                pendingSync = false
+            )
+        )
+        val remote = FakeClassStatusRemote()
+        val repository = ClassStatusRepository(dao, remote)
+
+        val result = repository.publish(
+            sectionKey = sectionKey,
+            slotId = "slot-1",
+            date = date,
+            kind = ClassStatusKind.CANCELLED
+        )
+
+        assertTrue(result.isSuccess)
+        assertTrue(remote.notified.isEmpty())
     }
 }
