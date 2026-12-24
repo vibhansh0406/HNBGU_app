@@ -46,12 +46,15 @@ useful transfer from Linear is not its colour palette; it is its discipline:
 |---|---|
 | `ui/theme/C1DesignSystem.kt` | `bodyLarge` 16/24, `bodyMedium` 14/21, `bodySmall` 13/19, `titleMedium` 16/22, `titleSmall` 14/20, `labelSmall` line height 15. Tracking −0.1sp on body text, matching Linear's −0.011em. |
 | `ui/theme/C1DesignSystem.kt` | `C1ButtonPadding` 14 / 20 / 24dp for small / medium / large. |
+| `ui/theme/C1DesignSystem.kt` | `C1Radius.card` 20 → 16dp, `C1Radius.control` 12 → 10dp, `C1Radius.sm` 12 → 10dp, `C1Radius.tile` 10 → 8dp. Cards now nest concentrically with the rows and inputs inside them. |
 | `ui/theme/Focus.kt` (new) | `Modifier.c1FocusRing(shape)` — 2dp ring in `colorScheme.primary`, drawn at the control bounds so it thickens the existing hairline instead of adding a second frame. |
 | `ui/components/C1Components.kt` | Focus ring on `C1SurfaceCard`, `C1ListRow`, `C1Button`, `C1FilterChip`. |
 | `ui/components/C1Components.kt` | `C1ListRow` title/subtitle `maxLines = 2`, metadata `maxLines = 1`, all ellipsized. |
 | `ui/components/C1Components.kt` | `C1ErrorState.retryLabel` defaults to `null` and resolves `R.string.action_retry`. |
-| `res/values/strings.xml`, `res/values-hi/strings.xml` | `action_retry` in English and Hindi. |
-| `DESIGN.md` | Type table corrected to the shipped scale; noted that `c1Typography()` is the single implementation source. |
+| `ui/components/C1Components.kt` | New `compact` variant on `C1EmptyState` and `C1ErrorState`: illustration left, text stacked right, `TextButton` action. The default stays centred, so full-screen states are unchanged. |
+| `screens/StudyAndCampusScreens.kt`, `screens/CampusLifeScreens.kt`, `screens/CommunityScreens.kt` | `compact = true` for states rendered inside a list (`item {}`): exam schedule, syllabus topics, comments, directory. |
+| `res/values/strings.xml`, `res/values-hi/strings.xml` | `action_retry`, plus `exams_empty_*`, `syllabus_empty_*`, `lost_found_empty_*`, `directory_empty_*` in English and Hindi — four empty states were hard-coded English before. |
+| `DESIGN.md` | Type table corrected to the shipped scale; radius ladder updated to 8 / 10 / 16 / 20 / 24; noted that `c1Typography()` is the single implementation source. |
 
 Net effect: text is readable at arm's length on a 360dp phone, list rows stay a fixed
 height, buttons are tighter without shrinking their 48dp target, and focus is visible for
@@ -68,15 +71,23 @@ layer.
 
 ## Deferred — needs an owner decision
 
-These change CampusOne's visual identity rather than fixing a defect, so they are not in
-this commit:
+The three items below were implemented after review; they are listed here so the
+reasoning is not lost:
 
-1. **Card radius 20dp → 12–16dp.** Linear's largest card radius is 16px. A 16dp card with
-   the existing hairline would look crisper and free vertical space. It touches every
-   screen at once.
-2. **Control radius 12dp → 10dp** for a tighter match to the 8dp tile radius.
-3. **Empty/error states left-aligned and compact** instead of centred and large, so a list
-   section that is empty does not consume a full screen height.
+1. **Card radius 20dp → 16dp.** Linear's largest card radius is 16px. A 16dp card with the
+   existing hairline reads crisper and frees vertical space. Implemented in
+   `C1Radius.card`; the press animation now moves 16 → 12dp instead of 20 → 14dp.
+2. **Control radius 12dp → 10dp.** Implemented in `C1Radius.sm` / `C1Radius.control`, so
+   inputs, list rows and text fields are one step tighter than the card around them.
+3. **Inline empty/error states.** Implemented as an opt-in `compact` variant and applied
+   to the four states that render inside a list. Full-screen states keep the centred
+   layout, which is correct for an empty screen.
+
+Still open (not done, because it is a product decision rather than a defect):
+- The app still has ~450 hard-coded English strings outside `strings.xml`, concentrated in
+  the admin panels (`SuperAdminSections.kt` 126, `ModeratorPanelScreen.kt` 52,
+  `StudyAndCampusScreens.kt` 55, `CampusLifeScreens.kt` 41). The four student-facing empty
+  states in this pass were converted; the rest is a separate i18n sweep.
 
 ## Verification
 
