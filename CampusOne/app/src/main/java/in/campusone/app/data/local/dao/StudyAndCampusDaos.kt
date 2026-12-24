@@ -22,7 +22,8 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface StudyDao {
     // Student library is always newest-first. Pinned resources keep their chronological position.
-    @Query("SELECT * FROM study_resources WHERE sectionKey = :sectionKey AND isHidden = 0 ORDER BY createdAtMillis DESC LIMIT :limit")
+    // Flagged rows stay in the moderation queue, not the student feed.
+    @Query("SELECT * FROM study_resources WHERE sectionKey = :sectionKey AND isHidden = 0 AND isFlagged = 0 ORDER BY createdAtMillis DESC LIMIT :limit")
     fun observeVisibleResources(sectionKey: String, limit: Int = 50): Flow<List<StudyResourceEntity>>
 
     // Moderation workspace includes held content and preserves the same newest-first order.
