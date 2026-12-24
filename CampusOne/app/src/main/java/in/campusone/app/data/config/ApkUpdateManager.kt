@@ -60,7 +60,10 @@ class ApkUpdateManager(context: Context) {
 
     fun startDownload(url: String, versionCode: Int) {
         if (!UpdatePolicy.isSafeUpdateUrl(url) || !url.endsWith(".apk") || versionCode <= 0) {
-            message = appContext.getString(R.string.update_error_invalid_url)
+            _state.value = ApkUpdateState(
+                phase = ApkUpdatePhase.ERROR,
+                message = appContext.getString(R.string.update_error_invalid_url)
+            )
             return
         }
         if (downloadId > 0L) runCatching { downloadManager.remove(downloadId) }
@@ -85,7 +88,10 @@ class ApkUpdateManager(context: Context) {
         val cursor = downloadManager.query(DownloadManager.Query().setFilterById(id)) ?: return
         cursor.use {
             if (!it.moveToFirst()) {
-                message = appContext.getString(R.string.update_error_record_missing)
+                _state.value = ApkUpdateState(
+                    phase = ApkUpdatePhase.ERROR,
+                    message = appContext.getString(R.string.update_error_record_missing)
+                )
                 return
             }
             val status = it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
@@ -98,7 +104,12 @@ class ApkUpdateManager(context: Context) {
                 DownloadManager.STATUS_SUCCESSFUL -> verifyDownloadedApk(downloaded, total)
                 DownloadManager.STATUS_FAILED -> {
                     val reason = it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
-                    _state.value = ApkUpdateState(ApkUpdatePhase.ERROR, downloaded, total, "Download failed (code $reason). Please retry.")
+                    _state.value = ApkUpdateState(
+                        ApkUpdatePhase.ERROR,
+                        downloaded,
+                        total,
+                        appContext.getString(R.string.update_download_failed, reason)
+                    )
                 }
             }
         }
@@ -140,16 +151,29 @@ class ApkUpdateManager(context: Context) {
             if (EXPECTED_SIGNING_CERT_SHA256 !in fingerprints) {
                 throw SecurityException("APK was not signed with the official CampusOne release key.")
             }
-            _state.value = ApkUpdateState(ApkUpdatePhase.READY, downloaded, total, "Verified official CampusOne APK.")
+            _state.value = ApkUpdateState(
+                ApkUpdatePhase.READY,
+                downloaded,
+                total,
+                appContext.getString(R.string.update_verified)
+            )
         } catch (error: Exception) {
-            _state.value = ApkUpdateState(ApkUpdatePhase.ERROR, downloaded, total, error.message ?: "APK verification failed.")
+            _state.value = ApkUpdateState(
+                ApkUpdatePhase.ERROR,
+                downloaded,
+                total,
+                error.message ?: appContext.getString(R.string.update_verify_failed)
+            )
         }
     }
 
     fun install() {
         if (_state.value.phase != ApkUpdatePhase.READY && _state.value.phase != ApkUpdatePhase.NEEDS_PERMISSION) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !appContext.packageManager.canRequestPackageInstalls()) {
-            message = appContext.getString(R.string.update_needs_permission)
+            _state.value = _state.value.copy(
+                phase = ApkUpdatePhase.NEEDS_PERMISSION,
+                message = appContext.getString(R.string.update_needs_permission)
+            )
             val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${appContext.packageName}"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             appContext.startActivity(intent)
@@ -179,7 +203,10 @@ class ApkUpdateManager(context: Context) {
             }
             message = appContext.getString(R.string.update_opening_installer_status)
         } catch (error: Exception) {
-            _state.value = _state.value.copy(phase = ApkUpdatePhase.ERROR, message = error.message ?: "Could not start installation.")
+            _state.value = _state.value.copy(
+                phase = ApkUpdatePhase.ERROR,
+                message = error.message ?: appContext.getString(R.string.update_install_start_failed)
+            )
         }
     }
 

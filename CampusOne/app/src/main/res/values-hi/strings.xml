@@ -1335,4 +1335,8 @@
     <string name="widget_no_classes_left">आज कोई क्लास बाकी नहीं</string>
     <string name="adm_subject_credits">%1$s क्रेडिट</string>
     <string name="adm_elective">वैकल्पिक</string>
+    <string name="update_download_failed">डाउनलोड विफल (कोड %1$d)। फिर कोशिश करें।</string>
+    <string name="update_verified">आधिकारिक CampusOne APK सत्यापित।</string>
+    <string name="update_verify_failed">APK सत्यापन विफल।</string>
+    <string name="update_install_start_failed">इंस्टॉलेशन शुरू नहीं हो सका।</string>
 </resources>

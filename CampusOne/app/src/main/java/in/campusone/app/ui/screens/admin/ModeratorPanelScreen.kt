@@ -999,7 +999,7 @@ private fun <T> ModeratorContentCard(
                 if (addEnabled) {
                     C1IconButton(
                         onClick = onAdd,
-                        contentDescription = stringResource(R.string.adm_cd_add, title),
+                        content = { Icon(Icons.Default.Add, contentDescription = stringResource(R.string.adm_cd_add, title)) },
                     )
                 }
             }
@@ -1028,13 +1028,13 @@ private fun <T> ModeratorContentCard(
                                     if (onDelete != null) {
                                         C1IconButton(
                                             onClick = { pendingDeleteId = idExtractor(item) },
-                                            contentDescription = stringResource(R.string.adm_cd_delete, title),
+                                            content = { Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.adm_cd_delete, title)) },
                                         )
                                     }
                                     if (onSync != null) {
                                         C1IconButton(
                                             onClick = { onSync(item) },
-                                            contentDescription = stringResource(R.string.adm_cd_sync, title),
+                                            content = { Icon(Icons.Default.CloudUpload, contentDescription = stringResource(R.string.adm_cd_sync, title)) },
                                         )
                                     }
                                 }
