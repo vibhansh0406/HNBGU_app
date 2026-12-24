@@ -184,4 +184,23 @@ interface ClassStatusDao {
 
     @Query("SELECT * FROM class_status WHERE pendingSync = 1 ORDER BY createdAtMillis ASC")
     suspend fun pending(): List<ClassStatusEntity>
+
+    /**
+     * Applies one remote snapshot for [sectionKey] on [dateIso] atomically.
+     * Reading the pending keys, deleting synced rows and upserting the fresh
+     * rows happen in one Room transaction so a concurrent local publish cannot
+     * slip between the pending-key filter and the REPLACE upsert.
+     */
+    @Transaction
+    suspend fun applyRefresh(
+        sectionKey: String,
+        dateIso: String,
+        remoteRows: List<ClassStatusEntity>
+    ) {
+        val pendingKeys = pending().map { it.slotId to it.dateIso }.toSet()
+        deleteSynced(sectionKey, dateIso)
+        val fresh = remoteRows
+            .filter { (it.slotId to it.dateIso) !in pendingKeys }
+        if (fresh.isNotEmpty()) upsertAll(fresh)
+    }
 }
