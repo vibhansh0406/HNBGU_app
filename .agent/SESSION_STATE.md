@@ -72,7 +72,7 @@ Start Phase 6.1: copy `PredictiveBack.kt` into `ui/motion/`, then apply the host
 
 ---
 
-## 2026-12-24 — UI/UX taste pass (Linear reference) on `fix/campus-life-sync`
+## 2026-12-24 - UI/UX taste pass (Linear reference) on `fix/campus-life-sync`
 
 - Read the Context.dev taste skill and saved it at `.agents/skills/context-dev-taste/SKILL.md`.
 - Wrote `docs/design/linear-app-DESIGN.md` from Linear's shipped CSS (no API key, so no screenshots/brand endpoint).
