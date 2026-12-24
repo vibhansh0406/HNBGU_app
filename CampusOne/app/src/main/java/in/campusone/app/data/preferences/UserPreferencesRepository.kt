@@ -70,6 +70,21 @@ class UserPreferencesRepository @Inject constructor(
         context.dataStore.edit { prefs -> prefs[Keys.INTRO_SEEN] = true }
     }
 
+    /**
+     * Remove account-scoped preferences before sign-out or when a different
+     * Google account signs in. Theme, language and reminder choices stay.
+     */
+    suspend fun clearUserScoped() {
+        context.dataStore.edit { prefs ->
+            prefs.remove(Keys.IS_ONBOARDED)
+            prefs.remove(Keys.USER_PROFILE_JSON)
+            prefs.remove(Keys.SAVED_NOTICE_IDS)
+            prefs.remove(Keys.PENDING_ATTENDANCE_DELETES)
+            prefs.remove(Keys.LAST_TIMETABLE_SYNC)
+            prefs.remove(Keys.LAST_NOTICE_SYNC)
+        }
+    }
+
     val userProfile: Flow<UserProfile> = context.dataStore.data.map { prefs ->
         val raw = prefs[Keys.USER_PROFILE_JSON]
         if (raw.isNullOrBlank()) {

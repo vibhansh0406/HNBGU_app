@@ -141,18 +141,30 @@ class HttpSupabaseClient @Inject constructor(
     private fun parseRpcJson(json: String): Any? {
         if (json.isBlank()) return null
         return try {
-            JSONObject(json).let { obj ->
-                val map = mutableMapOf<String, Any?>()
-                val keys = obj.keys()
-                while (keys.hasNext()) {
-                    val key = keys.next()
-                    map[key] = obj.opt(key)?.let { if (it === JSONObject.NULL) null else it }
+            if (json.trimStart().startsWith("[")) {
+                val arr = JSONArray(json)
+                buildList<Map<String, Any?>> {
+                    for (i in 0 until arr.length()) {
+                        val item = arr.opt(i)
+                        if (item is JSONObject) add(item.toMap())
+                    }
                 }
-                map
+            } else {
+                JSONObject(json).toMap()
             }
         } catch (_: Exception) {
             json
         }
+    }
+
+    private fun JSONObject.toMap(): Map<String, Any?> {
+        val map = mutableMapOf<String, Any?>()
+        val keys = keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            map[key] = opt(key)?.let { if (it === JSONObject.NULL) null else it }
+        }
+        return map
     }
 }
 
@@ -472,10 +484,14 @@ private class HttpSupabaseAuth(
                 val refreshed = readAuthSession(conn)
                 sessionStore.save(refreshed)
                 true
-            } catch (_: Exception) {
-                // Revoked or expired refresh token: drop the local session so
-                // privileged access disappears immediately.
-                sessionStore.clear()
+            } catch (error: Exception) {
+                // Only an explicit auth rejection invalidates the session.
+                // Offline/timeout/DNS/5xx must keep the cached session so
+                // Room-backed screens stay usable without a network.
+                val httpCode = Regex("Auth failed \\((\\d{3})\\)")
+                    .find(error.message.orEmpty())
+                    ?.groupValues?.getOrNull(1)?.toIntOrNull()
+                if (httpCode in listOf(400, 401, 403)) sessionStore.clear()
                 false
             } finally {
                 conn.disconnect()
