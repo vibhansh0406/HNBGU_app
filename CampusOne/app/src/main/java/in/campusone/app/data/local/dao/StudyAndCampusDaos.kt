@@ -216,6 +216,9 @@ interface CampusLifeDao {
     @Query("SELECT * FROM lost_found_items WHERE collegeId = :collegeId AND isHidden = 0 ORDER BY isResolved ASC, createdAtMillis DESC LIMIT :limit")
     fun observeLostFound(collegeId: String, limit: Int = 50): Flow<List<LostFoundEntity>>
 
+    @Query("SELECT * FROM lost_found_items WHERE collegeId = :collegeId ORDER BY isResolved ASC, createdAtMillis DESC")
+    fun observeLostFoundForModeration(collegeId: String): Flow<List<LostFoundEntity>>
+
     @Query("SELECT * FROM lost_found_items WHERE id = :id LIMIT 1")
     suspend fun getLostFoundById(id: String): LostFoundEntity?
 
