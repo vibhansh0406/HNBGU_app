@@ -2,6 +2,7 @@
 // Contract mirrors the previous Vercel handler (forms.js): honeypot field
 // `website`, `formStartedAt` timing gate, duplicate email -> 409.
 import { guard, invalid, duplicate, failed, json, s, arr, EMAIL_RE, findBy, insertRow } from '../_lib/formkit.js';
+import { enqueue } from '../_lib/queue.js';
 
 export async function onRequestPost(context) {
   const g = await guard(context.request, context.env);
@@ -39,6 +40,9 @@ export async function onRequestPost(context) {
   const inserted = await insertRow(context.env, 'public_app_reviews', row);
   if (inserted.duplicate) return duplicate('A review already exists for this email.');
   if (!inserted.ok) return failed();
+  if (context.env.QUEUE_WEBHOOK_URL && context.waitUntil) {
+    context.waitUntil(enqueue(context.env, 'app_review_notify', { name, email, rating }));
+  }
   return json({ status: 'success' });
 }
 
