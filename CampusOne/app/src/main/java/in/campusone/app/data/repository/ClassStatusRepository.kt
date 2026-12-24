@@ -13,6 +13,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
+/** A repeat of the same state inside this window does not notify again. */
+private const val NOTIFY_DEDUPE_MILLIS = 5 * 60 * 1000L
+
 @Singleton
 class ClassStatusRepository @Inject constructor(
     private val dao: ClassStatusDao,
@@ -127,6 +130,7 @@ class ClassStatusRepository @Inject constructor(
                 item = stored.toEntity(),
                 expectedPendingCreatedAt = expectedPendingCreatedAt
             )
+            notifyIfNeeded(before, sectionKey, slotId, dateIso, kind, newRoom, newStartTime, note)
             Result.success(Unit)
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -168,6 +172,7 @@ class ClassStatusRepository @Inject constructor(
                     item = stored.toEntity(),
                     expectedPendingCreatedAt = row.createdAtMillis
                 )
+                notifyIfNeeded(row, row.sectionKey, row.slotId, row.dateIso, kind, row.newRoom, row.newStartTime, row.note)
                 succeeded++
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -176,6 +181,46 @@ class ClassStatusRepository @Inject constructor(
             }
         }
         return succeeded
+    }
+
+    /**
+     * Section-scoped push for one change, deduped against the state that existed
+     * before it so a double tap or an immediate re-flush cannot notify twice.
+     *
+     * The payload is English on purpose: one push fans out to every device in the
+     * section, and recipients can have different app languages, so the text has to
+     * be localised server-side per device. That is a follow-up, not a client fix.
+     */
+    private suspend fun notifyIfNeeded(
+        previous: ClassStatusEntity?,
+        sectionKey: String,
+        slotId: String,
+        dateIso: String,
+        kind: ClassStatusKind,
+        newRoom: String?,
+        newStartTime: String?,
+        note: String?
+    ) {
+        val now = System.currentTimeMillis()
+        val sameStateRecently = previous != null &&
+            !previous.pendingSync &&
+            previous.status.equals(kind.name, ignoreCase = true) &&
+            now - previous.createdAtMillis in 0 until NOTIFY_DEDUPE_MILLIS
+        if (sameStateRecently) return
+        val title = when (kind) {
+            ClassStatusKind.CANCELLED -> "Class cancelled"
+            ClassStatusKind.ROOM_CHANGED ->
+                newRoom?.takeIf { it.isNotBlank() }?.let { "Room changed to $it" } ?: "Room changed"
+            ClassStatusKind.DELAYED ->
+                newStartTime?.takeIf { it.isNotBlank() }?.let { "Class delayed to $it" } ?: "Class delayed"
+        }
+        try {
+            remote.notifyChange(sectionKey, title, note.orEmpty(), slotId, dateIso)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Push is best effort: the event is already stored and will sync.
+        }
     }
 
     private fun ClassStatusEntity.toModel(): ClassStatus? {

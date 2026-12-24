@@ -25,4 +25,16 @@ interface ClassStatusRemote {
         newStartTime: String?,
         note: String?
     ): ClassStatus
+
+    /**
+     * Pushes the change to the section. Best effort: a failure here must never
+     * fail the publish, because the event is already stored.
+     */
+    suspend fun notifyChange(
+        sectionKey: String,
+        title: String,
+        body: String,
+        slotId: String,
+        dateIso: String
+    ): Boolean
 }

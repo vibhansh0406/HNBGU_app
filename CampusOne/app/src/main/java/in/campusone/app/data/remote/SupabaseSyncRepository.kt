@@ -1710,6 +1710,33 @@ class SupabaseSyncRepository @Inject constructor(
         null
     }
 
+    /**
+     * Section-scoped push for one class change. Reuses the existing
+     * `send-notification` edge function; returns false instead of throwing so a
+     * notification outage can never fail the publish that already succeeded.
+     */
+    override suspend fun notifyChange(
+        sectionKey: String,
+        title: String,
+        body: String,
+        slotId: String,
+        dateIso: String
+    ): Boolean = try {
+        sendPushNotification(
+            title = title,
+            body = body,
+            category = "CLASS_STATUS",
+            targetType = "class_status",
+            targetId = "$slotId|$dateIso",
+            sectionKey = sectionKey
+        )
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        logFailure("class status notify", error)
+        false
+    }
+
     private fun classStatusFromRow(
         raw: Any?,
         sectionKey: String,
