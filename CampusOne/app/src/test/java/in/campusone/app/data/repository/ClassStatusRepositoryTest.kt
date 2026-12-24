@@ -741,4 +741,44 @@ class ClassStatusRepositoryTest {
         assertTrue(survivor.pendingSync)
         assertEquals(listOf(newerPendingB), dao.pending())
     }
+
+    @Test
+    fun publishSuccessReplacesOlderPendingRowThatExistedBeforePost() = runTest {
+        val dao = FakeClassStatusDao()
+        val olderPendingA = entity(
+            id = "local-a",
+            slotId = "slot-1",
+            status = "CANCELLED",
+            note = "older offline edit",
+            createdAtMillis = 1_000L,
+            pendingSync = true
+        )
+        dao.rows.value = listOf(olderPendingA)
+        val remote = FakeClassStatusRemote()
+        val repository = ClassStatusRepository(dao, remote)
+
+        val result = repository.publish(
+            sectionKey = sectionKey,
+            slotId = "slot-1",
+            date = date,
+            kind = ClassStatusKind.ROOM_CHANGED,
+            newRoom = "204",
+            newStartTime = null,
+            note = "online edit"
+        )
+
+        assertTrue(result.isSuccess)
+        assertEquals(1, remote.published.size)
+        val observed = repository.observe(sectionKey, date).first()
+        assertEquals(1, observed.size)
+        val row = observed.single()
+        assertEquals("remote-published-1", row.id)
+        assertEquals(ClassStatusKind.ROOM_CHANGED, row.kind)
+        assertEquals("204", row.newRoom)
+        assertEquals("online edit", row.note)
+        assertEquals("cr-uid", row.createdBy)
+        assertEquals(9_001L, row.createdAtMillis)
+        assertFalse(row.pendingSync)
+        assertTrue(dao.pending().isEmpty())
+    }
 }
