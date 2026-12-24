@@ -911,6 +911,10 @@
     <string name="campus_empty_activity_body">प्रकाशित कार्यक्रम और स्वीकृत समितियाँ यहाँ दिखाई देंगी।</string>
     <string name="campus_lost_found_title">खोया और पाया (Lost &amp; Found)</string>
     <string name="campus_lost_found_subtitle">कैम्पस पुनर्प्राप्ति बोर्ड</string>
+    <string name="lost_found_add_photo">फ़ोटो जोड़ें (वैकल्पिक)</string>
+    <string name="lost_found_change_photo">फ़ोटो बदलें</string>
+    <string name="lost_found_selected_photo_desc">चुनी गई वस्तु की फ़ोटो</string>
+    <string name="lost_found_item_photo_desc">%1$s की फ़ोटो</string>
     <string name="campus_open_board">बोर्ड खोलें</string>
     <string name="campus_empty_open_reports_title">कोई खुली रिपोर्ट नहीं</string>
     <string name="campus_empty_open_reports_body">विश्वविद्यालय समुदाय की खोई-पाई रिपोर्टें यहाँ दिखाई देंगी।</string>
