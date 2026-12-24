@@ -1733,7 +1733,7 @@ class SupabaseSyncRepository @Inject constructor(
     } catch (cancelled: kotlinx.coroutines.CancellationException) {
         throw cancelled
     } catch (error: Exception) {
-        logFailure("class status notify", error)
+        logFailure("class status notify", error.message)
         false
     }
 
