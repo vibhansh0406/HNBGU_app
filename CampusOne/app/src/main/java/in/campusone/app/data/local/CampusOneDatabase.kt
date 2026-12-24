@@ -7,6 +7,7 @@ import androidx.room.TypeConverters
 import `in`.campusone.app.data.local.dao.AcademicCalendarDao
 import `in`.campusone.app.data.local.dao.AttendanceDao
 import `in`.campusone.app.data.local.dao.CampusLifeDao
+import `in`.campusone.app.data.local.dao.ClassStatusDao
 import `in`.campusone.app.data.local.dao.CommunityDao
 import `in`.campusone.app.data.local.dao.NoticeDao
 import `in`.campusone.app.data.local.dao.NoticeReadStateDao
@@ -18,6 +19,7 @@ import `in`.campusone.app.data.local.entity.AssignmentEntity
 import `in`.campusone.app.data.local.entity.AttendanceLogEntity
 import `in`.campusone.app.data.local.entity.CampusEventEntity
 import `in`.campusone.app.data.local.entity.CampusMapPlaceEntity
+import `in`.campusone.app.data.local.entity.ClassStatusEntity
 import `in`.campusone.app.data.local.entity.ClubEntity
 import `in`.campusone.app.data.local.entity.CommunityCommentEntity
 import `in`.campusone.app.data.local.entity.CommunityPostEntity
@@ -85,9 +87,10 @@ class RoomConverters {
         CampusMapPlaceEntity::class,
         CommunityPostEntity::class,
         CommunityCommentEntity::class,
-        AppNotificationEntity::class
+        AppNotificationEntity::class,
+        ClassStatusEntity::class
     ],
-    version = 10,
+    version = 11,
     exportSchema = true
 )
 @TypeConverters(RoomConverters::class)
@@ -100,4 +103,5 @@ abstract class CampusOneDatabase : RoomDatabase() {
     abstract fun studyDao(): StudyDao
     abstract fun campusLifeDao(): CampusLifeDao
     abstract fun communityDao(): CommunityDao
+    abstract fun classStatusDao(): ClassStatusDao
 }

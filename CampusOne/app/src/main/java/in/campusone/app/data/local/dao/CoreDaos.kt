@@ -7,6 +7,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import `in`.campusone.app.data.local.entity.AcademicCalendarEventEntity
 import `in`.campusone.app.data.local.entity.AttendanceLogEntity
+import `in`.campusone.app.data.local.entity.ClassStatusEntity
 import `in`.campusone.app.data.local.entity.NoticeEntity
 import `in`.campusone.app.data.local.entity.NoticeReadStateEntity
 import `in`.campusone.app.data.local.entity.SubjectEntity
@@ -168,4 +169,19 @@ interface NoticeReadStateDao {
 
     @Query("DELETE FROM notice_read_states WHERE userId = :userId AND noticeId = :noticeId")
     suspend fun deleteReadState(userId: String, noticeId: String)
+}
+
+@Dao
+interface ClassStatusDao {
+    @Query("SELECT * FROM class_status WHERE sectionKey = :sectionKey AND dateIso = :dateIso ORDER BY slotId ASC")
+    fun observe(sectionKey: String, dateIso: String): Flow<List<ClassStatusEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(items: List<ClassStatusEntity>)
+
+    @Query("DELETE FROM class_status WHERE sectionKey = :sectionKey AND dateIso = :dateIso AND pendingSync = 0")
+    suspend fun deleteSynced(sectionKey: String, dateIso: String)
+
+    @Query("SELECT * FROM class_status WHERE pendingSync = 1 ORDER BY createdAtMillis ASC")
+    suspend fun pending(): List<ClassStatusEntity>
 }
