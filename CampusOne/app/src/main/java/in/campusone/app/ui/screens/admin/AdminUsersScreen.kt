@@ -264,7 +264,7 @@ private fun RoleRequestCard(
 
 @Composable
 private fun UserCard(user: AdminUserRecord, onClick: () -> Unit) {
-    val isOwner = user.email.equals(CoreCampusRepository.OWNER_EMAIL, ignoreCase = true)
+    val isOwner = user.uid == CoreCampusRepository.OWNER_UID
     ElevatedCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -316,7 +316,7 @@ private fun UserDialog(
     onRemove: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val isOwner = user.email.equals(CoreCampusRepository.OWNER_EMAIL, ignoreCase = true)
+    val isOwner = user.uid == CoreCampusRepository.OWNER_UID
     val locked = isOwner || isSelf
     var selectedRole by remember(user.uid) { mutableStateOf(user.role) }
 

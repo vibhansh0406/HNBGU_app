@@ -134,7 +134,7 @@ class CoreViewModel @Inject constructor(
     private suspend fun syncProfileOnSignIn(uid: String?, sessionEmail: String?) {
         val resolvedUid = uid ?: authManager.currentUserId() ?: return
         val email = sessionEmail ?: authManager.currentUserEmail()
-        val isOwner = email?.equals(CoreCampusRepository.OWNER_EMAIL, ignoreCase = true) == true
+        val isOwner = resolvedUid == CoreCampusRepository.OWNER_UID
         var local = prefs.userProfile.first()
         if (local.uid.isNotBlank() && local.uid != resolvedUid) {
             // A different Google account is signing in on this device. Never let
@@ -325,8 +325,7 @@ class CoreViewModel @Inject constructor(
         viewModelScope.launch {
             val uid = authManager.currentUserId() ?: "local_${email.hashCode().toUInt()}"
             val signedInEmail = authManager.currentUserEmail().orEmpty()
-            val isOwner = signedInEmail.equals(CoreCampusRepository.OWNER_EMAIL, ignoreCase = true) ||
-                email.trim().equals(CoreCampusRepository.OWNER_EMAIL, ignoreCase = true)
+            val isOwner = uid == CoreCampusRepository.OWNER_UID
             val requestedRole = role
             val effectiveRole = if (isOwner) UserRole.ADMIN else UserRole.STUDENT
             val profileEmail = signedInEmail.ifBlank { email.trim() }
