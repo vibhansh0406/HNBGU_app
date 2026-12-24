@@ -1350,4 +1350,6 @@
     <string name="adm_requests_role">Requests %1$s</string>
     <string name="adm_attachment_added">Attachment added (%1$s)</string>
     <string name="widget_no_classes_left">No classes left today</string>
+    <string name="adm_subject_credits">%1$s credits</string>
+    <string name="adm_elective">Elective</string>
 </resources>

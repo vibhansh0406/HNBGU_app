@@ -778,7 +778,7 @@ private fun RoleRequestCard(
                 fontWeight = FontWeight.SemiBold
             )
             Text(
-                text = "Requests ${request.requestedRole.name}" +
+                text = stringResource(R.string.adm_requests_role, request.requestedRole.name) +
                     if (request.note.isBlank()) "" else " • ${request.note}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -2311,7 +2311,7 @@ private fun SubjectRow(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = "${subject.credits} credits ${if (subject.isElective) "• Elective" else ""}",
+                        text = stringResource(R.string.adm_subject_credits, subject.credits) + if (subject.isElective) " • " + stringResource(R.string.adm_elective) else "",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
