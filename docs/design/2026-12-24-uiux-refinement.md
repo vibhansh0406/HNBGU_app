@@ -83,11 +83,32 @@ reasoning is not lost:
    to the four states that render inside a list. Full-screen states keep the centred
    layout, which is correct for an empty screen.
 
-Still open (not done, because it is a product decision rather than a defect):
-- The app still has ~450 hard-coded English strings outside `strings.xml`, concentrated in
-  the admin panels (`SuperAdminSections.kt` 126, `ModeratorPanelScreen.kt` 52,
-  `StudyAndCampusScreens.kt` 55, `CampusLifeScreens.kt` 41). The four student-facing empty
-  states in this pass were converted; the rest is a separate i18n sweep.
+## i18n sweep (follow-up, same branch)
+
+After the design pass, the hard-coded English strings were moved into `values/` and
+`values-hi/`. Starting point: **450** user-facing literals across 35 files.
+
+| Area | Result |
+|---|---|
+| Campus life (events, clubs, lost & found, directory) | 41 → 0 |
+| Study (notes, assignments, exams, syllabus, PDF viewer) | 55 → 0 |
+| Admin panels (`admin/*.kt`, 13 files) | 237 occurrences → 0 |
+| Shared components (`C1ErrorState`, `C1Banner`) | 2 → 0 |
+| Repository notifications (`AdminRepository`, `StudyAndCampusRepository`) | 6 → 0 |
+| Update manager + home-screen widget | 5 → 0 |
+
+Total: **~346 literals converted**, ~150 new resources added in both locales.
+`R.string` references now resolve with **0 unresolved** and every used key exists in Hindi.
+
+Left as-is, deliberately:
+
+- **Pure data composition** (`"${exam.subjectCode} · ${exam.subjectName}"`, `"${n} / ${total}"`).
+  These are values joined by a separator, not translatable prose.
+- **Brand names** (`CampusOne`) and **Hindi-only labels** in `NoticeTranslation.kt`.
+- **`CoreComponentPreviews.kt`** — `@Preview` only, never shipped.
+- **Retired modules** (`CommunityScreens.kt`, `FlagshipGpaScreen.kt`) — `PRODUCT.md` marks
+  these out of scope, so they were not touched.
+- **`HnbguSeedData.kt`** — sample content.
 
 ## Verification
 
