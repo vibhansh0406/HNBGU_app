@@ -52,6 +52,7 @@ import java.io.File
 import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
+import `in`.campusone.app.R
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 @Singleton
@@ -132,6 +133,7 @@ class StudyAndCampusRepository @Inject constructor(
             val localResources = studyDao.getAllResourcesSnapshot().associateBy { it.id }
             val localEvents = campusLifeDao.getAllEventsSnapshot().associateBy { it.id }
             val localLostFound = campusLifeDao.getAllLostFoundSnapshot().associateBy { it.id }
+            val localClubs = campusLifeDao.observeClubs(collegeId).first().associateBy { it.id }
             val failuresBefore = supabaseSync.downloadFailureCount()
             val remoteExams = supabaseSync.downloadExams(sectionKey)
                 .distinctBy { it["id"] }
@@ -246,11 +248,14 @@ class StudyAndCampusRepository @Inject constructor(
                         ?: System.currentTimeMillis()
                     val id = map["id"] as? String ?: "event_${System.currentTimeMillis()}"
                     val local = localEvents[id]
+                    val clubId = map["club_id"] as? String ?: ""
                     CampusEventEntity(
                         id = id,
                         collegeId = map["college_id"] as? String ?: collegeId,
-                        clubId = map["club_id"] as? String ?: "",
-                        clubName = "Campus Event",
+                        clubId = clubId,
+                        clubName = map["club_name"] as? String
+                            ?: localClubs[clubId]?.name
+                            ?: "Campus Event",
                         title = map["title"] as? String ?: "",
                         description = map["description"] as? String ?: "",
                         venue = map["venue"] as? String ?: "",
@@ -266,6 +271,75 @@ class StudyAndCampusRepository @Inject constructor(
                         reportCount = (map["report_count"] as? Number)?.toInt() ?: 0,
                         updatedAtMillis = (map["updated_at"] as? Number)?.toLong() ?: epoch,
                         audienceJson = AudienceTarget.fromRemote(map["audience"])?.toJson()
+                    )
+                })
+            }
+            val remoteClubs = supabaseSync.downloadClubs(collegeId)
+                .distinctBy { it["id"] }
+            if (remoteClubs.isNotEmpty()) {
+                campusLifeDao.upsertClubs(remoteClubs.mapNotNull { map ->
+                    val id = map["id"] as? String ?: return@mapNotNull null
+                    val local = localClubs[id]
+                    ClubEntity(
+                        id = id,
+                        collegeId = map["college_id"] as? String ?: collegeId,
+                        name = map["name"] as? String ?: "",
+                        logoEmojiOrUrl = local?.logoEmojiOrUrl ?: "🌟",
+                        description = map["description"] as? String ?: "",
+                        category = map["category"] as? String ?: "OTHER",
+                        memberCount = (map["member_count"] as? Number)?.toInt() ?: 0,
+                        contactEmail = map["contact_email"] as? String ?: "",
+                        socialLink = map["social_link"] as? String ?: "",
+                        adminUid = map["admin_uid"] as? String ?: "",
+                        adminName = map["admin_name"] as? String ?: "",
+                        isFollowedByMe = local?.isFollowedByMe ?: false,
+                        isApproved = map["is_approved"] as? Boolean ?: false,
+                        reportCount = (map["report_count"] as? Number)?.toInt() ?: 0,
+                        isFlagged = map["is_flagged"] as? Boolean ?: false,
+                        updatedAtMillis = (map["updated_at"] as? Number)?.toLong()
+                            ?: System.currentTimeMillis()
+                    )
+                })
+            }
+            val remoteDirectory = supabaseSync.downloadDirectory(collegeId)
+                .distinctBy { it["id"] }
+            if (remoteDirectory.isNotEmpty()) {
+                val localDirectory = campusLifeDao.observeDirectory(collegeId).first()
+                    .associateBy { it.id }
+                campusLifeDao.upsertDirectory(remoteDirectory.mapNotNull { row ->
+                    val id = row["id"] as? String ?: return@mapNotNull null
+                    val local = localDirectory[id]
+                    val role = row.textOrNull("role")
+                    DirectoryContactEntity(
+                        id = id,
+                        collegeId = row.textOrNull("college_id") ?: collegeId,
+                        category = row.textOrNull("category") ?: local?.category ?: "FACULTY",
+                        department = row.textOrNull("department")
+                            ?: local?.department?.takeIf { it.isNotBlank() }
+                            ?: role
+                            ?: "",
+                        name = row.textOrNull("name")
+                            ?: local?.name?.takeIf { it.isNotBlank() }
+                            ?: "",
+                        designation = row.textOrNull("designation")
+                            ?: local?.designation?.takeIf { it.isNotBlank() }
+                            ?: role
+                            ?: "",
+                        phone = row.textOrNull("phone")
+                            ?: local?.phone?.takeIf { it.isNotBlank() }
+                            ?: "",
+                        email = row.textOrNull("email")
+                            ?: local?.email?.takeIf { it.isNotBlank() }
+                            ?: "",
+                        officeLocation = row.textOrNull("location")
+                            ?: local?.officeLocation?.takeIf { it.isNotBlank() }
+                            ?: "",
+                        officeHours = row.textOrNull("office_hours")
+                            ?: local?.officeHours?.takeIf { it.isNotBlank() }
+                            ?: "",
+                        isEmergencyOrImportant = row["is_emergency_or_important"] as? Boolean
+                            ?: local?.isEmergencyOrImportant
+                            ?: false
                     )
                 })
             }
@@ -537,7 +611,7 @@ class StudyAndCampusRepository @Inject constructor(
                 check(published) { "Study material could not be published" }
                 if (saved.isApprovedByCr && isAdmin) {
                     supabaseSync.sendPushNotification(
-                        title = "New study material: ${saved.title}",
+                        title = context.getString(R.string.notif_new_study_material, saved.title),
                         body = "${saved.subjectName} • ${saved.category}",
                         category = "study_material",
                         targetType = "STUDY_MATERIAL",
@@ -978,9 +1052,24 @@ class StudyAndCampusRepository @Inject constructor(
 
     suspend fun updateClubPage(clubId: String, description: String, email: String, socialLink: String) {
         campusLifeDao.updateClubDetails(clubId, description.trim(), email.trim(), socialLink.trim())
+        runCatching {
+            supabaseClient.from("clubs")
+                .eq("id", clubId)
+                .update(
+                    mapOf(
+                        "description" to description.trim(),
+                        "contact_email" to email.trim(),
+                        "social_link" to socialLink.trim(),
+                        "updated_at" to System.currentTimeMillis()
+                    )
+                )
+        }
     }
 
-    suspend fun approveClub(clubId: String) = campusLifeDao.approveClubByCr(clubId)
+    suspend fun approveClub(clubId: String): Boolean {
+        campusLifeDao.approveClubByCr(clubId)
+        return runCatching { supabaseSync.approveClubRemote(clubId) }.getOrDefault(false)
+    }
 
     fun observeEvents(collegeId: String): Flow<List<CampusEventEntity>> =
         campusLifeDao.observeEvents(collegeId)
@@ -1021,9 +1110,15 @@ class StudyAndCampusRepository @Inject constructor(
         isAutoApproved: Boolean
     ): Result<Unit> = runCatching {
         checkRateLimit().getOrThrow()
-        val epoch = System.currentTimeMillis() + daysFromNow.coerceAtLeast(0) * 86_400_000L + 3_600_000L * 4
+        val publisher = prefs.userProfile.first()
+        val audience = when (publisher.role) {
+            UserRole.ADMIN -> AudienceTarget(isEntireUniversity = true)
+            else -> AudienceTarget.forProfile(publisher)
+        }.takeIf { it.isValid() } ?: AudienceTarget.forProfile(publisher)
+        val now = System.currentTimeMillis()
+        val epoch = now + daysFromNow.coerceAtLeast(0) * 86_400_000L + 3_600_000L * 4
         val event = CampusEventEntity(
-            id = "evt_${System.currentTimeMillis()}",
+            id = "evt_$now",
             collegeId = collegeId,
             clubId = clubId,
             clubName = clubName,
@@ -1037,12 +1132,44 @@ class StudyAndCampusRepository @Inject constructor(
             interestedCount = 0,
             notGoingCount = 0,
             myRsvpStatus = EventRsvpStatus.GOING.name,
-            isApproved = isAutoApproved
+            isApproved = isAutoApproved,
+            audienceJson = audience.toJson()
         )
         campusLifeDao.upsertEvents(listOf(event))
+        if (supabaseSync.isSyncedEnabled()) {
+            val published = supabaseSync.uploadEvents(
+                collegeId,
+                listOf(
+                    mapOf(
+                        "id" to event.id,
+                        "college_id" to collegeId,
+                        "club_id" to clubId,
+                        "title" to event.title,
+                        "description" to event.description,
+                        "event_epoch_millis" to epoch,
+                        "venue" to event.venue,
+                        "going_count" to event.goingCount,
+                        "interested_count" to 0,
+                        "not_going_count" to 0,
+                        "my_rsvp_status" to event.myRsvpStatus,
+                        "is_approved" to event.isApproved,
+                        "is_flagged" to false,
+                        "report_count" to 0,
+                        "created_at" to now,
+                        "updated_at" to now,
+                        "audience" to audience.toRemoteObject()
+                    )
+                )
+            )
+            check(published) { "Event saved on this device only; it was not published to the campus feed." }
+        }
     }
 
-    suspend fun approveEvent(eventId: String) = campusLifeDao.approveEventByCr(eventId)
+    suspend fun approveEvent(eventId: String): Boolean {
+        campusLifeDao.approveEventByCr(eventId)
+        return runCatching { supabaseSync.approveEventRemote(eventId) }.getOrDefault(false)
+    }
+
     suspend fun reportEvent(eventId: String) = campusLifeDao.reportEventAbuse(eventId)
     suspend fun deleteEvent(eventId: String) = campusLifeDao.deleteEvent(eventId)
 
@@ -1226,21 +1353,42 @@ class StudyAndCampusRepository @Inject constructor(
         suggesterName: String,
         proposedChange: String
     ) {
+        val now = System.currentTimeMillis()
+        val id = "sug_$now"
+        val change = proposedChange.trim()
+        val verifiedUid = authManager.currentUserId() ?: suggesterUid
         campusLifeDao.insertDirectorySuggestion(
             DirectorySuggestionEntity(
-                id = "sug_${System.currentTimeMillis()}",
+                id = id,
                 collegeId = collegeId,
                 contactId = contactId,
                 contactName = contactName,
-                suggesterUid = suggesterUid,
+                suggesterUid = verifiedUid,
                 suggesterName = suggesterName,
-                proposedChange = proposedChange.trim(),
+                proposedChange = change,
                 status = "PENDING"
+            )
+        )
+        supabaseSync.uploadDirectorySuggestion(
+            mapOf(
+                "id" to id,
+                "college_id" to collegeId,
+                "field" to contactId,
+                "current_value" to contactName,
+                "suggested_value" to change,
+                "submitted_by" to verifiedUid,
+                "status" to "PENDING",
+                "created_at" to now
             )
         )
     }
 
     suspend fun resolveDirectorySuggestion(id: String, approve: Boolean) {
-        campusLifeDao.updateDirectorySuggestionStatus(id, if (approve) "APPROVED" else "REJECTED")
+        val status = if (approve) "APPROVED" else "REJECTED"
+        campusLifeDao.updateDirectorySuggestionStatus(id, status)
+        supabaseSync.updateDirectorySuggestion(id, mapOf("status" to status))
     }
+
+    private fun Map<String, Any>.textOrNull(key: String): String? =
+        (this[key] as? String)?.trim()?.takeIf { it.isNotEmpty() }
 }

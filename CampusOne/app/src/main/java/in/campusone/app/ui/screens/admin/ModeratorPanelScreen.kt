@@ -146,7 +146,7 @@ fun ModeratorPanelScreen(
                 ),
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
                     }
                 }
             )
@@ -184,8 +184,8 @@ fun ModeratorPanelScreen(
             // 3. Content Management — grouped by type, add buttons prominent
             item {
                 C1SectionHeader(
-                    title = "Content Management",
-                    subtitle = "Add, edit and delete campus content",
+                    title = stringResource(R.string.adm_content_management),
+                    subtitle = stringResource(R.string.adm_content_management_hint),
                     actionLabel = null,
                     onAction = null
                 )
@@ -194,8 +194,8 @@ fun ModeratorPanelScreen(
             // Notices
             item {
                 ModeratorContentCard(
-                    title = "Notices",
-                    subtitle = "${uiState.notices.size} campus notices",
+                    title = stringResource(R.string.nav_notices),
+                    subtitle = stringResource(R.string.adm_count_notices, uiState.notices.size),
                     icon = Icons.Default.Campaign,
                     addEnabled = canManageNotices,
                     onAdd = {
@@ -288,8 +288,8 @@ fun ModeratorPanelScreen(
             // Study resources / Notes & PYQs
             item {
                 ModeratorContentCard(
-                    title = "Study resources",
-                    subtitle = "${uiState.studyResources.size} resources · newest first",
+                    title = stringResource(R.string.owner_new_resources),
+                    subtitle = stringResource(R.string.adm_count_resources, uiState.studyResources.size),
                     icon = Icons.Default.Attachment,
                     addEnabled = false,
                     onAdd = { },
@@ -346,7 +346,7 @@ fun ModeratorPanelScreen(
                             )
                             if (resource.isHidden) {
                                 Text(
-                                    text = "On hold",
+                                    text = stringResource(R.string.adm_on_hold),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.error
                                 )
@@ -359,8 +359,8 @@ fun ModeratorPanelScreen(
             // Assignments
             item {
                 ModeratorContentCard(
-                    title = "Assignments",
-                    subtitle = "${uiState.assignments.size} active assignments",
+                    title = stringResource(R.string.qa_assignments),
+                    subtitle = stringResource(R.string.adm_count_assignments, uiState.assignments.size),
                     icon = Icons.AutoMirrored.Filled.Assignment,
                     addEnabled = canManageAssignments,
                     onAdd = {
@@ -398,8 +398,8 @@ fun ModeratorPanelScreen(
             // Events
             item {
                 ModeratorContentCard(
-                    title = "Events",
-                    subtitle = "${uiState.events.size} upcoming events",
+                    title = stringResource(R.string.owner_new_events),
+                    subtitle = stringResource(R.string.adm_count_events, uiState.events.size),
                     icon = Icons.Default.Event,
                     addEnabled = canManageEvents,
                     onAdd = { openEventDialog = true; editingEvent = null; eventAudience = initialPublisherAudience },
@@ -433,8 +433,8 @@ fun ModeratorPanelScreen(
             // Clubs
             item {
                 ModeratorContentCard(
-                    title = "Clubs",
-                    subtitle = "${uiState.clubs.size} campus clubs",
+                    title = stringResource(R.string.tab_clubs_directory),
+                    subtitle = stringResource(R.string.adm_count_clubs, uiState.clubs.size),
                     icon = Icons.Default.Group,
                     addEnabled = canManageClubs,
                     onAdd = { openClubDialog = true; editingClub = null },
@@ -464,8 +464,8 @@ fun ModeratorPanelScreen(
             // Lost & Found
             item {
                 ModeratorContentCard(
-                    title = "Lost & Found",
-                    subtitle = "${uiState.lostFound.size} items reported",
+                    title = stringResource(R.string.adm_lost_found),
+                    subtitle = stringResource(R.string.adm_count_lost_found, uiState.lostFound.size),
                     icon = Icons.Default.FindInPage,
                     addEnabled = false,
                     onAdd = { },
@@ -493,16 +493,16 @@ fun ModeratorPanelScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
                             if (!item.isResolved) {
                                 C1Button(
-                                    text = "Resolve",
+                                    text = stringResource(R.string.adm_resolve),
                                     onClick = { viewModel.resolveLostFound(item.id) },
                                     intent = C1ButtonIntent.PRIMARY
                                 )
                             } else {
-                                Icon(Icons.Default.CheckCircle, contentDescription = "Resolved", tint = extendedColors.brandForeground)
+                                Icon(Icons.Default.CheckCircle, contentDescription = stringResource(R.string.campus_badge_resolved), tint = extendedColors.brandForeground)
                             }
                             C1IconButton(
                                 onClick = { deletingLostFound = item },
-                                content = { Icon(Icons.Default.Delete, contentDescription = "Delete") }
+                                content = { Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.community_delete)) }
                             )
                         }
                     }
@@ -512,8 +512,8 @@ fun ModeratorPanelScreen(
             // Directory
             item {
                 ModeratorContentCard(
-                    title = "Directory",
-                    subtitle = "${uiState.directory.size} contacts",
+                    title = stringResource(R.string.qa_directory),
+                    subtitle = stringResource(R.string.adm_count_contacts, uiState.directory.size),
                     icon = Icons.Default.Person,
                     addEnabled = true,
                     onAdd = { openDirectoryDialog = true; editingDirectoryContact = null },
@@ -549,8 +549,8 @@ fun ModeratorPanelScreen(
             if (canModerateReports && uiState.flaggedContent.size > 0) {
                 item {
                     ModeratorContentCard(
-                        title = "Reports & Moderation",
-                        subtitle = "${uiState.flaggedContent.size} items need review",
+                        title = stringResource(R.string.adm_reports_moderation),
+                        subtitle = stringResource(R.string.adm_count_review, uiState.flaggedContent.size),
                         icon = Icons.Default.Notifications,
                         addEnabled = false,
                         onAdd = { },
@@ -569,9 +569,9 @@ fun ModeratorPanelScreen(
 
     if (deletingLostFound != null) {
         C1Dialog(
-            title = "Delete Lost & Found item?",
+            title = stringResource(R.string.adm_delete_lost_found_title),
             onDismiss = { deletingLostFound = null },
-            confirmLabel = "Delete",
+            confirmLabel = stringResource(R.string.community_delete),
             onConfirm = {
                 deletingLostFound?.let { viewModel.deleteLostFound(it.id) }
                 deletingLostFound = null
@@ -843,7 +843,7 @@ private fun ModeratorQuickStats(
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            text = "Quick Stats",
+            text = stringResource(R.string.adm_quick_stats),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface
@@ -854,13 +854,13 @@ private fun ModeratorQuickStats(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             QuickStatCard(
-                title = "Notices",
+                title = stringResource(R.string.nav_notices),
                 value = notices.toString(),
                 icon = Icons.Default.Campaign,
                 tint = extendedColors.brandForeground
             )
             QuickStatCard(
-                title = "Assignments",
+                title = stringResource(R.string.qa_assignments),
                 value = assignments.toString(),
                 icon = Icons.AutoMirrored.Filled.Assignment,
                 tint = MaterialTheme.colorScheme.secondary
@@ -872,13 +872,13 @@ private fun ModeratorQuickStats(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             QuickStatCard(
-                title = "Events",
+                title = stringResource(R.string.owner_new_events),
                 value = events.toString(),
                 icon = Icons.Default.Event,
                 tint = MaterialTheme.colorScheme.tertiary
             )
             QuickStatCard(
-                title = "Reports",
+                title = stringResource(R.string.adm_reports),
                 value = reports.toString(),
                 icon = Icons.AutoMirrored.Filled.FactCheck,
                 tint = MaterialTheme.colorScheme.error,
@@ -999,7 +999,7 @@ private fun <T> ModeratorContentCard(
                 if (addEnabled) {
                     C1IconButton(
                         onClick = onAdd,
-                        content = { Icon(Icons.Default.Add, contentDescription = "Add $title") }
+                        content = { Icon(Icons.Default.Add, contentDescription = stringResource(R.string.adm_cd_add, title)) },
                     )
                 }
             }
@@ -1028,13 +1028,13 @@ private fun <T> ModeratorContentCard(
                                     if (onDelete != null) {
                                         C1IconButton(
                                             onClick = { pendingDeleteId = idExtractor(item) },
-                                            content = { Icon(Icons.Default.Delete, contentDescription = "Delete $title") }
+                                            content = { Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.adm_cd_delete, title)) },
                                         )
                                     }
                                     if (onSync != null) {
                                         C1IconButton(
                                             onClick = { onSync(item) },
-                                            content = { Icon(Icons.Default.CloudUpload, contentDescription = "Sync $title") }
+                                            content = { Icon(Icons.Default.CloudUpload, contentDescription = stringResource(R.string.adm_cd_sync, title)) },
                                         )
                                     }
                                 }
@@ -1052,7 +1052,7 @@ private fun <T> ModeratorContentCard(
             text = { Text("This permanently removes the item for its audience.") },
             confirmButton = {
                 C1Button(
-                    text = "Delete",
+                    text = stringResource(R.string.community_delete),
                     onClick = {
                         pendingDeleteId = null
                         onDelete?.invoke(id)
@@ -1062,7 +1062,7 @@ private fun <T> ModeratorContentCard(
             },
             dismissButton = {
                 C1Button(
-                    text = "Cancel",
+                    text = stringResource(R.string.action_cancel),
                     onClick = { pendingDeleteId = null },
                     intent = C1ButtonIntent.GHOST
                 )
@@ -1215,7 +1215,7 @@ private fun NoticeEditorDialog(
                         icon = { Icon(Icons.Default.Attachment, contentDescription = null) }
                     )
                     C1Button(
-                        text = "Upload Image",
+                        text = stringResource(R.string.adm_upload_image),
                         onClick = { attachmentPicker.launch(arrayOf("image/*")) },
                         modifier = Modifier.weight(1f),
                         intent = C1ButtonIntent.OUTLINED,
@@ -1224,7 +1224,7 @@ private fun NoticeEditorDialog(
                 }
                 if (attachmentUrl.isNotBlank() && uploadedAttachmentType != "NONE") {
                     Text(
-                        text = "Attachment uploaded ($uploadedAttachmentType)",
+                        text = stringResource(R.string.adm_attachment_uploaded, uploadedAttachmentType),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.secondary
                     )
@@ -1240,7 +1240,7 @@ private fun NoticeEditorDialog(
         },
         confirmButton = {
             C1Button(
-                text = "Save",
+                text = stringResource(R.string.assignment_save),
                 onClick = {
                     val attType = when {
                         attachmentUrl.isBlank() -> `in`.campusone.app.domain.model.AttachmentType.NONE
@@ -1259,7 +1259,7 @@ private fun NoticeEditorDialog(
         },
         dismissButton = {
             C1Button(
-                text = "Cancel",
+                text = stringResource(R.string.action_cancel),
                 onClick = onDismiss,
                 intent = C1ButtonIntent.GHOST,
                 modifier = Modifier.fillMaxWidth()
@@ -1353,7 +1353,7 @@ private fun AssignmentEditorDialog(
         },
         confirmButton = {
             C1Button(
-                text = "Save",
+                text = stringResource(R.string.assignment_save),
                 onClick = { onSave(subjectTag, title, description, priority, dueDate, audienceTarget) },
                 intent = C1ButtonIntent.PRIMARY,
                 enabled = title.isNotBlank() && subjectTag.isNotBlank(),
@@ -1362,7 +1362,7 @@ private fun AssignmentEditorDialog(
         },
         dismissButton = {
             C1Button(
-                text = "Cancel",
+                text = stringResource(R.string.action_cancel),
                 onClick = onDismiss,
                 intent = C1ButtonIntent.GHOST,
                 modifier = Modifier.fillMaxWidth()
@@ -1462,7 +1462,7 @@ private fun EventEditorDialog(
         },
         confirmButton = {
             C1Button(
-                text = "Save",
+                text = stringResource(R.string.assignment_save),
                 onClick = { onSave(clubName, category, title, description, venue, eventDate, audienceTarget) },
                 intent = C1ButtonIntent.PRIMARY,
                 enabled = title.isNotBlank() && clubName.isNotBlank(),
@@ -1471,7 +1471,7 @@ private fun EventEditorDialog(
         },
         dismissButton = {
             C1Button(
-                text = "Cancel",
+                text = stringResource(R.string.action_cancel),
                 onClick = onDismiss,
                 intent = C1ButtonIntent.GHOST,
                 modifier = Modifier.fillMaxWidth()
@@ -1536,7 +1536,7 @@ private fun ClubEditorDialog(
         },
         confirmButton = {
             C1Button(
-                text = "Save",
+                text = stringResource(R.string.assignment_save),
                 onClick = { onSave(name, category, description, contactEmail) },
                 intent = C1ButtonIntent.PRIMARY,
                 enabled = name.isNotBlank(),
@@ -1545,7 +1545,7 @@ private fun ClubEditorDialog(
         },
         dismissButton = {
             C1Button(
-                text = "Cancel",
+                text = stringResource(R.string.action_cancel),
                 onClick = onDismiss,
                 intent = C1ButtonIntent.GHOST,
                 modifier = Modifier.fillMaxWidth()
@@ -1626,7 +1626,7 @@ private fun DirectoryEditorDialog(
         },
         confirmButton = {
             C1Button(
-                text = "Save",
+                text = stringResource(R.string.assignment_save),
                 onClick = { onSave(name, designation, department, phone, email, officeLocation, officeHours) },
                 intent = C1ButtonIntent.PRIMARY,
                 enabled = name.isNotBlank(),
@@ -1635,7 +1635,7 @@ private fun DirectoryEditorDialog(
         },
         dismissButton = {
             C1Button(
-                text = "Cancel",
+                text = stringResource(R.string.action_cancel),
                 onClick = onDismiss,
                 intent = C1ButtonIntent.GHOST,
                 modifier = Modifier.fillMaxWidth()

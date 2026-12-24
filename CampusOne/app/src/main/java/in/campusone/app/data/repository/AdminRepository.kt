@@ -35,6 +35,7 @@ import java.time.Instant
 import java.time.OffsetDateTime
 import javax.inject.Inject
 import javax.inject.Singleton
+import `in`.campusone.app.R
 
 data class AdminUserRecord(
     val uid: String,
@@ -486,7 +487,7 @@ class AdminRepository @Inject constructor(
 
     suspend fun pushAcademicReviewAssignment(moderatorId: String, reviewId: String): Boolean =
         supabaseSync.sendPushNotification(
-            title = "Academic document needs your review",
+            title = context.getString(R.string.notif_academic_review_needed),
             body = "A new official HNBGU document has been assigned. Verify the course, semester and academic details.",
             category = "admin_alert",
             targetType = "ACADEMIC_REVIEW",
@@ -497,7 +498,7 @@ class AdminRepository @Inject constructor(
 
     suspend fun pushAcademicReviewSubmissionToOwner(reviewId: String, moderatorNote: String): Boolean =
         supabaseSync.sendPushNotification(
-            title = "Moderator review submitted",
+            title = context.getString(R.string.notif_moderator_review_submitted),
             body = moderatorNote.take(900),
             category = "admin_alert",
             targetType = "ACADEMIC_REVIEW",
@@ -511,7 +512,7 @@ class AdminRepository @Inject constructor(
         reviewId: String,
         ownerFeedback: String
     ): Boolean = supabaseSync.sendPushNotification(
-        title = "Academic review task closed",
+        title = context.getString(R.string.notif_academic_review_closed),
         body = ownerFeedback.take(900).ifBlank { "Super Admin has closed the academic review task." },
         category = "admin_alert",
         targetType = "ACADEMIC_REVIEW",
@@ -696,7 +697,7 @@ class AdminRepository @Inject constructor(
         )))
         if (!synced) return false to false
         val pushed = supabaseSync.sendPushNotification(
-            title = "New assignment: ${item.title}",
+            title = context.getString(R.string.notif_new_assignment, item.title),
             body = "${item.subjectTag} • Due ${item.dueDateFormatted}",
             category = "assignment",
             targetType = "ASSIGNMENT",
@@ -738,7 +739,7 @@ class AdminRepository @Inject constructor(
         )))
         if (!synced) return false to false
         val pushed = supabaseSync.sendPushNotification(
-            title = "Exam update: ${item.subjectName}",
+            title = context.getString(R.string.notif_exam_update, item.subjectName),
             body = "${item.examTitle} • ${item.examDateFormatted} • ${item.examTimeFormatted}",
             category = "exam",
             targetType = "EXAM",
@@ -828,8 +829,10 @@ class AdminRepository @Inject constructor(
     suspend fun upsertClubs(items: List<ClubEntity>) =
         campusLifeDao.upsertClubs(items)
 
-    suspend fun approveClub(clubId: String) =
+    suspend fun approveClub(clubId: String): Boolean {
         campusLifeDao.approveClubByCr(clubId)
+        return runCatching { supabaseSync.approveClubRemote(clubId) }.getOrDefault(false)
+    }
 
     suspend fun deleteClub(clubId: String) =
         campusLifeDao.deleteClub(clubId)
@@ -868,8 +871,10 @@ class AdminRepository @Inject constructor(
         return supabaseSync.uploadEvents(item.collegeId, listOf(row))
     }
 
-    suspend fun approveEvent(eventId: String) =
+    suspend fun approveEvent(eventId: String): Boolean {
         campusLifeDao.approveEventByCr(eventId)
+        return runCatching { supabaseSync.approveEventRemote(eventId) }.getOrDefault(false)
+    }
 
     suspend fun deleteEvent(eventId: String) =
         campusLifeDao.deleteEvent(eventId)

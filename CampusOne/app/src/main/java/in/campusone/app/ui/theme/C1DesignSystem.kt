@@ -131,7 +131,7 @@ object C1Spacing {
 object C1Radius {
     val none = RoundedCornerShape(0.dp)
     val xs = RoundedCornerShape(8.dp)
-    val sm = RoundedCornerShape(12.dp)
+    val sm = RoundedCornerShape(10.dp)
     val md = RoundedCornerShape(16.dp)
     val lg = RoundedCornerShape(20.dp)
     val xl = RoundedCornerShape(24.dp)
@@ -140,13 +140,13 @@ object C1Radius {
     val circle = RoundedCornerShape(50)
 
     /** Grouping surfaces: cards, sheets and list containers. */
-    val card = RoundedCornerShape(20.dp)
+    val card = RoundedCornerShape(16.dp)
 
     /** Interactive controls: buttons, inputs and dropdown surfaces. */
-    val control = RoundedCornerShape(12.dp)
+    val control = RoundedCornerShape(10.dp)
 
     /** Small icon/monogram tiles inside list rows. */
-    val tile = RoundedCornerShape(10.dp)
+    val tile = RoundedCornerShape(8.dp)
 }
 
 // ============================================================================
@@ -251,9 +251,9 @@ fun C1ButtonHeight(size: C1ButtonSize): Dp = when (size) {
  * Button horizontal padding based on size variant.
  */
 fun C1ButtonPadding(size: C1ButtonSize): Dp = when (size) {
-    C1ButtonSize.SMALL -> 16.dp
-    C1ButtonSize.MEDIUM -> 24.dp
-    C1ButtonSize.LARGE -> 32.dp
+    C1ButtonSize.SMALL -> 14.dp
+    C1ButtonSize.MEDIUM -> 20.dp
+    C1ButtonSize.LARGE -> 24.dp
 }
 
 // ============================================================================
@@ -526,14 +526,14 @@ fun c1Typography(windowSize: C1WindowSize): C1Typography {
         headlineMedium = c1Type(CampusOneDisplayFamily, FontWeight.SemiBold, scaled(25), scaled(32), -0.4),
         headlineSmall = c1Type(CampusOneDisplayFamily, FontWeight.SemiBold, scaled(22), scaled(29), -0.3),
         titleLarge = c1Type(CampusOneDisplayFamily, FontWeight.SemiBold, scaled(20), scaled(26), -0.2),
-        titleMedium = c1Type(CampusOneTextFamily, FontWeight.SemiBold, scaled(15), scaled(22), -0.1),
-        titleSmall = c1Type(CampusOneTextFamily, FontWeight.SemiBold, scaled(13), scaled(19), -0.1),
-        bodyLarge = c1Type(CampusOneTextFamily, FontWeight.Normal, scaled(15), scaled(23), -0.1),
-        bodyMedium = c1Type(CampusOneTextFamily, FontWeight.Normal, scaled(13), scaled(20), 0.0),
-        bodySmall = c1Type(CampusOneTextFamily, FontWeight.Normal, scaled(12), scaled(18), 0.0),
+        titleMedium = c1Type(CampusOneTextFamily, FontWeight.SemiBold, scaled(16), scaled(22), -0.1),
+        titleSmall = c1Type(CampusOneTextFamily, FontWeight.SemiBold, scaled(14), scaled(20), -0.1),
+        bodyLarge = c1Type(CampusOneTextFamily, FontWeight.Normal, scaled(16), scaled(24), -0.1),
+        bodyMedium = c1Type(CampusOneTextFamily, FontWeight.Normal, scaled(14), scaled(21), -0.1),
+        bodySmall = c1Type(CampusOneTextFamily, FontWeight.Normal, scaled(13), scaled(19), -0.1),
         labelLarge = c1Type(CampusOneTextFamily, FontWeight.SemiBold, scaled(14), scaled(20), 0.0),
         labelMedium = c1Type(CampusOneTextFamily, FontWeight.Medium, scaled(12), scaled(16), 0.1),
-        labelSmall = c1Type(CampusOneTextFamily, FontWeight.Medium, scaled(11), scaled(14), 0.2)
+        labelSmall = c1Type(CampusOneTextFamily, FontWeight.Medium, scaled(11), scaled(15), 0.2)
     )
 }
 

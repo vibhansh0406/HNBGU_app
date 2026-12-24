@@ -134,7 +134,7 @@ fun AdminTimetableScreen(
                 title = { Text("Timetable Management") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
                     }
                 }
             )
@@ -188,7 +188,7 @@ fun AdminTimetableScreen(
                         )
                         Spacer(modifier = Modifier.height(C1Spacing.md))
                         C1Button(
-                            text = "Open CSV Editor",
+                            text = stringResource(R.string.adm_open_csv_editor),
                             onClick = { showUploadDialog = true },
                             intent = C1ButtonIntent.PRIMARY,
                             fullWidth = true,
@@ -215,7 +215,7 @@ fun AdminTimetableScreen(
                         )
                         Spacer(modifier = Modifier.height(C1Spacing.md))
                         C1Button(
-                            text = "View History",
+                            text = stringResource(R.string.adm_view_history),
                             onClick = { loadHistory() },
                             intent = C1ButtonIntent.TONAL,
                             fullWidth = true,
@@ -253,7 +253,7 @@ fun AdminTimetableScreen(
                                     }
                                     Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
                                         IconButton(onClick = { vm.deleteTimetableSlot(slot.id, uiState.sectionKey) }) {
-                                            Icon(Icons.Default.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
+                                            Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.action_delete), tint = MaterialTheme.colorScheme.error)
                                         }
                                     }
                                 }
@@ -265,8 +265,8 @@ fun AdminTimetableScreen(
                 C1SurfaceCard(modifier = Modifier.fillMaxWidth()) {
                     C1EmptyState(
                         icon = Icons.Default.Schedule,
-                        title = "No local timetable",
-                        message = "Upload a CSV to publish the timetable for this course."
+                        title = stringResource(R.string.adm_timetable_empty),
+                        message = stringResource(R.string.adm_csv_hint)
                     )
                 }
             }
@@ -291,7 +291,7 @@ fun AdminTimetableScreen(
                 C1TextField(
                     value = csvText,
                     onValueChange = { csvText = it },
-                    label = "CSV Content",
+                    label = stringResource(R.string.adm_csv_content),
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (canChooseAudience) {
@@ -308,8 +308,8 @@ fun AdminTimetableScreen(
                 Text("Format: subject_code,subject_name,room,day,start,end", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Example: SOET-CS-301,Data Structures,Dr. Smith,Room 101,1,09:00,10:00", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
-                    C1Button(text = "Cancel", onClick = { showUploadDialog = false }, intent = C1ButtonIntent.GHOST)
-                    C1Button(text = "Publish", onClick = { publishCsv() }, enabled = csvText.isNotBlank(), intent = C1ButtonIntent.PRIMARY)
+                    C1Button(text = stringResource(R.string.action_cancel), onClick = { showUploadDialog = false }, intent = C1ButtonIntent.GHOST)
+                    C1Button(text = stringResource(R.string.action_publish), onClick = { publishCsv() }, enabled = csvText.isNotBlank(), intent = C1ButtonIntent.PRIMARY)
                 }
             }
         }
@@ -334,8 +334,8 @@ fun AdminTimetableScreen(
                 } else if (historyImports.isEmpty()) {
                     C1EmptyState(
                         icon = Icons.Default.History,
-                        title = "No imports yet",
-                        message = "Published timetables will appear here."
+                        title = stringResource(R.string.adm_imports_empty),
+                        message = stringResource(R.string.adm_imports_empty_hint)
                     )
                 } else {
                     LazyColumn(
@@ -363,7 +363,7 @@ fun AdminTimetableScreen(
                                             )
                                         }
                                         IconButton(onClick = { deleteImport(imp["id"] as String) }) {
-                                            Icon(Icons.Default.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
+                                            Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.action_delete), tint = MaterialTheme.colorScheme.error)
                                         }
                                     }
                                 }
@@ -371,7 +371,7 @@ fun AdminTimetableScreen(
                         }
                     }
                 }
-                C1Button(text = "Close", onClick = { showHistoryDialog = false }, intent = C1ButtonIntent.GHOST)
+                C1Button(text = stringResource(R.string.cal_close), onClick = { showHistoryDialog = false }, intent = C1ButtonIntent.GHOST)
             }
         }
     }

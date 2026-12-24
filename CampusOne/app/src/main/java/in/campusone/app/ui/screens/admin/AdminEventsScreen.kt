@@ -49,6 +49,8 @@ import `in`.campusone.app.ui.components.C1TextField
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.theme.extendedColors
 import `in`.campusone.app.ui.viewmodel.AdminViewModel
+import androidx.compose.ui.res.stringResource
+import `in`.campusone.app.R
 import `in`.campusone.app.ui.viewmodel.AdminViewModel.AdminUiState
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -92,7 +94,7 @@ fun AdminEventsScreen(
                 title = { Text("Manage Events") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
                     }
                 }
             )
@@ -111,7 +113,7 @@ fun AdminEventsScreen(
                         showDialog = true
                     }
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = "Add Event")
+                    Icon(Icons.Default.Add, contentDescription = stringResource(R.string.adm_add_event))
                 }
             }
         }
@@ -151,7 +153,7 @@ fun AdminEventsScreen(
                                     onCheckedChange = { viewModel.approveEvent(event.id) }
                                 )
                                 IconButton(onClick = { viewModel.deleteEvent(event.id) }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Delete")
+                                    Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.community_delete))
                                 }
                             }
                         }
@@ -170,12 +172,12 @@ fun AdminEventsScreen(
                     modifier = Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
                 ) {
-                    C1TextField(value = clubName, onValueChange = { clubName = it }, label = "Club / Organizer", singleLine = true)
-                    C1TextField(value = title, onValueChange = { title = it }, label = "Event Title", singleLine = true)
-                    C1TextField(value = description, onValueChange = { description = it }, label = "Description", singleLine = false)
-                    C1TextField(value = venue, onValueChange = { venue = it }, label = "Venue", singleLine = true)
-                    C1TextField(value = eventDate, onValueChange = { eventDate = it }, label = "Event Date / Time", singleLine = true)
-                    C1TextField(value = category, onValueChange = { category = it }, label = "Category (TECH / CULTURAL / SPORTS / WORKSHOP)", singleLine = true)
+                    C1TextField(value = clubName, onValueChange = { clubName = it }, label = stringResource(R.string.adm_field_club), singleLine = true)
+                    C1TextField(value = title, onValueChange = { title = it }, label = stringResource(R.string.adm_field_event_title), singleLine = true)
+                    C1TextField(value = description, onValueChange = { description = it }, label = stringResource(R.string.campus_field_description), singleLine = false)
+                    C1TextField(value = venue, onValueChange = { venue = it }, label = stringResource(R.string.campus_field_venue), singleLine = true)
+                    C1TextField(value = eventDate, onValueChange = { eventDate = it }, label = stringResource(R.string.adm_field_event_datetime), singleLine = true)
+                    C1TextField(value = category, onValueChange = { category = it }, label = stringResource(R.string.adm_field_category_event), singleLine = true)
                     if (canChooseAudience) {
                         AudienceTargetingSelector(
                             value = audienceTarget,
@@ -195,7 +197,7 @@ fun AdminEventsScreen(
             },
             confirmButton = {
                 C1Button(
-                    text = "Publish Event",
+                    text = stringResource(R.string.adm_publish_event),
                     onClick = {
                         val now = System.currentTimeMillis()
                         val event = CampusEventEntity(
@@ -222,7 +224,7 @@ fun AdminEventsScreen(
             },
             dismissButton = {
                 C1Button(
-                    text = "Cancel",
+                    text = stringResource(R.string.action_cancel),
                     onClick = { showDialog = false },
                     intent = C1ButtonIntent.GHOST
                 )

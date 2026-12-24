@@ -119,6 +119,7 @@ import `in`.campusone.app.ui.theme.C1WindowSize
 import `in`.campusone.app.ui.theme.C1ButtonSize
 import `in`.campusone.app.ui.theme.C1ButtonHeight
 import `in`.campusone.app.ui.theme.C1ButtonPadding
+import `in`.campusone.app.ui.theme.c1FocusRing
 import `in`.campusone.app.ui.theme.componentColors
 import `in`.campusone.app.ui.theme.extendedColors
 import `in`.campusone.app.ui.theme.windowSize
@@ -242,6 +243,7 @@ fun C1FilterChip(
     Box(
         modifier = modifier
             .heightIn(min = C1Height.touch)
+            .c1FocusRing(C1Radius.pill)
             .pressScale(interaction, pressedScale = 0.96f)
             .toggleSquash(selected)
             .clip(C1Radius.pill)
@@ -532,7 +534,7 @@ fun C1Banner(
             }
             if (dismissible) {
                 IconButton(onClick = onDismiss ?: {}) {
-                    Icon(Icons.Default.Close, contentDescription = "Dismiss", tint = fg, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.action_dismiss), tint = fg, modifier = Modifier.size(18.dp))
                 }
             }
         }
@@ -578,9 +580,62 @@ fun C1ErrorState(
     title: String,
     message: String,
     modifier: Modifier = Modifier,
-    retryLabel: String? = "Retry",
-    onRetry: (() -> Unit)? = null
+    retryLabel: String? = null,
+    onRetry: (() -> Unit)? = null,
+    compact: Boolean = false
 ) {
+    if (compact) {
+        // Inline variant: a failed section should not take over the screen.
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(vertical = C1Spacing.lg, horizontal = C1Spacing.xs),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(40.dp)
+                    .background(MaterialTheme.colorScheme.errorContainer, CircleShape)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.ErrorOutline,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (onRetry != null) {
+                    TextButton(
+                        onClick = onRetry,
+                        modifier = Modifier.heightIn(min = C1Height.touch)
+                    ) {
+                        Text(
+                            text = retryLabel ?: stringResource(R.string.action_retry),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                }
+            }
+        }
+        return
+    }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -614,9 +669,9 @@ fun C1ErrorState(
             modifier = Modifier.padding(horizontal = C1Spacing.xl),
             textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
-        if (retryLabel != null && onRetry != null) {
+        if (onRetry != null) {
             C1Button(
-                text = retryLabel,
+                text = retryLabel ?: stringResource(R.string.action_retry),
                 onClick = onRetry,
                 intent = C1ButtonIntent.TONAL,
                 modifier = Modifier.fillMaxWidth(0.8f)
@@ -644,7 +699,7 @@ fun C1SurfaceCard(
     val shape = if (onClick != null && !`in`.campusone.app.ui.motion.LocalReducedMotion.current) {
         val pressed by interactionSource.collectIsPressedAsState()
         val corner by androidx.compose.animation.core.animateDpAsState(
-            if (pressed) 14.dp else 20.dp,
+            if (pressed) 12.dp else 16.dp,
             animationSpec = `in`.campusone.app.ui.motion.C1Springs.snappy(),
             label = "cardCorner"
         )
@@ -660,7 +715,13 @@ fun C1SurfaceCard(
     }
     val base = modifier
         .fillMaxWidth()
-        .let { if (onClick != null) it.semantics(mergeDescendants = true) {} else it }
+        .let {
+            if (onClick != null) {
+                it.c1FocusRing(shape).semantics(mergeDescendants = true) {}
+            } else {
+                it
+            }
+        }
     val clickable = if (onClick != null) {
         base.pressScale(interactionSource)
             .c1Depth(shape, if (elevation > 0.dp) C1Depth.Flat else depth)
@@ -764,6 +825,7 @@ fun C1ListRow(
     val base = modifier
         .fillMaxWidth()
         .heightIn(min = C1Height.listRow)
+        .let { if (onClick != null) it.c1FocusRing(C1Radius.sm) else it }
         .semantics(mergeDescendants = true) {}
     val row = if (onClick != null) {
         base.clickable(
@@ -793,20 +855,26 @@ fun C1ListRow(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
                 if (!subtitle.isNullOrBlank()) {
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 metadata?.let {
                     Text(
                         text = it,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -1465,6 +1533,7 @@ fun C1Button(
     val m = modifier
         .heightIn(min = height)
         .widthIn(min = 88.dp)
+        .c1FocusRing(C1Radius.pill)
         .pressScale(interactionSource)
         .then(if (intent == C1ButtonIntent.PRIMARY) Modifier.magneticHover() else Modifier)
     // Use one-line labels and a consistent touch target even in compact button groups.
@@ -1571,8 +1640,53 @@ fun C1EmptyState(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
     illustrationSize: Dp = 80.dp,
-    iconSize: Dp = 28.dp
+    iconSize: Dp = 28.dp,
+    compact: Boolean = false
 ) {
+    if (compact) {
+        // Inline variant for empty sections inside a scrolling list: the state
+        // should read as one more row, not consume a screen.
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(vertical = C1Spacing.lg, horizontal = C1Spacing.xs),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
+        ) {
+            C1EmptyIllustration(icon = icon, size = 56.dp)
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (actionLabel != null && onAction != null) {
+                    TextButton(
+                        onClick = onAction,
+                        modifier = Modifier.heightIn(min = C1Height.touch)
+                    ) {
+                        Text(
+                            text = actionLabel,
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+        return
+    }
     Column(
         modifier = modifier
             .fillMaxWidth()

@@ -64,6 +64,7 @@ import `in`.campusone.app.data.local.entity.DirectoryContactEntity
 import `in`.campusone.app.data.local.entity.LostFoundEntity
 import `in`.campusone.app.domain.model.EventRsvpStatus
 import `in`.campusone.app.domain.model.UserRole
+import `in`.campusone.app.domain.usecase.LostFoundMatcher
 import `in`.campusone.app.ui.components.C1AppBar
 import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.components.C1ButtonIntent
@@ -101,14 +102,14 @@ fun EventsAndClubsScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             C1AppBar(
-                title = "Events & Clubs",
+                title = stringResource(R.string.campus_events_title),
                 onBack = { }
             )
         },
         floatingActionButton = {
             if (selectedTab == 0 && canCreateEvents) {
                 FloatingActionButton(onClick = { showCreateEventDialog = true }) {
-                    Icon(Icons.Default.Add, contentDescription = "Create Event")
+                    Icon(Icons.Default.Add, contentDescription = stringResource(R.string.campus_event_create))
                 }
             }
         }
@@ -151,8 +152,8 @@ private fun EventsList(
     if (events.isEmpty()) {
         C1EmptyState(
             icon = Icons.Default.Event,
-            title = "No upcoming events",
-            message = "Events will appear here once published."
+            title = stringResource(R.string.campus_events_empty_title),
+            message = stringResource(R.string.campus_events_empty_hint)
         )
         return
     }
@@ -181,14 +182,14 @@ private fun EventsList(
                     Spacer(modifier = Modifier.height(C1Spacing.sm))
                     Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                         C1LiquidToggleChip(
-                            label = "Going (${event.goingCount})",
+                            label = stringResource(R.string.campus_events_going_label, event.goingCount),
                             selected = event.myRsvpStatus == "GOING",
                             onClick = {
                                 onRsvp(event, if (event.myRsvpStatus == "GOING") EventRsvpStatus.NONE else EventRsvpStatus.GOING)
                             }
                         )
                         C1LiquidToggleChip(
-                            label = "Interested (${event.interestedCount})",
+                            label = stringResource(R.string.campus_events_interested_label, event.interestedCount),
                             selected = event.myRsvpStatus == "INTERESTED",
                             onClick = {
                                 onRsvp(event, if (event.myRsvpStatus == "INTERESTED") EventRsvpStatus.NONE else EventRsvpStatus.INTERESTED)
@@ -209,8 +210,8 @@ private fun ClubsList(
     if (clubs.isEmpty()) {
         C1EmptyState(
             icon = Icons.Default.Group,
-            title = "No clubs yet",
-            message = "Clubs will appear here once approved."
+            title = stringResource(R.string.campus_clubs_empty_title),
+            message = stringResource(R.string.campus_clubs_empty_hint)
         )
         return
     }
@@ -266,9 +267,9 @@ private fun CreateEventDialog(
     val daysLabel = pluralStringResource(R.plurals.event_in_days, days, days)
 
     C1Dialog(
-        title = "Propose Event",
+        title = stringResource(R.string.campus_event_propose),
         onDismiss = onDismiss,
-        confirmLabel = "Create",
+        confirmLabel = stringResource(R.string.action_create),
         onConfirm = {
             if (clubs.isNotEmpty() && title.isNotBlank() && venue.isNotBlank()) {
                 val club = clubs[clubIndex.coerceIn(0, clubs.lastIndex)]
@@ -286,35 +287,35 @@ private fun CreateEventDialog(
                 C1TextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = "Event title",
+                    label = stringResource(R.string.campus_field_event_title),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(modifier = Modifier.height(C1Spacing.xs))
                 C1TextField(
                     value = desc,
                     onValueChange = { desc = it },
-                    label = "Description",
+                    label = stringResource(R.string.campus_field_description),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(modifier = Modifier.height(C1Spacing.xs))
                 C1TextField(
                     value = venue,
                     onValueChange = { venue = it },
-                    label = "Venue",
+                    label = stringResource(R.string.campus_field_venue),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(modifier = Modifier.height(C1Spacing.xs))
                 C1TextField(
                     value = category,
                     onValueChange = { category = it },
-                    label = "Category (TECH/CULTURAL/SPORTS)",
+                    label = stringResource(R.string.campus_field_category_examples),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(modifier = Modifier.height(C1Spacing.xs))
                 C1TextField(
                     value = daysFromNow,
                     onValueChange = { daysFromNow = it },
-                    label = "Days from now",
+                    label = stringResource(R.string.campus_field_days_from_now),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(modifier = Modifier.height(C1Spacing.md))
@@ -339,17 +340,29 @@ fun LostAndFoundScreen(
     val items = uiState.lostFoundItems
         .filter { !it.isArchived && !it.isHidden && !it.isFlagged }
         .filter { selectedType == "ALL" || it.type == selectedType }
+    val myLostItems = items.filter {
+        it.type == "LOST" && it.posterUid == uiState.profile.uid
+    }
+    val possibleMatchIds = remember(items, uiState.profile.uid) {
+        myLostItems.flatMap { LostFoundMatcher.matches(it, items) }
+            .map { it.item.id }
+            .toSet()
+    }
+    val orderedItems = items.sortedWith(
+        compareByDescending<LostFoundEntity> { it.id in possibleMatchIds }
+            .thenByDescending { it.createdAtMillis }
+    )
 
     Scaffold(
         topBar = {
             C1AppBar(
-                title = "Lost & Found",
+                title = stringResource(R.string.campus_lost_found_title),
                 onBack = { }
             )
         },
         floatingActionButton = {
             FloatingActionButton(onClick = { showAddDialog = true }) {
-                Icon(Icons.Default.Add, contentDescription = "Report Item")
+                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.campus_report_item))
             }
         }
     ) { innerPadding ->
@@ -377,7 +390,7 @@ fun LostAndFoundScreen(
             }
             if (myPendingClaims.isNotEmpty()) {
                 Text(
-                    text = "Claim requests for your items",
+                    text = stringResource(R.string.campus_claims_header),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(horizontal = C1Spacing.lg, vertical = C1Spacing.sm)
@@ -389,13 +402,13 @@ fun LostAndFoundScreen(
                     ) {
                         Column(modifier = Modifier.padding(C1Spacing.md)) {
                             Text(
-                                text = "${req.requesterName} wants to contact you",
+                                text = stringResource(R.string.campus_claim_request_from, req.requesterName),
                                 fontWeight = FontWeight.SemiBold,
                                 style = MaterialTheme.typography.bodyMedium
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                                C1Button(text = "Accept & share contact", onClick = { viewModel.respondToClaimRequest(req, true) }, intent = C1ButtonIntent.PRIMARY)
-                                C1Button(text = "Ignore", onClick = { viewModel.respondToClaimRequest(req, false) }, intent = C1ButtonIntent.GHOST)
+                                C1Button(text = stringResource(R.string.campus_claim_accept), onClick = { viewModel.respondToClaimRequest(req, true) }, intent = C1ButtonIntent.PRIMARY)
+                                C1Button(text = stringResource(R.string.campus_ignore), onClick = { viewModel.respondToClaimRequest(req, false) }, intent = C1ButtonIntent.GHOST)
                             }
                         }
                     }
@@ -441,15 +454,15 @@ fun LostAndFoundScreen(
             if (items.isEmpty()) {
                 C1EmptyState(
                     icon = Icons.Default.Search,
-                    title = "Nothing reported yet",
-                    message = "Lost & found items will appear here."
+                    title = stringResource(R.string.lost_found_empty_title),
+                    message = stringResource(R.string.lost_found_empty_hint)
                 )
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize().padding(C1Spacing.lg),
                     verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
                 ) {
-                    items(items, key = { it.id }) { item ->
+                    items(orderedItems, key = { it.id }) { item ->
                         C1SurfaceCard(
                             modifier = Modifier.fillMaxWidth(),
                             containerColor = MaterialTheme.colorScheme.surface
@@ -464,6 +477,13 @@ fun LostAndFoundScreen(
                                     )
                                     Spacer(modifier = Modifier.width(C1Spacing.sm))
                                     Text(item.category, style = MaterialTheme.typography.labelSmall)
+                                    if (item.id in possibleMatchIds) {
+                                        Spacer(modifier = Modifier.width(C1Spacing.sm))
+                                        C1StatusChip(
+                                            text = stringResource(R.string.lost_found_possible_match),
+                                            tone = C1Tone.SUCCESS
+                                        )
+                                    }
                                     if (item.isResolved) {
                                         Spacer(modifier = Modifier.width(C1Spacing.sm))
                                         Text("Resolved", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
@@ -490,9 +510,9 @@ fun LostAndFoundScreen(
                                 Spacer(modifier = Modifier.height(C1Spacing.sm))
                                 Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                                     if (!item.isResolved) {
-                                        C1Button(text = "I found / claim", onClick = { claimItem = item }, intent = C1ButtonIntent.OUTLINED)
+                                        C1Button(text = stringResource(R.string.campus_claim_action), onClick = { claimItem = item }, intent = C1ButtonIntent.OUTLINED)
                                         if (item.posterUid == uiState.profile.uid) {
-                                            C1Button(text = "Mark resolved", onClick = { viewModel.resolveLostFound(item.id) }, intent = C1ButtonIntent.DANGER)
+                                            C1Button(text = stringResource(R.string.campus_mark_resolved), onClick = { viewModel.resolveLostFound(item.id) }, intent = C1ButtonIntent.DANGER)
                                         }
                                     }
                                 }
@@ -543,9 +563,9 @@ private fun AddLostFoundDialog(
     ) { uri -> if (uri != null) photoUri = uri.toString() }
 
     C1Dialog(
-        title = "Report Item",
+        title = stringResource(R.string.campus_report_item),
         onDismiss = onDismiss,
-        confirmLabel = "Submit",
+        confirmLabel = stringResource(R.string.action_submit),
         onConfirm = {
             if (title.isNotBlank() && location.isNotBlank() && contact.isNotBlank()) {
                 onSubmit(type, category.uppercase(), title.trim(), desc.trim(), location.trim(), contact.trim(), photoUri)
@@ -559,15 +579,15 @@ private fun AddLostFoundDialog(
                     }
                 }
                 Spacer(modifier = Modifier.height(C1Spacing.xs))
-                C1TextField(value = category, onValueChange = { category = it }, label = "Category", modifier = Modifier.fillMaxWidth())
+                C1TextField(value = category, onValueChange = { category = it }, label = stringResource(R.string.notice_composer_category), modifier = Modifier.fillMaxWidth())
                 Spacer(modifier = Modifier.height(C1Spacing.xs))
-                C1TextField(value = title, onValueChange = { title = it }, label = "Item title", modifier = Modifier.fillMaxWidth())
+                C1TextField(value = title, onValueChange = { title = it }, label = stringResource(R.string.campus_field_item_title), modifier = Modifier.fillMaxWidth())
                 Spacer(modifier = Modifier.height(C1Spacing.xs))
-                C1TextField(value = desc, onValueChange = { desc = it }, label = "Description", modifier = Modifier.fillMaxWidth())
+                C1TextField(value = desc, onValueChange = { desc = it }, label = stringResource(R.string.campus_field_description), modifier = Modifier.fillMaxWidth())
                 Spacer(modifier = Modifier.height(C1Spacing.xs))
-                C1TextField(value = location, onValueChange = { location = it }, label = "Location", modifier = Modifier.fillMaxWidth())
+                C1TextField(value = location, onValueChange = { location = it }, label = stringResource(R.string.campus_field_location), modifier = Modifier.fillMaxWidth())
                 Spacer(modifier = Modifier.height(C1Spacing.xs))
-                C1TextField(value = contact, onValueChange = { contact = it }, label = "Preferred contact (kept private)", modifier = Modifier.fillMaxWidth())
+                C1TextField(value = contact, onValueChange = { contact = it }, label = stringResource(R.string.campus_field_contact_private), modifier = Modifier.fillMaxWidth())
                 Spacer(modifier = Modifier.height(C1Spacing.sm))
                 photoUri?.let { uri ->
                     AsyncImage(
@@ -602,21 +622,21 @@ private fun ClaimRequestDialog(
     var message by remember { mutableStateOf("") }
 
     C1Dialog(
-        title = "Contact ${item.posterName}",
+        title = stringResource(R.string.campus_contact_title, item.posterName),
         onDismiss = onDismiss,
-        confirmLabel = "Send request",
+        confirmLabel = stringResource(R.string.campus_send_request),
         onConfirm = { if (message.isNotBlank()) onSubmit(message.trim()) },
         content = {
             Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                 Text(
-                    "Your contact details stay private until ${item.posterName} accepts your request.",
+                    stringResource(R.string.campus_claim_privacy_note, item.posterName),
                     style = MaterialTheme.typography.bodySmall
                 )
                 Spacer(modifier = Modifier.height(C1Spacing.md))
                 C1TextField(
                     value = message,
                     onValueChange = { message = it },
-                    label = "Message (proof of ownership helps)",
+                    label = stringResource(R.string.campus_claim_message_label),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(modifier = Modifier.height(C1Spacing.md))
@@ -656,12 +676,12 @@ fun CampusDirectoryScreen(
     Scaffold(
         topBar = {
             Column(modifier = Modifier.fillMaxWidth()) {
-                C1AppBar(title = "Campus Directory", onBack = { })
+                C1AppBar(title = stringResource(R.string.campus_directory_title), onBack = { })
                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     C1TextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        label = "Search name / department",
+                        label = stringResource(R.string.campus_directory_search),
                         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                         modifier = Modifier
                             .widthIn(max = 900.dp)
@@ -740,8 +760,9 @@ fun CampusDirectoryScreen(
                     item(key = "directory_empty") {
                         C1EmptyState(
                             icon = Icons.Default.Search,
-                            title = "No contacts found",
-                            message = "Try another category or search term. Official HNBGU links are above."
+                            title = stringResource(R.string.directory_empty_title),
+                            message = stringResource(R.string.directory_empty_hint),
+                            compact = true
                         )
                     }
                 } else {
@@ -773,7 +794,7 @@ fun CampusDirectoryScreen(
                                     ) {
                                         if (contact.phone.isNotBlank()) {
                                             C1Button(
-                                                text = "Call",
+                                                text = stringResource(R.string.campus_action_call),
                                                 onClick = {
                                                     runCatching {
                                                         context.startActivity(
@@ -786,7 +807,7 @@ fun CampusDirectoryScreen(
                                         }
                                         if (contact.email.isNotBlank()) {
                                             C1Button(
-                                                text = "Email",
+                                                text = stringResource(R.string.campus_action_email),
                                                 onClick = {
                                                     runCatching {
                                                         context.startActivity(
@@ -801,7 +822,7 @@ fun CampusDirectoryScreen(
                                     }
                                 }
                                 C1Button(
-                                    text = "Suggest correction",
+                                    text = stringResource(R.string.campus_suggest_correction_action),
                                     onClick = { correctionContact = contact },
                                     intent = C1ButtonIntent.GHOST,
                                     modifier = Modifier.fillMaxWidth()
@@ -835,9 +856,9 @@ private fun SuggestCorrectionDialog(
     var change by remember { mutableStateOf("") }
 
     C1Dialog(
-        title = "Suggest correction",
+        title = stringResource(R.string.campus_suggest_correction_action),
         onDismiss = onDismiss,
-        confirmLabel = "Submit",
+        confirmLabel = stringResource(R.string.action_submit),
         onConfirm = { if (change.isNotBlank()) onSubmit(change.trim()) },
         content = {
             Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
@@ -846,7 +867,7 @@ private fun SuggestCorrectionDialog(
                 C1TextField(
                     value = change,
                     onValueChange = { change = it },
-                    label = "Proposed change",
+                    label = stringResource(R.string.campus_field_proposed_change),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(modifier = Modifier.height(C1Spacing.md))

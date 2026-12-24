@@ -29,6 +29,8 @@ import androidx.compose.ui.unit.dp
 import `in`.campusone.app.data.repository.FlaggedItem
 import `in`.campusone.app.ui.viewmodel.AdminViewModel
 import `in`.campusone.app.ui.viewmodel.AdminViewModel.AdminUiState
+import androidx.compose.ui.res.stringResource
+import `in`.campusone.app.R
 import `in`.campusone.app.ui.theme.extendedColors
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -44,7 +46,7 @@ fun AdminReviewScreen(
                 title = { Text("Review Center") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
                     }
                 }
             )
@@ -61,14 +63,14 @@ fun AdminReviewScreen(
             item {
                 Column {
                     Text(
-                        text = "Reported content",
+                        text = stringResource(R.string.adm_reported_content),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = extendedColors.brandForeground
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Review resources, clubs and events reported by students or moderators.",
+                        text = stringResource(R.string.adm_review_hint),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -78,7 +80,7 @@ fun AdminReviewScreen(
             if (uiState.flaggedContent.isEmpty()) {
                 item {
                     Text(
-                        text = "Nothing to review. The queue is clear.",
+                        text = stringResource(R.string.adm_review_empty),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

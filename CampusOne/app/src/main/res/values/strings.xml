@@ -11,7 +11,7 @@
     <string name="nav_study">Study</string>
     <string name="nav_more">Hub &amp; Campus</string>
 
-    <!-- Onboarding & Auth -->
+    <!-- Onboarding &amp; Auth -->
     <string name="welcome_title">Welcome to CampusOne</string>
     <string name="welcome_subtitle">Built for HNB Garhwal University &amp; Indian colleges. Works offline.</string>
     <string name="sign_in_google">Continue with Google</string>
@@ -59,7 +59,7 @@
     <string name="attendance_required">Required: %1$d%%</string>
     <string name="attendance_classes_attended">%1$d of %2$d classes attended</string>
 
-    <!-- Timetable & Widget -->
+    <!-- Timetable &amp; Widget -->
     <string name="timetable_today">Today\u2019s Schedule</string>
     <string name="timetable_today_glance">Today at a glance</string>
     <string name="timetable_weekly">Weekly Grid</string>
@@ -402,6 +402,7 @@
     <!-- Timetable Admin -->
     <string name="timetable_title">Timetable</string>
     <string name="action_refresh">Refresh</string>
+    <string name="action_retry">Retry</string>
     <string name="timetable_not_published">Timetable not published yet</string>
     <string name="timetable_not_published_hint">Your administrator will publish the timetable for your course and semester.</string>
     <string name="timetable_day_empty_hint">No classes scheduled for this day.</string>
@@ -940,7 +941,7 @@
     <string name="onboarding_academic_saved_note">Academic details are saved to your campus profile. Reminder and offline-storage preferences can be changed later in Settings.</string>
 
     <!-- ===== Added: strings_campus_extra ===== -->
-<!-- Campus & Community overview -->
+<!-- Campus &amp; Community overview -->
     <string name="campus_hub_title">Campus &amp; Community</string>
     <string name="campus_hub_subtitle">Birla &amp; Chauras campus life and utilities</string>
     <string name="campus_hub_hero_title">Your campus, connected</string>
@@ -963,6 +964,7 @@
     <string name="lost_found_claim_pending">Waiting for the poster</string>
     <string name="lost_found_claim_accepted">Accepted — contact: %1$s</string>
     <string name="lost_found_claim_ignored">Request ignored</string>
+    <string name="lost_found_possible_match">Possible match</string>
     <string name="campus_open_board">Open board</string>
     <string name="campus_empty_open_reports_title">No open reports</string>
     <string name="campus_empty_open_reports_body">Lost and found reports from the university community will appear here.</string>
@@ -979,7 +981,7 @@
     <string name="campus_badge_lost_upper">LOST</string>
     <string name="campus_badge_priority">Priority</string>
 
-    <!-- Events & Clubs -->
+    <!-- Events &amp; Clubs -->
     <string name="campus_events_subtitle">Verified student activities and registered societies</string>
     <string name="campus_create_event">Create event</string>
     <string name="campus_events_search_hint">Search events, societies or venues</string>
@@ -1015,7 +1017,7 @@
     <string name="campus_club_joined">Joined</string>
     <string name="campus_club_join">Join society</string>
 
-    <!-- Lost & Found -->
+    <!-- Lost &amp; Found -->
     <string name="campus_report_item">Report item</string>
     <string name="campus_privacy_title">Private contact protocol</string>
     <string name="campus_privacy_body">Your contact details are shared only after the item poster accepts a claim request.</string>
@@ -1102,7 +1104,7 @@
     <string name="audience_semester_option">Semester %1$d</string>
     <string name="audience_section_option">Section %1$s</string>
 
-    <!-- Privacy & open source screen -->
+    <!-- Privacy &amp; open source screen -->
     <string name="privacy_screen_title">Privacy &amp; open source</string>
     <string name="privacy_screen_intro">CampusOne is an independent student project. It has no ads, no trackers and does not sell your data. The source code is open under the MIT License.</string>
     <string name="privacy_screen_device_title">What stays on your device</string>
@@ -1139,4 +1141,220 @@
     <string name="feature_paused_title">%1$s is paused</string>
     <string name="feature_paused_message">This section is temporarily unavailable. It will be back soon.</string>
 
+    <string name="exams_empty_title">No exam schedule published</string>
+    <string name="exams_empty_hint">Official examination dates will appear here when your department publishes them.</string>
+    <string name="syllabus_empty_title">No syllabus topics yet</string>
+    <string name="syllabus_empty_hint">Topics added by your department will appear here. You can also maintain your own checklist.</string>
+    <string name="lost_found_empty_title">Nothing reported yet</string>
+    <string name="lost_found_empty_hint">Lost and found items will appear here.</string>
+    <string name="directory_empty_title">No contacts found</string>
+    <string name="directory_empty_hint">Try another category or search term. Official HNBGU links are above.</string>
+    <string name="campus_events_title">Events &amp; Clubs</string>
+    <string name="campus_event_create">Create Event</string>
+    <string name="campus_events_empty_title">No upcoming events</string>
+    <string name="campus_events_empty_hint">Events will appear here once published.</string>
+    <string name="campus_clubs_empty_title">No clubs yet</string>
+    <string name="campus_clubs_empty_hint">Clubs will appear here once approved.</string>
+    <string name="campus_event_propose">Propose Event</string>
+    <string name="campus_field_category_examples">Category (TECH/CULTURAL/SPORTS)</string>
+    <string name="campus_claims_header">Claim requests for your items</string>
+    <string name="campus_claim_accept">Accept &amp; share contact</string>
+    <string name="campus_claim_action">I found / claim</string>
+    <string name="campus_field_item_title">Item title</string>
+    <string name="campus_field_location">Location</string>
+    <string name="campus_field_contact_private">Preferred contact (kept private)</string>
+    <string name="campus_claim_message_label">Message (proof of ownership helps)</string>
+    <string name="campus_directory_search">Search name / department</string>
+    <string name="campus_action_call">Call</string>
+    <string name="campus_action_email">Email</string>
+    <string name="campus_field_proposed_change">Proposed change</string>
+    <string name="study_note_optional">Note (optional)</string>
+    <string name="study_upload_cd">Upload Notes or PYQ</string>
+    <string name="study_search_hint">Search by subject, topic, year or unit...</string>
+    <string name="study_sort_newest">Newest first</string>
+    <string name="study_offline_vault">Offline vault</string>
+    <string name="study_review_remove">Remove</string>
+    <string name="study_review_keep">Keep</string>
+    <string name="study_pinned_cd">Pinned resource</string>
+    <string name="study_upvote_cd">Upvote</string>
+    <string name="study_report_abuse_cd">Report Abuse</string>
+    <string name="study_field_subject_code">Subject Code</string>
+    <string name="study_field_year">Year</string>
+    <string name="study_field_subject_name">Subject Name</string>
+    <string name="study_field_document_title">Document Title</string>
+    <string name="study_pick_file">Pick File / Gallery Image</string>
+    <string name="study_start_upload">Start Upload</string>
+    <string name="study_pdf_no_content">No content</string>
+    <string name="study_pdf_prev">Prev</string>
+    <string name="study_pdf_reset_zoom">Reset Zoom</string>
+    <string name="study_task_search_hint">Search tasks, subjects or topics...</string>
+    <string name="study_task_completion">Completion</string>
+    <string name="study_syllabus_subject_wise">Subject-wise syllabus</string>
+    <string name="study_field_exam_date">Exam Date</string>
+    <string name="study_field_time_slot">Time Slot</string>
+    <string name="study_field_exam_venue">Exam Hall / Venue</string>
+    <string name="study_save_exam">Save Exam</string>
+    <string name="study_field_unit_header">Unit Header</string>
+    <string name="study_field_syllabus_topics">Syllabus Topics</string>
+    <string name="study_add_topic">Add Topic</string>
+    <string name="campus_events_going_label">Going (%1$d)</string>
+    <string name="campus_events_interested_label">Interested (%1$d)</string>
+    <string name="campus_claim_request_from">%1$s wants to contact you</string>
+    <string name="campus_contact_title">Contact %1$s</string>
+    <string name="campus_claim_privacy_note">Your contact details stay private until %1$s accepts your request.</string>
+    <string name="study_review_queue">Content review queue (%1$d)</string>
+    <string name="study_review_status">Reports: %1$d · Status: %2$s</string>
+    <string name="study_review_hidden">Hidden</string>
+    <string name="study_review_flagged">Flagged</string>
+    <string name="study_upload_progress">Upload %1$s (%2$d%%)</string>
+    <string name="study_resource_meta">Sem %1$d · %2$s (%3$s) · By %4$s</string>
+    <string name="study_pdf_meta">%1$s · %2$s (%3$s) · Pinch to Zoom (%4$s)</string>
+    <string name="adm_add_assignment">Add Assignment</string>
+    <string name="adm_add_club">Add Club</string>
+    <string name="adm_add_contact">Add Contact</string>
+    <string name="adm_add_event">Add Event</string>
+    <string name="adm_field_club">Club / Organizer</string>
+    <string name="adm_field_event_title">Event Title</string>
+    <string name="adm_field_event_datetime">Event Date / Time</string>
+    <string name="adm_field_category_event">Category (TECH / CULTURAL / SPORTS / WORKSHOP)</string>
+    <string name="adm_publish_event">Publish Event</string>
+    <string name="adm_add_exam">Add Exam</string>
+    <string name="adm_field_exam_title">Exam Title</string>
+    <string name="adm_field_date">Date (YYYY-MM-DD)</string>
+    <string name="adm_field_time">Time</string>
+    <string name="adm_field_venue">Venue / Hall</string>
+    <string name="adm_lost_found">Lost &amp; Found</string>
+    <string name="adm_resolve">Resolve</string>
+    <string name="adm_delete_lost_found_title">Delete Lost &amp; Found item?</string>
+    <string name="adm_add_notice">Add notice</string>
+    <string name="adm_delete_cloud">Delete from cloud</string>
+    <string name="adm_sync_cloud">Sync to cloud</string>
+    <string name="adm_field_body">Body / Details</string>
+    <string name="adm_field_attachment_url">Attachment URL (optional)</string>
+    <string name="adm_upload_image">Upload Image</string>
+    <string name="adm_publish_notice">Publish notice</string>
+    <string name="adm_reported_content">Reported content</string>
+    <string name="adm_review_hint">Review resources, clubs and events reported by students or moderators.</string>
+    <string name="adm_review_empty">Nothing to review. The queue is clear.</string>
+    <string name="adm_add_subject">Add Subject</string>
+    <string name="adm_field_credits">Credits</string>
+    <string name="adm_open_csv_editor">Open CSV Editor</string>
+    <string name="adm_view_history">View History</string>
+    <string name="adm_timetable_empty">No local timetable</string>
+    <string name="adm_csv_hint">Upload a CSV to publish the timetable for this course.</string>
+    <string name="adm_csv_content">CSV Content</string>
+    <string name="adm_role">Role</string>
+    <string name="adm_loading">Loading...</string>
+    <string name="adm_attendance_empty">No attendance records yet.</string>
+    <string name="adm_add_moderator">Add Moderator</string>
+    <string name="adm_moderators_note">These approved Moderators can already publish across HNBGU. The legacy course-scope field is optional metadata.</string>
+    <string name="adm_moderators_empty">No moderators yet. Appoint your first department moderator.</string>
+    <string name="adm_revoke_moderator">Revoke moderator</string>
+    <string name="adm_content_management">Content Management</string>
+    <string name="adm_content_management_hint">Add, edit and delete campus content</string>
+    <string name="adm_on_hold">On hold</string>
+    <string name="adm_reports_moderation">Reports &amp; Moderation</string>
+    <string name="adm_quick_stats">Quick Stats</string>
+    <string name="adm_reports">Reports</string>
+    <string name="adm_suspended">SUSPENDED</string>
+    <string name="adm_no_manage_roles">You do not hold MANAGE_ROLES.</string>
+    <string name="adm_own_role_blocked">You cannot change your own role.</string>
+    <string name="adm_capability_matrix">Capability matrix</string>
+    <string name="adm_role_requests_empty">No pending role requests.</string>
+    <string name="adm_recently_reviewed">Recently reviewed</string>
+    <string name="adm_permissions_hint">Your server-verified permissions: </string>
+    <string name="adm_live_counts">Live content counts</string>
+    <string name="adm_flagged_for_review">Flagged for review</string>
+    <string name="adm_nothing_flagged">Nothing is flagged right now.</string>
+    <string name="adm_notices_empty">No notices yet.</string>
+    <string name="adm_resources_empty">No study resources yet.</string>
+    <string name="adm_assignments_empty">No assignments yet.</string>
+    <string name="adm_exams_empty">No exams yet.</string>
+    <string name="adm_flag_sync_note">Changes apply to every user on the next sync.</string>
+    <string name="adm_registration_enabled">Registration enabled</string>
+    <string name="adm_flag_registration">Allow new students to sign up</string>
+    <string name="adm_resource_uploads">Resource uploads</string>
+    <string name="adm_flag_uploads">Allow CRs and moderators to upload files</string>
+    <string name="adm_events_clubs">Events &amp; clubs</string>
+    <string name="adm_show_banner">Show banner</string>
+    <string name="adm_maintenance_mode">Maintenance mode</string>
+    <string name="adm_flag_blocks_writes">Blocks writes platform-wide</string>
+    <string name="adm_audit_append_only">Append-only. Entries cannot be edited or deleted from the app.</string>
+    <string name="adm_audit_empty">No administrative actions recorded yet.</string>
+    <string name="adm_subjects_empty">No subjects yet.</string>
+    <string name="adm_subjects_empty_hint">Add subjects to build the academic catalogue.</string>
+    <string name="adm_timetable_slots_empty">No timetable slots yet.</string>
+    <string name="adm_timetable_empty_hint">Add timetable slots to publish the weekly schedule.</string>
+    <string name="adm_edit_subject">Edit subject</string>
+    <string name="adm_delete_subject">Delete subject</string>
+    <string name="adm_edit_notice">Edit notice</string>
+    <string name="adm_edit_resource">Edit resource</string>
+    <string name="adm_delete_resource">Delete resource</string>
+    <string name="adm_field_subject_id">Subject ID</string>
+    <string name="adm_field_category_resource">Category (NOTES/PYQ/ASSIGNMENT/OTHER)</string>
+    <string name="adm_field_file_url">File URL</string>
+    <string name="adm_field_file_type">File Type (PDF/IMAGE)</string>
+    <string name="adm_save_resource">Save resource</string>
+    <string name="adm_edit_assignment">Edit assignment</string>
+    <string name="adm_edit_exam">Edit exam</string>
+    <string name="adm_delete_exam">Delete exam</string>
+    <string name="adm_edit_topic">Edit syllabus topic</string>
+    <string name="adm_delete_topic">Delete syllabus topic</string>
+    <string name="adm_field_subject_tag">Subject Tag</string>
+    <string name="adm_field_priority">Priority (HIGH/MEDIUM/LOW)</string>
+    <string name="adm_field_due_date">Due Date</string>
+    <string name="adm_save_assignment">Save assignment</string>
+    <string name="adm_field_room">Room / Center</string>
+    <string name="adm_save_exam">Save exam</string>
+    <string name="adm_field_topic_title">Topic Title</string>
+    <string name="adm_field_unit_number">Unit Number</string>
+    <string name="adm_save_topic">Save topic</string>
+    <string name="action_delete">Delete</string>
+    <string name="adm_field_subject_tag_hint">Subject Tag (e.g. OS • CS302)</string>
+    <string name="adm_field_due_date_hint">Due Date (e.g. In 3 days • 05:00 PM)</string>
+    <string name="adm_imports_empty">No imports yet</string>
+    <string name="adm_imports_empty_hint">Published timetables will appear here.</string>
+    <string name="adm_approved_publishing">Approved • HNBGU publishing enabled</string>
+    <string name="adm_user_joined_updated">Joined %1$s • updated %2$s</string>
+    <string name="adm_pending_requests">Pending requests (%1$d)</string>
+    <string name="adm_reported_content_count">Reported content (%1$d)</string>
+    <string name="adm_submitted_reports_count">Submitted reports (%1$d)</string>
+    <string name="adm_audit_target">Target: %1$s %2$s</string>
+    <string name="adm_room_label">Room %1$s</string>
+    <string name="adm_count_notices">%1$d campus notices</string>
+    <string name="adm_count_resources">%1$d resources • newest first</string>
+    <string name="adm_count_assignments">%1$d active assignments</string>
+    <string name="adm_count_events">%1$d upcoming events</string>
+    <string name="adm_count_clubs">%1$d campus clubs</string>
+    <string name="adm_count_lost_found">%1$d items reported</string>
+    <string name="adm_count_contacts">%1$d contacts</string>
+    <string name="adm_count_review">%1$d items need review</string>
+    <string name="adm_cd_add">Add %1$s</string>
+    <string name="adm_cd_delete">Delete %1$s</string>
+    <string name="adm_cd_sync">Sync %1$s</string>
+    <string name="adm_attachment_uploaded">Attachment uploaded (%1$s)</string>
+    <string name="action_dismiss">Dismiss</string>
+    <string name="action_create">Create</string>
+    <string name="action_submit">Submit</string>
+    <string name="notif_academic_review_needed">Academic document needs your review</string>
+    <string name="notif_moderator_review_submitted">Moderator review submitted</string>
+    <string name="notif_academic_review_closed">Academic review task closed</string>
+    <string name="notif_new_assignment">New assignment: %1$s</string>
+    <string name="notif_exam_update">Exam update: %1$s</string>
+    <string name="notif_new_study_material">New study material: %1$s</string>
+    <string name="update_error_invalid_url">Invalid official update URL.</string>
+    <string name="update_error_record_missing">Download record not found. Please retry.</string>
+    <string name="update_needs_permission">Allow CampusOne to install updates, then return here.</string>
+    <string name="update_opening_installer_status">Android is opening the installer.</string>
+    <string name="adm_club_meta">%1$d members • %2$s</string>
+    <string name="adm_requests_role">Requests %1$s</string>
+    <string name="adm_attachment_added">Attachment added (%1$s)</string>
+    <string name="widget_no_classes_left">No classes left today</string>
+    <string name="adm_subject_credits">%1$s credits</string>
+    <string name="adm_elective">Elective</string>
+    <string name="update_download_failed">Download failed (code %1$d). Please retry.</string>
+    <string name="update_verified">Verified official CampusOne APK.</string>
+    <string name="update_verify_failed">APK verification failed.</string>
+    <string name="update_install_start_failed">Could not start installation.</string>
+    <string name="update_install_failed">Android could not complete the installation (status %1$d).</string>
 </resources>

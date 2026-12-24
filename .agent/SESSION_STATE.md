@@ -69,3 +69,14 @@
 
 ## Next physical action
 Start Phase 6.1: copy `PredictiveBack.kt` into `ui/motion/`, then apply the host wrap (hand-apply since `enable_predictive_back.py` is missing), commit, and report that the build could not be compiled locally (no SDK/Java).
+
+---
+
+## 2026-12-24 - UI/UX taste pass (Linear reference) on `fix/campus-life-sync`
+
+- Read the Context.dev taste skill and saved it at `.agents/skills/context-dev-taste/SKILL.md`.
+- Wrote `docs/design/linear-app-DESIGN.md` from Linear's shipped CSS (no API key, so no screenshots/brand endpoint).
+- Commit `202257a1` `ui: raise reading scale, tighten buttons, add focus rings`: body 16/14/13sp, titleMedium 16sp, button padding 14/20/24dp, `Modifier.c1FocusRing` on card/row/button/filter chip, `C1ListRow` truncation, `C1ErrorState` retry string from resources.
+- Commit `ba08e076` reverts the AI notice brief integration at the owner's request.
+- Rationale and deferred identity options: `docs/design/2026-12-24-uiux-refinement.md`.
+- Not verified: Gradle build/unit tests and device screenshots (no Java/Gradle here). CI `verify` is the build check.

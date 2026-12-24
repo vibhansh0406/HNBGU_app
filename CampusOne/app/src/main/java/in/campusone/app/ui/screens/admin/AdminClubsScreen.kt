@@ -32,6 +32,8 @@ import androidx.compose.ui.unit.dp
 import `in`.campusone.app.data.local.entity.ClubEntity
 import `in`.campusone.app.ui.viewmodel.AdminViewModel
 import `in`.campusone.app.ui.viewmodel.AdminViewModel.AdminUiState
+import androidx.compose.ui.res.stringResource
+import `in`.campusone.app.R
 import `in`.campusone.app.ui.theme.extendedColors
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -47,14 +49,14 @@ fun AdminClubsScreen(
                 title = { Text("Manage Clubs") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
                     }
                 }
             )
         },
         floatingActionButton = {
             androidx.compose.material3.FloatingActionButton(onClick = { }) {
-                Icon(Icons.Default.Add, contentDescription = "Add Club")
+                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.adm_add_club))
             }
         }
     ) { padding ->
@@ -69,7 +71,7 @@ fun AdminClubsScreen(
                             Column {
                                 Text(text = "${club.logoEmojiOrUrl}  ${club.name}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                 Text(text = club.category, style = MaterialTheme.typography.bodyMedium, color = extendedColors.brandForeground)
-                                Text(text = "${club.memberCount} members • ${club.adminName}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(text = stringResource(R.string.adm_club_meta, club.memberCount, club.adminName), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 if (club.description.isNotBlank()) {
                                     Spacer(modifier = Modifier.height(6.dp))
                                     Text(text = club.description, style = MaterialTheme.typography.bodyMedium, maxLines = 2)

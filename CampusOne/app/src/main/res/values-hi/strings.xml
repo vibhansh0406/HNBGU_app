@@ -11,7 +11,7 @@
     <string name="nav_study">अध्ययन</string>
     <string name="nav_more">अध्ययन व कैम्पस</string>
 
-    <!-- Onboarding & Auth -->
+    <!-- Onboarding &amp; Auth -->
     <string name="welcome_title">CampusOne में आपका स्वागत है</string>
     <string name="welcome_subtitle">एचएनबी गढ़वाल विश्वविद्यालय और भारतीय कॉलेजों के लिए निर्मित। ऑफ़लाइन भी चलता है।</string>
     <string name="sign_in_google">Google के साथ जारी रखें</string>
@@ -59,7 +59,7 @@
     <string name="attendance_required">आवश्यक: %1$d%%</string>
     <string name="attendance_classes_attended">%2$d में से %1$d कक्षाएं उपस्थित</string>
 
-    <!-- Timetable & Widget -->
+    <!-- Timetable &amp; Widget -->
     <string name="timetable_today">आज की समय-सारणी</string>
     <string name="timetable_today_glance">आज एक नज़र में</string>
     <string name="timetable_weekly">साप्ताहिक समय-सारणी</string>
@@ -896,7 +896,7 @@
     <string name="onboarding_academic_saved_note">अकादमिक विवरण आपकी कैंपस प्रोफ़ाइल में सहेजे जाते हैं। रिमाइंडर और ऑफ़लाइन-स्टोरेज प्राथमिकताएँ बाद में सेटिंग्स में बदली जा सकती हैं।</string>
 
     <!-- ===== Added: strings_campus_extra_hi ===== -->
-<!-- Campus & Community overview -->
+<!-- Campus &amp; Community overview -->
     <string name="campus_hub_title">कैम्पस और समुदाय</string>
     <string name="campus_hub_subtitle">बिरला और चौरास कैम्पस जीवन व सुविधाएँ</string>
     <string name="campus_hub_hero_title">आपका कैम्पस, जुड़ा हुआ</string>
@@ -919,6 +919,7 @@
     <string name="lost_found_claim_pending">पोस्टर की प्रतीक्षा में</string>
     <string name="lost_found_claim_accepted">स्वीकृत — संपर्क: %1$s</string>
     <string name="lost_found_claim_ignored">अनुरोध अनदेखा किया गया</string>
+    <string name="lost_found_possible_match">संभावित मिलान</string>
     <string name="campus_open_board">बोर्ड खोलें</string>
     <string name="campus_empty_open_reports_title">कोई खुली रिपोर्ट नहीं</string>
     <string name="campus_empty_open_reports_body">विश्वविद्यालय समुदाय की खोई-पाई रिपोर्टें यहाँ दिखाई देंगी।</string>
@@ -935,7 +936,7 @@
     <string name="campus_badge_lost_upper">खोया</string>
     <string name="campus_badge_priority">प्राथमिकता</string>
 
-    <!-- Events & Clubs -->
+    <!-- Events &amp; Clubs -->
     <string name="campus_events_subtitle">सत्यापित छात्र गतिविधियाँ और पंजीकृत समितियाँ</string>
     <string name="campus_create_event">कार्यक्रम बनाएँ</string>
     <string name="campus_events_search_hint">कार्यक्रम, समितियाँ या स्थान खोजें</string>
@@ -971,7 +972,7 @@
     <string name="campus_club_joined">जुड़े हुए</string>
     <string name="campus_club_join">समिति से जुड़ें</string>
 
-    <!-- Lost & Found -->
+    <!-- Lost &amp; Found -->
     <string name="campus_report_item">वस्तु की रिपोर्ट करें</string>
     <string name="campus_privacy_title">निजी संपर्क प्रोटोकॉल</string>
     <string name="campus_privacy_body">आपकी संपर्क जानकारी केवल तब साझा की जाती है जब वस्तु पोस्ट करने वाला दावा अनुरोध स्वीकार करता है।</string>
@@ -1058,7 +1059,7 @@
     <string name="audience_semester_option">सेमेस्टर %1$d</string>
     <string name="audience_section_option">सेक्शन %1$s</string>
 
-    <!-- Privacy & open source screen -->
+    <!-- Privacy &amp; open source screen -->
     <string name="privacy_screen_title">गोपनीयता और ओपन सोर्स</string>
     <string name="privacy_screen_intro">CampusOne एक स्वतंत्र छात्र प्रोजेक्ट है। इसमें कोई विज्ञापन या ट्रैकर नहीं हैं और आपका डेटा बेचा नहीं जाता। सोर्स कोड MIT लाइसेंस के तहत ओपन है।</string>
     <string name="privacy_screen_device_title">आपके डिवाइस पर क्या रहता है</string>
@@ -1111,6 +1112,7 @@
     <string name="hub_announcements">सूचनाएँ</string>
     <string name="hub_no_announcements">अभी कोई सूचना नहीं</string>
     <string name="action_refresh">रीफ़्रेश करें</string>
+    <string name="action_retry">फिर कोशिश करें</string>
     <string name="admin_timetable_upload">CSV अपलोड करें</string>
     <string name="admin_timetable_history">इम्पोर्ट इतिहास</string>
     <string name="admin_timetable_template_hint">टेम्पलेट: विषय कोड, विषय नाम, कमरा, दिन (1-7), शुरू (HH:mm), ख़त्म (HH:mm)</string>
@@ -1122,4 +1124,220 @@
     <string name="attendance_cancelled">रद्द</string>
     <string name="notices_sync_error">सूचनाएँ लोड नहीं हो सकीं। रीफ़्रेश करने के लिए नीचे खींचें।</string>
 
+    <string name="exams_empty_title">कोई परीक्षा कार्यक्रम प्रकाशित नहीं</string>
+    <string name="exams_empty_hint">आपके विभाग द्वारा प्रकाशित होने पर आधिकारिक परीक्षा तिथियाँ यहाँ दिखेंगी।</string>
+    <string name="syllabus_empty_title">अभी कोई सिलेबस विषय नहीं</string>
+    <string name="syllabus_empty_hint">आपके विभाग द्वारा जोड़े गए विषय यहाँ दिखेंगे। आप अपनी जाँच सूची भी रख सकते हैं।</string>
+    <string name="lost_found_empty_title">अभी कुछ दर्ज नहीं</string>
+    <string name="lost_found_empty_hint">खोई और मिली वस्तुएँ यहाँ दिखेंगी।</string>
+    <string name="directory_empty_title">कोई संपर्क नहीं मिला</string>
+    <string name="directory_empty_hint">कोई अन्य श्रेणी या खोज शब्द आज़माएँ। आधिकारिक HNBGU लिंक ऊपर हैं।</string>
+    <string name="campus_events_title">इवेंट्स और क्लब</string>
+    <string name="campus_event_create">इवेंट बनाएँ</string>
+    <string name="campus_events_empty_title">कोई आगामी इवेंट नहीं</string>
+    <string name="campus_events_empty_hint">प्रकाशित होने पर इवेंट यहाँ दिखेंगे।</string>
+    <string name="campus_clubs_empty_title">अभी कोई क्लब नहीं</string>
+    <string name="campus_clubs_empty_hint">स्वीकृति के बाद क्लब यहाँ दिखेंगे।</string>
+    <string name="campus_event_propose">इवेंट प्रस्तावित करें</string>
+    <string name="campus_field_category_examples">श्रेणी (TECH/CULTURAL/SPORTS)</string>
+    <string name="campus_claims_header">आपकी वस्तुओं के दावे</string>
+    <string name="campus_claim_accept">स्वीकार करें और संपर्क साझा करें</string>
+    <string name="campus_claim_action">मुझे मिला / दावा करें</string>
+    <string name="campus_field_item_title">वस्तु का शीर्षक</string>
+    <string name="campus_field_location">स्थान</string>
+    <string name="campus_field_contact_private">पसंदीदा संपर्क (निजी रहेगा)</string>
+    <string name="campus_claim_message_label">संदेश (स्वामित्व का प्रमाण मदद करता है)</string>
+    <string name="campus_directory_search">नाम / विभाग खोजें</string>
+    <string name="campus_action_call">कॉल करें</string>
+    <string name="campus_action_email">ईमेल करें</string>
+    <string name="campus_field_proposed_change">प्रस्तावित बदलाव</string>
+    <string name="study_note_optional">नोट (वैकल्पिक)</string>
+    <string name="study_upload_cd">नोट्स या PYQ अपलोड करें</string>
+    <string name="study_search_hint">विषय, टॉपिक, वर्ष या यूनिट से खोजें...</string>
+    <string name="study_sort_newest">नए पहले</string>
+    <string name="study_offline_vault">ऑफ़लाइन वॉल्ट</string>
+    <string name="study_review_remove">हटाएँ</string>
+    <string name="study_review_keep">रखें</string>
+    <string name="study_pinned_cd">पिन किया गया संसाधन</string>
+    <string name="study_upvote_cd">अपवोट</string>
+    <string name="study_report_abuse_cd">दुरुपयोग की रिपोर्ट करें</string>
+    <string name="study_field_subject_code">विषय कोड</string>
+    <string name="study_field_year">वर्ष</string>
+    <string name="study_field_subject_name">विषय का नाम</string>
+    <string name="study_field_document_title">दस्तावेज़ शीर्षक</string>
+    <string name="study_pick_file">फ़ाइल / गैलरी छवि चुनें</string>
+    <string name="study_start_upload">अपलोड शुरू करें</string>
+    <string name="study_pdf_no_content">कोई सामग्री नहीं</string>
+    <string name="study_pdf_prev">पिछला</string>
+    <string name="study_pdf_reset_zoom">ज़ूम रीसेट करें</string>
+    <string name="study_task_search_hint">कार्य, विषय या टॉपिक खोजें...</string>
+    <string name="study_task_completion">पूर्णता</string>
+    <string name="study_syllabus_subject_wise">विषय-वार सिलेबस</string>
+    <string name="study_field_exam_date">परीक्षा तिथि</string>
+    <string name="study_field_time_slot">समय</string>
+    <string name="study_field_exam_venue">परीक्षा कक्ष / स्थान</string>
+    <string name="study_save_exam">परीक्षा सहेजें</string>
+    <string name="study_field_unit_header">यूनिट शीर्षक</string>
+    <string name="study_field_syllabus_topics">सिलेबस टॉपिक</string>
+    <string name="study_add_topic">टॉपिक जोड़ें</string>
+    <string name="campus_events_going_label">जा रहे हैं (%1$d)</string>
+    <string name="campus_events_interested_label">रुचि है (%1$d)</string>
+    <string name="campus_claim_request_from">%1$s आपसे संपर्क करना चाहते हैं</string>
+    <string name="campus_contact_title">%1$s से संपर्क करें</string>
+    <string name="campus_claim_privacy_note">जब तक %1$s आपका अनुरोध स्वीकार नहीं करते, आपका संपर्क विवरण निजी रहता है।</string>
+    <string name="study_review_queue">सामग्री समीक्षा कतार (%1$d)</string>
+    <string name="study_review_status">रिपोर्ट: %1$d · स्थिति: %2$s</string>
+    <string name="study_review_hidden">छिपा हुआ</string>
+    <string name="study_review_flagged">फ़्लैग किया गया</string>
+    <string name="study_upload_progress">अपलोड %1$s (%2$d%%)</string>
+    <string name="study_resource_meta">सेम %1$d · %2$s (%3$s) · %4$s द्वारा</string>
+    <string name="study_pdf_meta">%1$s · %2$s (%3$s) · ज़ूम करने के लिए पिंच करें (%4$s)</string>
+    <string name="adm_add_assignment">असाइनमेंट जोड़ें</string>
+    <string name="adm_add_club">क्लब जोड़ें</string>
+    <string name="adm_add_contact">संपर्क जोड़ें</string>
+    <string name="adm_add_event">इवेंट जोड़ें</string>
+    <string name="adm_field_club">क्लब / आयोजक</string>
+    <string name="adm_field_event_title">इवेंट शीर्षक</string>
+    <string name="adm_field_event_datetime">इवेंट तिथि / समय</string>
+    <string name="adm_field_category_event">श्रेणी (TECH / CULTURAL / SPORTS / WORKSHOP)</string>
+    <string name="adm_publish_event">इवेंट प्रकाशित करें</string>
+    <string name="adm_add_exam">परीक्षा जोड़ें</string>
+    <string name="adm_field_exam_title">परीक्षा शीर्षक</string>
+    <string name="adm_field_date">तिथि (YYYY-MM-DD)</string>
+    <string name="adm_field_time">समय</string>
+    <string name="adm_field_venue">स्थान / हॉल</string>
+    <string name="adm_lost_found">खोया और पाया</string>
+    <string name="adm_resolve">समाधान करें</string>
+    <string name="adm_delete_lost_found_title">खोई/मिली वस्तु हटाएँ?</string>
+    <string name="adm_add_notice">सूचना जोड़ें</string>
+    <string name="adm_delete_cloud">क्लाउड से हटाएँ</string>
+    <string name="adm_sync_cloud">क्लाउड पर सिंक करें</string>
+    <string name="adm_field_body">विवरण</string>
+    <string name="adm_field_attachment_url">अटैचमेंट URL (वैकल्पिक)</string>
+    <string name="adm_upload_image">छवि अपलोड करें</string>
+    <string name="adm_publish_notice">सूचना प्रकाशित करें</string>
+    <string name="adm_reported_content">रिपोर्ट की गई सामग्री</string>
+    <string name="adm_review_hint">छात्रों या मॉडरेटर द्वारा रिपोर्ट किए गए संसाधन, क्लब और इवेंट की समीक्षा करें।</string>
+    <string name="adm_review_empty">समीक्षा के लिए कुछ नहीं। कतार खाली है।</string>
+    <string name="adm_add_subject">विषय जोड़ें</string>
+    <string name="adm_field_credits">क्रेडिट</string>
+    <string name="adm_open_csv_editor">CSV संपादक खोलें</string>
+    <string name="adm_view_history">इतिहास देखें</string>
+    <string name="adm_timetable_empty">कोई स्थानीय समय-सारणी नहीं</string>
+    <string name="adm_csv_hint">इस कोर्स की समय-सारणी प्रकाशित करने के लिए CSV अपलोड करें।</string>
+    <string name="adm_csv_content">CSV सामग्री</string>
+    <string name="adm_role">भूमिका</string>
+    <string name="adm_loading">लोड हो रहा है...</string>
+    <string name="adm_attendance_empty">अभी कोई उपस्थिति रिकॉर्ड नहीं।</string>
+    <string name="adm_add_moderator">मॉडरेटर जोड़ें</string>
+    <string name="adm_moderators_note">ये स्वीकृत मॉडरेटर पहले से पूरे HNBGU में प्रकाशित कर सकते हैं। पुराना कोर्स-स्कोप फ़ील्ड वैकल्पिक मेटाडेटा है।</string>
+    <string name="adm_moderators_empty">अभी कोई मॉडरेटर नहीं। अपना पहला विभाग मॉडरेटर नियुक्त करें।</string>
+    <string name="adm_revoke_moderator">मॉडरेटर हटाएँ</string>
+    <string name="adm_content_management">सामग्री प्रबंधन</string>
+    <string name="adm_content_management_hint">कैंपस सामग्री जोड़ें, संपादित करें और हटाएँ</string>
+    <string name="adm_on_hold">रोका गया</string>
+    <string name="adm_reports_moderation">रिपोर्ट और मॉडरेशन</string>
+    <string name="adm_quick_stats">तुरंत आँकड़े</string>
+    <string name="adm_reports">रिपोर्ट</string>
+    <string name="adm_suspended">निलंबित</string>
+    <string name="adm_no_manage_roles">आपके पास MANAGE_ROLES नहीं है।</string>
+    <string name="adm_own_role_blocked">आप अपनी भूमिका नहीं बदल सकते।</string>
+    <string name="adm_capability_matrix">क्षमता मैट्रिक्स</string>
+    <string name="adm_role_requests_empty">कोई लंबित भूमिका अनुरोध नहीं।</string>
+    <string name="adm_recently_reviewed">हाल में समीक्षित</string>
+    <string name="adm_permissions_hint">आपकी सर्वर-सत्यापित अनुमतियाँ:</string>
+    <string name="adm_live_counts">लाइव सामग्री गणना</string>
+    <string name="adm_flagged_for_review">समीक्षा के लिए फ़्लैग</string>
+    <string name="adm_nothing_flagged">अभी कुछ भी फ़्लैग नहीं है।</string>
+    <string name="adm_notices_empty">अभी कोई सूचना नहीं।</string>
+    <string name="adm_resources_empty">अभी कोई अध्ययन संसाधन नहीं।</string>
+    <string name="adm_assignments_empty">अभी कोई असाइनमेंट नहीं।</string>
+    <string name="adm_exams_empty">अभी कोई परीक्षा नहीं।</string>
+    <string name="adm_flag_sync_note">अगले सिंक पर बदलाव हर उपयोगकर्ता पर लागू होंगे।</string>
+    <string name="adm_registration_enabled">पंजीकरण सक्षम</string>
+    <string name="adm_flag_registration">नए छात्र साइन अप कर सकें</string>
+    <string name="adm_resource_uploads">संसाधन अपलोड</string>
+    <string name="adm_flag_uploads">CR और मॉडरेटर फ़ाइलें अपलोड कर सकें</string>
+    <string name="adm_events_clubs">इवेंट्स और क्लब</string>
+    <string name="adm_show_banner">बैनर दिखाएँ</string>
+    <string name="adm_maintenance_mode">रखरखाव मोड</string>
+    <string name="adm_flag_blocks_writes">पूरे प्लेटफ़ॉर्म पर लेखन बंद</string>
+    <string name="adm_audit_append_only">केवल जोड़ें। प्रविष्टियाँ ऐप से संपादित या हटाई नहीं जा सकतीं।</string>
+    <string name="adm_audit_empty">अभी कोई प्रशासनिक कार्यवाही दर्ज नहीं।</string>
+    <string name="adm_subjects_empty">अभी कोई विषय नहीं।</string>
+    <string name="adm_subjects_empty_hint">अकादमिक कैटलॉग बनाने के लिए विषय जोड़ें।</string>
+    <string name="adm_timetable_slots_empty">अभी कोई समय-स्लॉट नहीं।</string>
+    <string name="adm_timetable_empty_hint">साप्ताहिक समय-सारणी प्रकाशित करने के लिए स्लॉट जोड़ें।</string>
+    <string name="adm_edit_subject">विषय संपादित करें</string>
+    <string name="adm_delete_subject">विषय हटाएँ</string>
+    <string name="adm_edit_notice">सूचना संपादित करें</string>
+    <string name="adm_edit_resource">संसाधन संपादित करें</string>
+    <string name="adm_delete_resource">संसाधन हटाएँ</string>
+    <string name="adm_field_subject_id">विषय आईडी</string>
+    <string name="adm_field_category_resource">श्रेणी (NOTES/PYQ/ASSIGNMENT/OTHER)</string>
+    <string name="adm_field_file_url">फ़ाइल URL</string>
+    <string name="adm_field_file_type">फ़ाइल प्रकार (PDF/IMAGE)</string>
+    <string name="adm_save_resource">संसाधन सहेजें</string>
+    <string name="adm_edit_assignment">असाइनमेंट संपादित करें</string>
+    <string name="adm_edit_exam">परीक्षा संपादित करें</string>
+    <string name="adm_delete_exam">परीक्षा हटाएँ</string>
+    <string name="adm_edit_topic">सिलेबस टॉपिक संपादित करें</string>
+    <string name="adm_delete_topic">सिलेबस टॉपिक हटाएँ</string>
+    <string name="adm_field_subject_tag">विषय टैग</string>
+    <string name="adm_field_priority">प्राथमिकता (HIGH/MEDIUM/LOW)</string>
+    <string name="adm_field_due_date">नियत तिथि</string>
+    <string name="adm_save_assignment">असाइनमेंट सहेजें</string>
+    <string name="adm_field_room">कक्ष / केंद्र</string>
+    <string name="adm_save_exam">परीक्षा सहेजें</string>
+    <string name="adm_field_topic_title">टॉपिक शीर्षक</string>
+    <string name="adm_field_unit_number">यूनिट संख्या</string>
+    <string name="adm_save_topic">टॉपिक सहेजें</string>
+    <string name="action_delete">हटाएँ</string>
+    <string name="adm_field_subject_tag_hint">विषय टैग (जैसे OS • CS302)</string>
+    <string name="adm_field_due_date_hint">नियत तिथि (जैसे 3 दिनों में • 05:00 PM)</string>
+    <string name="adm_imports_empty">अभी कोई आयात नहीं</string>
+    <string name="adm_imports_empty_hint">प्रकाशित समय-सारणियाँ यहाँ दिखेंगी।</string>
+    <string name="adm_approved_publishing">स्वीकृत • HNBGU प्रकाशन सक्षम</string>
+    <string name="adm_user_joined_updated">शामिल %1$s • अपडेट %2$s</string>
+    <string name="adm_pending_requests">लंबित अनुरोध (%1$d)</string>
+    <string name="adm_reported_content_count">रिपोर्ट की गई सामग्री (%1$d)</string>
+    <string name="adm_submitted_reports_count">जमा रिपोर्ट (%1$d)</string>
+    <string name="adm_audit_target">लक्ष्य: %1$s %2$s</string>
+    <string name="adm_room_label">कक्ष %1$s</string>
+    <string name="adm_count_notices">%1$d कैंपस सूचनाएँ</string>
+    <string name="adm_count_resources">%1$d संसाधन • नए पहले</string>
+    <string name="adm_count_assignments">%1$d सक्रिय असाइनमेंट</string>
+    <string name="adm_count_events">%1$d आगामी इवेंट</string>
+    <string name="adm_count_clubs">%1$d कैंपस क्लब</string>
+    <string name="adm_count_lost_found">%1$d वस्तुएँ दर्ज</string>
+    <string name="adm_count_contacts">%1$d संपर्क</string>
+    <string name="adm_count_review">%1$d आइटम की समीक्षा बाकी</string>
+    <string name="adm_cd_add">%1$s जोड़ें</string>
+    <string name="adm_cd_delete">%1$s हटाएँ</string>
+    <string name="adm_cd_sync">%1$s सिंक करें</string>
+    <string name="adm_attachment_uploaded">अटैचमेंट अपलोड हुआ (%1$s)</string>
+    <string name="action_dismiss">बंद करें</string>
+    <string name="action_create">बनाएँ</string>
+    <string name="action_submit">जमा करें</string>
+    <string name="notif_academic_review_needed">अकादमिक दस्तावेज़ की समीक्षा आवश्यक है</string>
+    <string name="notif_moderator_review_submitted">मॉडरेटर समीक्षा जमा हुई</string>
+    <string name="notif_academic_review_closed">अकादमिक समीक्षा कार्य बंद</string>
+    <string name="notif_new_assignment">नया असाइनमेंट: %1$s</string>
+    <string name="notif_exam_update">परीक्षा अपडेट: %1$s</string>
+    <string name="notif_new_study_material">नई अध्ययन सामग्री: %1$s</string>
+    <string name="update_error_invalid_url">आधिकारिक अपडेट URL अमान्य है।</string>
+    <string name="update_error_record_missing">डाउनलोड रिकॉर्ड नहीं मिला। फिर कोशिश करें।</string>
+    <string name="update_needs_permission">CampusOne को अपडेट इंस्टॉल करने दें, फिर यहाँ लौटें।</string>
+    <string name="update_opening_installer_status">Android इंस्टॉलर खोल रहा है।</string>
+    <string name="adm_club_meta">%1$d सदस्य • %2$s</string>
+    <string name="adm_requests_role">%1$s के अनुरोध</string>
+    <string name="adm_attachment_added">अटैचमेंट जोड़ा गया (%1$s)</string>
+    <string name="widget_no_classes_left">आज कोई क्लास बाकी नहीं</string>
+    <string name="adm_subject_credits">%1$s क्रेडिट</string>
+    <string name="adm_elective">वैकल्पिक</string>
+    <string name="update_download_failed">डाउनलोड विफल (कोड %1$d)। फिर कोशिश करें।</string>
+    <string name="update_verified">आधिकारिक CampusOne APK सत्यापित।</string>
+    <string name="update_verify_failed">APK सत्यापन विफल।</string>
+    <string name="update_install_start_failed">इंस्टॉलेशन शुरू नहीं हो सका।</string>
+    <string name="update_install_failed">Android इंस्टॉलेशन पूरा नहीं कर सका (स्थिति %1$d)।</string>
 </resources>

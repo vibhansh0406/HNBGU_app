@@ -65,6 +65,8 @@ import `in`.campusone.app.ui.theme.extendedColors
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import androidx.compose.ui.res.stringResource
+import `in`.campusone.app.R
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -129,7 +131,7 @@ fun AdminNoticesScreen(
                 title = { Text("Manage Notices") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
                     }
                 }
             )
@@ -151,7 +153,7 @@ fun AdminNoticesScreen(
                     showDialog = true
                 }
             ) {
-                Icon(Icons.Default.Add, contentDescription = "Add notice")
+                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.adm_add_notice))
             }
         }
     ) { padding ->
@@ -169,7 +171,7 @@ fun AdminNoticesScreen(
                                 fontWeight = FontWeight.SemiBold
                             )
                             if (notice.isPinned) {
-                                Icon(Icons.Default.PushPin, contentDescription = "Pinned", tint = extendedColors.brandForeground)
+                                Icon(Icons.Default.PushPin, contentDescription = stringResource(R.string.home_pinned), tint = extendedColors.brandForeground)
                             }
                         }
                         Spacer(modifier = Modifier.height(C1Spacing.xs))
@@ -219,17 +221,17 @@ fun AdminNoticesScreen(
                                 attachmentUploadError = null
                                 showDialog = true
                             }) {
-                                Icon(Icons.Default.Edit, contentDescription = "Edit")
+                                Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.community_edit))
                             }
                             IconButton(onClick = {
                                 viewModel.deleteNoticeRemote(notice.id)
                             }) {
-                                Icon(Icons.Default.Delete, contentDescription = "Delete from cloud")
+                                Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.adm_delete_cloud))
                             }
                             IconButton(onClick = {
                                 viewModel.publishNotice(notice)
                             }) {
-                                Icon(Icons.Default.CloudUpload, contentDescription = "Sync to cloud")
+                                Icon(Icons.Default.CloudUpload, contentDescription = stringResource(R.string.adm_sync_cloud))
                             }
                         }
                         }
@@ -347,14 +349,14 @@ private fun NoticeDialog(
                 C1TextField(
                     value = title,
                     onValueChange = onTitleChange,
-                    label = "Title",
+                    label = stringResource(R.string.community_post_title),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 C1TextField(
                     value = body,
                     onValueChange = onBodyChange,
-                    label = "Body / Details",
+                    label = stringResource(R.string.adm_field_body),
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (canChooseAudience) {
@@ -375,7 +377,7 @@ private fun NoticeDialog(
                 C1TextField(
                     value = attachmentUrl,
                     onValueChange = onAttachmentUrlChange,
-                    label = "Attachment URL (optional)",
+                    label = stringResource(R.string.adm_field_attachment_url),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Row(
@@ -391,7 +393,7 @@ private fun NoticeDialog(
                         loading = isUploadingAttachment
                     )
                     C1Button(
-                        text = "Upload Image",
+                        text = stringResource(R.string.adm_upload_image),
                         onClick = { onUploadAttachment("image/*") },
                         modifier = Modifier.weight(1f),
                         intent = C1ButtonIntent.OUTLINED,
@@ -400,7 +402,7 @@ private fun NoticeDialog(
                 }
                 if (attachmentUrl.isNotBlank() && attachmentType != AttachmentType.NONE.name) {
                     Text(
-                        text = "Attachment added ($attachmentType)",
+                        text = stringResource(R.string.adm_attachment_added, attachmentType),
                         style = MaterialTheme.typography.bodySmall,
                         color = extendedColors.brandForeground
                     )
@@ -420,13 +422,13 @@ private fun NoticeDialog(
                     C1TextField(
                         value = category,
                         onValueChange = onCategoryChange,
-                        label = "Category",
+                        label = stringResource(R.string.notice_composer_category),
                         modifier = Modifier.weight(1f)
                     )
                     C1TextField(
                         value = priority,
                         onValueChange = onPriorityChange,
-                        label = "Priority",
+                        label = stringResource(R.string.notice_composer_priority),
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -440,14 +442,14 @@ private fun NoticeDialog(
         },
         confirmButton = {
             C1Button(
-                text = "Publish notice",
+                text = stringResource(R.string.adm_publish_notice),
                 onClick = onSave,
                 enabled = title.isNotBlank() && body.isNotBlank() && !isUploadingAttachment
             )
         },
         dismissButton = {
             C1Button(
-                text = "Cancel",
+                text = stringResource(R.string.action_cancel),
                 onClick = onDismiss,
                 intent = C1ButtonIntent.GHOST
             )
