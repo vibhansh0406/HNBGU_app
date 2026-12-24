@@ -130,6 +130,8 @@ class StudyAndCampusRepository @Inject constructor(
             val localAssignments = studyDao.getAllAssignmentsSnapshot().associateBy { it.id }
             val localSyllabus = studyDao.getAllSyllabusSnapshot().associateBy { it.id }
             val localResources = studyDao.getAllResourcesSnapshot().associateBy { it.id }
+            val localEvents = campusLifeDao.getAllEventsSnapshot().associateBy { it.id }
+            val localLostFound = campusLifeDao.getAllLostFoundSnapshot().associateBy { it.id }
             val failuresBefore = supabaseSync.downloadFailureCount()
             val remoteExams = supabaseSync.downloadExams(sectionKey)
                 .distinctBy { it["id"] }
@@ -242,8 +244,10 @@ class StudyAndCampusRepository @Inject constructor(
                 campusLifeDao.upsertEvents(remoteEvents.map { map ->
                     val epoch = (map["event_epoch_millis"] as? Number)?.toLong()
                         ?: System.currentTimeMillis()
+                    val id = map["id"] as? String ?: "event_${System.currentTimeMillis()}"
+                    val local = localEvents[id]
                     CampusEventEntity(
-                        id = map["id"] as? String ?: "event_${System.currentTimeMillis()}",
+                        id = id,
                         collegeId = map["college_id"] as? String ?: collegeId,
                         clubId = map["club_id"] as? String ?: "",
                         clubName = "Campus Event",
@@ -255,6 +259,8 @@ class StudyAndCampusRepository @Inject constructor(
                         goingCount = (map["going_count"] as? Number)?.toInt() ?: 0,
                         interestedCount = (map["interested_count"] as? Number)?.toInt() ?: 0,
                         notGoingCount = (map["not_going_count"] as? Number)?.toInt() ?: 0,
+                        myRsvpStatus = local?.myRsvpStatus ?: "NONE",
+                        reminderLeadMinutes = local?.reminderLeadMinutes ?: 60,
                         isApproved = map["is_approved"] as? Boolean ?: true,
                         isFlagged = map["is_flagged"] as? Boolean ?: false,
                         reportCount = (map["report_count"] as? Number)?.toInt() ?: 0,
@@ -275,6 +281,7 @@ class StudyAndCampusRepository @Inject constructor(
                     val itemId = row["id"] as? String ?: return@mapNotNull null
                     val createdAt = (row["created_at"] as? Number)?.toLong() ?: System.currentTimeMillis()
                     val resolved = row["is_resolved"] as? Boolean ?: false
+                    val local = localLostFound[itemId]
                     LostFoundEntity(
                         id = itemId,
                         collegeId = row["college_id"] as? String ?: collegeId,
@@ -282,18 +289,18 @@ class StudyAndCampusRepository @Inject constructor(
                         category = row["category"] as? String ?: "OTHER",
                         itemTitle = row["title"] as? String ?: "",
                         description = row["description"] as? String ?: "",
-                        photoUri = null,
+                        photoUri = local?.photoUri,
                         location = row["location"] as? String ?: "",
-                        dateFormatted = "Posted recently",
+                        dateFormatted = local?.dateFormatted ?: "Posted recently",
                         posterUid = row["poster_uid"] as? String ?: "",
                         posterName = row["poster_name"] as? String ?: "Campus member",
-                        preferredContactMethod = "",
+                        preferredContactMethod = local?.preferredContactMethod ?: "",
                         status = if (resolved) "RESOLVED" else "OPEN",
                         isResolved = resolved,
-                        isArchived = false,
+                        isArchived = local?.isArchived ?: false,
                         isHidden = row["is_hidden"] as? Boolean ?: false,
                         reportCount = (row["report_count"] as? Number)?.toInt() ?: 0,
-                        isFlagged = false,
+                        isFlagged = local?.isFlagged ?: false,
                         createdAtMillis = createdAt
                     )
                 }
