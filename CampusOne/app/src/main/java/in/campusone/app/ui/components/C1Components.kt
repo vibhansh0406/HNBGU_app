@@ -119,6 +119,7 @@ import `in`.campusone.app.ui.theme.C1WindowSize
 import `in`.campusone.app.ui.theme.C1ButtonSize
 import `in`.campusone.app.ui.theme.C1ButtonHeight
 import `in`.campusone.app.ui.theme.C1ButtonPadding
+import `in`.campusone.app.ui.theme.c1FocusRing
 import `in`.campusone.app.ui.theme.componentColors
 import `in`.campusone.app.ui.theme.extendedColors
 import `in`.campusone.app.ui.theme.windowSize
@@ -242,6 +243,7 @@ fun C1FilterChip(
     Box(
         modifier = modifier
             .heightIn(min = C1Height.touch)
+            .c1FocusRing(C1Radius.pill)
             .pressScale(interaction, pressedScale = 0.96f)
             .toggleSquash(selected)
             .clip(C1Radius.pill)
@@ -578,7 +580,7 @@ fun C1ErrorState(
     title: String,
     message: String,
     modifier: Modifier = Modifier,
-    retryLabel: String? = "Retry",
+    retryLabel: String? = null,
     onRetry: (() -> Unit)? = null
 ) {
     Column(
@@ -614,9 +616,9 @@ fun C1ErrorState(
             modifier = Modifier.padding(horizontal = C1Spacing.xl),
             textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
-        if (retryLabel != null && onRetry != null) {
+        if (onRetry != null) {
             C1Button(
-                text = retryLabel,
+                text = retryLabel ?: stringResource(R.string.action_retry),
                 onClick = onRetry,
                 intent = C1ButtonIntent.TONAL,
                 modifier = Modifier.fillMaxWidth(0.8f)
@@ -660,7 +662,13 @@ fun C1SurfaceCard(
     }
     val base = modifier
         .fillMaxWidth()
-        .let { if (onClick != null) it.semantics(mergeDescendants = true) {} else it }
+        .let {
+            if (onClick != null) {
+                it.c1FocusRing(shape).semantics(mergeDescendants = true) {}
+            } else {
+                it
+            }
+        }
     val clickable = if (onClick != null) {
         base.pressScale(interactionSource)
             .c1Depth(shape, if (elevation > 0.dp) C1Depth.Flat else depth)
@@ -764,6 +772,7 @@ fun C1ListRow(
     val base = modifier
         .fillMaxWidth()
         .heightIn(min = C1Height.listRow)
+        .let { if (onClick != null) it.c1FocusRing(C1Radius.sm) else it }
         .semantics(mergeDescendants = true) {}
     val row = if (onClick != null) {
         base.clickable(
@@ -793,20 +802,26 @@ fun C1ListRow(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
                 if (!subtitle.isNullOrBlank()) {
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 metadata?.let {
                     Text(
                         text = it,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -1465,6 +1480,7 @@ fun C1Button(
     val m = modifier
         .heightIn(min = height)
         .widthIn(min = 88.dp)
+        .c1FocusRing(C1Radius.pill)
         .pressScale(interactionSource)
         .then(if (intent == C1ButtonIntent.PRIMARY) Modifier.magneticHover() else Modifier)
     // Use one-line labels and a consistent touch target even in compact button groups.

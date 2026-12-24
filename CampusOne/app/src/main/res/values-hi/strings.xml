@@ -1122,6 +1122,7 @@
     <string name="hub_announcements">सूचनाएँ</string>
     <string name="hub_no_announcements">अभी कोई सूचना नहीं</string>
     <string name="action_refresh">रीफ़्रेश करें</string>
+    <string name="action_retry">फिर कोशिश करें</string>
     <string name="admin_timetable_upload">CSV अपलोड करें</string>
     <string name="admin_timetable_history">इम्पोर्ट इतिहास</string>
     <string name="admin_timetable_template_hint">टेम्पलेट: विषय कोड, विषय नाम, कमरा, दिन (1-7), शुरू (HH:mm), ख़त्म (HH:mm)</string>

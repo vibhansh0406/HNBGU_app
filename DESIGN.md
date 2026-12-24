@@ -33,11 +33,11 @@ typography:
     display: "Manrope variable (bundled, OFL)"
     text: "Inter variable (bundled, OFL)"
     hindi-fallback: "Noto Sans Devanagari (bundled, OFL)"
-  display-large: { fontFamily: "Manrope", fontSize: "40sp", fontWeight: 700, lineHeight: "46sp", letterSpacing: "-1sp" }
-  display-medium: { fontFamily: "Manrope", fontSize: "34sp", fontWeight: 700, lineHeight: "40sp", letterSpacing: "-0.8sp" }
-  headline-large: { fontFamily: "Manrope", fontSize: "26sp", fontWeight: 700, lineHeight: "32sp" }
-  headline-medium: { fontFamily: "Manrope", fontSize: "22sp", fontWeight: 600, lineHeight: "28sp" }
-  title-large: { fontFamily: "Manrope", fontSize: "18sp", fontWeight: 600, lineHeight: "24sp" }
+  display-large: { fontFamily: "Manrope", fontSize: "48sp", fontWeight: 700, lineHeight: "54sp", letterSpacing: "-1.4sp" }
+  display-medium: { fontFamily: "Manrope", fontSize: "39sp", fontWeight: 700, lineHeight: "46sp", letterSpacing: "-1sp" }
+  headline-large: { fontFamily: "Manrope", fontSize: "28sp", fontWeight: 700, lineHeight: "36sp" }
+  headline-medium: { fontFamily: "Manrope", fontSize: "25sp", fontWeight: 600, lineHeight: "32sp" }
+  title-large: { fontFamily: "Manrope", fontSize: "20sp", fontWeight: 600, lineHeight: "26sp" }
   title-medium: { fontFamily: "Inter", fontSize: "16sp", fontWeight: 600, lineHeight: "22sp" }
   body-large: { fontFamily: "Inter", fontSize: "16sp", fontWeight: 400, lineHeight: "24sp" }
   body-medium: { fontFamily: "Inter", fontSize: "14sp", fontWeight: 400, lineHeight: "21sp" }
@@ -91,6 +91,7 @@ Use each semantic foreground/background pair from the theme rather than choosing
 - **Inter** is the reading voice for body text, buttons, navigation, labels and forms.
 - **Noto Sans Devanagari** is the bundled Hindi fallback.
 - Keep body copy at 14–16sp where possible; supporting copy may use 13sp. Do not shrink text to solve layout problems.
+- The scale lives in one place, `c1Typography(windowSize)` (`ui/theme/C1DesignSystem.kt`). Every step scales 1.0–1.15× with the window-size class and never drops below 12sp.
 
 ## Shape, spacing and depth
 - Use the 4dp spacing rhythm: 4 / 8 / 12 / 16 / 20 / 24 / 32dp.
