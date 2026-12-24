@@ -11,7 +11,7 @@
     <string name="nav_study">Study</string>
     <string name="nav_more">Hub &amp; Campus</string>
 
-    <!-- Onboarding & Auth -->
+    <!-- Onboarding &amp; Auth -->
     <string name="welcome_title">Welcome to CampusOne</string>
     <string name="welcome_subtitle">Built for HNB Garhwal University &amp; Indian colleges. Works offline.</string>
     <string name="sign_in_google">Continue with Google</string>
@@ -59,7 +59,7 @@
     <string name="attendance_required">Required: %1$d%%</string>
     <string name="attendance_classes_attended">%1$d of %2$d classes attended</string>
 
-    <!-- Timetable & Widget -->
+    <!-- Timetable &amp; Widget -->
     <string name="timetable_today">Today\u2019s Schedule</string>
     <string name="timetable_today_glance">Today at a glance</string>
     <string name="timetable_weekly">Weekly Grid</string>
@@ -941,7 +941,7 @@
     <string name="onboarding_academic_saved_note">Academic details are saved to your campus profile. Reminder and offline-storage preferences can be changed later in Settings.</string>
 
     <!-- ===== Added: strings_campus_extra ===== -->
-<!-- Campus & Community overview -->
+<!-- Campus &amp; Community overview -->
     <string name="campus_hub_title">Campus &amp; Community</string>
     <string name="campus_hub_subtitle">Birla &amp; Chauras campus life and utilities</string>
     <string name="campus_hub_hero_title">Your campus, connected</string>
@@ -981,7 +981,7 @@
     <string name="campus_badge_lost_upper">LOST</string>
     <string name="campus_badge_priority">Priority</string>
 
-    <!-- Events & Clubs -->
+    <!-- Events &amp; Clubs -->
     <string name="campus_events_subtitle">Verified student activities and registered societies</string>
     <string name="campus_create_event">Create event</string>
     <string name="campus_events_search_hint">Search events, societies or venues</string>
@@ -1017,7 +1017,7 @@
     <string name="campus_club_joined">Joined</string>
     <string name="campus_club_join">Join society</string>
 
-    <!-- Lost & Found -->
+    <!-- Lost &amp; Found -->
     <string name="campus_report_item">Report item</string>
     <string name="campus_privacy_title">Private contact protocol</string>
     <string name="campus_privacy_body">Your contact details are shared only after the item poster accepts a claim request.</string>
@@ -1104,7 +1104,7 @@
     <string name="audience_semester_option">Semester %1$d</string>
     <string name="audience_section_option">Section %1$s</string>
 
-    <!-- Privacy & open source screen -->
+    <!-- Privacy &amp; open source screen -->
     <string name="privacy_screen_title">Privacy &amp; open source</string>
     <string name="privacy_screen_intro">CampusOne is an independent student project. It has no ads, no trackers and does not sell your data. The source code is open under the MIT License.</string>
     <string name="privacy_screen_device_title">What stays on your device</string>
@@ -1149,4 +1149,64 @@
     <string name="lost_found_empty_hint">Lost and found items will appear here.</string>
     <string name="directory_empty_title">No contacts found</string>
     <string name="directory_empty_hint">Try another category or search term. Official HNBGU links are above.</string>
+    <string name="campus_events_title">Events &amp; Clubs</string>
+    <string name="campus_event_create">Create Event</string>
+    <string name="campus_events_empty_title">No upcoming events</string>
+    <string name="campus_events_empty_hint">Events will appear here once published.</string>
+    <string name="campus_clubs_empty_title">No clubs yet</string>
+    <string name="campus_clubs_empty_hint">Clubs will appear here once approved.</string>
+    <string name="campus_event_propose">Propose Event</string>
+    <string name="campus_field_category_examples">Category (TECH/CULTURAL/SPORTS)</string>
+    <string name="campus_claims_header">Claim requests for your items</string>
+    <string name="campus_claim_accept">Accept &amp; share contact</string>
+    <string name="campus_claim_action">I found / claim</string>
+    <string name="campus_field_item_title">Item title</string>
+    <string name="campus_field_location">Location</string>
+    <string name="campus_field_contact_private">Preferred contact (kept private)</string>
+    <string name="campus_claim_message_label">Message (proof of ownership helps)</string>
+    <string name="campus_directory_search">Search name / department</string>
+    <string name="campus_action_call">Call</string>
+    <string name="campus_action_email">Email</string>
+    <string name="campus_field_proposed_change">Proposed change</string>
+    <string name="study_note_optional">Note (optional)</string>
+    <string name="study_upload_cd">Upload Notes or PYQ</string>
+    <string name="study_search_hint">Search by subject, topic, year or unit...</string>
+    <string name="study_sort_newest">Newest first</string>
+    <string name="study_offline_vault">Offline vault</string>
+    <string name="study_review_remove">Remove</string>
+    <string name="study_review_keep">Keep</string>
+    <string name="study_pinned_cd">Pinned resource</string>
+    <string name="study_upvote_cd">Upvote</string>
+    <string name="study_report_abuse_cd">Report Abuse</string>
+    <string name="study_field_subject_code">Subject Code</string>
+    <string name="study_field_year">Year</string>
+    <string name="study_field_subject_name">Subject Name</string>
+    <string name="study_field_document_title">Document Title</string>
+    <string name="study_pick_file">Pick File / Gallery Image</string>
+    <string name="study_start_upload">Start Upload</string>
+    <string name="study_pdf_no_content">No content</string>
+    <string name="study_pdf_prev">Prev</string>
+    <string name="study_pdf_reset_zoom">Reset Zoom</string>
+    <string name="study_task_search_hint">Search tasks, subjects or topics...</string>
+    <string name="study_task_completion">Completion</string>
+    <string name="study_syllabus_subject_wise">Subject-wise syllabus</string>
+    <string name="study_field_exam_date">Exam Date</string>
+    <string name="study_field_time_slot">Time Slot</string>
+    <string name="study_field_exam_venue">Exam Hall / Venue</string>
+    <string name="study_save_exam">Save Exam</string>
+    <string name="study_field_unit_header">Unit Header</string>
+    <string name="study_field_syllabus_topics">Syllabus Topics</string>
+    <string name="study_add_topic">Add Topic</string>
+    <string name="campus_events_going_label">Going (%1$d)</string>
+    <string name="campus_events_interested_label">Interested (%1$d)</string>
+    <string name="campus_claim_request_from">%1$s wants to contact you</string>
+    <string name="campus_contact_title">Contact %1$s</string>
+    <string name="campus_claim_privacy_note">Your contact details stay private until %1$s accepts your request.</string>
+    <string name="study_review_queue">Content review queue (%1$d)</string>
+    <string name="study_review_status">Reports: %1$d · Status: %2$s</string>
+    <string name="study_review_hidden">Hidden</string>
+    <string name="study_review_flagged">Flagged</string>
+    <string name="study_upload_progress">Upload %1$s (%2$d%%)</string>
+    <string name="study_resource_meta">Sem %1$d · %2$s (%3$s) · By %4$s</string>
+    <string name="study_pdf_meta">%1$s · %2$s (%3$s) · Pinch to Zoom (%4$s)</string>
 </resources>
