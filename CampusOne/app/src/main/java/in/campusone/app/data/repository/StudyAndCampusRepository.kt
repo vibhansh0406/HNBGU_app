@@ -314,21 +314,27 @@ class StudyAndCampusRepository @Inject constructor(
                         collegeId = row.textOrNull("college_id") ?: collegeId,
                         category = row.textOrNull("category") ?: local?.category ?: "FACULTY",
                         department = row.textOrNull("department")
-                            ?: local?.department
+                            ?: local?.department?.takeIf { it.isNotBlank() }
                             ?: role
                             ?: "",
-                        name = row.textOrNull("name") ?: local?.name ?: "",
+                        name = row.textOrNull("name")
+                            ?: local?.name?.takeIf { it.isNotBlank() }
+                            ?: "",
                         designation = row.textOrNull("designation")
-                            ?: local?.designation
+                            ?: local?.designation?.takeIf { it.isNotBlank() }
                             ?: role
                             ?: "",
-                        phone = row.textOrNull("phone") ?: local?.phone ?: "",
-                        email = row.textOrNull("email") ?: local?.email ?: "",
+                        phone = row.textOrNull("phone")
+                            ?: local?.phone?.takeIf { it.isNotBlank() }
+                            ?: "",
+                        email = row.textOrNull("email")
+                            ?: local?.email?.takeIf { it.isNotBlank() }
+                            ?: "",
                         officeLocation = row.textOrNull("location")
-                            ?: local?.officeLocation
+                            ?: local?.officeLocation?.takeIf { it.isNotBlank() }
                             ?: "",
                         officeHours = row.textOrNull("office_hours")
-                            ?: local?.officeHours
+                            ?: local?.officeHours?.takeIf { it.isNotBlank() }
                             ?: "",
                         isEmergencyOrImportant = row["is_emergency_or_important"] as? Boolean
                             ?: local?.isEmergencyOrImportant
@@ -1059,7 +1065,10 @@ class StudyAndCampusRepository @Inject constructor(
         }
     }
 
-    suspend fun approveClub(clubId: String) = campusLifeDao.approveClubByCr(clubId)
+    suspend fun approveClub(clubId: String): Boolean {
+        campusLifeDao.approveClubByCr(clubId)
+        return runCatching { supabaseSync.approveClubRemote(clubId) }.getOrDefault(false)
+    }
 
     fun observeEvents(collegeId: String): Flow<List<CampusEventEntity>> =
         campusLifeDao.observeEvents(collegeId)
@@ -1155,9 +1164,9 @@ class StudyAndCampusRepository @Inject constructor(
         }
     }
 
-    suspend fun approveEvent(eventId: String) {
+    suspend fun approveEvent(eventId: String): Boolean {
         campusLifeDao.approveEventByCr(eventId)
-        runCatching { supabaseSync.approveEventRemote(eventId) }
+        return runCatching { supabaseSync.approveEventRemote(eventId) }.getOrDefault(false)
     }
 
     suspend fun reportEvent(eventId: String) = campusLifeDao.reportEventAbuse(eventId)

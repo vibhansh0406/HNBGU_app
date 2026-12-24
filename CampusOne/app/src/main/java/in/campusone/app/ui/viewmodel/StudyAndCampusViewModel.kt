@@ -534,8 +534,11 @@ class StudyAndCampusViewModel @Inject constructor(
 
     fun approveClub(clubId: String) {
         viewModelScope.launch {
-            repository.approveClub(clubId)
-            _statusMessages.emit("Club approved and now public!")
+            val synced = repository.approveClub(clubId)
+            _statusMessages.emit(
+                if (synced) "Club approved and now public!"
+                else "Club approved on this device; server sync failed."
+            )
         }
     }
 
@@ -585,8 +588,11 @@ class StudyAndCampusViewModel @Inject constructor(
 
     fun approveEvent(eventId: String) {
         viewModelScope.launch {
-            repository.approveEvent(eventId)
-            _statusMessages.emit("Event approved & published to campus feed!")
+            val synced = repository.approveEvent(eventId)
+            _statusMessages.emit(
+                if (synced) "Event approved & published to campus feed!"
+                else "Event approved on this device; server sync failed."
+            )
         }
     }
 

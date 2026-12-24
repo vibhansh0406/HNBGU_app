@@ -667,8 +667,11 @@ class AdminViewModel @Inject constructor(
 
     fun approveClub(clubId: String) {
         viewModelScope.launch {
-            repository.approveClub(clubId)
-            _messages.emit("Club approved")
+            val synced = repository.approveClub(clubId)
+            _messages.emit(
+                if (synced) "Club approved"
+                else "Club approved on this device; server sync failed"
+            )
         }
     }
 
@@ -701,8 +704,11 @@ class AdminViewModel @Inject constructor(
 
     fun approveEvent(eventId: String) {
         viewModelScope.launch {
-            repository.approveEvent(eventId)
-            _messages.emit("Event approved")
+            val synced = repository.approveEvent(eventId)
+            _messages.emit(
+                if (synced) "Event approved"
+                else "Event approved on this device; server sync failed"
+            )
         }
     }
 
