@@ -84,9 +84,9 @@ class SessionStore @Inject constructor(
             return try {
                 val masterKeyAlias = MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC)
                 val encrypted = EncryptedSharedPreferences.create(
-                    context,
                     PREFS_NAME,
                     masterKeyAlias,
+                    context,
                     EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
                     EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
                 )
