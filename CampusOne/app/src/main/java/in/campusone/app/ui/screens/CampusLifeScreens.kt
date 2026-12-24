@@ -53,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -438,7 +439,7 @@ fun LostAndFoundScreen(
                                     Spacer(modifier = Modifier.height(C1Spacing.sm))
                                     AsyncImage(
                                         model = item.photoUri,
-                                        contentDescription = "Photo for ${item.itemTitle}",
+                                        contentDescription = stringResource(R.string.lost_found_item_photo_desc, item.itemTitle),
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -534,7 +535,7 @@ private fun AddLostFoundDialog(
                 photoUri?.let { uri ->
                     AsyncImage(
                         model = uri,
-                        contentDescription = "Selected item photo",
+                        contentDescription = stringResource(R.string.lost_found_selected_photo_desc),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -543,7 +544,9 @@ private fun AddLostFoundDialog(
                     )
                 }
                 C1Button(
-                    text = if (photoUri == null) "Add photo (optional)" else "Change photo",
+                    text = stringResource(
+                        if (photoUri == null) R.string.lost_found_add_photo else R.string.lost_found_change_photo
+                    ),
                     onClick = { photoPicker.launch("image/*") },
                     intent = C1ButtonIntent.GHOST
                 )

@@ -955,6 +955,10 @@
     <string name="campus_empty_activity_body">Published events and approved societies will appear here.</string>
     <string name="campus_lost_found_title">Lost &amp; Found</string>
     <string name="campus_lost_found_subtitle">Campus recovery board</string>
+    <string name="lost_found_add_photo">Add photo (optional)</string>
+    <string name="lost_found_change_photo">Change photo</string>
+    <string name="lost_found_selected_photo_desc">Selected item photo</string>
+    <string name="lost_found_item_photo_desc">Photo for %1$s</string>
     <string name="campus_open_board">Open board</string>
     <string name="campus_empty_open_reports_title">No open reports</string>
     <string name="campus_empty_open_reports_body">Lost and found reports from the university community will appear here.</string>
