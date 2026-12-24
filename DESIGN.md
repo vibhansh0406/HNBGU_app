@@ -155,7 +155,7 @@ A setting is not a setting unless it changes app behaviour and survives process 
 Preserve package `in.campusone.app`, Supabase auth and RLS, role enforcement, existing repositories/ViewModels, FCM, WorkManager, Room and storage contracts. Keep privileged actions server-authorised. Do not add mock production data or unnecessary dependencies. The release certificate is fixed at `50:34:1B:DA:AE:1E:1C:FC:C7:E2:68:93:D3:CF:8A:1F:7A:FC:35:A2`; the release pipeline and secrets are immutable.
 
 ## Adaptive navigation
-- Phones (< 600dp): `C1BottomBar` with the travelling pill.
+- Phones (< 600dp): `C1BottomBar` with the travelling pill. Tabs are icon-only; each icon keeps the localized destination label as its TalkBack description.
 - Tablets and foldables (>= 600dp): `C1NavRail` (88dp) with the same destinations, pill language and badges, brand tile on top, search entry above the tabs. The content column keeps its 1120dp max width.
 
 ## Command palette
