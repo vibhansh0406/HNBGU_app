@@ -1339,4 +1339,5 @@
     <string name="update_verified">आधिकारिक CampusOne APK सत्यापित।</string>
     <string name="update_verify_failed">APK सत्यापन विफल।</string>
     <string name="update_install_start_failed">इंस्टॉलेशन शुरू नहीं हो सका।</string>
+    <string name="update_install_failed">Android इंस्टॉलेशन पूरा नहीं कर सका (स्थिति %1$d)।</string>
 </resources>

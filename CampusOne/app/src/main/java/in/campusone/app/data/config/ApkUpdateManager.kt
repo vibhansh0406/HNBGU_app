@@ -201,7 +201,10 @@ class ApkUpdateManager(context: Context) {
                 )
                 session.commit(pending.intentSender)
             }
-            message = appContext.getString(R.string.update_opening_installer_status)
+            _state.value = _state.value.copy(
+                phase = ApkUpdatePhase.INSTALLING,
+                message = appContext.getString(R.string.update_opening_installer_status)
+            )
         } catch (error: Exception) {
             _state.value = _state.value.copy(
                 phase = ApkUpdatePhase.ERROR,
@@ -216,7 +219,9 @@ class ApkUpdateManager(context: Context) {
             PackageInstaller.STATUS_SUCCESS -> _state.value = ApkUpdateState()
             else -> _state.value = _state.value.copy(
                 phase = ApkUpdatePhase.ERROR,
-                message = statusMessage.ifBlank { "Android could not complete the installation (status $status)." }
+                message = statusMessage.ifBlank {
+                    appContext.getString(R.string.update_install_failed, status)
+                }
             )
         }
     }
