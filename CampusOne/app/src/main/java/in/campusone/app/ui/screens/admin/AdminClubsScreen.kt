@@ -71,7 +71,7 @@ fun AdminClubsScreen(
                             Column {
                                 Text(text = "${club.logoEmojiOrUrl}  ${club.name}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                 Text(text = club.category, style = MaterialTheme.typography.bodyMedium, color = extendedColors.brandForeground)
-                                text = stringResource(R.string.adm_club_meta, club.memberCount, club.adminName), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(text = stringResource(R.string.adm_club_meta, club.memberCount, club.adminName), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 if (club.description.isNotBlank()) {
                                     Spacer(modifier = Modifier.height(6.dp))
                                     Text(text = club.description, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
