@@ -19,6 +19,8 @@ import `in`.campusone.app.data.local.dao.NoticeDao
 import `in`.campusone.app.data.local.dao.NoticeReadStateDao
 import `in`.campusone.app.data.local.dao.StudyDao
 import `in`.campusone.app.data.local.dao.TimetableDao
+import `in`.campusone.app.data.remote.SupabaseSyncRepository
+import `in`.campusone.app.domain.repository.ClassStatusRemote
 import javax.inject.Singleton
 
 @Module
@@ -264,4 +266,7 @@ object AppModule {
 
     @Provides
     fun provideClassStatusDao(db: CampusOneDatabase): ClassStatusDao = db.classStatusDao()
+
+    @Provides
+    fun provideClassStatusRemote(supabaseSync: SupabaseSyncRepository): ClassStatusRemote = supabaseSync
 }

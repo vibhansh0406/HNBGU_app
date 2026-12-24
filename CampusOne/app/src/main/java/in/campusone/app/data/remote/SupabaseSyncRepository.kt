@@ -10,6 +10,10 @@ import java.nio.charset.StandardCharsets
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import `in`.campusone.app.domain.model.AudienceTarget
+import `in`.campusone.app.domain.model.ClassStatus
+import `in`.campusone.app.domain.model.ClassStatusKind
+import `in`.campusone.app.domain.repository.ClassStatusRemote
+import `in`.campusone.app.util.TimestampUtils
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -18,7 +22,7 @@ class SupabaseSyncRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val supabaseClient: SupabaseClient,
     private val authManager: AuthManager
-) {
+) : ClassStatusRemote {
 
     private val currentUserId: String?
         get() = authManager.currentUserId()
@@ -1629,6 +1633,52 @@ class SupabaseSyncRepository @Inject constructor(
             .eq("fcm_token", fcmToken)
             .delete()
         return result.isSuccess
+    }
+
+    /**
+     * Fetches the current CR class status rows for one section and campus date
+     * (Asia/Kolkata `YYYY-MM-DD`) from the `class_status_current` view.
+     *
+     * Throws on network/server failure or when sync is unavailable so callers
+     * can keep cached rows instead of mistaking an outage for an empty board.
+     */
+    override suspend fun fetchCurrent(sectionKey: String, dateIso: String): List<ClassStatus> {
+        if (!isSyncedEnabled()) {
+            throw IllegalStateException("Class status sync requires a signed-in session")
+        }
+        val result = supabaseClient.from("class_status_current")
+            .select("id,section_key,slot_id,class_date,status,new_room,new_start_time,note,created_by,created_at")
+            .eq("section_key", sectionKey)
+            .eq("class_date", dateIso)
+            .execute()
+        if (!result.isSuccess) {
+            logFailure("class status download", result.error)
+            throw SyncHttpException(result.statusCode)
+        }
+        val rows = result.data as? List<*> ?: return emptyList()
+        return rows.mapNotNull { raw ->
+            val row = raw as? Map<*, *> ?: return@mapNotNull null
+            val slotId = row["slot_id"] as? String ?: return@mapNotNull null
+            val rawStatus = row["status"] as? String ?: return@mapNotNull null
+            val kind = ClassStatusKind.entries
+                .firstOrNull { it.name == rawStatus.uppercase() }
+                ?: return@mapNotNull null
+            val createdAtMillis = TimestampUtils.toEpochMillis(row["created_at"])
+                ?: return@mapNotNull null
+            ClassStatus(
+                id = row["id"] as? String ?: "",
+                sectionKey = row["section_key"] as? String ?: sectionKey,
+                slotId = slotId,
+                dateIso = row["class_date"] as? String ?: dateIso,
+                kind = kind,
+                newRoom = row["new_room"] as? String,
+                newStartTime = row["new_start_time"] as? String,
+                note = row["note"] as? String,
+                createdBy = row["created_by"] as? String ?: "",
+                createdAtMillis = createdAtMillis,
+                pendingSync = false
+            )
+        }
     }
 
     /**
