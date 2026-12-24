@@ -13,11 +13,14 @@ import `in`.campusone.app.data.local.CampusOneDatabase
 import `in`.campusone.app.data.local.dao.AcademicCalendarDao
 import `in`.campusone.app.data.local.dao.AttendanceDao
 import `in`.campusone.app.data.local.dao.CampusLifeDao
+import `in`.campusone.app.data.local.dao.ClassStatusDao
 import `in`.campusone.app.data.local.dao.CommunityDao
 import `in`.campusone.app.data.local.dao.NoticeDao
 import `in`.campusone.app.data.local.dao.NoticeReadStateDao
 import `in`.campusone.app.data.local.dao.StudyDao
 import `in`.campusone.app.data.local.dao.TimetableDao
+import `in`.campusone.app.data.remote.SupabaseSyncRepository
+import `in`.campusone.app.domain.repository.ClassStatusRemote
 import javax.inject.Singleton
 
 @Module
@@ -178,6 +181,38 @@ object AppModule {
         }
     }
 
+    /**
+     * Version 10 -> 11: local mirror of `class_status_current`.
+     * Additive only; existing attendance, timetable and notice data stay intact.
+     */
+    val MIGRATION_10_11 = object : Migration(10, 11) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `class_status` (
+                    `id` TEXT NOT NULL,
+                    `sectionKey` TEXT NOT NULL,
+                    `slotId` TEXT NOT NULL,
+                    `dateIso` TEXT NOT NULL,
+                    `status` TEXT NOT NULL,
+                    `newRoom` TEXT,
+                    `newStartTime` TEXT,
+                    `note` TEXT,
+                    `createdBy` TEXT NOT NULL,
+                    `createdByName` TEXT,
+                    `createdAtMillis` INTEGER NOT NULL,
+                    `pendingSync` INTEGER NOT NULL,
+                    PRIMARY KEY(`slotId`, `dateIso`)
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_class_status_sectionKey_dateIso` " +
+                    "ON `class_status` (`sectionKey`, `dateIso`)"
+            )
+        }
+    }
+
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): CampusOneDatabase {
@@ -193,7 +228,8 @@ object AppModule {
                 MIGRATION_6_7,
                 MIGRATION_7_8,
                 MIGRATION_8_9,
-                MIGRATION_9_10
+                MIGRATION_9_10,
+                MIGRATION_10_11
             )
             // Versions 1-2 predate schema tracking (pre-launch builds), so only those
             // may reset the local DB. Every shipped version from 3 onward has an
@@ -228,4 +264,10 @@ object AppModule {
 
     @Provides
     fun provideCommunityDao(db: CampusOneDatabase): CommunityDao = db.communityDao()
+
+    @Provides
+    fun provideClassStatusDao(db: CampusOneDatabase): ClassStatusDao = db.classStatusDao()
+
+    @Provides
+    fun provideClassStatusRemote(supabaseSync: SupabaseSyncRepository): ClassStatusRemote = supabaseSync
 }

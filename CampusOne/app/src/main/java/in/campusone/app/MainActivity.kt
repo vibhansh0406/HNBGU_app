@@ -730,7 +730,13 @@ fun CampusOneRoot(
                                 },
                                 onRetryRefresh = coreViewModel::refreshNotices,
                                 unreadNotifications = unreadNotifications,
-                                lastSyncedAtMillis = lastSyncedAtMillis
+                                lastSyncedAtMillis = lastSyncedAtMillis,
+                                onStartClassStatusSync = {
+                                    if (appConfig.featureClassStatus) {
+                                        coreViewModel.startClassStatusSync(coreState.profile.sectionKey)
+                                    }
+                                },
+                                onStopClassStatusSync = coreViewModel::stopClassStatusSync
                             )
                                 BottomNavTab.ATTENDANCE -> if (!appConfig.featureAttendance && !isStaff) {
                                     FeatureUnavailableScreen(stringResource(R.string.nav_attendance))
@@ -765,7 +771,14 @@ fun CampusOneRoot(
                                 onOpenProfile = {
                                     pendingMoreScreen = MoreSubScreen.PROFILE
                                     currentTab = BottomNavTab.MORE
-                                }
+                                },
+                                onPublishClassStatus = coreViewModel::publishClassStatus,
+                                onStartClassStatusSync = {
+                                    if (appConfig.featureClassStatus) {
+                                        coreViewModel.startClassStatusSync(coreState.profile.sectionKey)
+                                    }
+                                },
+                                onStopClassStatusSync = coreViewModel::stopClassStatusSync
                                 )
                                 BottomNavTab.NOTICES -> if (!appConfig.featureNotices && !isStaff) {
                                     FeatureUnavailableScreen(stringResource(R.string.nav_notices))

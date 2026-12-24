@@ -1341,4 +1341,23 @@
     <string name="update_verify_failed">APK सत्यापन विफल।</string>
     <string name="update_install_start_failed">इंस्टॉलेशन शुरू नहीं हो सका।</string>
     <string name="update_install_failed">Android इंस्टॉलेशन पूरा नहीं कर सका (स्थिति %1$d)।</string>
+    <string name="class_status_cancelled">रद्द</string>
+    <string name="class_status_room_changed">कमरा बदला गया: %1$s</string>
+    <string name="class_status_delayed">देर से शुरू: %1$s</string>
+    <string name="class_status_pick_title">क्लास स्थिति अपडेट करें</string>
+    <string name="class_status_note_label">नोट (वैकल्पिक)</string>
+    <string name="class_status_pending_sync">सिंक बाकी है</string>
+    <string name="class_status_changed_by">%1$s द्वारा बदला गया</string>
+    <string name="class_status_changed_by_cr">क्लास प्रतिनिधि द्वारा बदला गया</string>
+    <string name="class_status_new_room_label">नया कमरा</string>
+    <string name="class_status_new_time_label">नया शुरू समय (HH:mm)</string>
+    <string name="class_status_room_changed_option">कमरा बदला</string>
+    <string name="class_status_delayed_option">देर से</string>
+    <string name="class_status_confirm">क्लास अपडेट करें</string>
+    <string name="class_status_close">बंद करें</string>
+    <string name="class_status_invalid_time">24-घंटे का समय लिखें, जैसे 10:30</string>
+    <string name="class_status_room_required">नया कमरा भरें</string>
+    <string name="class_status_publish_failed">अपडेट नहीं हो सका। फिर कोशिश करें।</string>
+    <string name="class_status_next_cancelled">%2$s पर %1$s रद्द है</string>
+    <string name="class_status_note_count">%1$d/200</string>
 </resources>

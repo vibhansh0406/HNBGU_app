@@ -10,6 +10,10 @@ import java.nio.charset.StandardCharsets
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import `in`.campusone.app.domain.model.AudienceTarget
+import `in`.campusone.app.domain.model.ClassStatus
+import `in`.campusone.app.domain.model.ClassStatusKind
+import `in`.campusone.app.domain.repository.ClassStatusRemote
+import `in`.campusone.app.util.TimestampUtils
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -18,7 +22,7 @@ class SupabaseSyncRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val supabaseClient: SupabaseClient,
     private val authManager: AuthManager
-) {
+) : ClassStatusRemote {
 
     private val currentUserId: String?
         get() = authManager.currentUserId()
@@ -1629,6 +1633,137 @@ class SupabaseSyncRepository @Inject constructor(
             .eq("fcm_token", fcmToken)
             .delete()
         return result.isSuccess
+    }
+
+    /**
+     * Fetches the current CR class status rows for one section and campus date
+     * (Asia/Kolkata `YYYY-MM-DD`) from the `class_status_current` view.
+     *
+     * Throws on network/server failure or when sync is unavailable so callers
+     * can keep cached rows instead of mistaking an outage for an empty board.
+     */
+    override suspend fun fetchCurrent(sectionKey: String, dateIso: String): List<ClassStatus> {
+        if (!isSyncedEnabled()) {
+            throw IllegalStateException("Class status sync requires a signed-in session")
+        }
+        val result = supabaseClient.from("class_status_current")
+            .select("id,section_key,slot_id,class_date,status,new_room,new_start_time,note,created_by,created_at,created_by_name")
+            .eq("section_key", sectionKey)
+            .eq("class_date", dateIso)
+            .execute()
+        if (!result.isSuccess) {
+            logFailure("class status download", result.error)
+            throw SyncHttpException(result.statusCode)
+        }
+        val rows = result.data as? List<*> ?: return emptyList()
+        return rows.mapNotNull { classStatusFromRow(it, sectionKey, dateIso) }
+    }
+
+    /**
+     * Appends one event to `class_status_events`. The server assigns `id` and
+     * `created_at`; the stored row is returned from the POST representation.
+     *
+     * Throws on network/server failure or when sync is unavailable so the
+     * repository can queue the change locally.
+     */
+    override suspend fun publishClassStatus(
+        sectionKey: String,
+        slotId: String,
+        dateIso: String,
+        kind: ClassStatusKind,
+        newRoom: String?,
+        newStartTime: String?,
+        note: String?
+    ): ClassStatus {
+        val uid = currentUserId
+            ?: throw IllegalStateException("Class status publish requires a signed-in session")
+        // The event row stores the publisher's display name so readers never
+        // need to join profiles (which is protected by row-level security).
+        val publisherName = currentUserDisplayName(uid).orEmpty()
+        val body = mutableMapOf<String, Any>(
+            "section_key" to sectionKey,
+            "slot_id" to slotId,
+            "class_date" to dateIso,
+            "status" to kind.name,
+            "created_by" to uid,
+            "created_by_name" to publisherName
+        )
+        newRoom?.let { body["new_room"] = it }
+        newStartTime?.let { body["new_start_time"] = it }
+        note?.let { body["note"] = it }
+        val result = supabaseClient.from("class_status_events").insert(body)
+        if (!result.isSuccess) {
+            logFailure("class status publish", result.error)
+            throw SyncHttpException(result.statusCode)
+        }
+        val rows = result.data as? List<*> ?: emptyList<Any>()
+        return classStatusFromRow(rows.firstOrNull(), sectionKey, dateIso)
+            ?: throw IllegalStateException("Class status publish returned no row")
+    }
+
+    private suspend fun currentUserDisplayName(uid: String): String? = try {
+        val profile = downloadProfile(uid)
+        (profile?.get("full_name") as? String)?.trim()?.takeIf { it.isNotEmpty() }
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
+    }
+
+    /**
+     * Section-scoped push for one class change. Reuses the existing
+     * `send-notification` edge function; returns false instead of throwing so a
+     * notification outage can never fail the publish that already succeeded.
+     */
+    override suspend fun notifyChange(
+        sectionKey: String,
+        title: String,
+        body: String,
+        slotId: String,
+        dateIso: String
+    ): Boolean = try {
+        sendPushNotification(
+            title = title,
+            body = body,
+            category = "CLASS_STATUS",
+            targetType = "class_status",
+            targetId = "$slotId|$dateIso",
+            sectionKey = sectionKey
+        )
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        logFailure("class status notify", error.message)
+        false
+    }
+
+    private fun classStatusFromRow(
+        raw: Any?,
+        sectionKey: String,
+        dateIso: String
+    ): ClassStatus? {
+        val row = raw as? Map<*, *> ?: return null
+        val slotId = row["slot_id"] as? String ?: return null
+        val rawStatus = row["status"] as? String ?: return null
+        val kind = ClassStatusKind.entries
+            .firstOrNull { it.name == rawStatus.uppercase() }
+            ?: return null
+        val createdAtMillis = TimestampUtils.toEpochMillis(row["created_at"])
+            ?: return null
+        return ClassStatus(
+            id = row["id"] as? String ?: "",
+            sectionKey = row["section_key"] as? String ?: sectionKey,
+            slotId = slotId,
+            dateIso = row["class_date"] as? String ?: dateIso,
+            kind = kind,
+            newRoom = row["new_room"] as? String,
+            newStartTime = row["new_start_time"] as? String,
+            note = row["note"] as? String,
+            createdBy = row["created_by"] as? String ?: "",
+            createdByName = (row["created_by_name"] as? String)?.trim()?.takeIf { it.isNotEmpty() },
+            createdAtMillis = createdAtMillis,
+            pendingSync = false
+        )
     }
 
     /**

@@ -53,11 +53,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.R
+import `in`.campusone.app.domain.model.ClassStatusKind
 import `in`.campusone.app.domain.usecase.EvaluatedSlot
+import `in`.campusone.app.domain.usecase.NextClassResult
 import `in`.campusone.app.domain.usecase.SlotLiveState
 import `in`.campusone.app.domain.usecase.TimetableEngine
 import `in`.campusone.app.domain.model.TimetableSlot
 import `in`.campusone.app.ui.components.C1SurfaceCard
+import `in`.campusone.app.ui.components.ClassStatusChips
 import `in`.campusone.app.ui.motion.LocalReducedMotion
 import `in`.campusone.app.ui.theme.C1Motion
 import `in`.campusone.app.ui.theme.C1Spacing
@@ -74,7 +77,8 @@ fun NextClassHero(
     uiState: CoreUiState,
     onOpenTimetable: () -> Unit,
     modifier: Modifier = Modifier,
-    minuteOfDay: Float? = null
+    minuteOfDay: Float? = null,
+    cancelledNext: NextClassResult? = null
 ) {
     val next = uiState.nextClass
     val scheme = MaterialTheme.colorScheme
@@ -146,19 +150,38 @@ fun NextClassHero(
                 if (next != null) {
                     Text(next.slot.subjectName, style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold, color = ink, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    val nextStatus = uiState.todayClassStatuses[next.slot.id]
+                        ?.takeIf { it.kind != ClassStatusKind.CANCELLED }
+                    val delayedTime = nextStatus?.takeIf { it.kind == ClassStatusKind.DELAYED }
+                        ?.newStartTime?.takeIf { it.isNotBlank() }
+                    val effectiveRoom = if (nextStatus?.kind == ClassStatusKind.ROOM_CHANGED) {
+                        nextStatus.newRoom?.takeIf { it.isNotBlank() } ?: next.slot.roomNumber
+                    } else {
+                        next.slot.roomNumber
+                    }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.lg),
                         verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
                             Icon(Icons.Default.Schedule, null, tint = ink, modifier = Modifier.size(18.dp))
-                            Text(stringResource(R.string.att2_time_range, next.slot.startTime, next.slot.endTime),
-                                style = MaterialTheme.typography.titleMedium, color = ink)
+                            Text(
+                                delayedTime
+                                    ?: stringResource(R.string.att2_time_range, next.slot.startTime, next.slot.endTime),
+                                style = MaterialTheme.typography.titleMedium, color = ink
+                            )
                         }
-                        if (next.slot.roomNumber.isNotBlank()) {
+                        if (effectiveRoom.isNotBlank()) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
                                 Icon(Icons.Default.Place, null, tint = ink, modifier = Modifier.size(18.dp))
-                                Text(next.slot.roomNumber, style = MaterialTheme.typography.titleMedium, color = ink)
+                                Text(effectiveRoom, style = MaterialTheme.typography.titleMedium, color = ink)
                             }
                         }
+                    }
+                    if (nextStatus != null) {
+                        ClassStatusChips(
+                            status = nextStatus,
+                            fallbackRoom = next.slot.roomNumber,
+                            fallbackTime = next.slot.startTime
+                        )
                     }
                 } else {
                     Text(stringResource(if (uiState.allTimetableSlots.isEmpty()) R.string.day_timetable_missing
@@ -166,6 +189,19 @@ fun NextClassHero(
                         fontWeight = FontWeight.Bold, color = ink)
                     Text(stringResource(R.string.home_view_timetable_hint), color = scheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium)
+                }
+                if (cancelledNext != null) {
+                    Text(
+                        text = stringResource(
+                            R.string.class_status_next_cancelled,
+                            cancelledNext.slot.subjectName,
+                            cancelledNext.slot.startTime
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
             if (schedule.isNotEmpty()) {

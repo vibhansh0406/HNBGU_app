@@ -7,6 +7,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import `in`.campusone.app.data.local.entity.AcademicCalendarEventEntity
 import `in`.campusone.app.data.local.entity.AttendanceLogEntity
+import `in`.campusone.app.data.local.entity.ClassStatusEntity
 import `in`.campusone.app.data.local.entity.NoticeEntity
 import `in`.campusone.app.data.local.entity.NoticeReadStateEntity
 import `in`.campusone.app.data.local.entity.SubjectEntity
@@ -168,4 +169,66 @@ interface NoticeReadStateDao {
 
     @Query("DELETE FROM notice_read_states WHERE userId = :userId AND noticeId = :noticeId")
     suspend fun deleteReadState(userId: String, noticeId: String)
+}
+
+@Dao
+interface ClassStatusDao {
+    @Query("SELECT * FROM class_status WHERE sectionKey = :sectionKey AND dateIso = :dateIso ORDER BY slotId ASC")
+    fun observe(sectionKey: String, dateIso: String): Flow<List<ClassStatusEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(items: List<ClassStatusEntity>)
+
+    @Query("DELETE FROM class_status WHERE sectionKey = :sectionKey AND dateIso = :dateIso AND pendingSync = 0")
+    suspend fun deleteSynced(sectionKey: String, dateIso: String)
+
+    @Query("SELECT * FROM class_status WHERE pendingSync = 1 ORDER BY createdAtMillis ASC")
+    suspend fun pending(): List<ClassStatusEntity>
+
+    /**
+     * Applies one remote snapshot for [sectionKey] on [dateIso] atomically.
+     * Reading the pending keys, deleting synced rows and upserting the fresh
+     * rows happen in one Room transaction so a concurrent local publish cannot
+     * slip between the pending-key filter and the REPLACE upsert.
+     */
+    @Transaction
+    suspend fun applyRefresh(
+        sectionKey: String,
+        dateIso: String,
+        remoteRows: List<ClassStatusEntity>
+    ) {
+        val pendingKeys = pending().map { it.slotId to it.dateIso }.toSet()
+        deleteSynced(sectionKey, dateIso)
+        val fresh = remoteRows
+            .filter { (it.slotId to it.dateIso) !in pendingKeys }
+        if (fresh.isNotEmpty()) upsertAll(fresh)
+    }
+
+    @Query("SELECT * FROM class_status WHERE slotId = :slotId AND dateIso = :dateIso LIMIT 1")
+    suspend fun findForSlotDate(slotId: String, dateIso: String): ClassStatusEntity?
+
+    /**
+     * Stores a successfully published server row unless a newer local pending
+     * edit now owns the same `(slotId, dateIso)` key. Check and write happen in
+     * one Room transaction so a concurrent publish cannot slip in between.
+     *
+     * [expectedPendingCreatedAt] identifies the pending row that was just
+     * posted; only that exact pending row may be replaced. Pass null when there
+     * was no snapshot (online publish), so any pending row survives.
+     */
+    @Transaction
+    suspend fun upsertSyncedUnlessNewerPending(
+        item: ClassStatusEntity,
+        expectedPendingCreatedAt: Long?
+    ) {
+        val current = findForSlotDate(item.slotId, item.dateIso)
+        val canReplace = when {
+            current == null -> true
+            !current.pendingSync -> true
+            expectedPendingCreatedAt != null &&
+                current.createdAtMillis == expectedPendingCreatedAt -> true
+            else -> false
+        }
+        if (canReplace) upsertAll(listOf(item))
+    }
 }
