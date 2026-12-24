@@ -109,6 +109,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -1672,6 +1673,10 @@ private fun InAppZoomableDocumentViewerDialog(
     var loading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf<String?>(null) }
 
+    DisposableEffect(Unit) {
+        onDispose { pageBitmap?.recycle() }
+    }
+
     LaunchedEffect(resource.id) {
         val loaded = fileLoader(resource)
         if (loaded == null) {
@@ -1693,9 +1698,10 @@ private fun InAppZoomableDocumentViewerDialog(
                     ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
                         PdfRenderer(pfd).use { renderer ->
                             renderer.openPage((currentPage - 1).coerceIn(0, renderer.pageCount - 1)).use { page ->
+                                val scale = minOf(2f, 2400f / maxOf(page.width, page.height).toFloat())
                                 val bmp = Bitmap.createBitmap(
-                                    page.width * 2,
-                                    page.height * 2,
+                                    (page.width * scale).toInt().coerceAtLeast(1),
+                                    (page.height * scale).toInt().coerceAtLeast(1),
                                     Bitmap.Config.ARGB_8888
                                 )
                                 bmp.eraseColor(android.graphics.Color.WHITE)

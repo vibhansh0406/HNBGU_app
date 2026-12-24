@@ -878,16 +878,20 @@ class AdminRepository @Inject constructor(
     // LOST & FOUND
     // =========================================================================
     fun observeLostFound(collegeId: String): Flow<List<LostFoundEntity>> =
-        campusLifeDao.observeLostFound(collegeId)
+        campusLifeDao.observeLostFoundForModeration(collegeId)
 
     suspend fun upsertLostFound(items: List<LostFoundEntity>) =
         campusLifeDao.upsertLostFound(items)
 
-    suspend fun resolveLostFound(id: String) =
+    suspend fun resolveLostFound(id: String) {
         campusLifeDao.markLostFoundResolved(id)
+        runCatching { supabaseSync.updateLostFoundResolved(id) }
+    }
 
-    suspend fun hideLostFound(id: String) =
+    suspend fun hideLostFound(id: String) {
         campusLifeDao.hideLostFoundByCr(id)
+        runCatching { supabaseSync.adminModerateContent("LOST_FOUND", id, "HIDE") }
+    }
 
     suspend fun deleteLostFound(id: String) =
         campusLifeDao.deleteLostFoundById(id)

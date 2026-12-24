@@ -22,7 +22,8 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface StudyDao {
     // Student library is always newest-first. Pinned resources keep their chronological position.
-    @Query("SELECT * FROM study_resources WHERE sectionKey = :sectionKey AND isHidden = 0 ORDER BY createdAtMillis DESC LIMIT :limit")
+    // Flagged rows stay in the moderation queue, not the student feed.
+    @Query("SELECT * FROM study_resources WHERE sectionKey = :sectionKey AND isHidden = 0 AND isFlagged = 0 ORDER BY createdAtMillis DESC LIMIT :limit")
     fun observeVisibleResources(sectionKey: String, limit: Int = 50): Flow<List<StudyResourceEntity>>
 
     // Moderation workspace includes held content and preserves the same newest-first order.
@@ -215,6 +216,9 @@ interface CampusLifeDao {
     @Query("SELECT * FROM lost_found_items WHERE collegeId = :collegeId AND isHidden = 0 ORDER BY isResolved ASC, createdAtMillis DESC LIMIT :limit")
     fun observeLostFound(collegeId: String, limit: Int = 50): Flow<List<LostFoundEntity>>
 
+    @Query("SELECT * FROM lost_found_items WHERE collegeId = :collegeId ORDER BY isResolved ASC, createdAtMillis DESC")
+    fun observeLostFoundForModeration(collegeId: String): Flow<List<LostFoundEntity>>
+
     @Query("SELECT * FROM lost_found_items WHERE id = :id LIMIT 1")
     suspend fun getLostFoundById(id: String): LostFoundEntity?
 
@@ -253,6 +257,9 @@ interface CampusLifeDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertContactRequest(request: LostFoundContactRequestEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertContactRequests(requests: List<LostFoundContactRequestEntity>)
 
     @Query("UPDATE lost_found_contact_requests SET status = :status, revealedContactInfo = :revealedContact WHERE id = :requestId")
     suspend fun updateContactRequestStatus(requestId: String, status: String, revealedContact: String?)

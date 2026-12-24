@@ -1052,6 +1052,37 @@ class SupabaseSyncRepository @Inject constructor(
         return result.data as? List<Map<String, Any>> ?: emptyList()
     }
 
+    suspend fun updateLostFoundResolved(id: String): Boolean {
+        if (!isSyncedEnabled()) return false
+        val result = supabaseClient.from("lost_found_items")
+            .eq("id", id)
+            .update(mapOf("is_resolved" to true, "updated_at" to System.currentTimeMillis()))
+        return result.isSuccess
+    }
+
+    suspend fun uploadLostFoundContactRequest(request: Map<String, Any>): Boolean {
+        if (!isSyncedEnabled()) return false
+        val result = supabaseClient.from("lost_found_contact_requests").upsert(request)
+        return result.isSuccess
+    }
+
+    suspend fun updateLostFoundContactRequest(id: String, values: Map<String, Any>): Boolean {
+        if (!isSyncedEnabled()) return false
+        val result = supabaseClient.from("lost_found_contact_requests")
+            .eq("id", id)
+            .update(values)
+        return result.isSuccess
+    }
+
+    suspend fun downloadLostFoundContactRequests(): List<Map<String, Any>> {
+        if (!isSyncedEnabled()) return emptyList()
+        val result = supabaseClient.from("lost_found_contact_requests")
+            .select("*")
+            .execute()
+        noteDownloadFailure(result)
+        return result.data as? List<Map<String, Any>> ?: emptyList()
+    }
+
     suspend fun deleteLostFound(itemId: String): Boolean =
         adminModerateContent("LOST_FOUND", itemId, "DELETE")
 
