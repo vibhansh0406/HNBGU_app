@@ -53,11 +53,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.R
+import `in`.campusone.app.domain.model.ClassStatusKind
 import `in`.campusone.app.domain.usecase.EvaluatedSlot
+import `in`.campusone.app.domain.usecase.NextClassResult
 import `in`.campusone.app.domain.usecase.SlotLiveState
 import `in`.campusone.app.domain.usecase.TimetableEngine
 import `in`.campusone.app.domain.model.TimetableSlot
 import `in`.campusone.app.ui.components.C1SurfaceCard
+import `in`.campusone.app.ui.components.ClassStatusChips
 import `in`.campusone.app.ui.motion.LocalReducedMotion
 import `in`.campusone.app.ui.theme.C1Motion
 import `in`.campusone.app.ui.theme.C1Spacing
@@ -74,7 +77,8 @@ fun NextClassHero(
     uiState: CoreUiState,
     onOpenTimetable: () -> Unit,
     modifier: Modifier = Modifier,
-    minuteOfDay: Float? = null
+    minuteOfDay: Float? = null,
+    cancelledNext: NextClassResult? = null
 ) {
     val next = uiState.nextClass
     val scheme = MaterialTheme.colorScheme
@@ -160,12 +164,33 @@ fun NextClassHero(
                             }
                         }
                     }
+                    val nextStatus = uiState.todayClassStatuses[next.slot.id]
+                    if (nextStatus != null && nextStatus.kind != ClassStatusKind.CANCELLED) {
+                        ClassStatusChips(
+                            status = nextStatus,
+                            fallbackRoom = next.slot.roomNumber,
+                            fallbackTime = next.slot.startTime
+                        )
+                    }
                 } else {
                     Text(stringResource(if (uiState.allTimetableSlots.isEmpty()) R.string.day_timetable_missing
                         else R.string.no_more_classes_today), style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold, color = ink)
                     Text(stringResource(R.string.home_view_timetable_hint), color = scheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium)
+                }
+                if (cancelledNext != null) {
+                    Text(
+                        text = stringResource(
+                            R.string.class_status_next_cancelled,
+                            cancelledNext.slot.subjectName,
+                            cancelledNext.slot.startTime
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
             if (schedule.isNotEmpty()) {

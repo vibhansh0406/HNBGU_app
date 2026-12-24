@@ -5,13 +5,18 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import `in`.campusone.app.data.local.entity.AcademicCalendarEventEntity
 import `in`.campusone.app.data.local.entity.AttendanceLogEntity
+import `in`.campusone.app.data.local.entity.TimetableSlotEntity
 import `in`.campusone.app.data.preferences.UserPreferencesRepository
 import `in`.campusone.app.data.remote.AuthManager
+import `in`.campusone.app.data.repository.ClassStatusRepository
 import `in`.campusone.app.data.repository.CoreCampusRepository
 import `in`.campusone.app.domain.model.AttachmentType
 import `in`.campusone.app.domain.model.AttendanceLogItem
 import `in`.campusone.app.domain.model.AudienceTarget
 import `in`.campusone.app.domain.model.AttendanceStatus
+import `in`.campusone.app.domain.model.ClassStatus
+import `in`.campusone.app.domain.model.ClassStatusKind
+import `in`.campusone.app.domain.model.ClassStatusPublishOutcome
 import `in`.campusone.app.domain.model.NoticeItem
 import `in`.campusone.app.domain.model.SubjectAttendanceSummary
 import `in`.campusone.app.domain.model.TimetableSlot
@@ -21,6 +26,7 @@ import `in`.campusone.app.domain.usecase.AttendanceCalculator
 import `in`.campusone.app.domain.usecase.AttendanceCheckIn
 import `in`.campusone.app.domain.usecase.AttendanceMark
 import `in`.campusone.app.domain.usecase.ClassOccurrence
+import `in`.campusone.app.domain.usecase.ClassStatusEngine
 import `in`.campusone.app.domain.usecase.AttendanceInsight
 import `in`.campusone.app.domain.usecase.NextClassResult
 import `in`.campusone.app.domain.usecase.TimetableEngine
@@ -39,7 +45,11 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZoneId
 import javax.inject.Inject
+
+/** Campus dates and times are always Asia/Kolkata, never the device zone. */
+private val CAMPUS_ZONE: ZoneId = ZoneId.of("Asia/Kolkata")
 
 data class SubjectWithInsight(
     val summary: SubjectAttendanceSummary,
@@ -67,6 +77,8 @@ data class CoreUiState(
     val allTimetableSlots: List<TimetableSlot> = emptyList(),
     val todaySchedule: List<EvaluatedSlot> = emptyList(),
     val nextClass: NextClassResult? = null,
+    /** Effective class status for today's campus date, keyed by slotId. */
+    val todayClassStatuses: Map<String, ClassStatus> = emptyMap(),
     val notices: List<NoticeItem> = emptyList(),
     val unreadNoticeCount: Int = 0,
     val academicCalendarEvents: List<AcademicCalendarEventEntity> = emptyList()
@@ -77,7 +89,8 @@ data class CoreUiState(
 class CoreViewModel @Inject constructor(
     private val repository: CoreCampusRepository,
     private val prefs: UserPreferencesRepository,
-    private val authManager: AuthManager
+    private val authManager: AuthManager,
+    private val classStatusRepository: ClassStatusRepository
 ) : ViewModel() {
 
     private val _uiMessages = MutableSharedFlow<String>()
@@ -238,6 +251,8 @@ class CoreViewModel @Inject constructor(
         viewModelScope.launch {
             _noticesSyncError.value = repository.ensureSeededForSection(profile.sectionKey).isFailure
         }
+        val campusToday = LocalDate.now(CAMPUS_ZONE)
+        val statusStream = classStatusRepository.observe(profile.sectionKey, campusToday)
         val contentStreams = combine(
             repository.observeTimetable(profile.sectionKey),
             repository.observeNotices(profile.sectionKey),
@@ -249,8 +264,9 @@ class CoreViewModel @Inject constructor(
             repository.observeSubjectAttendanceSummaries(profile.sectionKey),
             repository.observeAllAttendanceLogs(),
             repository.observeUnreadNoticeCount(profile.sectionKey),
-            contentStreams
-        ) { summaries, logs, unreadCount, content ->
+            contentStreams,
+            statusStream
+        ) { summaries, logs, unreadCount, content, statuses ->
             val slots = content.first
             val notices = content.second
             val calendarEvents = content.third
@@ -276,7 +292,7 @@ class CoreViewModel @Inject constructor(
                 targetPercentage = targetPct
             )
 
-            val now = LocalDateTime.now()
+            val now = LocalDateTime.now(CAMPUS_ZONE)
             val windowStartEpochDay = now.toLocalDate()
                 .minusDays(AttendanceCheckIn.WINDOW_DAYS.toLong()).toEpochDay()
             val windowLogs = logs
@@ -285,6 +301,11 @@ class CoreViewModel @Inject constructor(
             val trackingSince = logs.minOfOrNull { it.dateEpochDay }
             val todayEval = TimetableEngine.evaluateTodaySchedule(slots, now)
             val nextClass = TimetableEngine.findNextOrOngoingClass(slots, now)
+            val effectiveStatuses = ClassStatusEngine.effective(
+                slots = slots.map { it.toStatusSlot(profile.sectionKey) },
+                statuses = statuses,
+                date = campusToday
+            )
 
             CoreUiState(
                 isLoading = false,
@@ -299,6 +320,7 @@ class CoreViewModel @Inject constructor(
                 allTimetableSlots = slots,
                 todaySchedule = todayEval,
                 nextClass = nextClass,
+                todayClassStatuses = effectiveStatuses,
                 notices = notices,
                 unreadNoticeCount = unreadCount,
                 academicCalendarEvents = calendarEvents
@@ -641,6 +663,50 @@ class CoreViewModel @Inject constructor(
         _noticeNavigationError.value = null
     }
 
+    /**
+     * Publishes a CR status change for one class instance on today's campus
+     * date. Role and "is today" are re-checked here so the action cannot be
+     * reached from a stale or forged UI state. Offline publishes are queued by
+     * [ClassStatusRepository] and reported as [ClassStatusPublishOutcome.QUEUED].
+     */
+    suspend fun publishClassStatus(
+        slotId: String,
+        kind: ClassStatusKind,
+        newRoom: String?,
+        newStartTime: String?,
+        note: String?
+    ): ClassStatusPublishOutcome {
+        val profile = prefs.userProfile.first()
+        val canPublish = profile.role == UserRole.CR ||
+            profile.role == UserRole.MODERATOR ||
+            profile.role == UserRole.ADMIN
+        if (!canPublish) return ClassStatusPublishOutcome.FAILED
+        val today = LocalDate.now(CAMPUS_ZONE)
+        val isTodaySlot = uiState.value.allTimetableSlots.any {
+            it.id == slotId && it.dayOfWeek == today.dayOfWeek.value
+        }
+        if (!isTodaySlot) return ClassStatusPublishOutcome.FAILED
+        val result = classStatusRepository.publish(
+            sectionKey = profile.sectionKey,
+            slotId = slotId,
+            date = today,
+            kind = kind,
+            newRoom = if (kind == ClassStatusKind.ROOM_CHANGED) {
+                newRoom?.trim()?.takeIf { it.isNotEmpty() }
+            } else null,
+            newStartTime = if (kind == ClassStatusKind.DELAYED) {
+                newStartTime?.trim()?.takeIf { it.isNotEmpty() }
+            } else null,
+            note = note?.trim()?.takeIf { it.isNotEmpty() }?.take(200)
+        )
+        if (result.isSuccess) return ClassStatusPublishOutcome.PUBLISHED
+        val queued = runCatching {
+            classStatusRepository.observe(profile.sectionKey, today).first()
+                .firstOrNull { it.slotId == slotId }?.pendingSync == true
+        }.getOrDefault(false)
+        return if (queued) ClassStatusPublishOutcome.QUEUED else ClassStatusPublishOutcome.FAILED
+    }
+
     fun refreshTimetable() {
         if (_timetableRefreshing.value) return
         viewModelScope.launch {
@@ -658,6 +724,20 @@ class CoreViewModel @Inject constructor(
         }
     }
 }
+
+private fun TimetableSlot.toStatusSlot(sectionKey: String) = TimetableSlotEntity(
+    id = id,
+    sectionKey = sectionKey,
+    subjectId = subjectId,
+    subjectName = subjectName,
+    subjectCode = subjectCode,
+    teacherName = teacherName,
+    roomNumber = roomNumber,
+    dayOfWeek = dayOfWeek,
+    startTime = startTime,
+    endTime = endTime,
+    isElective = isElective
+)
 
 private fun AttendanceLogEntity.toLogItem() = AttendanceLogItem(
     id = id,
