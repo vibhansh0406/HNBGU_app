@@ -798,6 +798,9 @@
     <string name="url_system_status" translatable="false">https://campusonehnbgu.pages.dev/status</string>
     <string name="url_instagram" translatable="false">https://www.instagram.com/campus.0ne/</string>
     <string name="support_email" translatable="false">campusone.service@gmail.com</string>
+    <string name="url_vedalab" translatable="false">https://vedalab.pages.dev/</string>
+    <string name="settings_web_vedalab">VEDA LAB</string>
+    <string name="settings_web_vedalab_hint">Open-weight AI and native Android software by Vibhansh Bamnia</string>
     <string name="settings_web_status">System status</string>
     <string name="settings_web_status_hint">See which services are running</string>
     <string name="settings_web_instagram">Instagram</string>

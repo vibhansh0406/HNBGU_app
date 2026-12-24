@@ -319,6 +319,7 @@ fun SettingsScreen(
                 val reviewUrl = stringResource(R.string.url_app_review_form)
                 val statusUrl = stringResource(R.string.url_system_status)
                 val instagramUrl = stringResource(R.string.url_instagram)
+                val vedalabUrl = stringResource(R.string.url_vedalab)
                 C1SurfaceCard(modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(C1Spacing.md)) {
                     SettingsActionRow(
                         title = stringResource(R.string.settings_web_main),
@@ -349,6 +350,12 @@ fun SettingsScreen(
                         subtitle = stringResource(R.string.settings_web_instagram_hint),
                         icon = Icons.Default.CameraAlt,
                         onClick = { openWebLink(context, instagramUrl) }
+                    )
+                    SettingsActionRow(
+                        title = stringResource(R.string.settings_web_vedalab),
+                        subtitle = stringResource(R.string.settings_web_vedalab_hint),
+                        icon = Icons.Default.Public,
+                        onClick = { openWebLink(context, vedalabUrl) }
                     )
                 }
             }
