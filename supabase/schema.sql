@@ -367,6 +367,7 @@ create table if not exists public.lost_found_items (
   title text not null default '',
   description text not null default '',
   location text not null default '',
+  photo_url text not null default '',
   poster_uid text not null default '',
   poster_name text not null default '',
   poster_phone text not null default '',
@@ -382,9 +383,13 @@ create table if not exists public.lost_found_items (
 create table if not exists public.lost_found_contact_requests (
   id text primary key,
   item_id text not null default '',
+  item_title text not null default '',
+  poster_uid text not null default '',
   requester_uid text not null default '',
   requester_name text not null default '',
   requester_contact text not null default '',
+  message text not null default '',
+  revealed_contact_info text,
   status text not null default 'PENDING',
   created_at bigint not null default 0
 );
@@ -1306,6 +1311,35 @@ drop policy if exists "campusone_storage_delete" on storage.objects;
 create policy "campusone_storage_delete" on storage.objects
   for delete to authenticated
   using (bucket_id = 'study-resources' and (owner_id = (select auth.uid())::text or exists (select 1 from public.profiles p where p.id = auth.uid() and p.role in ('SUPER_ADMIN','ADMIN','MODERATOR','CR') and p.is_suspended = false)));
+
+-- Lost & Found photos: private, uploader-scoped paths.
+insert into storage.buckets (id, name, public)
+values ('lost-found', 'lost-found', false)
+on conflict (id) do nothing;
+
+drop policy if exists "campusone_lost_found_storage_read" on storage.objects;
+create policy "campusone_lost_found_storage_read" on storage.objects
+  for select to authenticated
+  using (bucket_id = 'lost-found');
+
+drop policy if exists "campusone_lost_found_storage_insert" on storage.objects;
+create policy "campusone_lost_found_storage_insert" on storage.objects
+  for insert to authenticated
+  with check (
+    bucket_id = 'lost-found'
+    and name like ('lost-found/' || (select auth.uid())::text || '/%')
+  );
+
+drop policy if exists "campusone_lost_found_storage_update" on storage.objects;
+create policy "campusone_lost_found_storage_update" on storage.objects
+  for update to authenticated
+  using (bucket_id = 'lost-found' and (owner_id = (select auth.uid())::text or public.campusone_is_staff()))
+  with check (bucket_id = 'lost-found' and (owner_id = (select auth.uid())::text or public.campusone_is_staff()));
+
+drop policy if exists "campusone_lost_found_storage_delete" on storage.objects;
+create policy "campusone_lost_found_storage_delete" on storage.objects
+  for delete to authenticated
+  using (bucket_id = 'lost-found' and (owner_id = (select auth.uid())::text or public.campusone_is_staff()));
 -- =========================================================================
 -- MISSION 4 — COMMUNITY, DISCUSSIONS, NOTIFICATIONS, ANNOUNCEMENTS
 -- =========================================================================
@@ -2333,8 +2367,22 @@ create policy "campusone_write_lost_found_contact_requests" on public.lost_found
 drop policy if exists "campusone_update_lost_found_contact_requests" on public.lost_found_contact_requests;
 create policy "campusone_update_lost_found_contact_requests" on public.lost_found_contact_requests
   for update to authenticated
-  using (public.campusone_is_staff())
-  with check (public.campusone_is_staff());
+  using (
+    requester_uid = auth.uid()::text
+    or exists (
+      select 1 from public.lost_found_items li
+      where li.id = item_id and li.poster_uid = auth.uid()::text
+    )
+    or public.campusone_is_staff()
+  )
+  with check (
+    requester_uid = auth.uid()::text
+    or exists (
+      select 1 from public.lost_found_items li
+      where li.id = item_id and li.poster_uid = auth.uid()::text
+    )
+    or public.campusone_is_staff()
+  );
 
 drop policy if exists "campusone_delete_lost_found_contact_requests" on public.lost_found_contact_requests;
 create policy "campusone_delete_lost_found_contact_requests" on public.lost_found_contact_requests

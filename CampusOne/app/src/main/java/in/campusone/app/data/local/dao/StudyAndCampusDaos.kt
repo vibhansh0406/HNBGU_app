@@ -254,6 +254,9 @@ interface CampusLifeDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertContactRequest(request: LostFoundContactRequestEntity)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertContactRequests(requests: List<LostFoundContactRequestEntity>)
+
     @Query("UPDATE lost_found_contact_requests SET status = :status, revealedContactInfo = :revealedContact WHERE id = :requestId")
     suspend fun updateContactRequestStatus(requestId: String, status: String, revealedContact: String?)
 
