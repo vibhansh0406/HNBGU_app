@@ -30,14 +30,14 @@ interface AttendanceDao {
     @Query("DELETE FROM subjects WHERE subjectId = :subjectId")
     suspend fun deleteSubject(subjectId: String)
 
-    @Query("SELECT * FROM attendance_logs ORDER BY dateEpochDay DESC, updatedAtMillis DESC")
-    fun observeAllLogs(): Flow<List<AttendanceLogEntity>>
+    @Query("SELECT * FROM attendance_logs WHERE ownerId = :ownerId ORDER BY dateEpochDay DESC, updatedAtMillis DESC")
+    fun observeAllLogs(ownerId: String): Flow<List<AttendanceLogEntity>>
 
-    @Query("SELECT * FROM attendance_logs WHERE subjectId = :subjectId ORDER BY dateEpochDay DESC")
-    fun observeLogsForSubject(subjectId: String): Flow<List<AttendanceLogEntity>>
+    @Query("SELECT * FROM attendance_logs WHERE ownerId = :ownerId AND subjectId = :subjectId ORDER BY dateEpochDay DESC")
+    fun observeLogsForSubject(ownerId: String, subjectId: String): Flow<List<AttendanceLogEntity>>
 
-    @Query("SELECT * FROM attendance_logs WHERE dateEpochDay BETWEEN :startEpochDay AND :endEpochDay ORDER BY dateEpochDay DESC")
-    fun observeLogsInDateRange(startEpochDay: Long, endEpochDay: Long): Flow<List<AttendanceLogEntity>>
+    @Query("SELECT * FROM attendance_logs WHERE ownerId = :ownerId AND dateEpochDay BETWEEN :startEpochDay AND :endEpochDay ORDER BY dateEpochDay DESC")
+    fun observeLogsInDateRange(ownerId: String, startEpochDay: Long, endEpochDay: Long): Flow<List<AttendanceLogEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAttendanceLog(log: AttendanceLogEntity)
@@ -45,17 +45,21 @@ interface AttendanceDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAttendanceLogs(logs: List<AttendanceLogEntity>)
 
-    @Query("SELECT * FROM attendance_logs")
-    suspend fun getAttendanceLogsSnapshot(): List<AttendanceLogEntity>
+    @Query("SELECT * FROM attendance_logs WHERE ownerId = :ownerId")
+    suspend fun getAttendanceLogsSnapshot(ownerId: String): List<AttendanceLogEntity>
 
-    @Query("DELETE FROM attendance_logs WHERE id = :logId")
-    suspend fun deleteAttendanceLog(logId: String)
+    @Query("DELETE FROM attendance_logs WHERE id = :logId AND ownerId = :ownerId")
+    suspend fun deleteAttendanceLog(ownerId: String, logId: String)
 
-    @Query("SELECT * FROM attendance_logs WHERE isSynced = 0")
-    suspend fun getUnsyncedLogs(): List<AttendanceLogEntity>
+    @Query("SELECT * FROM attendance_logs WHERE isSynced = 0 AND ownerId = :ownerId")
+    suspend fun getUnsyncedLogs(ownerId: String): List<AttendanceLogEntity>
 
-    @Query("UPDATE attendance_logs SET isSynced = 1 WHERE id IN (:ids)")
-    suspend fun markLogsSynced(ids: List<String>)
+    @Query("UPDATE attendance_logs SET isSynced = 1 WHERE id IN (:ids) AND ownerId = :ownerId")
+    suspend fun markLogsSynced(ownerId: String, ids: List<String>)
+
+    /** Claims rows written before owner scoping (schema <= 9) for the signed-in account. */
+    @Query("UPDATE attendance_logs SET ownerId = :ownerId WHERE ownerId = ''")
+    suspend fun claimUnscopedLogs(ownerId: String)
 }
 
 @Dao

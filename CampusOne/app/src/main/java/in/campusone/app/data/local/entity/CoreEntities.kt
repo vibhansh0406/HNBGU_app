@@ -24,11 +24,13 @@ data class SubjectEntity(
     tableName = "attendance_logs",
     indices = [
         Index(value = ["subjectId", "dateIso", "slotId"], unique = true),
+        Index(value = ["ownerId"]),
         Index(value = ["dateEpochDay"])
     ]
 )
 data class AttendanceLogEntity(
     @PrimaryKey val id: String, // Deterministic: "${subjectId}_${dateIso}_${slotId}" prevents duplicates
+    val ownerId: String = "",
     val subjectId: String,
     val dateEpochDay: Long,
     val dateIso: String,
