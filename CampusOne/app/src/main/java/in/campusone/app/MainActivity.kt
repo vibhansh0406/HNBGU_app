@@ -624,7 +624,13 @@ fun CampusOneRoot(
         C1NavDestination(Icons.Default.CheckCircle, Icons.Outlined.CheckCircle, stringResource(R.string.nav_attendance)),
         C1NavDestination(Icons.Default.Schedule, Icons.Outlined.Schedule, stringResource(R.string.nav_timetable)),
         C1NavDestination(Icons.Default.Campaign, Icons.Outlined.Campaign, stringResource(R.string.nav_notices), coreState.unreadNoticeCount),
-        C1NavDestination(Icons.Filled.MenuBook, Icons.Filled.MenuBook, stringResource(R.string.nav_more), unreadNotifications)
+        C1NavDestination(
+            Icons.Filled.MenuBook,
+            Icons.Filled.MenuBook,
+            stringResource(R.string.nav_more),
+            unreadNotifications,
+            shortLabel = stringResource(R.string.nav_more_short)
+        )
     )
     val railMode = LocalWindowSize.current != C1WindowSize.COMPACT
     CompositionLocalProvider(LocalOpenCommandPalette provides { paletteOpen = true },
