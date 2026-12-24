@@ -556,7 +556,9 @@ class StudyAndCampusViewModel @Inject constructor(
         daysFromNow: Int
     ) {
         val p = uiState.value.profile
-        val isAutoApproved = p.role == UserRole.CR || p.role == UserRole.MODERATOR
+        val isAutoApproved = p.role == UserRole.CR ||
+            p.role == UserRole.MODERATOR ||
+            p.role == UserRole.ADMIN
         viewModelScope.launch {
             val res = repository.createClubEvent(
                 collegeId = p.collegeId,
@@ -572,7 +574,7 @@ class StudyAndCampusViewModel @Inject constructor(
             )
             if (res.isSuccess) {
                 _statusMessages.emit(
-                    if (isAutoApproved) "Event published & followers notified!"
+                    if (isAutoApproved) "Event published."
                     else "Event submitted for Moderator approval."
                 )
             } else {
