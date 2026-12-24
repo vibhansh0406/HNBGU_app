@@ -75,6 +75,18 @@ class ClassStatusRepository @Inject constructor(
         note: String? = null
     ): Result<Unit> {
         val dateIso = date.toString()
+        // Snapshot the current pending row, if any, before the POST. Only that
+        // exact pending edit may be superseded by this publish; a different
+        // pending row that appears while the POST is in flight must survive.
+        val before = try {
+            dao.findForSlotDate(slotId, dateIso)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            return Result.failure(error)
+        }
+        val expectedPendingCreatedAt =
+            if (before?.pendingSync == true) before.createdAtMillis else null
         val stored = try {
             remote.publishClassStatus(
                 sectionKey = sectionKey,
@@ -111,9 +123,10 @@ class ClassStatusRepository @Inject constructor(
             return Result.failure(error)
         }
         return try {
-            // Pass null: there is no pending snapshot to replace, so a newer
-            // local pending edit queued while the POST was in flight survives.
-            dao.upsertSyncedUnlessNewerPending(stored.toEntity(), expectedPendingCreatedAt = null)
+            dao.upsertSyncedUnlessNewerPending(
+                item = stored.toEntity(),
+                expectedPendingCreatedAt = expectedPendingCreatedAt
+            )
             Result.success(Unit)
         } catch (cancelled: CancellationException) {
             throw cancelled
