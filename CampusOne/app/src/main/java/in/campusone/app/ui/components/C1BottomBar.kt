@@ -3,22 +3,15 @@ package `in`.campusone.app.ui.components
 import androidx.compose.foundation.layout.widthIn
 import `in`.campusone.app.ui.theme.C1GlassSurface
 import `in`.campusone.app.ui.theme.C1GlassVariant
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,10 +28,8 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -53,7 +44,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -70,14 +60,15 @@ data class C1NavDestination(
     val badgeCount: Int = 0
 )
 
-private val BarHeight = 68.dp
+private val BarHeight = 56.dp
 private val BarPadding = 6.dp
 private val IndicatorHeight = BarHeight - BarPadding * 2
 
 /**
- * Floating liquid-glass navigation (Balanced Futurism). One indicator pill that travels between tabs on a spring
- * (the stock NavigationBar fades a separate pill in and out per item).
- * Selected icon pops once, labels cross-fade colour, badges pop in.
+ * Floating liquid-glass navigation (Balanced Futurism). Icon-only tabs with one indicator
+ * pill that travels between them on a spring (the stock NavigationBar fades a separate pill
+ * in and out per item). Labels remain available to TalkBack through each icon's description.
+ * Selected icon pops once, badges pop in.
  */
 @Composable
 fun C1BottomBar(
@@ -108,9 +99,9 @@ fun C1BottomBar(
             ) {
                 val reducedMotion = LocalReducedMotion.current
                 val slot = maxWidth / destinations.size
-                // Concentric: the indicator is inset by the same padding on every
-                // side, so its 28dp corners share centres with the bar's 34dp pill.
-                val indicatorWidth = (slot - BarPadding * 2).coerceAtLeast(0.dp)
+                // Concentric: the indicator is inset 6dp vertically and its 22dp
+                // radius is the bar's 28dp radius minus that padding.
+                val indicatorWidth = maxOf(slot - BarPadding * 2, IndicatorHeight)
                 val indicatorX by animateDpAsState(
                     targetValue = slot * selectedIndex + (slot - indicatorWidth) / 2,
                     animationSpec = if (reducedMotion) androidx.compose.animation.core.snap() else C1Springs.snappy(),
@@ -168,14 +159,8 @@ private fun RowScope.NavSlot(
         animationSpec = tween(160),
         label = "navIconTint"
     )
-    val labelColor by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-        else MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = tween(160),
-        label = "navLabelColor"
-    )
 
-    Column(
+    Box(
         modifier = Modifier
             .weight(1f)
             .fillMaxSize()
@@ -187,8 +172,7 @@ private fun RowScope.NavSlot(
                 role = Role.Tab,
                 onClick = onClick
             ),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+        contentAlignment = Alignment.Center
     ) {
         BadgedBox(
             badge = {
@@ -206,7 +190,7 @@ private fun RowScope.NavSlot(
         ) {
             Icon(
                 imageVector = if (selected) destination.selectedIcon else destination.unselectedIcon,
-                contentDescription = null,
+                contentDescription = destination.label,
                 tint = iconTint,
                 modifier = Modifier.graphicsLayer {
                     scaleX = pop.value
@@ -214,13 +198,5 @@ private fun RowScope.NavSlot(
                 }
             )
         }
-        Text(
-            text = destination.label,
-            style = MaterialTheme.typography.labelMedium,
-            color = labelColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 2.dp)
-        )
     }
 }
