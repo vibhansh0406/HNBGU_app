@@ -50,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import `in`.campusone.app.ui.motion.C1Springs
 import `in`.campusone.app.ui.motion.LocalReducedMotion
 import `in`.campusone.app.ui.motion.pressScale
@@ -69,8 +70,12 @@ data class C1NavDestination(
 )
 
 private val BarHeight = 64.dp
-private val BarPadding = 6.dp
-private val IndicatorHeight = BarHeight - BarPadding * 2
+
+// The selected capsule sits behind the icon only, never behind the label, and it is a
+// fixed size so every tab shows the same curve instead of one that stretches per slot.
+private val IndicatorWidth = 56.dp
+private val IndicatorHeight = 32.dp
+private val IndicatorTop = 9.dp
 
 /**
  * Floating navigation (Balanced Futurism). The bar itself is transparent so the curved
@@ -111,9 +116,7 @@ fun C1BottomBar(
             ) {
                 val reducedMotion = LocalReducedMotion.current
                 val slot = maxWidth / destinations.size
-                // Concentric: the indicator is inset 6dp vertically and its 26dp
-                // radius is the bar's 32dp radius minus that padding.
-                val indicatorWidth = maxOf(slot - BarPadding * 2, IndicatorHeight)
+                val indicatorWidth = minOf(IndicatorWidth, slot - 4.dp)
                 val indicatorX by animateDpAsState(
                     targetValue = slot * selectedIndex + (slot - indicatorWidth) / 2,
                     animationSpec = if (reducedMotion) androidx.compose.animation.core.snap() else C1Springs.snappy(),
@@ -121,7 +124,7 @@ fun C1BottomBar(
                 )
                 Box(
                     modifier = Modifier
-                        .offset { IntOffset(indicatorX.roundToPx(), BarPadding.roundToPx()) }
+                        .offset { IntOffset(indicatorX.roundToPx(), IndicatorTop.roundToPx()) }
                         .size(indicatorWidth, IndicatorHeight)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.primaryContainer)
@@ -190,35 +193,43 @@ private fun RowScope.NavSlot(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            BadgedBox(
-                badge = {
-                    if (destination.badgeCount > 0) {
-                        Badge {
-                            Text(
-                                text = if (destination.badgeCount > 9) "9+" else destination.badgeCount.toString(),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                fontWeight = FontWeight.SemiBold
-                            )
+            // Fixed 32dp band so the capsule behind the icon stays perfectly centred.
+            Box(
+                modifier = Modifier.height(IndicatorHeight),
+                contentAlignment = Alignment.Center
+            ) {
+                BadgedBox(
+                    badge = {
+                        if (destination.badgeCount > 0) {
+                            Badge {
+                                Text(
+                                    text = if (destination.badgeCount > 9) "9+" else destination.badgeCount.toString(),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
                         }
                     }
+                ) {
+                    Icon(
+                        imageVector = if (selected) destination.selectedIcon else destination.unselectedIcon,
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier
+                            .size(22.dp)
+                            .graphicsLayer {
+                                scaleX = pop.value
+                                scaleY = pop.value
+                            }
+                    )
                 }
-            ) {
-                Icon(
-                    imageVector = if (selected) destination.selectedIcon else destination.unselectedIcon,
-                    contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier
-                        .size(22.dp)
-                        .graphicsLayer {
-                            scaleX = pop.value
-                            scaleY = pop.value
-                        }
-                )
             }
             Text(
                 text = destination.shortLabel ?: destination.label,
                 style = MaterialTheme.typography.labelSmall,
+                fontSize = 10.sp,
+                lineHeight = 12.sp,
                 color = iconTint,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                 maxLines = 1,
