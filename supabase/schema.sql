@@ -1333,13 +1333,13 @@ create policy "campusone_lost_found_storage_insert" on storage.objects
 drop policy if exists "campusone_lost_found_storage_update" on storage.objects;
 create policy "campusone_lost_found_storage_update" on storage.objects
   for update to authenticated
-  using (bucket_id = 'lost-found' and (owner_id = (select auth.uid())::text or public.campusone_is_staff()))
-  with check (bucket_id = 'lost-found' and (owner_id = (select auth.uid())::text or public.campusone_is_staff()));
+  using (bucket_id = 'lost-found' and (owner_id = (select auth.uid())::text or exists (select 1 from public.profiles p where p.id = auth.uid() and p.role in ('SUPER_ADMIN','ADMIN','CR','MODERATOR') and p.is_suspended = false)))
+  with check (bucket_id = 'lost-found' and (owner_id = (select auth.uid())::text or exists (select 1 from public.profiles p where p.id = auth.uid() and p.role in ('SUPER_ADMIN','ADMIN','CR','MODERATOR') and p.is_suspended = false)));
 
 drop policy if exists "campusone_lost_found_storage_delete" on storage.objects;
 create policy "campusone_lost_found_storage_delete" on storage.objects
   for delete to authenticated
-  using (bucket_id = 'lost-found' and (owner_id = (select auth.uid())::text or public.campusone_is_staff()));
+  using (bucket_id = 'lost-found' and (owner_id = (select auth.uid())::text or exists (select 1 from public.profiles p where p.id = auth.uid() and p.role in ('SUPER_ADMIN','ADMIN','CR','MODERATOR') and p.is_suspended = false)));
 -- =========================================================================
 -- MISSION 4 — COMMUNITY, DISCUSSIONS, NOTIFICATIONS, ANNOUNCEMENTS
 -- =========================================================================
