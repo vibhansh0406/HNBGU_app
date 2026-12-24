@@ -1677,12 +1677,16 @@ class SupabaseSyncRepository @Inject constructor(
     ): ClassStatus {
         val uid = currentUserId
             ?: throw IllegalStateException("Class status publish requires a signed-in session")
+        // The event row stores the publisher's display name so readers never
+        // need to join profiles (which is protected by row-level security).
+        val publisherName = currentUserDisplayName(uid).orEmpty()
         val body = mutableMapOf<String, Any>(
             "section_key" to sectionKey,
             "slot_id" to slotId,
             "class_date" to dateIso,
             "status" to kind.name,
-            "created_by" to uid
+            "created_by" to uid,
+            "created_by_name" to publisherName
         )
         newRoom?.let { body["new_room"] = it }
         newStartTime?.let { body["new_start_time"] = it }
@@ -1693,14 +1697,8 @@ class SupabaseSyncRepository @Inject constructor(
             throw SyncHttpException(result.statusCode)
         }
         val rows = result.data as? List<*> ?: emptyList<Any>()
-        val stored = classStatusFromRow(rows.firstOrNull(), sectionKey, dateIso)
+        return classStatusFromRow(rows.firstOrNull(), sectionKey, dateIso)
             ?: throw IllegalStateException("Class status publish returned no row")
-        // The insert representation comes from class_status_events, which has
-        // no joined display name. Resolve the signed-in publisher's own name
-        // for the local row; if the lookup fails, leave it null so the UI
-        // falls back to the generic label until the next refresh fills it.
-        if (!stored.createdByName.isNullOrBlank()) return stored
-        return stored.copy(createdByName = currentUserDisplayName(uid))
     }
 
     private suspend fun currentUserDisplayName(uid: String): String? = try {
