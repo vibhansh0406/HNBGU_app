@@ -581,8 +581,61 @@ fun C1ErrorState(
     message: String,
     modifier: Modifier = Modifier,
     retryLabel: String? = null,
-    onRetry: (() -> Unit)? = null
+    onRetry: (() -> Unit)? = null,
+    compact: Boolean = false
 ) {
+    if (compact) {
+        // Inline variant: a failed section should not take over the screen.
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(vertical = C1Spacing.lg, horizontal = C1Spacing.xs),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(40.dp)
+                    .background(MaterialTheme.colorScheme.errorContainer, CircleShape)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.ErrorOutline,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (onRetry != null) {
+                    TextButton(
+                        onClick = onRetry,
+                        modifier = Modifier.heightIn(min = C1Height.touch)
+                    ) {
+                        Text(
+                            text = retryLabel ?: stringResource(R.string.action_retry),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                }
+            }
+        }
+        return
+    }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -646,7 +699,7 @@ fun C1SurfaceCard(
     val shape = if (onClick != null && !`in`.campusone.app.ui.motion.LocalReducedMotion.current) {
         val pressed by interactionSource.collectIsPressedAsState()
         val corner by androidx.compose.animation.core.animateDpAsState(
-            if (pressed) 14.dp else 20.dp,
+            if (pressed) 12.dp else 16.dp,
             animationSpec = `in`.campusone.app.ui.motion.C1Springs.snappy(),
             label = "cardCorner"
         )
@@ -1587,8 +1640,53 @@ fun C1EmptyState(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
     illustrationSize: Dp = 80.dp,
-    iconSize: Dp = 28.dp
+    iconSize: Dp = 28.dp,
+    compact: Boolean = false
 ) {
+    if (compact) {
+        // Inline variant for empty sections inside a scrolling list: the state
+        // should read as one more row, not consume a screen.
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(vertical = C1Spacing.lg, horizontal = C1Spacing.xs),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
+        ) {
+            C1EmptyIllustration(icon = icon, size = 56.dp)
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (actionLabel != null && onAction != null) {
+                    TextButton(
+                        onClick = onAction,
+                        modifier = Modifier.heightIn(min = C1Height.touch)
+                    ) {
+                        Text(
+                            text = actionLabel,
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+        return
+    }
     Column(
         modifier = modifier
             .fillMaxWidth()

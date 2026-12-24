@@ -42,7 +42,7 @@ typography:
   body-large: { fontFamily: "Inter", fontSize: "16sp", fontWeight: 400, lineHeight: "24sp" }
   body-medium: { fontFamily: "Inter", fontSize: "14sp", fontWeight: 400, lineHeight: "21sp" }
   body-small: { fontFamily: "Inter", fontSize: "13sp", fontWeight: 400, lineHeight: "19sp" }
-rounded: { xs: "8dp", sm: "12dp", md: "16dp", lg: "20dp", xl: "24dp", pill: "50%" }
+rounded: { xs: "8dp", sm: "10dp", md: "16dp", lg: "20dp", xl: "24dp", pill: "50%" }
 spacing: { xs: "4dp", sm: "8dp", md: "12dp", lg: "16dp", xl: "20dp", xxl: "24dp", xxxl: "32dp" }
 ---
 
@@ -96,7 +96,8 @@ Use each semantic foreground/background pair from the theme rather than choosing
 ## Shape, spacing and depth
 - Use the 4dp spacing rhythm: 4 / 8 / 12 / 16 / 20 / 24 / 32dp.
 - Page margins are 16dp on compact phones and scale with the existing window-size classes.
-- Use the existing C1 radii: 8dp / 12dp / 16dp / 20dp / 24dp; pills remain fully rounded.
+- Use the existing C1 radii: 8dp / 10dp / 16dp / 20dp / 24dp; pills remain fully rounded.
+- Corners nest concentrically: a 16dp card holds 10dp rows and inputs, so the inner corner is always tighter than the surface around it.
 - Depth comes from three tiers (`C1Depth`): Flat (hairline), Raised (resting cards), Floating (palette, menus, hero). Shadows are soft and tinted with `onBackground`, never neutral grey. Tonal surface steps and 1dp borders still do most of the work.
 - Interactive targets should be at least 48dp high and have clear spacing.
 

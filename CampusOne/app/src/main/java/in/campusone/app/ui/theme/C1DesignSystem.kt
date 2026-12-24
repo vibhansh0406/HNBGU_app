@@ -131,7 +131,7 @@ object C1Spacing {
 object C1Radius {
     val none = RoundedCornerShape(0.dp)
     val xs = RoundedCornerShape(8.dp)
-    val sm = RoundedCornerShape(12.dp)
+    val sm = RoundedCornerShape(10.dp)
     val md = RoundedCornerShape(16.dp)
     val lg = RoundedCornerShape(20.dp)
     val xl = RoundedCornerShape(24.dp)
@@ -140,13 +140,13 @@ object C1Radius {
     val circle = RoundedCornerShape(50)
 
     /** Grouping surfaces: cards, sheets and list containers. */
-    val card = RoundedCornerShape(20.dp)
+    val card = RoundedCornerShape(16.dp)
 
     /** Interactive controls: buttons, inputs and dropdown surfaces. */
-    val control = RoundedCornerShape(12.dp)
+    val control = RoundedCornerShape(10.dp)
 
     /** Small icon/monogram tiles inside list rows. */
-    val tile = RoundedCornerShape(10.dp)
+    val tile = RoundedCornerShape(8.dp)
 }
 
 // ============================================================================

@@ -624,7 +624,8 @@ private fun CommunityPostDetail(
                     C1EmptyState(
                         icon = Icons.Default.ChatBubbleOutline,
                         title = stringResource(R.string.community_comments_empty),
-                        message = stringResource(R.string.community_comments_empty_hint)
+                        message = stringResource(R.string.community_comments_empty_hint),
+                        compact = true
                     )
                 }
             }

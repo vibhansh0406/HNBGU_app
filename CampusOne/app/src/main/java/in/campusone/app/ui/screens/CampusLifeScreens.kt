@@ -454,8 +454,8 @@ fun LostAndFoundScreen(
             if (items.isEmpty()) {
                 C1EmptyState(
                     icon = Icons.Default.Search,
-                    title = "Nothing reported yet",
-                    message = "Lost & found items will appear here."
+                    title = stringResource(R.string.lost_found_empty_title),
+                    message = stringResource(R.string.lost_found_empty_hint)
                 )
             } else {
                 LazyColumn(
@@ -760,8 +760,9 @@ fun CampusDirectoryScreen(
                     item(key = "directory_empty") {
                         C1EmptyState(
                             icon = Icons.Default.Search,
-                            title = "No contacts found",
-                            message = "Try another category or search term. Official HNBGU links are above."
+                            title = stringResource(R.string.directory_empty_title),
+                            message = stringResource(R.string.directory_empty_hint),
+                            compact = true
                         )
                     }
                 } else {

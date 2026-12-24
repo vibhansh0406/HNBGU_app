@@ -2429,9 +2429,10 @@ fun ExamsAndSyllabusScreen(
                         item {
                             C1EmptyState(
                                 icon = Icons.Default.EventNote,
-                                title = "No exam schedule published",
-                                message = "Official examination dates will appear here when your department publishes them.",
-                                modifier = Modifier.fillMaxWidth()
+                                title = stringResource(R.string.exams_empty_title),
+                                message = stringResource(R.string.exams_empty_hint),
+                                modifier = Modifier.fillMaxWidth(),
+                                compact = true
                             )
                         }
                     } else {
@@ -2480,9 +2481,10 @@ fun ExamsAndSyllabusScreen(
                         item {
                             C1EmptyState(
                                 icon = Icons.Default.MenuBook,
-                                title = "No syllabus topics yet",
-                                message = "Topics added by your department will appear here. You can also maintain your own checklist.",
-                                modifier = Modifier.fillMaxWidth()
+                                title = stringResource(R.string.syllabus_empty_title),
+                                message = stringResource(R.string.syllabus_empty_hint),
+                                modifier = Modifier.fillMaxWidth(),
+                                compact = true
                             )
                         }
                     } else {

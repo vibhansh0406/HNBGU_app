@@ -1141,4 +1141,12 @@
     <string name="feature_paused_title">%1$s is paused</string>
     <string name="feature_paused_message">This section is temporarily unavailable. It will be back soon.</string>
 
+    <string name="exams_empty_title">No exam schedule published</string>
+    <string name="exams_empty_hint">Official examination dates will appear here when your department publishes them.</string>
+    <string name="syllabus_empty_title">No syllabus topics yet</string>
+    <string name="syllabus_empty_hint">Topics added by your department will appear here. You can also maintain your own checklist.</string>
+    <string name="lost_found_empty_title">Nothing reported yet</string>
+    <string name="lost_found_empty_hint">Lost and found items will appear here.</string>
+    <string name="directory_empty_title">No contacts found</string>
+    <string name="directory_empty_hint">Try another category or search term. Official HNBGU links are above.</string>
 </resources>
