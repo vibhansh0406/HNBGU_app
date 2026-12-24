@@ -103,6 +103,10 @@ jobs:
           python scripts/test_hnbgu_source_index.py -v
           python scripts/test_hnbgu_run_guard.py -v
 
+      - name: Guard against new no-op migrations
+        working-directory: CampusOne/..
+        run: python scripts/check_migration_stubs.py
+
       - name: Assign monotonic CI preview version
         run: |
           # Current stable v1.1.5 uses versionCode 300002. Keep CI APKs
