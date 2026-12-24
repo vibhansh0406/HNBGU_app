@@ -401,6 +401,43 @@ fun LostAndFoundScreen(
                     }
                 }
             }
+            val myRequests = uiState.contactRequests.filter {
+                it.requesterUid == uiState.profile.uid
+            }
+            if (myRequests.isNotEmpty()) {
+                Text(
+                    text = stringResource(R.string.lost_found_my_requests),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = C1Spacing.lg, vertical = C1Spacing.sm)
+                )
+                myRequests.forEach { req ->
+                    C1SurfaceCard(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = C1Spacing.lg, vertical = C1Spacing.xs),
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                    ) {
+                        Column(modifier = Modifier.padding(C1Spacing.md)) {
+                            Text(
+                                text = req.itemTitle,
+                                fontWeight = FontWeight.SemiBold,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Text(
+                                text = when (req.status) {
+                                    "ACCEPTED" -> stringResource(
+                                        R.string.lost_found_claim_accepted,
+                                        req.revealedContactInfo.orEmpty()
+                                    )
+                                    "IGNORED" -> stringResource(R.string.lost_found_claim_ignored)
+                                    else -> stringResource(R.string.lost_found_claim_pending)
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
             if (items.isEmpty()) {
                 C1EmptyState(
                     icon = Icons.Default.Search,

@@ -650,7 +650,7 @@ class StudyAndCampusRepository @Inject constructor(
         return when {
             resource.fileUrl.startsWith("http") ->
                 fileStore.download(resource.fileUrl).getOrThrow().also { bytes ->
-                    if (fileStore.isWorkerUrl(resource.fileUrl)) {
+                    if (resource.fileHash.isNotBlank()) {
                         check(sha256Hex(bytes) == resource.fileHash) { "Study file checksum mismatch" }
                     }
                 }

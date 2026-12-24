@@ -959,6 +959,10 @@
     <string name="lost_found_change_photo">Change photo</string>
     <string name="lost_found_selected_photo_desc">Selected item photo</string>
     <string name="lost_found_item_photo_desc">Photo for %1$s</string>
+    <string name="lost_found_my_requests">Your claim requests</string>
+    <string name="lost_found_claim_pending">Waiting for the poster</string>
+    <string name="lost_found_claim_accepted">Accepted — contact: %1$s</string>
+    <string name="lost_found_claim_ignored">Request ignored</string>
     <string name="campus_open_board">Open board</string>
     <string name="campus_empty_open_reports_title">No open reports</string>
     <string name="campus_empty_open_reports_body">Lost and found reports from the university community will appear here.</string>
