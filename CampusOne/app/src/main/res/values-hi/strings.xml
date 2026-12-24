@@ -105,16 +105,6 @@
     <string name="notices_none_match">आपके फ़िल्टर से कोई सूचना मेल नहीं खाती</string>
     <string name="notices_none_match_hint">दूसरा शब्द आज़माएँ या फ़िल्टर हटाएँ।</string>
     <string name="notice_details">सूचना विवरण</string>
-    <string name="notice_brief_button">AI सारांश</string>
-    <string name="notice_brief_loading">सूचना पढ़ी जा रही है…</string>
-    <string name="notice_brief_error">सारांश नहीं बन सका। फिर कोशिश करें।</string>
-    <string name="notice_brief_title">AI सारांश</string>
-    <string name="notice_brief_deadlines">समय-सीमाएँ</string>
-    <string name="notice_brief_eligibility">पात्रता</string>
-    <string name="notice_brief_action">क्या करना है</string>
-    <string name="notice_brief_sources">इन पंक्तियों पर आधारित</string>
-    <string name="notice_brief_disclaimer">AI द्वारा बनाया गया। कार्रवाई से पहले मूल सूचना जाँचें।</string>
-    <string name="notice_brief_retry">फिर बनाएँ</string>
     <string name="notice_attachment">अनुलग्नक</string>
     <string name="open_attachment">अनुलग्नक खोलें</string>
     <string name="attachment_unavailable">यह अनुलग्नक खोलने के लिए कोई ऐप नहीं है।</string>
@@ -1075,7 +1065,7 @@
     <string name="privacy_screen_device_title">आपके डिवाइस पर क्या रहता है</string>
     <string name="privacy_screen_device_body">उपस्थिति लॉग, टाइमटेबल और कैश किए गए नोटिस स्थानीय डेटाबेस में रहते हैं ताकि मुख्य स्क्रीन ऑफ़लाइन काम करें। सेव किए गए स्टडी रिसोर्स की ऑफ़लाइन कॉपी आपके डिवाइस पर रहती है।</string>
     <string name="privacy_screen_cloud_title">क्लाउड से क्या सिंक होता है</string>
-    <string name="privacy_screen_cloud_body">Google से साइन इन करने पर Supabase Authentication आपके खाते की पुष्टि करता है। आपकी अकादमिक प्रोफ़ाइल Supabase में सेव होती है ताकि नए डिवाइस पर बहाल की जा सके। नोटिस, असाइनमेंट और स्टडी रिसोर्स जैसी सेक्शन सामग्री (अपलोड किए गए PDF सहित) Supabase में सेव होती है और ऑनलाइन होने पर सिंक होती है। पुश सूचनाओं के लिए Firebase Cloud Messaging और डिवाइस पर नोटिस अनुवाद के लिए Google ML Kit का उपयोग होता है। सार्वजनिक अर्ली-एक्सेस और ऐप-रिव्यू फ़ॉर्म आपके भेजे विवरण के साथ दुरुपयोग रोकने के लिए IP पता और यूज़र एजेंट भी सेव करते हैं; इन्हें हटाने के लिए नीचे दिए सपोर्ट ईमेल पर संपर्क करें। AI नोटिस सारांश नोटिस का टेक्स्ट सर्वर-साइड AI प्रदाता को भेजते हैं; आपकी खाता पहचान शामिल नहीं होती।</string>
+    <string name="privacy_screen_cloud_body">Google से साइन इन करने पर Supabase Authentication आपके खाते की पुष्टि करता है। आपकी अकादमिक प्रोफ़ाइल Supabase में सेव होती है ताकि नए डिवाइस पर बहाल की जा सके। नोटिस, असाइनमेंट और स्टडी रिसोर्स जैसी सेक्शन सामग्री (अपलोड किए गए PDF सहित) Supabase में सेव होती है और ऑनलाइन होने पर सिंक होती है। पुश सूचनाओं के लिए Firebase Cloud Messaging और डिवाइस पर नोटिस अनुवाद के लिए Google ML Kit का उपयोग होता है। सार्वजनिक अर्ली-एक्सेस और ऐप-रिव्यू फ़ॉर्म आपके भेजे विवरण के साथ दुरुपयोग रोकने के लिए IP पता और यूज़र एजेंट भी सेव करते हैं; इन्हें हटाने के लिए नीचे दिए सपोर्ट ईमेल पर संपर्क करें।</string>
     <string name="privacy_screen_controls_title">आपकी पसंद और रिपोर्ट</string>
     <string name="privacy_screen_controls_body">आप सेटिंग्स में अपनी अकादमिक प्रोफ़ाइल और भाषा बदल सकते हैं। सवाल, बग या कंटेंट रिपोर्ट के लिए %1$s पर ईमेल करें। ऐप में स्टडी रिसोर्स, इवेंट और Lost &amp; Found आइटम को उनके अपने एक्शन से रिपोर्ट किया जा सकता है।</string>
     <string name="privacy_screen_open_source_title">ओपन सोर्स और लाइसेंस</string>
