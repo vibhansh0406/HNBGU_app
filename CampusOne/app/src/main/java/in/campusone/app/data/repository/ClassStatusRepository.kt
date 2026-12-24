@@ -111,7 +111,9 @@ class ClassStatusRepository @Inject constructor(
             return Result.failure(error)
         }
         return try {
-            dao.upsertAll(listOf(stored.toEntity()))
+            // Pass null: there is no pending snapshot to replace, so a newer
+            // local pending edit queued while the POST was in flight survives.
+            dao.upsertSyncedUnlessNewerPending(stored.toEntity(), expectedPendingCreatedAt = null)
             Result.success(Unit)
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -147,7 +149,12 @@ class ClassStatusRepository @Inject constructor(
                 continue
             }
             try {
-                dao.upsertAll(listOf(stored.toEntity()))
+                // Only replace the exact pending row that was posted; a newer
+                // pending edit for the same key must survive untouched.
+                dao.upsertSyncedUnlessNewerPending(
+                    item = stored.toEntity(),
+                    expectedPendingCreatedAt = row.createdAtMillis
+                )
                 succeeded++
             } catch (cancelled: CancellationException) {
                 throw cancelled

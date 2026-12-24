@@ -51,6 +51,9 @@ class ClassStatusRepositoryTest {
         override suspend fun pending(): List<ClassStatusEntity> =
             rows.value.filter { it.pendingSync }.sortedBy { it.createdAtMillis }
 
+        override suspend fun findForSlotDate(slotId: String, dateIso: String): ClassStatusEntity? =
+            rows.value.firstOrNull { it.slotId == slotId && it.dateIso == dateIso }
+
         var transactionalRefreshCalls = 0
 
         override suspend fun applyRefresh(
@@ -79,6 +82,7 @@ class ClassStatusRepositoryTest {
         val calls = mutableListOf<Pair<String, String>>()
         val published = mutableListOf<PublishCall>()
         var publishError: ((PublishCall) -> Exception?)? = null
+        var onPublish: (suspend (PublishCall) -> Unit)? = null
 
         override suspend fun fetchCurrent(sectionKey: String, dateIso: String): List<ClassStatus> {
             calls.add(sectionKey to dateIso)
@@ -104,6 +108,7 @@ class ClassStatusRepositoryTest {
                 note = note
             )
             published.add(call)
+            onPublish?.invoke(call)
             publishError?.invoke(call)?.let { throw it }
             return ClassStatus(
                 id = "remote-published-${published.size}",
@@ -645,5 +650,95 @@ class ClassStatusRepositoryTest {
         assertTrue(thrown is CancellationException)
         assertEquals(1, remote.published.size)
         assertEquals(listOf(pending), dao.pending())
+    }
+
+    @Test
+    fun flushPendingDoesNotClobberNewerPendingEditQueuedWhilePosting() = runTest {
+        val dao = FakeClassStatusDao()
+        val pendingA = entity(
+            id = "local-a",
+            slotId = "slot-1",
+            status = "CANCELLED",
+            note = "first edit",
+            createdAtMillis = 1_000L,
+            pendingSync = true
+        )
+        dao.rows.value = listOf(pendingA)
+        val newerPendingB = entity(
+            id = "local-b",
+            slotId = "slot-1",
+            status = "DELAYED",
+            newStartTime = "11:00",
+            note = "newer edit",
+            createdAtMillis = 2_000L,
+            pendingSync = true
+        )
+        val remote = FakeClassStatusRemote()
+        remote.onPublish = { call ->
+            if (call.note == "first edit") {
+                // Simulates the CR publishing a newer edit while A's POST is in flight.
+                dao.upsertAll(listOf(newerPendingB))
+            }
+        }
+        val repository = ClassStatusRepository(dao, remote)
+
+        val flushed = repository.flushPending()
+
+        assertEquals(1, flushed)
+        assertEquals(1, remote.published.size)
+        val observed = repository.observe(sectionKey, date).first()
+        assertEquals(1, observed.size)
+        val survivor = observed.single()
+        assertEquals("local-b", survivor.id)
+        assertEquals(ClassStatusKind.DELAYED, survivor.kind)
+        assertEquals("11:00", survivor.newStartTime)
+        assertEquals("newer edit", survivor.note)
+        assertEquals(2_000L, survivor.createdAtMillis)
+        assertTrue(survivor.pendingSync)
+        assertEquals(listOf(newerPendingB), dao.pending())
+    }
+
+    @Test
+    fun publishSuccessDoesNotClobberNewerPendingEditQueuedWhilePosting() = runTest {
+        val dao = FakeClassStatusDao()
+        val newerPendingB = entity(
+            id = "local-b",
+            slotId = "slot-1",
+            status = "DELAYED",
+            newStartTime = "11:00",
+            note = "queued while online post was in flight",
+            createdAtMillis = 2_000L,
+            pendingSync = true
+        )
+        val remote = FakeClassStatusRemote()
+        remote.onPublish = { call ->
+            if (call.note == "online edit") {
+                dao.upsertAll(listOf(newerPendingB))
+            }
+        }
+        val repository = ClassStatusRepository(dao, remote)
+
+        val result = repository.publish(
+            sectionKey = sectionKey,
+            slotId = "slot-1",
+            date = date,
+            kind = ClassStatusKind.ROOM_CHANGED,
+            newRoom = "204",
+            newStartTime = null,
+            note = "online edit"
+        )
+
+        assertTrue(result.isSuccess)
+        assertEquals(1, remote.published.size)
+        val observed = repository.observe(sectionKey, date).first()
+        assertEquals(1, observed.size)
+        val survivor = observed.single()
+        assertEquals("local-b", survivor.id)
+        assertEquals(ClassStatusKind.DELAYED, survivor.kind)
+        assertEquals("11:00", survivor.newStartTime)
+        assertEquals("queued while online post was in flight", survivor.note)
+        assertEquals(2_000L, survivor.createdAtMillis)
+        assertTrue(survivor.pendingSync)
+        assertEquals(listOf(newerPendingB), dao.pending())
     }
 }
