@@ -192,6 +192,7 @@ class ClassStatusRepository @Inject constructor(
             newStartTime = newStartTime,
             note = note,
             createdBy = createdBy,
+            createdByName = createdByName,
             createdAtMillis = createdAtMillis,
             pendingSync = pendingSync
         )
@@ -207,6 +208,7 @@ class ClassStatusRepository @Inject constructor(
         newStartTime = newStartTime,
         note = note,
         createdBy = createdBy,
+        createdByName = createdByName,
         createdAtMillis = createdAtMillis,
         pendingSync = false
     )

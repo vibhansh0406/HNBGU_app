@@ -1647,7 +1647,7 @@ class SupabaseSyncRepository @Inject constructor(
             throw IllegalStateException("Class status sync requires a signed-in session")
         }
         val result = supabaseClient.from("class_status_current")
-            .select("id,section_key,slot_id,class_date,status,new_room,new_start_time,note,created_by,created_at")
+            .select("id,section_key,slot_id,class_date,status,new_room,new_start_time,note,created_by,created_at,created_by_name")
             .eq("section_key", sectionKey)
             .eq("class_date", dateIso)
             .execute()
@@ -1693,8 +1693,23 @@ class SupabaseSyncRepository @Inject constructor(
             throw SyncHttpException(result.statusCode)
         }
         val rows = result.data as? List<*> ?: emptyList<Any>()
-        return classStatusFromRow(rows.firstOrNull(), sectionKey, dateIso)
+        val stored = classStatusFromRow(rows.firstOrNull(), sectionKey, dateIso)
             ?: throw IllegalStateException("Class status publish returned no row")
+        // The insert representation comes from class_status_events, which has
+        // no joined display name. Resolve the signed-in publisher's own name
+        // for the local row; if the lookup fails, leave it null so the UI
+        // falls back to the generic label until the next refresh fills it.
+        if (!stored.createdByName.isNullOrBlank()) return stored
+        return stored.copy(createdByName = currentUserDisplayName(uid))
+    }
+
+    private suspend fun currentUserDisplayName(uid: String): String? = try {
+        val profile = downloadProfile(uid)
+        (profile?.get("full_name") as? String)?.trim()?.takeIf { it.isNotEmpty() }
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
     }
 
     private fun classStatusFromRow(
@@ -1720,6 +1735,7 @@ class SupabaseSyncRepository @Inject constructor(
             newStartTime = row["new_start_time"] as? String,
             note = row["note"] as? String,
             createdBy = row["created_by"] as? String ?: "",
+            createdByName = (row["created_by_name"] as? String)?.trim()?.takeIf { it.isNotEmpty() },
             createdAtMillis = createdAtMillis,
             pendingSync = false
         )

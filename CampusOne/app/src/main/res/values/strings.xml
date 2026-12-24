@@ -1365,7 +1365,7 @@
     <string name="class_status_note_label">Note (optional)</string>
     <string name="class_status_pending_sync">Pending sync</string>
     <string name="class_status_changed_by">Changed by %1$s</string>
-    <string name="class_status_changed_by_cr">Class representative</string>
+    <string name="class_status_changed_by_cr">Changed by a class representative</string>
     <string name="class_status_new_room_label">New room</string>
     <string name="class_status_new_time_label">New start time (HH:mm)</string>
     <string name="class_status_room_changed_option">Room changed</string>

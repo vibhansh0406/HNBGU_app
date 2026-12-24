@@ -22,6 +22,7 @@ data class ClassStatusEntity(
     val newStartTime: String? = null,
     val note: String? = null,
     val createdBy: String = "",
+    val createdByName: String? = null,
     val createdAtMillis: Long,
     val pendingSync: Boolean = false
 )
