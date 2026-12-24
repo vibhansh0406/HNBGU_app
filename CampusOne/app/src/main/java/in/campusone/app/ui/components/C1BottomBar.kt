@@ -70,10 +70,9 @@ data class C1NavDestination(
     val badgeCount: Int = 0
 )
 
-private val PillWidth = 64.dp
-private val PillHeight = 32.dp
 private val BarHeight = 68.dp
-private val PillTop = 10.dp
+private val BarPadding = 6.dp
+private val IndicatorHeight = BarHeight - BarPadding * 2
 
 /**
  * Floating liquid-glass navigation (Balanced Futurism). One indicator pill that travels between tabs on a spring
@@ -109,16 +108,18 @@ fun C1BottomBar(
             ) {
                 val reducedMotion = LocalReducedMotion.current
                 val slot = maxWidth / destinations.size
-                val pillWidth = minOf(PillWidth, slot - 4.dp).coerceAtLeast(0.dp)
-                val pillX by animateDpAsState(
-                    targetValue = slot * selectedIndex + (slot - pillWidth) / 2,
+                // Concentric: the indicator is inset by the same padding on every
+                // side, so its 28dp corners share centres with the bar's 34dp pill.
+                val indicatorWidth = (slot - BarPadding * 2).coerceAtLeast(0.dp)
+                val indicatorX by animateDpAsState(
+                    targetValue = slot * selectedIndex + (slot - indicatorWidth) / 2,
                     animationSpec = if (reducedMotion) androidx.compose.animation.core.snap() else C1Springs.snappy(),
-                    label = "navPillX"
+                    label = "navIndicatorX"
                 )
                 Box(
                     modifier = Modifier
-                        .offset { IntOffset(pillX.roundToPx(), PillTop.roundToPx()) }
-                        .size(pillWidth, PillHeight)
+                        .offset { IntOffset(indicatorX.roundToPx(), BarPadding.roundToPx()) }
+                        .size(indicatorWidth, IndicatorHeight)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.primaryContainer)
                 )
@@ -186,38 +187,32 @@ private fun RowScope.NavSlot(
                 role = Role.Tab,
                 onClick = onClick
             ),
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
-        Box(
-            modifier = Modifier
-                .padding(top = PillTop)
-                .height(PillHeight),
-            contentAlignment = Alignment.Center
-        ) {
-            BadgedBox(
-                badge = {
-                    if (destination.badgeCount > 0) {
-                        Badge {
-                            Text(
-                                text = if (destination.badgeCount > 9) "9+" else destination.badgeCount.toString(),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
+        BadgedBox(
+            badge = {
+                if (destination.badgeCount > 0) {
+                    Badge {
+                        Text(
+                            text = if (destination.badgeCount > 9) "9+" else destination.badgeCount.toString(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                 }
-            ) {
-                Icon(
-                    imageVector = if (selected) destination.selectedIcon else destination.unselectedIcon,
-                    contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier.graphicsLayer {
-                        scaleX = pop.value
-                        scaleY = pop.value
-                    }
-                )
             }
+        ) {
+            Icon(
+                imageVector = if (selected) destination.selectedIcon else destination.unselectedIcon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.graphicsLayer {
+                    scaleX = pop.value
+                    scaleY = pop.value
+                }
+            )
         }
         Text(
             text = destination.label,
@@ -225,7 +220,7 @@ private fun RowScope.NavSlot(
             color = labelColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 4.dp)
+            modifier = Modifier.padding(top = 2.dp)
         )
     }
 }
