@@ -1026,7 +1026,7 @@ private fun ReminderLeadTimeCard(
             }
             Spacer(modifier = Modifier.height(C1Spacing.sm))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                listOf(5, 10, 15, 30).forEach { mins ->
+                listOf(15, 30, 60).forEach { mins ->
                     `in`.campusone.app.ui.components.C1FilterChip(
                         selected = reminderLeadMinutes == mins,
                         onClick = { onUpdateReminderMinutes(mins) },

@@ -35,6 +35,7 @@ class UserPreferencesRepository @Inject constructor(
         val normalized = Regex("\"role\"\\s*:\\s*\"(?:TEACHER|CLUB_ADMIN)\"")
             .replace(raw, "\"role\":\"MODERATOR\"")
         return runCatching { json.decodeFromString<UserProfile>(normalized) }
+            .map { if (it.reminderLeadMinutes < 15) it.copy(reminderLeadMinutes = 15) else it }
             .getOrDefault(UserProfile())
     }
 
@@ -219,7 +220,7 @@ class UserPreferencesRepository @Inject constructor(
             val current = prefs[Keys.USER_PROFILE_JSON]?.let {
                 runCatching { json.decodeFromString<UserProfile>(it) }.getOrNull()
             } ?: UserProfile()
-            val updated = current.copy(reminderLeadMinutes = minutes.coerceIn(5, 60))
+            val updated = current.copy(reminderLeadMinutes = minutes.coerceIn(15, 60))
             prefs[Keys.USER_PROFILE_JSON] = json.encodeToString(updated)
             prefs[Keys.REMINDER_LEAD_MINS] = updated.reminderLeadMinutes
         }
