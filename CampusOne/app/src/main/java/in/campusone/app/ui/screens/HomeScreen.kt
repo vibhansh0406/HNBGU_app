@@ -38,6 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
@@ -118,8 +119,18 @@ fun HomeScreen(
     campusEvents: List<CampusEventEntity> = emptyList(),
     onOpenNotifications: () -> Unit = onOpenNotices,
     unreadNotifications: Int = 0,
-    lastSyncedAtMillis: Long = 0L
+    lastSyncedAtMillis: Long = 0L,
+    onStartClassStatusSync: () -> Unit = {},
+    onStopClassStatusSync: () -> Unit = {}
 ) {
+    // The next-class card shows the same status as the timetable, so it needs the
+    // same foreground refresh; otherwise a cancellation only appears after the
+    // student opens the timetable tab.
+    DisposableEffect(Unit) {
+        onStartClassStatusSync()
+        onDispose { onStopClassStatusSync() }
+    }
+
     val ws = windowSize
     val owner = LocalLifecycleOwner.current
     var now by remember { mutableStateOf(ZonedDateTime.now(HOME_CAMPUS_ZONE)) }

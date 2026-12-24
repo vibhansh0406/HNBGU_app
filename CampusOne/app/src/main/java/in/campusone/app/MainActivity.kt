@@ -730,7 +730,13 @@ fun CampusOneRoot(
                                 },
                                 onRetryRefresh = coreViewModel::refreshNotices,
                                 unreadNotifications = unreadNotifications,
-                                lastSyncedAtMillis = lastSyncedAtMillis
+                                lastSyncedAtMillis = lastSyncedAtMillis,
+                                onStartClassStatusSync = {
+                                    if (appConfig.featureClassStatus) {
+                                        coreViewModel.startClassStatusSync(coreState.profile.sectionKey)
+                                    }
+                                },
+                                onStopClassStatusSync = coreViewModel::stopClassStatusSync
                             )
                                 BottomNavTab.ATTENDANCE -> if (!appConfig.featureAttendance && !isStaff) {
                                     FeatureUnavailableScreen(stringResource(R.string.nav_attendance))
