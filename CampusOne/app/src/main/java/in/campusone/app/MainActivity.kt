@@ -112,6 +112,7 @@ import `in`.campusone.app.data.preferences.UserPreferencesRepository
 import `in`.campusone.app.data.remote.AuthManager
 import `in`.campusone.app.data.remote.SupabaseSession
 import `in`.campusone.app.data.repository.CoreCampusRepository
+import `in`.campusone.app.data.repository.NoticeBriefRepository
 import `in`.campusone.app.data.remote.SupabaseSyncRepository
 import `in`.campusone.app.data.sync.SyncStateStore
 import `in`.campusone.app.ui.components.C1BottomBar
@@ -166,6 +167,9 @@ class MainActivity : AppCompatActivity() {
 
     @Inject
     lateinit var syncStateStore: SyncStateStore
+
+    @Inject
+    lateinit var noticeBriefRepository: NoticeBriefRepository
 
     private val apkUpdateManager by lazy(LazyThreadSafetyMode.NONE) { ApkUpdateManager(applicationContext) }
 
@@ -770,6 +774,8 @@ fun CampusOneRoot(
                                 onPostNotice = coreViewModel::postNotice,
                                 onUploadNoticeAttachment = coreViewModel::uploadNoticeAttachment,
                                 onDownloadNoticeAttachment = coreViewModel::downloadNoticeAttachment,
+                                onGenerateNoticeBrief = { noticeBriefRepository.generate(it) },
+                                onLoadNoticeBrief = { noticeBriefRepository.cached(it) },
                                 dataRefreshError = noticesSyncError,
                                 onRetryRefresh = coreViewModel::refreshNotices,
                                 isRefreshing = noticesRefreshing,

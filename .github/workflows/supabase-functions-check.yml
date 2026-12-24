@@ -28,3 +28,4 @@ jobs:
           set -euo pipefail
           deno check supabase/functions/register-device-token/index.ts
           deno check supabase/functions/send-notification/index.ts
+          deno check supabase/functions/notice-brief/index.ts
