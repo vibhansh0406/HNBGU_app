@@ -67,6 +67,14 @@ export async function supabase(env, path, opts = {}) {
  */
 export async function guard(request, env) {
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return { error: failed() };
+  // Same-origin only. Browsers omit Origin on some same-origin form posts, so
+  // reject only an explicit foreign Origin rather than requiring one.
+  const origin = request.headers.get('origin');
+  const allowedOrigin =
+    origin === 'https://campusonehnbgu.pages.dev' ||
+    origin === 'http://localhost:8788' ||
+    origin === 'http://127.0.0.1:8788';
+  if (origin && !allowedOrigin) return { error: invalid() };
   const ip = request.headers.get('cf-connecting-ip') || 'unknown';
   if (rateLimited(ip)) {
     return { error: json({ status: 'error', message: 'Too many attempts. Please try again in a minute.' }, 429) };

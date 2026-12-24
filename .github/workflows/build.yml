@@ -235,3 +235,9 @@ jobs:
             adb install -r app/build/outputs/apk/release/app-release.apk
             adb shell pm path in.campusone.app
 
+      - name: Clean up signing and build secrets
+        if: always()
+        run: |
+          rm -f "$HOME/.android/campusone-release.jks" local.properties app/google-services.json
+          echo "Removed keystore and generated secret files."
+
