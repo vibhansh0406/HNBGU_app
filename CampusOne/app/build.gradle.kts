@@ -134,6 +134,9 @@ dependencies {
     // Google Sign-In
     implementation(libs.play.services.auth)
 
+    // Encrypted session storage
+    implementation(libs.androidx.security.crypto)
+
     // Firebase Cloud Messaging (Supabase remains the backend)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
