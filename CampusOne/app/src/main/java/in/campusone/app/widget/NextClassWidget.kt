@@ -38,10 +38,12 @@ class NextClassWidget : GlanceAppWidget() {
         // Worker updates this with real timetable via GlanceAppWidgetManager
         val slots = seedTimetable()
         val nextResult = TimetableEngine.findNextOrOngoingClass(slots, LocalDateTime.now())
+        // Resolved outside provideContent: Glance content lambdas have no Context in scope.
+        val noClassesLeft = context.getString(R.string.widget_no_classes_left)
 
         provideContent {
             GlanceTheme {
-                WidgetContent(nextResult = nextResult)
+                WidgetContent(nextResult = nextResult, noClassesLeft = noClassesLeft)
             }
         }
     }
@@ -64,7 +66,8 @@ class NextClassWidget : GlanceAppWidget() {
 
     @Composable
     private fun WidgetContent(
-        nextResult: `in`.campusone.app.domain.usecase.NextClassResult?
+        nextResult: `in`.campusone.app.domain.usecase.NextClassResult?,
+        noClassesLeft: String
     ) {
         Column(
             modifier = GlanceModifier
@@ -104,7 +107,7 @@ class NextClassWidget : GlanceAppWidget() {
                 )
             } else {
                 Text(
-                    text = context.getString(R.string.widget_no_classes_left),
+                    text = noClassesLeft,
                     style = TextStyle(
                         color = GlanceTheme.colors.onPrimaryContainer,
                         fontSize = 14.sp,

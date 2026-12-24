@@ -1352,4 +1352,8 @@
     <string name="widget_no_classes_left">No classes left today</string>
     <string name="adm_subject_credits">%1$s credits</string>
     <string name="adm_elective">Elective</string>
+    <string name="update_download_failed">Download failed (code %1$d). Please retry.</string>
+    <string name="update_verified">Verified official CampusOne APK.</string>
+    <string name="update_verify_failed">APK verification failed.</string>
+    <string name="update_install_start_failed">Could not start installation.</string>
 </resources>
