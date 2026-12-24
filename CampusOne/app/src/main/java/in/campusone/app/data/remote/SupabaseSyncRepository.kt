@@ -1083,6 +1083,28 @@ class SupabaseSyncRepository @Inject constructor(
         return result.data as? List<Map<String, Any>> ?: emptyList()
     }
 
+    suspend fun approveClubRemote(clubId: String): Boolean {
+        if (!isSyncedEnabled()) return false
+        val result = supabaseClient.from("clubs")
+            .eq("id", clubId)
+            .update(mapOf("is_approved" to true, "updated_at" to System.currentTimeMillis()))
+        return result.isSuccess
+    }
+
+    suspend fun uploadDirectorySuggestion(suggestion: Map<String, Any>): Boolean {
+        if (!isSyncedEnabled()) return false
+        val result = supabaseClient.from("directory_suggestions").upsert(suggestion)
+        return result.isSuccess
+    }
+
+    suspend fun updateDirectorySuggestion(id: String, values: Map<String, Any>): Boolean {
+        if (!isSyncedEnabled()) return false
+        val result = supabaseClient.from("directory_suggestions")
+            .eq("id", id)
+            .update(values)
+        return result.isSuccess
+    }
+
     suspend fun deleteLostFound(itemId: String): Boolean =
         adminModerateContent("LOST_FOUND", itemId, "DELETE")
 

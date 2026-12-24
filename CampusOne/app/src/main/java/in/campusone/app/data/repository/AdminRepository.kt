@@ -828,8 +828,10 @@ class AdminRepository @Inject constructor(
     suspend fun upsertClubs(items: List<ClubEntity>) =
         campusLifeDao.upsertClubs(items)
 
-    suspend fun approveClub(clubId: String) =
+    suspend fun approveClub(clubId: String) {
         campusLifeDao.approveClubByCr(clubId)
+        runCatching { supabaseSync.approveClubRemote(clubId) }
+    }
 
     suspend fun deleteClub(clubId: String) =
         campusLifeDao.deleteClub(clubId)
