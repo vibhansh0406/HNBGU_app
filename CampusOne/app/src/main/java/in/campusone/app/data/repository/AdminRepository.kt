@@ -828,9 +828,9 @@ class AdminRepository @Inject constructor(
     suspend fun upsertClubs(items: List<ClubEntity>) =
         campusLifeDao.upsertClubs(items)
 
-    suspend fun approveClub(clubId: String) {
+    suspend fun approveClub(clubId: String): Boolean {
         campusLifeDao.approveClubByCr(clubId)
-        runCatching { supabaseSync.approveClubRemote(clubId) }
+        return runCatching { supabaseSync.approveClubRemote(clubId) }.getOrDefault(false)
     }
 
     suspend fun deleteClub(clubId: String) =
@@ -870,9 +870,9 @@ class AdminRepository @Inject constructor(
         return supabaseSync.uploadEvents(item.collegeId, listOf(row))
     }
 
-    suspend fun approveEvent(eventId: String) {
+    suspend fun approveEvent(eventId: String): Boolean {
         campusLifeDao.approveEventByCr(eventId)
-        runCatching { supabaseSync.approveEventRemote(eventId) }
+        return runCatching { supabaseSync.approveEventRemote(eventId) }.getOrDefault(false)
     }
 
     suspend fun deleteEvent(eventId: String) =
