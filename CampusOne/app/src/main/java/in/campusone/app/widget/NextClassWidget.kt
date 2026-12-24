@@ -79,7 +79,7 @@ class NextClassWidget : GlanceAppWidget() {
                     style = TextStyle(
                         color = GlanceTheme.colors.onPrimaryContainer,
                         fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                 )
             }
@@ -90,7 +90,7 @@ class NextClassWidget : GlanceAppWidget() {
                     style = TextStyle(
                         color = GlanceTheme.colors.onPrimaryContainer,
                         fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                 )
                 Spacer(modifier = GlanceModifier.height(4.dp))

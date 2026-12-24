@@ -252,3 +252,9 @@ jobs:
             CampusOne/CampusOne-${{ inputs.release_tag || github.ref_name }}.apk
             CampusOne/CampusOne-${{ inputs.release_tag || github.ref_name }}.apk.sha256
             CampusOne/CampusOne-${{ inputs.release_tag || github.ref_name }}-manifest.txt
+
+      - name: Clean up signing and build secrets
+        if: always()
+        run: |
+          rm -f "$HOME/.android/campusone-release.jks" local.properties app/google-services.json
+          echo "Removed keystore and generated secret files."
