@@ -546,8 +546,8 @@ fun CampusOneRoot(
             Box(modifier = Modifier.widthIn(max = 760.dp).fillMaxSize()) {
                 OnboardingScreen(
                     initialEmail = signedInEmail,
-                    isOwner = CoreCampusRepository.OWNER_EMAIL.isNotBlank() &&
-                        signedInEmail.equals(CoreCampusRepository.OWNER_EMAIL, ignoreCase = true),
+                    isOwner = authSessionState?.user?.id == CoreCampusRepository.OWNER_UID ||
+                        coreState.profile.uid == CoreCampusRepository.OWNER_UID,
                     onCompleteSetup = { name, email, collegeName, courseId, courseName, semester, section, role ->
                         coreViewModel.completeOnboarding(
                             name, email, collegeName, courseId, courseName, semester, section, role

@@ -41,7 +41,7 @@ data class UserProfile(
     val semester: Int = 3,
     val section: String = "A",
     val targetAttendancePct: Int = 75,
-    val reminderLeadMinutes: Int = 10,
+    val reminderLeadMinutes: Int = 15,
     val syncAttendanceToCloud: Boolean = true,
     val assignedSectionKeys: List<String> = emptyList(),
     val selectedSubjectIds: List<String> = emptyList(),

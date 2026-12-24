@@ -71,7 +71,12 @@ class CoreCampusRepository @Inject constructor(
 ) {
 
     companion object {
-        const val OWNER_EMAIL = ""
+        /**
+         * Immutable owner identity from Supabase Auth. The same UUID is pinned
+         * in `supabase/schema.sql`; it is not a secret and cannot be spoofed
+         * because it comes from the verified session.
+         */
+        const val OWNER_UID = "b2b52ade-0fcc-4e1d-9c39-ca284789c960"
         private const val SYNC_THROTTLE_MILLIS = 60_000L
     }
 
@@ -127,7 +132,7 @@ class CoreCampusRepository @Inject constructor(
         // before resolving the role so an approved MODERATOR is never hydrated
         // locally as STUDENT and hidden from the Admin Panel.
         val remoteRole = (remote["role"] as? String).orEmpty().trim().uppercase()
-        val isOwner = (remote["email"] as? String)?.equals(OWNER_EMAIL, ignoreCase = true) == true
+        val isOwner = uid == OWNER_UID
         val role = when {
             isOwner || remoteRole == "SUPER_ADMIN" -> UserRole.ADMIN
             remoteRole == "TEACHER" || remoteRole == "CLUB_ADMIN" -> UserRole.MODERATOR

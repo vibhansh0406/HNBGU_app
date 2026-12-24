@@ -73,7 +73,7 @@ class CampusSyncAndReminderWorker @AssistedInject constructor(
         }
         val nextClass = TimetableEngine.findNextOrOngoingClass(slots, LocalDateTime.now())
         if (classRemindersEnabled && nextClass != null && !nextClass.isOngoing && nextClass.isToday) {
-            if (nextClass.minutesUntilStart in 1..profile.reminderLeadMinutes.toLong()) {
+            if (nextClass.minutesUntilStart in 1..profile.reminderLeadMinutes.coerceAtLeast(15).toLong()) {
                 sendNotification(
                     channelId = "campusone_class_reminders",
                     channelName = "Class Reminders",
