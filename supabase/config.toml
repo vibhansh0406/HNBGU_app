@@ -3,5 +3,8 @@ project_id = "eorgwoncslexxzauziwi"
 [functions.send-notification]
 verify_jwt = true
 
+[functions.notice-brief]
+verify_jwt = true
+
 [functions.send-test-notification]
 verify_jwt = true

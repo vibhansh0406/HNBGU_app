@@ -105,6 +105,16 @@
     <string name="notices_none_match">No notices match your filters</string>
     <string name="notices_none_match_hint">Try a different keyword or clear the filters.</string>
     <string name="notice_details">Notice details</string>
+    <string name="notice_brief_button">AI brief</string>
+    <string name="notice_brief_loading">Reading the notice…</string>
+    <string name="notice_brief_error">Could not generate a brief. Try again.</string>
+    <string name="notice_brief_title">AI brief</string>
+    <string name="notice_brief_deadlines">Deadlines</string>
+    <string name="notice_brief_eligibility">Eligibility</string>
+    <string name="notice_brief_action">What to do</string>
+    <string name="notice_brief_sources">Grounded in these lines</string>
+    <string name="notice_brief_disclaimer">AI-generated. Verify the original notice before acting.</string>
+    <string name="notice_brief_retry">Regenerate</string>
     <string name="notice_attachment">Attachment</string>
     <string name="open_attachment">Open attachment</string>
     <string name="attachment_unavailable">No app can open this attachment.</string>
@@ -1108,7 +1118,7 @@
     <string name="privacy_screen_device_title">What stays on your device</string>
     <string name="privacy_screen_device_body">Attendance logs, your timetable and cached notices are stored in a local database so core screens work offline. Offline copies of saved study resources stay on your device.</string>
     <string name="privacy_screen_cloud_title">What syncs with the cloud</string>
-    <string name="privacy_screen_cloud_body">When you sign in with Google, Supabase Authentication verifies your account. Your academic profile is stored in Supabase and can be restored on a new device. Section content such as notices, assignments and study resources (including uploaded PDFs) is stored in Supabase and synced when you are online. Push notifications use Firebase Cloud Messaging for eligible recipients, and on-device notice translation uses Google ML Kit. Public early-access and app-review forms also store the details you submit, plus IP address and user agent to prevent abuse; ask us to delete them using the support email below.</string>
+    <string name="privacy_screen_cloud_body">When you sign in with Google, Supabase Authentication verifies your account. Your academic profile is stored in Supabase and can be restored on a new device. Section content such as notices, assignments and study resources (including uploaded PDFs) is stored in Supabase and synced when you are online. Push notifications use Firebase Cloud Messaging for eligible recipients, and on-device notice translation uses Google ML Kit. Public early-access and app-review forms also store the details you submit, plus IP address and user agent to prevent abuse; ask us to delete them using the support email below. AI notice briefs send the notice text to a server-side AI provider; your account identity is not included.</string>
     <string name="privacy_screen_controls_title">Your choices and reports</string>
     <string name="privacy_screen_controls_body">You can update your academic profile and language in Settings. For questions, bugs or content reports, email %1$s. Inside the app, study resources, events and Lost &amp; Found items can be reported from their own actions.</string>
     <string name="privacy_screen_open_source_title">Open source &amp; license</string>

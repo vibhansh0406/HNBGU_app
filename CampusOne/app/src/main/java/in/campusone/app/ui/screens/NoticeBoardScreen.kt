@@ -109,6 +109,7 @@ import kotlinx.coroutines.withContext
 import `in`.campusone.app.R
 import `in`.campusone.app.domain.model.AttachmentType
 import `in`.campusone.app.domain.model.AudienceTarget
+import `in`.campusone.app.domain.model.NoticeBrief
 import `in`.campusone.app.domain.model.NoticeItem
 import `in`.campusone.app.domain.model.UserRole
 import `in`.campusone.app.ui.components.AudienceTargetingSelector
@@ -175,6 +176,10 @@ fun NoticeBoardScreen(
     ) -> Unit,
     onUploadNoticeAttachment: suspend (contentUri: String, mimeType: String) -> Result<String>,
     onDownloadNoticeAttachment: suspend (url: String) -> Result<ByteArray>,
+    onGenerateNoticeBrief: suspend (NoticeItem) -> Result<NoticeBrief> = {
+        Result.failure(IllegalStateException("AI brief is unavailable"))
+    },
+    onLoadNoticeBrief: suspend (NoticeItem) -> NoticeBrief? = { null },
     dataRefreshError: Boolean = false,
     onRetryRefresh: () -> Unit = {},
     focusNoticeId: String? = null,
@@ -260,7 +265,9 @@ fun NoticeBoardScreen(
                         onMarkUnread = onMarkNoticeUnread,
                         isSaved = openId in savedNoticeIds,
                         onToggleSaved = { onToggleSavedNotice(openId) },
-                        onDownloadAttachment = onDownloadNoticeAttachment
+                        onDownloadAttachment = onDownloadNoticeAttachment,
+                        onGenerateBrief = onGenerateNoticeBrief,
+                        onLoadBrief = onLoadNoticeBrief
                     )
                 }
             }
@@ -666,7 +673,9 @@ private fun NoticeDetail(
     onMarkUnread: (String) -> Unit,
     isSaved: Boolean,
     onToggleSaved: () -> Unit,
-    onDownloadAttachment: suspend (String) -> Result<ByteArray>
+    onDownloadAttachment: suspend (String) -> Result<ByteArray>,
+    onGenerateBrief: suspend (NoticeItem) -> Result<NoticeBrief>,
+    onLoadBrief: suspend (NoticeItem) -> NoticeBrief?
 ) {
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -693,6 +702,13 @@ private fun NoticeDetail(
     var pdfBytes by remember(notice.id, attachment) { mutableStateOf<ByteArray?>(null) }
     var pdfFailed by remember(notice.id, attachment) { mutableStateOf(false) }
     val pdfLoading = pdfRequested && pdfBytes == null
+    var brief by remember(notice.id, notice.body) { mutableStateOf<NoticeBrief?>(null) }
+    var briefLoading by remember(notice.id, notice.body) { mutableStateOf(false) }
+    var briefError by remember(notice.id, notice.body) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(notice.id, notice.body) {
+        brief = onLoadBrief(notice)
+    }
 
     // Keep the original key for verified university downloads and private Storage fallback.
     LaunchedEffect(notice.id, attachment, pdfRequested) {
@@ -803,6 +819,21 @@ private fun NoticeDetail(
                         body = excerpt,
                         sourceExcerpt = notice.isOfficial && notice.authorUid == "hnbgu-official-source"
                     )
+                    NoticeBriefSection(
+                        brief = brief,
+                        loading = briefLoading,
+                        error = briefError,
+                        onGenerate = {
+                            scope.launch {
+                                briefLoading = true
+                                briefError = null
+                                onGenerateBrief(notice)
+                                    .onSuccess { brief = it }
+                                    .onFailure { briefError = it.message ?: "AI brief failed" }
+                                briefLoading = false
+                            }
+                        }
+                    )
                     Text(
                         text = notice.authorName,
                         style = MaterialTheme.typography.labelLarge,
@@ -902,6 +933,96 @@ private fun NoticeDetail(
             title = notice.title,
             onDismiss = { pdfRequested = false; pdfBytes = null }
         )
+    }
+}
+
+@Composable
+private fun NoticeBriefSection(
+    brief: NoticeBrief?,
+    loading: Boolean,
+    error: String?,
+    onGenerate: () -> Unit
+) {
+    if (brief == null) {
+        Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+            C1Button(
+                text = stringResource(
+                    if (loading) R.string.notice_brief_loading else R.string.notice_brief_button
+                ),
+                onClick = onGenerate,
+                enabled = !loading,
+                intent = C1ButtonIntent.OUTLINED
+            )
+            if (error != null) {
+                Text(
+                    text = stringResource(R.string.notice_brief_error),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+        }
+        return
+    }
+    C1SurfaceCard(containerColor = MaterialTheme.colorScheme.surfaceVariant) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
+        ) {
+            Text(
+                text = stringResource(R.string.notice_brief_title),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(text = brief.summary, style = MaterialTheme.typography.bodyMedium)
+            if (brief.deadlines.isNotEmpty()) {
+                Text(
+                    text = stringResource(R.string.notice_brief_deadlines),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                brief.deadlines.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
+            }
+            if (brief.eligibility.isNotEmpty()) {
+                Text(
+                    text = stringResource(R.string.notice_brief_eligibility),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                brief.eligibility.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
+            }
+            if (brief.action.isNotBlank()) {
+                Text(
+                    text = stringResource(R.string.notice_brief_action),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(brief.action, style = MaterialTheme.typography.bodySmall)
+            }
+            if (brief.citations.isNotEmpty()) {
+                Text(
+                    text = stringResource(R.string.notice_brief_sources),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                brief.citations.forEach {
+                    Text(
+                        text = "“$it”",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Text(
+                text = stringResource(R.string.notice_brief_disclaimer),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            C1Button(
+                text = stringResource(R.string.notice_brief_retry),
+                onClick = onGenerate,
+                enabled = !loading,
+                intent = C1ButtonIntent.GHOST
+            )
+        }
     }
 }
 

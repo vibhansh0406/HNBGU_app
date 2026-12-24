@@ -83,7 +83,17 @@ class UserPreferencesRepository @Inject constructor(
             prefs.remove(Keys.PENDING_ATTENDANCE_DELETES)
             prefs.remove(Keys.LAST_TIMETABLE_SYNC)
             prefs.remove(Keys.LAST_NOTICE_SYNC)
+            prefs.asMap().keys
+                .filter { it.name.startsWith("notice_brief_") }
+                .forEach { prefs.remove(it) }
         }
+    }
+
+    suspend fun noticeBrief(key: String): String? =
+        context.dataStore.data.first()[stringPreferencesKey("notice_brief_$key")]
+
+    suspend fun saveNoticeBrief(key: String, value: String) {
+        context.dataStore.edit { it[stringPreferencesKey("notice_brief_$key")] = value }
     }
 
     val userProfile: Flow<UserProfile> = context.dataStore.data.map { prefs ->
