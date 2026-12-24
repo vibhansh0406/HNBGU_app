@@ -11,7 +11,7 @@
     <string name="nav_study">अध्ययन</string>
     <string name="nav_more">अध्ययन व कैम्पस</string>
 
-    <!-- Onboarding & Auth -->
+    <!-- Onboarding &amp; Auth -->
     <string name="welcome_title">CampusOne में आपका स्वागत है</string>
     <string name="welcome_subtitle">एचएनबी गढ़वाल विश्वविद्यालय और भारतीय कॉलेजों के लिए निर्मित। ऑफ़लाइन भी चलता है।</string>
     <string name="sign_in_google">Google के साथ जारी रखें</string>
@@ -59,7 +59,7 @@
     <string name="attendance_required">आवश्यक: %1$d%%</string>
     <string name="attendance_classes_attended">%2$d में से %1$d कक्षाएं उपस्थित</string>
 
-    <!-- Timetable & Widget -->
+    <!-- Timetable &amp; Widget -->
     <string name="timetable_today">आज की समय-सारणी</string>
     <string name="timetable_today_glance">आज एक नज़र में</string>
     <string name="timetable_weekly">साप्ताहिक समय-सारणी</string>
@@ -896,7 +896,7 @@
     <string name="onboarding_academic_saved_note">अकादमिक विवरण आपकी कैंपस प्रोफ़ाइल में सहेजे जाते हैं। रिमाइंडर और ऑफ़लाइन-स्टोरेज प्राथमिकताएँ बाद में सेटिंग्स में बदली जा सकती हैं।</string>
 
     <!-- ===== Added: strings_campus_extra_hi ===== -->
-<!-- Campus & Community overview -->
+<!-- Campus &amp; Community overview -->
     <string name="campus_hub_title">कैम्पस और समुदाय</string>
     <string name="campus_hub_subtitle">बिरला और चौरास कैम्पस जीवन व सुविधाएँ</string>
     <string name="campus_hub_hero_title">आपका कैम्पस, जुड़ा हुआ</string>
@@ -936,7 +936,7 @@
     <string name="campus_badge_lost_upper">खोया</string>
     <string name="campus_badge_priority">प्राथमिकता</string>
 
-    <!-- Events & Clubs -->
+    <!-- Events &amp; Clubs -->
     <string name="campus_events_subtitle">सत्यापित छात्र गतिविधियाँ और पंजीकृत समितियाँ</string>
     <string name="campus_create_event">कार्यक्रम बनाएँ</string>
     <string name="campus_events_search_hint">कार्यक्रम, समितियाँ या स्थान खोजें</string>
@@ -972,7 +972,7 @@
     <string name="campus_club_joined">जुड़े हुए</string>
     <string name="campus_club_join">समिति से जुड़ें</string>
 
-    <!-- Lost & Found -->
+    <!-- Lost &amp; Found -->
     <string name="campus_report_item">वस्तु की रिपोर्ट करें</string>
     <string name="campus_privacy_title">निजी संपर्क प्रोटोकॉल</string>
     <string name="campus_privacy_body">आपकी संपर्क जानकारी केवल तब साझा की जाती है जब वस्तु पोस्ट करने वाला दावा अनुरोध स्वीकार करता है।</string>
@@ -1059,7 +1059,7 @@
     <string name="audience_semester_option">सेमेस्टर %1$d</string>
     <string name="audience_section_option">सेक्शन %1$s</string>
 
-    <!-- Privacy & open source screen -->
+    <!-- Privacy &amp; open source screen -->
     <string name="privacy_screen_title">गोपनीयता और ओपन सोर्स</string>
     <string name="privacy_screen_intro">CampusOne एक स्वतंत्र छात्र प्रोजेक्ट है। इसमें कोई विज्ञापन या ट्रैकर नहीं हैं और आपका डेटा बेचा नहीं जाता। सोर्स कोड MIT लाइसेंस के तहत ओपन है।</string>
     <string name="privacy_screen_device_title">आपके डिवाइस पर क्या रहता है</string>
@@ -1132,4 +1132,64 @@
     <string name="lost_found_empty_hint">खोई और मिली वस्तुएँ यहाँ दिखेंगी।</string>
     <string name="directory_empty_title">कोई संपर्क नहीं मिला</string>
     <string name="directory_empty_hint">कोई अन्य श्रेणी या खोज शब्द आज़माएँ। आधिकारिक HNBGU लिंक ऊपर हैं।</string>
+    <string name="campus_events_title">इवेंट्स और क्लब</string>
+    <string name="campus_event_create">इवेंट बनाएँ</string>
+    <string name="campus_events_empty_title">कोई आगामी इवेंट नहीं</string>
+    <string name="campus_events_empty_hint">प्रकाशित होने पर इवेंट यहाँ दिखेंगे।</string>
+    <string name="campus_clubs_empty_title">अभी कोई क्लब नहीं</string>
+    <string name="campus_clubs_empty_hint">स्वीकृति के बाद क्लब यहाँ दिखेंगे।</string>
+    <string name="campus_event_propose">इवेंट प्रस्तावित करें</string>
+    <string name="campus_field_category_examples">श्रेणी (TECH/CULTURAL/SPORTS)</string>
+    <string name="campus_claims_header">आपकी वस्तुओं के दावे</string>
+    <string name="campus_claim_accept">स्वीकार करें और संपर्क साझा करें</string>
+    <string name="campus_claim_action">मुझे मिला / दावा करें</string>
+    <string name="campus_field_item_title">वस्तु का शीर्षक</string>
+    <string name="campus_field_location">स्थान</string>
+    <string name="campus_field_contact_private">पसंदीदा संपर्क (निजी रहेगा)</string>
+    <string name="campus_claim_message_label">संदेश (स्वामित्व का प्रमाण मदद करता है)</string>
+    <string name="campus_directory_search">नाम / विभाग खोजें</string>
+    <string name="campus_action_call">कॉल करें</string>
+    <string name="campus_action_email">ईमेल करें</string>
+    <string name="campus_field_proposed_change">प्रस्तावित बदलाव</string>
+    <string name="study_note_optional">नोट (वैकल्पिक)</string>
+    <string name="study_upload_cd">नोट्स या PYQ अपलोड करें</string>
+    <string name="study_search_hint">विषय, टॉपिक, वर्ष या यूनिट से खोजें...</string>
+    <string name="study_sort_newest">नए पहले</string>
+    <string name="study_offline_vault">ऑफ़लाइन वॉल्ट</string>
+    <string name="study_review_remove">हटाएँ</string>
+    <string name="study_review_keep">रखें</string>
+    <string name="study_pinned_cd">पिन किया गया संसाधन</string>
+    <string name="study_upvote_cd">अपवोट</string>
+    <string name="study_report_abuse_cd">दुरुपयोग की रिपोर्ट करें</string>
+    <string name="study_field_subject_code">विषय कोड</string>
+    <string name="study_field_year">वर्ष</string>
+    <string name="study_field_subject_name">विषय का नाम</string>
+    <string name="study_field_document_title">दस्तावेज़ शीर्षक</string>
+    <string name="study_pick_file">फ़ाइल / गैलरी छवि चुनें</string>
+    <string name="study_start_upload">अपलोड शुरू करें</string>
+    <string name="study_pdf_no_content">कोई सामग्री नहीं</string>
+    <string name="study_pdf_prev">पिछला</string>
+    <string name="study_pdf_reset_zoom">ज़ूम रीसेट करें</string>
+    <string name="study_task_search_hint">कार्य, विषय या टॉपिक खोजें...</string>
+    <string name="study_task_completion">पूर्णता</string>
+    <string name="study_syllabus_subject_wise">विषय-वार सिलेबस</string>
+    <string name="study_field_exam_date">परीक्षा तिथि</string>
+    <string name="study_field_time_slot">समय</string>
+    <string name="study_field_exam_venue">परीक्षा कक्ष / स्थान</string>
+    <string name="study_save_exam">परीक्षा सहेजें</string>
+    <string name="study_field_unit_header">यूनिट शीर्षक</string>
+    <string name="study_field_syllabus_topics">सिलेबस टॉपिक</string>
+    <string name="study_add_topic">टॉपिक जोड़ें</string>
+    <string name="campus_events_going_label">जा रहे हैं (%1$d)</string>
+    <string name="campus_events_interested_label">रुचि है (%1$d)</string>
+    <string name="campus_claim_request_from">%1$s आपसे संपर्क करना चाहते हैं</string>
+    <string name="campus_contact_title">%1$s से संपर्क करें</string>
+    <string name="campus_claim_privacy_note">जब तक %1$s आपका अनुरोध स्वीकार नहीं करते, आपका संपर्क विवरण निजी रहता है।</string>
+    <string name="study_review_queue">सामग्री समीक्षा कतार (%1$d)</string>
+    <string name="study_review_status">रिपोर्ट: %1$d · स्थिति: %2$s</string>
+    <string name="study_review_hidden">छिपा हुआ</string>
+    <string name="study_review_flagged">फ़्लैग किया गया</string>
+    <string name="study_upload_progress">अपलोड %1$s (%2$d%%)</string>
+    <string name="study_resource_meta">सेम %1$d · %2$s (%3$s) · %4$s द्वारा</string>
+    <string name="study_pdf_meta">%1$s · %2$s (%3$s) · ज़ूम करने के लिए पिंच करें (%4$s)</string>
 </resources>
