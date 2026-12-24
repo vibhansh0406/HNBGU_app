@@ -1356,4 +1356,5 @@
     <string name="update_verified">Verified official CampusOne APK.</string>
     <string name="update_verify_failed">APK verification failed.</string>
     <string name="update_install_start_failed">Could not start installation.</string>
+    <string name="update_install_failed">Android could not complete the installation (status %1$d).</string>
 </resources>
