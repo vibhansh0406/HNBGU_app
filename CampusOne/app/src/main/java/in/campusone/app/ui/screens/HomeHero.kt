@@ -150,22 +150,33 @@ fun NextClassHero(
                 if (next != null) {
                     Text(next.slot.subjectName, style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold, color = ink, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    val nextStatus = uiState.todayClassStatuses[next.slot.id]
+                        ?.takeIf { it.kind != ClassStatusKind.CANCELLED }
+                    val delayedTime = nextStatus?.takeIf { it.kind == ClassStatusKind.DELAYED }
+                        ?.newStartTime?.takeIf { it.isNotBlank() }
+                    val effectiveRoom = if (nextStatus?.kind == ClassStatusKind.ROOM_CHANGED) {
+                        nextStatus.newRoom?.takeIf { it.isNotBlank() } ?: next.slot.roomNumber
+                    } else {
+                        next.slot.roomNumber
+                    }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.lg),
                         verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
                             Icon(Icons.Default.Schedule, null, tint = ink, modifier = Modifier.size(18.dp))
-                            Text(stringResource(R.string.att2_time_range, next.slot.startTime, next.slot.endTime),
-                                style = MaterialTheme.typography.titleMedium, color = ink)
+                            Text(
+                                delayedTime
+                                    ?: stringResource(R.string.att2_time_range, next.slot.startTime, next.slot.endTime),
+                                style = MaterialTheme.typography.titleMedium, color = ink
+                            )
                         }
-                        if (next.slot.roomNumber.isNotBlank()) {
+                        if (effectiveRoom.isNotBlank()) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
                                 Icon(Icons.Default.Place, null, tint = ink, modifier = Modifier.size(18.dp))
-                                Text(next.slot.roomNumber, style = MaterialTheme.typography.titleMedium, color = ink)
+                                Text(effectiveRoom, style = MaterialTheme.typography.titleMedium, color = ink)
                             }
                         }
                     }
-                    val nextStatus = uiState.todayClassStatuses[next.slot.id]
-                    if (nextStatus != null && nextStatus.kind != ClassStatusKind.CANCELLED) {
+                    if (nextStatus != null) {
                         ClassStatusChips(
                             status = nextStatus,
                             fallbackRoom = next.slot.roomNumber,

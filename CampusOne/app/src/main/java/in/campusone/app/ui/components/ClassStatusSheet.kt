@@ -88,9 +88,6 @@ fun ClassStatusChips(
  *
  * [onSelect] publishes the choice and returns whether it reached the server,
  * was queued locally for later sync, or failed without being queued.
- * [changedByLabel] is the display name for the current publisher when it is
- * the signed-in user; otherwise the generic class-representative label is
- * used so a raw auth id is never shown.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -98,7 +95,6 @@ fun ClassStatusSheet(
     status: ClassStatus?,
     onSelect: suspend (ClassStatusKind, String?, String?, String?) -> ClassStatusPublishOutcome,
     onDismiss: () -> Unit,
-    changedByLabel: String? = null,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var publishing by remember { mutableStateOf(false) }
@@ -110,7 +106,6 @@ fun ClassStatusSheet(
             status = status,
             onSelect = onSelect,
             onDismiss = onDismiss,
-            changedByLabel = changedByLabel,
             onPublishingChange = { publishing = it },
         )
     }
@@ -122,7 +117,6 @@ internal fun ClassStatusSheetContent(
     status: ClassStatus?,
     onSelect: suspend (ClassStatusKind, String?, String?, String?) -> ClassStatusPublishOutcome,
     onDismiss: () -> Unit,
-    changedByLabel: String? = null,
     onPublishingChange: (Boolean) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
@@ -171,12 +165,14 @@ internal fun ClassStatusSheetContent(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                if (status.createdBy.isNotBlank()) {
+                if (status.createdBy.isNotBlank() || !status.createdByName.isNullOrBlank()) {
+                    val publisher = status.createdByName?.trim().orEmpty()
                     Text(
-                        text = stringResource(
-                            R.string.class_status_changed_by,
-                            changedByLabel ?: stringResource(R.string.class_status_changed_by_cr),
-                        ),
+                        text = if (publisher.isNotEmpty()) {
+                            stringResource(R.string.class_status_changed_by, publisher)
+                        } else {
+                            stringResource(R.string.class_status_changed_by_cr)
+                        },
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

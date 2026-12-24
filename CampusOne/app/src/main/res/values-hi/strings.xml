@@ -1348,7 +1348,7 @@
     <string name="class_status_note_label">नोट (वैकल्पिक)</string>
     <string name="class_status_pending_sync">सिंक बाकी है</string>
     <string name="class_status_changed_by">%1$s द्वारा बदला गया</string>
-    <string name="class_status_changed_by_cr">क्लास प्रतिनिधि</string>
+    <string name="class_status_changed_by_cr">क्लास प्रतिनिधि द्वारा बदला गया</string>
     <string name="class_status_new_room_label">नया कमरा</string>
     <string name="class_status_new_time_label">नया शुरू समय (HH:mm)</string>
     <string name="class_status_room_changed_option">कमरा बदला</string>

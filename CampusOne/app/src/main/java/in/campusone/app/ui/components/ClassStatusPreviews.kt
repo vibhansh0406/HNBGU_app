@@ -39,6 +39,7 @@ private fun previewStatus(kind: ClassStatusKind) = ClassStatus(
     newRoom = if (kind == ClassStatusKind.ROOM_CHANGED) "Lab 2" else null,
     newStartTime = if (kind == ClassStatusKind.DELAYED) "10:30" else null,
     createdBy = "preview-publisher",
+    createdByName = "A. Rawat",
     createdAtMillis = 1L
 )
 

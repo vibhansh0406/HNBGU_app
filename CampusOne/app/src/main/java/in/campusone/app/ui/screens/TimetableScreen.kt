@@ -411,20 +411,12 @@ fun TimetableScreen(
 
     val sheetSlot = statusSheetSlot
     if (sheetSlot != null && canPublishStatus && sheetSlot.dayOfWeek == today.dayOfWeek.value) {
-        val sheetStatus = uiState.todayClassStatuses[sheetSlot.id]
-        val changedByLabel = when {
-            sheetStatus == null || sheetStatus.createdBy.isBlank() -> null
-            sheetStatus.createdBy == uiState.profile.uid && uiState.profile.name.isNotBlank() ->
-                uiState.profile.name
-            else -> stringResource(R.string.class_status_changed_by_cr)
-        }
         ClassStatusSheet(
-            status = sheetStatus,
+            status = uiState.todayClassStatuses[sheetSlot.id],
             onSelect = { kind, newRoom, newStartTime, note ->
                 onPublishClassStatus(sheetSlot.id, kind, newRoom, newStartTime, note)
             },
-            onDismiss = { statusSheetSlot = null },
-            changedByLabel = changedByLabel
+            onDismiss = { statusSheetSlot = null }
         )
     }
 }

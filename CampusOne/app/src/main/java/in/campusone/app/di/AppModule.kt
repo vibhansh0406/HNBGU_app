@@ -199,6 +199,7 @@ object AppModule {
                     `newStartTime` TEXT,
                     `note` TEXT,
                     `createdBy` TEXT NOT NULL,
+                    `createdByName` TEXT,
                     `createdAtMillis` INTEGER NOT NULL,
                     `pendingSync` INTEGER NOT NULL,
                     PRIMARY KEY(`slotId`, `dateIso`)

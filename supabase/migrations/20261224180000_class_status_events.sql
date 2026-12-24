@@ -20,21 +20,46 @@ create table if not exists public.class_status_events (
 create index if not exists class_status_lookup_idx
   on public.class_status_events (section_key, class_date, slot_id, created_at desc);
 
+-- Resolves the publisher's display name for the read view. The view is
+-- security_invoker, and profiles RLS only lets a student read their own row,
+-- so the view calls this narrow SECURITY DEFINER helper to show who changed
+-- the class without opening up the rest of profiles.
+create or replace function public.campusone_class_status_creator_name(p_uid uuid)
+returns text
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(nullif(btrim(p.full_name), ''), '')
+  from public.profiles p
+  where p.id = p_uid;
+$$;
+
+revoke all on function public.campusone_class_status_creator_name(uuid) from public;
+grant execute on function public.campusone_class_status_creator_name(uuid) to anon, authenticated;
+
 create or replace view public.class_status_current
 with (security_invoker = true) as
-  select distinct on (section_key, class_date, slot_id)
-    id,
-    section_key,
-    slot_id,
-    class_date,
-    status,
-    new_room,
-    new_start_time,
-    note,
-    created_by,
-    created_at
-  from public.class_status_events
-  order by section_key, class_date, slot_id, created_at desc;
+  select distinct on (e.section_key, e.class_date, e.slot_id)
+    e.id,
+    e.section_key,
+    e.slot_id,
+    e.class_date,
+    e.status,
+    e.new_room,
+    e.new_start_time,
+    e.note,
+    e.created_by,
+    e.created_at,
+    coalesce(
+      nullif(btrim(p.full_name), ''),
+      public.campusone_class_status_creator_name(e.created_by),
+      ''
+    ) as created_by_name
+  from public.class_status_events e
+  left join public.profiles p on p.id = e.created_by
+  order by e.section_key, e.class_date, e.slot_id, e.created_at desc;
 
 alter table public.class_status_events enable row level security;
 
