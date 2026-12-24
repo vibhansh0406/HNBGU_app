@@ -43,6 +43,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -50,6 +53,9 @@ import javax.inject.Inject
 
 /** Campus dates and times are always Asia/Kolkata, never the device zone. */
 private val CAMPUS_ZONE: ZoneId = ZoneId.of("Asia/Kolkata")
+
+/** How often an open class surface re-reads the section status. */
+private const val CLASS_STATUS_POLL_MILLIS = 15_000L
 
 data class SubjectWithInsight(
     val summary: SubjectAttendanceSummary,
@@ -95,6 +101,30 @@ class CoreViewModel @Inject constructor(
 
     private val _uiMessages = MutableSharedFlow<String>()
     val uiMessages = _uiMessages.asSharedFlow()
+
+    private var classStatusSyncJob: Job? = null
+
+    /**
+     * Keeps the section's class status fresh while a class surface is visible.
+     * Queued offline edits are flushed first so a reconnected CR's change lands
+     * before the refresh reads the server. Cancelled when the surface leaves the
+     * foreground; there is no background polling.
+     */
+    fun startClassStatusSync(sectionKey: String) {
+        if (sectionKey.isBlank() || classStatusSyncJob?.isActive == true) return
+        classStatusSyncJob = viewModelScope.launch {
+            while (isActive) {
+                classStatusRepository.flushPending()
+                classStatusRepository.refresh(sectionKey, LocalDate.now(CAMPUS_ZONE))
+                delay(CLASS_STATUS_POLL_MILLIS)
+            }
+        }
+    }
+
+    fun stopClassStatusSync() {
+        classStatusSyncJob?.cancel()
+        classStatusSyncJob = null
+    }
 
     private val _noticesSyncError = MutableStateFlow(false)
     val noticesSyncError: StateFlow<Boolean> = _noticesSyncError.asStateFlow()
