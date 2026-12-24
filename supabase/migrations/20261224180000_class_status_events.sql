@@ -49,8 +49,8 @@ create policy "campusone_insert_class_status_events" on public.class_status_even
     created_by = auth.uid()
     and public.campusone_has_permission('MANAGE_CLASS_STATUS')
     and (
-      public.campusone_is_admin()
-      or public.campusone_is_owner()
+      public.campusone_is_owner()
+      or public.campusone_caller_role() in ('ADMIN', 'MODERATOR')
       or section_key = public.campusone_own_section_key()
     )
   );
