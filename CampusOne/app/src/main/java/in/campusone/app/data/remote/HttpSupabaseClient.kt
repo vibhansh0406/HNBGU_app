@@ -1,6 +1,9 @@
 package `in`.campusone.app.data.remote
 
 import android.content.Context
+import android.content.SharedPreferences
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,7 +27,7 @@ import javax.inject.Singleton
 class SessionStore @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
-    private val prefs = context.getSharedPreferences("supabase_session", Context.MODE_PRIVATE)
+    private val prefs: SharedPreferences = createSessionPreferences(context)
     private val _session = MutableStateFlow(read())
     val session: StateFlow<SupabaseSession?> = _session.asStateFlow()
 
@@ -63,6 +66,57 @@ class SessionStore @Inject constructor(
                 avatarUrl = prefs.getString("user_avatar_url", null)
             )
         )
+    }
+
+    private companion object {
+        const val PREFS_NAME = "supabase_session"
+
+        /**
+         * Tokens are encrypted with a Keystore-backed master key. On upgrade
+         * from the old plain file, values are copied once and the plain file is
+         * cleared. If the Keystore is unavailable, the app falls back to plain
+         * private preferences so the user is not signed out.
+         */
+        fun createSessionPreferences(context: Context): SharedPreferences {
+            val plain = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val legacy = plain.all.toMap()
+            if (legacy.isNotEmpty()) plain.edit().clear().commit()
+            return try {
+                val masterKey = MasterKey.Builder(context)
+                    .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                    .build()
+                val encrypted = EncryptedSharedPreferences.create(
+                    context,
+                    PREFS_NAME,
+                    masterKey,
+                    EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                    EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+                )
+                if (legacy.isNotEmpty()) encrypted.edit().apply {
+                    legacy.forEach { (key, value) -> putValue(key, value) }
+                }.apply()
+                encrypted
+            } catch (_: Exception) {
+                if (legacy.isNotEmpty()) plain.edit().apply {
+                    legacy.forEach { (key, value) -> putValue(key, value) }
+                }.apply()
+                plain
+            }
+        }
+
+        fun SharedPreferences.Editor.putValue(key: String, value: Any?) {
+            when (value) {
+                is String -> putString(key, value)
+                is Long -> putLong(key, value)
+                is Int -> putInt(key, value)
+                is Boolean -> putBoolean(key, value)
+                is Float -> putFloat(key, value)
+                is Set<*> -> {
+                    @Suppress("UNCHECKED_CAST")
+                    putStringSet(key, value as Set<String>)
+                }
+            }
+        }
     }
 }
 
