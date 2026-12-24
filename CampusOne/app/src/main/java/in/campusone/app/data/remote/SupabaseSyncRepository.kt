@@ -1011,6 +1011,7 @@ class SupabaseSyncRepository @Inject constructor(
             .select("*")
             .eq("college_id", collegeId)
             .execute()
+        noteDownloadFailure(result)
         return result.data as? List<Map<String, Any>> ?: emptyList()
     }
 
@@ -1087,7 +1088,28 @@ class SupabaseSyncRepository @Inject constructor(
         if (!isSyncedEnabled()) return false
         val result = supabaseClient.from("clubs")
             .eq("id", clubId)
-            .update(mapOf("is_approved" to true, "updated_at" to System.currentTimeMillis()))
+            .update(
+                mapOf(
+                    "is_approved" to true,
+                    "is_flagged" to false,
+                    "updated_at" to System.currentTimeMillis()
+                )
+            )
+        return result.isSuccess
+    }
+
+    suspend fun approveEventRemote(eventId: String): Boolean {
+        if (!isSyncedEnabled()) return false
+        val result = supabaseClient.from("campus_events")
+            .eq("id", eventId)
+            .update(
+                mapOf(
+                    "is_approved" to true,
+                    "is_flagged" to false,
+                    "report_count" to 0,
+                    "updated_at" to System.currentTimeMillis()
+                )
+            )
         return result.isSuccess
     }
 
@@ -1166,6 +1188,7 @@ class SupabaseSyncRepository @Inject constructor(
             .select("*")
             .eq("college_id", collegeId)
             .execute()
+        noteDownloadFailure(result)
         return result.data as? List<Map<String, Any>> ?: emptyList()
     }
 

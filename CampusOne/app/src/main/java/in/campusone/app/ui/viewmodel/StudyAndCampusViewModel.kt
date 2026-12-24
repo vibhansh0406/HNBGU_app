@@ -574,7 +574,7 @@ class StudyAndCampusViewModel @Inject constructor(
             )
             if (res.isSuccess) {
                 _statusMessages.emit(
-                    if (isAutoApproved) "Event published."
+                    if (isAutoApproved) "Event saved."
                     else "Event submitted for Moderator approval."
                 )
             } else {

@@ -870,8 +870,10 @@ class AdminRepository @Inject constructor(
         return supabaseSync.uploadEvents(item.collegeId, listOf(row))
     }
 
-    suspend fun approveEvent(eventId: String) =
+    suspend fun approveEvent(eventId: String) {
         campusLifeDao.approveEventByCr(eventId)
+        runCatching { supabaseSync.approveEventRemote(eventId) }
+    }
 
     suspend fun deleteEvent(eventId: String) =
         campusLifeDao.deleteEvent(eventId)
