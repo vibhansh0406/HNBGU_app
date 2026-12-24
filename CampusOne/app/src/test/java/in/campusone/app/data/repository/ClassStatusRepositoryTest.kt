@@ -7,6 +7,7 @@ import `in`.campusone.app.domain.model.ClassStatusKind
 import `in`.campusone.app.domain.repository.ClassStatusRemote
 import java.io.IOException
 import java.time.LocalDate
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -49,16 +50,74 @@ class ClassStatusRepositoryTest {
 
         override suspend fun pending(): List<ClassStatusEntity> =
             rows.value.filter { it.pendingSync }.sortedBy { it.createdAtMillis }
+
+        var transactionalRefreshCalls = 0
+
+        override suspend fun applyRefresh(
+            sectionKey: String,
+            dateIso: String,
+            remoteRows: List<ClassStatusEntity>
+        ) {
+            transactionalRefreshCalls++
+            super<ClassStatusDao>.applyRefresh(sectionKey, dateIso, remoteRows)
+        }
     }
+
+    private data class PublishCall(
+        val sectionKey: String,
+        val slotId: String,
+        val dateIso: String,
+        val kind: ClassStatusKind,
+        val newRoom: String?,
+        val newStartTime: String?,
+        val note: String?
+    )
 
     private class FakeClassStatusRemote(
         var result: () -> List<ClassStatus> = { emptyList() }
     ) : ClassStatusRemote {
         val calls = mutableListOf<Pair<String, String>>()
+        val published = mutableListOf<PublishCall>()
+        var publishError: ((PublishCall) -> Exception?)? = null
 
         override suspend fun fetchCurrent(sectionKey: String, dateIso: String): List<ClassStatus> {
             calls.add(sectionKey to dateIso)
             return result()
+        }
+
+        override suspend fun publishClassStatus(
+            sectionKey: String,
+            slotId: String,
+            dateIso: String,
+            kind: ClassStatusKind,
+            newRoom: String?,
+            newStartTime: String?,
+            note: String?
+        ): ClassStatus {
+            val call = PublishCall(
+                sectionKey = sectionKey,
+                slotId = slotId,
+                dateIso = dateIso,
+                kind = kind,
+                newRoom = newRoom,
+                newStartTime = newStartTime,
+                note = note
+            )
+            published.add(call)
+            publishError?.invoke(call)?.let { throw it }
+            return ClassStatus(
+                id = "remote-published-${published.size}",
+                sectionKey = sectionKey,
+                slotId = slotId,
+                dateIso = dateIso,
+                kind = kind,
+                newRoom = newRoom,
+                newStartTime = newStartTime,
+                note = note,
+                createdBy = "cr-uid",
+                createdAtMillis = 9_000L + published.size,
+                pendingSync = false
+            )
         }
     }
 
@@ -245,5 +304,346 @@ class ClassStatusRepositoryTest {
         assertFalse(observed.single().pendingSync)
         // The pending row on the other date is untouched.
         assertEquals(listOf(pendingOnAnotherDate), dao.rows.value.filter { it.dateIso == "2026-12-23" })
+    }
+
+    @Test
+    fun refreshDeletesSyncedRowAbsentFromRemoteButKeepsPendingRowAbsentFromRemote() = runTest {
+        val dao = FakeClassStatusDao()
+        val staleSynced = entity(
+            id = "stale-1",
+            slotId = "slot-1",
+            status = "CANCELLED",
+            createdAtMillis = 500L,
+            pendingSync = false
+        )
+        val pendingAbsent = entity(
+            id = "local-2",
+            slotId = "slot-2",
+            status = "DELAYED",
+            newStartTime = "10:15",
+            createdAtMillis = 2_000L,
+            pendingSync = true
+        )
+        dao.rows.value = listOf(staleSynced, pendingAbsent)
+        // Remote has no row for either slot.
+        val remote = FakeClassStatusRemote { emptyList() }
+        val repository = ClassStatusRepository(dao, remote)
+
+        val result = repository.refresh(sectionKey, date)
+
+        assertTrue(result.isSuccess)
+        val observed = repository.observe(sectionKey, date).first()
+        assertEquals(listOf("slot-2"), observed.map { it.slotId })
+        val survivor = observed.single()
+        assertTrue(survivor.pendingSync)
+        assertEquals("local-2", survivor.id)
+        assertEquals(ClassStatusKind.DELAYED, survivor.kind)
+        assertEquals("10:15", survivor.newStartTime)
+        assertEquals(listOf(pendingAbsent), dao.rows.value)
+    }
+
+    @Test
+    fun refreshRunsThroughSingleTransactionalDaoMethodAndStillProtectsPending() = runTest {
+        val dao = FakeClassStatusDao()
+        val pending = entity(
+            id = "local-1",
+            slotId = "slot-1",
+            status = "DELAYED",
+            createdAtMillis = 2_000L,
+            pendingSync = true
+        )
+        dao.rows.value = listOf(pending)
+        val remote = FakeClassStatusRemote {
+            listOf(
+                ClassStatus(
+                    id = "remote-1",
+                    sectionKey = sectionKey,
+                    slotId = "slot-1",
+                    dateIso = dateIso,
+                    kind = ClassStatusKind.CANCELLED,
+                    createdBy = "other-cr",
+                    createdAtMillis = 3_000L
+                ),
+                ClassStatus(
+                    id = "remote-2",
+                    sectionKey = sectionKey,
+                    slotId = "slot-2",
+                    dateIso = dateIso,
+                    kind = ClassStatusKind.ROOM_CHANGED,
+                    newRoom = "301",
+                    createdBy = "cr-2",
+                    createdAtMillis = 2_500L
+                )
+            )
+        }
+        val repository = ClassStatusRepository(dao, remote)
+
+        val result = repository.refresh(sectionKey, date)
+
+        assertTrue(result.isSuccess)
+        // Repository must delegate the whole refresh atomically to the DAO
+        // transaction; calling pending/deleteSynced/upsertAll separately
+        // leaves this counter at zero.
+        assertEquals(1, dao.transactionalRefreshCalls)
+        val observed = repository.observe(sectionKey, date).first()
+        assertEquals(listOf("slot-1", "slot-2"), observed.map { it.slotId })
+        assertEquals("local-1", observed.first { it.slotId == "slot-1" }.id)
+        assertTrue(observed.first { it.slotId == "slot-1" }.pendingSync)
+        assertEquals("remote-2", observed.first { it.slotId == "slot-2" }.id)
+        assertFalse(observed.first { it.slotId == "slot-2" }.pendingSync)
+    }
+
+    @Test
+    fun publishWhenRemoteFailsQueuesPendingRowAndReturnsFailure() = runTest {
+        val dao = FakeClassStatusDao()
+        val remote = FakeClassStatusRemote()
+        remote.publishError = { IOException("offline") }
+        val repository = ClassStatusRepository(dao, remote)
+
+        val result = repository.publish(
+            sectionKey = sectionKey,
+            slotId = "slot-1",
+            date = date,
+            kind = ClassStatusKind.DELAYED,
+            newRoom = null,
+            newStartTime = "10:15",
+            note = "queued offline"
+        )
+
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull() is IOException)
+        assertEquals(
+            listOf(
+                PublishCall(
+                    sectionKey = sectionKey,
+                    slotId = "slot-1",
+                    dateIso = dateIso,
+                    kind = ClassStatusKind.DELAYED,
+                    newRoom = null,
+                    newStartTime = "10:15",
+                    note = "queued offline"
+                )
+            ),
+            remote.published
+        )
+        val observed = repository.observe(sectionKey, date).first()
+        assertEquals(1, observed.size)
+        val row = observed.single()
+        assertEquals(sectionKey, row.sectionKey)
+        assertEquals("slot-1", row.slotId)
+        assertEquals(dateIso, row.dateIso)
+        assertEquals(ClassStatusKind.DELAYED, row.kind)
+        assertEquals("10:15", row.newStartTime)
+        assertEquals("queued offline", row.note)
+        assertTrue(row.pendingSync)
+        assertEquals(1, dao.pending().size)
+    }
+
+    @Test
+    fun publishWhenRemoteSucceedsStoresSyncedRowWithoutDuplicate() = runTest {
+        val dao = FakeClassStatusDao()
+        // An older local row for the same slot must be replaced, not duplicated.
+        dao.rows.value = listOf(
+            entity(
+                id = "local-old",
+                slotId = "slot-1",
+                status = "DELAYED",
+                createdAtMillis = 500L,
+                pendingSync = true
+            )
+        )
+        val remote = FakeClassStatusRemote()
+        val repository = ClassStatusRepository(dao, remote)
+
+        val result = repository.publish(
+            sectionKey = sectionKey,
+            slotId = "slot-1",
+            date = date,
+            kind = ClassStatusKind.ROOM_CHANGED,
+            newRoom = "204",
+            newStartTime = null,
+            note = "Lab shifted"
+        )
+
+        assertTrue(result.isSuccess)
+        assertEquals(
+            listOf(
+                PublishCall(
+                    sectionKey = sectionKey,
+                    slotId = "slot-1",
+                    dateIso = dateIso,
+                    kind = ClassStatusKind.ROOM_CHANGED,
+                    newRoom = "204",
+                    newStartTime = null,
+                    note = "Lab shifted"
+                )
+            ),
+            remote.published
+        )
+        val observed = repository.observe(sectionKey, date).first()
+        assertEquals(1, observed.size)
+        val row = observed.single()
+        assertEquals("remote-published-1", row.id)
+        assertEquals("slot-1", row.slotId)
+        assertEquals(ClassStatusKind.ROOM_CHANGED, row.kind)
+        assertEquals("204", row.newRoom)
+        assertEquals("Lab shifted", row.note)
+        assertEquals("cr-uid", row.createdBy)
+        assertEquals(9_001L, row.createdAtMillis)
+        assertFalse(row.pendingSync)
+        assertTrue(dao.pending().isEmpty())
+    }
+
+    @Test
+    fun flushPendingPostsEachPendingRowOnceClearsFlagsAndSecondCallPostsNothing() = runTest {
+        val dao = FakeClassStatusDao()
+        val pendingCancelled = entity(
+            id = "local-1",
+            slotId = "slot-1",
+            status = "CANCELLED",
+            note = "class off",
+            createdAtMillis = 1_000L,
+            pendingSync = true
+        )
+        val pendingDelayed = entity(
+            id = "local-2",
+            slotId = "slot-2",
+            status = "DELAYED",
+            newStartTime = "10:15",
+            createdAtMillis = 2_000L,
+            pendingSync = true
+        )
+        val synced = entity(
+            id = "synced-3",
+            slotId = "slot-3",
+            status = "ROOM_CHANGED",
+            newRoom = "301",
+            createdAtMillis = 3_000L,
+            pendingSync = false
+        )
+        dao.rows.value = listOf(pendingDelayed, synced, pendingCancelled)
+        val remote = FakeClassStatusRemote()
+        val repository = ClassStatusRepository(dao, remote)
+
+        val first = repository.flushPending()
+
+        assertEquals(2, first)
+        assertEquals(
+            listOf(
+                PublishCall(sectionKey, "slot-1", dateIso, ClassStatusKind.CANCELLED, null, null, "class off"),
+                PublishCall(sectionKey, "slot-2", dateIso, ClassStatusKind.DELAYED, null, "10:15", null)
+            ),
+            remote.published
+        )
+        assertTrue(dao.pending().isEmpty())
+        val observed = repository.observe(sectionKey, date).first()
+        assertEquals(listOf("slot-1", "slot-2", "slot-3"), observed.map { it.slotId })
+        assertTrue(observed.none { it.pendingSync })
+        assertEquals("remote-published-1", observed.first { it.slotId == "slot-1" }.id)
+        assertEquals("remote-published-2", observed.first { it.slotId == "slot-2" }.id)
+        assertEquals("synced-3", observed.first { it.slotId == "slot-3" }.id)
+
+        val second = repository.flushPending()
+
+        assertEquals(0, second)
+        assertEquals(2, remote.published.size)
+    }
+
+    @Test
+    fun flushPendingKeepsFailedRowPendingWhilePostingTheRest() = runTest {
+        val dao = FakeClassStatusDao()
+        val failing = entity(
+            id = "local-1",
+            slotId = "slot-1",
+            status = "CANCELLED",
+            createdAtMillis = 1_000L,
+            pendingSync = true
+        )
+        val succeeding = entity(
+            id = "local-2",
+            slotId = "slot-2",
+            status = "ROOM_CHANGED",
+            newRoom = "204",
+            createdAtMillis = 2_000L,
+            pendingSync = true
+        )
+        dao.rows.value = listOf(failing, succeeding)
+        val remote = FakeClassStatusRemote()
+        remote.publishError = { call ->
+            if (call.slotId == "slot-1") IOException("still offline") else null
+        }
+        val repository = ClassStatusRepository(dao, remote)
+
+        val first = repository.flushPending()
+
+        assertEquals(1, first)
+        assertEquals(listOf("slot-1", "slot-2"), remote.published.map { it.slotId })
+        assertEquals(listOf("slot-1"), dao.pending().map { it.slotId })
+        val observed = repository.observe(sectionKey, date).first()
+        assertTrue(observed.first { it.slotId == "slot-1" }.pendingSync)
+        assertFalse(observed.first { it.slotId == "slot-2" }.pendingSync)
+
+        remote.publishError = null
+        val second = repository.flushPending()
+
+        assertEquals(1, second)
+        assertEquals(listOf("slot-1", "slot-2", "slot-1"), remote.published.map { it.slotId })
+        assertTrue(dao.pending().isEmpty())
+        assertTrue(repository.observe(sectionKey, date).first().none { it.pendingSync })
+    }
+
+    @Test
+    fun publishRethrowsCancellationWithoutQueueingPendingRow() = runTest {
+        val dao = FakeClassStatusDao()
+        val remote = FakeClassStatusRemote()
+        remote.publishError = { CancellationException("cancelled") }
+        val repository = ClassStatusRepository(dao, remote)
+
+        val thrown = try {
+            repository.publish(
+                sectionKey = sectionKey,
+                slotId = "slot-1",
+                date = date,
+                kind = ClassStatusKind.CANCELLED,
+                newRoom = null,
+                newStartTime = null,
+                note = null
+            )
+            null
+        } catch (cancelled: CancellationException) {
+            cancelled
+        }
+
+        assertTrue(thrown is CancellationException)
+        assertEquals(1, remote.published.size)
+        assertTrue(dao.rows.value.isEmpty())
+        assertTrue(dao.pending().isEmpty())
+    }
+
+    @Test
+    fun flushPendingRethrowsCancellationAndLeavesRowPending() = runTest {
+        val dao = FakeClassStatusDao()
+        val pending = entity(
+            id = "local-1",
+            slotId = "slot-1",
+            status = "CANCELLED",
+            createdAtMillis = 1_000L,
+            pendingSync = true
+        )
+        dao.rows.value = listOf(pending)
+        val remote = FakeClassStatusRemote()
+        remote.publishError = { CancellationException("cancelled") }
+        val repository = ClassStatusRepository(dao, remote)
+
+        val thrown = try {
+            repository.flushPending()
+            null
+        } catch (cancelled: CancellationException) {
+            cancelled
+        }
+
+        assertTrue(thrown is CancellationException)
+        assertEquals(1, remote.published.size)
+        assertEquals(listOf(pending), dao.pending())
     }
 }

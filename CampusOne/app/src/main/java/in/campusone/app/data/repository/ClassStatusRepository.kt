@@ -6,6 +6,7 @@ import `in`.campusone.app.domain.model.ClassStatus
 import `in`.campusone.app.domain.model.ClassStatusKind
 import `in`.campusone.app.domain.repository.ClassStatusRemote
 import java.time.LocalDate
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -28,8 +29,10 @@ class ClassStatusRepository @Inject constructor(
      *
      * Offline-first: a fetch failure returns `Result.failure` without touching
      * the cached rows. Locally queued rows (`pendingSync = true`) are never
-     * overwritten or deleted by a refresh: `upsertAll` uses REPLACE, so remote
-     * rows sharing a pending `(slotId, dateIso)` key are skipped.
+     * overwritten or deleted by a refresh: the pending-key filter, synced-row
+     * delete and REPLACE upsert run in one Room transaction on
+     * [ClassStatusDao.applyRefresh], so a concurrent publish cannot land
+     * between the filter and the upsert.
      */
     suspend fun refresh(sectionKey: String, date: LocalDate): Result<Unit> {
         val dateIso = date.toString()
@@ -41,18 +44,118 @@ class ClassStatusRepository @Inject constructor(
             return Result.failure(error)
         }
         return try {
-            val pendingKeys = dao.pending().map { it.slotId to it.dateIso }.toSet()
-            dao.deleteSynced(sectionKey, dateIso)
-            val fresh = remoteRows
-                .filter { (it.slotId to it.dateIso) !in pendingKeys }
-                .map { it.toEntity() }
-            if (fresh.isNotEmpty()) dao.upsertAll(fresh)
+            dao.applyRefresh(
+                sectionKey = sectionKey,
+                dateIso = dateIso,
+                remoteRows = remoteRows.map { it.toEntity() }
+            )
             Result.success(Unit)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
             Result.failure(error)
         }
+    }
+
+    /**
+     * Publishes a CR status change for one class instance.
+     *
+     * Online: posts to `class_status_events` and stores the server row with
+     * `pendingSync = false`. Offline or on any remote failure: queues the change
+     * locally with `pendingSync = true` and returns `Result.failure`.
+     * Cancellation is re-thrown, never queued as a failed publish.
+     */
+    suspend fun publish(
+        sectionKey: String,
+        slotId: String,
+        date: LocalDate,
+        kind: ClassStatusKind,
+        newRoom: String? = null,
+        newStartTime: String? = null,
+        note: String? = null
+    ): Result<Unit> {
+        val dateIso = date.toString()
+        val stored = try {
+            remote.publishClassStatus(
+                sectionKey = sectionKey,
+                slotId = slotId,
+                dateIso = dateIso,
+                kind = kind,
+                newRoom = newRoom,
+                newStartTime = newStartTime,
+                note = note
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            val pending = ClassStatusEntity(
+                id = UUID.randomUUID().toString(),
+                sectionKey = sectionKey,
+                slotId = slotId,
+                dateIso = dateIso,
+                status = kind.name,
+                newRoom = newRoom,
+                newStartTime = newStartTime,
+                note = note,
+                createdBy = "",
+                createdAtMillis = System.currentTimeMillis(),
+                pendingSync = true
+            )
+            try {
+                dao.upsertAll(listOf(pending))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Keep the original remote failure; the DB error is secondary.
+            }
+            return Result.failure(error)
+        }
+        return try {
+            dao.upsertAll(listOf(stored.toEntity()))
+            Result.success(Unit)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Result.failure(error)
+        }
+    }
+
+    /**
+     * Replays every locally queued row once, oldest first. Rows that post
+     * successfully are replaced with the server row and cleared; failed rows
+     * stay pending for the next attempt. Returns how many posts succeeded.
+     */
+    suspend fun flushPending(): Int {
+        var succeeded = 0
+        for (row in dao.pending()) {
+            val kind = ClassStatusKind.entries
+                .firstOrNull { it.name == row.status.uppercase() }
+                ?: continue
+            val stored = try {
+                remote.publishClassStatus(
+                    sectionKey = row.sectionKey,
+                    slotId = row.slotId,
+                    dateIso = row.dateIso,
+                    kind = kind,
+                    newRoom = row.newRoom,
+                    newStartTime = row.newStartTime,
+                    note = row.note
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                continue
+            }
+            try {
+                dao.upsertAll(listOf(stored.toEntity()))
+                succeeded++
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Stay pending; the next flush retries this row.
+            }
+        }
+        return succeeded
     }
 
     private fun ClassStatusEntity.toModel(): ClassStatus? {

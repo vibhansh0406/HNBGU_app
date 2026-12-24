@@ -1656,29 +1656,73 @@ class SupabaseSyncRepository @Inject constructor(
             throw SyncHttpException(result.statusCode)
         }
         val rows = result.data as? List<*> ?: return emptyList()
-        return rows.mapNotNull { raw ->
-            val row = raw as? Map<*, *> ?: return@mapNotNull null
-            val slotId = row["slot_id"] as? String ?: return@mapNotNull null
-            val rawStatus = row["status"] as? String ?: return@mapNotNull null
-            val kind = ClassStatusKind.entries
-                .firstOrNull { it.name == rawStatus.uppercase() }
-                ?: return@mapNotNull null
-            val createdAtMillis = TimestampUtils.toEpochMillis(row["created_at"])
-                ?: return@mapNotNull null
-            ClassStatus(
-                id = row["id"] as? String ?: "",
-                sectionKey = row["section_key"] as? String ?: sectionKey,
-                slotId = slotId,
-                dateIso = row["class_date"] as? String ?: dateIso,
-                kind = kind,
-                newRoom = row["new_room"] as? String,
-                newStartTime = row["new_start_time"] as? String,
-                note = row["note"] as? String,
-                createdBy = row["created_by"] as? String ?: "",
-                createdAtMillis = createdAtMillis,
-                pendingSync = false
-            )
+        return rows.mapNotNull { classStatusFromRow(it, sectionKey, dateIso) }
+    }
+
+    /**
+     * Appends one event to `class_status_events`. The server assigns `id` and
+     * `created_at`; the stored row is returned from the POST representation.
+     *
+     * Throws on network/server failure or when sync is unavailable so the
+     * repository can queue the change locally.
+     */
+    override suspend fun publishClassStatus(
+        sectionKey: String,
+        slotId: String,
+        dateIso: String,
+        kind: ClassStatusKind,
+        newRoom: String?,
+        newStartTime: String?,
+        note: String?
+    ): ClassStatus {
+        val uid = currentUserId
+            ?: throw IllegalStateException("Class status publish requires a signed-in session")
+        val body = mutableMapOf<String, Any>(
+            "section_key" to sectionKey,
+            "slot_id" to slotId,
+            "class_date" to dateIso,
+            "status" to kind.name,
+            "created_by" to uid
+        )
+        newRoom?.let { body["new_room"] = it }
+        newStartTime?.let { body["new_start_time"] = it }
+        note?.let { body["note"] = it }
+        val result = supabaseClient.from("class_status_events").insert(body)
+        if (!result.isSuccess) {
+            logFailure("class status publish", result.error)
+            throw SyncHttpException(result.statusCode)
         }
+        val rows = result.data as? List<*> ?: emptyList<Any>()
+        return classStatusFromRow(rows.firstOrNull(), sectionKey, dateIso)
+            ?: throw IllegalStateException("Class status publish returned no row")
+    }
+
+    private fun classStatusFromRow(
+        raw: Any?,
+        sectionKey: String,
+        dateIso: String
+    ): ClassStatus? {
+        val row = raw as? Map<*, *> ?: return null
+        val slotId = row["slot_id"] as? String ?: return null
+        val rawStatus = row["status"] as? String ?: return null
+        val kind = ClassStatusKind.entries
+            .firstOrNull { it.name == rawStatus.uppercase() }
+            ?: return null
+        val createdAtMillis = TimestampUtils.toEpochMillis(row["created_at"])
+            ?: return null
+        return ClassStatus(
+            id = row["id"] as? String ?: "",
+            sectionKey = row["section_key"] as? String ?: sectionKey,
+            slotId = slotId,
+            dateIso = row["class_date"] as? String ?: dateIso,
+            kind = kind,
+            newRoom = row["new_room"] as? String,
+            newStartTime = row["new_start_time"] as? String,
+            note = row["note"] as? String,
+            createdBy = row["created_by"] as? String ?: "",
+            createdAtMillis = createdAtMillis,
+            pendingSync = false
+        )
     }
 
     /**
