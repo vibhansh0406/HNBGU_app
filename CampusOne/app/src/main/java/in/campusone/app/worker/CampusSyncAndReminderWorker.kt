@@ -86,7 +86,7 @@ class CampusSyncAndReminderWorker @AssistedInject constructor(
         }
 
         // 2. Check Assignment Deadlines (1 day before = 1440m, 2 hours before = 120m)
-        val pendingAssignments = studyDao.getPendingAssignmentsSnapshot()
+        val pendingAssignments = studyDao.getPendingAssignmentsSnapshot(profile.sectionKey)
         for (task in pendingAssignments) {
             if (!assignmentRemindersEnabled || !task.reminderEnabled) continue
             val offsets = buildList {
@@ -119,7 +119,7 @@ class CampusSyncAndReminderWorker @AssistedInject constructor(
         }
 
         // 3. Check Exam Reminders (24 hours & 3 hours before exam)
-        val upcomingExams = studyDao.getExamsSnapshot()
+        val upcomingExams = studyDao.getExamsSnapshot(profile.sectionKey)
         for (exam in upcomingExams) {
             if (!examRemindersEnabled || !exam.reminderEnabled) continue
             val specs = ReminderSchedulerLogic.computeReminderSpecs(

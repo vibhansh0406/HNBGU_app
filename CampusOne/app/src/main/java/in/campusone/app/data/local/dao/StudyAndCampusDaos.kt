@@ -83,11 +83,14 @@ interface StudyDao {
     suspend fun dismissReportByCr(id: String, now: Long = System.currentTimeMillis())
 
     // Assignments & Deadlines
-    @Query("SELECT * FROM assignments ORDER BY isCompleted ASC, dueDateEpochMillis ASC")
-    fun observeAssignments(): Flow<List<AssignmentEntity>>
+    @Query("SELECT * FROM assignments WHERE sectionKey = :sectionKey ORDER BY isCompleted ASC, dueDateEpochMillis ASC")
+    fun observeAssignments(sectionKey: String): Flow<List<AssignmentEntity>>
 
-    @Query("SELECT * FROM assignments WHERE isCompleted = 0 ORDER BY dueDateEpochMillis ASC")
-    suspend fun getPendingAssignmentsSnapshot(): List<AssignmentEntity>
+    @Query("SELECT * FROM assignments ORDER BY isCompleted ASC, dueDateEpochMillis ASC")
+    fun observeAllAssignments(): Flow<List<AssignmentEntity>>
+
+    @Query("SELECT * FROM assignments WHERE sectionKey = :sectionKey AND isCompleted = 0 ORDER BY dueDateEpochMillis ASC")
+    suspend fun getPendingAssignmentsSnapshot(sectionKey: String): List<AssignmentEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAssignments(items: List<AssignmentEntity>)
@@ -102,11 +105,14 @@ interface StudyDao {
     suspend fun deleteAssignment(id: String)
 
     // Exams & Syllabus Checklist
-    @Query("SELECT * FROM exams ORDER BY examDateEpochMillis ASC")
-    fun observeExams(): Flow<List<ExamEntity>>
+    @Query("SELECT * FROM exams WHERE sectionKey = :sectionKey ORDER BY examDateEpochMillis ASC")
+    fun observeExams(sectionKey: String): Flow<List<ExamEntity>>
 
     @Query("SELECT * FROM exams ORDER BY examDateEpochMillis ASC")
-    suspend fun getExamsSnapshot(): List<ExamEntity>
+    fun observeAllExams(): Flow<List<ExamEntity>>
+
+    @Query("SELECT * FROM exams WHERE sectionKey = :sectionKey ORDER BY examDateEpochMillis ASC")
+    suspend fun getExamsSnapshot(sectionKey: String): List<ExamEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertExams(items: List<ExamEntity>)
@@ -114,8 +120,11 @@ interface StudyDao {
     @Query("DELETE FROM exams WHERE id = :id")
     suspend fun deleteExam(id: String)
 
+    @Query("SELECT * FROM syllabus_topics WHERE sectionKey = :sectionKey ORDER BY subjectId ASC, unitNumber ASC, id ASC")
+    fun observeSyllabusTopics(sectionKey: String): Flow<List<SyllabusTopicEntity>>
+
     @Query("SELECT * FROM syllabus_topics ORDER BY subjectId ASC, unitNumber ASC, id ASC")
-    fun observeSyllabusTopics(): Flow<List<SyllabusTopicEntity>>
+    fun observeAllSyllabusTopics(): Flow<List<SyllabusTopicEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertSyllabusTopics(items: List<SyllabusTopicEntity>)

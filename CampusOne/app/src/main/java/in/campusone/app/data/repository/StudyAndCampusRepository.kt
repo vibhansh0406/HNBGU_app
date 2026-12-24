@@ -41,7 +41,9 @@ import `in`.campusone.app.data.sync.SyncPolicy
 import `in`.campusone.app.data.sync.SyncStateStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
@@ -51,6 +53,7 @@ import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
 
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 @Singleton
 class StudyAndCampusRepository @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -681,7 +684,11 @@ class StudyAndCampusRepository @Inject constructor(
     suspend fun moderateDeleteResource(id: String) = studyDao.deleteResourceByCr(id)
     suspend fun moderateDismissReport(id: String) = studyDao.dismissReportByCr(id)
 
-    fun observeAssignments(): Flow<List<AssignmentEntity>> = studyDao.observeAssignments()
+    fun observeAssignments(): Flow<List<AssignmentEntity>> =
+        prefs.userProfile
+            .map { it.sectionKey }
+            .distinctUntilChanged()
+            .flatMapLatest { sectionKey -> studyDao.observeAssignments(sectionKey) }
 
     suspend fun saveAssignment(
         id: String? = null,
@@ -756,8 +763,17 @@ class StudyAndCampusRepository @Inject constructor(
     suspend fun deleteAssignment(id: String) =
         studyDao.deleteAssignment(id)
 
-    fun observeExams(): Flow<List<ExamEntity>> = studyDao.observeExams()
-    fun observeSyllabusTopics(): Flow<List<SyllabusTopicEntity>> = studyDao.observeSyllabusTopics()
+    fun observeExams(): Flow<List<ExamEntity>> =
+        prefs.userProfile
+            .map { it.sectionKey }
+            .distinctUntilChanged()
+            .flatMapLatest { sectionKey -> studyDao.observeExams(sectionKey) }
+
+    fun observeSyllabusTopics(): Flow<List<SyllabusTopicEntity>> =
+        prefs.userProfile
+            .map { it.sectionKey }
+            .distinctUntilChanged()
+            .flatMapLatest { sectionKey -> studyDao.observeSyllabusTopics(sectionKey) }
 
     suspend fun addOrPublishExam(
         sectionKey: String,

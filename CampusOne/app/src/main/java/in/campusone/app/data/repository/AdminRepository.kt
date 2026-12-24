@@ -663,7 +663,7 @@ class AdminRepository @Inject constructor(
     // ASSIGNMENTS
     // =========================================================================
     fun observeAssignments(): Flow<List<AssignmentEntity>> =
-        studyDao.observeAssignments()
+        studyDao.observeAllAssignments()
 
     suspend fun upsertAssignments(items: List<AssignmentEntity>) =
         studyDao.upsertAssignments(items)
@@ -714,7 +714,7 @@ class AdminRepository @Inject constructor(
     // EXAMS
     // =========================================================================
     fun observeExams(): Flow<List<ExamEntity>> =
-        studyDao.observeExams()
+        studyDao.observeAllExams()
 
     suspend fun upsertExams(items: List<ExamEntity>) =
         studyDao.upsertExams(items)
@@ -755,7 +755,7 @@ class AdminRepository @Inject constructor(
     // SYLLABUS TOPICS
     // =========================================================================
     fun observeSyllabusTopics(): Flow<List<SyllabusTopicEntity>> =
-        studyDao.observeSyllabusTopics()
+        studyDao.observeAllSyllabusTopics()
 
     suspend fun upsertSyllabusTopics(items: List<SyllabusTopicEntity>) =
         studyDao.upsertSyllabusTopics(items)
@@ -932,10 +932,10 @@ class AdminRepository @Inject constructor(
         noticeDao.observeNotices(sectionKey).first().size
 
     suspend fun getAssignmentCount(): Int =
-        studyDao.observeAssignments().first().size
+        studyDao.observeAllAssignments().first().size
 
     suspend fun getExamCount(): Int =
-        studyDao.observeExams().first().size
+        studyDao.observeAllExams().first().size
 
     suspend fun getClubCount(collegeId: String): Int =
         campusLifeDao.observeClubs(collegeId).first().size
