@@ -534,8 +534,11 @@ class StudyAndCampusViewModel @Inject constructor(
 
     fun approveClub(clubId: String) {
         viewModelScope.launch {
-            repository.approveClub(clubId)
-            _statusMessages.emit("Club approved and now public!")
+            val synced = repository.approveClub(clubId)
+            _statusMessages.emit(
+                if (synced) "Club approved and now public!"
+                else "Club approved on this device; server sync failed."
+            )
         }
     }
 
@@ -556,7 +559,9 @@ class StudyAndCampusViewModel @Inject constructor(
         daysFromNow: Int
     ) {
         val p = uiState.value.profile
-        val isAutoApproved = p.role == UserRole.CR || p.role == UserRole.MODERATOR
+        val isAutoApproved = p.role == UserRole.CR ||
+            p.role == UserRole.MODERATOR ||
+            p.role == UserRole.ADMIN
         viewModelScope.launch {
             val res = repository.createClubEvent(
                 collegeId = p.collegeId,
@@ -572,7 +577,7 @@ class StudyAndCampusViewModel @Inject constructor(
             )
             if (res.isSuccess) {
                 _statusMessages.emit(
-                    if (isAutoApproved) "Event published & followers notified!"
+                    if (isAutoApproved) "Event saved."
                     else "Event submitted for Moderator approval."
                 )
             } else {
@@ -583,8 +588,11 @@ class StudyAndCampusViewModel @Inject constructor(
 
     fun approveEvent(eventId: String) {
         viewModelScope.launch {
-            repository.approveEvent(eventId)
-            _statusMessages.emit("Event approved & published to campus feed!")
+            val synced = repository.approveEvent(eventId)
+            _statusMessages.emit(
+                if (synced) "Event approved & published to campus feed!"
+                else "Event approved on this device; server sync failed."
+            )
         }
     }
 

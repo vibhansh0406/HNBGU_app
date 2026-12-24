@@ -1011,6 +1011,7 @@ class SupabaseSyncRepository @Inject constructor(
             .select("*")
             .eq("college_id", collegeId)
             .execute()
+        noteDownloadFailure(result)
         return result.data as? List<Map<String, Any>> ?: emptyList()
     }
 
@@ -1083,6 +1084,49 @@ class SupabaseSyncRepository @Inject constructor(
         return result.data as? List<Map<String, Any>> ?: emptyList()
     }
 
+    suspend fun approveClubRemote(clubId: String): Boolean {
+        if (!isSyncedEnabled()) return false
+        val result = supabaseClient.from("clubs")
+            .eq("id", clubId)
+            .update(
+                mapOf(
+                    "is_approved" to true,
+                    "is_flagged" to false,
+                    "updated_at" to System.currentTimeMillis()
+                )
+            )
+        return result.isSuccess
+    }
+
+    suspend fun approveEventRemote(eventId: String): Boolean {
+        if (!isSyncedEnabled()) return false
+        val result = supabaseClient.from("campus_events")
+            .eq("id", eventId)
+            .update(
+                mapOf(
+                    "is_approved" to true,
+                    "is_flagged" to false,
+                    "report_count" to 0,
+                    "updated_at" to System.currentTimeMillis()
+                )
+            )
+        return result.isSuccess
+    }
+
+    suspend fun uploadDirectorySuggestion(suggestion: Map<String, Any>): Boolean {
+        if (!isSyncedEnabled()) return false
+        val result = supabaseClient.from("directory_suggestions").upsert(suggestion)
+        return result.isSuccess
+    }
+
+    suspend fun updateDirectorySuggestion(id: String, values: Map<String, Any>): Boolean {
+        if (!isSyncedEnabled()) return false
+        val result = supabaseClient.from("directory_suggestions")
+            .eq("id", id)
+            .update(values)
+        return result.isSuccess
+    }
+
     suspend fun deleteLostFound(itemId: String): Boolean =
         adminModerateContent("LOST_FOUND", itemId, "DELETE")
 
@@ -1144,6 +1188,7 @@ class SupabaseSyncRepository @Inject constructor(
             .select("*")
             .eq("college_id", collegeId)
             .execute()
+        noteDownloadFailure(result)
         return result.data as? List<Map<String, Any>> ?: emptyList()
     }
 

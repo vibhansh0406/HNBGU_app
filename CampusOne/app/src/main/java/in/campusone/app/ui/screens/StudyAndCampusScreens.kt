@@ -512,7 +512,7 @@ private fun MoreHubBody(
                     ) {
                         if (isSuperAdmin) {
                             HubListRow(
-                                title = "Super Admin",
+                                title = stringResource(R.string.owner_title),
                                 subtitle = stringResource(R.string.hub_superadmin_sub),
                                 icon = Icons.Default.Shield,
                                 iconColor = MaterialTheme.colorScheme.error,
@@ -569,7 +569,7 @@ private fun MoreHubBody(
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
-                            text = "Your request is sent to the admin. Access is granted only after approval.",
+                            text = stringResource(R.string.hub_request_sent),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -585,7 +585,7 @@ private fun MoreHubBody(
                         C1TextField(
                             value = roleRequestNote,
                             onValueChange = { roleRequestNote = it },
-                            label = "Note (optional)",
+                            label = stringResource(R.string.study_note_optional),
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -593,7 +593,7 @@ private fun MoreHubBody(
                 },
                 confirmButton = {
                     C1Button(
-                        text = "Send request",
+                        text = stringResource(R.string.campus_send_request),
                         onClick = {
                             viewModel.requestRole(
                                 UserRole.entries.firstOrNull { it.name == requestedRole } ?: UserRole.CR,
@@ -605,7 +605,7 @@ private fun MoreHubBody(
                 },
                 dismissButton = {
                     C1Button(
-                        text = "Cancel",
+                        text = stringResource(R.string.action_cancel),
                         onClick = { showRoleRequest = false },
                         intent = C1ButtonIntent.GHOST
                     )
@@ -974,7 +974,7 @@ fun NotesAndPyqScreen(
     Scaffold(
         floatingActionButton = {
             if (canPublish) FloatingActionButton(onClick = { showUploadDialog = true }) {
-                Icon(Icons.Default.Add, contentDescription = "Upload Notes or PYQ")
+                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.study_upload_cd))
             }
         }
     ) { pad ->
@@ -995,7 +995,7 @@ fun NotesAndPyqScreen(
                     C1TextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        label = "Search by subject, topic, year or unit...",
+                        label = stringResource(R.string.study_search_hint),
                         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
@@ -1030,7 +1030,7 @@ fun NotesAndPyqScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Newest first",
+                        text = stringResource(R.string.study_sort_newest),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1047,7 +1047,7 @@ fun NotesAndPyqScreen(
             if (savedOffline.isNotEmpty()) {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                        FlagshipSectionTitle(title = "Offline vault")
+                        FlagshipSectionTitle(title = stringResource(R.string.study_offline_vault))
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                             items(savedOffline.take(5), key = { it.id }) { resource ->
                                 Surface(
@@ -1079,7 +1079,7 @@ fun NotesAndPyqScreen(
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Text(
-                                text = "Content review queue (${uiState.moderationQueue.size})",
+                                text = stringResource(R.string.study_review_queue, uiState.moderationQueue.size),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onErrorContainer
@@ -1093,7 +1093,14 @@ fun NotesAndPyqScreen(
                                         color = MaterialTheme.colorScheme.onErrorContainer
                                     )
                                     Text(
-                                        text = "Reports: ${flagged.reportCount} • Status: ${if (flagged.isHidden) "Hidden" else "Flagged"}",
+                                        text = stringResource(
+                                            R.string.study_review_status,
+                                            flagged.reportCount,
+                                            stringResource(
+                                                if (flagged.isHidden) R.string.study_review_hidden
+                                                else R.string.study_review_flagged
+                                            )
+                                        ),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onErrorContainer
                                     )
@@ -1109,7 +1116,7 @@ fun NotesAndPyqScreen(
                                             icon = { Icon(if (flagged.isHidden) Icons.Default.Visibility else Icons.Default.VisibilityOff, contentDescription = null, modifier = Modifier.size(16.dp)) }
                                         )
                                         C1Button(
-                                            text = "Remove",
+                                            text = stringResource(R.string.study_review_remove),
                                             onClick = {
                                                 deletingResource = flagged
                                             },
@@ -1117,7 +1124,7 @@ fun NotesAndPyqScreen(
                                             icon = { Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp)) }
                                         )
                                         C1Button(
-                                            text = "Keep",
+                                            text = stringResource(R.string.study_review_keep),
                                             onClick = {
                                                 adminViewModel.moderateSharedContent("RESOURCE", flagged.id, "DISMISS")
                                             },
@@ -1307,7 +1314,7 @@ private fun StudyResourceCard(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                         Text(
-                            text = "Upload ${res.uploadStatus} (${res.uploadProgressPct}%)",
+                            text = stringResource(R.string.study_upload_progress, res.uploadStatus, res.uploadProgressPct),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1338,11 +1345,11 @@ private fun StudyResourceCard(
                     modifier = Modifier.weight(1f)
                 )
                 if (res.isPinned) {
-                    Icon(Icons.Default.PushPin, contentDescription = "Pinned resource", tint = MaterialTheme.colorScheme.secondary)
+                    Icon(Icons.Default.PushPin, contentDescription = stringResource(R.string.study_pinned_cd), tint = MaterialTheme.colorScheme.secondary)
                 }
             }
             Text(
-                text = "Sem ${res.semester} • ${res.subjectId} (${res.subjectName}) • By $displayedUploader",
+                text = stringResource(R.string.study_resource_meta, res.semester, res.subjectId, res.subjectName, displayedUploader),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -1365,7 +1372,7 @@ private fun StudyResourceCard(
                         text = "${res.upvotes}",
                         onClick = onUpvote,
                         intent = C1ButtonIntent.TONAL,
-                        icon = { Icon(Icons.Default.ThumbUp, contentDescription = "Upvote", modifier = Modifier.size(16.dp)) }
+                        icon = { Icon(Icons.Default.ThumbUp, contentDescription = stringResource(R.string.study_upvote_cd), modifier = Modifier.size(16.dp)) }
                     )
                     C1Button(
                         text = stringResource(R.string.view_document),
@@ -1376,7 +1383,7 @@ private fun StudyResourceCard(
                 }
                 Row {
                     IconButton(onClick = onReport) {
-                        Icon(Icons.Default.Flag, contentDescription = "Report Abuse")
+                        Icon(Icons.Default.Flag, contentDescription = stringResource(R.string.study_report_abuse_cd))
                     }
                 }
             }
@@ -1552,14 +1559,14 @@ private fun UploadStudyResourceDialog(
                     C1TextField(
                         value = subjectId,
                         onValueChange = { subjectId = it },
-                        label = "Subject Code",
+                        label = stringResource(R.string.study_field_subject_code),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
                     C1TextField(
                         value = examYear.toString(),
                         onValueChange = { examYear = it.toIntOrNull() ?: 2025 },
-                        label = "Year",
+                        label = stringResource(R.string.study_field_year),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
@@ -1567,14 +1574,14 @@ private fun UploadStudyResourceDialog(
                 C1TextField(
                     value = subjectName,
                     onValueChange = { subjectName = it },
-                    label = "Subject Name",
+                    label = stringResource(R.string.study_field_subject_name),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 C1TextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = "Document Title",
+                    label = stringResource(R.string.study_field_document_title),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1600,7 +1607,7 @@ private fun UploadStudyResourceDialog(
                     )
                 }
                 C1Button(
-                    text = "Pick File / Gallery Image",
+                    text = stringResource(R.string.study_pick_file),
                     onClick = {
                         val mime = if (fileType == "PDF") "application/pdf" else "image/*"
                         runCatching { filePickerLauncher.launch(mime) }
@@ -1628,7 +1635,7 @@ private fun UploadStudyResourceDialog(
         },
         confirmButton = {
             C1Button(
-                text = "Start Upload",
+                text = stringResource(R.string.study_start_upload),
                 onClick = {
                     onUpload(
                         subjectId,
@@ -1648,7 +1655,7 @@ private fun UploadStudyResourceDialog(
         },
         dismissButton = {
             C1Button(
-                text = "Cancel",
+                text = stringResource(R.string.action_cancel),
                 onClick = onDismiss,
                 intent = C1ButtonIntent.GHOST
             )
@@ -1726,7 +1733,7 @@ private fun InAppZoomableDocumentViewerDialog(
             Column {
                 Text(resource.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(
-                    text = "${resource.subjectId} • ${resource.category} (${resource.examYear}) • Pinch to Zoom (${String.format(Locale.US, "%.1fx", scale)})",
+                    text = stringResource(R.string.study_pdf_meta, resource.subjectId, resource.category, resource.examYear, String.format(Locale.US, "%.1fx", scale)),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1776,7 +1783,7 @@ private fun InAppZoomableDocumentViewerDialog(
                             color = MaterialTheme.colorScheme.error
                         )
                         else -> Text(
-                            text = "No content",
+                            text = stringResource(R.string.study_pdf_no_content),
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
@@ -1793,13 +1800,13 @@ private fun InAppZoomableDocumentViewerDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             C1Button(
-                                text = "Prev",
+                                text = stringResource(R.string.study_pdf_prev),
                                 onClick = { currentPage-- },
                                 intent = C1ButtonIntent.OUTLINED,
                                 enabled = currentPage > 1
                             )
                             C1Button(
-                                text = "Next",
+                                text = stringResource(R.string.action_next),
                                 onClick = { currentPage++ },
                                 intent = C1ButtonIntent.OUTLINED,
                                 enabled = currentPage < totalPages
@@ -1811,7 +1818,7 @@ private fun InAppZoomableDocumentViewerDialog(
                         }
                     }
                     C1Button(
-                        text = "Reset Zoom",
+                        text = stringResource(R.string.study_pdf_reset_zoom),
                         onClick = {
                             scale = 1f
                             offsetX = 0f
@@ -1831,7 +1838,7 @@ private fun InAppZoomableDocumentViewerDialog(
         },
         dismissButton = {
             C1Button(
-                text = "Close",
+                text = stringResource(R.string.cal_close),
                 onClick = onDismiss,
                 intent = C1ButtonIntent.GHOST
             )
@@ -1920,7 +1927,7 @@ fun AssignmentsScreen(
                     C1TextField(
                         value = assignmentQuery,
                         onValueChange = { assignmentQuery = it },
-                        label = "Search tasks, subjects or topics...",
+                        label = stringResource(R.string.study_task_search_hint),
                         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
@@ -1940,7 +1947,7 @@ fun AssignmentsScreen(
                             valueColor = MaterialTheme.colorScheme.error
                         )
                         C1StatTile(
-                            label = "Completion",
+                            label = stringResource(R.string.study_task_completion),
                             value = completionRate,
                             modifier = Modifier.weight(1f)
                         )
@@ -2429,9 +2436,10 @@ fun ExamsAndSyllabusScreen(
                         item {
                             C1EmptyState(
                                 icon = Icons.Default.EventNote,
-                                title = "No exam schedule published",
-                                message = "Official examination dates will appear here when your department publishes them.",
-                                modifier = Modifier.fillMaxWidth()
+                                title = stringResource(R.string.exams_empty_title),
+                                message = stringResource(R.string.exams_empty_hint),
+                                modifier = Modifier.fillMaxWidth(),
+                                compact = true
                             )
                         }
                     } else {
@@ -2470,7 +2478,7 @@ fun ExamsAndSyllabusScreen(
                     }
                     item {
                         FlagshipSectionTitle(
-                            title = "Subject-wise syllabus",
+                            title = stringResource(R.string.study_syllabus_subject_wise),
                             action = if (canPublish) "Add topic" else null,
                             onAction = if (canPublish) ({ showAddTopicDialog = true }) else null
                         )
@@ -2480,9 +2488,10 @@ fun ExamsAndSyllabusScreen(
                         item {
                             C1EmptyState(
                                 icon = Icons.Default.MenuBook,
-                                title = "No syllabus topics yet",
-                                message = "Topics added by your department will appear here. You can also maintain your own checklist.",
-                                modifier = Modifier.fillMaxWidth()
+                                title = stringResource(R.string.syllabus_empty_title),
+                                message = stringResource(R.string.syllabus_empty_hint),
+                                modifier = Modifier.fillMaxWidth(),
+                                compact = true
                             )
                         }
                     } else {
@@ -2536,16 +2545,16 @@ fun ExamsAndSyllabusScreen(
             title = { Text(stringResource(R.string.publish_exam)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    C1TextField(value = code, onValueChange = { code = it }, label = "Subject Code")
-                    C1TextField(value = name, onValueChange = { name = it }, label = "Subject Name")
-                    C1TextField(value = dateIso, onValueChange = { dateIso = it }, label = "Exam Date")
-                    C1TextField(value = time, onValueChange = { time = it }, label = "Time Slot")
-                    C1TextField(value = venue, onValueChange = { venue = it }, label = "Exam Hall / Venue")
+                    C1TextField(value = code, onValueChange = { code = it }, label = stringResource(R.string.study_field_subject_code))
+                    C1TextField(value = name, onValueChange = { name = it }, label = stringResource(R.string.study_field_subject_name))
+                    C1TextField(value = dateIso, onValueChange = { dateIso = it }, label = stringResource(R.string.study_field_exam_date))
+                    C1TextField(value = time, onValueChange = { time = it }, label = stringResource(R.string.study_field_time_slot))
+                    C1TextField(value = venue, onValueChange = { venue = it }, label = stringResource(R.string.study_field_exam_venue))
                 }
             },
             confirmButton = {
                 C1Button(
-                    text = "Save Exam",
+                    text = stringResource(R.string.study_save_exam),
                     onClick = {
                         viewModel.addExam(code, name, "End-Semester Exam", dateIso, time, venue, 27)
                         showAddExamDialog = false
@@ -2554,7 +2563,7 @@ fun ExamsAndSyllabusScreen(
             },
             dismissButton = {
                 C1Button(
-                    text = "Cancel",
+                    text = stringResource(R.string.action_cancel),
                     onClick = { showAddExamDialog = false },
                     intent = C1ButtonIntent.GHOST
                 )
@@ -2573,14 +2582,14 @@ fun ExamsAndSyllabusScreen(
             title = { Text(stringResource(R.string.publish_syllabus_topic)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    C1TextField(value = subjName, onValueChange = { subjName = it }, label = "Subject Name")
-                    C1TextField(value = unitTitle, onValueChange = { unitTitle = it }, label = "Unit Header")
-                    C1TextField(value = topicTitle, onValueChange = { topicTitle = it }, label = "Syllabus Topics")
+                    C1TextField(value = subjName, onValueChange = { subjName = it }, label = stringResource(R.string.study_field_subject_name))
+                    C1TextField(value = unitTitle, onValueChange = { unitTitle = it }, label = stringResource(R.string.study_field_unit_header))
+                    C1TextField(value = topicTitle, onValueChange = { topicTitle = it }, label = stringResource(R.string.study_field_syllabus_topics))
                 }
             },
             confirmButton = {
                 C1Button(
-                    text = "Add Topic",
+                    text = stringResource(R.string.study_add_topic),
                     onClick = {
                         viewModel.addSyllabusTopic(subjId, subjName, uiState.profile.semester, unitTitle, topicTitle)
                         showAddTopicDialog = false
@@ -2589,7 +2598,7 @@ fun ExamsAndSyllabusScreen(
             },
             dismissButton = {
                 C1Button(
-                    text = "Cancel",
+                    text = stringResource(R.string.action_cancel),
                     onClick = { showAddTopicDialog = false },
                     intent = C1ButtonIntent.GHOST
                 )

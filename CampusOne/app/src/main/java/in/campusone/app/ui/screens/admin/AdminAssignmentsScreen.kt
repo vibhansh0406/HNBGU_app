@@ -52,6 +52,7 @@ import `in`.campusone.app.ui.components.C1TextField
 import `in`.campusone.app.ui.components.C1Tone
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.viewmodel.AdminViewModel
+import androidx.compose.ui.res.stringResource
 import `in`.campusone.app.ui.viewmodel.AdminViewModel.AdminUiState
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -82,7 +83,7 @@ fun AdminAssignmentsScreen(
     Scaffold(
         topBar = {
             C1AppBar(
-                title = "Manage Assignments",
+                title = stringResource(R.string.admin_manage_assignments),
                 onBack = onBack
             )
         },
@@ -97,7 +98,7 @@ fun AdminAssignmentsScreen(
                 audienceTarget = initialAudienceTarget
                 showDialog = true
             }) {
-                Icon(Icons.Default.Add, contentDescription = "Add Assignment")
+                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.adm_add_assignment))
             }
         }
     ) { padding ->
@@ -147,10 +148,10 @@ fun AdminAssignmentsScreen(
                                 audienceTarget = AudienceTarget.fromJson(assignment.audienceJson) ?: initialAudienceTarget
                                 showDialog = true
                             }) {
-                                Icon(Icons.Default.Edit, contentDescription = "Edit")
+                                Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.community_edit))
                             }
                             IconButton(onClick = { viewModel.deleteAssignment(assignment.id) }) {
-                                Icon(Icons.Default.Delete, contentDescription = "Delete")
+                                Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.community_delete))
                             }
                         }
                     }
@@ -236,21 +237,21 @@ private fun AssignmentDialog(
                 C1TextField(
                     value = subjectTag,
                     onValueChange = onSubjectTagChange,
-                    label = "Subject Tag (e.g. OS • CS302)",
+                    label = stringResource(R.string.adm_field_subject_tag_hint),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 C1TextField(
                     value = title,
                     onValueChange = onTitleChange,
-                    label = "Title",
+                    label = stringResource(R.string.community_post_title),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 C1TextField(
                     value = description,
                     onValueChange = onDescriptionChange,
-                    label = "Description",
+                    label = stringResource(R.string.campus_field_description),
                     singleLine = false,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -280,7 +281,7 @@ private fun AssignmentDialog(
                 C1TextField(
                     value = dueDate,
                     onValueChange = onDueDateChange,
-                    label = "Due Date (e.g. In 3 days • 05:00 PM)",
+                    label = stringResource(R.string.adm_field_due_date_hint),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -288,7 +289,7 @@ private fun AssignmentDialog(
         },
         confirmButton = {
             C1Button(
-                text = "Save",
+                text = stringResource(R.string.assignment_save),
                 onClick = onSave,
                 intent = C1ButtonIntent.PRIMARY,
                 enabled = title.isNotBlank() && subjectTag.isNotBlank(),
@@ -297,7 +298,7 @@ private fun AssignmentDialog(
         },
         dismissButton = {
             C1Button(
-                text = "Cancel",
+                text = stringResource(R.string.action_cancel),
                 onClick = onDismiss,
                 intent = C1ButtonIntent.GHOST,
                 modifier = Modifier.fillMaxWidth()

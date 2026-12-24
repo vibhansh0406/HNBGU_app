@@ -45,6 +45,7 @@ import `in`.campusone.app.ui.components.C1SectionHeader
 import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.C1TextField
 import `in`.campusone.app.ui.viewmodel.AdminViewModel
+import androidx.compose.ui.res.stringResource
 import `in`.campusone.app.ui.viewmodel.AdminViewModel.AdminUiState
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -68,7 +69,7 @@ fun AdminSubjectsScreen(
                 title = { Text("Manage Subjects", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
                     }
                 }
             )
@@ -82,7 +83,7 @@ fun AdminSubjectsScreen(
                 isElective = false
                 showDialog = true
             }) {
-                Icon(Icons.Default.Add, contentDescription = "Add Subject")
+                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.adm_add_subject))
             }
         }
     ) { padding ->
@@ -104,7 +105,7 @@ fun AdminSubjectsScreen(
                             Column {
                                 Text(text = subject.subjectName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                 Text(text = subject.subjectCode, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(text = "${subject.credits} credits ${if (subject.isElective) "• Elective" else ""}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(text = stringResource(R.string.adm_subject_credits, subject.credits) + if (subject.isElective) " • " + stringResource(R.string.adm_elective) else "", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 IconButton(onClick = {
@@ -115,10 +116,10 @@ fun AdminSubjectsScreen(
                                     isElective = subject.isElective
                                     showDialog = true
                                 }) {
-                                    Icon(Icons.Default.Edit, contentDescription = "Edit")
+                                    Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.community_edit))
                                 }
                                 IconButton(onClick = { viewModel.deleteSubject(subject.subjectId) }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Delete")
+                                    Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.community_delete))
                                 }
                             }
                         }
@@ -175,10 +176,10 @@ private fun SubjectDialog(
         title = { Text("Subject") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                C1TextField(value = subjectName, onValueChange = onSubjectNameChange, label = "Subject Name", singleLine = true, modifier = Modifier.fillMaxWidth())
-                C1TextField(value = subjectCode, onValueChange = onSubjectCodeChange, label = "Subject Code", singleLine = true, modifier = Modifier.fillMaxWidth())
+                C1TextField(value = subjectName, onValueChange = onSubjectNameChange, label = stringResource(R.string.study_field_subject_name), singleLine = true, modifier = Modifier.fillMaxWidth())
+                C1TextField(value = subjectCode, onValueChange = onSubjectCodeChange, label = stringResource(R.string.study_field_subject_code), singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    C1TextField(value = credits.toString(), onValueChange = { onCreditsChange(it.toIntOrNull() ?: 4) }, label = "Credits", singleLine = true, modifier = Modifier.weight(1f))
+                    C1TextField(value = credits.toString(), onValueChange = { onCreditsChange(it.toIntOrNull() ?: 4) }, label = stringResource(R.string.adm_field_credits), singleLine = true, modifier = Modifier.weight(1f))
                     Checkbox(checked = isElective, onCheckedChange = onElectiveChange)
                     Text("Elective", style = MaterialTheme.typography.bodyMedium)
                 }
@@ -186,14 +187,14 @@ private fun SubjectDialog(
         },
         confirmButton = {
             C1Button(
-                text = "Save",
+                text = stringResource(R.string.assignment_save),
                 onClick = onSave,
                 enabled = subjectName.isNotBlank() && subjectCode.isNotBlank()
             )
         },
         dismissButton = {
             C1Button(
-                text = "Cancel",
+                text = stringResource(R.string.action_cancel),
                 onClick = onDismiss,
                 intent = C1ButtonIntent.GHOST
             )
