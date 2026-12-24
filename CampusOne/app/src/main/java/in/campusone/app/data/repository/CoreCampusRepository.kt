@@ -8,6 +8,7 @@ import `in`.campusone.app.data.local.dao.AttendanceDao
 import `in`.campusone.app.data.local.dao.NoticeDao
 import `in`.campusone.app.data.local.dao.NoticeReadStateDao
 import `in`.campusone.app.data.local.dao.TimetableDao
+import `in`.campusone.app.data.local.CampusOneDatabase
 import `in`.campusone.app.data.remote.SyncHttpException
 import `in`.campusone.app.data.remote.runIndependentSyncSteps
 import `in`.campusone.app.data.remote.AuthManager
@@ -40,6 +41,7 @@ import `in`.campusone.app.util.security.SecurityUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -64,7 +66,8 @@ class CoreCampusRepository @Inject constructor(
     private val supabaseSync: SupabaseSyncRepository,
     private val authManager: AuthManager,
     private val fileStore: FileStore,
-    private val syncStateStore: SyncStateStore
+    private val syncStateStore: SyncStateStore,
+    private val database: CampusOneDatabase
 ) {
 
     companion object {
@@ -467,7 +470,7 @@ class CoreCampusRepository @Inject constructor(
         val uid = authManager.currentUserId() ?: return
         val profile = prefs.userProfile.first()
         if (!profile.syncAttendanceToCloud) return
-        if (attendanceDao.getAttendanceLogsSnapshot().isNotEmpty()) return
+        if (attendanceDao.getAttendanceLogsSnapshot(uid).isNotEmpty()) return
         val remoteLogs = supabaseSync.downloadAttendanceLogs(uid)
         if (remoteLogs.isEmpty()) return
         val queuedDeletes = prefs.pendingAttendanceDeletes()
@@ -480,6 +483,7 @@ class CoreCampusRepository @Inject constructor(
                 ?: return@mapNotNull null
             AttendanceLogEntity(
                 id = id,
+                ownerId = uid,
                 subjectId = subjectId,
                 dateEpochDay = epochDay,
                 dateIso = dateIso,
@@ -505,34 +509,45 @@ class CoreCampusRepository @Inject constructor(
      * Reactive stream of per-subject attendance summaries computed from local Room DB logs.
      */
     fun observeSubjectAttendanceSummaries(sectionKey: String): Flow<List<SubjectAttendanceSummary>> {
-        return combine(
-            attendanceDao.observeEnrolledSubjects(sectionKey),
-            attendanceDao.observeAllLogs()
-        ) { subjects, logs ->
-            val logsBySubject = logs.groupBy { it.subjectId }
-            subjects.map { subj ->
-                val subjLogs = logsBySubject[subj.subjectId].orEmpty()
-                val attended = subjLogs.count { it.status == AttendanceStatus.PRESENT }
-                val absent = subjLogs.count { it.status == AttendanceStatus.ABSENT }
-                val cancelled = subjLogs.count { it.status == AttendanceStatus.CANCELLED }
-                SubjectAttendanceSummary(
-                    subjectId = subj.subjectId,
-                    subjectName = subj.subjectName,
-                    subjectCode = subj.subjectCode,
-                    isElective = subj.isElective,
-                    attendedCount = attended,
-                    totalClasses = attended + absent, // Cancelled classes never inflate total conducted
-                    cancelledCount = cancelled
-                )
+        return prefs.userProfile
+            .map { it.uid }
+            .distinctUntilChanged()
+            .flatMapLatest { uid ->
+                combine(
+                    attendanceDao.observeEnrolledSubjects(sectionKey),
+                    attendanceDao.observeAllLogs(uid)
+                ) { subjects, logs ->
+                    val logsBySubject = logs.groupBy { it.subjectId }
+                    subjects.map { subj ->
+                        val subjLogs = logsBySubject[subj.subjectId].orEmpty()
+                        val attended = subjLogs.count { it.status == AttendanceStatus.PRESENT }
+                        val absent = subjLogs.count { it.status == AttendanceStatus.ABSENT }
+                        val cancelled = subjLogs.count { it.status == AttendanceStatus.CANCELLED }
+                        SubjectAttendanceSummary(
+                            subjectId = subj.subjectId,
+                            subjectName = subj.subjectName,
+                            subjectCode = subj.subjectCode,
+                            isElective = subj.isElective,
+                            attendedCount = attended,
+                            totalClasses = attended + absent, // Cancelled classes never inflate total conducted
+                            cancelledCount = cancelled
+                        )
+                    }
+                }
             }
-        }
     }
 
     fun observeAttendanceLogsForSubject(subjectId: String): Flow<List<AttendanceLogEntity>> =
-        attendanceDao.observeLogsForSubject(subjectId)
+        prefs.userProfile
+            .map { it.uid }
+            .distinctUntilChanged()
+            .flatMapLatest { uid -> attendanceDao.observeLogsForSubject(uid, subjectId) }
 
     fun observeAllAttendanceLogs(): Flow<List<AttendanceLogEntity>> =
-        attendanceDao.observeAllLogs()
+        prefs.userProfile
+            .map { it.uid }
+            .distinctUntilChanged()
+            .flatMapLatest { uid -> attendanceDao.observeAllLogs(uid) }
 
     /**
      * Marks attendance for a subject slot on a given date.
@@ -577,9 +592,11 @@ class CoreCampusRepository @Inject constructor(
         if (marks.isEmpty()) return
         attendanceMutex.withLock {
             val now = System.currentTimeMillis()
+            val uid = prefs.userProfile.first().uid
             val entities = marks.map { mark ->
                 AttendanceLogEntity(
                     id = AttendanceCheckIn.logId(mark.subjectId, mark.date, mark.slotId),
+                    ownerId = uid,
                     subjectId = mark.subjectId,
                     dateEpochDay = mark.date.toEpochDay(),
                     dateIso = mark.date.toString(),
@@ -605,7 +622,8 @@ class CoreCampusRepository @Inject constructor(
         val unique = ids.distinct()
         if (unique.isEmpty()) return
         attendanceMutex.withLock {
-            unique.forEach { attendanceDao.deleteAttendanceLog(it) }
+            val uid = prefs.userProfile.first().uid
+            unique.forEach { attendanceDao.deleteAttendanceLog(uid, it) }
             runCatching {
                 if (prefs.userProfile.first().syncAttendanceToCloud) {
                     prefs.addPendingAttendanceDeletes(unique)
@@ -649,8 +667,12 @@ class CoreCampusRepository @Inject constructor(
         if (entities.isEmpty()) return
         try {
             val uid = cloudAttendanceUserId() ?: return
+            // Never upload a row that belongs to another account or an unclaimed
+            // legacy row; the current user's rows are the only valid payload.
+            val owned = entities.filter { it.ownerId == uid }
+            if (owned.isEmpty()) return
             val response = supabaseClient.from("attendance_logs").upsert(
-                entities.map { log ->
+                owned.map { log ->
                     mapOf<String, Any>(
                         "id" to log.id,
                         "user_id" to uid,
@@ -662,7 +684,7 @@ class CoreCampusRepository @Inject constructor(
                     )
                 }
             )
-            if (response.isSuccess) attendanceDao.markLogsSynced(entities.map { it.id })
+            if (response.isSuccess) attendanceDao.markLogsSynced(uid, owned.map { it.id })
             else if (strict) throw SyncHttpException(response.statusCode)
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
@@ -1015,7 +1037,7 @@ class CoreCampusRepository @Inject constructor(
                     attendanceMutex.withLock {
                         // Deletes must finish before uploading newer unsynced rows.
                         flushPendingAttendanceDeletesLocked(strict = true)
-                        val unsynced = attendanceDao.getUnsyncedLogs()
+                        val unsynced = attendanceDao.getUnsyncedLogs(profile.uid)
                         unsynced.chunked(100).forEach { batch -> pushAttendanceLogs(batch, strict = true) }
                     }
                 }
@@ -1038,9 +1060,24 @@ class CoreCampusRepository @Inject constructor(
             attendanceMutex.withLock {
                 // Deletes first, so a cleared class is not uploaded again from an older snapshot.
                 flushPendingAttendanceDeletesLocked(strict = false)
-                val unsynced = attendanceDao.getUnsyncedLogs()
+                val unsynced = attendanceDao.getUnsyncedLogs(profile.uid)
                 unsynced.chunked(100).forEach { batch -> pushAttendanceLogs(batch) }
             }
+        }
+    }
+
+    /** Claims pre-owner-scoping attendance rows for the signed-in account. */
+    suspend fun claimLegacyAttendance(uid: String) {
+        if (uid.isBlank()) return
+        attendanceDao.claimUnscopedLogs(uid)
+    }
+
+    /** Wipes Room and account-scoped preferences when the Google account changes. */
+    suspend fun clearAccountScopedData() {
+        withContext(Dispatchers.IO) {
+            database.clearAllTables()
+            prefs.clearUserScoped()
+            syncStateStore.clearAll()
         }
     }
 }
