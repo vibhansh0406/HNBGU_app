@@ -10,7 +10,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -57,11 +56,6 @@ fun AdminLostFoundScreen(
                 title = "Lost & Found",
                 onBack = onBack
             )
-        },
-        floatingActionButton = {
-            androidx.compose.material3.FloatingActionButton(onClick = { }) {
-                Icon(Icons.Default.Add, contentDescription = "Add Item")
-            }
         }
     ) { padding ->
         LazyColumn(
