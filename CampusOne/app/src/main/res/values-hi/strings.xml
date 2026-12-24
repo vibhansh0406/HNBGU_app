@@ -10,6 +10,7 @@
     <string name="nav_notices">सूचनाएं</string>
     <string name="nav_study">अध्ययन</string>
     <string name="nav_more">अध्ययन व कैम्पस</string>
+    <string name="nav_more_short">अधिक</string>
 
     <!-- Onboarding &amp; Auth -->
     <string name="welcome_title">CampusOne में आपका स्वागत है</string>

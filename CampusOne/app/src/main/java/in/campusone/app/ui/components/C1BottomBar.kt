@@ -1,8 +1,8 @@
 package `in`.campusone.app.ui.components
 
 import androidx.compose.foundation.layout.widthIn
-import `in`.campusone.app.ui.theme.C1GlassSurface
-import `in`.campusone.app.ui.theme.C1GlassVariant
+import androidx.compose.foundation.border
+import `in`.campusone.app.ui.theme.C1Border
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -11,7 +11,9 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -45,6 +47,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.ui.motion.C1Springs
@@ -57,17 +60,22 @@ data class C1NavDestination(
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector,
     val label: String,
-    val badgeCount: Int = 0
+    val badgeCount: Int = 0,
+    /**
+     * Visible tab caption when [label] is too long for a nav slot. [label] stays the
+     * TalkBack name, so accessibility keeps the full wording.
+     */
+    val shortLabel: String? = null
 )
 
-private val BarHeight = 56.dp
+private val BarHeight = 64.dp
 private val BarPadding = 6.dp
 private val IndicatorHeight = BarHeight - BarPadding * 2
 
 /**
- * Floating liquid-glass navigation (Balanced Futurism). Icon-only tabs with one indicator
- * pill that travels between them on a spring (the stock NavigationBar fades a separate pill
- * in and out per item). Labels remain available to TalkBack through each icon's description.
+ * Floating navigation (Balanced Futurism). The bar itself is transparent so the curved
+ * silhouette reads over whatever scrolls behind it; only the travelling indicator pill is
+ * filled. Each tab shows an icon plus its label, and the whole slot is one TalkBack target.
  * Selected icon pops once, badges pop in.
  */
 @Composable
@@ -85,12 +93,16 @@ fun C1BottomBar(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
-        C1GlassSurface(
+        Box(
             modifier = Modifier
                 .widthIn(max = 520.dp)
-                .fillMaxWidth(),
-            shape = CircleShape,
-            variant = C1GlassVariant.NAVIGATION
+                .fillMaxWidth()
+                .clip(CircleShape)
+                .border(
+                    width = C1Border.thin,
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f),
+                    shape = CircleShape
+                )
         ) {
             BoxWithConstraints(
                 modifier = Modifier
@@ -99,8 +111,8 @@ fun C1BottomBar(
             ) {
                 val reducedMotion = LocalReducedMotion.current
                 val slot = maxWidth / destinations.size
-                // Concentric: the indicator is inset 6dp vertically and its 22dp
-                // radius is the bar's 28dp radius minus that padding.
+                // Concentric: the indicator is inset 6dp vertically and its 26dp
+                // radius is the bar's 32dp radius minus that padding.
                 val indicatorWidth = maxOf(slot - BarPadding * 2, IndicatorHeight)
                 val indicatorX by animateDpAsState(
                     targetValue = slot * selectedIndex + (slot - indicatorWidth) / 2,
@@ -174,28 +186,44 @@ private fun RowScope.NavSlot(
             ),
         contentAlignment = Alignment.Center
     ) {
-        BadgedBox(
-            badge = {
-                if (destination.badgeCount > 0) {
-                    Badge {
-                        Text(
-                            text = if (destination.badgeCount > 9) "9+" else destination.badgeCount.toString(),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            fontWeight = FontWeight.SemiBold
-                        )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            BadgedBox(
+                badge = {
+                    if (destination.badgeCount > 0) {
+                        Badge {
+                            Text(
+                                text = if (destination.badgeCount > 9) "9+" else destination.badgeCount.toString(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                     }
                 }
+            ) {
+                Icon(
+                    imageVector = if (selected) destination.selectedIcon else destination.unselectedIcon,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier
+                        .size(22.dp)
+                        .graphicsLayer {
+                            scaleX = pop.value
+                            scaleY = pop.value
+                        }
+                )
             }
-        ) {
-            Icon(
-                imageVector = if (selected) destination.selectedIcon else destination.unselectedIcon,
-                contentDescription = destination.label,
-                tint = iconTint,
-                modifier = Modifier.graphicsLayer {
-                    scaleX = pop.value
-                    scaleY = pop.value
-                }
+            Text(
+                text = destination.shortLabel ?: destination.label,
+                style = MaterialTheme.typography.labelSmall,
+                color = iconTint,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
