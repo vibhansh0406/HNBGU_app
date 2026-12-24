@@ -203,4 +203,32 @@ interface ClassStatusDao {
             .filter { (it.slotId to it.dateIso) !in pendingKeys }
         if (fresh.isNotEmpty()) upsertAll(fresh)
     }
+
+    @Query("SELECT * FROM class_status WHERE slotId = :slotId AND dateIso = :dateIso LIMIT 1")
+    suspend fun findForSlotDate(slotId: String, dateIso: String): ClassStatusEntity?
+
+    /**
+     * Stores a successfully published server row unless a newer local pending
+     * edit now owns the same `(slotId, dateIso)` key. Check and write happen in
+     * one Room transaction so a concurrent publish cannot slip in between.
+     *
+     * [expectedPendingCreatedAt] identifies the pending row that was just
+     * posted; only that exact pending row may be replaced. Pass null when there
+     * was no snapshot (online publish), so any pending row survives.
+     */
+    @Transaction
+    suspend fun upsertSyncedUnlessNewerPending(
+        item: ClassStatusEntity,
+        expectedPendingCreatedAt: Long?
+    ) {
+        val current = findForSlotDate(item.slotId, item.dateIso)
+        val canReplace = when {
+            current == null -> true
+            !current.pendingSync -> true
+            expectedPendingCreatedAt != null &&
+                current.createdAtMillis == expectedPendingCreatedAt -> true
+            else -> false
+        }
+        if (canReplace) upsertAll(listOf(item))
+    }
 }
