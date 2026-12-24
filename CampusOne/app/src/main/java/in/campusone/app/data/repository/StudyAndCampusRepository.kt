@@ -1196,9 +1196,8 @@ class StudyAndCampusRepository @Inject constructor(
         campusLifeDao.markLostFoundResolved(id)
         runCatching {
             supabaseClient.from("lost_found_items")
-                .update(mapOf("is_resolved" to true, "updated_at" to System.currentTimeMillis()))
                 .eq("id", id)
-                .execute()
+                .update(mapOf("is_resolved" to true, "updated_at" to System.currentTimeMillis()))
         }
     }
 
