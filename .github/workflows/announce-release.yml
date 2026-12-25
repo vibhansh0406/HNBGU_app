@@ -7,7 +7,7 @@ name: Announce release to app users
 # min_supported_version_code.
 on:
   workflow_run:
-    workflows: ["Publish CampusOne APK Release", "Publish CampusOne v1.1.5"]
+    workflows: ["Publish CampusOne APK Release"]
     types: [completed]
   workflow_dispatch:
     inputs:
@@ -48,7 +48,6 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           RUN_TAG: ${{ github.event.workflow_run.head_branch }}
-          RUN_NAME: ${{ github.event.workflow_run.name }}
           RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
           IN_TAG: ${{ inputs.tag }}
           IN_CODE: ${{ inputs.version_code }}
@@ -62,35 +61,30 @@ jobs:
           if [ "$EVENT" = "workflow_dispatch" ]; then
             TAG="$IN_TAG"; CODE="$IN_CODE"; MIN="$IN_MIN"; NOTES="$IN_NOTES"; DOWN="$IN_DOWN"
           else
-            if [ "$RUN_NAME" = "Publish CampusOne v1.1.5" ]; then
-              # The one-time v1.1.5 workflow used run number 2.
-              TAG="v1.1.5"; CODE=300002
-            else
-              TAG="$RUN_TAG"
-              # Prefer the versionCode recorded in the release manifest. It is the only
-              # value guaranteed to match the APK that was actually published, including
-              # releases that used a versionCode override; deriving from the tag would
-              # announce the wrong code and the in-app popup would never fire.
-              CODE=""
-              MANIFEST_DIR="${RUNNER_TEMP:-/tmp}/campusone-manifest"
-              mkdir -p "$MANIFEST_DIR"
-              if gh release download "$TAG" --repo "$REPO" --pattern "*manifest.txt" --dir "$MANIFEST_DIR" --clobber >/dev/null 2>&1; then
-                CODE="$(sed -n 's/^Version code:[[:space:]]*//p' "$MANIFEST_DIR"/*manifest.txt 2>/dev/null | head -n1 | tr -dc '0-9' || true)"
+            TAG="$RUN_TAG"
+            # Prefer the versionCode recorded in the release manifest. It is the only
+            # value guaranteed to match the APK that was actually published, including
+            # releases that used a versionCode override; deriving from the tag would
+            # announce the wrong code and the in-app popup would never fire.
+            CODE=""
+            MANIFEST_DIR="${RUNNER_TEMP:-/tmp}/campusone-manifest"
+            mkdir -p "$MANIFEST_DIR"
+            if gh release download "$TAG" --repo "$REPO" --pattern "*manifest.txt" --dir "$MANIFEST_DIR" --clobber >/dev/null 2>&1; then
+              CODE="$(sed -n 's/^Version code:[[:space:]]*//p' "$MANIFEST_DIR"/*manifest.txt 2>/dev/null | head -n1 | tr -dc '0-9' || true)"
+            fi
+            if [ -z "$CODE" ]; then
+              VERSION_NAME="${TAG#v}"
+              IFS='.' read -r MAJOR MINOR PATCH <<< "$VERSION_NAME"
+              MAJOR_NUM=$((10#$MAJOR))
+              MINOR_NUM=$((10#$MINOR))
+              PATCH_NUM=$((10#$PATCH))
+              if (( MAJOR_NUM > 2099 || MINOR_NUM > 999 || PATCH_NUM > 999 )); then
+                echo "::error::Version segments exceed the supported Android versionCode range."
+                exit 1
               fi
-              if [ -z "$CODE" ]; then
-                VERSION_NAME="${TAG#v}"
-                IFS='.' read -r MAJOR MINOR PATCH <<< "$VERSION_NAME"
-                MAJOR_NUM=$((10#$MAJOR))
-                MINOR_NUM=$((10#$MINOR))
-                PATCH_NUM=$((10#$PATCH))
-                if (( MAJOR_NUM > 2099 || MINOR_NUM > 999 || PATCH_NUM > 999 )); then
-                  echo "::error::Version segments exceed the supported Android versionCode range."
-                  exit 1
-                fi
-                # Must match release.yml exactly (incl. the 3,000,000 offset above
-                # the legacy v1.1.5 code 300002) or the in-app popup never fires.
-                CODE=$((3000000 + MAJOR_NUM * 1000000 + MINOR_NUM * 1000 + PATCH_NUM))
-              fi
+              # Must match release.yml exactly (incl. the 3,000,000 offset above
+              # the legacy v1.1.5 code 300002) or the in-app popup never fires.
+              CODE=$((3000000 + MAJOR_NUM * 1000000 + MINOR_NUM * 1000 + PATCH_NUM))
             fi
             MIN=""; NOTES=""; DOWN="false"
           fi
