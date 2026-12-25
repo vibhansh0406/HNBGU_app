@@ -109,3 +109,22 @@ jobs:
           HNBGU_OPENROUTER_MODELS: ${{ vars.HNBGU_OPENROUTER_MODELS }}
           CAMPUSONE_AUTOMATIC_MONITOR: ${{ github.event_name == 'schedule' || inputs.origin == 'supabase-cron' }}
         run: python scripts/hnbgu_monitor.py
+      - name: Prune class status events older than 90 days
+        # Retention for the Live Class Board. Runs after ingestion (and even if it
+        # failed), only on a real production run, so a PR or main push never
+        # touches production data. Uses the PostgREST RPC the job already has
+        # credentials for; no extra secret and no psql install.
+        if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'production'))
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$SUPABASE_URL" || { echo "::error::Missing GitHub secret SUPABASE_URL"; exit 1; }
+          test -n "$SUPABASE_SERVICE_ROLE_KEY" || { echo "::error::Missing GitHub secret SUPABASE_SERVICE_ROLE_KEY"; exit 1; }
+          curl -fsS -X POST "$SUPABASE_URL/rest/v1/rpc/campusone_prune_class_status" \
+            -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
+            -H "Content-Type: application/json" \
+            -d '{}' \
+            | sed 's/^/pruned class_status_events rows: /'
