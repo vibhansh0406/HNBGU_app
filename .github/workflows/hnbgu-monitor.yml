@@ -48,8 +48,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.12"
           cache: pip
@@ -67,7 +67,7 @@ jobs:
           done
           sudo apt-get update
           sudo apt-get install -y tesseract-ocr
-          python -m pip install --disable-pip-version-check requests beautifulsoup4 pypdf pdfplumber pymupdf pytesseract
+          python -m pip install --disable-pip-version-check -r scripts/requirements.txt
       - name: Test monitor logic
         working-directory: scripts
         run: python -m unittest -v test_hnbgu_source_fetch.py test_hnbgu_source_index.py test_hnbgu_run_guard.py test_hnbgu_monitor.py test_hnbgu_academic_documents.py test_hnbgu_ai_calendar.py test_hnbgu_ai_router.py test_hnbgu_content_router.py
@@ -80,9 +80,10 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          CAMPUSONE_HNBGU_INGESTION_PAUSED: ${{ vars.CAMPUSONE_HNBGU_INGESTION_PAUSED }}
         run: |
           set -euo pipefail
-          if [[ "${{ vars.CAMPUSONE_HNBGU_INGESTION_PAUSED }}" == "true" ]]; then
+          if [[ "$CAMPUSONE_HNBGU_INGESTION_PAUSED" == "true" ]]; then
             echo "Production ingestion is explicitly paused by the repository kill-switch."
             exit 0
           fi

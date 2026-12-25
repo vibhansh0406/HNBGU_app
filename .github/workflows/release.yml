@@ -40,7 +40,7 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Resolve release tag
         shell: bash
@@ -59,15 +59,18 @@ jobs:
           fi
           echo "RELEASE_TAG=$RELEASE_TAG" >> "$GITHUB_ENV"
 
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: 17
 
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
 
       - name: Validate release tag and set monotonically increasing version
         shell: bash
+        env:
+          INPUT_VERSION_CODE: ${{ inputs.version_code }}
+          VAR_RELEASE_VERSION_CODE_OVERRIDE: ${{ vars.RELEASE_VERSION_CODE_OVERRIDE }}
         run: |
           set -euo pipefail
           if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -90,11 +93,11 @@ jobs:
           # Optional override: lets a release keep its version name while shipping a
           # higher versionCode. versionCode is the only value the in-app update gate
           # compares, so a rebuilt release without this can never reach existing installs.
-          OVERRIDE="${{ inputs.version_code }}"
+          OVERRIDE="$INPUT_VERSION_CODE"
           if [ -z "$OVERRIDE" ]; then
             # Tag pushes have no inputs; a repository variable lets them carry an
             # override too, so a re-tagged rebuild keeps its bumped versionCode.
-            OVERRIDE="${{ vars.RELEASE_VERSION_CODE_OVERRIDE }}"
+            OVERRIDE="$VAR_RELEASE_VERSION_CODE_OVERRIDE"
           fi
           if [ -n "$OVERRIDE" ]; then
             [[ "$OVERRIDE" =~ ^[0-9]+$ ]] || { echo "::error::version_code override must be numeric"; exit 1; }
@@ -272,7 +275,7 @@ jobs:
           cat "CampusOne-${RELEASE_TAG}-manifest.txt"
 
       - name: Publish verified APK to GitHub Releases
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3
         with:
           name: CampusOne ${{ inputs.release_tag || github.ref_name }}
           tag_name: ${{ inputs.release_tag || github.ref_name }}
