@@ -284,6 +284,35 @@ jobs:
             CampusOne/CampusOne-${{ inputs.release_tag || github.ref_name }}.apk.sha256
             CampusOne/CampusOne-${{ inputs.release_tag || github.ref_name }}-manifest.txt
 
+      - name: Append download and verification notes
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+          RELEASE_VERSION: ${{ env.VERSION_NAME }}
+          RELEASE_CODE: ${{ env.VERSION_CODE }}
+        run: |
+          set -euo pipefail
+          MARKER="<!-- campusone-release-footer -->"
+          BODY="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json body -q .body)"
+          if printf '%s' "$BODY" | grep -Fq "$MARKER"; then
+            echo "Release notes already contain the standard footer; skipping."
+            exit 0
+          fi
+
+          BODY_FILE="$RUNNER_TEMP/release-body.md"
+          printf '%s\n\n' "$BODY" > "$BODY_FILE"
+          {
+            printf '%s\n' "$MARKER"
+            printf '## Download and verify\n\n'
+            printf -- '- **APK:** `CampusOne-%s.apk` — Android 8.0+ (API 26+), package `in.campusone.app`\n' "$RELEASE_TAG"
+            printf -- '- **Checksum:** `CampusOne-%s.apk.sha256` — verify with `sha256sum -c CampusOne-%s.apk.sha256`\n' "$RELEASE_TAG" "$RELEASE_TAG"
+            printf -- '- **Manifest:** `CampusOne-%s-manifest.txt` — version `%s` (versionCode `%s`), source commit and signing certificate fingerprints\n' "$RELEASE_TAG" "$RELEASE_VERSION" "$RELEASE_CODE"
+            printf -- '- **Links:** [CHANGELOG.md](https://github.com/%s/blob/main/CHANGELOG.md) · [Website](https://campusonehnbgu.pages.dev/)\n\n' "$GITHUB_REPOSITORY"
+            printf 'Signed with the permanent CampusOne release key. Only APKs attached to GitHub Releases are public releases — verify the checksum and manifest before installing, and do not install builds from unofficial sources.\n'
+          } >> "$BODY_FILE"
+          gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --notes-file "$BODY_FILE"
+
       - name: Clean up signing and build secrets
         if: always()
         run: |
