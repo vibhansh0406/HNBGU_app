@@ -36,12 +36,18 @@ serve(async (req) => {
 
     const userId = user.id;
 
-    // Parse request body
-    const body = await req.json();
-    const { fcm_token, device_platform, device_name, email } = body;
+    // Parse request body. Bound every client-supplied field: this function
+    // writes with the service-role key, so nothing unbounded reaches the DB.
+    const body = await req.json().catch(() => ({}));
+    const fcm_token = typeof body.fcm_token === "string" ? body.fcm_token.trim() : "";
+    const device_platform =
+      body.device_platform === "ios" || body.device_platform === "android"
+        ? body.device_platform
+        : "android";
+    const device_name = typeof body.device_name === "string" ? body.device_name.trim().slice(0, 200) : "";
 
-    if (!fcm_token) {
-      return new Response(JSON.stringify({ ok: false, error: "Missing fcm_token" }), {
+    if (!fcm_token || fcm_token.length > 1024) {
+      return new Response(JSON.stringify({ ok: false, error: "Missing or invalid fcm_token" }), {
         status: 400,
         headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
       });
@@ -64,15 +70,17 @@ serve(async (req) => {
       });
     }
 
-    // Upsert the device token (RLS ensures user can only manage their own tokens)
+    // Upsert the device token with the service-role client. user_id comes
+    // from the verified getUser() token above, never from the request body.
+    // The stored email likewise comes from the verified user, not the client.
     const { error: dbError } = await supabase
       .from("device_tokens")
       .upsert({
         user_id: userId,
         fcm_token: fcm_token,
-        device_platform: device_platform || "android",
-        device_name: device_name || "",
-        email: email || user.email || "",
+        device_platform: device_platform,
+        device_name: device_name,
+        email: (user.email || "").slice(0, 320),
         is_active: true,
         updated_at: Date.now(),
       }, { onConflict: "user_id, fcm_token" });

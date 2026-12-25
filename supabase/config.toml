@@ -5,3 +5,13 @@ verify_jwt = true
 
 [functions.send-test-notification]
 verify_jwt = true
+
+[functions.register-device-token]
+verify_jwt = true
+
+[functions.campusone-early-access]
+# Public invite-code endpoint: the gateway JWT check stays disabled because
+# the function does its own authentication (hashed invite codes, hashed
+# 12-hour session tokens, origin allowlist, rate limiting). Deployed live;
+# source is tracked here to prevent repo/live drift.
+verify_jwt = false
