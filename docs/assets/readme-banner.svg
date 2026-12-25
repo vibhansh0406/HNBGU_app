@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="400" viewBox="0 0 1280 400" role="img" aria-labelledby="banner-title banner-desc">
+  <title id="banner-title">CampusOne ? Your campus, in one place.</title>
+  <desc id="banner-desc">The free, offline-first Android companion for HNBGU students.</desc>
+  <rect width="1280" height="400" fill="#1E634B"/>
+
+  <!-- Stylised ridge and sun: brand artwork, not a product screenshot -->
+  <circle cx="1236" cy="54" r="22" fill="#E4F0E7" opacity="0.92"/>
+  <path d="M948 400 L1076 228 L1126 286 L1214 170 L1280 248 L1280 400 Z" fill="#1A5742"/>
+  <path d="M1062 400 L1158 282 L1208 326 L1280 256 L1280 400 Z" fill="#174C39"/>
+  <path d="M948 400 L1076 228 L1126 286 L1214 170 L1280 248" fill="none" stroke="#5A9B82" stroke-width="2" stroke-linejoin="round" opacity="0.55"/>
+
+  <!-- Brand mark (same glyph as website/campusone-mark.svg) -->
+  <svg x="80" y="54" width="60" height="60" viewBox="0 0 1000 1000">
+    <rect width="1000" height="1000" rx="230" fill="#F6F7F2"/>
+    <path d="M 327.73,8.50 L 305.32,19.83 L 270.31,46.74 L 33.61,281.87 L 12.61,310.20 L 4.20,330.03 L 0.00,349.86 L 0.00,658.64 L 5.60,679.89 L 18.21,703.97 L 36.41,726.63 L 263.31,953.26 L 289.92,973.09 L 313.73,987.25 L 331.93,994.33 L 362.75,1000.00 L 652.66,1000.00 L 689.08,991.50 L 708.68,981.59 L 729.69,966.01 L 970.59,728.05 L 995.80,705.38 L 1000.00,698.30 L 1000.00,689.80 L 997.20,685.55 L 735.29,575.07 L 721.29,575.07 L 708.68,583.57 L 544.82,739.38 L 521.01,750.71 L 495.80,750.71 L 471.99,739.38 L 245.10,525.50 L 229.69,507.08 L 229.69,487.25 L 236.69,475.92 L 471.99,249.29 L 487.39,240.79 L 497.20,237.96 L 521.01,237.96 L 533.61,242.21 L 547.62,250.71 L 708.68,392.35 L 718.49,398.02 L 732.49,398.02 L 981.79,290.37 L 988.80,286.12 L 991.60,280.45 L 990.20,273.37 L 956.58,240.79 L 731.09,38.24 L 704.48,18.41 L 684.87,8.50 L 661.06,1.42 L 648.46,0.00 L 365.55,0.00 L 345.94,2.83 Z" transform="translate(198 198) scale(.604)" fill="#1E634B"/>
+  </svg>
+
+  <g font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif">
+    <text x="156" y="94" font-size="30" font-weight="700" fill="#FFFFFF">CampusOne</text>
+    <text x="1200" y="94" font-size="15" fill="#BFDCCD" text-anchor="end">Independent student project &#183; VEDA LAB</text>
+
+    <line x1="80" y1="132" x2="1200" y2="132" stroke="#FFFFFF" stroke-opacity="0.14"/>
+
+    <text x="80" y="208" font-size="62" font-weight="700" fill="#FFFFFF" letter-spacing="-1.2">Your campus, in one place.</text>
+    <text x="80" y="252" font-size="22" fill="#D9EBE2">The free, offline-first Android companion for HNBGU students.</text>
+    <text x="80" y="304" font-size="17" fill="#B7D7C8">Attendance &#183; Timetable &#183; Notices &#183; Notes &amp; PYQ &#183; Exams &#183; Events &#183; Lost &amp; Found</text>
+    <text x="80" y="358" font-size="14" fill="#9FC5B2">Android 8.0+ &#183; Free &#183; MIT licensed</text>
+  </g>
+</svg>
