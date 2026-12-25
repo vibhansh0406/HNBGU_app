@@ -1,7 +1,7 @@
 // POST /api/queue/drain — process due outbox jobs by forwarding them to the
-// configured consumer (QUEUE_WEBHOOK_URL). Guarded by QUEUE_DRAIN_SECRET when
-// set. Intended to be called by a free scheduled trigger (Worker Cron Trigger
-// or the existing GitHub Actions schedule).
+// configured consumer (QUEUE_WEBHOOK_URL). Requires QUEUE_DRAIN_SECRET and
+// fails closed when it is not configured. Intended to be called by a free
+// scheduled trigger (Worker Cron Trigger or a GitHub Actions schedule).
 import { claimJobs, markJob } from '../../_lib/queue.js';
 
 const reply = (obj, status = 200) =>
@@ -13,7 +13,8 @@ const reply = (obj, status = 200) =>
 export async function onRequestPost(context) {
   const { env, request } = context;
   const secret = env.QUEUE_DRAIN_SECRET;
-  if (secret && request.headers.get('x-drain-secret') !== secret) {
+  const provided = request.headers.get('x-drain-secret');
+  if (!secret || !provided || provided !== secret) {
     return reply({ status: 'forbidden' }, 403);
   }
   if (!env.QUEUE_WEBHOOK_URL) {

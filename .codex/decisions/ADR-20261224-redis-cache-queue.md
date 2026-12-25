@@ -30,7 +30,8 @@ Constraints (`AGENTS.md`): free tiers only, no card-gated services.
   rate limit falls back to the in-memory limiter; with no `QUEUE_WEBHOOK_URL` the
   outbox is not used.
 - New env: `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` (optional),
-  `QUEUE_WEBHOOK_URL`, `QUEUE_DRAIN_SECRET` (optional).
+  `QUEUE_WEBHOOK_URL`, `QUEUE_DRAIN_SECRET` (required whenever the drain
+  endpoint is used; the endpoint fails closed without it).
 - Queue delivery is at-least-once; jobs are marked `running` then `done`/`failed`.
 
 ## Alternatives considered
