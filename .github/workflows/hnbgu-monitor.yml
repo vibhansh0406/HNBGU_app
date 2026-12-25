@@ -128,3 +128,9 @@ jobs:
             -H "Content-Type: application/json" \
             -d '{}' \
             | sed 's/^/pruned class_status_events rows: /'
+          curl -fsS -X POST "$SUPABASE_URL/rest/v1/rpc/campusone_prune_monitor_runs" \
+            -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
+            -H "Content-Type: application/json" \
+            -d '{"p_days":14}' \
+            | sed 's/^/pruned monitor runs older than 14 days: /'
