@@ -86,8 +86,9 @@ google-services.json
 # Agent attachment staging
 .andcode-attachments/
 
-.opencode/skills/
+.opencode/
 .and-code/
+skills-lock.json
 __pycache__/
 
 # Cloudflare Pages local dev
