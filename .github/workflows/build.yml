@@ -3,9 +3,9 @@ name: Verify CampusOne Android Release Build
 on:
   workflow_dispatch:
   push:
-    branches: [main, phase-3]
+    branches: [main]
   pull_request:
-    branches: [main, feat/university-intelligence-content-moderation]
+    branches: [main]
 
 permissions:
   contents: read

@@ -2,17 +2,13 @@ name: HNBGU Official Notice Monitor
 
 on:
   push:
-    branches:
-      - feat/university-intelligence-content-moderation
-      - feat/academic-content-auto-routing
-      - main
-      - fix/monitor-error-aggregation-and-idempotent-keys
+    branches: [main]
     paths:
       - 'scripts/**'
       - 'supabase/migrations/**'
       - '.github/workflows/hnbgu-monitor.yml'
   pull_request:
-    branches: [main, feat/university-intelligence-content-moderation]
+    branches: [main]
     paths:
       - 'scripts/**'
       - '.github/workflows/hnbgu-monitor.yml'
