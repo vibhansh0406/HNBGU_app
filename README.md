@@ -207,6 +207,7 @@ Release builds require the permanent release signing environment variables: `KEY
 
 | Document | Contents |
 |---|---|
+| [CHANGELOG.md](CHANGELOG.md) | Release history, highlights and links to release notes |
 | [PRODUCT.md](PRODUCT.md) | Users, product scope, principles and retired features |
 | [DESIGN.md](DESIGN.md) | Visual identity, tokens, depth, motion and component rules |
 | [SECURITY.md](SECURITY.md) | Vulnerability reporting, scope and testing rules |
