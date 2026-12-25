@@ -1,0 +1,71 @@
+name: Bug report
+description: Report a reproducible problem in the Android app, website, backend or automation.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. **Do not include passwords, API keys, personal data or other students' information.** Security vulnerabilities belong in a private report — see `SECURITY.md`.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: A clear description of the bug and its impact.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open...
+        2. Tap...
+        3. See...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Android app
+        - Website
+        - Supabase backend / RLS
+        - HNBGU monitor automation
+        - CI / release tooling
+        - Documentation
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version / commit
+      description: Release tag (for example v1.4.0), versionCode or commit SHA.
+      placeholder: v1.4.0 (4004000)
+  - type: input
+    id: device
+    attributes:
+      label: Device and Android version
+      placeholder: Android 14, 360dp phone
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots (optional)
+      description: Remove personal data, tokens and email addresses before posting.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues and this is not a duplicate.
+          required: true
+        - label: I removed personal data, credentials and secrets from this report.
+          required: true

@@ -1,0 +1,49 @@
+name: Feature request
+description: Suggest a focused improvement within CampusOne's product scope.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Read `PRODUCT.md` first. Retired features stay out of scope: GPA/SGPA/CGPA calculators and grade planners, the Community/social feed, and Teacher/Club Admin roles. Major features may wait for founder approval.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or student need
+      description: What is hard or missing today? Who does it affect?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the smallest useful behavior change.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Android app
+        - Website
+        - Supabase backend / RLS
+        - HNBGU monitor automation
+        - CI / release tooling
+        - Documentation
+    validations:
+      required: true
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope check
+      options:
+        - label: This fits the current product scope in `PRODUCT.md` and does not ask for a retired feature.
+          required: true
+        - label: This can run on free tiers without paid services or client-side secrets.
+          required: true
