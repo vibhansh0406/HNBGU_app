@@ -101,6 +101,7 @@ __pycache__/
 node_modules/
 .jury/
 unslop/
+.agent/
 .agents/
 unslop-ui/
 

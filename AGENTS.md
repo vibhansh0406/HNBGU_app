@@ -55,8 +55,7 @@ Read `PRODUCT.md` (who/why) and `DESIGN.md` (tokens, motion, depth) before touch
 
 ## Workflow
 - One concern per commit, imperative message (`ui: depth tiers for cards`).
-- Update `DESIGN.md` when a token, component or motion rule changes. Update `.agent/SESSION_STATE.md` when pausing mid-task.
-- Do not redo work listed as done in `.agent/SESSION_STATE.md`.
+- Update `DESIGN.md` when a token, component or motion rule changes.
 
 ## Balanced Futurism rules (see DESIGN.md for the table)
 - Every full screen root uses `Modifier.c1ScreenBackground()` (solid theme background). No gradients or washes.
