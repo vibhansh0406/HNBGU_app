@@ -303,7 +303,7 @@ fun SuperAdminMonitorTerminalScreen(
                         Text("No monitor runs recorded yet", fontWeight = FontWeight.SemiBold)
                         Text(
                             "The terminal will show data after the diagnostic or scheduled runner writes its first heartbeat. " +
-                                "A configured 20-minute schedule is not proof that a run completed.",
+                                "A configured hourly schedule is not proof that a run completed.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -314,7 +314,7 @@ fun SuperAdminMonitorTerminalScreen(
 
         item {
             Text(
-                "Schedule target: every 20 minutes. GitHub Actions may start late; this screen reads persisted run records, not a permanent 24/7 process.",
+                "Schedule target: every 60 minutes. GitHub Actions may start late; this screen reads persisted run records, not a permanent 24/7 process.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

@@ -34,8 +34,9 @@ on:
           - supabase-cron
         default: manual
   schedule:
-    # Keep the 20-minute cadence but stagger away from common top-of-hour load.
-    - cron: "7,27,47 * * * *"
+    # Hourly at minute 17, staggered away from top-of-hour load. Reduced from
+    # every 20 minutes after the 25 Dec load review (72 -> 24 runs/day).
+    - cron: "17 * * * *"
 
 permissions:
   contents: read
@@ -93,7 +94,7 @@ jobs:
           test -n "$SUPABASE_SERVICE_ROLE_KEY" || { echo "::error::Missing GitHub secret SUPABASE_SERVICE_ROLE_KEY"; exit 1; }
           case "$SUPABASE_URL" in https://*) ;; *) echo "::error::SUPABASE_URL must be an HTTPS Supabase project URL"; exit 1 ;; esac
       - name: Fetch and publish official HNBGU notices
-        # AI/PDF ingestion is restricted to the 20-minute schedule or an explicit production dispatch. Main pushes run tests only.
+        # AI/PDF ingestion is restricted to the hourly schedule or an explicit production dispatch. Main pushes run tests only.
         if: vars.CAMPUSONE_HNBGU_INGESTION_PAUSED != 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'production'))
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -109,11 +110,12 @@ jobs:
           HNBGU_OPENROUTER_MODELS: ${{ vars.HNBGU_OPENROUTER_MODELS }}
           CAMPUSONE_AUTOMATIC_MONITOR: ${{ github.event_name == 'schedule' || inputs.origin == 'supabase-cron' }}
         run: python scripts/hnbgu_monitor.py
-      - name: Prune class status events older than 90 days
-        # Retention for the Live Class Board. Runs after ingestion (and even if it
-        # failed), only on a real production run, so a PR or main push never
-        # touches production data. Uses the PostgREST RPC the job already has
-        # credentials for; no extra secret and no psql install.
+      - name: Prune class status events and old monitor telemetry
+        # Retention: Live Class Board events (90 days) and monitor telemetry
+        # (45 days). Runs after ingestion (and even if it failed), only on a real
+        # production run, so a PR or main push never touches production data.
+        # Uses the PostgREST RPCs the job already has credentials for; no extra
+        # secret and no psql install.
         if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'production'))
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -132,5 +134,5 @@ jobs:
             -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
             -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
             -H "Content-Type: application/json" \
-            -d '{"p_days":14}' \
-            | sed 's/^/pruned monitor runs older than 14 days: /'
+            -d '{"p_days":45}' \
+            | sed 's/^/pruned monitor runs older than 45 days: /'

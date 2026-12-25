@@ -2025,7 +2025,7 @@ def record_academic_scan(api_url: str, service_key: str, source_key: str,
 
 
 
-# Quota exhaustion can persist beyond one 20-minute monitor cycle.
+# Quota exhaustion can persist beyond one monitor cycle.
 # Back off failed AI extraction for six hours; changed source versions still run immediately.
 ACADEMIC_SCAN_FAILED_RETRY_MS = 6 * 60 * 60 * 1000
 
@@ -2215,7 +2215,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
         return parse_source_page(source_page, allow_anchor_fallback=not is_fixed_source)
 
     # Listing pages are independent read-only requests. Fetch them concurrently
-    # so 20-minute monitor cycles do not spend most of their time waiting on slow pages.
+    # so monitor cycles do not spend most of their time waiting on slow pages.
     with ThreadPoolExecutor(max_workers=SOURCE_FETCH_WORKERS) as executor:
         page_futures = {page: executor.submit(fetch_listing_page, page) for page in source_pages}
 
@@ -2301,7 +2301,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                 )
                 # Cache every linked PDF, not only calendar documents. This stops
                 # staff notices, reviewed documents and AI failures being downloaded
-                # and reprocessed on every 20-minute monitor cycle.
+                # and reprocessed on every monitor cycle.
                 needs_academic_scan = (
                     scanned_documents is not None
                     and bool(linked)

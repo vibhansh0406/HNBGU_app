@@ -14,7 +14,7 @@ The Android client uses Supabase Auth and Postgres. CampusOne's production proje
 
 Use a disposable PDF on a publisher account. Check the linked hash, owner, byte count and destination. Verify an intended student can open it, an unrelated student cannot, and an already cached download is denied after hiding the material. A configured health response alone cannot establish repository write access.
 
-Check the timestamp and result in hnbgu_monitor_runs after a scheduled run. Push CI runs tests only. The workflow requests a run every 20 minutes. New detailed traces starting 19 December 2026 UTC expire after three days on production runs. Run summaries keep the existing 45-day window.
+Check the timestamp and result in hnbgu_monitor_runs after a scheduled run. Push CI runs tests only. The workflow requests a run every 60 minutes (hourly). New detailed traces starting 19 December 2026 UTC expire after three days on production runs. Run summaries keep the existing 45-day window.
 
 ## Capacity checks
 

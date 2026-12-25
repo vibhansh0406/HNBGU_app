@@ -11,7 +11,7 @@ Every version already recorded in production must have a SQL file whose numeric 
 - Do not replay the historical `202612050002_fix_notice_feed_rls.sql` policy. Its older author-college predicate predates HNBGU_AUTO student visibility and can hide automated official notices.
 - `hnbgu_notification_outbox` is intentionally server-only: RLS is enabled, with access reserved for the service role.
 - The HNBGU official PDF bucket remains private. Authenticated students can read official documents; only the monitor service role writes them.
-- Production ingestion is scheduled every 20 minutes. It is default-on after this backend rollout. Set the GitHub Actions repository variable `CAMPUSONE_HNBGU_INGESTION_PAUSED=true` only as an emergency pause switch. Diagnostics remain dry-run.
+- Production ingestion is scheduled hourly (every 60 minutes). It is default-on after this backend rollout. Set the GitHub Actions repository variable `CAMPUSONE_HNBGU_INGESTION_PAUSED=true` only as an emergency pause switch. Diagnostics remain dry-run.
 
 ## Verification
 

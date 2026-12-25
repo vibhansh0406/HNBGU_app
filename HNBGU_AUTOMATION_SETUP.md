@@ -2,7 +2,7 @@
 
 ## What this adds
 
-- GitHub Actions checks the official HNBGU What's New page, the first three pages of Notification/Circulars, and the first three pages of Appointment listings every 20 minutes.
+- GitHub Actions checks the official HNBGU What's New page, the first three pages of Notification/Circulars, and the first three pages of Appointment listings hourly.
 - It preserves the original title, listing page, official file URL, and university-provided last-updated date.
 - Stable source identities and a unique database index make repeated scans idempotent. The monitor never deletes a university notice just because it disappears from a listing.
 - PDFs are copied unchanged into the dedicated private `hnbgu-official-documents` bucket using content-addressed object names.
