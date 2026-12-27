@@ -1,6 +1,8 @@
 package `in`.campusone.app.ui.screens
 import android.net.Uri
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -367,13 +369,13 @@ fun TimetableScreen(
                                 )
                             }
                         } else {
-                            val reducedMotion = LocalReducedMotion.current
                             item(key = "week_day_content") {
+                                val reducedMotion = LocalReducedMotion.current
                                 AnimatedContent(
                                     targetState = selectedDayOfWeek,
                                     transitionSpec = {
                                         if (reducedMotion) {
-                                            fadeIn(tween(120)) togetherWith fadeOut(tween(120))
+                                            EnterTransition.None togetherWith ExitTransition.None
                                         } else {
                                             (fadeIn(tween(180)) + slideInVertically(tween(220)) { it / 14 }) togetherWith
                                                 (fadeOut(tween(140)) + slideOutVertically(tween(180)) { -it / 18 })
