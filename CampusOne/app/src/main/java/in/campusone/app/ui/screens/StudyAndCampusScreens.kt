@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -50,6 +51,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -101,6 +104,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -176,8 +180,10 @@ import `in`.campusone.app.ui.components.C1TextField
 import `in`.campusone.app.ui.components.C1Tone
 import `in`.campusone.app.ui.components.HubActionCard
 import `in`.campusone.app.ui.components.HubListRow
+import `in`.campusone.app.ui.theme.C1Height
 import `in`.campusone.app.ui.theme.C1Radius
 import `in`.campusone.app.ui.theme.C1Spacing
+import `in`.campusone.app.ui.theme.c1FocusRing
 import `in`.campusone.app.ui.theme.C1MaxContentWidth
 import `in`.campusone.app.ui.motion.c1PopupOrigin
 import `in`.campusone.app.ui.motion.sharedAxisX
@@ -683,7 +689,7 @@ private fun MoreHubBody(
         }
         Scaffold(
             topBar = {
-                Column(modifier = Modifier) {
+                Column(modifier = Modifier.semantics(mergeDescendants = true) { heading() }) {
                     FlagshipSubHeader(
                         title = moduleTitle,
                         onBack = { onNavigate(activeScreen.parent) }
@@ -1116,7 +1122,10 @@ fun NotesAndPyqScreen(
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onErrorContainer
                                     )
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm),
+                                        verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)
+                                    ) {
                                         C1Button(
                                             text = if (flagged.isHidden) "Unhide" else "Hide",
                                             onClick = {
@@ -1229,7 +1238,7 @@ fun NotesAndPyqScreen(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun StudyResourceCard(
     res: StudyResourceEntity,
@@ -1252,27 +1261,27 @@ private fun StudyResourceCard(
 
     C1SurfaceCard(
         onClick = null,
-        modifier = Modifier.fillMaxWidth().combinedClickable(
+        modifier = Modifier.fillMaxWidth().c1FocusRing(C1Radius.card).combinedClickable(
             onClick = onOpenViewer,
-            onLongClick = {
-                if (canModerateContent) showModerationMenu = true
-            },
+            onLongClick = if (canModerateContent) ({ showModerationMenu = true }) else null,
             role = Role.Button
         ),
         containerColor = MaterialTheme.colorScheme.surface
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
+        Column(modifier = Modifier.fillMaxWidth()) {
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 AssistChip(
                     onClick = onOpenViewer,
                     label = { Text("${studyCategory(res.category)} • ${res.examYear} • ${res.fileType} (${sizeKb} KB)") }
                 )
                 Row {
-                    IconButton(onClick = onToggleBookmark) {
+                    IconToggleButton(
+                        checked = res.isBookmarkedOffline,
+                        onCheckedChange = { onToggleBookmark() }
+                    ) {
                         Icon(
                             imageVector = if (res.isBookmarkedOffline) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
                             contentDescription = stringResource(R.string.bookmark_offline),
@@ -1320,16 +1329,16 @@ private fun StudyResourceCard(
             // Resumable Upload Progress Indicator if currently uploading or failed
             if (res.uploadStatus != "COMPLETED") {
                 Spacer(modifier = Modifier.height(6.dp))
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                        Text(
-                            text = stringResource(R.string.study_upload_progress, res.uploadStatus, res.uploadProgressPct),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    Text(
+                        text = stringResource(R.string.study_upload_progress, res.uploadStatus, res.uploadProgressPct),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.align(Alignment.CenterVertically)
+                    )
                     if (res.uploadStatus == "FAILED" || res.uploadStatus == "PAUSED") {
                         TextButton(onClick = onRetryUpload) {
                             Row(
@@ -1373,30 +1382,26 @@ private fun StudyResourceCard(
                     )
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
-            Row(
+            Spacer(modifier = Modifier.height(C1Spacing.md))
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    C1Button(
-                        text = "${res.upvotes}",
-                        onClick = onUpvote,
-                        intent = C1ButtonIntent.TONAL,
-                        icon = { Icon(Icons.Default.ThumbUp, contentDescription = stringResource(R.string.study_upvote_cd), modifier = Modifier.size(16.dp)) }
-                    )
-                    C1Button(
-                        text = stringResource(R.string.view_document),
-                        onClick = onOpenViewer,
-                        intent = C1ButtonIntent.OUTLINED,
-                        icon = { Icon(Icons.Default.ZoomIn, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                    )
-                }
-                Row {
-                    IconButton(onClick = onReport) {
-                        Icon(Icons.Default.Flag, contentDescription = stringResource(R.string.study_report_abuse_cd))
-                    }
+                C1Button(
+                    text = "${res.upvotes}",
+                    onClick = onUpvote,
+                    intent = C1ButtonIntent.TONAL,
+                    icon = { Icon(Icons.Default.ThumbUp, contentDescription = stringResource(R.string.study_upvote_cd), modifier = Modifier.size(16.dp)) }
+                )
+                C1Button(
+                    text = stringResource(R.string.view_document),
+                    onClick = onOpenViewer,
+                    intent = C1ButtonIntent.OUTLINED,
+                    icon = { Icon(Icons.Default.ZoomIn, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                )
+                IconButton(onClick = onReport) {
+                    Icon(Icons.Default.Flag, contentDescription = stringResource(R.string.study_report_abuse_cd))
                 }
             }
         }
@@ -1606,7 +1611,7 @@ private fun UploadStudyResourceDialog(
                         )
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                     FilterChip(
                         selected = fileType == "PDF",
                         onClick = { fileType = "PDF" },
@@ -1675,6 +1680,7 @@ private fun UploadStudyResourceDialog(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun InAppZoomableDocumentViewerDialog(
     resource: StudyResourceEntity,
@@ -1741,76 +1747,75 @@ private fun InAppZoomableDocumentViewerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Column {
-                Text(resource.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(
-                    text = stringResource(R.string.study_pdf_meta, resource.subjectId, resource.category, resource.examYear, String.format(Locale.US, "%.1fx", scale)),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(420.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .pointerInput(Unit) {
-                            detectTransformGestures { _, pan, zoom, _ ->
-                                scale = (scale * zoom).coerceIn(1f, 4f)
-                                if (scale > 1f) {
-                                    offsetX = (offsetX + pan.x).coerceIn(-300f, 300f)
-                                    offsetY = (offsetY + pan.y).coerceIn(-300f, 300f)
-                                } else {
-                                    offsetX = 0f
-                                    offsetY = 0f
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                // Leave space outside the pan/zoom gesture area to scroll to page controls.
+                val previewHeight = (maxHeight * 0.72f).coerceAtMost(420.dp)
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
+                ) {
+                    Text(resource.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.semantics { heading() })
+                    Text(
+                        text = stringResource(R.string.study_pdf_meta, resource.subjectId, resource.category, resource.examYear, String.format(Locale.US, "%.1fx", scale)),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(previewHeight)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .pointerInput(Unit) {
+                                detectTransformGestures { _, pan, zoom, _ ->
+                                    scale = (scale * zoom).coerceIn(1f, 4f)
+                                    if (scale > 1f) {
+                                        offsetX = (offsetX + pan.x).coerceIn(-300f, 300f)
+                                        offsetY = (offsetY + pan.y).coerceIn(-300f, 300f)
+                                    } else {
+                                        offsetX = 0f
+                                        offsetY = 0f
+                                    }
                                 }
-                            }
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    val bmp = pageBitmap
-                    when {
-                        loading -> CircularProgressIndicator()
-                        bmp != null -> Image(
-                            bitmap = bmp.asImageBitmap(),
-                            contentDescription = resource.title,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .graphicsLayer(
-                                    scaleX = scale,
-                                    scaleY = scale,
-                                    translationX = offsetX,
-                                    translationY = offsetY
-                                ),
-                            contentScale = ContentScale.Fit
-                        )
-                        loadError != null -> Text(
-                            text = loadError.orEmpty(),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                        else -> Text(
-                            text = stringResource(R.string.study_pdf_no_content),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        val bmp = pageBitmap
+                        when {
+                            loading -> CircularProgressIndicator()
+                            bmp != null -> Image(
+                                bitmap = bmp.asImageBitmap(),
+                                contentDescription = resource.title,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer(
+                                        scaleX = scale,
+                                        scaleY = scale,
+                                        translationX = offsetX,
+                                        translationY = offsetY
+                                    ),
+                                contentScale = ContentScale.Fit
+                            )
+                            loadError != null -> Text(
+                                text = loadError.orEmpty(),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                            else -> Text(
+                                text = stringResource(R.string.study_pdf_no_content),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
                     }
-                }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (resource.fileType == "PDF" && totalPages > 0) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm),
+                        verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)
+                    ) {
+                        if (resource.fileType == "PDF" && totalPages > 0) {
                             C1Button(
                                 text = stringResource(R.string.study_pdf_prev),
                                 onClick = { currentPage-- },
@@ -1825,19 +1830,20 @@ private fun InAppZoomableDocumentViewerDialog(
                             )
                             Text(
                                 text = "$currentPage / $totalPages",
-                                style = MaterialTheme.typography.labelLarge
+                                style = MaterialTheme.typography.labelLarge,
+                                modifier = Modifier.align(Alignment.CenterVertically)
                             )
                         }
+                        C1Button(
+                            text = stringResource(R.string.study_pdf_reset_zoom),
+                            onClick = {
+                                scale = 1f
+                                offsetX = 0f
+                                offsetY = 0f
+                            },
+                            intent = C1ButtonIntent.GHOST
+                        )
                     }
-                    C1Button(
-                        text = stringResource(R.string.study_pdf_reset_zoom),
-                        onClick = {
-                            scale = 1f
-                            offsetX = 0f
-                            offsetY = 0f
-                        },
-                        intent = C1ButtonIntent.GHOST
-                    )
                 }
             }
         },
@@ -1929,14 +1935,15 @@ fun AssignmentsScreen(
                 stringResource(R.string.tab_overdue), stringResource(R.string.tab_completed)
             )
             if (LocalDensity.current.fontScale > 1.2f || windowSize == `in`.campusone.app.ui.theme.C1WindowSize.COMPACT) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = C1Spacing.lg)) {
+                Column(Modifier.fillMaxWidth().selectableGroup().padding(horizontal = C1Spacing.lg)) {
                     tabLabels.chunked(2).forEachIndexed { group, labels ->
                         Row(Modifier.fillMaxWidth()) {
                             labels.forEachIndexed { offset, label ->
                                 val index = group * 2 + offset
                                 Tab(
                                     selected = selectedTab == index, onClick = { selectedTab = index },
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier.weight(1f).heightIn(min = C1Height.touch)
+                                        .c1FocusRing(C1Radius.md)
                                         .background(if (selectedTab == index) MaterialTheme.colorScheme.primaryContainer else Color.Transparent, C1Radius.md),
                                     selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                     unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -2509,9 +2516,9 @@ fun ExamsAndSyllabusScreen(
                         }
                     }
                     item {
-                        FlagshipSectionTitle(
+                        C1SectionHeader(
                             title = stringResource(R.string.study_syllabus_subject_wise),
-                            action = if (canPublish) stringResource(R.string.daybook_study_topic_add) else null,
+                            actionLabel = if (canPublish) stringResource(R.string.daybook_study_topic_add) else null,
                             onAction = if (canPublish) ({ showAddTopicDialog = true }) else null
                         )
                     }
@@ -2548,8 +2555,16 @@ fun ExamsAndSyllabusScreen(
                                     color = MaterialTheme.colorScheme.surface,
                                     border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                                 ) {
-                                    Row(modifier = Modifier.fillMaxWidth().padding(C1Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                                        Checkbox(checked = topic.isCompleted, onCheckedChange = { viewModel.toggleSyllabusTopic(topic.id, it) })
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().heightIn(min = C1Height.touch)
+                                            .c1FocusRing(C1Radius.md)
+                                            .toggleable(value = topic.isCompleted, role = Role.Checkbox) {
+                                                viewModel.toggleSyllabusTopic(topic.id, it)
+                                            }
+                                            .padding(C1Spacing.sm),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Checkbox(checked = topic.isCompleted, onCheckedChange = null, modifier = Modifier.padding(C1Spacing.sm))
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(topic.unitTitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
                                             Text(topic.topicTitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
@@ -2576,7 +2591,7 @@ fun ExamsAndSyllabusScreen(
             onDismissRequest = { showAddExamDialog = false },
             title = { Text(stringResource(R.string.publish_exam)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                     C1TextField(value = code, onValueChange = { code = it }, label = stringResource(R.string.study_field_subject_code))
                     C1TextField(value = name, onValueChange = { name = it }, label = stringResource(R.string.study_field_subject_name))
                     C1TextField(value = dateIso, onValueChange = { dateIso = it }, label = stringResource(R.string.study_field_exam_date))
@@ -2613,7 +2628,7 @@ fun ExamsAndSyllabusScreen(
             onDismissRequest = { showAddTopicDialog = false },
             title = { Text(stringResource(R.string.publish_syllabus_topic)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                     C1TextField(value = subjName, onValueChange = { subjName = it }, label = stringResource(R.string.study_field_subject_name))
                     C1TextField(value = unitTitle, onValueChange = { unitTitle = it }, label = stringResource(R.string.study_field_unit_header))
                     C1TextField(value = topicTitle, onValueChange = { topicTitle = it }, label = stringResource(R.string.study_field_syllabus_topics))

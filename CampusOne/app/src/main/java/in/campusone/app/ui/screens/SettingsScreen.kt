@@ -82,6 +82,7 @@ import `in`.campusone.app.ui.components.C1ButtonIntent
 import `in`.campusone.app.ui.components.C1Dialog
 import `in`.campusone.app.ui.components.C1SegmentedButton
 import `in`.campusone.app.ui.components.C1SegmentedButtonColors
+import `in`.campusone.app.ui.theme.C1Height
 import `in`.campusone.app.ui.theme.C1Radius
 import `in`.campusone.app.ui.theme.LocalWindowSize
 import `in`.campusone.app.ui.theme.c1FocusRing
@@ -494,13 +495,14 @@ private fun ProfileDropdownField(
         Box(modifier = Modifier.fillMaxWidth()) {
             OutlinedButton(
                 onClick = { expanded = true },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().heightIn(min = C1Height.touch).c1FocusRing(C1Radius.pill)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(selectedLabel, maxLines = 2)
+                    Text(selectedLabel, modifier = Modifier.weight(1f))
                     Text(stringResource(R.string.settings_change))
                 }
             }
@@ -532,7 +534,7 @@ private fun SettingsChoiceRow(
     onSelect: (String) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-        Text(title, style = MaterialTheme.typography.titleMedium)
+        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         C1SegmentedButton(
             selected = options.indexOfFirst { it.first == selected },
@@ -612,6 +614,7 @@ private fun SettingsActionRow(
             .fillMaxWidth()
             .heightIn(min = 64.dp)
             .semantics(mergeDescendants = true) {}
+            .c1FocusRing(C1Radius.md)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = C1Spacing.xs, vertical = C1Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
