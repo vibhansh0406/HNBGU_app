@@ -33,15 +33,16 @@ typography:
     display: "Manrope variable (bundled, OFL)"
     text: "Inter variable (bundled, OFL)"
     hindi-fallback: "Noto Sans Devanagari (bundled, OFL)"
-  display-large: { fontFamily: "Manrope", fontSize: "48sp", fontWeight: 700, lineHeight: "54sp", letterSpacing: "-1.4sp" }
-  display-medium: { fontFamily: "Manrope", fontSize: "39sp", fontWeight: 700, lineHeight: "46sp", letterSpacing: "-1sp" }
+  display-large: { fontFamily: "Manrope", fontSize: "42sp", fontWeight: 700, lineHeight: "50sp", letterSpacing: "-1sp" }
+  display-medium: { fontFamily: "Manrope", fontSize: "36sp", fontWeight: 700, lineHeight: "44sp", letterSpacing: "-0.8sp" }
   headline-large: { fontFamily: "Manrope", fontSize: "28sp", fontWeight: 700, lineHeight: "36sp" }
-  headline-medium: { fontFamily: "Manrope", fontSize: "25sp", fontWeight: 600, lineHeight: "32sp" }
-  title-large: { fontFamily: "Manrope", fontSize: "20sp", fontWeight: 600, lineHeight: "26sp" }
-  title-medium: { fontFamily: "Inter", fontSize: "16sp", fontWeight: 600, lineHeight: "22sp" }
+  headline-medium: { fontFamily: "Manrope", fontSize: "25sp", fontWeight: 600, lineHeight: "33sp" }
+  title-large: { fontFamily: "Manrope", fontSize: "21sp", fontWeight: 600, lineHeight: "28sp" }
+  title-medium: { fontFamily: "Inter", fontSize: "16sp", fontWeight: 600, lineHeight: "23sp" }
   body-large: { fontFamily: "Inter", fontSize: "16sp", fontWeight: 400, lineHeight: "24sp" }
   body-medium: { fontFamily: "Inter", fontSize: "14sp", fontWeight: 400, lineHeight: "21sp" }
   body-small: { fontFamily: "Inter", fontSize: "13sp", fontWeight: 400, lineHeight: "19sp" }
+  label-small: { fontFamily: "Inter", fontSize: "12sp", fontWeight: 500, lineHeight: "17sp" }
 rounded: { xs: "8dp", sm: "10dp", md: "16dp", lg: "20dp", xl: "24dp", pill: "50%" }
 spacing: { xs: "4dp", sm: "8dp", md: "12dp", lg: "16dp", xl: "20dp", xxl: "24dp", xxxl: "32dp" }
 ---
@@ -91,7 +92,7 @@ Use each semantic foreground/background pair from the theme rather than choosing
 - **Inter** is the reading voice for body text, buttons, navigation, labels and forms.
 - **Noto Sans Devanagari** is the bundled Hindi fallback.
 - Keep body copy at 14–16sp where possible; supporting copy may use 13sp. Do not shrink text to solve layout problems.
-- The scale lives in one place, `c1Typography(windowSize)` (`ui/theme/C1DesignSystem.kt`). Every step scales 1.0–1.15× with the window-size class and never drops below 12sp.
+- `c1Typography(windowSize)` sets the compact sizes above. Display, headline and large title steps gain 1sp on medium windows and 2sp on large and expanded windows. Body and action labels follow system font scaling at every size.
 
 ## Shape, spacing and depth
 - Use the 4dp spacing rhythm: 4 / 8 / 12 / 16 / 20 / 24 / 32dp.
@@ -122,7 +123,7 @@ Primary bottom navigation remains **Home / Attendance / Timetable / Notices / Mo
 - **Account:** Profile, Settings, Privacy Policy, Sign out.
 - **Administration:** admin and super-admin destinations remain visible only to authorised roles. Never expose privileged controls to students.
 
-Home prioritises the next actionable academic item, then attendance and today's schedule, then notices and shortcuts. Avoid a long stack of equally weighted cards; use section hierarchy and compact summaries.
+Home starts with the next class and the day strip. Show the priority notice once, then the agenda, other notices, attendance and study shortcuts.
 
 ## Settings behaviour
 - Preserve the existing theme preference and light and dark color pairs.
@@ -157,7 +158,7 @@ A setting is not a setting unless it changes app behaviour and survives process 
 Preserve package `in.campusone.app`, Supabase auth and RLS, role enforcement, existing repositories/ViewModels, FCM, WorkManager, Room and storage contracts. Keep privileged actions server-authorised. Do not add mock production data or unnecessary dependencies. The release certificate is fixed at `50:34:1B:DA:AE:1E:1C:FC:C7:E2:68:93:D3:CF:8A:1F:7A:FC:35:A2`; the release pipeline and secrets are immutable.
 
 ## Adaptive navigation
-- Phones (< 600dp): `C1BottomBar` with the travelling pill. Tabs are icon-only; each icon keeps the localized destination label as its TalkBack description.
+- Phones below 600dp use `C1BottomBar`. Show the short caption through 1.3× font scale and use icons above it. Keep the full localized name, selected tab and exact unread count in semantics. The same rule applies to rail semantics. Calculate the rail indicator position from the measured heights of all preceding labels.
 - Tablets and foldables (>= 600dp): `C1NavRail` (88dp) with the same destinations, pill language and badges, brand tile on top, search entry above the tabs. The content column keeps its 1120dp max width.
 
 ## Command palette
@@ -178,11 +179,11 @@ Premium minimalism first. Light is the default. Verify the night palette as well
 | Liquid glass | `C1GlassSurface` + `C1GlassVariant` in `theme/Glass.kt` | Floating bottom bar only. Command palette, sheets, dialogs, pills and illustrations use solid `Surface` + `C1Depth`. Not list rows, not forms |
 | Depth tiers | `C1Depth` / `c1Depth` | Solid cards (Raised), floating layers (Floating) |
 | Spatial navigation | Floating glass `C1BottomBar` (phones), `C1NavRail` (tablets) | App shell |
-| Micro-3D | `Modifier.c1Tilt()` | One hero surface per screen (Home next-class card) |
+| Micro-3D | `Modifier.c1Tilt()` | Optional for a single hero. The academic timeline stays still for reading. |
 | Scroll depth | `Modifier.c1ScrollParallax(listState, itemIndex)` | Hero items only |
-| Motion typography | `C1RollingNumber`, ring count-up | Key figures only (attendance, can-miss, days to exam) |
+| Motion typography | `C1RollingNumber` | Use for secondary changes only. Show the actual attendance number immediately. Only the ring animates. |
 | Organic shape | `C1BlobShape` | Illustrations and one hero accent. Never buttons or inputs |
-| Illustrations | `C1EmptyIllustration` (inside `C1EmptyState`) | Empty states. The only idle loop in the app |
+| Illustrations | `C1EmptyIllustration` (inside `C1EmptyState`) | Static empty states |
 
 Budgets: no blur or `RenderEffect` on scrolling content; at most one tilt surface and one idle loop per screen; every effect checks `LocalReducedMotion`; glass relies on the solid background, not backdrop blur. Test on a 2 GB RAM Android 8 device profile.
 
@@ -200,17 +201,17 @@ One record per class (slot key `tHHmm`). Tapping the selected status clears it. 
 ## Notice and notification surfaces
 - Notice feed: visible All / Pinned / Unread / Official / Saved filters; pinned group before the chronological remainder. The Saved filter reads `saved_notice_ids` from DataStore (no Room migration) and shows bookmarked notices with the same card toggle.
 - Feed grouping: pinned first, then Today / This week / Earlier date-group headers. Cards keep always-bold titles in every state; read state is conveyed by surface/border/depth plus `stateDescription`. Each card offers a bookmark toggle with localized save/remove label.
-- Notice detail: original content first, then intentional in-app PDF loading, retry and the existing original HTTPS link when available. Actions: bookmark toggle, share (`ACTION_SEND`) and mark unread (deletes local read state and syncs it). Do not present the ingestion timestamp as an official revision.
+- Notice detail: original content first, then intentional in-app PDF loading, retry and the existing original HTTPS link when available. Actions: bookmark toggle, share (`ACTION_SEND`) and mark unread (deletes local read state and syncs it). Do not present the ingestion timestamp as an official revision. In large and expanded windows, keep the list beside the reader if at least 736dp remains after navigation and font scale is at most 1.3×. Otherwise share bounds with the compact list when possible. Preserve search and scroll on return.
 - Notification inbox: grouped chronological rows, one accessible mark-all-read action, type label, date, real title/body and explicit unread state. Refresh uses Room data when available, with a cached-data warning after failure.
 - Bell count follows the current account on primary headers; system notifications use the existing app mark and Evergreen accent, expanded message, localized category/action and private lock-screen preview. Android controls visibility, channel settings and heads-up placement.
 - Use native press feedback and reduced-motion-aware transitions. No animated or duplicate alert overlays.
 
 ## Daily screens
 
-- Home opens with the existing identity header and greeting. Directly under the header, `HomeTodayGlance` shows up to three compact tappable cells (next class, attendance health and percentage, unread notices) with 64dp-min targets that jump to Timetable, Attendance or Notices. Then one evergreen card links to the timetable. Show the current class or next class, its time and room, then a separate sage strip for today. A future weekday belongs to the class heading, never to today's progress. When no timetable is saved, keep the card neutral.
+- Use the identity header, local date, greeting and section. The class heading opens the timetable. Show the campus countdown for today unless the start changed. The separate day strip expands in place. A future weekday belongs to the next class. Missing data keeps the surface neutral.
 - Show `C1FreshnessNote` on Home, Notice Board and Timetable using the persisted last successful sync timestamp; the Home header keeps it quiet beneath the title row.
-- Home and Today share a duration-based timeline with a text count of completed classes. A completed time slot says nothing about attendance. Use static status labels and animate minute changes only when motion is enabled.
-- Today puts the class list before reminders. Align start and end times in the leading column, stack for larger type, and reserve the solid primary fill for the ongoing class. Use an outlined card for the upcoming class.
+- Home and Today share a duration-based timeline with a text count of completed classes. A completed time slot says nothing about attendance. Use static status labels and animate minute changes only when motion is enabled. Read the campus clock at minute boundaries. Disable spatial motion and size transitions in reduced motion mode.
+- Today puts the class list before reminders. Align start and end times in the leading column, stack for larger type, and reserve the solid primary fill for the ongoing class. Use an outlined card for the upcoming class. Use the remaining grid width divided by the font scale, with a minimum scale of one. Show a single column under 320dp, two under 640dp and three above that. Keep calendar navigation immediate when motion is disabled.
 - Attendance opens at the saved value. Animate subsequent changes only. Surface the target and the number of classes the student can miss or needs to attend. With no history, offer guidance instead of a zero reading.
 - Use the same wrapping unread, category, pin and priority labels on Home and the notice board. Keep the full preview and attachment context on the board. Filters expose their selected state to accessibility services.
 
@@ -227,4 +228,4 @@ Use solid Evergreen for the next-class hero when a class is available. Keep atte
 
 ## Home layout
 
-Keep the existing campus header. Pair the greeting with the local date and academic details. The timetable hero uses a compact daily strip. Put attendance and study shortcuts in one neutral surface, switching to rows when the translated labels need more space. Keep the agenda preview to two entries, with today’s exams and deadlines before later classes. Do not repeat the featured class. Follow with notices, events and campus links. Use paired columns when at least 624 dp of content width remains after navigation and margins and font scale is at most 1.3.
+Keep the existing header and a compact, expandable day strip. The first two agenda entries should avoid repeating the featured class. Show one priority notice below the class, then group remaining notices with a visible retry for cached data. Keep attendance and study links on one neutral surface. Move long labels to rows. Pair the agenda and announcements when at least 624dp remains after navigation and margins and font scale is at most 1.3×.
