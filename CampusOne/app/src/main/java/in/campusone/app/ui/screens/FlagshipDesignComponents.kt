@@ -581,7 +581,7 @@ private fun FlagshipNotificationCard(notification: AppNotification, onClick: () 
             Text(stringResource(labelRes), style = MaterialTheme.typography.labelMedium,
                 color = scheme.primary, fontWeight = FontWeight.SemiBold)
             Text(notification.title, style = MaterialTheme.typography.titleSmall, color = scheme.onSurface,
-                fontWeight = if (notification.isRead) FontWeight.SemiBold else FontWeight.SemiBold)
+                fontWeight = if (notification.isRead) FontWeight.Medium else FontWeight.Bold)
             if (notification.body.isNotBlank() && notification.body.trim() != notification.title.trim())
                 Text(notification.body, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
@@ -591,6 +591,15 @@ private fun FlagshipNotificationCard(notification: AppNotification, onClick: () 
                 if (!notification.isRead) Text(readLabel, style = MaterialTheme.typography.labelMedium,
                     color = scheme.primary, fontWeight = FontWeight.SemiBold)
             }
+        }
+        if (!notification.isRead) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(scheme.primary)
+                    .align(Alignment.CenterVertically)
+            )
         }
         Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null,
             tint = scheme.onSurfaceVariant, modifier = Modifier.size(18.dp).align(Alignment.CenterVertically))

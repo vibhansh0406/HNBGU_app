@@ -38,6 +38,7 @@ import `in`.campusone.app.ui.theme.windowSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
@@ -205,6 +206,10 @@ fun NoticeBoardScreen(
             selectedNoticeId = null
         }
     }
+    LaunchedEffect(selectedNoticeId) {
+        val openedNotice = selectedNotice
+        if (openedNotice != null && !openedNotice.isRead) onMarkNoticeRead(openedNotice.id)
+    }
 
     LaunchedEffect(focusNoticeId, uiState.notices) {
         if (focusNoticeId != null && uiState.notices.any { it.id == focusNoticeId }) {
@@ -247,24 +252,7 @@ fun NoticeBoardScreen(
             .filterNot { it.isPinned }
             .groupBy { noticeDateGroup(it.createdAtMillis, today, zone) }
     }
-
-    NoticeSharedHost(targetId = selectedNoticeId) { openId ->
-        if (openId != null) {
-            val notice = uiState.notices.firstOrNull { it.id == openId }
-            if (notice != null) {
-                androidx.compose.foundation.layout.Box(modifier = Modifier) {
-                    NoticeDetail(
-                        notice = notice,
-                        onBack = { selectedNoticeId = null },
-                        onMarkRead = onMarkNoticeRead,
-                        onMarkUnread = onMarkNoticeUnread,
-                        isSaved = openId in savedNoticeIds,
-                        onToggleSaved = { onToggleSavedNotice(openId) },
-                        onDownloadAttachment = onDownloadNoticeAttachment
-                    )
-                }
-            }
-        } else {
+    val feedContent: @Composable () -> Unit = {
             Scaffold(
                 floatingActionButton = {
             if (canPost) {
@@ -443,6 +431,7 @@ fun NoticeBoardScreen(
                         NoticeListCard(
                             notice = notice,
                             onClick = { selectedNoticeId = notice.id },
+                            isSelected = notice.id == selectedNoticeId,
                             canModerateContent = canModerateContent,
                             isSaved = notice.id in savedNoticeIds,
                             onToggleSaved = { onToggleSavedNotice(notice.id) },
@@ -467,6 +456,7 @@ fun NoticeBoardScreen(
                             NoticeListCard(
                                 notice = notice,
                                 onClick = { selectedNoticeId = notice.id },
+                                isSelected = notice.id == selectedNoticeId,
                                 canModerateContent = canModerateContent,
                                 isSaved = notice.id in savedNoticeIds,
                                 onToggleSaved = { onToggleSavedNotice(notice.id) },
@@ -482,6 +472,52 @@ fun NoticeBoardScreen(
             }
         }
     }
+    NoticeSharedHost(targetId = selectedNoticeId) { openId ->
+        val notice = openId?.let { id -> uiState.notices.firstOrNull { it.id == id } }
+        if (windowSize == `in`.campusone.app.ui.theme.C1WindowSize.LARGE ||
+            windowSize == `in`.campusone.app.ui.theme.C1WindowSize.EXPANDED) {
+            Row(modifier = Modifier.fillMaxSize()) {
+                Box(modifier = Modifier.weight(0.44f).fillMaxHeight()) { feedContent() }
+                androidx.compose.material3.VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Box(
+                    modifier = Modifier.weight(0.56f).fillMaxHeight(),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    if (notice != null) {
+                        androidx.compose.runtime.key(notice.id) {
+                            NoticeDetail(
+                                notice = notice,
+                                onBack = { selectedNoticeId = null },
+                                onMarkUnread = onMarkNoticeUnread,
+                                isSaved = notice.id in savedNoticeIds,
+                                onToggleSaved = { onToggleSavedNotice(notice.id) },
+                                onDownloadAttachment = onDownloadNoticeAttachment
+                            )
+                        }
+                    } else {
+                        C1EmptyState(
+                            icon = Icons.Default.Campaign,
+                            title = stringResource(R.string.notice_pane_select_title),
+                            message = stringResource(R.string.notice_pane_select_body)
+                        )
+                    }
+                }
+            }
+        } else if (notice != null) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                androidx.compose.runtime.key(notice.id) {
+                    NoticeDetail(
+                        notice = notice,
+                        onBack = { selectedNoticeId = null },
+                        onMarkUnread = onMarkNoticeUnread,
+                        isSaved = notice.id in savedNoticeIds,
+                        onToggleSaved = { onToggleSavedNotice(notice.id) },
+                        onDownloadAttachment = onDownloadNoticeAttachment
+                    )
+                }
+            }
+        } else {
+            feedContent()
         }
     }
 
@@ -547,6 +583,7 @@ private fun NoticeGroupHeader(label: String) {
 private fun NoticeListCard(
     notice: NoticeItem,
     onClick: () -> Unit,
+    isSelected: Boolean = false,
     canModerateContent: Boolean = false,
     isSaved: Boolean = false,
     onToggleSaved: (() -> Unit)? = null,
@@ -559,14 +596,33 @@ private fun NoticeListCard(
     val unreadLabel = stringResource(R.string.notifications_unread)
     val saveLabel = stringResource(if (isSaved) R.string.notice_remove_saved else R.string.notice_save)
     val moderate = canModerateContent && onModerateContent != null
+    val attachmentLabel = when {
+        notice.attachmentUrl.isNullOrBlank() -> null
+        notice.attachmentType == AttachmentType.PDF ||
+            notice.attachmentUrl.substringBefore('?').substringBefore('#').endsWith(".pdf", true) ->
+            stringResource(R.string.notice_document)
+        notice.attachmentType == AttachmentType.IMAGE -> stringResource(R.string.notice_image_description)
+        else -> stringResource(R.string.notice_source)
+    }
+    val priorityLabel = noticePriorityLabel(notice.priority)
+        .takeIf { notice.priority == "HIGH" || notice.priority == "URGENT" }
+    val stateLabel = buildList {
+        add(if (notice.isRead) readLabel else unreadLabel)
+        priorityLabel?.let(::add)
+        attachmentLabel?.let(::add)
+    }.joinToString(", ")
     C1SurfaceCard(
         modifier = Modifier.fillMaxWidth().semantics {
-            stateDescription = if (notice.isRead) readLabel else unreadLabel
+            stateDescription = stateLabel
         },
         onClick = if (moderate) null else onClick,
         containerColor = scheme.surface,
-        borderColor = if (notice.isRead) scheme.outlineVariant else scheme.primaryContainer,
-        depth = if (notice.isRead) C1Depth.Flat else C1Depth.Raised,
+        borderColor = when {
+            isSelected -> scheme.primary
+            !notice.isRead -> scheme.primaryContainer
+            else -> scheme.outlineVariant
+        },
+        depth = if (isSelected || !notice.isRead) C1Depth.Raised else C1Depth.Flat,
         contentPadding = PaddingValues(C1Spacing.lg)
     ) {
         Column(
@@ -608,7 +664,7 @@ private fun NoticeListCard(
                     }
                 }
             }
-            Text(notice.title, style = MaterialTheme.typography.titleLarge,
+            Text(notice.title, style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = scheme.onSurface, maxLines = 3, overflow = TextOverflow.Ellipsis)
             val excerpt = remember(notice) { notice.readerBody() }
@@ -662,7 +718,6 @@ private fun NoticeListCard(
 private fun NoticeDetail(
     notice: NoticeItem,
     onBack: () -> Unit,
-    onMarkRead: (String) -> Unit,
     onMarkUnread: (String) -> Unit,
     isSaved: Boolean,
     onToggleSaved: () -> Unit,
@@ -710,15 +765,12 @@ private fun NoticeDetail(
 
     BackHandler(enabled = pdfBytes == null, onBack = onBack)
 
-    LaunchedEffect(notice.id) {
-        if (!notice.isRead) onMarkRead(notice.id)
-    }
-
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier
+                .widthIn(max = 760.dp)
                 .fillMaxSize()
                 
                 .padding(innerPadding),
