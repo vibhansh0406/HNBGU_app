@@ -57,6 +57,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -375,7 +376,7 @@ fun TimetableScreen(
                                     targetState = selectedDayOfWeek,
                                     transitionSpec = {
                                         if (reducedMotion) {
-                                            EnterTransition.None togetherWith ExitTransition.None
+                                            (EnterTransition.None togetherWith ExitTransition.None).using(null)
                                         } else {
                                             (fadeIn(tween(180)) + slideInVertically(tween(220)) { it / 14 }) togetherWith
                                                 (fadeOut(tween(140)) + slideOutVertically(tween(180)) { -it / 18 })
@@ -430,31 +431,35 @@ fun TimetableScreen(
                         }
                     } else {
                         item {
-                            FlowRow(
-                                modifier = Modifier.fillMaxWidth(),
-                                maxItemsInEachRow = 2,
-                                horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm),
-                                verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
-                            ) {
-                                (1..7).forEach { day ->
-                                    val slots = byDay[day].orEmpty()
-                                    C1SurfaceCard(
-                                        modifier = Modifier.fillMaxWidth(0.48f),
-                                        containerColor = MaterialTheme.colorScheme.surface
-                                    ) {
-                                        Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                                            Text(
-                                                DayOfWeek.of(day).getDisplayName(JavaTextStyle.SHORT, locale),
-                                                style = MaterialTheme.typography.titleSmall,
-                                                fontWeight = FontWeight.SemiBold
-                                            )
-                                            if (slots.isEmpty()) {
-                                                Text(stringResource(R.string.timetable_no_classes), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                            } else {
-                                                slots.forEach { slot ->
-                                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                        Text(slot.startTime + "–" + slot.endTime, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
-                                                        Text(slot.subjectName, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                                val columns = scheduleColumns(maxWidth.value, LocalDensity.current.fontScale)
+                                val cellWidth = (maxWidth - C1Spacing.sm * (columns - 1)) / columns
+                                FlowRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    maxItemsInEachRow = columns,
+                                    horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm),
+                                    verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
+                                ) {
+                                    (1..7).forEach { day ->
+                                        val slots = byDay[day].orEmpty()
+                                        C1SurfaceCard(
+                                            modifier = Modifier.width(cellWidth),
+                                            containerColor = MaterialTheme.colorScheme.surface
+                                        ) {
+                                            Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+                                                Text(
+                                                    DayOfWeek.of(day).getDisplayName(JavaTextStyle.SHORT, locale),
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                                if (slots.isEmpty()) {
+                                                    Text(stringResource(R.string.timetable_no_classes), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                } else {
+                                                    slots.forEach { slot ->
+                                                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                            Text(slot.startTime + "–" + slot.endTime, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                                                            Text(slot.subjectName, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                                                        }
                                                     }
                                                 }
                                             }
@@ -497,20 +502,21 @@ private fun SlotTimeAxis(
     val marker = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
     androidx.compose.foundation.Canvas(modifier) {
         val x = size.width / 2f
+        val y = minOf(20.dp.toPx(), size.height / 2f)
         if (!first) drawLine(
             line,
             androidx.compose.ui.geometry.Offset(x, 0f),
-            androidx.compose.ui.geometry.Offset(x, size.height / 2f)
+            androidx.compose.ui.geometry.Offset(x, y)
         )
         if (!last) drawLine(
             line,
-            androidx.compose.ui.geometry.Offset(x, size.height / 2f),
+            androidx.compose.ui.geometry.Offset(x, y),
             androidx.compose.ui.geometry.Offset(x, size.height)
         )
         drawCircle(
             marker,
             radius = if (active) 5.dp.toPx() else 3.dp.toPx(),
-            center = androidx.compose.ui.geometry.Offset(x, 20.dp.toPx())
+            center = androidx.compose.ui.geometry.Offset(x, y)
         )
     }
 }
@@ -547,7 +553,8 @@ private fun AcademicCalendarMonthGrid(
     events: List<AcademicCalendarEventEntity>,
     scopeLabel: String
 ) {
-    val locale = Locale.getDefault()
+    val locale = LocalConfiguration.current.locales[0]
+    val reducedMotion = LocalReducedMotion.current
     val today by produceState(initialValue = LocalDate.now(TIMETABLE_CAMPUS_ZONE)) {
         while (true) {
             delay(60_000)
@@ -604,7 +611,10 @@ private fun AcademicCalendarMonthGrid(
     }
 
     fun goToPage(page: Int) {
-        scope.launch { pagerState.animateScrollToPage(page.coerceIn(0, CALENDAR_PAGE_COUNT - 1)) }
+        val target = page.coerceIn(0, CALENDAR_PAGE_COUNT - 1)
+        scope.launch {
+            if (reducedMotion) pagerState.scrollToPage(target) else pagerState.animateScrollToPage(target)
+        }
     }
 
     Column(
@@ -737,7 +747,7 @@ private fun AcademicCalendarMonthGrid(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .animateContentSize(tween(C1Motion.normalMillis)),
+                .then(if (reducedMotion) Modifier else Modifier.animateContentSize(tween(C1Motion.normalMillis))),
             verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
         ) {
             if (events.isEmpty()) {
@@ -931,7 +941,7 @@ private fun CalendarDayCell(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val locale = Locale.getDefault()
+    val locale = LocalConfiguration.current.locales[0]
     val types = remember(dayEvents) { dayEvents.map { calendarTypeOf(it.eventType) }.distinct() }
     val isHoliday = "HOLIDAY" in types
     val isWeekend = date.dayOfWeek.value >= 6
@@ -954,7 +964,7 @@ private fun CalendarDayCell(
         else -> MaterialTheme.colorScheme.onSurface
     }
 
-    val dateLabel = date.format(DateTimeFormatter.ofPattern("d MMMM", locale))
+    val dateLabel = date.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", locale))
     val eventsLabel = if (dayEvents.isEmpty()) null
     else pluralStringResource(R.plurals.cal_event_count, dayEvents.size, dayEvents.size)
     val todayLabel = if (isToday) stringResource(R.string.cal_today) else null

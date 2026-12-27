@@ -488,11 +488,9 @@ fun NoticeBoardScreen(
             }
         }
     }
-    val wideWindow = windowSize == `in`.campusone.app.ui.theme.C1WindowSize.LARGE ||
-        windowSize == `in`.campusone.app.ui.theme.C1WindowSize.EXPANDED
+    val currentWindow = windowSize
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        // Keep one live list while the reader changes. Respect the rail and remaining text width.
-        val split = wideWindow && maxWidth >= 736.dp && LocalDensity.current.fontScale <= 1.3f
+        val split = showNoticePanes(currentWindow, maxWidth.value, LocalDensity.current.fontScale)
         if (split) {
             Row(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(0.46f).fillMaxHeight()) { feedContent() }

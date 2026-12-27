@@ -262,7 +262,8 @@ private fun MoreHubBody(
         activeScreen,
         adminState.identityLoaded,
         adminState.identity.isOwner,
-        uiState.profile.role
+        uiState.profile.role,
+        uiState.profile.isModeratorApproved
     ) {
         if ((activeScreen == MoreSubScreen.ACADEMIC_REVIEW_TASKS || activeScreen.isSuperAdminSection) && !adminState.identityLoaded) {
             return@LaunchedEffect
@@ -291,6 +292,16 @@ private fun MoreHubBody(
     androidx.compose.runtime.LaunchedEffect(uiState.profile) {
         adminViewModel.init(uiState.profile)
         moderatorViewModel.init()
+    }
+
+    // Effects redirect after composition. Keep restricted content out of the transition
+    // until the same role checks used above allow it to be drawn.
+    if (!activeScreen.canDrawPortal(adminState.identityLoaded, isSuperAdmin, isAdminOrStaff)) {
+        `in`.campusone.app.ui.components.C1SkeletonRows(
+            modifier = Modifier.padding(C1Spacing.lg),
+            rows = 3
+        )
+        return
     }
 
     if (activeScreen == MoreSubScreen.COMMUNITY) {

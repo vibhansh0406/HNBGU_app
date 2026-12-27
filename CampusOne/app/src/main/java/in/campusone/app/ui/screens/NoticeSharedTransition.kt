@@ -53,7 +53,7 @@ internal fun NoticeSharedHost(
         AnimatedContent(
             targetState = targetId,
             transitionSpec = {
-                if (reducedMotion) EnterTransition.None togetherWith ExitTransition.None
+                if (reducedMotion) (EnterTransition.None togetherWith ExitTransition.None).using(null)
                 else fadeIn(tween(180, delayMillis = 40)) togetherWith fadeOut(tween(140))
             },
             label = "noticeSharedHost"

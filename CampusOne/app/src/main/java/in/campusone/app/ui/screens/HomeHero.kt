@@ -150,7 +150,7 @@ fun NextClassHero(
                             targetState = next,
                             contentKey = { it?.slot?.id },
                             transitionSpec = {
-                                if (reducedMotion) EnterTransition.None togetherWith ExitTransition.None
+                                if (reducedMotion) (EnterTransition.None togetherWith ExitTransition.None).using(null)
                                 else fadeIn(tween(C1Motion.normalMillis)) togetherWith
                                     fadeOut(tween(C1Motion.fastMillis))
                             },
