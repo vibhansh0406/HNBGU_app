@@ -40,6 +40,7 @@ import `in`.campusone.app.ui.theme.C1Depth
 import `in`.campusone.app.ui.theme.C1Radius
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.theme.c1Depth
+import `in`.campusone.app.ui.theme.c1FocusRing
 
 /**
  * More-hub building blocks. The hub is a finder, not a poster: profile strip, one search
@@ -95,7 +96,7 @@ fun HubProfileStrip(
                     text = detail,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -120,6 +121,7 @@ fun HubSearchEntry(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)
+            .c1FocusRing(C1Radius.control)
             .pressScale(interaction, pressedScale = 0.985f)
             .clickable(
                 interactionSource = interaction,
@@ -181,7 +183,7 @@ fun HubGroupCard(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .c1Depth(C1Radius.card, C1Depth.Raised),
+            .c1Depth(C1Radius.card, C1Depth.Flat),
         shape = C1Radius.card,
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
@@ -206,7 +208,8 @@ private fun HubGroupRow(row: HubRowItem) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
+            .heightIn(min = 64.dp)
+            .c1FocusRing(C1Radius.md)
             .clickable(role = Role.Button, onClick = row.onClick)
             .padding(horizontal = C1Spacing.lg, vertical = C1Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
@@ -223,17 +226,13 @@ private fun HubGroupRow(row: HubRowItem) {
                 text = row.title,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
-                color = if (row.tint == null) MaterialTheme.colorScheme.onSurface else tint,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                color = if (row.tint == MaterialTheme.colorScheme.error) tint else MaterialTheme.colorScheme.onSurface
             )
             if (row.subtitle != null) {
                 Text(
                     text = row.subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
