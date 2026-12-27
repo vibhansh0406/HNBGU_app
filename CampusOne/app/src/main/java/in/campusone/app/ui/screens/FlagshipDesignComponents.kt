@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -78,6 +79,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -343,16 +345,30 @@ fun FlagshipPageTitle(
     subtitle: String,
     trailing: (@Composable () -> Unit)? = null
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.Top
-    ) {
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-            Text(title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, color = FlagshipInk, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = FlagshipMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    val headingBlock: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+            Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.SemiBold, color = FlagshipInk)
+            if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = FlagshipMuted)
         }
-        trailing?.let { Box(modifier = Modifier.padding(start = 8.dp), contentAlignment = Alignment.CenterEnd) { it() } }
+    }
+    if (trailing == null) {
+        headingBlock()
+        return
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth < 360.dp || LocalDensity.current.fontScale > 1.15f) {
+            Column(Modifier.fillMaxWidth()) {
+                headingBlock()
+                trailing()
+            }
+        } else {
+            val actionWidth = maxWidth * 0.45f
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                Box(Modifier.weight(1f)) { headingBlock() }
+                Box(Modifier.widthIn(max = actionWidth)) { trailing() }
+            }
+        }
     }
 }
 
@@ -468,35 +484,42 @@ fun FlagshipNotificationsScreen(
     val filters = listOf("ALL" to R.string.inbox_all, "UNREAD" to R.string.notifications_unread,
         "ACADEMIC" to R.string.inbox_academic, "NOTICES" to R.string.nav_notices, "DEADLINES" to R.string.inbox_deadlines)
     val scroll = rememberLazyListState()
-    LaunchedEffect(filter) { scroll.scrollToItem(0) }
+    val selectFilter: (String) -> Unit = { next ->
+        if (next != filter) {
+            scroll.requestScrollToItem(0)
+            filter = next
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize().c1ScreenBackground()) {
         FlagshipSubHeader(
             title = stringResource(R.string.notifications_title),
             onBack = onBack
         )
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = C1Spacing.pagePadding(ws), vertical = C1Spacing.md),
-            verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-            Text(
-                stringResource(R.string.inbox_recent_summary, unread),
-                style = MaterialTheme.typography.bodyMedium, color = FlagshipMuted
-            )
-            if (unread > 0) TextButton(onClick = viewModel::markAllNotificationsRead) {
-                Text(stringResource(R.string.notifications_mark_all))
-            }
-            androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                items(filters.size) { idx ->
-                    val (key, res) = filters[idx]
-                    C1FilterChip(label = stringResource(res), selected = filter == key, onClick = { filter = key })
-                }
-            }
-        }
         PullToRefreshBox(isRefreshing = uiState.notificationsRefreshing,
             onRefresh = viewModel::refreshNotifications, modifier = Modifier.weight(1f)) {
             androidx.compose.foundation.lazy.LazyColumn(
                 state = scroll, modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = C1Spacing.pagePadding(ws), vertical = C1Spacing.sm)
             ) {
+                item(key = "inbox_controls") {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                        if (uiState.notificationsLoaded || uiState.notifications.isNotEmpty()) {
+                            Text(
+                                stringResource(R.string.inbox_recent_summary, unread),
+                                style = MaterialTheme.typography.bodyMedium, color = FlagshipMuted
+                            )
+                        }
+                        if (unread > 0) TextButton(onClick = viewModel::markAllNotificationsRead) {
+                            Text(stringResource(R.string.notifications_mark_all))
+                        }
+                        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+                            items(filters, key = { it.first }) { (key, res) ->
+                                C1FilterChip(label = stringResource(res), selected = filter == key, onClick = { selectFilter(key) })
+                            }
+                        }
+                    }
+                }
                 if (uiState.notificationsError && uiState.notifications.isNotEmpty()) item {
                     C1Banner(text = stringResource(R.string.inbox_cached), tone = C1Tone.WARNING,
                         actionLabel = stringResource(R.string.home_retry), onAction = viewModel::refreshNotifications)
@@ -504,7 +527,7 @@ fun FlagshipNotificationsScreen(
                 if (visible.isEmpty()) {
                     item {
                         when {
-                            uiState.notifications.isEmpty() && !uiState.notificationsLoaded -> C1SkeletonRows(rows = 4)
+                            uiState.notifications.isEmpty() && !uiState.notificationsLoaded && !uiState.notificationsError -> C1SkeletonRows(rows = 4)
                             uiState.notificationsError && uiState.notifications.isEmpty() -> C1ErrorState(
                                 title = stringResource(R.string.inbox_load_error),
                                 message = stringResource(R.string.inbox_load_error_hint),
@@ -515,7 +538,7 @@ fun FlagshipNotificationsScreen(
                                 title = stringResource(if (filter == "UNREAD") R.string.notifications_empty_title else R.string.inbox_empty),
                                 message = stringResource(if (filter != "ALL") R.string.inbox_filter_empty else R.string.inbox_empty_hint),
                                 actionLabel = stringResource(if (filter != "ALL") R.string.inbox_all else R.string.home_retry),
-                                onAction = if (filter != "ALL") { { filter = "ALL" } } else viewModel::refreshNotifications
+                                onAction = if (filter != "ALL") { { selectFilter("ALL") } } else viewModel::refreshNotifications
                             )
                         }
                     }

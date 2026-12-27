@@ -199,18 +199,19 @@ fun NoticeBoardScreen(
     var selectedNoticeId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedCategory by rememberSaveable { mutableStateOf<String?>(null) }
     val filter = NoticeFilter.entries[filterIndex]
-    val pagePadding = minOf(C1Spacing.pagePadding(windowSize), C1Spacing.lg)
+    val pagePadding = C1Spacing.pagePadding(windowSize)
     val listState = rememberLazyListState()
     val collapseProgress = rememberTitleCollapse(listState)
 
     val selectedNotice = uiState.notices.firstOrNull { it.id == selectedNoticeId }
 
-    LaunchedEffect(selectedNoticeId, uiState.notices) {
-        if (selectedNoticeId != null && selectedNotice == null) {
+    // Room may still be restoring the feed after rotation or process recreation.
+    LaunchedEffect(selectedNoticeId, selectedNotice?.id, uiState.isLoading) {
+        if (selectedNoticeId != null && selectedNotice == null && !uiState.isLoading) {
             selectedNoticeId = null
         }
     }
-    LaunchedEffect(selectedNoticeId) {
+    LaunchedEffect(selectedNotice?.id) {
         val openedNotice = selectedNotice
         if (openedNotice != null && !openedNotice.isRead) onMarkNoticeRead(openedNotice.id)
     }
@@ -249,16 +250,15 @@ fun NoticeBoardScreen(
         NoticeFilter.OFFICIAL -> searched.filter { it.isOfficial }
     }.sortedByDescending { it.createdAtMillis } }
     val pinnedNotices = remember(displayedNotices) { displayedNotices.filter { it.isPinned } }
-    val groupedNotices = remember(displayedNotices) {
-        val zone = ZoneId.systemDefault()
-        val today = LocalDate.now(zone)
+    val zone = ZoneId.systemDefault()
+    val today = LocalDate.now(zone)
+    val groupedNotices = remember(displayedNotices, zone, today) {
         displayedNotices
             .filterNot { it.isPinned }
             .groupBy { noticeDateGroup(it.createdAtMillis, today, zone) }
     }
     val feedContent: @Composable () -> Unit = {
-            Scaffold(
-                floatingActionButton = {
+        Scaffold(floatingActionButton = {
             if (canPost) {
                 FloatingActionButton(
                     onClick = { showComposer = true },
@@ -268,214 +268,208 @@ fun NoticeBoardScreen(
                     Icon(Icons.Default.Add, contentDescription = stringResource(R.string.post_notice))
                 }
             }
-        }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                
-                .padding(innerPadding)
-        ) {
-            FlagshipAppHeader(
-                campusName = uiState.profile.collegeName,
-                userName = uiState.profile.name,
-                avatarUrl = uiState.avatarUrl,
-                onNotifications = onOpenNotifications,
-                onProfile = onOpenProfile,
-                collapsedTitle = stringResource(R.string.notices_title),
-                collapseProgress = collapseProgress
-            )
-            PullToRefreshBox(
-                isRefreshing = isRefreshing,
-                onRefresh = onRefresh,
-                modifier = Modifier.weight(1f)
-            ) {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = pagePadding,
-                end = pagePadding,
-                top = C1Spacing.lg,
-                bottom = 96.dp
-            ),
-            verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
-        ) {
-            // Header item: title, search, filters
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
-                    val audienceLabel = listOfNotNull(
-                        uiState.profile.courseName.takeIf { it.isNotBlank() },
-                        uiState.profile.semester.takeIf { it > 0 }?.let { stringResource(R.string.cal_semester, it) },
-                        uiState.profile.section.takeIf { it.isNotBlank() }?.let { stringResource(R.string.home_profile_section, it) }
-                    ).joinToString(" · ")
-                    FlagshipPageTitle(
-                        title = stringResource(R.string.notices_title),
-                        subtitle = audienceLabel,
-                        trailing = if (uiState.unreadNoticeCount > 0) {
-                            {
-                                TextButton(onClick = onMarkAllRead) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                                        Icon(Icons.Default.DoneAll, contentDescription = null, modifier = Modifier.size(17.dp))
-                                        Text(stringResource(R.string.mark_all_read))
+        }) { innerPadding ->
+            Column(Modifier.fillMaxSize().padding(innerPadding)) {
+                FlagshipAppHeader(
+                    campusName = uiState.profile.collegeName,
+                    userName = uiState.profile.name,
+                    avatarUrl = uiState.avatarUrl,
+                    onNotifications = onOpenNotifications,
+                    onProfile = onOpenProfile,
+                    collapsedTitle = stringResource(R.string.notices_title),
+                    collapseProgress = collapseProgress
+                )
+                PullToRefreshBox(
+                    isRefreshing = isRefreshing,
+                    onRefresh = onRefresh,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            start = pagePadding,
+                            end = pagePadding,
+                            top = C1Spacing.lg,
+                            bottom = 96.dp
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
+                    ) {
+                        // Header item: title, search, filters
+                        item {
+                            Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
+                                val audienceLabel = listOfNotNull(
+                                    uiState.profile.courseName.takeIf { it.isNotBlank() },
+                                    uiState.profile.semester.takeIf { it > 0 }?.let { stringResource(R.string.cal_semester, it) },
+                                    uiState.profile.section.takeIf { it.isNotBlank() }?.let { stringResource(R.string.home_profile_section, it) }
+                                ).joinToString(" · ")
+                                FlagshipPageTitle(
+                                    title = stringResource(R.string.notices_title),
+                                    subtitle = audienceLabel,
+                                    trailing = if (uiState.unreadNoticeCount > 0) {
+                                        {
+                                            TextButton(onClick = onMarkAllRead) {
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+                                                    Icon(Icons.Default.DoneAll, contentDescription = null, modifier = Modifier.size(17.dp))
+                                                    Text(stringResource(R.string.mark_all_read))
+                                                }
+                                            }
+                                        }
+                                    } else null
+                                )
+                                C1FreshnessNote(updatedAtMillis = lastSyncedAtMillis)
+                                var categoryExpanded by remember { mutableStateOf(false) }
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                                    Box(Modifier.weight(1f)) {
+                                        C1SearchBar(
+                                            value = query,
+                                            onValueChange = { query = it },
+                                            hint = stringResource(R.string.notices_search_hint),
+                                            onClear = { query = "" }
+                                        )
+                                    }
+                                    Box {
+                                        IconButton(
+                                            onClick = { categoryExpanded = true },
+                                            modifier = Modifier.size(48.dp).clip(C1Radius.control)
+                                                .background(if (selectedCategory == null) MaterialTheme.colorScheme.surfaceVariant
+                                                    else MaterialTheme.colorScheme.primary)
+                                        ) {
+                                            Icon(Icons.Default.Tune, stringResource(R.string.notice_composer_category),
+                                                tint = if (selectedCategory == null) MaterialTheme.colorScheme.onSurfaceVariant
+                                                    else MaterialTheme.colorScheme.onPrimary)
+                                        }
+                                        DropdownMenu(
+                                            expanded = categoryExpanded,
+                                            onDismissRequest = { categoryExpanded = false },
+                                            modifier = Modifier.c1PopupOrigin()
+                                        ) {
+                                            DropdownMenuItem(text = { Text(stringResource(R.string.notices_filter_all)) },
+                                                onClick = { selectedCategory = null; categoryExpanded = false })
+                                            noticeCategories.forEach { category ->
+                                                DropdownMenuItem(text = { Text(noticeCategoryLabel(category)) },
+                                                    onClick = { selectedCategory = category; categoryExpanded = false })
+                                            }
+                                        }
+                                    }
+                                }
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                                    items(NoticeFilter.entries) { choice ->
+                                        val label = stringResource(when (choice) {
+                                            NoticeFilter.ALL -> R.string.notices_filter_all
+                                            NoticeFilter.PINNED -> R.string.home_pinned
+                                            NoticeFilter.UNREAD -> R.string.notices_filter_unread
+                                            NoticeFilter.SAVED -> R.string.notices_filter_saved
+                                            NoticeFilter.OFFICIAL -> R.string.notice_official
+                                        })
+                                        val count = when (choice) {
+                                            NoticeFilter.UNREAD -> uiState.unreadNoticeCount
+                                            NoticeFilter.SAVED -> savedNoticeIds.size
+                                            else -> 0
+                                        }
+                                        `in`.campusone.app.ui.components.C1FilterChip(
+                                            label = if (count > 0) "$label ($count)" else label,
+                                            selected = filter == choice,
+                                            onClick = { filterIndex = choice.ordinal }
+                                        )
+                                    }
+                                }
+                                selectedCategory?.let { category ->
+                                    TextButton(onClick = { selectedCategory = null }) {
+                                        Text(noticeCategoryLabel(category))
+                                        Spacer(Modifier.width(C1Spacing.sm))
+                                        Icon(Icons.Default.Close, stringResource(R.string.day_clear_category), Modifier.size(18.dp))
                                     }
                                 }
                             }
-                        } else null
-                    )
-                    C1FreshnessNote(updatedAtMillis = lastSyncedAtMillis)
-                    var categoryExpanded by remember { mutableStateOf(false) }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                        Box(Modifier.weight(1f)) {
-                            C1SearchBar(
-                                value = query,
-                                onValueChange = { query = it },
-                                hint = stringResource(R.string.notices_search_hint),
-                                onClear = { query = "" }
-                            )
                         }
-                        Box {
-                            IconButton(
-                                onClick = { categoryExpanded = true },
-                                modifier = Modifier.size(48.dp).clip(C1Radius.control)
-                                    .background(if (selectedCategory == null) MaterialTheme.colorScheme.surfaceVariant
-                                        else MaterialTheme.colorScheme.primary)
-                            ) {
-                                Icon(Icons.Default.Tune, stringResource(R.string.notice_composer_category),
-                                    tint = if (selectedCategory == null) MaterialTheme.colorScheme.onSurfaceVariant
-                                        else MaterialTheme.colorScheme.onPrimary)
-                            }
-                            DropdownMenu(
-                                expanded = categoryExpanded,
-                                onDismissRequest = { categoryExpanded = false },
-                                modifier = Modifier.c1PopupOrigin()
-                            ) {
-                                DropdownMenuItem(text = { Text(stringResource(R.string.notices_filter_all)) },
-                                    onClick = { selectedCategory = null; categoryExpanded = false })
-                                noticeCategories.forEach { category ->
-                                    DropdownMenuItem(text = { Text(noticeCategoryLabel(category)) },
-                                        onClick = { selectedCategory = category; categoryExpanded = false })
-                                }
-                            }
-                        }
-                    }
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                        items(NoticeFilter.entries) { choice ->
-                            val label = stringResource(when (choice) {
-                                NoticeFilter.ALL -> R.string.notices_filter_all
-                                NoticeFilter.PINNED -> R.string.home_pinned
-                                NoticeFilter.UNREAD -> R.string.notices_filter_unread
-                                NoticeFilter.SAVED -> R.string.notices_filter_saved
-                                NoticeFilter.OFFICIAL -> R.string.notice_official
-                            })
-                            val count = when (choice) {
-                                NoticeFilter.UNREAD -> uiState.unreadNoticeCount
-                                NoticeFilter.SAVED -> savedNoticeIds.size
-                                else -> 0
-                            }
-                            `in`.campusone.app.ui.components.C1FilterChip(
-                                label = if (count > 0) "$label ($count)" else label,
-                                selected = filter == choice,
-                                onClick = { filterIndex = choice.ordinal }
-                            )
-                        }
-                    }
-                    selectedCategory?.let { category ->
-                        TextButton(onClick = { selectedCategory = null }) {
-                            Text(noticeCategoryLabel(category))
-                            Spacer(Modifier.width(C1Spacing.sm))
-                            Icon(Icons.Default.Close, stringResource(R.string.day_clear_category), Modifier.size(18.dp))
-                        }
-                    }
-                }
-            }
 
-            if (uiState.isLoading && uiState.notices.isEmpty()) {
-                item { C1SkeletonRows(rows = 4) }
-            } else if (dataRefreshError && uiState.notices.isEmpty()) {
-                item {
-                    C1ErrorState(
-                        title = stringResource(R.string.home_announcements_error),
-                        message = stringResource(R.string.home_announcements_error_hint),
-                        retryLabel = stringResource(R.string.home_retry),
-                        onRetry = onRetryRefresh
-                    )
-                }
-            } else {
-                if (dataRefreshError) item {
-                    C1Banner(
-                        text = stringResource(R.string.notices_sync_failed),
-                        tone = C1Tone.WARNING,
-                        icon = Icons.Default.Info,
-                        actionLabel = stringResource(R.string.home_retry),
-                        onAction = onRetryRefresh
-                    )
-                }
-                if (displayedNotices.isEmpty()) item {
-                    val filtered = uiState.notices.isNotEmpty()
-                    val noMatchMessage = if (filter == NoticeFilter.SAVED && query.isBlank() && selectedCategory == null) {
-                        R.string.notices_saved_empty_hint
-                    } else {
-                        R.string.notices_none_match_hint
-                    }
-                    C1EmptyState(
-                        icon = if (filtered) Icons.Default.Search else Icons.Default.Campaign,
-                        title = stringResource(if (filtered) R.string.notices_none_match else R.string.empty_notices),
-                        message = stringResource(if (filtered) noMatchMessage else R.string.empty_notices_hint),
-                        actionLabel = stringResource(if (filtered) R.string.notice_clear_filters else R.string.home_retry),
-                        onAction = if (filtered) { { query = ""; filterIndex = 0; selectedCategory = null } } else onRefresh
-                    )
-                }
-                if (pinnedNotices.isNotEmpty()) {
-                    item(key = "notice_group_pinned") {
-                        NoticeGroupHeader(stringResource(R.string.home_pinned))
-                    }
-                    items(pinnedNotices, key = { it.id }) { notice ->
-                        NoticeListCard(
-                            notice = notice,
-                            onClick = { selectedNoticeId = notice.id },
-                            isSelected = notice.id == selectedNoticeId,
-                            canModerateContent = canModerateContent,
-                            isSaved = notice.id in savedNoticeIds,
-                            onToggleSaved = { onToggleSavedNotice(notice.id) },
-                            onModerateContent = { action ->
-                                moderationViewModel.moderateSharedContent("NOTICE", notice.id, action)
+                        if (uiState.isLoading && uiState.notices.isEmpty()) {
+                            item { C1SkeletonRows(rows = 4) }
+                        } else if (dataRefreshError && uiState.notices.isEmpty()) {
+                            item {
+                                C1ErrorState(
+                                    title = stringResource(R.string.home_announcements_error),
+                                    message = stringResource(R.string.home_announcements_error_hint),
+                                    retryLabel = stringResource(R.string.home_retry),
+                                    onRetry = onRetryRefresh
+                                )
                             }
-                        )
-                    }
-                }
-                NoticeDateGroup.entries.forEach { group ->
-                    val entries = groupedNotices[group] ?: return@forEach
-                    if (entries.isNotEmpty()) {
-                        item(key = "notice_group_${group.name}") {
-                            val label = stringResource(when (group) {
-                                NoticeDateGroup.TODAY -> R.string.notice_group_today
-                                NoticeDateGroup.THIS_WEEK -> R.string.notice_group_this_week
-                                NoticeDateGroup.EARLIER -> R.string.notice_group_earlier
-                            })
-                            NoticeGroupHeader(label)
-                        }
-                        items(entries, key = { it.id }) { notice ->
-                            NoticeListCard(
-                                notice = notice,
-                                onClick = { selectedNoticeId = notice.id },
-                                isSelected = notice.id == selectedNoticeId,
-                                canModerateContent = canModerateContent,
-                                isSaved = notice.id in savedNoticeIds,
-                                onToggleSaved = { onToggleSavedNotice(notice.id) },
-                                onModerateContent = { action ->
-                                    moderationViewModel.moderateSharedContent("NOTICE", notice.id, action)
+                        } else {
+                            if (dataRefreshError) item {
+                                C1Banner(
+                                    text = stringResource(R.string.notices_sync_failed),
+                                    tone = C1Tone.WARNING,
+                                    icon = Icons.Default.Info,
+                                    actionLabel = stringResource(R.string.home_retry),
+                                    onAction = onRetryRefresh
+                                )
+                            }
+                            if (displayedNotices.isEmpty()) item {
+                                val filtered = uiState.notices.isNotEmpty()
+                                val noMatchMessage = if (filter == NoticeFilter.SAVED && query.isBlank() && selectedCategory == null) {
+                                    R.string.notices_saved_empty_hint
+                                } else {
+                                    R.string.notices_none_match_hint
                                 }
-                            )
+                                C1EmptyState(
+                                    icon = if (filtered) Icons.Default.Search else Icons.Default.Campaign,
+                                    title = stringResource(if (filtered) R.string.notices_none_match else R.string.empty_notices),
+                                    message = stringResource(if (filtered) noMatchMessage else R.string.empty_notices_hint),
+                                    actionLabel = stringResource(if (filtered) R.string.notice_clear_filters else R.string.home_retry),
+                                    onAction = if (filtered) { { query = ""; filterIndex = 0; selectedCategory = null } } else onRefresh
+                                )
+                            }
+                            if (pinnedNotices.isNotEmpty()) {
+                                item(key = "notice_group_pinned") {
+                                    NoticeGroupHeader(stringResource(R.string.home_pinned))
+                                }
+                                items(pinnedNotices, key = { it.id }) { notice ->
+                                    NoticeListCard(
+                                        notice = notice,
+                                        onClick = { selectedNoticeId = notice.id },
+                                        isSelected = notice.id == selectedNoticeId,
+                                        canModerateContent = canModerateContent,
+                                        isSaved = notice.id in savedNoticeIds,
+                                        onToggleSaved = { onToggleSavedNotice(notice.id) },
+                                        onModerateContent = { action ->
+                                            moderationViewModel.moderateSharedContent("NOTICE", notice.id, action)
+                                        }
+                                    )
+                                }
+                            }
+                            NoticeDateGroup.entries.forEach { group ->
+                                val entries = groupedNotices[group] ?: return@forEach
+                                if (entries.isNotEmpty()) {
+                                    item(key = "notice_group_${group.name}") {
+                                        val label = stringResource(when (group) {
+                                            NoticeDateGroup.TODAY -> R.string.notice_group_today
+                                            NoticeDateGroup.THIS_WEEK -> R.string.notice_group_this_week
+                                            NoticeDateGroup.EARLIER -> R.string.notice_group_earlier
+                                        })
+                                        NoticeGroupHeader(label)
+                                    }
+                                    items(entries, key = { it.id }) { notice ->
+                                        NoticeListCard(
+                                            notice = notice,
+                                            onClick = { selectedNoticeId = notice.id },
+                                            isSelected = notice.id == selectedNoticeId,
+                                            canModerateContent = canModerateContent,
+                                            isSaved = notice.id in savedNoticeIds,
+                                            onToggleSaved = { onToggleSavedNotice(notice.id) },
+                                            onModerateContent = { action ->
+                                                moderationViewModel.moderateSharedContent("NOTICE", notice.id, action)
+                                            }
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
         }
-            }
-        }
-    }
     }
     val detail: @Composable (NoticeItem) -> Unit = { notice ->
         androidx.compose.runtime.key(notice.id) {
@@ -516,7 +510,7 @@ fun NoticeBoardScreen(
                 }
             }
         } else {
-            NoticeSharedHost(targetId = selectedNoticeId) { openId ->
+            NoticeSharedHost(targetId = selectedNotice?.id) { openId ->
                 val notice = openId?.let { id -> uiState.notices.firstOrNull { it.id == id } }
                 if (openId == null) feedContent() else if (notice != null) detail(notice)
             }
@@ -775,7 +769,6 @@ private fun NoticeDetail(
             modifier = Modifier
                 .widthIn(max = 760.dp)
                 .fillMaxSize()
-                
                 .padding(innerPadding),
             contentPadding = PaddingValues(
                 start = C1Spacing.lg,

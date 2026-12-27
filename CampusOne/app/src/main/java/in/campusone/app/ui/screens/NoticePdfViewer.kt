@@ -118,10 +118,12 @@ fun NoticePdfViewerDialog(
     val context = LocalContext.current
     var document by remember(bytes) { mutableStateOf<NoticePdfDocument?>(null) }
     var pageIndex by rememberSaveable(bytes.size) { mutableIntStateOf(0) }
-    var bitmap by remember(bytes) { mutableStateOf<Bitmap?>(null) }
+    // Never show the previous page under the new page number while rendering.
+    var bitmap by remember(document, pageIndex) { mutableStateOf<Bitmap?>(null) }
+    var pageError by remember(document, pageIndex) { mutableStateOf<String?>(null) }
     var error by remember(bytes) { mutableStateOf<String?>(null) }
     var loading by remember(bytes) { mutableStateOf(true) }
-    var pageCount by remember(bytes) { mutableIntStateOf(0) }
+    val pageCount = document?.pageCount ?: 0
     var zoom by remember(bytes) { mutableFloatStateOf(1f) }
     var panOffset by remember(bytes) { mutableStateOf(Offset.Zero) }
 
@@ -157,9 +159,13 @@ fun NoticePdfViewerDialog(
                 )
             }
         }
-        document = opened.getOrNull()
-        pageCount = opened.getOrNull()?.let { runCatching { it.pageCount }.getOrDefault(0) } ?: 0
-        error = opened.exceptionOrNull()?.message
+        val current = opened.getOrNull()
+        if (current != null) {
+            pageIndex = pageIndex.coerceIn(0, (current.pageCount - 1).coerceAtLeast(0))
+        } else {
+            error = context.getString(R.string.pdf_error_unavailable)
+        }
+        document = current
         loading = false
     }
 
@@ -179,11 +185,13 @@ fun NoticePdfViewerDialog(
 
     LaunchedEffect(document, pageIndex) {
         val current = document ?: return@LaunchedEffect
+        if (current.pageCount == 0) return@LaunchedEffect
+        val requestedPage = pageIndex
         val rendered = withContext(Dispatchers.IO) {
-            runCatching { current.renderPage(pageIndex).first }
+            runCatching { current.renderPage(requestedPage).first }
         }
         bitmap = rendered.getOrNull()
-        if (rendered.isFailure) error = rendered.exceptionOrNull()?.message
+        if (rendered.isFailure) pageError = context.getString(R.string.pdf_error_unavailable)
     }
 
     Dialog(
@@ -217,9 +225,9 @@ fun NoticePdfViewerDialog(
 
                 Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     when {
-                        loading -> CircularProgressIndicator()
-                        error != null -> Text(
-                            text = stringResource(R.string.pdf_open_error, error.orEmpty()),
+                        loading || (pageCount > 0 && bitmap == null && pageError == null) -> CircularProgressIndicator()
+                        error != null || pageError != null -> Text(
+                            text = stringResource(R.string.pdf_open_error, (pageError ?: error).orEmpty()),
                             modifier = Modifier.padding(24.dp),
                             color = MaterialTheme.colorScheme.error
                         )
