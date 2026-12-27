@@ -8,8 +8,7 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
+import `in`.campusone.app.ui.theme.C1Motion
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -18,13 +17,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Rect
 
-/**
- * Container transform for Notice board: the tapped card grows into the detail screen and shrinks back.
- * Experimental API (compose animation 1.7). If the build rejects it, revert this one commit; the rest of
- * the upgrade does not depend on it.
- */
+/** Source bounds are only available while a compact feed row is composed. */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+internal fun Modifier.noticeBounds(id: String): Modifier {
+    val shared = LocalNoticeShared.current ?: return this
+    if (LocalReducedMotion.current) return this
+    return with(shared.transition) {
+        this@noticeBounds.sharedBounds(
+            rememberSharedContentState(key = "notice-$id"),
+            shared.visibility,
+            boundsTransform = { _, _ -> tween(C1Motion.slowMillis, easing = C1Motion.emphasizedEasing) }
+        )
+    }
+}
+
 @OptIn(ExperimentalSharedTransitionApi::class)
 internal class NoticeShared(
     val transition: SharedTransitionScope,

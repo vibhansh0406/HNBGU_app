@@ -39,6 +39,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
@@ -195,7 +199,7 @@ fun NoticeBoardScreen(
     var selectedNoticeId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedCategory by rememberSaveable { mutableStateOf<String?>(null) }
     val filter = NoticeFilter.entries[filterIndex]
-    val pagePadding = C1Spacing.pagePadding(windowSize)
+    val pagePadding = minOf(C1Spacing.pagePadding(windowSize), C1Spacing.lg)
     val listState = rememberLazyListState()
     val collapseProgress = rememberTitleCollapse(listState)
 
@@ -472,28 +476,36 @@ fun NoticeBoardScreen(
             }
         }
     }
-    NoticeSharedHost(targetId = selectedNoticeId) { openId ->
-        val notice = openId?.let { id -> uiState.notices.firstOrNull { it.id == id } }
-        if (windowSize == `in`.campusone.app.ui.theme.C1WindowSize.LARGE ||
-            windowSize == `in`.campusone.app.ui.theme.C1WindowSize.EXPANDED) {
-            Row(modifier = Modifier.fillMaxSize()) {
-                Box(modifier = Modifier.weight(0.44f).fillMaxHeight()) { feedContent() }
+    }
+    val detail: @Composable (NoticeItem) -> Unit = { notice ->
+        androidx.compose.runtime.key(notice.id) {
+            Box(
+                modifier = Modifier.fillMaxSize().noticeBounds(notice.id),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                NoticeDetail(
+                    notice = notice,
+                    onBack = { selectedNoticeId = null },
+                    onMarkUnread = onMarkNoticeUnread,
+                    isSaved = notice.id in savedNoticeIds,
+                    onToggleSaved = { onToggleSavedNotice(notice.id) },
+                    onDownloadAttachment = onDownloadNoticeAttachment
+                )
+            }
+        }
+    }
+    val wideWindow = windowSize == `in`.campusone.app.ui.theme.C1WindowSize.LARGE ||
+        windowSize == `in`.campusone.app.ui.theme.C1WindowSize.EXPANDED
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // Keep one live list while the reader changes. Respect the rail and remaining text width.
+        val split = wideWindow && maxWidth >= 736.dp && LocalDensity.current.fontScale <= 1.3f
+        if (split) {
+            Row(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(0.46f).fillMaxHeight()) { feedContent() }
                 androidx.compose.material3.VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Box(
-                    modifier = Modifier.weight(0.56f).fillMaxHeight(),
-                    contentAlignment = Alignment.TopCenter
-                ) {
-                    if (notice != null) {
-                        androidx.compose.runtime.key(notice.id) {
-                            NoticeDetail(
-                                notice = notice,
-                                onBack = { selectedNoticeId = null },
-                                onMarkUnread = onMarkNoticeUnread,
-                                isSaved = notice.id in savedNoticeIds,
-                                onToggleSaved = { onToggleSavedNotice(notice.id) },
-                                onDownloadAttachment = onDownloadNoticeAttachment
-                            )
-                        }
+                Box(Modifier.weight(0.54f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                    if (selectedNotice != null) {
+                        detail(selectedNotice)
                     } else {
                         C1EmptyState(
                             icon = Icons.Default.Campaign,
@@ -503,21 +515,11 @@ fun NoticeBoardScreen(
                     }
                 }
             }
-        } else if (notice != null) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                androidx.compose.runtime.key(notice.id) {
-                    NoticeDetail(
-                        notice = notice,
-                        onBack = { selectedNoticeId = null },
-                        onMarkUnread = onMarkNoticeUnread,
-                        isSaved = notice.id in savedNoticeIds,
-                        onToggleSaved = { onToggleSavedNotice(notice.id) },
-                        onDownloadAttachment = onDownloadNoticeAttachment
-                    )
-                }
-            }
         } else {
-            feedContent()
+            NoticeSharedHost(targetId = selectedNoticeId) { openId ->
+                val notice = openId?.let { id -> uiState.notices.firstOrNull { it.id == id } }
+                if (openId == null) feedContent() else if (notice != null) detail(notice)
+            }
         }
     }
 
@@ -608,11 +610,12 @@ private fun NoticeListCard(
         .takeIf { notice.priority == "HIGH" || notice.priority == "URGENT" }
     val stateLabel = buildList {
         add(if (notice.isRead) readLabel else unreadLabel)
-        priorityLabel?.let(::add)
-        attachmentLabel?.let(::add)
+        if (priorityLabel != null) add(priorityLabel)
+        if (attachmentLabel != null) add(attachmentLabel)
     }.joinToString(", ")
     C1SurfaceCard(
-        modifier = Modifier.fillMaxWidth().semantics {
+        modifier = Modifier.fillMaxWidth().noticeBounds(notice.id).semantics {
+            selected = isSelected
             stateDescription = stateLabel
         },
         onClick = if (moderate) null else onClick,
