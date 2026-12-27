@@ -48,12 +48,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import `in`.campusone.app.R
 import `in`.campusone.app.ui.motion.C1Springs
 import `in`.campusone.app.ui.motion.LocalReducedMotion
 import `in`.campusone.app.ui.motion.pressScale
@@ -72,13 +74,25 @@ data class C1NavDestination(
     val shortLabel: String? = null
 )
 
-private val BarHeight = 64.dp
+// Keep the whole localized name and exact unread count even with an abbreviated caption.
+@Composable
+internal fun Modifier.navLabel(destination: C1NavDestination): Modifier {
+    val unread = if (destination.badgeCount > 0) {
+        stringResource(R.string.home_today_unread_count, destination.badgeCount)
+    } else null
+    return clearAndSetSemantics {
+        contentDescription = destination.label
+        if (unread != null) stateDescription = unread
+    }
+}
+
+private val BarHeight = 68.dp
 
 // The selected capsule sits behind the icon only, never behind the label, and it is a
 // fixed size so every tab shows the same curve instead of one that stretches per slot.
 private val IndicatorWidth = 56.dp
 private val IndicatorHeight = 32.dp
-private val IndicatorTop = 9.dp
+private val IndicatorTop = 8.dp
 
 /**
  * Floating navigation (Balanced Futurism). The bar itself is transparent so the curved
@@ -93,6 +107,7 @@ fun C1BottomBar(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    if (destinations.isEmpty()) return
     val haptics = rememberC1Haptics()
     Box(
         modifier = modifier
@@ -119,7 +134,10 @@ fun C1BottomBar(
             ) {
                 val reducedMotion = LocalReducedMotion.current
                 val slot = maxWidth / destinations.size
-                val indicatorWidth = minOf(IndicatorWidth, slot - 4.dp)
+                val iconTop = if (LocalDensity.current.fontScale > 1.3f) {
+                    (BarHeight - IndicatorHeight) / 2
+                } else IndicatorTop
+                val indicatorWidth = minOf(IndicatorWidth, (slot - 4.dp).coerceAtLeast(0.dp))
                 val indicatorX by animateDpAsState(
                     targetValue = slot * selectedIndex + (slot - indicatorWidth) / 2,
                     animationSpec = if (reducedMotion) androidx.compose.animation.core.snap() else C1Springs.snappy(),
@@ -127,7 +145,7 @@ fun C1BottomBar(
                 )
                 Box(
                     modifier = Modifier
-                        .offset { IntOffset(indicatorX.roundToPx(), IndicatorTop.roundToPx()) }
+                        .offset { IntOffset(indicatorX.roundToPx(), iconTop.roundToPx()) }
                         .size(indicatorWidth, IndicatorHeight)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.primaryContainer)
@@ -136,6 +154,7 @@ fun C1BottomBar(
                     destinations.forEachIndexed { index, destination ->
                         NavSlot(
                             destination = destination,
+                            iconTop = iconTop,
                             selected = index == selectedIndex,
                             onClick = {
                                 if (index != selectedIndex) {
@@ -154,21 +173,23 @@ fun C1BottomBar(
 @Composable
 private fun RowScope.NavSlot(
     destination: C1NavDestination,
+    iconTop: androidx.compose.ui.unit.Dp,
     selected: Boolean,
     onClick: () -> Unit
 ) {
     val reducedMotion = LocalReducedMotion.current
     val largeText = LocalDensity.current.fontScale > 1.3f
     val interaction = remember { MutableInteractionSource() }
-    val reduced = LocalReducedMotion.current
 
     // Icon pops once when it becomes selected. Skipped on first composition.
     val pop = remember { Animatable(1f) }
     var firstPass by remember { mutableStateOf(true) }
-    LaunchedEffect(selected) {
-        if (selected && !firstPass && !reduced) {
+    LaunchedEffect(selected, reducedMotion) {
+        if (selected && !firstPass && !reducedMotion) {
             pop.snapTo(0.91f)
             pop.animateTo(1f, spring(dampingRatio = 0.74f, stiffness = Spring.StiffnessMedium))
+        } else {
+            pop.snapTo(1f)
         }
         firstPass = false
     }
@@ -185,19 +206,18 @@ private fun RowScope.NavSlot(
             .weight(1f)
             .fillMaxSize()
             .pressScale(interaction, pressedScale = 0.94f)
-            .semantics {
-                if (largeText) contentDescription = destination.label
-            }
             .selectable(
                 selected = selected,
                 interactionSource = interaction,
                 indication = null,
                 role = Role.Tab,
                 onClick = onClick
-            ),
-        contentAlignment = Alignment.Center
+            )
+            .navLabel(destination),
+        contentAlignment = Alignment.TopCenter
     ) {
         Column(
+            modifier = Modifier.padding(top = iconTop),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
@@ -213,7 +233,6 @@ private fun RowScope.NavSlot(
                                 Text(
                                     text = if (destination.badgeCount > 9) "9+" else destination.badgeCount.toString(),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
@@ -237,9 +256,7 @@ private fun RowScope.NavSlot(
                 Text(
                     text = destination.shortLabel ?: destination.label,
                     style = MaterialTheme.typography.labelSmall,
-                    fontSize = 11.sp,
-                    lineHeight = 14.sp,
-                    color = iconTint,
+                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                     maxLines = 1,
                     softWrap = false,

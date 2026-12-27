@@ -33,9 +33,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -77,15 +76,10 @@ fun C1NavRail(
     val haptics = rememberC1Haptics()
     val reducedMotion = LocalReducedMotion.current
     val density = LocalDensity.current
-    var slotHeightPx by remember { mutableIntStateOf(0) }
-    val lastIndex = destinations.lastIndex.coerceAtLeast(0)
-    val pillY by animateDpAsState(
-        targetValue = if (slotHeightPx == 0) 0.dp else with(density) {
-            (slotHeightPx * selectedIndex.coerceIn(0, lastIndex)).toDp()
-        },
-        animationSpec = if (reducedMotion) snap() else C1Springs.snappy(),
-        label = "railPillY"
-    )
+    // Labels wrap independently in Hindi and at large font scales.
+    val slotHeights = remember(destinations.size) {
+        mutableStateListOf<Int>().apply { repeat(destinations.size) { add(0) } }
+    }
     Surface(
         modifier = modifier
             .fillMaxHeight()
@@ -130,7 +124,12 @@ fun C1NavRail(
                     Spacer(Modifier.height(8.dp))
                 }
                 Box(modifier = Modifier.fillMaxWidth()) {
-                    if (destinations.isNotEmpty() && slotHeightPx > 0) {
+                    if (selectedIndex in destinations.indices && slotHeights.all { it > 0 }) {
+                        val pillY by animateDpAsState(
+                            targetValue = with(density) { slotHeights.take(selectedIndex).sum().toDp() },
+                            animationSpec = if (reducedMotion) snap() else C1Springs.snappy(),
+                            label = "railPillY"
+                        )
                         Box(
                             modifier = Modifier
                                 .align(Alignment.TopCenter)
@@ -146,11 +145,7 @@ fun C1NavRail(
                                 destination = destination,
                                 selected = index == selectedIndex,
                                 isTab = true,
-                                modifier = if (index == 0) {
-                                    Modifier.onSizeChanged { slotHeightPx = it.height }
-                                } else {
-                                    Modifier
-                                },
+                                modifier = Modifier.onSizeChanged { slotHeights[index] = it.height },
                                 onClick = {
                                     if (index != selectedIndex) {
                                         haptics.tick()
@@ -192,7 +187,6 @@ private fun RailSlot(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp)
             .pressScale(interaction, pressedScale = 0.94f)
             .selectable(
                 selected = selected,
@@ -200,7 +194,9 @@ private fun RailSlot(
                 indication = null,
                 role = if (isTab) Role.Tab else Role.Button,
                 onClick = onClick
-            ),
+            )
+            .navLabel(destination)
+            .padding(vertical = RailSlotTopPadding),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
