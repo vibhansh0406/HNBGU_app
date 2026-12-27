@@ -101,7 +101,7 @@ import java.util.Date
 import java.time.LocalDate
 import java.time.ZoneId
 
-private val HOME_CAMPUS_ZONE: ZoneId = ZoneId.of("Asia/Kolkata")
+internal val HOME_CAMPUS_ZONE: ZoneId = ZoneId.of("Asia/Kolkata")
 
 @Composable
 fun HomeScreen(
@@ -162,7 +162,7 @@ fun HomeScreen(
     }
     val upcoming = remember(campusEvents, now) {
         val cutoff = now.toInstant().toEpochMilli()
-        campusEvents.filter { it.isApproved && it.eventEpochMillis >= cutoff }
+        campusEvents.filter { it.isApproved && !it.isFlagged && it.eventEpochMillis >= cutoff }
             .sortedBy { it.eventEpochMillis }.take(2)
     }
     val priorityNotice = remember(uiState.notices) {
@@ -206,7 +206,7 @@ fun HomeScreen(
                 StudyTools(uiState.overallInsight, onOpenAttendance, onOpenMore)
             }
             val notices: @Composable () -> Unit = {
-                if (priorityNotice == null || uiState.notices.any { !it.isHidden && it.id != priorityNotice.id }) {
+                if (priorityNotice == null || dataRefreshError || uiState.notices.any { !it.isHidden && it.id != priorityNotice.id }) {
                     AnnouncementsSection(
                         uiState, dataRefreshError, onOpenNotice, onOpenNotices, onRetryRefresh,
                         featuredNoticeId = priorityNotice?.id
@@ -229,14 +229,12 @@ fun HomeScreen(
                         HomeHeader(uiState, now.toLocalDate(), lastSyncedAtMillis)
                     }
                 }
+                item(key = "hero") { hero() }
                 if (priorityNotice != null) {
                     item(key = "priority_notice") {
                         PriorityNoticeRow(priorityNotice, onOpenNotice)
                     }
                 }
-                // The first two blocks answer the day's questions before exposing
-                // the secondary study shortcuts. Keep this order in both layouts.
-                item(key = "hero") { hero() }
                 if (wide) {
                     item(key = "updates") { HomeColumns(agenda, notices) }
                     item(key = "study") { study() }
@@ -623,7 +621,7 @@ private fun AnnouncementsSection(
 ) {
     val hairline = extendedColors.hairline
     val palette = homeSurfaceColors()
-    val visibleNotices = remember(uiState.notices) {
+    val visibleNotices = remember(uiState.notices, featuredNoticeId) {
         uiState.notices.filter { !it.isHidden && it.id != featuredNoticeId }
             .sortedWith(
                 compareByDescending<NoticeItem> {
@@ -701,7 +699,7 @@ private fun AnnouncementsSection(
                         }
                     }
                 }
-                C1SurfaceCard(
+                if (visibleNotices.isNotEmpty()) C1SurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
                     containerColor = palette.surface,
                     borderColor = palette.border,

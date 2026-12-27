@@ -1,6 +1,8 @@
 package `in`.campusone.app.ui.screens
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -27,8 +30,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -37,13 +40,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -59,18 +66,14 @@ import `in`.campusone.app.domain.usecase.EvaluatedSlot
 import `in`.campusone.app.domain.usecase.NextClassResult
 import `in`.campusone.app.domain.usecase.SlotLiveState
 import `in`.campusone.app.domain.usecase.TimetableEngine
-import `in`.campusone.app.ui.components.C1EmptyState
 import `in`.campusone.app.ui.components.C1SkeletonRows
 import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.ClassStatusChips
 import `in`.campusone.app.ui.motion.C1SkeletonHandoff
 import `in`.campusone.app.ui.motion.LocalReducedMotion
-import `in`.campusone.app.ui.theme.C1Border
 import `in`.campusone.app.ui.theme.C1Depth
 import `in`.campusone.app.ui.theme.C1Motion
-import `in`.campusone.app.ui.theme.C1Radius
 import `in`.campusone.app.ui.theme.C1Spacing
-import `in`.campusone.app.ui.theme.extendedColors
 import `in`.campusone.app.ui.viewmodel.CoreUiState
 import java.time.DayOfWeek
 import java.time.LocalTime
@@ -92,13 +95,16 @@ fun NextClassHero(
     val loading = uiState.isLoading && next == null && uiState.allTimetableSlots.isEmpty()
     val reducedMotion = LocalReducedMotion.current
     val timetable = stringResource(R.string.timetable_title)
+    val colors = MaterialTheme.colorScheme
+    val ink = if (next != null) colors.onPrimary else colors.onSurface
+    var showDay by rememberSaveable(uiState.profile.uid, uiState.profile.sectionKey) { mutableStateOf(false) }
 
     C1SkeletonHandoff(
         loading = loading,
         modifier = modifier,
         skeleton = {
             C1SurfaceCard(modifier = Modifier.fillMaxWidth()) {
-                C1SkeletonRows(rows = 4)
+                C1SkeletonRows(rows = 2)
             }
         }
     ) {
@@ -111,29 +117,40 @@ fun NextClassHero(
             Column {
                 Row(
                     modifier = Modifier.fillMaxWidth()
-                        .clickable(role = Role.Button, onClick = onOpenTimetable)
+                        .background(if (next != null) colors.primary else colors.surface)
+                        .clickable(role = Role.Button, onClickLabel = timetable, onClick = onOpenTimetable)
                         .heightIn(min = 64.dp)
                         .padding(horizontal = C1Spacing.lg, vertical = C1Spacing.md),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
                 ) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+                        val delayed = next != null && next.isToday &&
+                            uiState.todayClassStatuses[next.slot.id]?.kind == ClassStatusKind.DELAYED
                         val phase = when {
                             next == null -> timetable
+                            !next.isToday -> stringResource(R.string.day_upcoming, dayShort(next.slot))
+                            delayed -> stringResource(R.string.class_status_delayed_option)
                             next.isOngoing -> stringResource(R.string.ongoing_class_badge)
-                            next.isToday -> stringResource(R.string.next_class_badge)
-                            else -> stringResource(R.string.day_upcoming, dayShort(next.slot))
+                            else -> stringResource(R.string.next_class_badge)
                         }
-                        Text(
-                            phase,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
+                        val minutes = when {
+                            next == null || !next.isToday || delayed -> null
+                            next.isOngoing -> schedule.firstOrNull { it.slot.id == next.slot.id }?.minutesRemaining
+                            else -> next.minutesUntilStart
+                        }
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
+                            Text(phase, style = MaterialTheme.typography.labelLarge, color = ink)
+                            if (minutes != null) {
+                                val label = if (next?.isOngoing == true) R.string.timetable_minutes_left else R.string.starts_in_min
+                                Text(stringResource(label, minutes), style = MaterialTheme.typography.labelLarge, color = ink)
+                            }
+                        }
                         AnimatedContent(
                             targetState = next,
+                            contentKey = { it?.slot?.id },
                             transitionSpec = {
-                                if (reducedMotion) fadeIn(tween(100)) togetherWith fadeOut(tween(100))
+                                if (reducedMotion) EnterTransition.None togetherWith ExitTransition.None
                                 else fadeIn(tween(C1Motion.normalMillis)) togetherWith
                                     fadeOut(tween(C1Motion.fastMillis))
                             },
@@ -147,7 +164,7 @@ fun NextClassHero(
                                     ),
                                     style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    color = ink,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -158,7 +175,7 @@ fun NextClassHero(
                                         modifier = Modifier.semantics { heading() },
                                         style = MaterialTheme.typography.headlineSmall,
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface,
+                                        color = ink,
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -180,9 +197,9 @@ fun NextClassHero(
                                         verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)
                                     ) {
                                         Text(time, style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            color = ink)
                                         if (room.isNotBlank()) Text(room, style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            color = ink,
                                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                     if (status != null) ClassStatusChips(
@@ -196,8 +213,8 @@ fun NextClassHero(
                     }
                     Icon(
                         Icons.AutoMirrored.Filled.ArrowForward,
-                        contentDescription = timetable,
-                        tint = MaterialTheme.colorScheme.primary,
+                        contentDescription = null,
+                        tint = ink,
                         modifier = Modifier.size(22.dp)
                     )
                 }
@@ -209,26 +226,38 @@ fun NextClassHero(
                             cancelledNext.slot.startTime
                         ),
                         modifier = Modifier.fillMaxWidth().padding(
-                            start = C1Spacing.lg, end = C1Spacing.lg, bottom = C1Spacing.sm
+                            horizontal = C1Spacing.lg, vertical = C1Spacing.sm
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )
                 }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                if (schedule.isEmpty()) {
-                    C1EmptyState(
-                        icon = Icons.Default.Schedule,
-                        title = stringResource(
-                            if (uiState.allTimetableSlots.isEmpty()) R.string.day_timetable_missing
-                            else R.string.no_more_classes_today
-                        ),
-                        message = stringResource(R.string.home_view_timetable_hint),
-                        actionLabel = timetable,
-                        onAction = onOpenTimetable
+                if (schedule.isNotEmpty()) {
+                    val toggle = if (showDay) stringResource(R.string.home_agenda_less)
+                        else stringResource(R.string.home_agenda_all, schedule.size)
+                    Row(
+                        Modifier.fillMaxWidth().background(colors.primaryContainer)
+                            .clickable(role = Role.Button, onClickLabel = toggle) { showDay = !showDay }
+                            .heightIn(min = 48.dp)
+                            .padding(horizontal = C1Spacing.lg, vertical = C1Spacing.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
+                    ) {
+                        DayStrip(schedule, Modifier.weight(1f), minuteOfDay, compact = true)
+                        Icon(
+                            if (showDay) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = null,
+                            tint = colors.onPrimaryContainer
+                        )
+                    }
+                    if (showDay) AcademicDayRail(schedule, uiState.todayClassStatuses, reducedMotion)
+                } else if (next == null) {
+                    Text(
+                        stringResource(R.string.home_view_timetable_hint),
+                        Modifier.padding(horizontal = C1Spacing.lg, vertical = C1Spacing.sm),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.onSurfaceVariant
                     )
-                } else {
-                    AcademicDayRail(schedule, uiState.todayClassStatuses, minuteOfDay, reducedMotion)
                 }
             }
         }
@@ -239,15 +268,10 @@ fun NextClassHero(
 private fun AcademicDayRail(
     schedule: List<EvaluatedSlot>,
     statuses: Map<String, ClassStatus>,
-    minuteOfDay: Float?,
     reducedMotion: Boolean
 ) {
-    val done = schedule.count { it.state == SlotLiveState.COMPLETED }
-    val count = stringResource(R.string.day_classes_progress, done, schedule.size)
+    val timeWidth = 52.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
     Column(Modifier.fillMaxWidth().padding(horizontal = C1Spacing.lg, vertical = C1Spacing.sm)) {
-        Text(count, style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(C1Spacing.xs))
         schedule.forEachIndexed { index, entry ->
             val classStatus = statuses[entry.slot.id]
             val cancelled = classStatus?.kind == ClassStatusKind.CANCELLED
@@ -272,12 +296,12 @@ private fun AcademicDayRail(
                 else -> MaterialTheme.colorScheme.outline
             }
             Row(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 68.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = 68.dp).height(IntrinsicSize.Min)
                     .padding(vertical = C1Spacing.xs),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(
-                    modifier = Modifier.width(50.dp),
+                    modifier = Modifier.width(timeWidth),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
@@ -302,10 +326,9 @@ private fun AcademicDayRail(
                     Modifier.weight(1f).padding(vertical = C1Spacing.xs),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
                         Text(
                             entry.slot.subjectName,
-                            modifier = Modifier.weight(1f),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = if (entry.state == SlotLiveState.ONGOING || entry.state == SlotLiveState.UP_NEXT)
                                 FontWeight.SemiBold else FontWeight.Medium,
@@ -315,6 +338,10 @@ private fun AcademicDayRail(
                             overflow = TextOverflow.Ellipsis
                         )
                         when {
+                            classStatus?.kind == ClassStatusKind.DELAYED -> Text(
+                                stringResource(R.string.class_status_delayed_option),
+                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                             cancelled -> Text(stringResource(R.string.class_status_cancelled),
                                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
                             entry.state == SlotLiveState.ONGOING -> Text(
@@ -337,7 +364,7 @@ private fun AcademicDayRail(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    if (entry.state == SlotLiveState.ONGOING) {
+                    if (!cancelled && classStatus?.kind != ClassStatusKind.DELAYED && entry.state == SlotLiveState.ONGOING) {
                         LinearProgressIndicator(
                             progress = { animatedProgress },
                             modifier = Modifier.fillMaxWidth().height(3.dp),
@@ -349,29 +376,13 @@ private fun AcademicDayRail(
                 }
             }
             if (index < schedule.lastIndex) HorizontalDivider(
-                modifier = Modifier.padding(start = 78.dp),
+                modifier = Modifier.padding(start = timeWidth + 28.dp),
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
             )
-        }
-        if (minuteOfDay != null && schedule.none { it.state == SlotLiveState.ONGOING }) {
-            val latest = schedule.lastOrNull { slot ->
-                val end = TimetableEngine.parseTimeOrNull(slot.slot.endTime) ?: return@lastOrNull false
-                minuteOfDay >= end.hour * 60f + end.minute
-            }
-            if (latest != null && latest == schedule.last()) {
-                Text(
-                    stringResource(R.string.no_more_classes_today),
-                    modifier = Modifier.padding(start = 78.dp, top = C1Spacing.xs),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
         }
     }
 }
 
-// The compact strip remains available to the timetable screen; Home uses the richer
-// record-by-record rail above so the live marker stays attached to real class details.
 @Composable
 internal fun DayStrip(
     schedule: List<EvaluatedSlot>,
@@ -399,7 +410,7 @@ internal fun DayStrip(
     val total = (dayEnd - dayStart).coerceAtLeast(1f)
     val nowTarget = minuteOfDay ?: rememberNowMinutes().value
     val now = if (reduced) nowTarget else animateFloatAsState(
-        targetValue = nowTarget, animationSpec = tween(900, easing = FastOutSlowInEasing), label = "dayStripNow"
+        targetValue = nowTarget, animationSpec = tween(C1Motion.normalMillis, easing = FastOutSlowInEasing), label = "dayStripNow"
     ).value
     Column(modifier = modifier) {
         Text(
@@ -442,14 +453,14 @@ private data class DaySpan(
 @Composable
 private fun rememberNowMinutes(): State<Float> = produceState(initialValue = nowMinutes()) {
     while (true) {
-        delay(15_000)
+        delay(60_000L - System.currentTimeMillis() % 60_000L)
         value = nowMinutes()
     }
 }
 
 private fun nowMinutes(): Float {
-    val t = LocalTime.now()
-    return t.hour * 60f + t.minute + t.second / 60f
+    val t = LocalTime.now(HOME_CAMPUS_ZONE)
+    return t.hour * 60f + t.minute
 }
 
 private fun dayShort(slot: TimetableSlot): String =
