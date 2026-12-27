@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -416,22 +417,48 @@ private fun OverviewCard(
         else -> C1Tone.WARNING to R.string.attendance_recovery_needed
     }
     FlagshipCard {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(C1Spacing.lg)) {
-            if (hasData) AnimatedAttendanceRing(
-                percentage = insight.currentPercentage,
-                health = insight.health,
-                size = if (LocalDensity.current.fontScale > 1.15f) 112.dp else 100.dp,
-                strokeWidth = 9.dp,
-                targetPercentage = target
-            )
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                Text(stringResource(R.string.attendance_overall_label),
-                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                if (hasData) {
-                    Text(stringResource(R.string.attendance_classes_attended, insight.attended, insight.totalConducted),
-                        style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
-                    C1StatusChip(text = stringResource(chipLabel), tone = chipTone)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val stacked = maxWidth < 380.dp || LocalDensity.current.fontScale > 1.2f
+            if (stacked) {
+                Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
+                    if (hasData) {
+                        AnimatedAttendanceRing(
+                            percentage = insight.currentPercentage,
+                            health = insight.health,
+                            size = if (LocalDensity.current.fontScale > 1.15f) 112.dp else 100.dp,
+                            strokeWidth = 9.dp,
+                            targetPercentage = target
+                        )
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+                        Text(stringResource(R.string.attendance_overall_label),
+                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        if (hasData) {
+                            Text(stringResource(R.string.attendance_classes_attended, insight.attended, insight.totalConducted),
+                                style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                            C1StatusChip(text = stringResource(chipLabel), tone = chipTone)
+                        }
+                    }
+                }
+            } else {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(C1Spacing.lg)) {
+                    if (hasData) AnimatedAttendanceRing(
+                        percentage = insight.currentPercentage,
+                        health = insight.health,
+                        size = 100.dp,
+                        strokeWidth = 9.dp,
+                        targetPercentage = target
+                    )
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+                        Text(stringResource(R.string.attendance_overall_label),
+                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        if (hasData) {
+                            Text(stringResource(R.string.attendance_classes_attended, insight.attended, insight.totalConducted),
+                                style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                            C1StatusChip(text = stringResource(chipLabel), tone = chipTone)
+                        }
+                    }
                 }
             }
         }

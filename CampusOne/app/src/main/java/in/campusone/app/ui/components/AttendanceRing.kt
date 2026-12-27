@@ -3,8 +3,6 @@ package `in`.campusone.app.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
@@ -58,7 +56,7 @@ fun AnimatedAttendanceRing(
         strokeWidth = strokeWidth,
         modifier = modifier,
         targetPercentage = targetPercentage,
-        semanticsText = attendanceDescription(percentage, health)
+        semanticsText = attendanceDescription(percentage, health, targetPercentage)
     ) { shown ->
         if (showLabel) {
             Column(
@@ -111,9 +109,21 @@ fun CompactAttendanceRing(
 }
 
 @Composable
-private fun attendanceDescription(value: Double, health: AttendanceHealth): String =
-    if (health == AttendanceHealth.NO_DATA) stringResource(R.string.no_classes_recorded)
-    else stringResource(R.string.day_attendance_readout, formatPct(value, health))
+private fun attendanceDescription(
+    value: Double,
+    health: AttendanceHealth,
+    targetPercentage: Int? = null
+): String = if (health == AttendanceHealth.NO_DATA) {
+    stringResource(R.string.no_classes_recorded)
+} else if (targetPercentage != null) {
+    stringResource(
+        R.string.attendance_ring_readout_with_target,
+        formatPct(value, health),
+        targetPercentage
+    )
+} else {
+    stringResource(R.string.day_attendance_readout, formatPct(value, health))
+}
 
 private fun formatPct(value: Double, health: AttendanceHealth): String =
     if (health == AttendanceHealth.NO_DATA) "--" else String.format(Locale.US, "%.0f%%", value)
@@ -139,13 +149,8 @@ private fun RingGraphic(
             sweep.snapTo(target)
             shown.snapTo(target)
         } else {
-            launch {
-                sweep.animateTo(
-                    target,
-                    spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessVeryLow)
-                )
-            }
-            launch { shown.animateTo(target, tween(900, easing = FastOutSlowInEasing)) }
+            launch { sweep.animateTo(target, tween(300, easing = FastOutSlowInEasing)) }
+            launch { shown.animateTo(target, tween(300, easing = FastOutSlowInEasing)) }
         }
     }
 

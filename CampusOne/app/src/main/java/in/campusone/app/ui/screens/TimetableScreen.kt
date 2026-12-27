@@ -1,5 +1,11 @@
 package `in`.campusone.app.ui.screens
 import android.net.Uri
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.widthIn
@@ -30,6 +36,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import `in`.campusone.app.ui.components.C1FilterChip
+import `in`.campusone.app.ui.motion.LocalReducedMotion
 import `in`.campusone.app.ui.motion.rememberC1Haptics
 import `in`.campusone.app.ui.theme.C1Motion
 import `in`.campusone.app.ui.theme.extendedColors
@@ -186,6 +193,7 @@ fun TimetableScreen(
         uiState.profile.section.takeIf { it.isNotBlank() }?.let { stringResource(R.string.home_profile_section, it) }
     ).joinToString(" · ")
     val listState = rememberLazyListState()
+    val selectionHaptics = rememberC1Haptics()
     val pagePadding = C1Spacing.pagePadding(windowSize)
     val tabs = listOf(R.string.tab_today, R.string.day_schedule, R.string.day_weekly,
         R.string.day_grid, R.string.day_calendar)
@@ -337,7 +345,12 @@ fun TimetableScreen(
                                     availableDays.forEach { dayNum ->
                                         `in`.campusone.app.ui.components.C1FilterChip(
                                             selected = selectedDayOfWeek == dayNum,
-                                            onClick = { selectedDayOfWeek = dayNum },
+                                            onClick = {
+                                                if (selectedDayOfWeek != dayNum) {
+                                                    selectionHaptics.tick()
+                                                    selectedDayOfWeek = dayNum
+                                                }
+                                            },
                                             label = DayOfWeek.of(dayNum)
                                                 .getDisplayName(JavaTextStyle.SHORT, locale)
                                         )
@@ -346,7 +359,6 @@ fun TimetableScreen(
                             }
                         }
 
-                        val daySlots = byDay[selectedDayOfWeek].orEmpty()
                         if (availableDays.isEmpty()) {
                             item {
                                 EmptySchedule(
@@ -354,23 +366,64 @@ fun TimetableScreen(
                                     message = stringResource(R.string.day_retry_schedule),
                                 )
                             }
-                        } else if (daySlots.isEmpty()) {
-                            item {
-                                EmptySchedule(
-                                    title = stringResource(R.string.timetable_no_classes_day),
-                                    message = stringResource(R.string.timetable_day_empty_hint)
-                                )
-                            }
                         } else {
-                            items(daySlots, key = { it.id }) { slot ->
-                                TimetableSlotCard(
-                                    slot = slot,
-                                    evaluated = null,
-                                    status = uiState.todayClassStatuses[slot.id],
-                                    onEditStatus = if (canPublishStatus && slot.dayOfWeek == today.dayOfWeek.value) {
-                                        { statusSheetSlot = slot }
-                                    } else null
-                                )
+                            val reducedMotion = LocalReducedMotion.current
+                            item(key = "week_day_content") {
+                                AnimatedContent(
+                                    targetState = selectedDayOfWeek,
+                                    transitionSpec = {
+                                        if (reducedMotion) {
+                                            fadeIn(tween(120)) togetherWith fadeOut(tween(120))
+                                        } else {
+                                            (fadeIn(tween(180)) + slideInVertically(tween(220)) { it / 14 }) togetherWith
+                                                (fadeOut(tween(140)) + slideOutVertically(tween(180)) { -it / 18 })
+                                        }
+                                    },
+                                    label = "timetableDayChange"
+                                ) { day ->
+                                    val daySlots = byDay[day].orEmpty()
+                                    Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
+                                        Text(
+                                            text = DayOfWeek.of(day).getDisplayName(JavaTextStyle.FULL, locale),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        if (daySlots.isEmpty()) {
+                                            EmptySchedule(
+                                                title = stringResource(R.string.timetable_no_classes_day),
+                                                message = stringResource(R.string.timetable_day_empty_hint)
+                                            )
+                                        } else {
+                                            daySlots.forEachIndexed { index, slot ->
+                                                val evaluated = if (day == today.dayOfWeek.value) {
+                                                    uiState.todaySchedule.firstOrNull { it.slot.id == slot.id }
+                                                } else null
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                                                    horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm),
+                                                    verticalAlignment = Alignment.Top
+                                                ) {
+                                                    SlotTimeAxis(
+                                                        modifier = Modifier.width(16.dp).fillMaxHeight(),
+                                                        first = index == 0,
+                                                        last = index == daySlots.lastIndex,
+                                                        active = evaluated?.state == SlotLiveState.ONGOING
+                                                    )
+                                                    Box(Modifier.weight(1f)) {
+                                                        TimetableSlotCard(
+                                                            slot = slot,
+                                                            evaluated = evaluated,
+                                                            status = uiState.todayClassStatuses[slot.id],
+                                                            onEditStatus = if (
+                                                                canPublishStatus && slot.dayOfWeek == today.dayOfWeek.value
+                                                            ) { { statusSheetSlot = slot } } else null
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     } else {
@@ -427,6 +480,35 @@ fun TimetableScreen(
                 onPublishClassStatus(sheetSlot.id, kind, newRoom, newStartTime, note)
             },
             onDismiss = { statusSheetSlot = null }
+        )
+    }
+}
+
+@Composable
+private fun SlotTimeAxis(
+    modifier: Modifier,
+    first: Boolean,
+    last: Boolean,
+    active: Boolean
+) {
+    val line = MaterialTheme.colorScheme.outlineVariant
+    val marker = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
+    androidx.compose.foundation.Canvas(modifier) {
+        val x = size.width / 2f
+        if (!first) drawLine(
+            line,
+            androidx.compose.ui.geometry.Offset(x, 0f),
+            androidx.compose.ui.geometry.Offset(x, size.height / 2f)
+        )
+        if (!last) drawLine(
+            line,
+            androidx.compose.ui.geometry.Offset(x, size.height / 2f),
+            androidx.compose.ui.geometry.Offset(x, size.height)
+        )
+        drawCircle(
+            marker,
+            radius = if (active) 5.dp.toPx() else 3.dp.toPx(),
+            center = androidx.compose.ui.geometry.Offset(x, 20.dp.toPx())
         )
     }
 }
