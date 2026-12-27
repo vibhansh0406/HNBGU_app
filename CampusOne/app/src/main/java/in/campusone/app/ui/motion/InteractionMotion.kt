@@ -1,6 +1,7 @@
 package `in`.campusone.app.ui.motion
 
 import androidx.compose.animation.AnimatedContent
+import `in`.campusone.app.ui.theme.C1Motion
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
@@ -121,8 +122,11 @@ fun Modifier.c1PopupOrigin(
     val reduced = LocalReducedMotion.current
     val scale = remember { Animatable(if (reduced) 1f else startScale) }
     val alpha = remember { Animatable(if (reduced) 1f else 0f) }
-    LaunchedEffect(Unit) {
-        if (!reduced) {
+    LaunchedEffect(reduced) {
+        if (reduced) {
+            scale.snapTo(1f)
+            alpha.snapTo(1f)
+        } else {
             launch { scale.animateTo(1f, C1Springs.snappy()) }
             launch { alpha.animateTo(1f, C1Springs.effects()) }
         }
@@ -189,7 +193,7 @@ fun C1SkeletonHandoff(
             if (reduced) {
                 EnterTransition.None togetherWith ExitTransition.None
             } else {
-                fadeIn(tween(durationMillis = 220, delayMillis = 40)) togetherWith
+                fadeIn(tween(durationMillis = C1Motion.fastMillis)) togetherWith
                     fadeOut(tween(durationMillis = 120))
             }
         },

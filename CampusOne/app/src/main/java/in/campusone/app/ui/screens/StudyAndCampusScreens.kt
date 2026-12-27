@@ -176,6 +176,7 @@ import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.theme.C1MaxContentWidth
 import `in`.campusone.app.ui.motion.c1PopupOrigin
 import `in`.campusone.app.ui.motion.sharedAxisX
+import `in`.campusone.app.ui.motion.LocalReducedMotion
 import `in`.campusone.app.ui.theme.extendedColors
 import `in`.campusone.app.ui.theme.windowSize
 import `in`.campusone.app.ui.viewmodel.CommunityViewModel
@@ -876,7 +877,7 @@ fun MoreHubScreen(
     }
     AnimatedContent(
         targetState = activeScreen,
-        transitionSpec = sharedAxisX { from, to ->
+        transitionSpec = sharedAxisX<MoreSubScreen>(LocalReducedMotion.current) { from, to ->
             to != MoreSubScreen.HUB && from.parent != to
         },
         label = "moreHub"

@@ -58,10 +58,6 @@ import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -121,6 +117,7 @@ import `in`.campusone.app.ui.screens.AnnouncementBanner
 import `in`.campusone.app.ui.screens.AppGate
 import `in`.campusone.app.ui.screens.FeatureUnavailableScreen
 import `in`.campusone.app.ui.screens.MaintenanceScreen
+import `in`.campusone.app.ui.motion.LocalReducedMotion
 import `in`.campusone.app.ui.screens.BrandSplash
 import `in`.campusone.app.ui.screens.BrandSignIn
 import `in`.campusone.app.ui.screens.AttendanceHubScreen
@@ -313,6 +310,7 @@ class MainActivity : AppCompatActivity() {
             }
             val darkMode by userPreferences.darkMode.collectAsStateWithLifecycle(initialValue = false)
             CampusOneTheme(windowSize = ws, dark = darkMode) {
+                val reduced = LocalReducedMotion.current
                 var showSplash by rememberSaveable { mutableStateOf(true) }
                 LaunchedEffect(Unit) {
                     delay(450)
@@ -320,7 +318,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 AnimatedContent(
                     targetState = showSplash,
-                    transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(180)) },
+                    transitionSpec = fadeThrough<Boolean>(reduced),
                     label = "splashToRoot"
                 ) { splash ->
                     if (splash) BrandSplash() else AppGate(
@@ -689,7 +687,7 @@ fun CampusOneRoot(
                     ) {
                         AnimatedContent(
                             targetState = currentTab,
-                            transitionSpec = fadeThrough<BottomNavTab>(),
+                            transitionSpec = fadeThrough<BottomNavTab>(LocalReducedMotion.current),
                             label = "bottomTabTransition"
                         ) { tab ->
                         stateHolder.SaveableStateProvider(tab.name) {

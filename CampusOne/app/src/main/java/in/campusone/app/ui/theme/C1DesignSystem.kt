@@ -87,8 +87,8 @@ object C1Spacing {
     fun pagePadding(windowSize: C1WindowSize): Dp = when (windowSize) {
         C1WindowSize.COMPACT -> 16.dp
         C1WindowSize.MEDIUM -> 20.dp
-        C1WindowSize.LARGE -> 28.dp
-        C1WindowSize.EXPANDED -> 40.dp
+        C1WindowSize.LARGE -> 24.dp
+        C1WindowSize.EXPANDED -> 32.dp
     }
 
     /** Adaptive section gap based on window size. */
@@ -182,8 +182,8 @@ object C1IconSize {
 object C1Motion {
     val instantMillis = 80
     val fastMillis = 150
-    val normalMillis = 250
-    val slowMillis = 400
+    val normalMillis = 220
+    val slowMillis = 280
     val slowerMillis = 600
     val emphasizedEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
     val standardEasing = CubicBezierEasing(0.2f, 0f, 0.2f, 1f)
@@ -242,7 +242,7 @@ val C1TouchTarget: Dp = 48.dp
  * Button height based on size variant.
  */
 fun C1ButtonHeight(size: C1ButtonSize): Dp = when (size) {
-    C1ButtonSize.SMALL -> 40.dp
+    C1ButtonSize.SMALL -> C1Height.touch
     C1ButtonSize.MEDIUM -> 48.dp
     C1ButtonSize.LARGE -> 56.dp
 }
@@ -509,31 +509,28 @@ private fun c1Type(
  * On larger screens, headings scale up slightly; body text stays readable.
  */
 fun c1Typography(windowSize: C1WindowSize): C1Typography {
-    val scale = when (windowSize) {
-        C1WindowSize.COMPACT -> 1.0f
-        C1WindowSize.MEDIUM -> 1.05f
-        C1WindowSize.LARGE -> 1.1f
-        C1WindowSize.EXPANDED -> 1.15f
+    // Enlarge the top of the hierarchy only. Supporting text follows system font scale.
+    val lift = when (windowSize) {
+        C1WindowSize.COMPACT -> 0
+        C1WindowSize.MEDIUM -> 1
+        C1WindowSize.LARGE, C1WindowSize.EXPANDED -> 2
     }
-
-    fun scaled(size: Int): Int = (size * scale).toInt().coerceAtLeast(12)
-
     return C1Typography(
-        displayLarge = c1Type(CampusOneDisplayFamily, FontWeight.SemiBold, scaled(48), scaled(54), -1.4),
-        displayMedium = c1Type(CampusOneDisplayFamily, FontWeight.SemiBold, scaled(39), scaled(46), -1.0),
-        displaySmall = c1Type(CampusOneDisplayFamily, FontWeight.SemiBold, scaled(33), scaled(40), -0.8),
-        headlineLarge = c1Type(CampusOneDisplayFamily, FontWeight.SemiBold, scaled(28), scaled(36), -0.6),
-        headlineMedium = c1Type(CampusOneDisplayFamily, FontWeight.SemiBold, scaled(25), scaled(32), -0.4),
-        headlineSmall = c1Type(CampusOneDisplayFamily, FontWeight.SemiBold, scaled(22), scaled(29), -0.3),
-        titleLarge = c1Type(CampusOneDisplayFamily, FontWeight.SemiBold, scaled(20), scaled(26), -0.2),
-        titleMedium = c1Type(CampusOneTextFamily, FontWeight.SemiBold, scaled(16), scaled(22), -0.1),
-        titleSmall = c1Type(CampusOneTextFamily, FontWeight.SemiBold, scaled(14), scaled(20), -0.1),
-        bodyLarge = c1Type(CampusOneTextFamily, FontWeight.Normal, scaled(16), scaled(24), -0.1),
-        bodyMedium = c1Type(CampusOneTextFamily, FontWeight.Normal, scaled(14), scaled(21), -0.1),
-        bodySmall = c1Type(CampusOneTextFamily, FontWeight.Normal, scaled(13), scaled(19), -0.1),
-        labelLarge = c1Type(CampusOneTextFamily, FontWeight.SemiBold, scaled(14), scaled(20), 0.0),
-        labelMedium = c1Type(CampusOneTextFamily, FontWeight.Medium, scaled(12), scaled(16), 0.1),
-        labelSmall = c1Type(CampusOneTextFamily, FontWeight.Medium, scaled(11), scaled(15), 0.2)
+        displayLarge = c1Type(CampusOneDisplayFamily, FontWeight.Bold, 42 + lift, 50 + lift, -1.0),
+        displayMedium = c1Type(CampusOneDisplayFamily, FontWeight.Bold, 36 + lift, 44 + lift, -0.8),
+        displaySmall = c1Type(CampusOneDisplayFamily, FontWeight.Bold, 31 + lift, 39 + lift, -0.6),
+        headlineLarge = c1Type(CampusOneDisplayFamily, FontWeight.Bold, 28 + lift, 36 + lift, -0.5),
+        headlineMedium = c1Type(CampusOneDisplayFamily, FontWeight.SemiBold, 25 + lift, 33 + lift, -0.4),
+        headlineSmall = c1Type(CampusOneDisplayFamily, FontWeight.SemiBold, 23 + lift, 30 + lift, -0.3),
+        titleLarge = c1Type(CampusOneDisplayFamily, FontWeight.SemiBold, 21 + lift, 28 + lift, -0.2),
+        titleMedium = c1Type(CampusOneTextFamily, FontWeight.SemiBold, 16, 23, 0.0),
+        titleSmall = c1Type(CampusOneTextFamily, FontWeight.SemiBold, 15, 21, 0.0),
+        bodyLarge = c1Type(CampusOneTextFamily, FontWeight.Normal, 16, 24, 0.0),
+        bodyMedium = c1Type(CampusOneTextFamily, FontWeight.Normal, 14, 21, 0.0),
+        bodySmall = c1Type(CampusOneTextFamily, FontWeight.Normal, 13, 19, 0.0),
+        labelLarge = c1Type(CampusOneTextFamily, FontWeight.SemiBold, 14, 20, 0.0),
+        labelMedium = c1Type(CampusOneTextFamily, FontWeight.Medium, 13, 18, 0.0),
+        labelSmall = c1Type(CampusOneTextFamily, FontWeight.Medium, 12, 17, 0.0)
     )
 }
 

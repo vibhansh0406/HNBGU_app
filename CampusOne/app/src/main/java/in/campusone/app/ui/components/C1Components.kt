@@ -2,12 +2,16 @@ package `in`.campusone.app.ui.components
 
 import `in`.campusone.app.ui.theme.C1Depth
 import `in`.campusone.app.ui.theme.c1Depth
-import androidx.compose.animation.core.animateFloat
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import `in`.campusone.app.ui.motion.magneticHover
 import `in`.campusone.app.ui.motion.LocalReducedMotion
@@ -83,7 +87,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -374,43 +377,39 @@ fun C1SectionHeader(
     onAction: (() -> Unit)? = null,
     subtitle: String? = null
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+    val headerText: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
             Text(
-                text = title,
+                title,
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.semantics { heading() }
             )
-            subtitle?.let {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
+            if (!subtitle.isNullOrBlank()) {
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        if (actionLabel != null && onAction != null) {
-            TextButton(
-                onClick = onAction,
-                modifier = Modifier.heightIn(min = C1Height.touch)
-            ) {
-                Text(
-                    actionLabel,
-                    style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis
-                )
+    }
+    if (actionLabel == null || onAction == null) {
+        Box(modifier.fillMaxWidth()) { headerText() }
+    } else {
+        val action: @Composable () -> Unit = {
+            TextButton(onClick = onAction, modifier = Modifier.heightIn(min = C1Height.touch)) {
+                Text(actionLabel, style = MaterialTheme.typography.labelLarge)
+            }
+        }
+        BoxWithConstraints(modifier.fillMaxWidth()) {
+            if (maxWidth < 300.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.2f) {
+                Column {
+                    headerText()
+                    action()
+                }
+            } else {
+                val actionWidth = maxWidth * 0.45f
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { headerText() }
+                    Box(Modifier.widthIn(max = actionWidth)) { action() }
+                }
             }
         }
     }
@@ -696,28 +695,13 @@ fun C1SurfaceCard(
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val shape = if (onClick != null && !`in`.campusone.app.ui.motion.LocalReducedMotion.current) {
-        val pressed by interactionSource.collectIsPressedAsState()
-        val corner by androidx.compose.animation.core.animateDpAsState(
-            if (pressed) 12.dp else 16.dp,
-            animationSpec = `in`.campusone.app.ui.motion.C1Springs.snappy(),
-            label = "cardCorner"
-        )
-        androidx.compose.foundation.shape.RoundedCornerShape(corner)
-    } else C1Radius.card
-    val edge = if (depth == C1Depth.Flat || borderColor != MaterialTheme.colorScheme.outlineVariant) {
-        BorderStroke(C1Border.thin, borderColor)
-    } else {
-        val highlight = `in`.campusone.app.ui.theme.glassColors.borderTop
-        remember(highlight, borderColor) {
-            BorderStroke(C1Border.thin, Brush.verticalGradient(listOf(highlight, borderColor)))
-        }
-    }
+    val shape = C1Radius.card
+    val edge = BorderStroke(C1Border.hairline, borderColor)
     val base = modifier
         .fillMaxWidth()
         .let {
             if (onClick != null) {
-                it.c1FocusRing(shape).semantics(mergeDescendants = true) {}
+                it.heightIn(min = C1Height.touch).c1FocusRing(shape).semantics(mergeDescendants = true) {}
             } else {
                 it
             }
@@ -1063,7 +1047,7 @@ fun C1IconButton(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed && enabled) C1Motion.pressScale else 1f,
+        targetValue = if (pressed && enabled && !LocalReducedMotion.current) C1Motion.pressScale else 1f,
         animationSpec = tween(durationMillis = C1Motion.fastMillis),
         label = "iconButtonPress"
     )
@@ -1536,17 +1520,42 @@ fun C1Button(
         .c1FocusRing(C1Radius.pill)
         .pressScale(interactionSource)
         .then(if (intent == C1ButtonIntent.PRIMARY) Modifier.magneticHover() else Modifier)
-    // Use one-line labels and a consistent touch target even in compact button groups.
     val buttonModifier = if (fullWidth) m.fillMaxWidth() else m
 
-    val buttonContent = @Composable {
-        if (loading) {
-            Box(
-                modifier = Modifier.size(20.dp),
-                contentAlignment = Alignment.Center
+    val reduced = LocalReducedMotion.current
+    val pending = stringResource(R.string.adm_loading)
+    val labelAlpha by animateFloatAsState(
+        targetValue = if (loading) 0f else 1f,
+        animationSpec = if (reduced) snap() else tween(C1Motion.fastMillis),
+        label = "buttonLabel"
+    )
+    // Keep the label measured and accessible throughout an operation.
+    val buttonContent: @Composable () -> Unit = {
+        Box(
+            modifier = Modifier.semantics(mergeDescendants = true) {
+                if (loading) {
+                    stateDescription = pending
+                    liveRegion = LiveRegionMode.Polite
+                }
+            },
+            contentAlignment = Alignment.Center
+        ) {
+            Row(
+                modifier = Modifier.graphicsLayer { alpha = labelAlpha },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)
             ) {
+                if (iconPosition == C1IconPosition.START) icon?.invoke()
+                Text(
+                    text = text, style = MaterialTheme.typography.labelLarge,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                if (iconPosition == C1IconPosition.END) icon?.invoke()
+            }
+            if (loading && !reduced) {
                 CircularProgressIndicator(
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(20.dp).graphicsLayer { alpha = 1f - labelAlpha },
                     strokeWidth = 2.dp,
                     color = when (intent) {
                         C1ButtonIntent.PRIMARY -> Color.White
@@ -1554,24 +1563,8 @@ fun C1Button(
                         else -> MaterialTheme.colorScheme.primary
                     }
                 )
-            }
-        } else {
-            if (icon != null && iconPosition == C1IconPosition.START) {
-                icon()
-                Spacer(modifier = Modifier.width(C1Spacing.sm))
-            }
-            Text(
-                text = text,
-                style = MaterialTheme.typography.labelLarge,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.graphicsLayer { alpha = if (loading) 0f else 1f }
-            )
-            if (icon != null && iconPosition == C1IconPosition.END) {
-                Spacer(modifier = Modifier.width(C1Spacing.sm))
-                icon()
+            } else if (loading) {
+                Text(pending, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
             }
         }
     }
@@ -1694,7 +1687,7 @@ fun C1EmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(C1Spacing.lg)
     ) {
-        C1EmptyIllustration(icon = icon, size = illustrationSize * 1.5f)
+        C1EmptyIllustration(icon = icon, size = minOf(illustrationSize, 56.dp))
         Text(
             text = title,
             style = MaterialTheme.typography.titleLarge,
@@ -1753,16 +1746,13 @@ fun C1Badge(
     if (count > 0) {
         val displayText = if (count > maxCount) "$maxCount+" else count.toString()
         val pulseAlpha by animateFloatAsState(
-            targetValue = if (pulse) 0.5f else 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1000),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "badgePulse"
+            targetValue = if (pulse && !LocalReducedMotion.current) 0.88f else 1f,
+            animationSpec = tween(C1Motion.fastMillis),
+            label = "badgeEmphasis"
         )
         Box(
             modifier = modifier
-                .padding(start = -8.dp, top = -8.dp)
+                .offset(x = (-8).dp, y = (-8).dp)
                 .background(MaterialTheme.colorScheme.error, CircleShape)
                 .padding(horizontal = 4.dp, vertical = 1.dp)
                 .graphicsLayer { alpha = pulseAlpha },
@@ -1886,44 +1876,39 @@ fun C1SegmentedButton(
     modifier: Modifier = Modifier,
     colors: C1SegmentedButtonColors
 ) {
-    require(labels.size >= 2 && labels.size <= 5) { "Segmented button requires 2-5 labels" }
+    require(labels.size in 2..5)
+    val indicator by animateFloatAsState(
+        targetValue = selected.toFloat(),
+        animationSpec = if (LocalReducedMotion.current) snap() else tween(C1Motion.normalMillis, easing = C1Motion.emphasizedEasing),
+        label = "selection"
+    )
     Row(
         modifier = modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh, C1Radius.md),
+            .fillMaxWidth().selectableGroup()
+            .background(MaterialTheme.colorScheme.surfaceVariant, C1Radius.md)
+            .padding(C1Spacing.xs)
+            .drawBehind {
+                val w = size.width / labels.size
+                val x = if (layoutDirection == LayoutDirection.Rtl) labels.lastIndex - indicator else indicator
+                drawRoundRect(
+                    color = colors.selectedBackground, topLeft = Offset(x * w, 0f),
+                    size = Size(w, size.height), cornerRadius = CornerRadius(12.dp.toPx())
+                )
+            },
         verticalAlignment = Alignment.CenterVertically
     ) {
         labels.forEachIndexed { index, label ->
             val isSelected = selected == index
-            val interaction = remember { MutableInteractionSource() }
             Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .pressScale(interaction, pressedScale = 0.96f)
-                    .toggleSquash(isSelected)
-                    .clip(C1Radius.md)
-                    .selectable(
-                        selected = isSelected,
-                        interactionSource = interaction,
-                        indication = ripple(),
-                        role = Role.RadioButton
-                    ) {
-                        onSelectionChange(index)
-                    }
-                    .background(
-                        if (isSelected) colors.selectedBackground else MaterialTheme.colorScheme.surfaceContainerHigh,
-                        C1Radius.md
-                    ),
+                modifier = Modifier.weight(1f).heightIn(min = C1Height.touch)
+                    .c1FocusRing(C1Radius.control).clip(C1Radius.control)
+                    .selectable(selected = isSelected, role = Role.RadioButton) { onSelectionChange(index) }
+                    .padding(horizontal = C1Spacing.xs, vertical = C1Spacing.sm),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
-                    ),
-                    color = if (isSelected) colors.selectedContent else colors.unselectedContent,
-                    textAlign = TextAlign.Center
+                    label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center,
+                    color = if (isSelected) colors.selectedContent else colors.unselectedContent
                 )
             }
         }
@@ -2043,10 +2028,9 @@ fun C1SearchBar(
             .fillMaxWidth()
             .onFocusChanged { isFocusedState.value = it.isFocused }
             .graphicsLayer {
-                val expand = 1f + focusEffect * 0.012f
+                val expand = 0.965f + focusEffect * 0.035f
                 scaleX = expand
-                scaleY = expand
-                transformOrigin = TransformOrigin(0.5f, 0.5f)
+                transformOrigin = TransformOrigin(0f, 0.5f)
             },
         enabled = enabled,
         singleLine = true,
@@ -2084,7 +2068,7 @@ fun C1SearchBar(
             Text(
                 text = hint,
                 style = MaterialTheme.typography.bodyMedium.copy(
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             )
         }
