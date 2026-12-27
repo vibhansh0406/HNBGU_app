@@ -1360,4 +1360,5 @@
     <string name="class_status_publish_failed">अपडेट नहीं हो सका। फिर कोशिश करें।</string>
     <string name="class_status_next_cancelled">%2$s पर %1$s रद्द है</string>
     <string name="class_status_note_count">%1$d/200</string>
+    <string name="daybook_intro">अपनी अगली कक्षा, कोर्स के नोटिस और हाज़िरी एक जगह देखें।</string>
 </resources>

@@ -80,7 +80,11 @@ import `in`.campusone.app.domain.model.UserProfile
 import `in`.campusone.app.domain.model.UserRole
 import `in`.campusone.app.ui.components.C1ButtonIntent
 import `in`.campusone.app.ui.components.C1Dialog
-import `in`.campusone.app.ui.components.C1FilterChip
+import `in`.campusone.app.ui.components.C1SegmentedButton
+import `in`.campusone.app.ui.components.C1SegmentedButtonColors
+import `in`.campusone.app.ui.theme.C1Radius
+import `in`.campusone.app.ui.theme.LocalWindowSize
+import `in`.campusone.app.ui.theme.c1FocusRing
 import `in`.campusone.app.ui.components.C1SectionHeader
 import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.C1TextField
@@ -138,33 +142,25 @@ fun SettingsScreen(
         }
     )
 
+    val pageInset = C1Spacing.pagePadding(LocalWindowSize.current)
     LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .c1ScreenBackground()
-                .padding(horizontal = C1Spacing.lg),
+                .padding(horizontal = pageInset),
             verticalArrangement = Arrangement.spacedBy(C1Spacing.lg)
         ) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
-                    Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                        Text(
-                            stringResource(R.string.cmd_settings),
-                            modifier = Modifier.semantics { heading() },
-                            style = MaterialTheme.typography.headlineLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                        Text(
-                            stringResource(R.string.settings_subtitle),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    Text(
+                        stringResource(R.string.settings_subtitle),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     C1SurfaceCard(
                         modifier = Modifier.fillMaxWidth(),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(C1Spacing.lg),
-                        containerColor = MaterialTheme.colorScheme.primaryContainer
+                        containerColor = MaterialTheme.colorScheme.surface
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -173,24 +169,24 @@ fun SettingsScreen(
                             Icon(
                                 Icons.Default.AccountCircle,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(44.dp)
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(32.dp)
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     profile.name.ifBlank { stringResource(R.string.settings_default_student_name) },
                                     style = MaterialTheme.typography.titleLarge,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
                                     profile.email.ifBlank { stringResource(R.string.settings_account_unavailable) },
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f)
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Text(
                                     roleLabel,
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
                         }
@@ -205,7 +201,7 @@ fun SettingsScreen(
                                 showEditProfile = true
                             }
                         ) {
-                            Text(stringResource(R.string.settings_edit_profile), color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            Text(stringResource(R.string.settings_edit_profile), color = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }
@@ -538,15 +534,15 @@ private fun SettingsChoiceRow(
     Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
         Text(title, style = MaterialTheme.typography.titleMedium)
         Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-            options.forEach { (value, label) ->
-                C1FilterChip(
-                    label = label,
-                    selected = selected == value,
-                    onClick = { onSelect(value) }
-                )
-            }
-        }
+        C1SegmentedButton(
+            selected = options.indexOfFirst { it.first == selected },
+            onSelectionChange = { onSelect(options[it].first) },
+            labels = options.map { it.second },
+            colors = C1SegmentedButtonColors(
+                MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.onSurface,
+                MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        )
     }
 }
 
@@ -563,6 +559,7 @@ private fun SettingsSwitchRow(
         modifier = Modifier.fillMaxWidth()
             .heightIn(min = 64.dp)
             .semantics(mergeDescendants = true) {}
+            .c1FocusRing(C1Radius.md)
             .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
             .padding(vertical = C1Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,

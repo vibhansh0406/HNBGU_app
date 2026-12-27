@@ -7,6 +7,13 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.ui.semantics.selected
+import `in`.campusone.app.ui.motion.LocalReducedMotion
+import `in`.campusone.app.ui.motion.sharedAxisX
+import `in`.campusone.app.ui.components.C1SegmentedButton
+import `in`.campusone.app.ui.components.C1SegmentedButtonColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -83,8 +90,7 @@ import `in`.campusone.app.ui.theme.CampusOneBrandGreen
 import `in`.campusone.app.ui.theme.extendedColors
 
 /**
- * Three deliberate onboarding moments:
- * 1. Personal details, 2. Campus and programme, 3. Semester and section.
+ * Two steps collect campus details, then class and role.
  * This screen only collects profile fields; persistence and role authority remain
  * in CoreViewModel/AuthManager and the existing Supabase policies.
  */
@@ -113,12 +119,13 @@ fun OnboardingScreen(
     var selectedCourseIndex by rememberSaveable { mutableIntStateOf(0) }
     var selectedSemester by rememberSaveable { mutableIntStateOf(3) }
     var selectedSection by rememberSaveable { mutableStateOf("A") }
-    var selectedRole by remember { mutableStateOf(UserRole.STUDENT) }
+    var selectedRole by rememberSaveable { mutableStateOf(UserRole.STUDENT) }
     var showCourseMenu by remember { mutableStateOf(false) }
 
+    val reduced = LocalReducedMotion.current
     val progress by animateFloatAsState(
         targetValue = (step + 1) / 2f,
-        animationSpec = tween(C1Motion.normalMillis, easing = C1Motion.emphasizedEasing),
+        animationSpec = tween(if (reduced) 0 else C1Motion.normalMillis, easing = C1Motion.emphasizedEasing),
         label = "onboardingProgress"
     )
     val emailValid = email.trim().matches(Regex("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+$"))
@@ -128,8 +135,13 @@ fun OnboardingScreen(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
     ) {
+        BoxWithConstraints(Modifier.fillMaxSize().c1ScreenBackground().imePadding()) {
+        // Let the header and actions scroll away too when the keyboard leaves little room.
+        val short = maxHeight < 380.dp || (maxHeight < 520.dp && androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f)
+        val bodyScroll = rememberScrollState()
+        LaunchedEffect(step) { bodyScroll.scrollTo(0) }
         Column(
-            modifier = Modifier.fillMaxSize().c1ScreenBackground(),
+            modifier = if (short) Modifier.fillMaxWidth().verticalScroll(bodyScroll) else Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Column(
@@ -138,84 +150,43 @@ fun OnboardingScreen(
                     .padding(horizontal = C1Spacing.lg)
                     .padding(top = C1Spacing.md)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier.size(36.dp).clip(C1Radius.md).background(CampusOneBrandGreen),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(CampusOneBrandGreen),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Image(
-                                painter = painterResource(R.drawable.ic_campusone_c_mark),
-                                contentDescription = "CampusOne",
-                                modifier = Modifier.size(25.dp),
-                                colorFilter = ColorFilter.tint(Color.White)
-                            )
-                        }
-                        Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                            Text("CampusOne", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                    Spacer(Modifier.weight(1f))
-                    }
-
-                Spacer(Modifier.height(C1Spacing.xl))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    repeat(2) { index ->
-                        val segmentColor = if (index <= step) extendedColors.brandForeground else MaterialTheme.colorScheme.surfaceVariant
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(4.dp)
-                                .clip(CircleShape)
-                                .background(segmentColor)
+                        Image(
+                            painter = painterResource(R.drawable.ic_campusone_c_mark),
+                            contentDescription = "CampusOne",
+                            modifier = Modifier.size(24.dp),
+                            colorFilter = ColorFilter.tint(Color.White)
                         )
                     }
-                }
-                Spacer(Modifier.height(C1Spacing.sm))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                    Spacer(Modifier.width(C1Spacing.md))
                     Text(
-                        text = stringResource(if (step == 0) R.string.onboarding_your_campus else R.string.onboarding_your_class),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = FontWeight.SemiBold
+                        stringResource(if (step == 0) R.string.onboarding_your_campus else R.string.onboarding_your_class),
+                        style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f)
                     )
                     Text(
-                        text = stringResource(R.string.onboarding_step_of, step + 1, 2),
-                        style = MaterialTheme.typography.labelSmall,
+                        stringResource(R.string.onboarding_step_of, step + 1, 2),
+                        style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                Spacer(Modifier.height(C1Spacing.md))
+                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
             }
 
             AnimatedContent(
                 targetState = step,
                 label = "onboardingStep",
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
+                transitionSpec = sharedAxisX<Int>(reduced) { from, to -> to > from },
+                modifier = if (short) Modifier.fillMaxWidth() else Modifier.weight(1f).fillMaxWidth()
             ) { currentStep ->
                 Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
+                    modifier = (if (short) Modifier.fillMaxWidth() else Modifier.fillMaxSize().verticalScroll(rememberScrollState()))
                         .padding(horizontal = C1Spacing.lg)
-                        .padding(top = C1Spacing.xxl, bottom = C1Spacing.xl),
+                        .padding(top = C1Spacing.lg, bottom = C1Spacing.xl),
                     horizontalAlignment = Alignment.Start
                 ) {
                     when (currentStep) {
@@ -341,16 +312,16 @@ fun OnboardingScreen(
                             Spacer(Modifier.height(C1Spacing.xl))
                             FieldLabel(stringResource(R.string.onboarding_section))
                             Spacer(Modifier.height(C1Spacing.sm))
-                            Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                                listOf("A", "B", "C").forEach { section ->
-                                    FilterChip(
-                                        selected = selectedSection == section,
-                                        onClick = { selectedSection = section },
-                                        label = { Text(stringResource(R.string.onboarding_section_option, section)) },
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-                            }
+                            val sections = listOf("A", "B", "C")
+                            C1SegmentedButton(
+                                selected = sections.indexOf(selectedSection),
+                                onSelectionChange = { selectedSection = sections[it] },
+                                labels = sections.map { stringResource(R.string.onboarding_section_option, it) },
+                                colors = C1SegmentedButtonColors(
+                                    MaterialTheme.colorScheme.surface, extendedColors.brandForeground,
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            )
                             Spacer(Modifier.height(C1Spacing.xl))
                             if (isOwner) {
                                 InfoStrip(
@@ -435,7 +406,7 @@ fun OnboardingScreen(
                                 }
                             },
                             enabled = canContinue,
-                            modifier = Modifier.weight(1f).height(54.dp),
+                            modifier = Modifier.weight(1f).heightIn(min = 54.dp),
                             shape = C1Radius.md,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.primary,
@@ -465,6 +436,7 @@ fun OnboardingScreen(
                 }
             }
         }
+    }
     }
 }
 
@@ -513,8 +485,8 @@ private fun ProfileField(
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
         OutlinedTextField(
+            label = { Text(label) },
             value = value,
             onValueChange = onValueChange,
             modifier = Modifier.fillMaxWidth(),
@@ -539,7 +511,7 @@ private fun SelectableOptionCard(
 ) {
     Card(
         onClick = onClick,
-        modifier = modifier.heightIn(min = 76.dp),
+        modifier = modifier.heightIn(min = 76.dp).semantics { this.selected = selected },
         shape = C1Radius.md,
         colors = CardDefaults.cardColors(
             containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
