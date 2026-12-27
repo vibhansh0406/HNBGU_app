@@ -164,6 +164,15 @@ fun HomeScreen(
         campusEvents.filter { it.isApproved && it.eventEpochMillis >= cutoff }
             .sortedBy { it.eventEpochMillis }.take(2)
     }
+    val priorityNotice = remember(uiState.notices) {
+        uiState.notices
+            .filter { !it.isHidden && (it.priority.equals("URGENT", true) || it.priority.equals("HIGH", true)) }
+            .maxWithOrNull(
+                compareBy<NoticeItem> { if (it.priority.equals("URGENT", true)) 2 else 1 }
+                    .thenBy { if (it.isRead) 0 else 1 }
+                    .thenBy { it.createdAtMillis }
+            )
+    }
     var expanded by rememberSaveable(uiState.profile.uid, uiState.profile.sectionKey, now.toLocalDate()) {
         mutableStateOf(false)
     }
@@ -196,7 +205,12 @@ fun HomeScreen(
                 StudyTools(uiState.overallInsight, onOpenAttendance, onOpenMore)
             }
             val notices: @Composable () -> Unit = {
-                AnnouncementsSection(uiState, dataRefreshError, onOpenNotice, onOpenNotices, onRetryRefresh)
+                if (priorityNotice == null || uiState.notices.any { !it.isHidden && it.id != priorityNotice.id }) {
+                    AnnouncementsSection(
+                        uiState, dataRefreshError, onOpenNotice, onOpenNotices, onRetryRefresh,
+                        featuredNoticeId = priorityNotice?.id
+                    )
+                }
             }
             val agenda: @Composable () -> Unit = {
                 SmartAgendaSection(
@@ -214,16 +228,21 @@ fun HomeScreen(
                         HomeHeader(uiState, now.toLocalDate(), lastSyncedAtMillis)
                     }
                 }
-                if (wide) {
-                    item(key = "overview") { HomeColumns(hero, study) }
-                    item(key = "updates") { HomeColumns(agenda, notices) }
-                } else {
-                    item(key = "hero") { hero() }
-                    item(key = "study") { study() }
-                    if (plan.agenda.isNotEmpty()) {
-                        item(key = "agenda") { agenda() }
+                if (priorityNotice != null) {
+                    item(key = "priority_notice") {
+                        PriorityNoticeRow(priorityNotice, onOpenNotice)
                     }
+                }
+                // The first two blocks answer the day's questions before exposing
+                // the secondary study shortcuts. Keep this order in both layouts.
+                item(key = "hero") { hero() }
+                if (wide) {
+                    item(key = "updates") { HomeColumns(agenda, notices) }
+                    item(key = "study") { study() }
+                } else {
+                    if (plan.agenda.isNotEmpty()) item(key = "agenda") { agenda() }
                     item(key = "notices") { notices() }
+                    item(key = "study") { study() }
                 }
                 val campus: @Composable () -> Unit = { CampusLinks(onOpenMore) }
                 if (upcoming.isNotEmpty()) {
@@ -296,6 +315,53 @@ private fun HomeHeader(
 }
 
 @Composable
+private fun PriorityNoticeRow(notice: NoticeItem, onOpenNotice: (String) -> Unit) {
+    val urgent = notice.priority.equals("URGENT", true)
+    val accent = if (urgent) MaterialTheme.colorScheme.error else extendedColors.warning
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .clickable(role = Role.Button) { onOpenNotice(notice.id) }
+            .heightIn(min = 72.dp)
+            .padding(horizontal = C1Spacing.md, vertical = C1Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
+    ) {
+        Box(
+            Modifier.width(3.dp).height(44.dp).clip(C1Radius.pill).background(accent)
+        )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+                Text(
+                    stringResource(if (urgent) R.string.notice_priority_urgent else R.string.notice_priority_high),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = accent
+                )
+                if (!notice.isRead) Text(
+                    stringResource(R.string.notifications_unread),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Text(
+                notice.title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Icon(
+            Icons.AutoMirrored.Filled.ArrowForward,
+            contentDescription = stringResource(R.string.nav_notices),
+            tint = accent,
+            modifier = Modifier.size(20.dp)
+        )
+    }
+}
+
+@Composable
 private fun SmartAgendaSection(
     entries: List<AgendaEntry>,
     today: LocalDate,
@@ -354,13 +420,23 @@ private fun SmartAgendaSection(
                         AgendaKind.CLASS -> if (entry.isLive) timetablePalette else palette
                         AgendaKind.ASSIGNMENT, AgendaKind.EXAM -> palette
                     }
+                    Text(
+                        date,
+                        modifier = Modifier.width(64.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = if (entry.isOverdue) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (entry.isOverdue) MaterialTheme.colorScheme.error
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                     Box(Modifier.size(32.dp).clip(C1Radius.md).background(accent.well),
                         contentAlignment = Alignment.Center) {
                         Icon(icon, contentDescription = null, tint = accent.ink, modifier = Modifier.size(20.dp))
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                        Text("$kind · $date", style = MaterialTheme.typography.labelSmall,
-                            color = if (entry.isOverdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(kind, style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(entry.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
                         if (entry.detail.isNotBlank()) Text(entry.detail, style = MaterialTheme.typography.bodySmall,
@@ -541,14 +617,22 @@ private fun AnnouncementsSection(
     dataRefreshError: Boolean,
     onOpenNotice: (String) -> Unit,
     onOpenNotices: () -> Unit,
-    onRetryRefresh: () -> Unit
+    onRetryRefresh: () -> Unit,
+    featuredNoticeId: String? = null
 ) {
     val hairline = extendedColors.hairline
     val palette = homeSurfaceColors()
     val visibleNotices = remember(uiState.notices) {
-        uiState.notices
+        uiState.notices.filter { !it.isHidden && it.id != featuredNoticeId }
             .sortedWith(
-                compareByDescending<NoticeItem> { it.isPinned }
+                compareByDescending<NoticeItem> {
+                    when (it.priority.uppercase()) {
+                        "URGENT" -> 2
+                        "HIGH" -> 1
+                        else -> 0
+                    }
+                }
+                    .thenByDescending { it.isPinned }
                     .thenByDescending { it.createdAtMillis }
             )
             .take(2)
@@ -561,7 +645,7 @@ private fun AnnouncementsSection(
             onAction = onOpenNotices
         )
         when {
-            uiState.isLoading && visibleNotices.isEmpty() -> C1SurfaceCard(
+            uiState.isLoading && visibleNotices.isEmpty() && featuredNoticeId == null -> C1SurfaceCard(
                 modifier = Modifier.fillMaxWidth(),
                 contentPadding = PaddingValues(0.dp),
                 containerColor = palette.surface,
@@ -573,7 +657,7 @@ private fun AnnouncementsSection(
                 )
             }
 
-            dataRefreshError && visibleNotices.isEmpty() -> C1SurfaceCard(
+            dataRefreshError && visibleNotices.isEmpty() && featuredNoticeId == null -> C1SurfaceCard(
                 modifier = Modifier.fillMaxWidth(),
                 contentPadding = PaddingValues(0.dp),
                 containerColor = palette.surface,
@@ -587,7 +671,7 @@ private fun AnnouncementsSection(
                 )
             }
 
-            visibleNotices.isEmpty() -> C1SurfaceCard(
+            visibleNotices.isEmpty() && featuredNoticeId == null -> C1SurfaceCard(
                 modifier = Modifier.fillMaxWidth(),
                 contentPadding = PaddingValues(0.dp),
                 containerColor = palette.surface,

@@ -45,7 +45,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -154,6 +157,8 @@ private fun RowScope.NavSlot(
     selected: Boolean,
     onClick: () -> Unit
 ) {
+    val reducedMotion = LocalReducedMotion.current
+    val largeText = LocalDensity.current.fontScale > 1.3f
     val interaction = remember { MutableInteractionSource() }
     val reduced = LocalReducedMotion.current
 
@@ -171,7 +176,7 @@ private fun RowScope.NavSlot(
     val iconTint by animateColorAsState(
         targetValue = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
         else MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = tween(160),
+        animationSpec = if (reducedMotion) androidx.compose.animation.core.snap() else tween(160),
         label = "navIconTint"
     )
 
@@ -180,6 +185,9 @@ private fun RowScope.NavSlot(
             .weight(1f)
             .fillMaxSize()
             .pressScale(interaction, pressedScale = 0.94f)
+            .semantics {
+                if (largeText) contentDescription = destination.label
+            }
             .selectable(
                 selected = selected,
                 interactionSource = interaction,
@@ -225,17 +233,19 @@ private fun RowScope.NavSlot(
                     )
                 }
             }
-            Text(
-                text = destination.shortLabel ?: destination.label,
-                style = MaterialTheme.typography.labelSmall,
-                fontSize = 10.sp,
-                lineHeight = 12.sp,
-                color = iconTint,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis
-            )
+            if (!largeText) {
+                Text(
+                    text = destination.shortLabel ?: destination.label,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
+                    color = iconTint,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }

@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import `in`.campusone.app.ui.motion.c1PopupOrigin
+import `in`.campusone.app.ui.motion.LocalReducedMotion
 import `in`.campusone.app.ui.motion.rememberC1Haptics
 import `in`.campusone.app.ui.theme.C1Border
 import `in`.campusone.app.ui.theme.C1Depth
@@ -242,9 +243,10 @@ fun C1CommandPalette(
 
 @Composable
 private fun CommandRow(command: C1Command, selected: Boolean, onClick: () -> Unit) {
+    val reducedMotion = LocalReducedMotion.current
     val rowColor by animateColorAsState(
         targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f) else Color.Transparent,
-        animationSpec = tween(120),
+        animationSpec = if (reducedMotion) androidx.compose.animation.core.snap() else tween(120),
         label = "commandRow"
     )
     Row(

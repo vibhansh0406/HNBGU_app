@@ -181,11 +181,12 @@ private fun RailSlot(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val reducedMotion = LocalReducedMotion.current
     val interaction = remember { MutableInteractionSource() }
     val tint by animateColorAsState(
         targetValue = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
         else MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = tween(160),
+        animationSpec = if (reducedMotion) snap() else tween(160),
         label = "railTint"
     )
     Column(
@@ -231,9 +232,10 @@ private fun RailSlot(
             text = destination.label,
             style = MaterialTheme.typography.labelMedium,
             color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp)
+            modifier = Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
     }
 }
