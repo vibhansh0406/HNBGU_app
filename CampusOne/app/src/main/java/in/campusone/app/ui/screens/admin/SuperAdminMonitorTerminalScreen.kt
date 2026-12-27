@@ -7,7 +7,9 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.semantics.Role
 import `in`.campusone.app.ui.components.C1SectionHeader
 import `in`.campusone.app.ui.components.C1SkeletonRows
+import `in`.campusone.app.ui.theme.C1Radius
 import `in`.campusone.app.ui.theme.C1Spacing
+import `in`.campusone.app.ui.theme.c1FocusRing
 import `in`.campusone.app.ui.theme.windowSize
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
@@ -204,7 +206,7 @@ fun SuperAdminMonitorTerminalScreen(
                         val id = history.text("id")
                         val selected = id == run.text("id")
                         val fill = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
-                        StaffRecord(Modifier.background(fill).selectable(
+                        StaffRecord(Modifier.background(fill).c1FocusRing(C1Radius.control).selectable(
                             selected = selected,
                             role = Role.RadioButton,
                             onClick = {
@@ -487,6 +489,7 @@ private fun DocumentTraceCard(item: Map<String, Any>) {
 }
 
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AcademicReviewCard(
     item: Map<String, Any>,
@@ -555,10 +558,9 @@ private fun AcademicReviewCard(
             TraceField("Moderator findings", item.text("moderator_note"))
             TraceField("Super Admin follow-up", item.text("owner_feedback"))
 
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)
             ) {
                 if (item.text("source_url").startsWith("https://")) {
                     TextButton(onClick = { runCatching { uriHandler.openUri(item.text("source_url")) } }) {

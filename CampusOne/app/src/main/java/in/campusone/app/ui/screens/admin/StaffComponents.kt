@@ -16,7 +16,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.R
 import `in`.campusone.app.ui.components.C1SkeletonRows
+import `in`.campusone.app.ui.theme.C1Height
+import `in`.campusone.app.ui.theme.C1Radius
 import `in`.campusone.app.ui.theme.C1Spacing
+import `in`.campusone.app.ui.theme.c1FocusRing
 import `in`.campusone.app.ui.theme.c1ScreenBackground
 import `in`.campusone.app.ui.theme.windowSize
 
@@ -60,7 +63,10 @@ internal fun StaffRecord(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val action = if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick)
+    val action = if (onClick == null) Modifier else Modifier
+        .heightIn(min = C1Height.touch)
+        .c1FocusRing(C1Radius.control)
+        .clickable(role = Role.Button, onClick = onClick)
     Column(modifier.fillMaxWidth().then(action)) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         content()

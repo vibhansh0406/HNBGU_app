@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
@@ -150,7 +152,7 @@ private fun SubjectDialog(
         onDismissRequest = onDismiss,
         title = { Text("Subject") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 C1TextField(value = subjectName, onValueChange = onSubjectNameChange, label = stringResource(R.string.study_field_subject_name), singleLine = true, modifier = Modifier.fillMaxWidth())
                 C1TextField(value = subjectCode, onValueChange = onSubjectCodeChange, label = stringResource(R.string.study_field_subject_code), singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

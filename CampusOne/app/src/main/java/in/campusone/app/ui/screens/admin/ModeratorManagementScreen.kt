@@ -2,15 +2,17 @@ package `in`.campusone.app.ui.screens.admin
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
@@ -21,7 +23,6 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -46,6 +47,7 @@ import `in`.campusone.app.domain.model.UserProfile
 import `in`.campusone.app.domain.model.UserRole
 import `in`.campusone.app.ui.viewmodel.ModeratorViewModel
 import `in`.campusone.app.ui.viewmodel.ModeratorViewModel.ModeratorUiState
+import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.theme.extendedColors
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -68,6 +70,7 @@ fun ModeratorManagementScreen(
                 androidx.compose.material3.FloatingActionButton(onClick = {
                     editingUid = null
                     editName = ""
+                    editEmail = ""
                     editScope = ""
                     showDialog = true
                 }) {
@@ -76,16 +79,21 @@ fun ModeratorManagementScreen(
             }
         }
     ) { padding ->
-        Column(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+        val approved = viewModel.activeModerators()
+        val unscoped = viewModel.unscopedModerators()
+        val pending = viewModel.pendingModerators()
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = C1Spacing.lg),
+            contentPadding = PaddingValues(top = C1Spacing.sm, bottom = if (uiState.isAdmin) 96.dp else C1Spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
         ) {
-            Text(stringResource(R.string.moderator_subtitle),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            item {
+                Text(stringResource(R.string.moderator_subtitle),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
 
-            // Info if not admin
-            if (!uiState.isAdmin && !uiState.isActiveModerator) {
+            if (!uiState.isAdmin && !uiState.isActiveModerator) item {
                 ElevatedCard(
                     colors = CardDefaults.elevatedCardColors(
                         containerColor = MaterialTheme.colorScheme.errorContainer
@@ -107,10 +115,33 @@ fun ModeratorManagementScreen(
                 }
             }
 
-            // Approved moderators section
-            val approved = viewModel.activeModerators()
+            if (pending.isNotEmpty()) {
+                item {
+                    Text(
+                        text = stringResource(R.string.moderator_pending),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                }
+                items(pending, key = { "pending-" + it.uid }) { mod ->
+                    ModeratorRow(
+                        mod = mod,
+                        isAdmin = uiState.isAdmin,
+                        onApproveChange = { approved ->
+                            viewModel.setModeratorApproval(mod.uid, approved)
+                        },
+                        onScopeChange = { newScope ->
+                            viewModel.updateModeratorScope(mod.uid, newScope)
+                        },
+                        onRevoke = { viewModel.revokeModerator(mod.uid) },
+                        onEdit = null
+                    )
+                }
+            }
+
             if (approved.isNotEmpty()) {
-                Column {
+                item {
                     Text(
                         text = stringResource(R.string.moderator_approved),
                         style = MaterialTheme.typography.titleMedium,
@@ -118,38 +149,31 @@ fun ModeratorManagementScreen(
                         color = extendedColors.brandForeground
                     )
                 }
-                LazyColumn(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(approved, key = { it.uid }) { mod ->
-                        ModeratorRow(
-                            mod = mod,
-                            isAdmin = uiState.isAdmin,
-                            onApproveChange = { approved ->
-                                viewModel.setModeratorApproval(mod.uid, approved)
-                            },
-                            onScopeChange = { newScope ->
-                                viewModel.updateModeratorScope(mod.uid, newScope)
-                                editScope = newScope
-                            },
-                            onRevoke = { viewModel.revokeModerator(mod.uid) },
-                            onEdit = {
-                                editingUid = mod.uid
-                                editName = mod.name
-                                editEmail = mod.email
-                                editScope = mod.moderatorScope
-                                showDialog = true
-                            }
-                        )
-                    }
+                items(approved, key = { "approved-" + it.uid }) { mod ->
+                    ModeratorRow(
+                        mod = mod,
+                        isAdmin = uiState.isAdmin,
+                        onApproveChange = { approved ->
+                            viewModel.setModeratorApproval(mod.uid, approved)
+                        },
+                        onScopeChange = { newScope ->
+                            viewModel.updateModeratorScope(mod.uid, newScope)
+                            editScope = newScope
+                        },
+                        onRevoke = { viewModel.revokeModerator(mod.uid) },
+                        onEdit = {
+                            editingUid = mod.uid
+                            editName = mod.name
+                            editEmail = mod.email
+                            editScope = mod.moderatorScope
+                            showDialog = true
+                        }
+                    )
                 }
             }
 
-            // Approved Moderators can publish without a legacy course-scope assignment.
-            val unscoped = viewModel.unscopedModerators()
             if (unscoped.isNotEmpty()) {
-                Column {
+                item {
                     Text(
                         text = stringResource(R.string.adm_approved_publishing),
                         style = MaterialTheme.typography.titleMedium,
@@ -162,71 +186,32 @@ fun ModeratorManagementScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                LazyColumn(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(unscoped, key = { it.uid }) { mod ->
-                        ModeratorRow(
-                            mod = mod,
-                            isAdmin = uiState.isAdmin,
-                            onApproveChange = { approved -> viewModel.setModeratorApproval(mod.uid, approved) },
-                            onScopeChange = { newScope -> viewModel.updateModeratorScope(mod.uid, newScope) },
-                            onRevoke = { viewModel.revokeModerator(mod.uid) },
-                            onEdit = {
-                                editingUid = mod.uid
-                                editName = mod.name
-                                editEmail = mod.email
-                                editScope = mod.courseName.ifBlank { mod.courseId }
-                                showDialog = true
-                            }
-                        )
-                    }
-                }
-            }
-
-            // Pending moderators section
-            val pending = viewModel.pendingModerators()
-            if (pending.isNotEmpty()) {
-                Column {
-                    Text(
-                        text = stringResource(R.string.moderator_pending),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.secondary
+                items(unscoped, key = { "unscoped-" + it.uid }) { mod ->
+                    ModeratorRow(
+                        mod = mod,
+                        isAdmin = uiState.isAdmin,
+                        onApproveChange = { approved -> viewModel.setModeratorApproval(mod.uid, approved) },
+                        onScopeChange = { newScope -> viewModel.updateModeratorScope(mod.uid, newScope) },
+                        onRevoke = { viewModel.revokeModerator(mod.uid) },
+                        onEdit = {
+                            editingUid = mod.uid
+                            editName = mod.name
+                            editEmail = mod.email
+                            editScope = mod.courseName.ifBlank { mod.courseId }
+                            showDialog = true
+                        }
                     )
                 }
-                LazyColumn(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(pending, key = { it.uid }) { mod ->
-                        ModeratorRow(
-                            mod = mod,
-                            isAdmin = uiState.isAdmin,
-                            onApproveChange = { approved ->
-                                viewModel.setModeratorApproval(mod.uid, approved)
-                            },
-                            onScopeChange = { newScope ->
-                                viewModel.updateModeratorScope(mod.uid, newScope)
-                            },
-                            onRevoke = { viewModel.revokeModerator(mod.uid) },
-                            onEdit = null
-                        )
-                    }
-                }
             }
 
-            if (approved.isEmpty() && pending.isEmpty()) {
+            if (approved.isEmpty() && unscoped.isEmpty() && pending.isEmpty()) item {
                 Text(
                     text = stringResource(R.string.adm_moderators_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 24.dp)
+                    modifier = Modifier.padding(vertical = C1Spacing.xxl)
                 )
             }
-
-            Spacer(modifier = Modifier.height(32.dp))
         }
     }
 
@@ -293,7 +278,7 @@ private fun ModeratorRow(
                 }
                 Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
                     if (isAdmin) {
-                        Checkbox(
+                        StaffApproval(
                             checked = mod.isModeratorApproved,
                             onCheckedChange = onApproveChange
                         )
@@ -302,7 +287,7 @@ private fun ModeratorRow(
                                 Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.adm_revoke_moderator))
                             }
                         }
-                        IconButton(onClick = { onEdit?.invoke() }) {
+                        if (onEdit != null) IconButton(onClick = onEdit) {
                             Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.community_edit))
                         }
                     }
@@ -345,7 +330,7 @@ private fun ModeratorDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (isAdmin) "Appoint Moderator" else "Moderator") },
         text = {
-            Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = onNameChange,

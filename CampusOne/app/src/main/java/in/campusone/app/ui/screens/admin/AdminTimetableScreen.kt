@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
@@ -16,7 +16,6 @@ import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -30,6 +29,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -43,6 +43,8 @@ import `in`.campusone.app.ui.components.AudienceTargetingSelector
 import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.components.C1ButtonIntent
 import `in`.campusone.app.ui.components.C1EmptyState
+import `in`.campusone.app.ui.components.C1ErrorState
+import `in`.campusone.app.ui.components.C1SkeletonRows
 import `in`.campusone.app.ui.components.C1TextField
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.viewmodel.AdminViewModel
@@ -66,8 +68,7 @@ fun AdminTimetableScreen(
     var showUploadDialog by rememberSaveable { mutableStateOf(false) }
     var csvText by rememberSaveable { mutableStateOf("") }
     var showHistoryDialog by rememberSaveable { mutableStateOf(false) }
-    var historyImports by rememberSaveable { mutableStateOf<List<Map<String, Any>>>(emptyList()) }
-    var historyLoading by rememberSaveable { mutableStateOf(false) }
+    var historyImports by remember { mutableStateOf<List<Map<String, Any>>>(emptyList()) }
 
     val profile = uiState.profile
     val courseCode = profile.courseId
@@ -102,16 +103,6 @@ fun AdminTimetableScreen(
         csvText = ""
     }
 
-    fun loadHistory() {
-        historyLoading = true
-        viewModel.viewModelScope.launch {
-            val result = vm.repository.listTimetableImports()
-            historyImports = if (result.isSuccess) result.getOrNull() ?: emptyList() else emptyList()
-            historyLoading = false
-        }
-        showHistoryDialog = true
-    }
-
     fun deleteImport(importId: String) {
         viewModel.viewModelScope.launch {
             vm.deleteTimetableImport(importId)
@@ -140,7 +131,7 @@ fun AdminTimetableScreen(
             }, second = {
                 C1Button(
                     text = stringResource(R.string.adm_view_history),
-                    onClick = { loadHistory() },
+                    onClick = { showHistoryDialog = true },
                     intent = C1ButtonIntent.TONAL, fullWidth = true,
                     icon = { Icon(Icons.Default.History, contentDescription = null) }
                 )
@@ -169,6 +160,8 @@ fun AdminTimetableScreen(
                     }
                 }
             }
+        } else if (uiState.remoteLoading) {
+            item { C1SkeletonRows(rows = 3) }
         } else {
             item {
                 C1EmptyState(
@@ -194,7 +187,8 @@ fun AdminTimetableScreen(
                         value = csvText,
                         onValueChange = { csvText = it },
                         label = stringResource(R.string.adm_csv_content),
-                        modifier = Modifier.fillMaxWidth()
+                        singleLine = false,
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp)
                     )
                     if (canChooseAudience) {
                         AudienceTargetingSelector(
@@ -218,6 +212,16 @@ fun AdminTimetableScreen(
     }
 
     if (showHistoryDialog) {
+        var historyRequest by remember { mutableIntStateOf(0) }
+        var historyLoading by remember { mutableStateOf(true) }
+        var historyFailed by remember { mutableStateOf(false) }
+        LaunchedEffect(historyRequest) {
+            historyLoading = true
+            val result = vm.repository.listTimetableImports()
+            historyFailed = result.isFailure
+            historyImports = result.getOrNull().orEmpty()
+            historyLoading = false
+        }
         androidx.compose.ui.window.Dialog(onDismissRequest = { showHistoryDialog = false }) {
             androidx.compose.material3.Surface(shape = MaterialTheme.shapes.large) {
                 Column(
@@ -225,19 +229,31 @@ fun AdminTimetableScreen(
                     verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
                 ) {
                     Text(stringResource(R.string.adm_view_history), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                    if (historyLoading) {
-                        CircularProgressIndicator(modifier = Modifier.fillMaxWidth().padding(C1Spacing.xxxl))
-                    } else if (historyImports.isEmpty()) {
-                        C1EmptyState(
-                            icon = Icons.Default.History,
-                            title = stringResource(R.string.adm_imports_empty),
-                            message = stringResource(R.string.adm_imports_empty_hint)
-                        )
-                    } else {
-                        LazyColumn(
-                            modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
-                            verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)
-                        ) {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                        verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)
+                    ) {
+                        if (historyLoading) {
+                            item { C1SkeletonRows(rows = 2) }
+                        } else if (historyFailed) {
+                            item {
+                                C1ErrorState(
+                                    title = stringResource(R.string.delivery_error),
+                                    message = stringResource(R.string.inbox_load_error_hint),
+                                    compact = true,
+                                    onRetry = { historyRequest++ }
+                                )
+                            }
+                        } else if (historyImports.isEmpty()) {
+                            item {
+                                C1EmptyState(
+                                    icon = Icons.Default.History,
+                                    title = stringResource(R.string.adm_imports_empty),
+                                    message = stringResource(R.string.adm_imports_empty_hint),
+                                    compact = true
+                                )
+                            }
+                        } else {
                             items(historyImports, key = { it["id"] as String }) { imp ->
                                 StaffRecord {
                                     Column(modifier = Modifier.padding(C1Spacing.md)) {

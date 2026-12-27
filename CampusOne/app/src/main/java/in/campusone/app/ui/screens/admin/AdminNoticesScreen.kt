@@ -339,6 +339,7 @@ private fun NoticeDialog(
                     value = body,
                     onValueChange = onBodyChange,
                     label = stringResource(R.string.adm_field_body),
+                    singleLine = false,
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (canChooseAudience) {
@@ -362,14 +363,14 @@ private fun NoticeDialog(
                     label = stringResource(R.string.adm_field_attachment_url),
                     modifier = Modifier.fillMaxWidth()
                 )
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)
+                    verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
                 ) {
                     C1Button(
                         text = if (isUploadingAttachment) "Uploading..." else "Upload PDF",
                         onClick = { onUploadAttachment("application/pdf") },
-                        modifier = Modifier.weight(1f),
+                        fullWidth = true,
                         intent = C1ButtonIntent.OUTLINED,
                         enabled = !isUploadingAttachment,
                         loading = isUploadingAttachment
@@ -377,7 +378,7 @@ private fun NoticeDialog(
                     C1Button(
                         text = stringResource(R.string.adm_upload_image),
                         onClick = { onUploadAttachment("image/*") },
-                        modifier = Modifier.weight(1f),
+                        fullWidth = true,
                         intent = C1ButtonIntent.OUTLINED,
                         enabled = !isUploadingAttachment
                     )
