@@ -3,14 +3,10 @@ package `in`.campusone.app.ui.screens.admin
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Delete
@@ -23,7 +19,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,10 +30,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.R
 import `in`.campusone.app.data.local.entity.ExamEntity
-import `in`.campusone.app.ui.components.C1AppBar
 import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.components.C1ButtonIntent
-import `in`.campusone.app.ui.components.C1ElevatedCard
 import `in`.campusone.app.ui.components.C1TextField
 import `in`.campusone.app.ui.components.C1Tone
 import `in`.campusone.app.ui.theme.C1Spacing
@@ -67,12 +60,7 @@ fun AdminExamsScreen(
     var venue by rememberSaveable { mutableStateOf("") }
 
     Scaffold(
-        topBar = {
-            C1AppBar(
-                title = stringResource(R.string.admin_manage_exams),
-                onBack = onBack
-            )
-        },
+        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         floatingActionButton = {
             androidx.compose.material3.FloatingActionButton(onClick = {
                 editingExam = null
@@ -88,12 +76,9 @@ fun AdminExamsScreen(
             }
         }
     ) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = C1Spacing.lg),
-            verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
-        ) {
+        StaffList(padding, uiState.exams.size, uiState.remoteLoading) {
             items(uiState.exams, key = { it.id }) { exam ->
-                C1ElevatedCard(
+                StaffRecord(
                     modifier = Modifier.fillMaxWidth(),
                     onClick = {
                         editingExam = exam
@@ -106,12 +91,12 @@ fun AdminExamsScreen(
                         showDialog = true
                     }
                 ) {
-                    Column(modifier = Modifier.padding(C1Spacing.lg)) {
+                    Column(modifier = Modifier.padding(vertical = 12.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Column {
+                            Column(Modifier.weight(1f)) {
                                 Text(text = "${exam.subjectCode} • ${exam.subjectName}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                 Text(text = exam.examTitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(text = "${exam.examDateFormatted} • ${exam.roomOrCenter}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(text = listOf(exam.examDateFormatted, exam.examTimeFormatted, exam.roomOrCenter).filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = extendedColors.brandForeground)
                         }

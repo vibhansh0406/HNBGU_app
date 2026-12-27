@@ -1,0 +1,101 @@
+package `in`.campusone.app.ui.screens.admin
+
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import `in`.campusone.app.R
+import `in`.campusone.app.ui.components.C1SkeletonRows
+import `in`.campusone.app.ui.theme.C1Spacing
+import `in`.campusone.app.ui.theme.c1ScreenBackground
+import `in`.campusone.app.ui.theme.windowSize
+
+// More owns the single title, back target and system bars. Keep the last item clear of the FAB.
+@Composable
+internal fun StaffList(
+    insets: PaddingValues,
+    count: Int,
+    loading: Boolean,
+    content: LazyListScope.() -> Unit
+) {
+    val margin = C1Spacing.pagePadding(windowSize)
+    Box(Modifier.fillMaxSize().c1ScreenBackground().padding(insets), contentAlignment = Alignment.TopCenter) {
+        LazyColumn(
+            modifier = Modifier.widthIn(max = 784.dp).fillMaxSize(),
+            contentPadding = PaddingValues(start = margin, end = margin, top = C1Spacing.sm, bottom = 96.dp)
+        ) {
+            item {
+                when {
+                    loading && count == 0 -> C1SkeletonRows(rows = 3)
+                    count == 0 -> Text(stringResource(R.string.staff_empty), Modifier.padding(vertical = C1Spacing.xl),
+                        style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    else -> Text(stringResource(R.string.staff_loaded, count), Modifier.padding(vertical = C1Spacing.sm),
+                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            content()
+        }
+    }
+}
+
+@Composable
+internal fun StaffApproval(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    val label = stringResource(R.string.staff_approved)
+    Checkbox(checked, onCheckedChange, Modifier.semantics { contentDescription = label })
+}
+
+@Composable
+internal fun StaffRecord(
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val action = if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick)
+    Column(modifier.fillMaxWidth().then(action)) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        content()
+    }
+}
+
+@Composable
+internal fun StaffCount(label: String, value: Int, modifier: Modifier = Modifier) {
+    Row(
+        modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(vertical = C1Spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(C1Spacing.md),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value.toString(), style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"))
+    }
+}
+
+@Composable
+internal fun StaffPair(
+    first: @Composable () -> Unit,
+    second: @Composable () -> Unit
+) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth >= 608.dp && LocalDensity.current.fontScale <= 1.3f) {
+            Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.xl)) {
+                Column(Modifier.weight(1f)) { first() }
+                Column(Modifier.weight(1f)) { second() }
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
+                first()
+                second()
+            }
+        }
+    }
+}

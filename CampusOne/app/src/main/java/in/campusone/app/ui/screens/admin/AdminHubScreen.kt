@@ -7,13 +7,11 @@ import `in`.campusone.app.ui.theme.c1ScreenBackground
 import `in`.campusone.app.ui.theme.windowSize
 import `in`.campusone.app.ui.components.C1SectionHeader
 import `in`.campusone.app.ui.components.C1SkeletonRows
-import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.HubGroupCard
 import `in`.campusone.app.ui.components.HubRowItem
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
@@ -27,7 +25,6 @@ import androidx.compose.material.icons.filled.Policy
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -76,27 +73,37 @@ fun AdminHubScreen(
         if (allowedRoutes != null) item("section") { C1SectionHeader(title) }
         if (visible.isEmpty()) item { Text(stringResource(R.string.owner_denied)) }
         if (visible.any { it.route == "NOTICES" }) item("notices") {
-            C1SurfaceCard(onClick = { onNavigate("NOTICES") }, containerColor = scheme.primary,
-                borderColor = scheme.primary, contentPadding = PaddingValues(C1Spacing.xl)) {
-                Icon(Icons.Default.Notifications, null, tint = scheme.onPrimary)
-                Text(stringResource(R.string.owner_notices), Modifier.padding(top = C1Spacing.sm),
-                    style = MaterialTheme.typography.headlineSmall, color = scheme.onPrimary)
-                Text(stringResource(R.string.owner_notice_ops), Modifier.padding(top = C1Spacing.xs),
-                    style = MaterialTheme.typography.bodyMedium, color = scheme.onPrimary)
-            }
+            HubGroupCard(listOf(HubRowItem(
+                stringResource(R.string.owner_notices), icon = Icons.Default.Notifications,
+                subtitle = stringResource(R.string.owner_notice_ops), tint = scheme.primary
+            ) { onNavigate("NOTICES") }))
         }
-        visible.filter { it.route != "NOTICES" }.groupBy { it.group }.forEach { (label, group) ->
-            item(key = label) {
-                Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                    C1SectionHeader(stringResource(label))
-                    HubGroupCard(group.map { action ->
-                        HubRowItem(stringResource(action.label), icon = actionIcon(action.route)) {
-                            onNavigate(action.route)
-                        }
-                    })
+        val groups = visible.filter { it.route != "NOTICES" }.groupBy { it.group }.entries.toList()
+        groups.chunked(2).forEach { pair ->
+            item(key = pair.first().key) {
+                val first = pair.first()
+                if (pair.size == 2) {
+                    StaffPair(
+                        first = { ActionGroup(first.key, first.value, onNavigate) },
+                        second = { ActionGroup(pair.last().key, pair.last().value, onNavigate) }
+                    )
+                } else {
+                    ActionGroup(first.key, first.value, onNavigate)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ActionGroup(label: Int, group: List<AdminAction>, onNavigate: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+        C1SectionHeader(stringResource(label))
+        HubGroupCard(group.map { action ->
+            HubRowItem(stringResource(action.label), icon = actionIcon(action.route)) {
+                onNavigate(action.route)
+            }
+        })
     }
 }
 

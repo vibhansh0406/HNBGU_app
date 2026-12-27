@@ -2,6 +2,10 @@ package `in`.campusone.app.ui.screens.admin
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import `in`.campusone.app.ui.components.C1SectionHeader
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,7 +23,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -40,7 +43,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -117,9 +119,9 @@ fun SuperAdminUsersScreen(
         OwnerAccessState(uiState, onBack)
         return
     }
-    var query by remember { mutableStateOf("") }
-    var roleFilter by remember(moderatorsFirst) { mutableStateOf<UserRole?>(if (moderatorsFirst) UserRole.MODERATOR else null) }
-    var statusFilter by remember { mutableStateOf<String?>(null) }
+    var query by rememberSaveable(uiState.profile.uid) { mutableStateOf("") }
+    var roleFilter by rememberSaveable(uiState.profile.uid, moderatorsFirst) { mutableStateOf<UserRole?>(if (moderatorsFirst) UserRole.MODERATOR else null) }
+    var statusFilter by rememberSaveable(uiState.profile.uid) { mutableStateOf<String?>(null) }
     var selected by remember { mutableStateOf<AdminUserRecord?>(null) }
     var confirmSuspend by remember { mutableStateOf<AdminUserRecord?>(null) }
     var confirmRemove by remember { mutableStateOf<AdminUserRecord?>(null) }
@@ -386,11 +388,11 @@ private fun MiniStat(label: String, value: String, modifier: Modifier = Modifier
 
 @Composable
 private fun UserRow(user: AdminUserRecord, onClick: () -> Unit) {
-    ElevatedCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+    StaffRecord(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(vertical = C1Spacing.md),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -607,21 +609,7 @@ fun SuperAdminRolesScreen(
     val reviewed = uiState.roleRequests.filter { it.status != "PENDING" }
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Roles & permissions") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { viewModel.refreshRemoteData() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.action_refresh))
-                    }
-                }
-            )
-        }
+        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0)
     ) { padding ->
         LazyColumn(
             modifier = Modifier
@@ -632,24 +620,8 @@ fun SuperAdminRolesScreen(
             contentPadding = PaddingValues(vertical = 16.dp)
         ) {
             item {
-                Text(
-                    text = stringResource(R.string.adm_capability_matrix),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = extendedColors.brandForeground
-                )
-            }
-            item {
-                PermissionMatrixCard(uiState = uiState)
-            }
-
-            item {
-                Text(
-                    text = stringResource(R.string.adm_pending_requests, pending.size),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = extendedColors.brandForeground
-                )
+                C1SectionHeader(stringResource(R.string.adm_pending_requests, pending.size),
+                    actionLabel = stringResource(R.string.action_refresh), onAction = { viewModel.refreshRemoteData() })
             }
 
             if (pending.isEmpty()) {
@@ -688,6 +660,8 @@ fun SuperAdminRolesScreen(
                 }
             }
 
+            item { C1SectionHeader(stringResource(R.string.adm_capability_matrix)) }
+            item { PermissionMatrixCard(uiState = uiState) }
             item { Spacer(modifier = Modifier.height(24.dp)) }
         }
     }
@@ -759,17 +733,18 @@ private fun PermissionMatrixCard(uiState: AdminUiState) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RoleRequestCard(
     request: RoleRequestRecord,
     onApprove: () -> Unit,
     onReject: () -> Unit
 ) {
-    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+    StaffRecord(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(vertical = C1Spacing.md),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text(
@@ -788,9 +763,9 @@ private fun RoleRequestCard(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = onApprove) { Text("Approve") }
-                TextButton(onClick = onReject) { Text("Reject") }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = onApprove) { Text(stringResource(R.string.staff_approve)) }
+                TextButton(onClick = onReject) { Text(stringResource(R.string.staff_reject)) }
             }
         }
     }
@@ -810,7 +785,7 @@ private fun AssignedAcademicReviewCard(
     val status = item["task_status"]?.toString().orEmpty()
     val preview = payload["pdf_text_preview"]?.toString().orEmpty()
     val sourceUrl = item["source_url"]?.toString().orEmpty()
-    var note by remember(item["id"]) {
+    var note by rememberSaveable(item["id"]) {
         mutableStateOf(item["moderator_note"]?.toString().orEmpty())
     }
 
@@ -985,20 +960,14 @@ fun SuperAdminContentScreen(
     var syllabusUnitNumber by remember { mutableIntStateOf(1) }
 
     Scaffold(
+        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         topBar = {
-            TopAppBar(
-                title = { Text("Content management") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { viewModel.refreshRemoteData() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.action_refresh))
-                    }
+            Row(Modifier.fillMaxWidth().padding(horizontal = C1Spacing.lg),
+                horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { viewModel.refreshRemoteData() }) {
+                    Text(stringResource(R.string.action_refresh))
                 }
-            )
+            }
         }
     ) { padding ->
         LazyColumn(
@@ -1530,11 +1499,11 @@ private fun FlaggedRow(
     onRestore: () -> Unit,
     onDelete: () -> Unit
 ) {
-    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+    StaffRecord(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(vertical = C1Spacing.md),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text(
@@ -1554,9 +1523,9 @@ private fun FlaggedRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = onHide) { Text("Hide") }
-                TextButton(onClick = onRestore) { Text("Restore") }
-                TextButton(onClick = onDelete) { Text("Delete") }
+                TextButton(onClick = onHide) { Text(stringResource(R.string.staff_hide)) }
+                TextButton(onClick = onRestore) { Text(stringResource(R.string.staff_restore)) }
+                TextButton(onClick = onDelete) { Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error) }
             }
         }
     }
@@ -1577,23 +1546,17 @@ fun SuperAdminModerationScreen(
         if (isModerator) viewModel.refreshAssignedAcademicReviews()
     }
     Scaffold(
+        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         topBar = {
-            TopAppBar(
-                title = { Text("Reports & moderation") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                    }
-                },
-                actions = {
-                    IconButton(onClick = {
+            Row(Modifier.fillMaxWidth().padding(horizontal = C1Spacing.lg),
+                horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = {
                         viewModel.refreshRemoteData()
                         if (isModerator) viewModel.refreshAssignedAcademicReviews()
                     }) {
-                        Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.action_refresh))
-                    }
+                    Text(stringResource(R.string.action_refresh))
                 }
-            )
+            }
         }
     ) { padding ->
         LazyColumn(
@@ -1606,19 +1569,8 @@ fun SuperAdminModerationScreen(
         ) {
             if (isModerator) {
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            "Academic documents assigned to you",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = extendedColors.brandForeground
-                        )
-                        Text(
-                            "Verify the original source, course and semester. Your findings go to Super Admin; nothing is published automatically.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    C1SectionHeader(stringResource(R.string.staff_assigned),
+                        subtitle = stringResource(R.string.staff_review_hint))
                 }
                 uiState.academicReviewTasksError?.let { error ->
                     item { Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
@@ -1705,11 +1657,11 @@ fun SuperAdminModerationScreen(
                     )
                 }
                 items(uiState.contentReports, key = { it.id }) { report ->
-                    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                    StaffRecord(modifier = Modifier.fillMaxWidth()) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(16.dp),
+                                .padding(vertical = C1Spacing.md),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
@@ -1730,16 +1682,16 @@ fun SuperAdminModerationScreen(
                             if (report.status == "PENDING") {
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     TextButton(onClick = { viewModel.loadReportPreview(report) }) {
-                                        Text("Preview")
+                                        Text(stringResource(R.string.staff_preview))
                                     }
                                     TextButton(onClick = { viewModel.moderateReport(report, "HIDE") }) {
-                                        Text("Hide")
+                                        Text(stringResource(R.string.staff_hide))
                                     }
                                     TextButton(onClick = { viewModel.moderateReport(report, "DELETE") }) {
-                                        Text("Delete")
+                                        Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)
                                     }
                                     TextButton(onClick = { viewModel.moderateReport(report, "DISMISS") }) {
-                                        Text("Dismiss")
+                                        Text(stringResource(R.string.staff_dismiss))
                                     }
                                 }
                             }
@@ -1778,16 +1730,7 @@ fun SuperAdminSettingsScreen(
     var confirmMaintenance by remember { mutableStateOf(false) }
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Platform controls") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                    }
-                }
-            )
-        }
+        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0)
     ) { padding ->
         LazyColumn(
             modifier = Modifier
@@ -1955,11 +1898,12 @@ private fun ToggleRow(
     checked: Boolean,
     onChange: (Boolean) -> Unit
 ) {
-    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+    StaffRecord(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+                .heightIn(min = 56.dp).padding(vertical = C1Spacing.sm),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -1972,7 +1916,7 @@ private fun ToggleRow(
                     )
                 }
             }
-            Switch(checked = checked, onCheckedChange = onChange)
+            Switch(checked = checked, onCheckedChange = null)
         }
     }
 }
@@ -1988,20 +1932,14 @@ fun SuperAdminAuditScreen(
     onBack: () -> Unit
 ) {
     Scaffold(
+        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         topBar = {
-            TopAppBar(
-                title = { Text("Audit logs") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { viewModel.refreshRemoteData() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.action_refresh))
-                    }
+            Row(Modifier.fillMaxWidth().padding(horizontal = C1Spacing.lg),
+                horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { viewModel.refreshRemoteData() }) {
+                    Text(stringResource(R.string.action_refresh))
                 }
-            )
+            }
         }
     ) { padding ->
         LazyColumn(
@@ -2041,11 +1979,11 @@ fun SuperAdminAuditScreen(
 
 @Composable
 private fun AuditRow(entry: AuditEntry) {
-    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+    StaffRecord(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(vertical = C1Spacing.md),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Row(
@@ -2053,7 +1991,7 @@ private fun AuditRow(entry: AuditEntry) {
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = entry.action,
+                    text = entry.action, modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -2109,20 +2047,14 @@ fun SuperAdminAcademicScreen(
     var isElective by remember { mutableStateOf(false) }
 
     Scaffold(
+        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         topBar = {
-            TopAppBar(
-                title = { Text("Academic structure") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { viewModel.refreshRemoteData() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.action_refresh))
-                    }
+            Row(Modifier.fillMaxWidth().padding(horizontal = C1Spacing.lg),
+                horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { viewModel.refreshRemoteData() }) {
+                    Text(stringResource(R.string.action_refresh))
                 }
-            )
+            }
         }
     ) { padding ->
         LazyColumn(
@@ -2265,22 +2197,7 @@ fun SuperAdminAcademicScreen(
 
 @Composable
 private fun SectionHeader(title: String, subtitle: String) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = extendedColors.brandForeground
-        )
-        Text(
-            text = subtitle,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
+    C1SectionHeader(title, subtitle = subtitle)
 }
 
 @Composable
@@ -2289,11 +2206,8 @@ private fun SubjectRow(
     onEdit: () -> Unit,
     onDelete: (String) -> Unit
 ) {
-    C1SurfaceCard(
-        modifier = Modifier.fillMaxWidth(),
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+    StaffRecord {
+        Column(modifier = Modifier.padding(vertical = C1Spacing.md)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -2336,11 +2250,8 @@ private fun TimetableRow(
 ) {
     val subjectName = subjects.firstOrNull { it.subjectId == slot.subjectId }?.subjectName
         ?: slot.subjectName
-    C1SurfaceCard(
-        modifier = Modifier.fillMaxWidth(),
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+    StaffRecord {
+        Column(modifier = Modifier.padding(vertical = C1Spacing.md)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -2441,11 +2352,8 @@ private fun NoticeRow(
     onEdit: () -> Unit,
     onDelete: (String) -> Unit
 ) {
-    C1SurfaceCard(
-        modifier = Modifier.fillMaxWidth(),
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+    StaffRecord {
+        Column(modifier = Modifier.padding(vertical = C1Spacing.md)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -2578,11 +2486,8 @@ private fun ResourceRow(
     onEdit: () -> Unit,
     onDelete: (String) -> Unit
 ) {
-    C1SurfaceCard(
-        modifier = Modifier.fillMaxWidth(),
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+    StaffRecord {
+        Column(modifier = Modifier.padding(vertical = C1Spacing.md)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -2726,11 +2631,8 @@ private fun AssignmentRow(
     onEdit: () -> Unit,
     onDelete: (String) -> Unit
 ) {
-    C1SurfaceCard(
-        modifier = Modifier.fillMaxWidth(),
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+    StaffRecord {
+        Column(modifier = Modifier.padding(vertical = C1Spacing.md)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -2775,11 +2677,8 @@ private fun ExamRow(
     onEdit: () -> Unit,
     onDelete: (String) -> Unit
 ) {
-    C1SurfaceCard(
-        modifier = Modifier.fillMaxWidth(),
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+    StaffRecord {
+        Column(modifier = Modifier.padding(vertical = C1Spacing.md)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -2821,11 +2720,8 @@ private fun SyllabusRow(
     onEdit: () -> Unit,
     onDelete: (String) -> Unit
 ) {
-    C1SurfaceCard(
-        modifier = Modifier.fillMaxWidth(),
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+    StaffRecord {
+        Column(modifier = Modifier.padding(vertical = C1Spacing.md)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,

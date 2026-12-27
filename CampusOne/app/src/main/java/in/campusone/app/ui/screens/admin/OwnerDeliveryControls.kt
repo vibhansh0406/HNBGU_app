@@ -3,6 +3,7 @@ package `in`.campusone.app.ui.screens.admin
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
@@ -11,7 +12,6 @@ import `in`.campusone.app.R
 import `in`.campusone.app.data.remote.DeliveryDashboard
 import `in`.campusone.app.ui.components.C1ErrorState
 import `in`.campusone.app.ui.components.C1SkeletonRows
-import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.viewmodel.AdminViewModel
 import java.time.Instant
@@ -38,7 +38,7 @@ private data class PendingAction(val name: String, val id: String? = null, val t
 
 @Composable
 internal fun OwnerDeliveryControls(viewModel: AdminViewModel) {
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by rememberSaveable { mutableStateOf(false) }
     var refresh by remember { mutableIntStateOf(0) }
     var data by remember { mutableStateOf<DeliveryDashboard?>(null) }
     var loading by remember { mutableStateOf(false) }
@@ -48,9 +48,9 @@ internal fun OwnerDeliveryControls(viewModel: AdminViewModel) {
     var confirm by remember { mutableStateOf<PendingAction?>(null) }
     var selected by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    var url by remember { mutableStateOf("") }
-    var topic by remember { mutableStateOf("") }
-    var form by remember { mutableStateOf(false) }
+    var url by rememberSaveable { mutableStateOf("") }
+    var topic by rememberSaveable { mutableStateOf("") }
+    var form by rememberSaveable { mutableStateOf(false) }
     var feedback by remember { mutableIntStateOf(0) }
     val uri = LocalUriHandler.current
     LaunchedEffect(expanded, refresh) {
@@ -70,10 +70,11 @@ internal fun OwnerDeliveryControls(viewModel: AdminViewModel) {
         }
     }
 
-    C1SurfaceCard {
+    StaffRecord {
         Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
             TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(if (expanded) R.string.delivery_hide else R.string.delivery_title))
+                Text(stringResource(if (expanded) R.string.delivery_hide else R.string.delivery_title),
+                    style = MaterialTheme.typography.titleMedium)
             }
             if (expanded) {
                 if (loading || busy) C1SkeletonRows(rows = 2)
