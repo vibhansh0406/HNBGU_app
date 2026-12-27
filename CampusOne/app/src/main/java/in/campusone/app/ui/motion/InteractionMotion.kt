@@ -1,7 +1,6 @@
 package `in`.campusone.app.ui.motion
 
 import androidx.compose.animation.AnimatedContent
-import `in`.campusone.app.ui.theme.C1Motion
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
@@ -28,6 +27,7 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import `in`.campusone.app.ui.theme.C1Motion
 import kotlinx.coroutines.launch
 
 /**
@@ -126,11 +126,12 @@ fun Modifier.c1PopupOrigin(
         if (reduced) {
             scale.snapTo(1f)
             alpha.snapTo(1f)
-        } else {
+        } else if (scale.value != 1f || alpha.value != 1f) {
             launch { scale.animateTo(1f, C1Springs.snappy()) }
             launch { alpha.animateTo(1f, C1Springs.effects()) }
         }
     }
+    if (reduced) return@composed Modifier
     Modifier.graphicsLayer {
         scaleX = scale.value
         scaleY = scale.value
@@ -149,24 +150,22 @@ fun Modifier.liquidFill(
     color: Color,
     maxScale: Float = 0.9f
 ): Modifier = composed {
-    val reduced = LocalReducedMotion.current
-    val fill = remember { Animatable(if (selected) 1f else 0f) }
-    var first by remember { mutableStateOf(true) }
-    LaunchedEffect(selected) {
-        if (first) {
-            first = false
-            fill.snapTo(if (selected) 1f else 0f)
-        } else if (reduced) {
-            fill.snapTo(if (selected) 1f else 0f)
-        } else if (selected) {
-            fill.snapTo(0.35f)
-            fill.animateTo(1f, C1Springs.snappy())
-        } else {
-            fill.animateTo(0f, C1Springs.effects())
+    val target = if (selected) 1f else 0f
+    val fill = if (LocalReducedMotion.current) null else {
+        val progress = remember { Animatable(target) }
+        LaunchedEffect(selected) {
+            if (progress.value == target) return@LaunchedEffect
+            if (selected) {
+                if (progress.value < 0.35f) progress.snapTo(0.35f)
+                progress.animateTo(target, C1Springs.snappy())
+            } else {
+                progress.animateTo(target, C1Springs.effects())
+            }
         }
+        progress
     }
     Modifier.drawBehind {
-        val p = fill.value.coerceIn(0f, 1f)
+        val p = (fill?.value ?: target).coerceIn(0f, 1f)
         if (p > 0.001f) {
             val base = maxOf(size.width, size.height) * maxScale
             drawCircle(color = color, radius = base * p, center = center)
@@ -190,12 +189,13 @@ fun C1SkeletonHandoff(
         targetState = loading,
         modifier = modifier,
         transitionSpec = {
-            if (reduced) {
+            val handoff = if (reduced) {
                 EnterTransition.None togetherWith ExitTransition.None
             } else {
                 fadeIn(tween(durationMillis = C1Motion.fastMillis)) togetherWith
                     fadeOut(tween(durationMillis = 120))
             }
+            handoff.using(null)
         },
         label = "skeletonHandoff"
     ) { isLoading ->

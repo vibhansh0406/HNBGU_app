@@ -2,11 +2,11 @@ package `in`.campusone.app.ui.motion
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -51,9 +51,11 @@ fun Modifier.shimmer(shape: Shape = RectangleShape): Modifier = composed {
     val base = componentColors.skeletonBase
     val highlight = componentColors.skeletonHighlight
     val reduced = LocalReducedMotion.current
-    val sweep = remember { Animatable(0f) }
+    val sweep = remember { Animatable(if (reduced) 1f else 0f) }
     LaunchedEffect(reduced) {
-        if (reduced) sweep.snapTo(1f) else sweep.animateTo(1f, tween(850))
+        if (sweep.value < 1f) {
+            if (reduced) sweep.snapTo(1f) else sweep.animateTo(1f, tween(850))
+        }
     }
     Modifier.drawWithCache {
         val outline = shape.createOutline(size, layoutDirection, this)
@@ -63,16 +65,17 @@ fun Modifier.shimmer(shape: Shape = RectangleShape): Modifier = composed {
             is Outline.Rounded -> Path().apply { addRoundRect(outline.roundRect) }
         }
         val band = size.width * 0.6f
+        val colors = listOf(base, highlight, base)
         onDrawBehind {
-            if (reduced || sweep.value >= 1f || size.width <= 0f) {
+            val phase = if (reduced) 1f else sweep.value
+            if (phase >= 1f || size.width <= 0f) {
                 drawPath(path, color = base)
             } else {
-                val phase = sweep.value
                 val x = -band + phase * (size.width + band)
                 drawPath(
                     path,
                     Brush.horizontalGradient(
-                        colors = listOf(base, highlight, base),
+                        colors = colors,
                         startX = x,
                         endX = x + band
                     )
@@ -92,15 +95,17 @@ fun Modifier.sessionEntrance(
     offset: Dp = 20.dp
 ): Modifier = composed {
     val reduced = LocalReducedMotion.current
-    val skip = remember { reduced || EntranceGate.hasPlayed(key) }
-    val progress = remember { Animatable(if (skip) 1f else 0f) }
-    LaunchedEffect(reduced) {
-        if (reduced) progress.snapTo(1f) else if (!skip) {
-            delay(index * 60L)
-            progress.animateTo(1f, C1Springs.spatial())
-        }
-        EntranceGate.markPlayed(key)
+    val progress = remember(key, reduced) {
+        if (reduced || EntranceGate.hasPlayed(key)) null else Animatable(0f)
     }
+    LaunchedEffect(key, reduced) {
+        // Claim the entrance before the delay so leaving mid-animation cannot replay it.
+        EntranceGate.markPlayed(key)
+        if (progress == null) return@LaunchedEffect
+        delay(index * 60L)
+        progress.animateTo(1f, C1Springs.spatial())
+    }
+    if (progress == null) return@composed Modifier
     Modifier.graphicsLayer {
         val p = progress.value
         alpha = p.coerceIn(0f, 1f)
