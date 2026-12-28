@@ -1,5 +1,6 @@
 package `in`.campusone.app.ui.screens
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import `in`.campusone.app.ui.theme.c1ScreenBackground
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -1049,12 +1050,12 @@ fun StudentProfileScreen(
     onSaveProfile: (UserProfile) -> Unit
 ) {
     val profile = uiState.profile
-    var name by remember(profile.uid) { mutableStateOf(profile.name) }
-    var campus by remember(profile.uid) { mutableStateOf(profile.collegeName) }
-    var courseId by remember(profile.uid) { mutableStateOf(profile.courseId) }
-    var courseName by remember(profile.uid) { mutableStateOf(profile.courseName) }
-    var semester by remember(profile.uid) { mutableStateOf(profile.semester.toString()) }
-    var section by remember(profile.uid) { mutableStateOf(profile.section) }
+    var name by rememberSaveable(profile.uid) { mutableStateOf(profile.name) }
+    var campus by rememberSaveable(profile.uid) { mutableStateOf(profile.collegeName) }
+    var courseId by rememberSaveable(profile.uid) { mutableStateOf(profile.courseId) }
+    var courseName by rememberSaveable(profile.uid) { mutableStateOf(profile.courseName) }
+    var semester by rememberSaveable(profile.uid) { mutableStateOf(profile.semester.toString()) }
+    var section by rememberSaveable(profile.uid) { mutableStateOf(profile.section) }
 
     val courseOptions = (HnbguAcademicCatalog.courses + (profile.courseId to profile.courseName))
         .distinctBy { it.first }
@@ -1064,49 +1065,24 @@ fun StudentProfileScreen(
         semester.toIntOrNull() != profile.semester ||
         section != profile.section
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            
-            .verticalScroll(rememberScrollState())
-            .widthIn(max = 720.dp)
+    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        FlagshipSubHeader(title = stringResource(R.string.profile_title), onBack = onBack)
+        Column(Modifier.widthIn(max = 720.dp).fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = C1Spacing.pagePadding(windowSize), vertical = C1Spacing.lg),
-        verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
-    ) {
-        FlagshipSubHeader(
-            title = stringResource(R.string.profile_title),
-            onBack = onBack,
-            subtitle = "Keep your academic details correct across devices"
-        )
-        C1SurfaceCard(containerColor = MaterialTheme.colorScheme.surface) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(C1Spacing.lg),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
-            ) {
-                C1Avatar(
-                    name = profile.name,
-                    size = 56.dp,
-                    imageUrl = avatarUrl,
-                    fontSize = 24
-                )
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                    Text(profile.name.ifBlank { "CampusOne student" }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text(profile.email, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    C1StatusChip(
-                        text = profile.role.name.lowercase().replaceFirstChar { it.uppercase() },
-                        tone = if (profile.role == UserRole.STUDENT) C1Tone.NEUTRAL else C1Tone.SUCCESS
-                    )
-                }
+            verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(C1Spacing.lg)) {
+            C1Avatar(name = profile.name, size = 68.dp, imageUrl = avatarUrl, fontSize = 26)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+                Text(profile.name.ifBlank { stringResource(R.string.hub_greeting_default) },
+                    style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text(profile.email, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(profile.role.name.replace('_', ' '), style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
             }
         }
-
-        C1SectionHeader(
-            title = "Academic profile",
-            subtitle = "Correct these details any time. Saved changes sync to your Google-linked account."
-        )
+        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        C1SectionHeader(title = stringResource(R.string.river_academic))
         C1TextField(
             value = name,
             onValueChange = { name = it },
@@ -1114,13 +1090,13 @@ fun StudentProfileScreen(
             modifier = Modifier.fillMaxWidth()
         )
         StudentProfileDropdownField(
-            label = "Campus",
+            label = stringResource(R.string.onboarding_select_campus),
             selectedValue = campus,
             options = HnbguAcademicCatalog.campuses.map { it to it },
             onSelected = { campus = it }
         )
         StudentProfileDropdownField(
-            label = "Course",
+            label = stringResource(R.string.onboarding_programme),
             selectedValue = courseId,
             options = courseOptions,
             onSelected = { id ->
@@ -1129,7 +1105,7 @@ fun StudentProfileScreen(
             }
         )
         Text(
-            "Semester",
+            stringResource(R.string.onboarding_semester),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -1138,18 +1114,18 @@ fun StudentProfileScreen(
                 FilterChip(
                     selected = semester == value.toString(),
                     onClick = { semester = value.toString() },
-                    label = { Text("Sem $value") }
+                    label = { Text(stringResource(R.string.cal_semester, value)) }
                 )
             }
         }
         StudentProfileDropdownField(
-            label = "Section",
+            label = stringResource(R.string.onboarding_section),
             selectedValue = section,
-            options = listOf("A" to "Section A", "B" to "Section B", "C" to "Section C"),
+            options = listOf("A", "B", "C").map { it to stringResource(R.string.home_profile_section, it) },
             onSelected = { section = it }
         )
         C1Button(
-            text = "Save profile changes",
+            text = stringResource(R.string.river_save_profile),
             onClick = {
                 onSaveProfile(
                     profile.copy(
@@ -1165,13 +1141,8 @@ fun StudentProfileScreen(
             enabled = hasChanges && name.isNotBlank() && courseId.isNotBlank(),
             modifier = Modifier.fillMaxWidth()
         )
-        C1SurfaceCard(containerColor = MaterialTheme.colorScheme.secondaryContainer) {
-            Text(
-                text = "Your email and access role are managed by your signed-in account. This form only updates your name and academic details.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                modifier = Modifier.padding(C1Spacing.md)
-            )
+        Text(stringResource(R.string.river_account_note), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

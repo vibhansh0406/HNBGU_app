@@ -275,9 +275,7 @@ private fun CampusList(
         modifier = Modifier.fillMaxSize().c1ScreenBackground().imePadding(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(Modifier.semantics(mergeDescendants = true) { heading() }) {
-            FlagshipSubHeader(title = title, onBack = onBack)
-        }
+        FlagshipSubHeader(title = title, onBack = onBack)
         LazyColumn(
             modifier = Modifier.weight(1f).widthIn(max = C1MaxContentWidth(ws)).fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = C1Spacing.pagePadding(ws), vertical = C1Spacing.lg),
@@ -311,13 +309,16 @@ private fun CampusFilters(
     selected: String,
     onSelect: (String) -> Unit
 ) {
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm),
-        verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)
-    ) {
-        options.forEach { (key, label) ->
-            C1FilterChip(label = label, selected = selected == key, onClick = { onSelect(key) })
+    if (options.size in 2..3) {
+        PageSwitch(options.map { it.second }, options.indexOfFirst { it.first == selected }) {
+            onSelect(options[it].first)
+        }
+    } else {
+        androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+            items(options, key = { it.first }) { (key, label) ->
+                C1FilterChip(label = label, selected = selected == key, onClick = { onSelect(key) })
+            }
         }
     }
 }
@@ -332,6 +333,7 @@ fun FlagshipEventsAndClubsScreen(
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf("ALL") }
+    var page by rememberSaveable { mutableIntStateOf(0) }
     var showCreate by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val events = uiState.events.filter { it.isApproved && !it.isFlagged }
@@ -352,9 +354,12 @@ fun FlagshipEventsAndClubsScreen(
         title = stringResource(R.string.events_clubs),
         subtitle = stringResource(R.string.campus_events_subtitle),
         onBack = onBack,
-        actionLabel = if (canCreate) stringResource(R.string.campus_create_event) else null,
+        actionLabel = if (canCreate && page == 0) stringResource(R.string.campus_create_event) else null,
         onAction = if (canCreate) ({ showCreate = true }) else null
     ) {
+        item("switch") {
+            PageSwitch(listOf(stringResource(R.string.river_events), stringResource(R.string.river_clubs)), page) { page = it }
+        }
         item {
             C1SearchBar(
                 value = query, onValueChange = { query = it },
@@ -374,6 +379,7 @@ fun FlagshipEventsAndClubsScreen(
                 category
             ) { category = it }
         }
+        if (page == 0) {
         item { C1SectionHeader(stringResource(R.string.campus_section_verified_events), subtitle = stringResource(R.string.campus_events_published_count, events.size)) }
         if (events.isEmpty()) {
             item {
@@ -390,6 +396,7 @@ fun FlagshipEventsAndClubsScreen(
         items(events, key = { "event_" + it.id }) { event ->
             FlagshipEventCard(event, onRsvp = { status -> viewModel.updateEventRsvp(event.id, status) }, onReport = { viewModel.reportEvent(event.id) })
         }
+        } else {
         item { C1SectionHeader(stringResource(R.string.campus_section_society_directory), subtitle = stringResource(R.string.campus_societies_approved_count, clubs.size)) }
         if (clubs.isEmpty()) {
             item {
@@ -405,6 +412,7 @@ fun FlagshipEventsAndClubsScreen(
         }
         items(clubs, key = { "club_" + it.id }) { club ->
             FlagshipClubCard(club, onFollow = { viewModel.toggleFollowClub(club.id, !club.isFollowedByMe) })
+        }
         }
     }
     if (showCreate) {
@@ -453,11 +461,26 @@ fun FlagshipEventsAndClubsScreen(
 private fun FlagshipEventCard(event: CampusEventEntity, onRsvp: (EventRsvpStatus) -> Unit, onReport: () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Text(listOf(event.eventDateFormatted, event.venue).filter(String::isNotBlank).joinToString(" · "),
-            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"), color = CampusPageGreen)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(C1Spacing.md),
+            verticalAlignment = Alignment.CenterVertically) {
+            if (event.eventEpochMillis > 0L) {
+                val day = java.time.Instant.ofEpochMilli(event.eventEpochMillis).atZone(HOME_CAMPUS_ZONE)
+                val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(day.format(java.time.format.DateTimeFormatter.ofPattern("dd", locale)),
+                        style = MaterialTheme.typography.headlineMedium, color = CampusPageGreen)
+                    Text(day.format(java.time.format.DateTimeFormatter.ofPattern("MMM", locale)),
+                        style = MaterialTheme.typography.labelLarge, color = CampusPageMuted)
+                }
+            }
+            Column(Modifier.weight(1f)) {
+                Text(event.title, style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.semantics { heading() }, color = CampusPageInk)
+                Text(listOf(event.eventDateFormatted, event.venue).filter(String::isNotBlank).joinToString(" · "),
+                    style = MaterialTheme.typography.bodyMedium, color = CampusPageMuted)
+            }
+        }
         Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-            Text(event.title, style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.semantics { heading() }, color = CampusPageInk)
             val category = categoryName(event.category)
             val organiser = if (event.clubName.isBlank()) "" else stringResource(R.string.campus_organised_by, event.clubName)
             val context = listOf(organiser, category).filter(String::isNotBlank).joinToString(" · ")

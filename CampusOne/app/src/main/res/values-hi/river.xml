@@ -39,4 +39,9 @@
     <string name="river_inbox">इनबॉक्स</string>
     <string name="river_alerts">अलर्ट</string>
     <string name="river_about">जानकारी</string>
+    <string name="river_events">कार्यक्रम</string>
+    <string name="river_clubs">क्लब</string>
+    <string name="river_academic">शैक्षणिक जानकारी</string>
+    <string name="river_save_profile">बदलाव सहेजें</string>
+    <string name="river_account_note">ईमेल और भूमिका आपके साइन इन किए गए खाते से तय होते हैं।</string>
 </resources>

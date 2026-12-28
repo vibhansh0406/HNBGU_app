@@ -1,5 +1,6 @@
 package `in`.campusone.app.ui.screens
 
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import `in`.campusone.app.domain.model.UserProfile
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.runtime.derivedStateOf
@@ -257,42 +258,23 @@ fun FlagshipSubHeader(
     subtitle: String? = null,
     actions: (@Composable androidx.compose.foundation.layout.RowScope.() -> Unit)? = null
 ) {
-    val ws = windowSize
-    val backLabel = stringResource(R.string.action_back)
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 64.dp)
-                .padding(start = C1Spacing.pagePadding(ws) - 8.dp, end = C1Spacing.pagePadding(ws) - 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+    val margin = C1Spacing.pagePadding(windowSize)
+    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = margin - 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack, modifier = Modifier.size(C1Height.touch)) {
-                Icon(Icons.Default.ArrowBack, contentDescription = backLabel)
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back),
+                    tint = MaterialTheme.colorScheme.primary)
             }
-            Column(modifier = Modifier.weight(1f).padding(start = 4.dp, end = 8.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text(
-                    title,
-                    modifier = Modifier.semantics { heading() },
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = FlagshipInk,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (!subtitle.isNullOrBlank()) {
-                    Text(
-                        subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = FlagshipMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
+            Text(title, modifier = Modifier.weight(1f).semantics { heading() },
+                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                color = FlagshipInk, maxLines = 2, overflow = TextOverflow.Ellipsis)
             actions?.let { it() }
         }
-        androidx.compose.material3.HorizontalDivider(color = FlagshipLine)
+        if (!subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.bodyMedium,
+            color = FlagshipMuted, modifier = Modifier.padding(start = margin, end = margin, bottom = C1Spacing.md))
+        androidx.compose.material3.HorizontalDivider(Modifier.padding(horizontal = margin), color = FlagshipLine)
     }
 }
 
@@ -412,8 +394,8 @@ fun FlagshipNotificationsScreen(
         }.sortedByDescending { it.createdAtMillis }
     }
     val unread = uiState.notifications.count { !it.isRead }
-    val today = LocalDate.now()
-    val zone = ZoneId.systemDefault()
+    val zone = HOME_CAMPUS_ZONE
+    val today = LocalDate.now(zone)
     val grouped = remember(visible, today, zone) {
         visible.groupBy { notification ->
             val date = Instant.ofEpochMilli(notification.createdAtMillis).atZone(zone).toLocalDate()
@@ -441,6 +423,8 @@ fun FlagshipNotificationsScreen(
             title = stringResource(R.string.notifications_title),
             onBack = onBack
         )
+        PageSwitch(filters.map { stringResource(it.second) }, filters.indexOfFirst { it.first == filter },
+            Modifier.padding(horizontal = C1Spacing.pagePadding(ws))) { selectFilter(filters[it].first) }
         PullToRefreshBox(isRefreshing = uiState.notificationsRefreshing,
             onRefresh = viewModel::refreshNotifications, modifier = Modifier.weight(1f)) {
             androidx.compose.foundation.lazy.LazyColumn(
@@ -457,11 +441,6 @@ fun FlagshipNotificationsScreen(
                         }
                         if (unread > 0) TextButton(onClick = viewModel::markAllNotificationsRead) {
                             Text(stringResource(R.string.notifications_mark_all))
-                        }
-                        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                            items(filters, key = { it.first }) { (key, res) ->
-                                C1FilterChip(label = stringResource(res), selected = filter == key, onClick = { selectFilter(key) })
-                            }
                         }
                     }
                 }
@@ -527,49 +506,31 @@ private fun FlagshipNotificationCard(notification: AppNotification, onClick: () 
     val scheme = MaterialTheme.colorScheme
     val readLabel = stringResource(if (notification.isRead) R.string.inbox_read else R.string.notifications_unread)
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    Row(
-        modifier = Modifier.fillMaxWidth()
-            .clip(C1Radius.tile)
-            .background(if (notification.isRead) scheme.surface else scheme.primaryContainer.copy(alpha = .48f))
-            .semantics(mergeDescendants = true) { stateDescription = readLabel }
-            .then(if (LocalReducedMotion.current) Modifier else Modifier.pressScale(interaction))
-            .clickable(interactionSource = interaction, indication = androidx.compose.material3.ripple(), role = Role.Button, onClick = onClick)
-            .defaultMinSize(minHeight = C1Height.touch)
-            .padding(C1Spacing.md),
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
-    ) {
-        Box(Modifier.size(40.dp).clip(C1Radius.tile).background(
-            if (notification.isRead) scheme.surfaceVariant else scheme.primaryContainer),
-            contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, tint = if (notification.isRead) scheme.onSurfaceVariant else scheme.onPrimaryContainer,
-                modifier = Modifier.size(21.dp))
+    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { stateDescription = readLabel }
+        .then(if (LocalReducedMotion.current) Modifier else Modifier.pressScale(interaction))
+        .clickable(interactionSource = interaction, indication = androidx.compose.material3.ripple(),
+            role = Role.Button, onClick = onClick)
+        .defaultMinSize(minHeight = C1Height.touch).padding(vertical = C1Spacing.md),
+        horizontalArrangement = Arrangement.spacedBy(C1Spacing.md), verticalAlignment = Alignment.Top) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+            Text(Instant.ofEpochMilli(notification.createdAtMillis).atZone(HOME_CAMPUS_ZONE)
+                .format(DateTimeFormatter.ofPattern("HH:mm", androidx.compose.ui.platform.LocalConfiguration.current.locales[0])),
+                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                color = if (notification.isRead) scheme.onSurfaceVariant else scheme.primary)
+            if (!notification.isRead) Box(Modifier.size(7.dp).background(scheme.primary, CircleShape))
         }
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-            Text(stringResource(labelRes), style = MaterialTheme.typography.labelMedium,
-                color = scheme.primary, fontWeight = FontWeight.SemiBold)
-            Text(notification.title, style = MaterialTheme.typography.titleSmall, color = scheme.onSurface,
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                Icon(icon, null, Modifier.size(16.dp), tint = scheme.primary)
+                Text(stringResource(labelRes), style = MaterialTheme.typography.labelLarge, color = scheme.primary)
+            }
+            Text(notification.title, style = MaterialTheme.typography.titleMedium, color = scheme.onSurface,
                 fontWeight = if (notification.isRead) FontWeight.Medium else FontWeight.Bold)
             if (notification.body.isNotBlank() && notification.body.trim() != notification.title.trim())
                 Text(notification.body, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                Text(Instant.ofEpochMilli(notification.createdAtMillis).atZone(ZoneId.systemDefault())
-                    .format(DateTimeFormatter.ofPattern("dd MMM · hh:mm a", Locale.getDefault())),
-                    style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
-                if (!notification.isRead) Text(readLabel, style = MaterialTheme.typography.labelMedium,
-                    color = scheme.primary, fontWeight = FontWeight.SemiBold)
-            }
+            Text(Instant.ofEpochMilli(notification.createdAtMillis).atZone(HOME_CAMPUS_ZONE)
+                .format(DateTimeFormatter.ofPattern("d MMM yyyy", androidx.compose.ui.platform.LocalConfiguration.current.locales[0])),
+                style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
         }
-        if (!notification.isRead) {
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(scheme.primary)
-                    .align(Alignment.CenterVertically)
-            )
-        }
-        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null,
-            tint = scheme.onSurfaceVariant, modifier = Modifier.size(18.dp).align(Alignment.CenterVertically))
     }
 }

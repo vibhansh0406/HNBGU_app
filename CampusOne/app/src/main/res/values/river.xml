@@ -39,4 +39,9 @@
     <string name="river_inbox">Inbox</string>
     <string name="river_alerts">Alerts</string>
     <string name="river_about">About</string>
+    <string name="river_events">Events</string>
+    <string name="river_clubs">Clubs</string>
+    <string name="river_academic">Academic details</string>
+    <string name="river_save_profile">Save changes</string>
+    <string name="river_account_note">Your signed-in account controls your email and role.</string>
 </resources>
