@@ -1,5 +1,11 @@
 package `in`.campusone.app.ui.screens
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
@@ -197,6 +203,11 @@ fun NoticeBoardScreen(
     var filterIndex by rememberSaveable { mutableIntStateOf(0) }
     var showComposer by rememberSaveable { mutableStateOf(false) }
     var selectedNoticeId by rememberSaveable { mutableStateOf<String?>(null) }
+    var documentRequest by rememberSaveable { mutableStateOf<String?>(null) }
+    fun openNotice(id: String, openFile: Boolean = false) {
+        documentRequest = if (openFile) id else null
+        selectedNoticeId = id
+    }
     var selectedCategory by rememberSaveable { mutableStateOf<String?>(null) }
     val filter = NoticeFilter.entries[filterIndex]
     val pagePadding = C1Spacing.pagePadding(windowSize)
@@ -208,6 +219,7 @@ fun NoticeBoardScreen(
     // Room may still be restoring the feed after rotation or process recreation.
     LaunchedEffect(selectedNoticeId, selectedNotice?.id, uiState.isLoading) {
         if (selectedNoticeId != null && selectedNotice == null && !uiState.isLoading) {
+            documentRequest = null
             selectedNoticeId = null
         }
     }
@@ -218,7 +230,7 @@ fun NoticeBoardScreen(
 
     LaunchedEffect(focusNoticeId, uiState.notices) {
         if (focusNoticeId != null && uiState.notices.any { it.id == focusNoticeId }) {
-            selectedNoticeId = focusNoticeId
+            openNotice(focusNoticeId)
             onFocusConsumed()
         }
     }
@@ -258,7 +270,7 @@ fun NoticeBoardScreen(
             .groupBy { noticeDateGroup(it.createdAtMillis, today, zone) }
     }
     val feedContent: @Composable () -> Unit = {
-        Scaffold(floatingActionButton = {
+        Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0), floatingActionButton = {
             if (canPost) {
                 FloatingActionButton(
                     onClick = { showComposer = true },
@@ -428,7 +440,8 @@ fun NoticeBoardScreen(
                                 items(pinnedNotices, key = { it.id }) { notice ->
                                     NoticeListCard(
                                         notice = notice,
-                                        onClick = { selectedNoticeId = notice.id },
+                                        onClick = { openNotice(notice.id) },
+                                        onOpenPdf = { openNotice(notice.id, openFile = true) },
                                         isSelected = notice.id == selectedNoticeId,
                                         canModerateContent = canModerateContent,
                                         isSaved = notice.id in savedNoticeIds,
@@ -453,7 +466,8 @@ fun NoticeBoardScreen(
                                     items(entries, key = { it.id }) { notice ->
                                         NoticeListCard(
                                             notice = notice,
-                                            onClick = { selectedNoticeId = notice.id },
+                                            onClick = { openNotice(notice.id) },
+                                            onOpenPdf = { openNotice(notice.id, openFile = true) },
                                             isSelected = notice.id == selectedNoticeId,
                                             canModerateContent = canModerateContent,
                                             isSaved = notice.id in savedNoticeIds,
@@ -479,7 +493,9 @@ fun NoticeBoardScreen(
             ) {
                 NoticeDetail(
                     notice = notice,
-                    onBack = { selectedNoticeId = null },
+                    onBack = { documentRequest = null; selectedNoticeId = null },
+                    requestPdf = documentRequest == notice.id,
+                    onPdfHandled = { if (documentRequest == notice.id) documentRequest = null },
                     onMarkUnread = onMarkNoticeUnread,
                     isSaved = notice.id in savedNoticeIds,
                     onToggleSaved = { onToggleSavedNotice(notice.id) },
@@ -539,11 +555,12 @@ internal fun NoticeLabels(notice: NoticeItem, modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)
     ) {
         if (!notice.isRead) {
-            Text(stringResource(R.string.notifications_unread),
-                Modifier.clip(C1Radius.sm).background(scheme.primary)
-                    .padding(horizontal = C1Spacing.sm, vertical = C1Spacing.xs),
-                style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
-                color = scheme.onPrimary)
+            Row(Modifier.padding(vertical = C1Spacing.xs), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+                Box(Modifier.size(7.dp).background(scheme.primary, C1Radius.circle))
+                Text(stringResource(R.string.notifications_unread), style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold, color = scheme.primary)
+            }
         }
         Row(Modifier.padding(vertical = C1Spacing.xs), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
@@ -553,23 +570,22 @@ internal fun NoticeLabels(notice: NoticeItem, modifier: Modifier = Modifier) {
                 fontWeight = FontWeight.SemiBold, color = scheme.primary)
         }
         if (notice.priority == "HIGH" || notice.priority == "URGENT") {
-            C1StatusChip(noticePriorityLabel(notice.priority),
-                tone = if (notice.priority == "URGENT") C1Tone.DANGER else C1Tone.WARNING)
+            Text(noticePriorityLabel(notice.priority), Modifier.padding(vertical = C1Spacing.xs),
+                style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
+                color = if (notice.priority == "URGENT") scheme.error else extendedColors.warning)
         }
     }
 }
 
 @Composable
 private fun NoticeGroupHeader(label: String) {
-    Text(
-        text = label,
-        style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier
-            .padding(top = C1Spacing.xs)
-            .semantics { heading() }
-    )
+    Row(Modifier.fillMaxWidth().padding(top = C1Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
+        Text(label, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+        HorizontalDivider(Modifier.weight(1f), color = MaterialTheme.colorScheme.outline)
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
@@ -577,6 +593,7 @@ private fun NoticeGroupHeader(label: String) {
 private fun NoticeListCard(
     notice: NoticeItem,
     onClick: () -> Unit,
+    onOpenPdf: () -> Unit,
     isSelected: Boolean = false,
     canModerateContent: Boolean = false,
     isSaved: Boolean = false,
@@ -587,44 +604,27 @@ private fun NoticeListCard(
     var confirmDelete by remember(notice.id) { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
     val readLabel = stringResource(R.string.inbox_read)
-    val unreadLabel = stringResource(R.string.notifications_unread)
     val saveLabel = stringResource(if (isSaved) R.string.notice_remove_saved else R.string.notice_save)
     val moderate = canModerateContent && onModerateContent != null
-    val attachmentLabel = when {
-        notice.attachmentUrl.isNullOrBlank() -> null
-        notice.attachmentType == AttachmentType.PDF ||
-            notice.attachmentUrl.substringBefore('?').substringBefore('#').endsWith(".pdf", true) ->
-            stringResource(R.string.notice_document)
-        notice.attachmentType == AttachmentType.IMAGE -> stringResource(R.string.notice_image_description)
-        else -> stringResource(R.string.notice_source)
-    }
-    val priorityLabel = noticePriorityLabel(notice.priority)
-        .takeIf { notice.priority == "HIGH" || notice.priority == "URGENT" }
-    val stateLabel = buildList {
-        add(if (notice.isRead) readLabel else unreadLabel)
-        if (priorityLabel != null) add(priorityLabel)
-        if (attachmentLabel != null) add(attachmentLabel)
-    }.joinToString(", ")
-    C1SurfaceCard(
-        modifier = Modifier.fillMaxWidth().noticeBounds(notice.id).semantics {
-            selected = isSelected
-            stateDescription = stateLabel
-        },
-        onClick = if (moderate) null else onClick,
-        containerColor = scheme.surface,
-        borderColor = when {
-            isSelected -> scheme.primary
-            !notice.isRead -> scheme.primaryContainer
-            else -> scheme.outlineVariant
-        },
-        depth = if (isSelected || !notice.isRead) C1Depth.Raised else C1Depth.Flat,
-        contentPadding = PaddingValues(C1Spacing.lg)
-    ) {
+    val attachment = notice.attachmentUrl.orEmpty().trim()
+    val pdf = isNoticePdf(attachment, notice.attachmentType)
+    val image = notice.attachmentType == AttachmentType.IMAGE
+    val interaction = if (moderate) Modifier.combinedClickable(
+        onClick = onClick, onLongClick = { showContentActions = true }, role = Role.Button
+    ) else Modifier.clickable(role = Role.Button, onClick = onClick)
+    Column(Modifier.fillMaxWidth().noticeBounds(notice.id)) {
         Column(
-            modifier = if (moderate) Modifier.fillMaxWidth().combinedClickable(
-                onClick = onClick, onLongClick = { showContentActions = true }, role = Role.Button
-            ) else Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
+            Modifier.fillMaxWidth()
+                .clip(C1Radius.control)
+                .background(if (isSelected) scheme.primaryContainer else Color.Transparent)
+                .semantics {
+                    selected = isSelected
+                    if (notice.isRead) stateDescription = readLabel
+                }
+                .then(interaction)
+                .padding(horizontal = if (isSelected) C1Spacing.md else C1Spacing.xs)
+                .padding(bottom = C1Spacing.md),
+            verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 NoticeLabels(notice, Modifier.weight(1f))
@@ -660,7 +660,7 @@ private fun NoticeListCard(
                 }
             }
             Text(notice.title, style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = if (notice.isRead) FontWeight.Medium else FontWeight.Bold,
                 color = scheme.onSurface, maxLines = 3, overflow = TextOverflow.Ellipsis)
             val excerpt = remember(notice) { notice.readerBody() }
             if (excerpt.isNotBlank() && excerpt.trim() != notice.title.trim()) {
@@ -676,25 +676,28 @@ private fun NoticeListCard(
                 Text(formatNoticeDate(notice.createdAtMillis), style = MaterialTheme.typography.labelMedium,
                     color = scheme.onSurfaceVariant)
             }
-            if (!notice.attachmentUrl.isNullOrBlank()) {
-                val pdf = notice.attachmentType == AttachmentType.PDF ||
-                    notice.attachmentUrl.substringBefore('?').substringBefore('#').endsWith(".pdf", true)
-                val image = notice.attachmentType == AttachmentType.IMAGE
-                Row(
-                    modifier = Modifier.fillMaxWidth().clip(C1Radius.tile).background(scheme.surfaceVariant)
-                        .heightIn(min = 48.dp).padding(horizontal = C1Spacing.md, vertical = C1Spacing.sm),
+            if (attachment.isNotBlank()) {
+                val fileAction = if (pdf) Modifier.clip(C1Radius.control)
+                    .background(scheme.surfaceVariant)
+                    .clickable(role = Role.Button, onClick = onOpenPdf)
+                    .heightIn(min = 48.dp).padding(horizontal = C1Spacing.md) else Modifier
+                Row(Modifier.fillMaxWidth().then(fileAction).padding(vertical = C1Spacing.xs),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)
                 ) {
                     Icon(when { pdf -> Icons.Default.Description; image -> Icons.Default.Image; else -> Icons.Default.Link },
-                        contentDescription = null, tint = scheme.primary, modifier = Modifier.size(20.dp))
-                    Text(stringResource(when { pdf -> R.string.notice_view_pdf; image -> R.string.notice_image_description; else -> R.string.notice_open_website }),
-                        style = MaterialTheme.typography.labelLarge, color = scheme.primary, modifier = Modifier.weight(1f))
-                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null,
+                        null, tint = scheme.primary, modifier = Modifier.size(18.dp))
+                    Text(stringResource(when {
+                        pdf -> R.string.notice_view_pdf
+                        image -> R.string.notice_image_description
+                        else -> R.string.notice_source
+                    }), style = MaterialTheme.typography.labelLarge, color = scheme.primary, modifier = Modifier.weight(1f))
+                    if (pdf) Icon(Icons.AutoMirrored.Filled.ArrowForward, null,
                         modifier = Modifier.size(16.dp), tint = scheme.primary)
                 }
             }
         }
+        HorizontalDivider(color = scheme.outlineVariant)
     }
     if (confirmDelete && onModerateContent != null) {
         AlertDialog(
@@ -713,6 +716,8 @@ private fun NoticeListCard(
 private fun NoticeDetail(
     notice: NoticeItem,
     onBack: () -> Unit,
+    requestPdf: Boolean,
+    onPdfHandled: () -> Unit,
     onMarkUnread: (String) -> Unit,
     isSaved: Boolean,
     onToggleSaved: () -> Unit,
@@ -737,12 +742,17 @@ private fun NoticeDetail(
                 }
         } else null
     }
-    val isPdf = attachment.isNotEmpty() && (notice.attachmentType == AttachmentType.PDF ||
-        attachment.substringBefore('?').substringBefore('#').endsWith(".pdf", ignoreCase = true))
+    val isPdf = isNoticePdf(attachment, notice.attachmentType)
     var pdfRequested by rememberSaveable(notice.id, attachment) { mutableStateOf(false) }
     var pdfBytes by remember(notice.id, attachment) { mutableStateOf<ByteArray?>(null) }
     var pdfFailed by remember(notice.id, attachment) { mutableStateOf(false) }
     val pdfLoading = pdfRequested && pdfBytes == null
+    LaunchedEffect(requestPdf, notice.id, attachment) {
+        if (requestPdf) {
+            if (isPdf) pdfRequested = true
+            onPdfHandled()
+        }
+    }
 
     // Keep the original key for verified university downloads and private Storage fallback.
     LaunchedEffect(notice.id, attachment, pdfRequested) {
@@ -761,6 +771,7 @@ private fun NoticeDetail(
     BackHandler(enabled = pdfBytes == null, onBack = onBack)
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = { SnackbarHost(snackbarHostState, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
     ) { innerPadding ->
         LazyColumn(
@@ -814,42 +825,24 @@ private fun NoticeDetail(
 
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                        if (notice.isPinned) {
-                            C1StatusChip(
-                                text = stringResource(R.string.home_pinned),
-                                tone = C1Tone.INFO
-                            )
-                        }
-                        if (!notice.isRead) {
-                            C1StatusChip(
-                                text = stringResource(R.string.new_badge),
-                                tone = C1Tone.INFO
-                            )
-                        }
-                        if (notice.isOfficial) {
-                            C1StatusChip(
-                                text = stringResource(R.string.notice_official),
-                                tone = C1Tone.SUCCESS
-                            )
-                        }
-                        C1StatusChip(
-                            text = noticeCategoryLabel(notice.category),
-                            tone = C1Tone.NEUTRAL
-                        )
-                        if (notice.priority == "HIGH" || notice.priority == "URGENT") {
-                            C1StatusChip(
-                                text = noticePriorityLabel(notice.priority),
-                                tone = if (notice.priority == "URGENT") C1Tone.DANGER else C1Tone.WARNING
-                            )
-                        }
+                    NoticeLabels(notice)
+                    if (notice.isOfficial) Text(stringResource(R.string.notice_official),
+                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    if (pdfLoading) {
+                        Text(stringResource(R.string.notice_loading_pdf),
+                            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                    } else if (pdfFailed) {
+                        C1Banner(text = unavailableMessage, tone = C1Tone.WARNING,
+                            actionLabel = stringResource(R.string.home_retry), onAction = { pdfRequested = true })
                     }
                     NoticeLocalizedContent(
                         title = notice.title,
                         body = excerpt,
                         sourceExcerpt = notice.isOfficial && notice.authorUid == "hnbgu-official-source"
                     )
-                    Text(
+                    if (notice.authorName.isNotBlank()) Text(
                         text = notice.authorName,
                         style = MaterialTheme.typography.labelLarge,
                         color = extendedColors.brandForeground
@@ -896,7 +889,7 @@ private fun NoticeDetail(
                         containerColor = MaterialTheme.colorScheme.surface
                     ) {
                         Row(
-                            modifier = Modifier.padding(C1Spacing.lg),
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(

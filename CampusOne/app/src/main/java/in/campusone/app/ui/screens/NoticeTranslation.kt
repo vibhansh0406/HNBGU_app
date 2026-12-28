@@ -1,5 +1,9 @@
 package `in`.campusone.app.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import `in`.campusone.app.R
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -99,14 +103,14 @@ internal fun NoticeLocalizedContent(
     Column(modifier = modifier.fillMaxWidth()) {
         if (isHindi && translated != null) {
             Text(
-                text = "हिंदी अनुवाद · डिवाइस पर",
+                text = stringResource(R.string.notice_translation_local),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier.padding(bottom = 8.dp)
             )
         } else if (isHindi && isTranslating) {
             Text(
-                text = "हिंदी अनुवाद तैयार हो रहा है…",
+                text = stringResource(R.string.notice_translation_loading),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 8.dp)
@@ -115,12 +119,13 @@ internal fun NoticeLocalizedContent(
 
         Text(
             text = translated?.first ?: title,
+            modifier = Modifier.semantics { heading() },
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.SemiBold
         )
         if (body.isNotBlank()) {
             if (sourceExcerpt) Text(
-                text = androidx.compose.ui.res.stringResource(`in`.campusone.app.R.string.owner_notice_excerpt),
+                text = stringResource(R.string.owner_notice_excerpt),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(top = 16.dp)
