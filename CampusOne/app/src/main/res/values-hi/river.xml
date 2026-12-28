@@ -36,4 +36,5 @@
     <string name="river_marked">%2$d में से %1$d दर्ज</string>
     <string name="river_day">दिन</string>
     <string name="river_month">महीना</string>
+    <string name="river_inbox">इनबॉक्स</string>
 </resources>
