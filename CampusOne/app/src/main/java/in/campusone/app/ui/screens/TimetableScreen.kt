@@ -1,4 +1,9 @@
 package `in`.campusone.app.ui.screens
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import `in`.campusone.app.ui.theme.c1FocusRing
+import `in`.campusone.app.ui.theme.C1Height
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.semantics.heading
 import `in`.campusone.app.ui.theme.CampusOneBrandGreen
 import android.net.Uri
@@ -14,7 +19,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.widthIn
 import `in`.campusone.app.ui.theme.windowSize
-import `in`.campusone.app.ui.theme.C1Depth
 import `in`.campusone.app.ui.components.C1SkeletonRows
 import `in`.campusone.app.domain.usecase.TimetableEngine
 import java.time.LocalTime
@@ -86,12 +90,10 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.AlertDialog
@@ -232,23 +234,36 @@ fun TimetableScreen(
                 color = MaterialTheme.colorScheme.surface,
                 shadowElevation = 0.dp
             ) {
-                ScrollableTabRow(
-                    selectedTabIndex = selectedTab,
-                    modifier = Modifier.padding(horizontal = C1Spacing.sm),
-                    edgePadding = C1Spacing.sm,
-                    divider = {}
+                val accent = MaterialTheme.colorScheme.primary
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth().selectableGroup().padding(horizontal = C1Spacing.xs),
+                    horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
                     tabs.forEachIndexed { index, label ->
-                        Tab(
-                            selected = selectedTab == index,
-                            onClick = {
-                                if (selectedTab != index) {
-                                    listState.requestScrollToItem(0)
-                                    selectedTab = index
+                        val current = selectedTab == index
+                        Box(
+                            Modifier.widthIn(min = C1Height.touch).heightIn(min = C1Height.touch)
+                                .c1FocusRing(C1Radius.control)
+                                .selectable(selected = current, role = Role.Tab) {
+                                    if (!current) {
+                                        listState.requestScrollToItem(0)
+                                        selectedTab = index
+                                    }
                                 }
-                            },
-                            text = { Text(stringResource(label), style = MaterialTheme.typography.labelLarge) }
-                        )
+                                .drawBehind {
+                                    if (current) {
+                                        val edge = 3.dp.toPx()
+                                        drawLine(accent, androidx.compose.ui.geometry.Offset(0f, size.height - edge / 2),
+                                            androidx.compose.ui.geometry.Offset(size.width, size.height - edge / 2), edge)
+                                    }
+                                }
+                                .padding(horizontal = C1Spacing.xs, vertical = C1Spacing.sm),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(stringResource(label), style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (current) accent else MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
             }

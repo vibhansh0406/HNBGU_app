@@ -1,5 +1,6 @@
 package `in`.campusone.app.ui.screens
 
+import `in`.campusone.app.domain.model.UserProfile
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.runtime.derivedStateOf
 import `in`.campusone.app.ui.theme.C1WindowSize
@@ -82,7 +83,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -168,6 +168,13 @@ fun FlagshipAppHeader(
 ) {
     val ws = windowSize
     val campusLabel = if (campusName.isBlank()) stringResource(R.string.campus_default) else campusName
+    val defaultUniversity = remember { UserProfile().collegeName }
+    val shortCampus = when {
+        campusLabel.startsWith("Birla Campus", ignoreCase = true) -> stringResource(R.string.campus_campus_birla)
+        campusLabel.startsWith("Chauras Campus", ignoreCase = true) -> stringResource(R.string.campus_campus_chauras)
+        campusLabel == defaultUniversity -> stringResource(R.string.campus_short_name)
+        else -> campusLabel
+    }
     val notificationsLabel = if (unreadCount > 0) stringResource(R.string.inbox_bell_count, unreadCount)
         else stringResource(R.string.notifications_title)
     val profileLabel = stringResource(R.string.home_open_profile)
@@ -193,7 +200,7 @@ fun FlagshipAppHeader(
             }
             Spacer(Modifier.width(C1Spacing.sm))
         }
-        val title = if (useTitle) collapsedTitle.orEmpty() else "CampusOne"
+        val title = if (useTitle) collapsedTitle.orEmpty() else stringResource(R.string.campus_brand_title)
         Column(Modifier.weight(1f).clearAndSetSemantics {
             contentDescription = "$title, $campusLabel"
         }) {
@@ -205,7 +212,7 @@ fun FlagshipAppHeader(
                 Text(current, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
                     color = FlagshipBrand, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Text(campusLabel, style = MaterialTheme.typography.labelSmall, color = FlagshipMuted,
+            Text(if (compact) shortCampus else campusLabel, style = MaterialTheme.typography.labelSmall, color = FlagshipMuted,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (showActions) {
