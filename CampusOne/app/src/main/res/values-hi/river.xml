@@ -44,4 +44,10 @@
     <string name="river_academic">शैक्षणिक जानकारी</string>
     <string name="river_save_profile">बदलाव सहेजें</string>
     <string name="river_account_note">ईमेल और भूमिका आपके साइन इन किए गए खाते से तय होते हैं।</string>
+    <string name="river_review">समीक्षा</string>
+    <string name="river_people">सदस्य</string>
+    <string name="river_system">सिस्टम</string>
+    <string name="river_in_review">समीक्षा के लिए लंबित</string>
+    <string name="river_study">पढ़ाई</string>
+    <string name="river_access">अनुमति</string>
 </resources>

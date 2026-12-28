@@ -42,8 +42,13 @@ internal fun StaffList(
                     loading && count == 0 -> C1SkeletonRows(rows = 3)
                     count == 0 -> Text(stringResource(R.string.staff_empty), Modifier.padding(vertical = C1Spacing.xl),
                         style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    else -> Text(stringResource(R.string.staff_loaded, count), Modifier.padding(vertical = C1Spacing.sm),
-                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    else -> Row(Modifier.fillMaxWidth().padding(vertical = C1Spacing.md),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
+                        Text(stringResource(R.string.staff_loaded, count), style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary)
+                        HorizontalDivider(Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant)
+                    }
                 }
             }
             content()

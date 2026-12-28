@@ -44,4 +44,10 @@
     <string name="river_academic">Academic details</string>
     <string name="river_save_profile">Save changes</string>
     <string name="river_account_note">Your signed-in account controls your email and role.</string>
+    <string name="river_review">Review</string>
+    <string name="river_people">People</string>
+    <string name="river_system">System</string>
+    <string name="river_in_review">Items awaiting review</string>
+    <string name="river_study">Academic</string>
+    <string name="river_access">Access</string>
 </resources>

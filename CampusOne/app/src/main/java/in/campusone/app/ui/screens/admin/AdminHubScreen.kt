@@ -1,5 +1,12 @@
 package `in`.campusone.app.ui.screens.admin
 
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import `in`.campusone.app.ui.screens.PageSwitch
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.res.stringResource
 import `in`.campusone.app.R
@@ -65,45 +72,43 @@ fun AdminHubScreen(
     }
     val scheme = MaterialTheme.colorScheme
     val pad = C1Spacing.pagePadding(windowSize)
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().c1ScreenBackground(),
-        contentPadding = PaddingValues(horizontal = pad, vertical = C1Spacing.md),
-        verticalArrangement = Arrangement.spacedBy(C1Spacing.lg)
-    ) {
-        if (allowedRoutes != null) item("section") { C1SectionHeader(title) }
-        if (visible.isEmpty()) item { Text(stringResource(R.string.owner_denied)) }
-        if (visible.any { it.route == "NOTICES" }) item("notices") {
-            HubGroupCard(listOf(HubRowItem(
-                stringResource(R.string.owner_notices), icon = Icons.Default.Notifications,
-                subtitle = stringResource(R.string.owner_notice_ops), tint = scheme.primary
-            ) { onNavigate("NOTICES") }))
+    val groups = visible.groupBy { it.group }.entries.toList()
+    var groupIndex by rememberSaveable { mutableIntStateOf(0) }
+    val active = groupIndex.coerceIn(0, groups.lastIndex.coerceAtLeast(0))
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    Column(Modifier.fillMaxSize().c1ScreenBackground(), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (groups.size > 1) PageSwitch(groups.map {
+            stringResource(when (it.key) {
+                R.string.owner_academic_ops -> R.string.river_study
+                R.string.owner_campus_ops -> R.string.cmd_group_campus
+                else -> R.string.river_access
+            })
+        }, active, Modifier.widthIn(max = 780.dp).padding(horizontal = pad)) {
+            list.requestScrollToItem(0)
+            groupIndex = it
         }
-        val groups = visible.filter { it.route != "NOTICES" }.groupBy { it.group }.entries.toList()
-        groups.chunked(2).forEach { pair ->
-            item(key = pair.first().key) {
-                val first = pair.first()
-                if (pair.size == 2) {
-                    StaffPair(
-                        first = { ActionGroup(first.key, first.value, onNavigate) },
-                        second = { ActionGroup(pair.last().key, pair.last().value, onNavigate) }
-                    )
-                } else {
-                    ActionGroup(first.key, first.value, onNavigate)
+        LazyColumn(state = list, modifier = Modifier.widthIn(max = 780.dp).fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = pad, vertical = C1Spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(C1Spacing.lg)) {
+            if (allowedRoutes != null) item("section") { C1SectionHeader(title) }
+            if (groups.isEmpty()) item { Text(stringResource(R.string.owner_denied)) }
+            val group = groups.getOrNull(active)
+            if (group != null) {
+                item(key = group.key) {
+                    Text(stringResource(group.key), style = MaterialTheme.typography.headlineSmall, color = scheme.onSurface)
+                }
+                items(count = group.value.size, key = { group.value[it].route }) { index ->
+                    val action = group.value[index]
+                    val lead = action.route == "NOTICES"
+                    HubGroupCard(listOf(HubRowItem(stringResource(action.label), icon = actionIcon(action.route),
+                        subtitle = if (lead) stringResource(R.string.owner_notice_ops) else null,
+                        tint = if (lead) scheme.primary else scheme.onSurfaceVariant) {
+                        onNavigate(action.route)
+                    }))
+                    androidx.compose.material3.HorizontalDivider(color = scheme.outlineVariant)
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun ActionGroup(label: Int, group: List<AdminAction>, onNavigate: (String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-        C1SectionHeader(stringResource(label))
-        HubGroupCard(group.map { action ->
-            HubRowItem(stringResource(action.label), icon = actionIcon(action.route)) {
-                onNavigate(action.route)
-            }
-        })
     }
 }
 
