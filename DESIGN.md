@@ -24,26 +24,26 @@ colors:
   info-container: "#DDEEF0"
   success: "#286B4E"
   success-container: "#DCECE1"
-  warning: "#9C641F"
+  warning: "#885313"
   warning-container: "#F5EAD5"
   danger: "#B42318"
   danger-container: "#FBE5E2"
 typography:
   families:
-    display: "Manrope variable (bundled, OFL)"
+    display: "Manrope 600 and 700 (bundled, OFL)"
     text: "Inter variable (bundled, OFL)"
     hindi-fallback: "Noto Sans Devanagari (bundled, OFL)"
   display-large: { fontFamily: "Manrope", fontSize: "42sp", fontWeight: 700, lineHeight: "50sp", letterSpacing: "-1sp" }
   display-medium: { fontFamily: "Manrope", fontSize: "36sp", fontWeight: 700, lineHeight: "44sp", letterSpacing: "-0.8sp" }
   headline-large: { fontFamily: "Manrope", fontSize: "28sp", fontWeight: 700, lineHeight: "36sp" }
-  headline-medium: { fontFamily: "Manrope", fontSize: "25sp", fontWeight: 600, lineHeight: "33sp" }
+  headline-medium: { fontFamily: "Manrope", fontSize: "28sp", fontWeight: 700, lineHeight: "35sp" }
   title-large: { fontFamily: "Manrope", fontSize: "21sp", fontWeight: 600, lineHeight: "28sp" }
   title-medium: { fontFamily: "Inter", fontSize: "16sp", fontWeight: 600, lineHeight: "23sp" }
   body-large: { fontFamily: "Inter", fontSize: "16sp", fontWeight: 400, lineHeight: "24sp" }
   body-medium: { fontFamily: "Inter", fontSize: "14sp", fontWeight: 400, lineHeight: "21sp" }
   body-small: { fontFamily: "Inter", fontSize: "13sp", fontWeight: 400, lineHeight: "19sp" }
   label-small: { fontFamily: "Inter", fontSize: "12sp", fontWeight: 500, lineHeight: "17sp" }
-rounded: { xs: "8dp", sm: "10dp", md: "16dp", lg: "20dp", xl: "24dp", pill: "50%" }
+rounded: { card: "12dp", control: "10dp", xs: "8dp", sm: "10dp", md: "16dp", lg: "20dp", xl: "24dp", pill: "50%" }
 spacing: { xs: "4dp", sm: "8dp", md: "12dp", lg: "16dp", xl: "20dp", xxl: "24dp", xxxl: "32dp" }
 ---
 
@@ -63,7 +63,7 @@ Light is the primary palette. Use the matching semantic colors from NightScheme 
 | Tertiary / warm amber | `#B97937` | Important emphasis, deadlines and featured moments |
 | Info | `#367F8D` | Informational status and neutral updates |
 | Success | `#286B4E` | Attendance health and completed actions |
-| Warning | `#9C641F` | Pending or attention-needed states |
+| Warning | `#885313` | Pending or attention-needed states |
 | Danger | `#B42318` | Errors and destructive actions |
 | Background | `#F6F7F2` | App canvas |
 | Surface | `#FFFFFF` | Cards, sheets and forms |
@@ -80,7 +80,7 @@ Do not use brand accents as arbitrary decoration. Keep most surfaces neutral or 
 - The official app mark is the supplied traced C shape; preserve its geometry and proportions.
 - The launcher icon uses a solid Evergreen background (`#1E634B`) with the original C mark in white (`#FFFFFF`).
 - Use the same white-on-Evergreen tile for the splash, onboarding brand row and in-app header.
-- In-app logo tiles remain fixed to the core brand colours; surrounding surfaces and text stay on the light palette.
+- Keep the mark white on Evergreen in both themes. Use the current surface and text colours around the tile.
 - Do not recolour the launcher mark blue, place it on a white tile, stretch it, add gradients or apply shadows.
 - Android adaptive icons must keep the C mark as a safe-zone foreground and the Evergreen field as a separate background resource. The monochrome layer must preserve the same C silhouette.
 
@@ -88,9 +88,9 @@ Do not use brand accents as arbitrary decoration. Keep most surfaces neutral or 
 Use each semantic foreground/background pair from the theme rather than choosing text colours by eye. Keep primary button text white on Evergreen. Do not place small white text on the amber tertiary tone. Verify actual text and icon contrast whenever a new surface or badge is introduced.
 
 ## Typography
-- **Manrope** is the display voice for screen titles, section headings and prominent metrics.
+- **Manrope** sets titles, section headings and prominent metrics. Use the bundled 600 and 700 instances for Compose headings to keep their weight on renderers that ignore the variable axis.
 - **Inter** is the reading voice for body text, buttons, navigation, labels and forms.
-- **Noto Sans Devanagari** is the bundled Hindi fallback.
+- Hindi uses the bundled **Noto Sans Devanagari** in Material typography.
 - Keep body copy at 14–16sp where possible; supporting copy may use 13sp. Do not shrink text to solve layout problems.
 - `c1Typography(windowSize)` sets the compact sizes above. Display, headline and large title steps gain 1sp on medium windows and 2sp on large and expanded windows. Body and action labels follow system font scaling at every size.
 
@@ -98,7 +98,7 @@ Use each semantic foreground/background pair from the theme rather than choosing
 - Use the 4dp spacing rhythm: 4 / 8 / 12 / 16 / 20 / 24 / 32dp.
 - Page margins are 16dp on compact phones and scale with the existing window-size classes.
 - Use the existing C1 radii: 8dp / 10dp / 16dp / 20dp / 24dp; pills remain fully rounded.
-- Corners nest concentrically: a 16dp card holds 10dp rows and inputs, so the inner corner is always tighter than the surface around it.
+- Resting cards use a 12dp radius. Controls within them use 10dp. Prefer simple rules when adjacent items have the same actions and importance.
 - Depth comes from three tiers (`C1Depth`): Flat (hairline), Raised (resting cards), Floating (palette, menus, hero). Shadows are soft and tinted with `onBackground`, never neutral grey. Tonal surface steps and 1dp borders still do most of the work.
 - Interactive targets should be at least 48dp high and have clear spacing.
 
@@ -123,7 +123,7 @@ Primary bottom navigation remains **Home / Attendance / Timetable / Notices / Mo
 - **Account:** Profile, Settings, Privacy Policy, Sign out.
 - **Administration:** admin and super-admin destinations remain visible only to authorised roles. Never expose privileged controls to students.
 
-Home starts with the next class and the day strip. Show the priority notice once, then the agenda, other notices, attendance and study shortcuts.
+Home starts with the next class and the day strip. Show the priority notice once, then attendance and study shortcuts, the agenda and remaining notices.
 
 ## Settings behaviour
 - Preserve the existing theme preference and light and dark color pairs.
@@ -158,8 +158,8 @@ A setting is not a setting unless it changes app behaviour and survives process 
 Preserve package `in.campusone.app`, Supabase auth and RLS, role enforcement, existing repositories/ViewModels, FCM, WorkManager, Room and storage contracts. Keep privileged actions server-authorised. Do not add mock production data or unnecessary dependencies. The release certificate is fixed at `50:34:1B:DA:AE:1E:1C:FC:C7:E2:68:93:D3:CF:8A:1F:7A:FC:35:A2`; the release pipeline and secrets are immutable.
 
 ## Adaptive navigation
-- Phones below 600dp use `C1BottomBar`. Show the short caption through 1.3× font scale and use icons above it. Keep the full localized name, selected tab and exact unread count in semantics. The same rule applies to rail semantics. Calculate the rail indicator position from the measured heights of all preceding labels.
-- Tablets and foldables (>= 600dp): `C1NavRail` (88dp) with the same destinations, pill language and badges, brand tile on top, search entry above the tabs. The content column keeps its 1120dp max width.
+- Phones below 600dp use `C1BottomBar`. Measure localized captions at the current font scale. If all five fit, give each at least 48dp plus its share of spare space. Otherwise show the active label below the icon row. Keep the full name, selection and exact unread count in semantics.
+- From 600dp use `C1NavRail` with the brand, search and the same destinations and badges. Derive the indicator position from measured label heights. Read the available content width after the rail and page margins.
 
 ## Command palette
 - Header search icon (phones) or Ctrl+K / Ctrl+/ (keyboard) opens a quick-jump palette, `C1CommandPalette`, for student-level destinations only. Admin routes are never listed.
@@ -167,25 +167,25 @@ Preserve package `in.campusone.app`, Supabase auth and RLS, role enforcement, ex
 - Filtering matches command title, English `keywords` and group name so localized group labels stay searchable. Command rows are single merged button targets with a 52dp minimum height.
 - New destinations are added in `C1AppCommands.kt` with en + hi strings and English `keywords`. Include the More hub tab as `tab_more` (`MenuBook`).
 
-## More hub (finder, not poster)
-Order: profile strip (one row) → search entry (opens the command palette) → Study group → Campus group → Account group → role-gated Administration. Study and Campus use compact rows inside a single surface for each group; counts remain visible via plurals. One tint per group (brand foreground for Study, teal for Campus). No ALL-CAPS labels, no nested cards. Timetable and Attendance are not repeated here; they are bottom tabs.
+## More
+Show the profile once, followed by quick search, Study, Campus, Account and permitted staff tools. Align counts across rows and move them beneath long labels when type is large. Keep the header clear of duplicate profile and search buttons on this page.
 
 ## Balanced Futurism (visual direction, locked)
-Premium minimalism first. Light is the default. Verify the night palette as well. Brand identity (Evergreen, Manrope/Inter, C mark) is unchanged. Flat solid background, moderate depth, solid surfaces. Liquid glass is reserved for the floating bottom bar; everything else is solid. Futuristic but not overwhelming; animated but performance-conscious.
+Keep Evergreen, Manrope, Inter and the C mark. Lead with one high-contrast task. Use the colour of the page for lists and a quiet solid surface for related actions. Verify the night palette too.
 
 | Layer | Implementation | Where it is allowed |
 |---|---|---|
 | Background | `Modifier.c1ScreenBackground()` in `theme/Atmosphere.kt` | Root of every full screen. Solid `colorScheme.background`; no gradients, washes or translucent layers |
-| Liquid glass | `C1GlassSurface` + `C1GlassVariant` in `theme/Glass.kt` | Floating bottom bar only. Command palette, sheets, dialogs, pills and illustrations use solid `Surface` + `C1Depth`. Not list rows, not forms |
+| Surfaces | Material theme and `C1Depth` | Use solid fills for bottom navigation, command palette, sheets, dialogs and rows. |
 | Depth tiers | `C1Depth` / `c1Depth` | Solid cards (Raised), floating layers (Floating) |
-| Spatial navigation | Floating glass `C1BottomBar` (phones), `C1NavRail` (tablets) | App shell |
+| Navigation | `C1BottomBar` and `C1NavRail` | A 4dp moving edge marks the current destination. |
 | Micro-3D | `Modifier.c1Tilt()` | Optional for a single hero. The academic timeline stays still for reading. |
 | Scroll depth | `Modifier.c1ScrollParallax(listState, itemIndex)` | Hero items only |
-| Motion typography | `C1RollingNumber` | Use for secondary changes only. Show the actual attendance number immediately. Only the ring animates. |
+| Motion typography | `C1RollingNumber` | Show the attendance value immediately. Animate the progress scale on subsequent changes. |
 | Organic shape | `C1BlobShape` | Illustrations and one hero accent. Never buttons or inputs |
 | Illustrations | `C1EmptyIllustration` (inside `C1EmptyState`) | Static empty states |
 
-Budgets: no blur or `RenderEffect` on scrolling content; at most one tilt surface and one idle loop per screen; every effect checks `LocalReducedMotion`; glass relies on the solid background, not backdrop blur. Test on a 2 GB RAM Android 8 device profile.
+Keep blur and idle animation off scrolling surfaces. Respect `LocalReducedMotion` and check the lowest supported Android 8 profile.
 
 ## Attendance
 Hierarchy: overall standing -> today (check-in) -> unmarked past classes -> subjects -> insights.
@@ -200,7 +200,7 @@ One record per class (slot key `tHHmm`). Tapping the selected status clears it. 
 
 ## Notice and notification surfaces
 - Notice feed: visible All / Pinned / Unread / Official / Saved filters; pinned group before the chronological remainder. The Saved filter reads `saved_notice_ids` from DataStore (no Room migration) and shows bookmarked notices with the same card toggle.
-- Feed grouping: pinned first, then Today / This week / Earlier date-group headers. Cards keep always-bold titles in every state; read state is conveyed by surface/border/depth plus `stateDescription`. Each card offers a bookmark toggle with localized save/remove label.
+- Show a pinned group, then dated groups with thin rules. Use a visible unread label and expose read state to assistive technology. Keep the bookmark separate from the row action. The body opens detail. The PDF row starts the download in the reader and offers a retry on failure.
 - Notice detail: original content first, then intentional in-app PDF loading, retry and the existing original HTTPS link when available. Actions: bookmark toggle, share (`ACTION_SEND`) and mark unread (deletes local read state and syncs it). Do not present the ingestion timestamp as an official revision. In large and expanded windows, keep the list beside the reader if at least 736dp remains after navigation and font scale is at most 1.3×. Otherwise share bounds with the compact list when possible. Preserve search and scroll on return.
 - Notification inbox: grouped chronological rows, one accessible mark-all-read action, type label, date, real title/body and explicit unread state. Refresh uses Room data when available, with a cached-data warning after failure.
 - Bell count follows the current account on primary headers; system notifications use the existing app mark and Evergreen accent, expanded message, localized category/action and private lock-screen preview. Android controls visibility, channel settings and heads-up placement.
@@ -210,8 +210,8 @@ One record per class (slot key `tHHmm`). Tapping the selected status clears it. 
 
 - Use the identity header, local date, greeting and section. The class heading opens the timetable. Show the campus countdown for today unless the start changed. The separate day strip expands in place. A future weekday belongs to the next class. Missing data keeps the surface neutral.
 - Show `C1FreshnessNote` on Home, Notice Board and Timetable using the persisted last successful sync timestamp; the Home header keeps it quiet beneath the title row.
-- Home and Today share a duration-based timeline with a text count of completed classes. A completed time slot says nothing about attendance. Use static status labels and animate minute changes only when motion is enabled. Read the campus clock at minute boundaries. Disable spatial motion and size transitions in reduced motion mode.
-- Today puts the class list before reminders. Align start and end times in the leading column, stack for larger type, and reserve the solid primary fill for the ongoing class. Use an outlined card for the upcoming class. Use the remaining grid width divided by the font scale, with a minimum scale of one. Show a single column under 320dp, two under 640dp and three above that. Keep calendar navigation immediate when motion is disabled.
+- Home and Today share a timeline scaled by class duration. Exclude cancelled periods. Hide the scale if a delay makes an end time uncertain and keep the individual rows. Read the campus clock at minute boundaries. Completed periods describe the timetable only.
+- The five timetable modes wrap in the header when the current font demands it. Today puts the class list before reminders. Align start and end times in the leading column, stack for larger type, and reserve the solid primary fill for the ongoing class. Use an outlined card for the upcoming class. Use the remaining grid width divided by the font scale, with a minimum scale of one. Show a single column under 320dp, two under 640dp and three above that. Keep calendar navigation immediate when motion is disabled.
 - Attendance opens at the saved value. Animate subsequent changes only. Surface the target and the number of classes the student can miss or needs to attend. With no history, offer guidance instead of a zero reading.
 - Use the same wrapping unread, category, pin and priority labels on Home and the notice board. Keep the full preview and attachment context on the board. Filters expose their selected state to accessibility services.
 
@@ -224,8 +224,8 @@ One record per class (slot key `tHHmm`). Tapping the selected status clears it. 
 
 ## Home section colors
 
-Use solid Evergreen for the next-class hero when a class is available. Keep attendance, notices, agenda and campus event cards on the theme surface with subtle borders. Use neutral icon wells and text for secondary actions. Reserve Evergreen containers for the live class and selected controls. Keep attendance health, overdue dates and notice priority in their existing semantic colors. Apply the same hierarchy in light and dark themes.
+Use solid Evergreen for the featured class. Keep other surfaces neutral except for the existing meanings of notice priority, attendance health and overdue dates. Pair each state with text.
 
 ## Home layout
 
-Keep the existing header and a compact, expandable day strip. The first two agenda entries should avoid repeating the featured class. Show one priority notice below the class, then group remaining notices with a visible retry for cached data. Keep attendance and study links on one neutral surface. Move long labels to rows. Pair the agenda and announcements when at least 624dp remains after navigation and margins and font scale is at most 1.3×.
+On phones use the reading order above. With at least 624dp inside a non-compact content area and font scale up to 1.3×, place attendance and study shortcuts beside the featured period and priority notice. Put the agenda beside other announcements when both exist. Cached data stays visible with retry.
