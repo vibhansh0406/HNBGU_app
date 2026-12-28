@@ -137,11 +137,9 @@ import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.theme.extendedColors
 import `in`.campusone.app.ui.viewmodel.CoreUiState
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.util.Date
 import java.util.Locale
 
 private enum class NoticeFilter { ALL, UNREAD, SAVED }
@@ -447,7 +445,7 @@ internal fun NoticeBoardContent(
                             }
                             if (displayedNotices.isEmpty()) item {
                                 val filtered = uiState.notices.isNotEmpty()
-                                val noMatchMessage = if (filter == NoticeFilter.SAVED && query.isBlank() && selectedCategory == null) {
+                                val noMatchMessage = if (filter == NoticeFilter.SAVED && query.isBlank() && selectedCategory == null && !officialOnly && !pinnedOnly) {
                                     R.string.notices_saved_empty_hint
                                 } else {
                                     R.string.notices_none_match_hint
@@ -1126,7 +1124,7 @@ private fun PostNoticeDialog(
 
     var step by remember { mutableIntStateOf(0) }
     val colors = MaterialTheme.colorScheme
-    val previous: () -> Unit = { if (step == 0) onDismiss() else step = 0 }
+    val previous: () -> Unit = { if (step == 0) onDismiss() else { step = 0 } }
     androidx.compose.ui.window.Dialog(
         onDismissRequest = previous,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
@@ -1335,7 +1333,8 @@ private fun openUrl(context: Context, url: String): Boolean = runCatching {
 }.getOrDefault(false)
 
 private fun formatNoticeDate(millis: Long): String =
-    SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault()).format(Date(millis))
+    Instant.ofEpochMilli(millis).atZone(HOME_CAMPUS_ZONE)
+        .format(java.time.format.DateTimeFormatter.ofPattern("dd MMM, hh:mm a", Locale.getDefault()))
 
 @Composable
 private fun noticeCategoryLabel(category: String): String = when (category) {

@@ -41,12 +41,10 @@ import `in`.campusone.app.ui.motion.LocalReducedMotion
 import `in`.campusone.app.ui.navigation.MoreSubScreen
 import `in`.campusone.app.ui.theme.*
 import `in`.campusone.app.ui.viewmodel.CoreUiState
-import java.text.SimpleDateFormat
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
-import java.util.Date
 import kotlinx.coroutines.delay
 
 internal val HOME_CAMPUS_ZONE: ZoneId = ZoneId.of("Asia/Kolkata")
@@ -95,8 +93,8 @@ fun HomeScreen(
     var focus by rememberSaveable(profile.uid, profile.sectionKey) { mutableIntStateOf(0) }
     val selected = today.plusDays(offset.toLong())
     val locale = LocalConfiguration.current.locales[0]
-    val plan = remember(profile, uiState.allTimetableSlots, uiState.todayClassStatuses, assignments, exams, now) {
-        HomePlan.build(profile, uiState.allTimetableSlots, assignments, exams, now, uiState.todayClassStatuses)
+    val plan = remember(profile, uiState.allTimetableSlots, uiState.todayClassStatuses, now) {
+        HomePlan.build(profile, uiState.allTimetableSlots, emptyList(), emptyList(), now, uiState.todayClassStatuses)
     }
     val tasks = remember(profile, assignments, exams, today) {
         SmartAgenda.build(profile, emptyList(), assignments, exams, now, preview = false)
@@ -158,7 +156,7 @@ fun HomeScreen(
                     if (uiState.isLoading && uiState.allTimetableSlots.isEmpty()) C1SkeletonRows(rows = 3)
                     else if (periods.isEmpty()) {
                         C1EmptyState(Icons.Default.DateRange, stringResource(R.string.river_empty_day),
-                            stringResource(if (uiState.allTimetableSlots.isEmpty()) R.string.day_timetable_missing else R.string.river_week),
+                            stringResource(if (uiState.allTimetableSlots.isEmpty()) R.string.day_timetable_missing else R.string.timetable_day_empty_hint),
                             compact = true, actionLabel = stringResource(R.string.timetable_title), onAction = { onOpenDay(selected.toEpochDay()) })
                     } else {
                         DayItinerary(periods, date == today, plan.next, uiState.todayClassStatuses) { onOpenDay(date.toEpochDay()) }
@@ -199,7 +197,7 @@ fun HomeScreen(
         Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
             register()
             StudyShortcuts(onOpenMore)
-            if (uiState.notices.none { it.id == priority?.id } || uiState.notices.any { it.id != priority?.id && !it.isHidden } || dataRefreshError) {
+            if (priority == null || uiState.notices.any { it.id != priority.id && !it.isHidden } || dataRefreshError) {
                 AnnouncementsSection(uiState, dataRefreshError, onOpenNotice, onOpenNotices, onRetryRefresh, priority?.id)
             }
             if (events.isNotEmpty()) CampusBuzzSection(events) { onOpenMore(MoreSubScreen.EVENTS_CLUBS) }
@@ -363,11 +361,11 @@ private fun CampusBuzzSection(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
                 ) {
-                    val date = Date(event.eventEpochMillis)
+                    val date = java.time.Instant.ofEpochMilli(event.eventEpochMillis).atZone(HOME_CAMPUS_ZONE)
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(SimpleDateFormat("d", locale).format(date),
+                        Text(date.format(DateTimeFormatter.ofPattern("d", locale)),
                             style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
-                        Text(SimpleDateFormat("MMM", locale).format(date),
+                        Text(date.format(DateTimeFormatter.ofPattern("MMM", locale)),
                             style = MaterialTheme.typography.labelMedium, color = palette.ink)
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
@@ -569,7 +567,8 @@ private fun NoticePreview(
 ) {
     val locale = LocalConfiguration.current.locales[0]
     val date = remember(locale, notice.createdAtMillis) {
-        SimpleDateFormat("d MMM", locale).format(Date(notice.createdAtMillis))
+        java.time.Instant.ofEpochMilli(notice.createdAtMillis).atZone(HOME_CAMPUS_ZONE)
+            .format(DateTimeFormatter.ofPattern("d MMM", locale))
     }
     Column(
         modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { onOpenNotice(notice.id) }

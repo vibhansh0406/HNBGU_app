@@ -1646,8 +1646,7 @@ private fun UploadStudyResourceDialog(
                         uploadAudience
                     )
                 },
-                enabled = title.isNotBlank() && subjectId.isNotBlank() && subjectName.isNotBlank() &&
-                    yearInput.length == 4 && examYear > 0 && hasFile && !isOverLimit && (!isScopedModerator || (selectedSemesters.isNotEmpty() && selectedSections.isNotEmpty() && uploadAudience?.canBePublishedBy(profile) == true))
+                enabled = title.isNotBlank() && yearInput.length == 4 && examYear > 0 && hasFile && !isOverLimit && (!isScopedModerator || (selectedSemesters.isNotEmpty() && selectedSections.isNotEmpty() && uploadAudience?.canBePublishedBy(profile) == true))
             )
         },
         dismissButton = {
