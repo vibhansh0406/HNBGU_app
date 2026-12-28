@@ -155,31 +155,18 @@ fun OnboardingScreen(
                     .padding(horizontal = C1Spacing.lg)
                     .padding(top = C1Spacing.md)
             ) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier.size(36.dp).clip(C1Radius.md).background(CampusOneBrandGreen),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Image(
-                            painter = painterResource(R.drawable.ic_campusone_c_mark),
-                            contentDescription = "CampusOne",
-                            modifier = Modifier.size(24.dp),
-                            colorFilter = ColorFilter.tint(Color.White)
-                        )
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
+                    CampusMark(36.dp)
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.onboarding_step_of, step + 1, 2),
+                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                        Text(stringResource(if (step == 0) R.string.onboarding_your_campus else R.string.onboarding_your_class),
+                            style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                     }
-                    Spacer(Modifier.width(C1Spacing.md))
-                    Text(
-                        stringResource(if (step == 0) R.string.onboarding_your_campus else R.string.onboarding_your_class),
-                        style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f)
-                    )
-                    Text(
-                        stringResource(R.string.onboarding_step_of, step + 1, 2),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
                 Spacer(Modifier.height(C1Spacing.md))
-                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(3.dp))
             }
 
             AnimatedContent(
@@ -196,6 +183,8 @@ fun OnboardingScreen(
                 ) {
                     when (currentStep) {
                         0 -> {
+                            if (!short) Valley(Modifier.widthIn(max = 360.dp).align(Alignment.CenterHorizontally))
+                            Spacer(Modifier.height(C1Spacing.md))
                             StepHeading(
                                 title = stringResource(R.string.onboarding_verify_title),
                                 subtitle = stringResource(R.string.onboarding_verify_subtitle)
@@ -227,18 +216,23 @@ fun OnboardingScreen(
                             Spacer(Modifier.height(C1Spacing.xl))
                             FieldLabel(stringResource(R.string.onboarding_select_campus))
                             Spacer(Modifier.height(C1Spacing.sm))
-                            Column(Modifier.selectableGroup()) {
-                                campuses.forEachIndexed { index, campus ->
-                                    if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                                    CampusOption(
-                                        title = campus,
-                                        subtitle = stringResource(
-                                            if (campus.contains("Birla")) R.string.onboarding_campus_main
-                                            else R.string.onboarding_campus_chauras
-                                        ),
+                            BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup()) {
+                                val choice: @Composable (String) -> Unit = { campus ->
+                                    CampusOption(title = campus,
+                                        subtitle = stringResource(if (campus.contains("Birla")) R.string.onboarding_campus_main
+                                            else R.string.onboarding_campus_chauras),
                                         selected = selectedCampus == campus,
-                                        onClick = { selectedCampus = campus }
-                                    )
+                                        onClick = { selectedCampus = campus })
+                                }
+                                if (maxWidth / androidx.compose.ui.platform.LocalDensity.current.fontScale >= 320.dp &&
+                                    campuses.size == 2) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                                        campuses.forEach { campus -> Box(Modifier.weight(1f)) { choice(campus) } }
+                                    }
+                                } else {
+                                    Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                                        campuses.forEach { choice(it) }
+                                    }
                                 }
                             }
                             Spacer(Modifier.height(C1Spacing.lg))
@@ -517,21 +511,19 @@ private fun CampusOption(
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 68.dp)
-            .c1FocusRing(C1Radius.control)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(vertical = C1Spacing.md),
-        horizontalArrangement = Arrangement.spacedBy(C1Spacing.md),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium,
-                color = if (selected) extendedColors.brandForeground else MaterialTheme.colorScheme.onSurface)
-            Text(subtitle, style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val scheme = MaterialTheme.colorScheme
+    val ink = if (selected) scheme.onPrimaryContainer else scheme.onSurface
+    Column(Modifier.fillMaxWidth().clip(C1Radius.md)
+        .background(if (selected) scheme.primaryContainer else scheme.surfaceVariant)
+        .c1FocusRing(C1Radius.md)
+        .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+        .padding(C1Spacing.md), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                color = ink, modifier = Modifier.weight(1f))
+            RadioButton(selected = selected, onClick = null)
         }
-        RadioButton(selected = selected, onClick = null, modifier = Modifier.padding(end = C1Spacing.sm))
+        Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = ink)
     }
 }
 

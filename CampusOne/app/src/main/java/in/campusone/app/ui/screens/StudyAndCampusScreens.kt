@@ -1,5 +1,8 @@
 package `in`.campusone.app.ui.screens
 
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.foundation.clickable
 import `in`.campusone.app.ui.viewmodel.CoreUiState
 import `in`.campusone.app.ui.theme.c1ScreenBackground
 import androidx.compose.material.icons.filled.Quiz
@@ -240,205 +243,184 @@ internal fun MoreIndex(
     val profile = coreState.profile
     val pending = uiState.assignments.count { !it.isCompleted && it.isAddedToPersonalList }
     val pageInset = C1Spacing.pagePadding(ws)
+    var page by rememberSaveable(profile.uid) { mutableIntStateOf(0) }
+    val scroll = androidx.compose.foundation.lazy.rememberLazyListState()
+    val palette = LocalOpenCommandPalette.current
+    val colors = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    val detail = listOfNotNull(profile.courseName.takeIf(String::isNotBlank),
+        profile.semester.takeIf { it > 0 }?.let { stringResource(R.string.cal_semester, it) },
+        profile.section.takeIf(String::isNotBlank)?.let { stringResource(R.string.home_profile_section, it) })
+        .joinToString(" · ")
     Column(Modifier.fillMaxSize().c1ScreenBackground(), horizontalAlignment = Alignment.CenterHorizontally) {
-        FlagshipAppHeader(
-            campusName = profile.collegeName,
-            userName = profile.name,
-            avatarUrl = coreState.avatarUrl,
-            onNotifications = { onNavigate(MoreSubScreen.NOTIFICATIONS) },
-            onProfile = { onNavigate(MoreSubScreen.PROFILE) },
-            showSearch = false,
-            showProfile = false
-        )
-        LazyColumn(
-            modifier = Modifier
-                .weight(1f)
-                .widthIn(max = C1MaxContentWidth(ws)).fillMaxWidth()
-                .padding(horizontal = pageInset),
-            contentPadding = PaddingValues(top = C1Spacing.lg, bottom = C1Spacing.xl),
-            verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
-        ) {
-            // ===== Identity =====
-            item {
-                HubProfileStrip(
-                    name = profile.name.ifBlank { stringResource(R.string.hub_greeting_default) },
-                    detail = listOfNotNull(
-                        profile.courseName.takeIf(String::isNotBlank),
-                        profile.semester.takeIf { it > 0 }?.let { stringResource(R.string.cal_semester, it) },
-                        profile.section.takeIf(String::isNotBlank)?.let { stringResource(R.string.home_profile_section, it) }
-                    ).joinToString(" · "),
-                    avatar = {
-                        C1Avatar(
-                            name = profile.name,
-                            size = 48.dp,
-                            imageUrl = coreState.avatarUrl,
-                            fontSize = 20
-                        )
-                    },
-                    onClick = { onNavigate(MoreSubScreen.PROFILE) }
-                )
-            }
-
-            // ===== One search entry for everything =====
-            item {
-                val openPalette = LocalOpenCommandPalette.current
-                if (openPalette != null) {
-                    HubSearchEntry(hint = stringResource(R.string.hub_search_hint), onClick = openPalette)
+        FlagshipAppHeader(profile.collegeName, profile.name, coreState.avatarUrl,
+            { onNavigate(MoreSubScreen.NOTIFICATIONS) }, { onNavigate(MoreSubScreen.PROFILE) },
+            collapsedTitle = stringResource(R.string.river_my_campus), showProfile = false, showSearch = false)
+        LazyColumn(state = scroll, modifier = Modifier.weight(1f).widthIn(max = C1MaxContentWidth(ws)).fillMaxWidth(),
+            contentPadding = PaddingValues(start = pageInset, end = pageInset, top = C1Spacing.md, bottom = C1Spacing.xxl),
+            verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
+            item("identity") {
+                Row(Modifier.fillMaxWidth().clip(C1Radius.md).clickable(role = Role.Button) {
+                    onNavigate(MoreSubScreen.PROFILE)
+                }.padding(vertical = C1Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
+                    C1Avatar(name = profile.name, size = 64.dp, imageUrl = coreState.avatarUrl, fontSize = 24)
+                    Column(Modifier.weight(1f)) {
+                        Text(profile.name.ifBlank { stringResource(R.string.hub_greeting_default) },
+                            style = type.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+                        Text(listOf(detail, profile.collegeName).filter(String::isNotBlank).joinToString("\n"),
+                            style = type.bodyMedium, color = colors.onSurfaceVariant)
+                    }
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = colors.primary)
                 }
             }
-
-            item(key = "study-campus") {
-                // Logical order and item identity stay the same across a window resize.
-                BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    val study: @Composable () -> Unit = {
-                        C1SectionHeader(title = stringResource(R.string.cmd_group_study))
-                        HubFeatureGroup(
-                            tint = extendedColors.brandForeground,
-                            items = listOf(
-                                HubTileItem(
-                                    title = stringResource(R.string.notes_pyq),
-                                    subtitle = pluralStringResource(R.plurals.hub_tile_files, uiState.resources.size, uiState.resources.size),
-                                    icon = Icons.Default.Description
-                                ) { onNavigate(MoreSubScreen.NOTES_PYQ) },
-                                HubTileItem(
-                                    title = stringResource(R.string.assignments_title),
-                                    subtitle = pluralStringResource(R.plurals.hub_tile_pending, pending, pending),
-                                    icon = Icons.Default.Assignment
-                                ) { onNavigate(MoreSubScreen.ASSIGNMENTS) },
-                                HubTileItem(
-                                    title = stringResource(R.string.cmd_exams),
-                                    subtitle = pluralStringResource(R.plurals.hub_tile_exams, uiState.exams.size, uiState.exams.size),
-                                    icon = Icons.Default.Quiz
-                                ) { onNavigate(MoreSubScreen.EXAMS_SYLLABUS) }
-                            )
-                        )
-                    }
-                    val campus: @Composable () -> Unit = {
-                        C1SectionHeader(title = stringResource(R.string.cmd_group_campus))
-                        HubFeatureGroup(
-                            tint = MaterialTheme.colorScheme.secondary,
-                            items = listOf(
-                                HubTileItem(
-                                    title = stringResource(R.string.events_clubs),
-                                    subtitle = pluralStringResource(R.plurals.hub_tile_events, uiState.events.size, uiState.events.size),
-                                    icon = Icons.Default.Event
-                                ) { onNavigate(MoreSubScreen.EVENTS_CLUBS) },
-                                HubTileItem(
-                                    title = stringResource(R.string.cmd_lostfound),
-                                    subtitle = pluralStringResource(R.plurals.hub_tile_active, uiState.lostFoundItems.size, uiState.lostFoundItems.size),
-                                    icon = Icons.Default.Search
-                                ) { onNavigate(MoreSubScreen.LOST_FOUND) },
-                                HubTileItem(
-                                    title = stringResource(R.string.cmd_directory),
-                                    subtitle = pluralStringResource(R.plurals.hub_tile_contacts, uiState.directoryContacts.size, uiState.directoryContacts.size),
-                                    icon = Icons.Default.Contacts
-                                ) { onNavigate(MoreSubScreen.DIRECTORY) }
-                            )
-                        )
-                    }
-                    val rhythm = Arrangement.spacedBy(C1Spacing.xs)
-                    if (maxWidth >= 612.dp && LocalDensity.current.fontScale <= 1.3f) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.xl)) {
-                            Column(Modifier.weight(1f), verticalArrangement = rhythm) { study() }
-                            Column(Modifier.weight(1f), verticalArrangement = rhythm) { campus() }
-                        }
-                    } else {
-                        Column(verticalArrangement = rhythm) {
-                            study()
-                            Spacer(Modifier.height(C1Spacing.lg))
-                            campus()
-                        }
-                    }
-                }
+            if (palette != null) item("search") {
+                HubSearchEntry(hint = stringResource(R.string.hub_search_hint), onClick = palette)
             }
-
-            // ===== Account =====
-            item { C1SectionHeader(title = stringResource(R.string.hub_account)) }
-            item {
-                HubGroupCard(
-                    rows = listOf(
-                        HubRowItem(
-                            title = stringResource(R.string.hub_settings_title),
-                            subtitle = stringResource(R.string.hub_settings_subtitle),
-                            icon = Icons.Default.Settings,
-                            onClick = { onNavigate(MoreSubScreen.SETTINGS) }
-                        ),
-                        HubRowItem(
-                            title = stringResource(R.string.privacy_policy),
-                            icon = Icons.Default.PrivacyTip,
-                            onClick = { onNavigate(MoreSubScreen.PRIVACY_POLICY) }
-                        ),
-                        HubRowItem(
-                            title = stringResource(R.string.hub_sign_out_title),
-                            icon = Icons.Default.Logout,
-                            tint = MaterialTheme.colorScheme.error,
-                            onClick = onRequestSignOut
-                        )
+            item("sections") {
+                PageSwitch(listOf(stringResource(R.string.cmd_group_study),
+                    stringResource(R.string.cmd_group_campus), stringResource(R.string.river_account)), page) { page = it }
+            }
+            if (page != 2) {
+                item("destinations_" + page) {
+                    val entries = if (page == 0) listOf(
+                            HubTileItem(
+                                title = stringResource(R.string.notes_pyq),
+                                subtitle = pluralStringResource(R.plurals.hub_tile_files, uiState.resources.size, uiState.resources.size),
+                                icon = Icons.Default.Description
+                            ) { onNavigate(MoreSubScreen.NOTES_PYQ) },
+                            HubTileItem(
+                                title = stringResource(R.string.assignments_title),
+                                subtitle = pluralStringResource(R.plurals.hub_tile_pending, pending, pending),
+                                icon = Icons.Default.Assignment
+                            ) { onNavigate(MoreSubScreen.ASSIGNMENTS) },
+                            HubTileItem(
+                                title = stringResource(R.string.cmd_exams),
+                                subtitle = pluralStringResource(R.plurals.hub_tile_exams, uiState.exams.size, uiState.exams.size),
+                                icon = Icons.Default.Quiz
+                            ) { onNavigate(MoreSubScreen.EXAMS_SYLLABUS) }
+                    ) else listOf(
+                            HubTileItem(
+                                title = stringResource(R.string.events_clubs),
+                                subtitle = pluralStringResource(R.plurals.hub_tile_events, uiState.events.size, uiState.events.size),
+                                icon = Icons.Default.Event
+                            ) { onNavigate(MoreSubScreen.EVENTS_CLUBS) },
+                            HubTileItem(
+                                title = stringResource(R.string.cmd_lostfound),
+                                subtitle = pluralStringResource(R.plurals.hub_tile_active, uiState.lostFoundItems.size, uiState.lostFoundItems.size),
+                                icon = Icons.Default.Search
+                            ) { onNavigate(MoreSubScreen.LOST_FOUND) },
+                            HubTileItem(
+                                title = stringResource(R.string.cmd_directory),
+                                subtitle = pluralStringResource(R.plurals.hub_tile_contacts, uiState.directoryContacts.size, uiState.directoryContacts.size),
+                                icon = Icons.Default.Contacts
+                            ) { onNavigate(MoreSubScreen.DIRECTORY) }
                     )
-                )
-            }
-
-            // ===== Administration (authorized users only) =====
-            if (isSuperAdmin || isAdminOrStaff) {
-                item {
-                    C1SectionHeader(
-                        title = stringResource(R.string.hub_administration_title),
-                        actionLabel = null,
-                        onAction = null
-                    )
-                }
-                item {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
-                    ) {
-                        if (isSuperAdmin) {
-                            HubListRow(
-                                title = stringResource(R.string.owner_title),
-                                subtitle = stringResource(R.string.hub_superadmin_sub),
-                                icon = Icons.Default.Shield,
-                                iconColor = MaterialTheme.colorScheme.error,
-                                onClick = {
-                                    onEnterPortal(MoreSubScreen.SUPER_ADMIN)
+                    Column(Modifier.fillMaxWidth()) {
+                        entries.forEachIndexed { index, entry ->
+                            if (index != 0) HorizontalDivider(color = colors.outlineVariant)
+                            Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = entry.onClick)
+                                .heightIn(min = 84.dp).padding(vertical = C1Spacing.md),
+                                horizontalArrangement = Arrangement.spacedBy(C1Spacing.lg),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Icon(entry.icon, null, tint = colors.primary, modifier = Modifier.size(28.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(entry.title, style = type.titleLarge, fontWeight = FontWeight.SemiBold)
+                                    Text(entry.subtitle, style = type.bodyMedium, color = colors.onSurfaceVariant)
                                 }
-                            )
-                        }
-                        if (isAdminOrStaff) {
-                            HubListRow(
-                                title = stringResource(R.string.admin_panel),
-                                subtitle = stringResource(R.string.hub_admin_sub),
-                                icon = Icons.Default.School,
-                                iconColor = MaterialTheme.colorScheme.secondary,
-                                onClick = {
-                                    onEnterPortal(MoreSubScreen.ADMIN_PANEL)
-                                }
-                            )
+                                Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = colors.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp))
+                            }
                         }
                     }
                 }
-            }
+            } else {
+                // ===== Administration (authorized users only) =====
+                if (isSuperAdmin || isAdminOrStaff) {
+                    item {
+                        C1SectionHeader(
+                            title = stringResource(R.string.hub_administration_title),
+                            actionLabel = null,
+                            onAction = null
+                        )
+                    }
+                    item {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
+                        ) {
+                            if (isSuperAdmin) {
+                                HubListRow(
+                                    title = stringResource(R.string.owner_title),
+                                    subtitle = stringResource(R.string.hub_superadmin_sub),
+                                    icon = Icons.Default.Shield,
+                                    iconColor = MaterialTheme.colorScheme.error,
+                                    onClick = {
+                                        onEnterPortal(MoreSubScreen.SUPER_ADMIN)
+                                    }
+                                )
+                            }
+                            if (isAdminOrStaff) {
+                                HubListRow(
+                                    title = stringResource(R.string.admin_panel),
+                                    subtitle = stringResource(R.string.hub_admin_sub),
+                                    icon = Icons.Default.School,
+                                    iconColor = MaterialTheme.colorScheme.secondary,
+                                    onClick = {
+                                        onEnterPortal(MoreSubScreen.ADMIN_PANEL)
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
 
-            // ===== Role Request (students only) =====
-            if (uiState.profile.role == UserRole.STUDENT) {
+                // ===== Role Request (students only) =====
+                if (uiState.profile.role == UserRole.STUDENT) {
+                    item {
+                        C1SectionHeader(
+                            title = stringResource(R.string.hub_role_requests_title),
+                            actionLabel = null,
+                            onAction = null
+                        )
+                    }
+                    item {
+                        HubListRow(
+                            title = stringResource(R.string.hub_request_role_title),
+                            subtitle = stringResource(R.string.hub_role_sub),
+                            icon = Icons.Default.AccountCircle,
+                            iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            onClick = onRequestRole
+                        )
+                    }
+                }
+
+                item { C1SectionHeader(title = stringResource(R.string.hub_account)) }
                 item {
-                    C1SectionHeader(
-                        title = stringResource(R.string.hub_role_requests_title),
-                        actionLabel = null,
-                        onAction = null
+                    HubGroupCard(
+                        rows = listOf(
+                            HubRowItem(
+                                title = stringResource(R.string.hub_settings_title),
+                                subtitle = stringResource(R.string.hub_settings_subtitle),
+                                icon = Icons.Default.Settings,
+                                onClick = { onNavigate(MoreSubScreen.SETTINGS) }
+                            ),
+                            HubRowItem(
+                                title = stringResource(R.string.privacy_policy),
+                                icon = Icons.Default.PrivacyTip,
+                                onClick = { onNavigate(MoreSubScreen.PRIVACY_POLICY) }
+                            ),
+                            HubRowItem(
+                                title = stringResource(R.string.hub_sign_out_title),
+                                icon = Icons.Default.Logout,
+                                tint = MaterialTheme.colorScheme.error,
+                                onClick = onRequestSignOut
+                            )
+                        )
                     )
                 }
-                item {
-                    HubListRow(
-                        title = stringResource(R.string.hub_request_role_title),
-                        subtitle = stringResource(R.string.hub_role_sub),
-                        icon = Icons.Default.AccountCircle,
-                        iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        onClick = onRequestRole
-                    )
-                }
-            }
 
-            item { Spacer(modifier = Modifier.height(C1Spacing.md)) }
+            }
         }
     }
 }
@@ -448,6 +430,7 @@ private val requestableRoles = listOf(UserRole.CR)
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun MoreHubBody(
+    destinationState: androidx.compose.runtime.saveable.SaveableStateHolder,
     uiState: StudyAndCampusUiState,
     viewModel: StudyAndCampusViewModel,
     onSignOut: () -> Unit = {},
@@ -601,6 +584,7 @@ private fun MoreHubBody(
     }
 
     if (activeScreen == MoreSubScreen.HUB) {
+        destinationState.SaveableStateProvider("campusIndex") {
         MoreIndex(
             uiState = uiState,
             coreState = coreState,
@@ -614,6 +598,7 @@ private fun MoreHubBody(
             onRequestRole = { showRoleRequest = true },
             onRequestSignOut = { showLogoutConfirm = true }
         )
+        }
 
         if (showRoleRequest) {
             AlertDialog(
@@ -919,6 +904,7 @@ fun MoreHubScreen(
 ) {
     var activeScreen by rememberSaveable { mutableStateOf(MoreSubScreen.HUB) }
     val onNavigate = { screen: MoreSubScreen -> activeScreen = screen }
+    val destinations = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     LaunchedEffect(deepLink) {
         if (deepLink != null) {
             activeScreen = deepLink
@@ -936,6 +922,7 @@ fun MoreHubScreen(
         label = "moreHub"
     ) { screen ->
         MoreHubBody(
+            destinationState = destinations,
             activeScreen = screen,
             onNavigate = onNavigate,
             uiState = uiState,
@@ -1046,22 +1033,11 @@ fun NotesAndPyqScreen(
                         value = searchQuery, onValueChange = { searchQuery = it },
                         hint = stringResource(R.string.study_search_hint), onClear = { searchQuery = "" }
                     )
-                    C1SegmentedButton(
-                        selected = when (selectedSemesterFilter) {
-                            uiState.profile.semester -> 0
-                            0 -> 1
-                            else -> -1
-                        },
-                        labels = listOf(
-                            stringResource(R.string.daybook_study_semester, uiState.profile.semester),
-                            stringResource(R.string.daybook_study_semesters)
-                        ),
-                        onSelectionChange = { selectedSemesterFilter = if (it == 0) uiState.profile.semester else 0 },
-                        colors = C1SegmentedButtonColors(
-                            MaterialTheme.colorScheme.surface, extendedColors.brandForeground,
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    )
+                    PageSwitch(
+                        listOf(stringResource(R.string.daybook_study_semester, uiState.profile.semester),
+                            stringResource(R.string.daybook_study_semesters)),
+                        if (selectedSemesterFilter == uiState.profile.semester) 0 else 1
+                    ) { selectedSemesterFilter = if (it == 0) uiState.profile.semester else 0 }
                     // Category Filter Chips
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("ALL", "NOTES", "PYQ", "ASSIGNMENT", "OTHER").forEach { cat ->
@@ -1962,37 +1938,10 @@ fun AssignmentsScreen(
                 
                 .padding(pad)
         ) {
-            // Keep all four views one tap away; labels wrap when space is limited.
-            val tabLabels = listOf(
-                stringResource(R.string.tab_today), stringResource(R.string.tab_upcoming),
-                stringResource(R.string.tab_overdue), stringResource(R.string.tab_completed)
-            )
-            if (LocalDensity.current.fontScale > 1.2f || windowSize == `in`.campusone.app.ui.theme.C1WindowSize.COMPACT) {
-                Column(Modifier.fillMaxWidth().selectableGroup().padding(horizontal = C1Spacing.lg)) {
-                    tabLabels.chunked(2).forEachIndexed { group, labels ->
-                        Row(Modifier.fillMaxWidth()) {
-                            labels.forEachIndexed { offset, label ->
-                                val index = group * 2 + offset
-                                Tab(
-                                    selected = selectedTab == index, onClick = { selectedTab = index },
-                                    modifier = Modifier.weight(1f).heightIn(min = C1Height.touch)
-                                        .c1FocusRing(C1Radius.md)
-                                        .background(if (selectedTab == index) MaterialTheme.colorScheme.primaryContainer else Color.Transparent, C1Radius.md),
-                                    selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                ) { Text(label, Modifier.padding(vertical = C1Spacing.md), style = MaterialTheme.typography.labelLarge) }
-                            }
-                        }
-                    }
-                }
-            } else {
-                TabRow(selectedTabIndex = selectedTab) {
-                    tabLabels.forEachIndexed { index, label ->
-                        Tab(selected = selectedTab == index, onClick = { selectedTab = index }, text = { Text(label) })
-                    }
-                }
-            }
-
+            val tabs = listOf(stringResource(R.string.tab_today), stringResource(R.string.tab_upcoming),
+                stringResource(R.string.tab_overdue) + if (overdueCount == 0) "" else " · " + overdueCount,
+                stringResource(R.string.tab_completed))
+            PageSwitch(tabs, selectedTab, Modifier.padding(horizontal = C1Spacing.md)) { selectedTab = it }
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = C1Spacing.lg, end = C1Spacing.lg, top = C1Spacing.md, bottom = 96.dp),
@@ -2482,16 +2431,9 @@ fun ExamsAndSyllabusScreen(
         }
     ) { pad ->
         Column(modifier = Modifier.fillMaxSize().padding(pad)) {
-            C1SegmentedButton(
-                selected = selectedExamTab,
-                onSelectionChange = { selectedExamTab = it },
-                labels = listOf(stringResource(R.string.daybook_study_exam_tab), stringResource(R.string.daybook_study_syllabus_tab)),
-                modifier = Modifier.padding(horizontal = C1Spacing.lg),
-                colors = C1SegmentedButtonColors(
-                    MaterialTheme.colorScheme.surface, extendedColors.brandForeground,
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            )
+            PageSwitch(listOf(stringResource(R.string.daybook_study_exam_tab),
+                stringResource(R.string.daybook_study_syllabus_tab)), selectedExamTab,
+                Modifier.padding(horizontal = C1Spacing.lg)) { selectedExamTab = it }
             LazyColumn(
                 state = if (selectedExamTab == 0) examList else syllabusList,
                 modifier = Modifier.fillMaxSize(),

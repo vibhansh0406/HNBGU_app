@@ -37,4 +37,6 @@
     <string name="river_day">Day</string>
     <string name="river_month">Month</string>
     <string name="river_inbox">Inbox</string>
+    <string name="river_alerts">Alerts</string>
+    <string name="river_about">About</string>
 </resources>

@@ -37,4 +37,6 @@
     <string name="river_day">दिन</string>
     <string name="river_month">महीना</string>
     <string name="river_inbox">इनबॉक्स</string>
+    <string name="river_alerts">अलर्ट</string>
+    <string name="river_about">जानकारी</string>
 </resources>

@@ -1,5 +1,8 @@
 package `in`.campusone.app.ui.screens
 
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -38,7 +41,44 @@ internal fun PageSwitch(
     val colors = MaterialTheme.colorScheme
     val haptics = rememberC1Haptics()
     val duration = if (LocalReducedMotion.current) 0 else C1Motion.fastMillis
-    Row(modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup()) {
+    val useScrolling = labels.size > 3 || LocalDensity.current.fontScale > 1.3f
+    if (useScrolling) {
+        val scroll = rememberScrollState()
+        val positions = remember(labels.size) { mutableStateMapOf<Int, Pair<Int, Int>>() }
+        val cursor = positions[index]
+        LaunchedEffect(cursor, scroll.viewportSize) {
+            if (cursor != null && scroll.viewportSize > 0) {
+                val left = cursor.first
+                val right = left + cursor.second
+                val goal = when {
+                    left < scroll.value -> left
+                    right > scroll.value + scroll.viewportSize -> right - scroll.viewportSize
+                    else -> scroll.value
+                }.coerceIn(0, scroll.maxValue)
+                if (duration == 0) scroll.scrollTo(goal) else scroll.animateScrollTo(goal, tween(duration))
+            }
+        }
+        Row(modifier.fillMaxWidth().horizontalScroll(scroll).selectableGroup()) {
+            labels.forEachIndexed { i, label ->
+                val active = i == index
+                Box(Modifier.onPlaced { position ->
+                    positions[i] = position.positionInParent().x.toInt() to position.size.width
+                }.selectable(active, role = Role.Tab) {
+                    if (!active) { haptics.tick(); onSelect(i) }
+                }.heightIn(min = 52.dp).drawBehind {
+                    val stroke = if (active) 3.dp.toPx() else 1.dp.toPx()
+                    val y = size.height - stroke / 2
+                    drawLine(if (active) colors.primary else colors.outlineVariant,
+                        androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), stroke)
+                }.padding(horizontal = C1Spacing.md, vertical = C1Spacing.md), contentAlignment = Alignment.Center) {
+                    Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
+                        color = if (active) colors.primary else colors.onSurfaceVariant)
+                }
+            }
+        }
+        return
+    }
+    Row(modifier.fillMaxWidth().heightIn(min = 51.dp).height(IntrinsicSize.Min).selectableGroup()) {
         labels.forEachIndexed { i, label ->
             val active = i == index
             val line by animateColorAsState(

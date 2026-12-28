@@ -187,24 +187,10 @@ fun HubGroupCard(
     rows: List<HubRowItem>,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .c1Depth(C1Radius.card, C1Depth.Flat),
-        shape = C1Radius.card,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    ) {
-        Column {
-            rows.forEachIndexed { index, row ->
-                HubGroupRow(row)
-                if (index < rows.lastIndex) {
-                    HorizontalDivider(
-                        modifier = Modifier.padding(start = 52.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant
-                    )
-                }
-            }
+    Column(modifier.fillMaxWidth()) {
+        rows.forEachIndexed { index, row ->
+            if (index != 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            HubGroupRow(row)
         }
     }
 }
@@ -218,7 +204,7 @@ private fun HubGroupRow(row: HubRowItem) {
             .heightIn(min = 64.dp)
             .c1FocusRing(C1Radius.md)
             .clickable(role = Role.Button, onClick = row.onClick)
-            .padding(horizontal = C1Spacing.lg, vertical = C1Spacing.sm),
+            .padding(vertical = C1Spacing.md),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
     ) {

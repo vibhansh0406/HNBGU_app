@@ -143,237 +143,244 @@ fun SettingsScreen(
     )
 
     val pageInset = C1Spacing.pagePadding(LocalWindowSize.current)
-    Box(Modifier.fillMaxSize().c1ScreenBackground(), contentAlignment = Alignment.TopCenter) {
-        LazyColumn(
-            modifier = Modifier
-                .widthIn(max = 720.dp)
-                .fillMaxSize()
-                .padding(horizontal = pageInset),
-            verticalArrangement = Arrangement.spacedBy(C1Spacing.lg)
-        ) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
-                    Text(
-                        stringResource(R.string.settings_subtitle),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    C1SurfaceCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(C1Spacing.lg),
-                        containerColor = MaterialTheme.colorScheme.surface
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
+    var page by rememberSaveable { mutableStateOf(0) }
+    val scroll = androidx.compose.foundation.lazy.rememberLazyListState()
+    Column(Modifier.fillMaxSize().c1ScreenBackground(), horizontalAlignment = Alignment.CenterHorizontally) {
+        PageSwitch(listOf(stringResource(R.string.river_account), stringResource(R.string.river_alerts),
+            stringResource(R.string.river_about)), page, Modifier.widthIn(max = 720.dp).padding(horizontal = pageInset)) {
+            scroll.requestScrollToItem(0)
+            page = it
+        }
+        LazyColumn(state = scroll, modifier = Modifier.widthIn(max = 720.dp).fillMaxSize().padding(horizontal = pageInset),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = C1Spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(C1Spacing.lg)) {
+            if (page == 0) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
+                        Text(
+                            stringResource(R.string.settings_subtitle),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        C1SurfaceCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(C1Spacing.lg),
+                            containerColor = MaterialTheme.colorScheme.surface
                         ) {
-                            Icon(
-                                Icons.Default.AccountCircle,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(32.dp)
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    profile.name.ifBlank { stringResource(R.string.settings_default_student_name) },
-                                    style = MaterialTheme.typography.titleLarge,
-                                    color = MaterialTheme.colorScheme.onSurface
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
+                            ) {
+                                Icon(
+                                    Icons.Default.AccountCircle,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(32.dp)
                                 )
-                                Text(
-                                    profile.email.ifBlank { stringResource(R.string.settings_account_unavailable) },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    roleLabel,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        profile.name.ifBlank { stringResource(R.string.settings_default_student_name) },
+                                        style = MaterialTheme.typography.titleLarge,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        profile.email.ifBlank { stringResource(R.string.settings_account_unavailable) },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        roleLabel,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                            TextButton(
+                                onClick = {
+                                    editedName = profile.name
+                                    editedCampus = profile.collegeName
+                                    editedCourseId = profile.courseId
+                                    editedCourseName = profile.courseName
+                                    editedSemester = profile.semester.toString()
+                                    editedSection = profile.section
+                                    showEditProfile = true
+                                }
+                            ) {
+                                Text(stringResource(R.string.settings_edit_profile), color = MaterialTheme.colorScheme.primary)
                             }
                         }
-                        TextButton(
+                    }
+                }
+                item {
+                    C1SurfaceCard(modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(C1Spacing.lg)) {
+                        SettingsSwitchRow(
+                            title = stringResource(R.string.settings_dark_theme),
+                            subtitle = stringResource(R.string.settings_dark_theme_summary),
+                            icon = Icons.Default.DarkMode,
+                            checked = `in`.campusone.app.ui.theme.LocalNightMode.current,
+                            onCheckedChange = viewModel::setDarkMode
+                        )
+                        SettingsChoiceRow(
+                            title = stringResource(R.string.settings_language),
+                            subtitle = stringResource(R.string.settings_language_summary),
+                            options = listOf("en" to "English", "hi" to "हिन्दी"),
+                            selected = language,
+                            onSelect = { viewModel.setLanguage(it) }
+                        )
+                    }
+                }
+                item { C1SectionHeader(title = stringResource(R.string.settings_account_title), subtitle = stringResource(R.string.settings_account_subtitle)) }
+                item {
+                    C1SurfaceCard(modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(C1Spacing.md)) {
+                        SettingsActionRow(stringResource(R.string.settings_sign_out), stringResource(R.string.settings_sign_out_summary), Icons.Default.Logout, { showSignOut = true }, danger = true)
+                    }
+                }
+            } else if (page == 1) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+                        C1SectionHeader(title = stringResource(R.string.settings_notifications_title), subtitle = stringResource(R.string.settings_notifications_subtitle))
+                    }
+                }
+                item {
+                    C1SurfaceCard(modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(C1Spacing.md)) {
+                        SettingsSwitchRow(stringResource(R.string.settings_all_notifications), stringResource(R.string.settings_all_notifications_summary), Icons.Default.Notifications, notifications) {
+                            viewModel.setNotificationsEnabled(it)
+                        }
+                        SettingsSwitchRow(stringResource(R.string.settings_college_announcements), stringResource(R.string.settings_college_announcements_summary), Icons.Default.Campaign, announcements, notifications) {
+                            viewModel.setNotificationCategory("announcement", it)
+                        }
+                        SettingsSwitchRow(stringResource(R.string.settings_section_notices), stringResource(R.string.settings_section_notices_summary), Icons.Default.School, notices, notifications) {
+                            viewModel.setNotificationCategory("notice", it)
+                        }
+                        SettingsSwitchRow(stringResource(R.string.settings_exam_updates), stringResource(R.string.settings_exam_updates_summary), Icons.Default.Shield, examUpdates, notifications) {
+                            viewModel.setNotificationCategory("exam", it)
+                        }
+                        SettingsSwitchRow(stringResource(R.string.settings_assignment_updates), stringResource(R.string.settings_assignment_updates_summary), Icons.Default.Assignment, assignmentUpdates, notifications) {
+                            viewModel.setNotificationCategory("assignment", it)
+                        }
+                        SettingsSwitchRow(stringResource(R.string.settings_study_material), stringResource(R.string.settings_study_material_summary), Icons.Default.Info, studyUpdates, notifications) {
+                            viewModel.setNotificationCategory("study_material", it)
+                        }
+                        SettingsActionRow(
+                            title = stringResource(if (systemNotificationsEnabled) R.string.settings_popup_enabled else R.string.settings_popup_enable),
+                            subtitle = stringResource(
+                                if (systemNotificationsEnabled) {
+                                    R.string.settings_popup_enabled_summary
+                                } else {
+                                    R.string.settings_popup_disabled_summary
+                                }
+                            ),
+                            icon = Icons.Default.Notifications,
                             onClick = {
-                                editedName = profile.name
-                                editedCampus = profile.collegeName
-                                editedCourseId = profile.courseId
-                                editedCourseName = profile.courseName
-                                editedSemester = profile.semester.toString()
-                                editedSection = profile.section
-                                showEditProfile = true
-                            }
-                        ) {
-                            Text(stringResource(R.string.settings_edit_profile), color = MaterialTheme.colorScheme.primary)
+                                val intent = Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                    putExtra(AndroidSettings.EXTRA_APP_PACKAGE, context.packageName)
+                                }
+                                context.startActivity(intent)
+                            },
+                            danger = !systemNotificationsEnabled
+                        )
+                    }
+                }
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+                        C1SectionHeader(title = stringResource(R.string.settings_reminders_title), subtitle = stringResource(R.string.settings_reminders_subtitle))
+                    }
+                }
+                item {
+                    C1SurfaceCard(modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(C1Spacing.md)) {
+                        SettingsSwitchRow(stringResource(R.string.settings_upcoming_classes), stringResource(R.string.settings_upcoming_classes_summary), Icons.Default.Schedule, classReminders, notifications) {
+                            viewModel.setLocalReminder("class", it)
+                        }
+                        SettingsSwitchRow(stringResource(R.string.settings_assignment_deadlines), stringResource(R.string.settings_assignment_deadlines_summary), Icons.Default.Assignment, assignmentReminders, notifications) {
+                            viewModel.setLocalReminder("assignment", it)
+                        }
+                        SettingsSwitchRow(stringResource(R.string.settings_exams), stringResource(R.string.settings_exams_summary), Icons.Default.School, examReminders, notifications) {
+                            viewModel.setLocalReminder("exam", it)
+                        }
+                        SettingsSwitchRow(stringResource(R.string.settings_campus_events), stringResource(R.string.settings_campus_events_summary), Icons.Default.Event, eventReminders, notifications) {
+                            viewModel.setLocalReminder("event", it)
                         }
                     }
                 }
-            }
-            item {
-                C1SurfaceCard(modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(C1Spacing.lg)) {
-                    SettingsSwitchRow(
-                        title = stringResource(R.string.settings_dark_theme),
-                        subtitle = stringResource(R.string.settings_dark_theme_summary),
-                        icon = Icons.Default.DarkMode,
-                        checked = `in`.campusone.app.ui.theme.LocalNightMode.current,
-                        onCheckedChange = viewModel::setDarkMode
-                    )
-                    SettingsChoiceRow(
-                        title = stringResource(R.string.settings_language),
-                        subtitle = stringResource(R.string.settings_language_summary),
-                        options = listOf("en" to "English", "hi" to "हिन्दी"),
-                        selected = language,
-                        onSelect = { viewModel.setLanguage(it) }
-                    )
-                }
-            }
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                    C1SectionHeader(title = stringResource(R.string.settings_notifications_title), subtitle = stringResource(R.string.settings_notifications_subtitle))
-                }
-            }
-            item {
-                C1SurfaceCard(modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(C1Spacing.md)) {
-                    SettingsSwitchRow(stringResource(R.string.settings_all_notifications), stringResource(R.string.settings_all_notifications_summary), Icons.Default.Notifications, notifications) {
-                        viewModel.setNotificationsEnabled(it)
-                    }
-                    SettingsSwitchRow(stringResource(R.string.settings_college_announcements), stringResource(R.string.settings_college_announcements_summary), Icons.Default.Campaign, announcements, notifications) {
-                        viewModel.setNotificationCategory("announcement", it)
-                    }
-                    SettingsSwitchRow(stringResource(R.string.settings_section_notices), stringResource(R.string.settings_section_notices_summary), Icons.Default.School, notices, notifications) {
-                        viewModel.setNotificationCategory("notice", it)
-                    }
-                    SettingsSwitchRow(stringResource(R.string.settings_exam_updates), stringResource(R.string.settings_exam_updates_summary), Icons.Default.Shield, examUpdates, notifications) {
-                        viewModel.setNotificationCategory("exam", it)
-                    }
-                    SettingsSwitchRow(stringResource(R.string.settings_assignment_updates), stringResource(R.string.settings_assignment_updates_summary), Icons.Default.Assignment, assignmentUpdates, notifications) {
-                        viewModel.setNotificationCategory("assignment", it)
-                    }
-                    SettingsSwitchRow(stringResource(R.string.settings_study_material), stringResource(R.string.settings_study_material_summary), Icons.Default.Info, studyUpdates, notifications) {
-                        viewModel.setNotificationCategory("study_material", it)
-                    }
-                    SettingsActionRow(
-                        title = stringResource(if (systemNotificationsEnabled) R.string.settings_popup_enabled else R.string.settings_popup_enable),
-                        subtitle = stringResource(
-                            if (systemNotificationsEnabled) {
-                                R.string.settings_popup_enabled_summary
-                            } else {
-                                R.string.settings_popup_disabled_summary
+            } else {
+                item { C1SectionHeader(title = stringResource(R.string.settings_app_updates_title), subtitle = stringResource(R.string.settings_app_updates_subtitle)) }
+                item {
+                    val openReleasesTitle = stringResource(R.string.settings_open_releases)
+                    C1SurfaceCard(modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(C1Spacing.md)) {
+                        SettingsActionRow(
+                            title = stringResource(R.string.settings_download_latest),
+                            subtitle = stringResource(R.string.settings_download_latest_summary),
+                            icon = Icons.Default.Info,
+                            onClick = {
+                                val intent = Intent(
+                                    Intent.ACTION_VIEW,
+                                    Uri.parse("https://github.com/vibhansh0406/HNBGU_app/releases/latest")
+                                )
+                                context.startActivity(Intent.createChooser(intent, openReleasesTitle))
                             }
-                        ),
-                        icon = Icons.Default.Notifications,
-                        onClick = {
-                            val intent = Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-                                putExtra(AndroidSettings.EXTRA_APP_PACKAGE, context.packageName)
-                            }
-                            context.startActivity(intent)
-                        },
-                        danger = !systemNotificationsEnabled
-                    )
-                }
-            }
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                    C1SectionHeader(title = stringResource(R.string.settings_reminders_title), subtitle = stringResource(R.string.settings_reminders_subtitle))
-                }
-            }
-            item {
-                C1SurfaceCard(modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(C1Spacing.md)) {
-                    SettingsSwitchRow(stringResource(R.string.settings_upcoming_classes), stringResource(R.string.settings_upcoming_classes_summary), Icons.Default.Schedule, classReminders, notifications) {
-                        viewModel.setLocalReminder("class", it)
-                    }
-                    SettingsSwitchRow(stringResource(R.string.settings_assignment_deadlines), stringResource(R.string.settings_assignment_deadlines_summary), Icons.Default.Assignment, assignmentReminders, notifications) {
-                        viewModel.setLocalReminder("assignment", it)
-                    }
-                    SettingsSwitchRow(stringResource(R.string.settings_exams), stringResource(R.string.settings_exams_summary), Icons.Default.School, examReminders, notifications) {
-                        viewModel.setLocalReminder("exam", it)
-                    }
-                    SettingsSwitchRow(stringResource(R.string.settings_campus_events), stringResource(R.string.settings_campus_events_summary), Icons.Default.Event, eventReminders, notifications) {
-                        viewModel.setLocalReminder("event", it)
+                        )
                     }
                 }
-            }
-            item { C1SectionHeader(title = stringResource(R.string.settings_app_updates_title), subtitle = stringResource(R.string.settings_app_updates_subtitle)) }
-            item {
-                val openReleasesTitle = stringResource(R.string.settings_open_releases)
-                C1SurfaceCard(modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(C1Spacing.md)) {
-                    SettingsActionRow(
-                        title = stringResource(R.string.settings_download_latest),
-                        subtitle = stringResource(R.string.settings_download_latest_summary),
-                        icon = Icons.Default.Info,
-                        onClick = {
-                            val intent = Intent(
-                                Intent.ACTION_VIEW,
-                                Uri.parse("https://github.com/vibhansh0406/HNBGU_app/releases/latest")
-                            )
-                            context.startActivity(Intent.createChooser(intent, openReleasesTitle))
-                        }
-                    )
+                item { C1SectionHeader(title = stringResource(R.string.settings_web_title)) }
+                item {
+                    val websiteUrl = stringResource(R.string.url_official_website)
+                    val joinUrl = stringResource(R.string.url_early_access_form)
+                    val reviewUrl = stringResource(R.string.url_app_review_form)
+                    val statusUrl = stringResource(R.string.url_system_status)
+                    val instagramUrl = stringResource(R.string.url_instagram)
+                    C1SurfaceCard(modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(C1Spacing.md)) {
+                        SettingsActionRow(
+                            title = stringResource(R.string.settings_web_main),
+                            subtitle = stringResource(R.string.settings_web_main_hint),
+                            icon = Icons.Default.Language,
+                            onClick = { openWebLink(context, websiteUrl) }
+                        )
+                        SettingsActionRow(
+                            title = stringResource(R.string.settings_web_join),
+                            subtitle = stringResource(R.string.settings_web_join_hint),
+                            icon = Icons.Default.PersonAdd,
+                            onClick = { openWebLink(context, joinUrl) }
+                        )
+                        SettingsActionRow(
+                            title = stringResource(R.string.settings_web_review),
+                            subtitle = stringResource(R.string.settings_web_review_hint),
+                            icon = Icons.Default.Star,
+                            onClick = { openWebLink(context, reviewUrl) }
+                        )
+                        SettingsActionRow(
+                            title = stringResource(R.string.settings_web_status),
+                            subtitle = stringResource(R.string.settings_web_status_hint),
+                            icon = Icons.Default.MonitorHeart,
+                            onClick = { openWebLink(context, statusUrl) }
+                        )
+                        SettingsActionRow(
+                            title = stringResource(R.string.settings_web_instagram),
+                            subtitle = stringResource(R.string.settings_web_instagram_hint),
+                            icon = Icons.Default.CameraAlt,
+                            onClick = { openWebLink(context, instagramUrl) }
+                        )
+                    }
                 }
-            }
-            item { C1SectionHeader(title = stringResource(R.string.settings_web_title)) }
-            item {
-                val websiteUrl = stringResource(R.string.url_official_website)
-                val joinUrl = stringResource(R.string.url_early_access_form)
-                val reviewUrl = stringResource(R.string.url_app_review_form)
-                val statusUrl = stringResource(R.string.url_system_status)
-                val instagramUrl = stringResource(R.string.url_instagram)
-                C1SurfaceCard(modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(C1Spacing.md)) {
-                    SettingsActionRow(
-                        title = stringResource(R.string.settings_web_main),
-                        subtitle = stringResource(R.string.settings_web_main_hint),
-                        icon = Icons.Default.Language,
-                        onClick = { openWebLink(context, websiteUrl) }
-                    )
-                    SettingsActionRow(
-                        title = stringResource(R.string.settings_web_join),
-                        subtitle = stringResource(R.string.settings_web_join_hint),
-                        icon = Icons.Default.PersonAdd,
-                        onClick = { openWebLink(context, joinUrl) }
-                    )
-                    SettingsActionRow(
-                        title = stringResource(R.string.settings_web_review),
-                        subtitle = stringResource(R.string.settings_web_review_hint),
-                        icon = Icons.Default.Star,
-                        onClick = { openWebLink(context, reviewUrl) }
-                    )
-                    SettingsActionRow(
-                        title = stringResource(R.string.settings_web_status),
-                        subtitle = stringResource(R.string.settings_web_status_hint),
-                        icon = Icons.Default.MonitorHeart,
-                        onClick = { openWebLink(context, statusUrl) }
-                    )
-                    SettingsActionRow(
-                        title = stringResource(R.string.settings_web_instagram),
-                        subtitle = stringResource(R.string.settings_web_instagram_hint),
-                        icon = Icons.Default.CameraAlt,
-                        onClick = { openWebLink(context, instagramUrl) }
-                    )
+                item { C1SectionHeader(title = stringResource(R.string.settings_privacy_support_title), subtitle = stringResource(R.string.settings_privacy_support_subtitle)) }
+                item {
+                    val supportEmail = stringResource(R.string.support_email)
+                    val feedbackTitle = stringResource(R.string.settings_feedback_title)
+                    val feedbackSubject = stringResource(R.string.settings_feedback_subject)
+                    val feedbackBody = stringResource(R.string.settings_feedback_body, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)
+                    C1SurfaceCard(modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(C1Spacing.md)) {
+                        SettingsActionRow(
+                            title = feedbackTitle,
+                            subtitle = stringResource(R.string.settings_feedback_summary, supportEmail),
+                            icon = Icons.Default.Email,
+                            onClick = { openSupportEmail(context, supportEmail, feedbackSubject, feedbackBody) }
+                        )
+                        SettingsActionRow(stringResource(R.string.settings_privacy_policy), stringResource(R.string.settings_privacy_policy_summary), Icons.Default.PrivacyTip, onOpenPrivacy)
+                    }
                 }
-            }
-            item { C1SectionHeader(title = stringResource(R.string.settings_privacy_support_title), subtitle = stringResource(R.string.settings_privacy_support_subtitle)) }
-            item {
-                val supportEmail = stringResource(R.string.support_email)
-                val feedbackTitle = stringResource(R.string.settings_feedback_title)
-                val feedbackSubject = stringResource(R.string.settings_feedback_subject)
-                val feedbackBody = stringResource(R.string.settings_feedback_body, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)
-                C1SurfaceCard(modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(C1Spacing.md)) {
-                    SettingsActionRow(
-                        title = feedbackTitle,
-                        subtitle = stringResource(R.string.settings_feedback_summary, supportEmail),
-                        icon = Icons.Default.Email,
-                        onClick = { openSupportEmail(context, supportEmail, feedbackSubject, feedbackBody) }
-                    )
-                    SettingsActionRow(stringResource(R.string.settings_privacy_policy), stringResource(R.string.settings_privacy_policy_summary), Icons.Default.PrivacyTip, onOpenPrivacy)
-                }
-            }
-            item { C1SectionHeader(title = stringResource(R.string.settings_account_title), subtitle = stringResource(R.string.settings_account_subtitle)) }
-            item {
-                C1SurfaceCard(modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(C1Spacing.md)) {
-                    SettingsActionRow(stringResource(R.string.settings_sign_out), stringResource(R.string.settings_sign_out_summary), Icons.Default.Logout, { showSignOut = true }, danger = true)
-                }
-            }
-            item {
-                Column(modifier = Modifier.fillMaxWidth().padding(vertical = C1Spacing.md), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(stringResource(R.string.settings_version_format, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                item {
+                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = C1Spacing.md), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(stringResource(R.string.settings_version_format, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
             item { Spacer(Modifier.height(C1Spacing.xl)) }
