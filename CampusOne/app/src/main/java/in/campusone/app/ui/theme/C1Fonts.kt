@@ -9,12 +9,7 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import `in`.campusone.app.R
 
-/**
- * Variable fonts with the weight axis pinned per entry. Pinning is harmless if the
- * default already works and guarantees real 500/600/700/800 instances if it does not.
- * ExtraBold was missing before; AttendanceRing and headline numbers already ask for it.
- *
- */
+// Inter and Noto keep their weight axis across text sizes.
 private val weights = listOf(
     FontWeight.Normal,
     FontWeight.Medium,
@@ -33,7 +28,13 @@ private fun variableFamily(resId: Int): FontFamily = FontFamily(
     }
 )
 
-val CampusOneDisplayFamily: FontFamily = variableFamily(R.font.manrope_variable)
+// Manrope defaults to 200 when a renderer drops the variable axis. Bundle the two
+// display weights from the same OFL face for consistent headings and class times.
+val CampusOneDisplayFamily: FontFamily = FontFamily(
+    Font(R.font.manrope_600, weight = FontWeight.SemiBold),
+    Font(R.font.manrope_700, weight = FontWeight.Bold)
+)
+
 val CampusOneTextFamily: FontFamily = variableFamily(R.font.inter_variable)
 
 internal val CampusOneHindiFamily: FontFamily = variableFamily(R.font.noto_sans_devanagari_variable)
