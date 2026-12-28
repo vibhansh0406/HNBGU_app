@@ -1,5 +1,6 @@
 package `in`.campusone.app.ui.screens
 
+import `in`.campusone.app.ui.motion.sessionEntrance
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -105,12 +106,15 @@ fun BrandSignIn(onGoogleSignIn: () -> Unit, isSigningIn: Boolean) {
             verticalArrangement = Arrangement.SpaceBetween) {
             if (roomy) {
                 Row(Modifier.fillMaxWidth().heightIn(min = height), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) { identity(); Valley() }
+                    Column(Modifier.weight(1f)) { identity(); Valley(Modifier.sessionEntrance("signInValley", offset = C1Spacing.md)) }
                     Box(Modifier.weight(1f)) { action() }
                 }
             } else {
                 identity()
-                Column { if (height >= 400.dp) Valley(); action() }
+                Column {
+                    if (height >= 400.dp) Valley(Modifier.sessionEntrance("signInValley", offset = C1Spacing.md))
+                    action()
+                }
             }
         }
     }

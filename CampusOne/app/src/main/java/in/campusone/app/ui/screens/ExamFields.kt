@@ -53,7 +53,7 @@ internal fun ExamDateField(value: String, onChange: (String) -> Unit) {
                     onChange(Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().toString())
                 }
                 open = false
-            }) { Text(stringResource(R.string.home_slot_done)) }
+            }) { Text(stringResource(R.string.river_set_date)) }
         },
         dismissButton = {
             TextButton(onClick = { open = false }) { Text(stringResource(R.string.action_cancel)) }

@@ -155,7 +155,7 @@ A setting is not a setting unless it changes app behaviour and survives process 
 - The dock moves between the five primary pages. Its underline counterpart in sections follows the actual measured label widths, including scrolling tabs. Keep labels, icons and the selected state readable during travel.
 - In the planner, the date changes immediately. Move only the new agenda a few dp in the direction of the selection. Keep the illustration and the week fixed. On other pages the same short movement belongs below the selected tab.
 - Register marks, saved notices and saved files confirm a change in place. Do not start a success animation on touch down. Keep the count and spoken state accurate while the paint catches up.
-- On first display, after restoration and with reduced motion, show the final state. A change interrupts the previous motion. Avoid animations on incoming sync data, on every result row or on each keystroke.
+- The sign-in landscape can rise 12dp once per session. Keep the sign-in action stationary. For control and data changes, show the final state on first display, after restoration and with reduced motion. A change interrupts the previous motion. Avoid animations on incoming sync data, on every result row or on each keystroke.
 
 ## Accessibility and responsiveness
 - Use semantic headings (`heading()`) on screen titles and section headers; give non-decorative icons localized content descriptions. The command palette exposes its localized placeholder as the pane title and search-field description.

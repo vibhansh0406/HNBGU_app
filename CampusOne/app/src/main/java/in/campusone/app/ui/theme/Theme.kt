@@ -1,5 +1,6 @@
 package `in`.campusone.app.ui.theme
 
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.remember
 import android.app.Activity
@@ -286,12 +287,11 @@ fun CampusOneTheme(
             shapes = CampusOneShapes
         ) {
             CampusOneSystemBars(dark)
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
-            ) {
-                content()
+            val colors = MaterialTheme.colorScheme
+            CompositionLocalProvider(LocalContentColor provides colors.onBackground) {
+                Box(Modifier.fillMaxSize().background(colors.background)) {
+                    content()
+                }
             }
         }
     }

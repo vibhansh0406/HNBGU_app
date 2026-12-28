@@ -1337,7 +1337,7 @@ private fun StudyResourceCard(
 
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                 TextButton(onClick = onOpenViewer, modifier = Modifier.heightIn(min = C1Height.touch)) {
-                    Text(stringResource(R.string.view_document))
+                    Text(stringResource(R.string.daybook_study_open))
                     Spacer(Modifier.width(C1Spacing.sm))
                     Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(18.dp))
                 }
@@ -1899,7 +1899,7 @@ fun AssignmentsScreen(
                 item("task-filters") {
                     Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                         C1SearchBar(value = assignmentQuery, onValueChange = { assignmentQuery = it },
-                            hint = stringResource(R.string.study_task_search_hint), onClear = { assignmentQuery = "" })
+                            hint = stringResource(R.string.river_find_task), onClear = { assignmentQuery = "" })
                         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             if (personalTasks.isNotEmpty()) {
                                 Text(stringResource(R.string.river_tasks_done, completedCount, personalTasks.size),
@@ -1907,7 +1907,7 @@ fun AssignmentsScreen(
                                     style = MaterialTheme.typography.titleSmall,
                                     color = MaterialTheme.colorScheme.onSurface)
                             }
-                            C1FilterChip(label = stringResource(R.string.group_by_subject),
+                            C1FilterChip(label = stringResource(R.string.river_by_subject),
                                 selected = groupBySubject, compact = true,
                                 onClick = { groupBySubject = !groupBySubject })
                         }
@@ -2337,8 +2337,8 @@ fun ExamsAndSyllabusScreen(
         }
     ) { pad ->
         Column(modifier = Modifier.fillMaxSize().c1ScreenBackground().padding(pad)) {
-            PageSwitch(listOf(stringResource(R.string.daybook_study_exam_tab),
-                stringResource(R.string.daybook_study_syllabus_tab)), selectedExamTab,
+            PageSwitch(listOf(stringResource(R.string.qa_exams),
+                stringResource(R.string.river_syllabus)), selectedExamTab,
                 Modifier.padding(horizontal = inset)) { selectedExamTab = it }
             LazyColumn(
                 state = if (selectedExamTab == 0) examList else syllabusList,

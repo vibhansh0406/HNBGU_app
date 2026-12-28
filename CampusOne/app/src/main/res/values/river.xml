@@ -70,4 +70,8 @@
     <string name="river_try_exams">View exam dates</string>
     <string name="river_exam_clock">Enter a start time or range, e.g. 09:00–12:00.</string>
     <string name="river_exam_saved">Exam saved</string>
+    <string name="river_syllabus">Syllabus</string>
+    <string name="river_by_subject">Group by subject</string>
+    <string name="river_find_task">Find a task or subject</string>
+    <string name="river_set_date">Set date</string>
 </resources>

@@ -70,4 +70,8 @@
     <string name="river_try_exams">परीक्षा की तारीखें देखें</string>
     <string name="river_exam_clock">शुरुआत का समय या अवधि लिखें, जैसे 09:00–12:00।</string>
     <string name="river_exam_saved">परीक्षा सहेजी गई</string>
+    <string name="river_syllabus">पाठ्यक्रम</string>
+    <string name="river_by_subject">विषय के अनुसार</string>
+    <string name="river_find_task">कार्य या विषय खोजें</string>
+    <string name="river_set_date">तारीख चुनें</string>
 </resources>
