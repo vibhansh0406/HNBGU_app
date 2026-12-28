@@ -50,4 +50,16 @@
     <string name="river_in_review">समीक्षा के लिए लंबित</string>
     <string name="river_study">पढ़ाई</string>
     <string name="river_access">अनुमति</string>
+    <string name="river_write">सूचना लिखें</string>
+    <string name="river_publish_options">प्राप्तकर्ता और प्राथमिकता</string>
+    <string name="river_check_audience">जाँचें और प्राप्तकर्ता चुनें</string>
+    <string name="river_edit_notice">सूचना बदलें</string>
+    <string name="river_send_section">सेक्शन में प्रकाशित करें</string>
+    <string name="river_save_task">असाइनमेंट सहेजें</string>
+    <string name="river_restore_file">फ़ाइल वापस लाएँ</string>
+    <string name="river_hold_file">समीक्षा के लिए रोकें</string>
+    <string name="river_unpin_file">फ़ाइल अनपिन करें</string>
+    <string name="river_pin_file">फ़ाइल पिन करें</string>
+    <string name="river_year">चार अंकों का वर्ष भरें</string>
+    <string name="river_change">बदलें</string>
 </resources>

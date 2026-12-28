@@ -50,4 +50,16 @@
     <string name="river_in_review">Items awaiting review</string>
     <string name="river_study">Academic</string>
     <string name="river_access">Access</string>
+    <string name="river_write">Write a notice</string>
+    <string name="river_publish_options">Audience and priority</string>
+    <string name="river_check_audience">Review and choose audience</string>
+    <string name="river_edit_notice">Edit notice</string>
+    <string name="river_send_section">Publish to section</string>
+    <string name="river_save_task">Save assignment</string>
+    <string name="river_restore_file">Restore file</string>
+    <string name="river_hold_file">Hold for review</string>
+    <string name="river_unpin_file">Unpin file</string>
+    <string name="river_pin_file">Pin file</string>
+    <string name="river_year">Enter a four-digit year</string>
+    <string name="river_change">Change</string>
 </resources>

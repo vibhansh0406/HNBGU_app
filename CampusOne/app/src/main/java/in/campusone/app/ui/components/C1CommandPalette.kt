@@ -1,5 +1,9 @@
 package `in`.campusone.app.ui.components
 
+import `in`.campusone.app.R
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -63,7 +67,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -71,7 +74,6 @@ import `in`.campusone.app.ui.motion.c1PopupOrigin
 import `in`.campusone.app.ui.motion.LocalReducedMotion
 import `in`.campusone.app.ui.motion.rememberC1Haptics
 import `in`.campusone.app.ui.theme.C1Border
-import `in`.campusone.app.ui.theme.C1Depth
 import `in`.campusone.app.ui.theme.C1Radius
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.theme.c1Depth
@@ -115,6 +117,8 @@ fun C1CommandPalette(
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var selected by remember { mutableIntStateOf(0) }
+    val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
+    val reduced = LocalReducedMotion.current
     val results = remember(query, commands) { filterCommands(commands, query) }
     val listState = rememberLazyListState()
     val focus = remember { FocusRequester() }
@@ -123,7 +127,10 @@ fun C1CommandPalette(
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     LaunchedEffect(query) { selected = 0 }
     LaunchedEffect(selected, results.size) {
-        if (results.isNotEmpty()) listState.animateScrollToItem(selected.coerceIn(0, results.lastIndex))
+        if (results.isNotEmpty()) {
+            val target = selected.coerceIn(0, results.lastIndex)
+            if (reduced || target == 0) listState.scrollToItem(target) else listState.animateScrollToItem(target)
+        }
     }
 
     fun runCommand(command: C1Command) {
@@ -144,20 +151,19 @@ fun C1CommandPalette(
                     indication = null,
                     onClick = onDismiss
                 )
-                .statusBarsPadding()
-                .padding(horizontal = C1Spacing.lg, vertical = C1Spacing.xxl),
+                .statusBarsPadding().navigationBarsPadding().imePadding()
+                .padding(if (compact) 0.dp else C1Spacing.xl),
             contentAlignment = Alignment.TopCenter
         ) {
             Surface(
                 modifier = Modifier
-                    .widthIn(max = 560.dp)
-                    .fillMaxWidth()
+                    .widthIn(max = 620.dp)
+                    .then(if (compact) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
                     .semantics { paneTitle = placeholder }
-                    .c1PopupOrigin(origin = TransformOrigin(0.5f, 0f), startScale = 0.92f)
-                    .c1Depth(C1Radius.xl, C1Depth.Floating),
-                shape = C1Radius.xl,
+                    .then(if (compact || reduced) Modifier else Modifier.c1PopupOrigin(origin = TransformOrigin(0.5f, 0f), startScale = 0.96f)),
+                shape = if (compact) androidx.compose.ui.graphics.RectangleShape else C1Radius.xl,
                 color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(C1Border.thin, MaterialTheme.colorScheme.outlineVariant)
+                border = if (compact) null else BorderStroke(C1Border.thin, MaterialTheme.colorScheme.outlineVariant)
             ) {
                 Column {
                     TextField(
@@ -199,6 +205,14 @@ fun C1CommandPalette(
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         },
+                        trailingIcon = {
+                            androidx.compose.material3.IconButton(onClick = {
+                                if (query.isEmpty()) onDismiss() else query = ""
+                            }) {
+                                Icon(Icons.Default.Close,
+                                    androidx.compose.ui.res.stringResource(if (query.isEmpty()) R.string.action_cancel else R.string.action_clear))
+                            }
+                        },
                         textStyle = MaterialTheme.typography.bodyLarge,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                         keyboardActions = KeyboardActions(onGo = {
@@ -222,7 +236,7 @@ fun C1CommandPalette(
                     } else {
                         LazyColumn(
                             state = listState,
-                            modifier = Modifier.heightIn(max = 380.dp),
+                            modifier = if (compact) Modifier.weight(1f) else Modifier.heightIn(max = 460.dp),
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(C1Spacing.sm),
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
@@ -266,20 +280,16 @@ private fun CommandRow(command: C1Command, selected: Boolean, onClick: () -> Uni
             modifier = Modifier.size(22.dp)
         )
         Spacer(Modifier.width(C1Spacing.md))
-        Text(
-            text = command.title,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
-        Text(
-            text = command.shortcut ?: command.group,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1
-        )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(command.title, style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface)
+            Text(command.group, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        command.shortcut?.let {
+            Text(it, style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 

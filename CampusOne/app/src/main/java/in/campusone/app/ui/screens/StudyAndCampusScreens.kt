@@ -1,5 +1,6 @@
 package `in`.campusone.app.ui.screens
 
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.foundation.clickable
@@ -79,7 +80,6 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
@@ -147,7 +147,6 @@ import `in`.campusone.app.ui.components.C1EmptyState
 import `in`.campusone.app.ui.components.C1FeatureCard
 import `in`.campusone.app.ui.components.C1FilterChip
 import `in`.campusone.app.ui.components.C1SectionHeader
-import `in`.campusone.app.ui.components.C1StatusChip
 import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.C1TextField
 import `in`.campusone.app.ui.components.C1Tone
@@ -1237,24 +1236,44 @@ private fun StudyResourceCard(
     }
     val sizeKb = (res.fileSizeBytes / 1024L).coerceAtLeast(1L)
 
-    C1SurfaceCard(
-        onClick = null,
-        modifier = Modifier.fillMaxWidth().c1FocusRing(C1Radius.card).combinedClickable(
+    Column(Modifier.fillMaxWidth()) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Column(Modifier.fillMaxWidth().c1FocusRing(C1Radius.control).combinedClickable(
             onClick = onOpenViewer,
             onLongClick = if (canModerateContent) ({ showModerationMenu = true }) else null,
             role = Role.Button
-        ),
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        ).padding(vertical = C1Spacing.md), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = res.title,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f)
+                )
+                if (res.isPinned) {
+                    Icon(Icons.Default.PushPin, contentDescription = stringResource(R.string.study_pinned_cd), tint = MaterialTheme.colorScheme.secondary)
+                }
+            }
+            Text(
+                text = stringResource(R.string.study_resource_meta, res.semester, res.subjectId, res.subjectName, displayedUploader),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (res.localFilePath != null) {
+                    Text(
+                        text = stringResource(R.string.resource_downloaded),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = extendedColors.success
+                    )
+            }
+
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                AssistChip(
-                    onClick = onOpenViewer,
-                    label = { Text("${studyCategory(res.category)} • ${res.examYear} • ${res.fileType} (${sizeKb} KB)") }
-                )
+                Text(listOf(studyCategory(res.category), res.examYear.toString(), res.fileType, "${sizeKb} KB")
+                    .joinToString(" · "), modifier = Modifier.align(Alignment.CenterVertically),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row {
                     IconToggleButton(
                         checked = res.isBookmarkedOffline,
@@ -1272,21 +1291,24 @@ private fun StudyResourceCard(
                             contentDescription = stringResource(R.string.download_offline)
                         )
                     }
-                    if (canModerateContent) {
+                    if (canModerateContent) Box {
+                        IconButton(onClick = { showModerationMenu = true }) {
+                            Icon(Icons.Default.MoreVert, stringResource(R.string.notice_actions))
+                        }
                         DropdownMenu(
                             expanded = showModerationMenu,
                             onDismissRequest = { showModerationMenu = false },
                             modifier = Modifier.c1PopupOrigin()
                         ) {
                             DropdownMenuItem(
-                                text = { Text(if (res.isHidden) "Restore resource" else "Hold resource") },
+                                text = { Text(stringResource(if (res.isHidden) R.string.river_restore_file else R.string.river_hold_file)) },
                                 onClick = {
                                     showModerationMenu = false
                                     onModerateContent(if (res.isHidden) "RESTORE" else "HIDE")
                                 }
                             )
                             DropdownMenuItem(
-                                text = { Text(if (res.isPinned) "Unpin resource" else "Pin resource") },
+                                text = { Text(stringResource(if (res.isPinned) R.string.river_unpin_file else R.string.river_pin_file)) },
                                 onClick = {
                                     showModerationMenu = false
                                     onModerateContent(if (res.isPinned) "UNPIN" else "PIN")
@@ -1336,30 +1358,6 @@ private fun StudyResourceCard(
                 Spacer(modifier = Modifier.height(8.dp))
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = res.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f)
-                )
-                if (res.isPinned) {
-                    Icon(Icons.Default.PushPin, contentDescription = stringResource(R.string.study_pinned_cd), tint = MaterialTheme.colorScheme.secondary)
-                }
-            }
-            Text(
-                text = stringResource(R.string.study_resource_meta, res.semester, res.subjectId, res.subjectName, displayedUploader),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            if (res.localFilePath != null) {
-                    Text(
-                        text = stringResource(R.string.resource_downloaded),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = extendedColors.success
-                    )
-            }
-
             Spacer(modifier = Modifier.height(C1Spacing.md))
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
@@ -1405,12 +1403,13 @@ private fun UploadStudyResourceDialog(
         audience: AudienceTarget?
     ) -> Unit
 ) {
-    var subjectId by rememberSaveable { mutableStateOf("CS301") }
-    var subjectName by rememberSaveable { mutableStateOf("Data Structures & Algorithms") }
+    var subjectId by rememberSaveable { mutableStateOf("") }
+    var subjectName by rememberSaveable { mutableStateOf("") }
     var semester by rememberSaveable { mutableIntStateOf(defaultSemester) }
     var title by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf("NOTES") }
-    var examYear by rememberSaveable { mutableIntStateOf(2025) }
+    var yearInput by rememberSaveable { mutableStateOf(java.time.LocalDate.now(HOME_CAMPUS_ZONE).year.toString()) }
+    val examYear = yearInput.toIntOrNull() ?: 0
     var fileType by rememberSaveable { mutableStateOf("PDF") }
     var selectedUriString by rememberSaveable { mutableStateOf("") }
     var pickedSizeMb by rememberSaveable { mutableFloatStateOf(0f) }
@@ -1559,8 +1558,10 @@ private fun UploadStudyResourceDialog(
                         modifier = Modifier.weight(1f)
                     )
                     C1TextField(
-                        value = examYear.toString(),
-                        onValueChange = { examYear = it.toIntOrNull() ?: 2025 },
+                        value = yearInput,
+                        onValueChange = { yearInput = it.filter(Char::isDigit).take(4) },
+                        isError = yearInput.length != 4 || examYear <= 0,
+                        supportingText = if (yearInput.length != 4 || examYear <= 0) stringResource(R.string.river_year) else null,
                         label = stringResource(R.string.study_field_year),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
@@ -1645,7 +1646,8 @@ private fun UploadStudyResourceDialog(
                         uploadAudience
                     )
                 },
-                enabled = title.isNotBlank() && hasFile && !isOverLimit && (!isScopedModerator || (selectedSemesters.isNotEmpty() && selectedSections.isNotEmpty() && uploadAudience?.canBePublishedBy(profile) == true))
+                enabled = title.isNotBlank() && subjectId.isNotBlank() && subjectName.isNotBlank() &&
+                    yearInput.length == 4 && examYear > 0 && hasFile && !isOverLimit && (!isScopedModerator || (selectedSemesters.isNotEmpty() && selectedSections.isNotEmpty() && uploadAudience?.canBePublishedBy(profile) == true))
             )
         },
         dismissButton = {
@@ -2098,12 +2100,18 @@ private fun AssignmentItemCard(
     val overdue = !task.isCompleted && task.dueDateEpochMillis < now
     val dueSoon = !task.isCompleted && !overdue && task.dueDateEpochMillis - now <= 86_400_000L
 
-    C1SurfaceCard(
-        modifier = Modifier.fillMaxWidth(),
-        containerColor = MaterialTheme.colorScheme.surface,
-        contentPadding = PaddingValues(C1Spacing.xs),
-        borderColor = if (overdue) MaterialTheme.colorScheme.error.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outlineVariant
-    ) {
+    var deleteRequested by remember(task.id) { mutableStateOf(false) }
+    if (deleteRequested) AlertDialog(
+        onDismissRequest = { deleteRequested = false },
+        title = { Text(stringResource(R.string.delete_assignment)) },
+        text = { Text(task.title) },
+        confirmButton = { TextButton(onClick = { deleteRequested = false; onDelete() }) {
+            Text(stringResource(R.string.daybook_study_remove), color = MaterialTheme.colorScheme.error)
+        } },
+        dismissButton = { TextButton(onClick = { deleteRequested = false }) { Text(stringResource(R.string.daybook_study_cancel)) } }
+    )
+    Column(Modifier.fillMaxWidth()) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -2125,7 +2133,7 @@ private fun AssignmentItemCard(
                 )
                 Text(
                     text = task.title,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     textDecoration = if (task.isCompleted) TextDecoration.LineThrough else null,
                     color = if (task.isCompleted) {
@@ -2144,45 +2152,18 @@ private fun AssignmentItemCard(
                     )
                 }
                 Spacer(modifier = Modifier.height(C1Spacing.xs))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                    if (task.isCompleted) {
-                        C1StatusChip(
-                            text = stringResource(R.string.tab_completed),
-                            tone = C1Tone.SUCCESS
-                        )
-                    } else {
-                        if (overdue) {
-                            C1StatusChip(
-                                text = stringResource(R.string.tab_overdue),
-                                tone = C1Tone.DANGER
-                            )
-                        } else if (task.priority == "HIGH") {
-                            C1StatusChip(
-                                text = stringResource(R.string.assignment_urgent),
-                                tone = C1Tone.DANGER
-                            )
-                        } else {
-                            C1StatusChip(
-                                text = stringResource(priorityLabelRes(task.priority)),
-                                tone = priorityTone(task.priority)
-                            )
-                        }
-                        if (dueSoon) {
-                            C1StatusChip(
-                                text = stringResource(R.string.assignment_due),
-                                tone = C1Tone.WARNING
-                            )
-                        }
-                    }
+                val state = when {
+                    task.isCompleted -> stringResource(R.string.tab_completed)
+                    overdue -> stringResource(R.string.tab_overdue)
+                    task.priority == "HIGH" -> stringResource(R.string.assignment_urgent)
+                    dueSoon -> stringResource(R.string.assignment_due)
+                    else -> stringResource(priorityLabelRes(task.priority))
                 }
-                Spacer(modifier = Modifier.height(C1Spacing.xs))
-                Text(
-                    text = stringResource(R.string.assignment_due_date) + ": " + task.dueDateFormatted,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Text(listOf(state, task.dueDateFormatted).filter(String::isNotBlank).joinToString(" · "),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (overdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
             }
-            IconButton(onClick = onDelete) {
+            IconButton(onClick = { deleteRequested = true }) {
                 Icon(
                     imageVector = Icons.Default.Delete,
                     contentDescription = stringResource(R.string.delete_assignment) + " · " + task.title
@@ -2210,7 +2191,7 @@ private fun AddAssignmentDialog(
         postToSection: Boolean
     ) -> Unit
 ) {
-    var subjectTag by rememberSaveable { mutableStateOf("OS • CS302") }
+    var subjectTag by rememberSaveable { mutableStateOf("") }
     var title by rememberSaveable { mutableStateOf("") }
     var desc by rememberSaveable { mutableStateOf("") }
     var priority by rememberSaveable { mutableStateOf("HIGH") }
@@ -2306,7 +2287,7 @@ private fun AddAssignmentDialog(
         },
         confirmButton = {
             C1Button(
-                text = if (postToWholeSection) "Publish to section" else "Save assignment",
+                text = stringResource(if (postToWholeSection) R.string.river_send_section else R.string.river_save_task),
                 onClick = {
                     onSave(
                         subjectTag.substringAfterLast("•").trim(),

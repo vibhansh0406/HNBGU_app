@@ -1,5 +1,7 @@
 package `in`.campusone.app.ui.screens
 
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.HorizontalDivider
@@ -1122,156 +1124,182 @@ private fun PostNoticeDialog(
         }
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.post_notice)) },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
-            ) {
-                C1TextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = stringResource(R.string.notice_composer_title)
-                )
-                C1TextField(
-                    value = body,
-                    onValueChange = { body = it },
-                    label = stringResource(R.string.notice_composer_body),
-                    singleLine = false
-                )
-                if (isAdmin) {
-                    AudienceTargetingSelector(
-                        value = audienceTarget,
-                        onValueChange = { audienceTarget = it },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                } else {
-                    Text(stringResource(R.string.notice_composer_audience_section), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Text(
-                    text = stringResource(R.string.notice_composer_category),
-                    style = MaterialTheme.typography.labelLarge
-                )
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                    items(noticeCategories) { option ->
-                        FilterChip(
-                            selected = category == option,
-                            onClick = { category = option },
-                            label = { Text(noticeCategoryLabel(option)) }
-                        )
-                    }
-                }
-                Text(
-                    text = stringResource(R.string.notice_composer_priority),
-                    style = MaterialTheme.typography.labelLarge
-                )
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                    items(noticePriorities) { option ->
-                        FilterChip(
-                            selected = priority == option,
-                            onClick = { priority = option },
-                            label = { Text(noticePriorityLabel(option)) }
-                        )
-                    }
-                }
-                C1TextField(
-                    value = attachmentUrl,
-                    onValueChange = {
-                        attachmentUrl = it
-                        uploadedAttachmentType = AttachmentType.NONE.name
-                    },
-                    label = stringResource(R.string.notice_composer_attachment)
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)
-                ) {
-                    C1Button(
-                        text = if (isUploadingAttachment) stringResource(R.string.notice_upload_uploading) else stringResource(R.string.notice_upload_pdf),
-                        onClick = { attachmentPicker.launch(arrayOf("application/pdf")) },
-                        modifier = Modifier.weight(1f),
-                        intent = C1ButtonIntent.OUTLINED,
-                        enabled = !isUploadingAttachment,
-                        loading = isUploadingAttachment,
-                        icon = { Icon(Icons.Default.Attachment, contentDescription = null) }
-                    )
-                    C1Button(
-                        text = stringResource(R.string.notice_upload_image),
-                        onClick = { attachmentPicker.launch(arrayOf("image/*")) },
-                        modifier = Modifier.weight(1f),
-                        intent = C1ButtonIntent.OUTLINED,
-                        enabled = !isUploadingAttachment
-                    )
-                }
-                if (attachmentUrl.isNotBlank() && uploadedAttachmentType != AttachmentType.NONE.name) {
-                    Text(
-                        text = stringResource(R.string.notice_upload_done, uploadedAttachmentType),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.secondary
-                    )
-                }
-                if (!attachmentUploadError.isNullOrBlank()) {
-                    Text(
-                        text = attachmentUploadError.orEmpty(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = isPinned, onCheckedChange = { isPinned = it })
-                    Spacer(modifier = Modifier.width(C1Spacing.xs))
-                    Text(stringResource(R.string.notice_composer_pin))
-                }
-                if (isAdmin) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = isOfficial, onCheckedChange = { isOfficial = it })
-                        Spacer(modifier = Modifier.width(C1Spacing.xs))
-                        Text(stringResource(R.string.notice_composer_official))
+    var step by remember { mutableIntStateOf(0) }
+    val colors = MaterialTheme.colorScheme
+    val previous: () -> Unit = { if (step == 0) onDismiss() else step = 0 }
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = previous,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        androidx.compose.material3.Surface(modifier = Modifier.fillMaxSize(), color = colors.background) {
+            Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding(),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.widthIn(max = 700.dp).fillMaxSize()) {
+                    FlagshipSubHeader(title = stringResource(R.string.post_notice), onBack = previous)
+                    // Keep controls in the same scroll container on a short screen or with the IME up.
+                    androidx.compose.runtime.key(step) {
+                        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                            .padding(horizontal = C1Spacing.lg, vertical = C1Spacing.md),
+                            verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
+                            Text(stringResource(R.string.onboarding_step_of, step + 1, 2),
+                                style = MaterialTheme.typography.labelLarge, color = colors.primary)
+                            Text(stringResource(if (step == 0) R.string.river_write else R.string.river_publish_options),
+                                modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold)
+                            if (step == 0) {
+                                C1TextField(
+                                    value = title,
+                                    onValueChange = { title = it },
+                                    label = stringResource(R.string.notice_composer_title)
+                                )
+                                C1TextField(
+                                    value = body,
+                                    onValueChange = { body = it },
+                                    label = stringResource(R.string.notice_composer_body),
+                                    singleLine = false
+                                )
+                                C1TextField(
+                                    value = attachmentUrl,
+                                    onValueChange = {
+                                        attachmentUrl = it
+                                        uploadedAttachmentType = AttachmentType.NONE.name
+                                    },
+                                    label = stringResource(R.string.notice_composer_attachment)
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)
+                                ) {
+                                    C1Button(
+                                        text = if (isUploadingAttachment) stringResource(R.string.notice_upload_uploading) else stringResource(R.string.notice_upload_pdf),
+                                        onClick = { attachmentPicker.launch(arrayOf("application/pdf")) },
+                                        modifier = Modifier.weight(1f),
+                                        intent = C1ButtonIntent.OUTLINED,
+                                        enabled = !isUploadingAttachment,
+                                        loading = isUploadingAttachment,
+                                        icon = { Icon(Icons.Default.Attachment, contentDescription = null) }
+                                    )
+                                    C1Button(
+                                        text = stringResource(R.string.notice_upload_image),
+                                        onClick = { attachmentPicker.launch(arrayOf("image/*")) },
+                                        modifier = Modifier.weight(1f),
+                                        intent = C1ButtonIntent.OUTLINED,
+                                        enabled = !isUploadingAttachment
+                                    )
+                                }
+                                if (attachmentUrl.isNotBlank() && uploadedAttachmentType != AttachmentType.NONE.name) {
+                                    Text(
+                                        text = stringResource(R.string.notice_upload_done, uploadedAttachmentType),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.secondary
+                                    )
+                                }
+                                if (!attachmentUploadError.isNullOrBlank()) {
+                                    Text(
+                                        text = attachmentUploadError.orEmpty(),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                }
+                                C1Button(text = stringResource(R.string.river_check_audience), onClick = { step = 1 },
+                                    enabled = title.isNotBlank() && body.isNotBlank() && !isUploadingAttachment, fullWidth = true)
+                            } else {
+                                Column(Modifier.fillMaxWidth().background(colors.surfaceVariant, C1Radius.md).padding(C1Spacing.lg),
+                                    verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                                    Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                    Text(body, style = MaterialTheme.typography.bodyLarge)
+                                    if (attachmentUrl.isNotBlank()) {
+                                        Text(attachmentUrl, style = MaterialTheme.typography.bodySmall,
+                                            color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    TextButton(onClick = { step = 0 }) { Text(stringResource(R.string.river_edit_notice)) }
+                                }
+                                if (isAdmin) {
+                                    AudienceTargetingSelector(
+                                        value = audienceTarget,
+                                        onValueChange = { audienceTarget = it },
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                } else {
+                                    Text(stringResource(R.string.notice_composer_audience_section), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Text(
+                                    text = stringResource(R.string.notice_composer_category),
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+                                    items(noticeCategories) { option ->
+                                        FilterChip(
+                                            selected = category == option,
+                                            onClick = { category = option },
+                                            label = { Text(noticeCategoryLabel(option)) }
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = stringResource(R.string.notice_composer_priority),
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+                                    items(noticePriorities) { option ->
+                                        FilterChip(
+                                            selected = priority == option,
+                                            onClick = { priority = option },
+                                            label = { Text(noticePriorityLabel(option)) }
+                                        )
+                                    }
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Checkbox(checked = isPinned, onCheckedChange = { isPinned = it })
+                                    Spacer(modifier = Modifier.width(C1Spacing.xs))
+                                    Text(stringResource(R.string.notice_composer_pin))
+                                }
+                                if (isAdmin) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Checkbox(checked = isOfficial, onCheckedChange = { isOfficial = it })
+                                        Spacer(modifier = Modifier.width(C1Spacing.xs))
+                                        Text(stringResource(R.string.notice_composer_official))
+                                    }
+                                }
+                                C1Button(
+                                    text = stringResource(R.string.notice_publish), fullWidth = true,
+                                    onClick = {
+                                        val cleanAttachment = attachmentUrl.substringBefore('?').substringBefore('#')
+                                        val attType = when {
+                                            attachmentUrl.isBlank() -> AttachmentType.NONE
+                                            uploadedAttachmentType != AttachmentType.NONE.name ->
+                                                AttachmentType.valueOf(uploadedAttachmentType)
+                                            cleanAttachment.endsWith(".pdf", ignoreCase = true) -> AttachmentType.PDF
+                                            cleanAttachment.endsWith(".png", true) ||
+                                                cleanAttachment.endsWith(".jpg", true) ||
+                                                cleanAttachment.endsWith(".jpeg", true) ||
+                                                cleanAttachment.endsWith(".webp", true) -> AttachmentType.IMAGE
+                                            else -> AttachmentType.LINK
+                                        }
+                                        onSubmit(
+                                            title,
+                                            body,
+                                            attachmentUrl.ifBlank { null },
+                                            attType,
+                                            isPinned,
+                                            category,
+                                            priority,
+                                            isOfficial,
+                                            audienceTarget
+                                        )
+                                    },
+                                    enabled = title.isNotBlank() && body.isNotBlank() && !isUploadingAttachment
+                                )
+                            }
+                            TextButton(onClick = previous, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                                Text(stringResource(if (step == 0) R.string.action_cancel else R.string.action_back))
+                            }
+                        }
                     }
                 }
             }
-        },
-        confirmButton = {
-            C1Button(
-                text = stringResource(R.string.notice_publish),
-                onClick = {
-                    val cleanAttachment = attachmentUrl.substringBefore('?').substringBefore('#')
-                    val attType = when {
-                        attachmentUrl.isBlank() -> AttachmentType.NONE
-                        uploadedAttachmentType != AttachmentType.NONE.name ->
-                            AttachmentType.valueOf(uploadedAttachmentType)
-                        cleanAttachment.endsWith(".pdf", ignoreCase = true) -> AttachmentType.PDF
-                        cleanAttachment.endsWith(".png", true) ||
-                            cleanAttachment.endsWith(".jpg", true) ||
-                            cleanAttachment.endsWith(".jpeg", true) ||
-                            cleanAttachment.endsWith(".webp", true) -> AttachmentType.IMAGE
-                        else -> AttachmentType.LINK
-                    }
-                    onSubmit(
-                        title,
-                        body,
-                        attachmentUrl.ifBlank { null },
-                        attType,
-                        isPinned,
-                        category,
-                        priority,
-                        isOfficial,
-                        audienceTarget
-                    )
-                },
-                enabled = title.isNotBlank() && body.isNotBlank() && !isUploadingAttachment
-            )
-        },
-        dismissButton = {
-            C1Button(
-                text = stringResource(R.string.action_cancel),
-                onClick = onDismiss,
-                intent = C1ButtonIntent.GHOST
-            )
         }
-    )
+    }
 }
 
 private fun NoticeItem.readerBody(): String {
