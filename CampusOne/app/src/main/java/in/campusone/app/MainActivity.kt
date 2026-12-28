@@ -482,6 +482,7 @@ fun CampusOneRoot(
     var currentTab by rememberSaveable { mutableStateOf(BottomNavTab.HOME) }
     var pendingMoreScreen by rememberSaveable { mutableStateOf<MoreSubScreen?>(null) }
     var paletteOpen by rememberSaveable { mutableStateOf(false) }
+    var pendingDay by rememberSaveable { mutableStateOf<Long?>(null) }
     var pendingAssignmentId by rememberSaveable { mutableStateOf<String?>(null) }
     val noticesSyncError by coreViewModel.noticesSyncError.collectAsStateWithLifecycle()
     val focusedNoticeId by coreViewModel.focusedNoticeId.collectAsStateWithLifecycle()
@@ -718,6 +719,10 @@ fun CampusOneRoot(
                                 },
                                 onOpenAttendance = { currentTab = BottomNavTab.ATTENDANCE },
                                 onOpenTimetable = { currentTab = BottomNavTab.TIMETABLE },
+                                onOpenDay = { epochDay ->
+                                    pendingDay = epochDay
+                                    currentTab = BottomNavTab.TIMETABLE
+                                },
                                 onOpenNotices = { currentTab = BottomNavTab.NOTICES },
                                 onOpenNotice = { noticeId ->
                                     coreViewModel.openNoticeFromNotification(noticeId)
@@ -758,6 +763,8 @@ fun CampusOneRoot(
                                 }
                                 )
                                 BottomNavTab.TIMETABLE -> TimetableScreen(
+                                requestedDay = pendingDay,
+                                consumeDay = { pendingDay = null },
                                 uiState = coreState,
                                 onUpdateReminderMinutes = coreViewModel::updateReminderLeadMinutes,
                                 onRefresh = coreViewModel::refreshTimetable,

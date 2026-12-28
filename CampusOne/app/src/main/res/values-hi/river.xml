@@ -34,4 +34,6 @@
     <string name="river_earlier">पहले की कक्षाएँ देखें (%1$d)</string>
     <string name="river_fold">पहले की कक्षाएँ छिपाएँ (%1$d)</string>
     <string name="river_marked">%2$d में से %1$d दर्ज</string>
+    <string name="river_day">दिन</string>
+    <string name="river_month">महीना</string>
 </resources>

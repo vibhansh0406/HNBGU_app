@@ -71,7 +71,8 @@ fun HomeScreen(
     unreadNotifications: Int = 0,
     lastSyncedAtMillis: Long = 0L,
     onStartClassStatusSync: () -> Unit = {},
-    onStopClassStatusSync: () -> Unit = {}
+    onStopClassStatusSync: () -> Unit = {},
+    onOpenDay: (Long) -> Unit = { onOpenTimetable() }
 ) {
     DisposableEffect(Unit) {
         onStartClassStatusSync()
@@ -156,9 +157,9 @@ fun HomeScreen(
                     else if (periods.isEmpty()) {
                         C1EmptyState(Icons.Default.DateRange, stringResource(R.string.river_empty_day),
                             stringResource(if (uiState.allTimetableSlots.isEmpty()) R.string.day_timetable_missing else R.string.river_week),
-                            compact = true, actionLabel = stringResource(R.string.timetable_title), onAction = onOpenTimetable)
+                            compact = true, actionLabel = stringResource(R.string.timetable_title), onAction = { onOpenDay(selected.toEpochDay()) })
                     } else {
-                        DayItinerary(periods, date == today, plan.next, uiState.todayClassStatuses, onOpenTimetable)
+                        DayItinerary(periods, date == today, plan.next, uiState.todayClassStatuses) { onOpenDay(date.toEpochDay()) }
                     }
                 } else {
                     Column {
@@ -184,7 +185,10 @@ fun HomeScreen(
                 val slot = checkNotNull(plan.next).slot
                 val day = java.time.DayOfWeek.of(slot.dayOfWeek).getDisplayName(java.time.format.TextStyle.FULL, locale)
                 DayLink(stringResource(R.string.river_next_in, day), slot.subjectName,
-                    listOf(slot.startTime, slot.roomNumber).filter { it.isNotBlank() }.joinToString(" · "), false, onOpenTimetable)
+                    listOf(slot.startTime, slot.roomNumber).filter { it.isNotBlank() }.joinToString(" · "), false) {
+                    val offsetDays = (slot.dayOfWeek - today.dayOfWeek.value + 7) % 7
+                    if (offsetDays == 0) onOpenTimetable() else onOpenDay(today.plusDays(offsetDays.toLong()).toEpochDay())
+                }
             }
             if (priority != null) PriorityNoticeRow(priority, onOpenNotice)
         }

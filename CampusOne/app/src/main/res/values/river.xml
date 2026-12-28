@@ -34,4 +34,6 @@
     <string name="river_earlier">Show earlier classes (%1$d)</string>
     <string name="river_fold">Hide earlier classes (%1$d)</string>
     <string name="river_marked">%1$d of %2$d marked</string>
+    <string name="river_day">Day</string>
+    <string name="river_month">Month</string>
 </resources>
