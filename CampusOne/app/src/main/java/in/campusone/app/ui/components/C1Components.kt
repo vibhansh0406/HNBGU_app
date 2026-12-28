@@ -83,6 +83,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -2091,11 +2093,13 @@ fun C1FreshnessNote(
     modifier: Modifier = Modifier
 ) {
     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-    val now by androidx.compose.runtime.produceState(System.currentTimeMillis(), owner, updatedAtMillis) {
-        if (updatedAtMillis > 0L) owner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+    val now = remember(owner, updatedAtMillis) { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(owner, updatedAtMillis) {
+        if (updatedAtMillis <= 0L) return@LaunchedEffect
+        owner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
             while (true) {
                 val clock = System.currentTimeMillis()
-                value = clock
+                now.longValue = clock
                 val age = (clock - updatedAtMillis).coerceAtLeast(0L)
                 val unit = when {
                     age < 3_600_000L -> 60_000L
@@ -2109,7 +2113,7 @@ fun C1FreshnessNote(
     val label = when {
         updatedAtMillis <= 0L -> stringResource(R.string.saved_on_device)
         else -> {
-            val diff = (now - updatedAtMillis).coerceAtLeast(0L)
+            val diff = (now.longValue - updatedAtMillis).coerceAtLeast(0L)
             val minutes = (diff / 60_000L).toInt()
             val hours = (diff / 3_600_000L).toInt()
             val days = (diff / 86_400_000L).toInt()

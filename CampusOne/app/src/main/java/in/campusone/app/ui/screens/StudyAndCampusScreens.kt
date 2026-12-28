@@ -793,7 +793,7 @@ private fun MoreHubBody(
                         }
                     )
                     MoreSubScreen.ADMIN_MODERATORS -> ModeratorManagementScreen(
-                        uiState = moderatorViewModel.uiState.value,
+                        uiState = moderatorViewModel.uiState.collectAsStateWithLifecycle().value,
                         viewModel = moderatorViewModel,
                         onBack = { onNavigate(MoreSubScreen.ADMIN_PANEL) }
                     )

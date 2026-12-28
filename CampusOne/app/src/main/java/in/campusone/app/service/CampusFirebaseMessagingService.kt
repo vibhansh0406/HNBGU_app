@@ -1,8 +1,10 @@
 package `in`.campusone.app.service
 
+import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -245,6 +247,10 @@ class CampusFirebaseMessagingService : FirebaseMessagingService() {
         targetId: String,
         dedupeKey: String
     ) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) return
+
         val channelId = when (category) {
             NotificationCategory.ANNOUNCEMENT -> NotificationChannels.ANNOUNCEMENTS
             NotificationCategory.NOTICE -> NotificationChannels.NOTICES
