@@ -9,7 +9,7 @@
     <string name="nav_timetable">Timetable</string>
     <string name="nav_notices">Notices</string>
     <string name="nav_study">Study</string>
-    <string name="nav_more">Hub &amp; Campus</string>
+    <string name="nav_more">Study and campus</string>
     <string name="nav_more_short">More</string>
 
     <!-- Onboarding &amp; Auth -->
@@ -90,7 +90,7 @@
     <string name="action_publish">Publish to section</string>
 
     <!-- Notices -->
-    <string name="notices_title">Notice Board</string>
+    <string name="notices_title">Notice board</string>
     <string name="notices_pinned">Pinned Announcements</string>
     <string name="notices_unread_only">Unread Only</string>
     <string name="post_notice">Post Announcement</string>
@@ -123,7 +123,7 @@
 
     <!-- Phase 2: Study Hub -->
     <string name="study_hub">Study Hub</string>
-    <string name="notes_pyq">Notes &amp; PYQ Vault</string>
+    <string name="notes_pyq">Notes and past papers</string>
     <string name="sort_newest">Newest First</string>
     <string name="sort_upvoted">Most Upvoted</string>
     <string name="bookmark_offline">Bookmark Offline</string>
@@ -132,7 +132,7 @@
     <string name="anonymous_student">Anonymous Student</string>
     <string name="show_my_name">Show my name on upload</string>
     <string name="file_limit_note">Max 10 MB • Images auto-compressed for free-tier storage</string>
-    <string name="assignments_title">Assignments &amp; Deadlines</string>
+    <string name="assignments_title">Assignments</string>
     <string name="tab_today">Today</string>
     <string name="tab_upcoming">Upcoming</string>
     <string name="tab_overdue">Overdue</string>
@@ -1438,4 +1438,6 @@
     <string name="notice_translation_local">Hindi translation on this device</string>
     <string name="notice_translation_loading">Preparing Hindi translation…</string>
     <string name="staff_publication_approved">Approved</string>
+    <string name="campus_short_name">HNBGU</string>
+    <string name="campus_brand_title">CampusOne</string>
 </resources>

@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
@@ -22,6 +21,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -39,7 +39,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.stateDescription
 import `in`.campusone.app.ui.components.C1SkeletonRows
-import `in`.campusone.app.ui.theme.C1Depth
 import `in`.campusone.app.ui.theme.windowSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -133,7 +132,6 @@ import `in`.campusone.app.ui.components.C1SectionHeader
 import `in`.campusone.app.ui.components.C1SearchBar
 import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.rememberTitleCollapse
-import `in`.campusone.app.ui.components.C1StatusChip
 import `in`.campusone.app.ui.components.C1SegmentedButton
 import `in`.campusone.app.ui.components.C1SegmentedButtonColors
 import `in`.campusone.app.ui.components.C1TextField
@@ -199,6 +197,73 @@ fun NoticeBoardScreen(
     onToggleSavedNotice: (String) -> Unit = {},
     lastSyncedAtMillis: Long = 0L
 ) {
+    val moderationViewModel: AdminViewModel = hiltViewModel()
+    val moderationState by moderationViewModel.uiState.collectAsStateWithLifecycle()
+    val canModerateContent = moderationState.identity.isSuperAdmin ||
+        (moderationState.profile.role == UserRole.ADMIN &&
+            moderationState.identity.can(AdminPermission.MODERATE_REPORTS)) ||
+        (moderationState.profile.role == UserRole.MODERATOR &&
+            moderationState.profile.isModeratorApproved &&
+            moderationState.identity.can(AdminPermission.MODERATE_REPORTS))
+
+    NoticeBoardContent(
+        uiState = uiState,
+        onMarkNoticeRead = onMarkNoticeRead,
+        onMarkAllRead = onMarkAllRead,
+        onPostNotice = onPostNotice,
+        onUploadNoticeAttachment = onUploadNoticeAttachment,
+        onDownloadNoticeAttachment = onDownloadNoticeAttachment,
+        dataRefreshError = dataRefreshError,
+        onRetryRefresh = onRetryRefresh,
+        focusNoticeId = focusNoticeId,
+        onFocusConsumed = onFocusConsumed,
+        onOpenNotifications = onOpenNotifications,
+        onOpenProfile = onOpenProfile,
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh,
+        onMarkNoticeUnread = onMarkNoticeUnread,
+        savedNoticeIds = savedNoticeIds,
+        onToggleSavedNotice = onToggleSavedNotice,
+        lastSyncedAtMillis = lastSyncedAtMillis,
+        onModerateNotice = if (canModerateContent) { id, action ->
+            moderationViewModel.moderateSharedContent("NOTICE", id, action)
+        } else null
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+internal fun NoticeBoardContent(
+    uiState: CoreUiState,
+    onMarkNoticeRead: (String) -> Unit,
+    onMarkAllRead: () -> Unit,
+    onPostNotice: (
+        title: String,
+        body: String,
+        attachmentUrl: String?,
+        attachmentType: AttachmentType,
+        isPinned: Boolean,
+        category: String,
+        priority: String,
+        isOfficial: Boolean,
+        audienceTarget: AudienceTarget
+    ) -> Unit,
+    onUploadNoticeAttachment: suspend (contentUri: String, mimeType: String) -> Result<String>,
+    onDownloadNoticeAttachment: suspend (url: String) -> Result<ByteArray>,
+    dataRefreshError: Boolean = false,
+    onRetryRefresh: () -> Unit = {},
+    focusNoticeId: String? = null,
+    onFocusConsumed: () -> Unit = {},
+    onOpenNotifications: () -> Unit = {},
+    onOpenProfile: () -> Unit = {},
+    isRefreshing: Boolean = false,
+    onRefresh: () -> Unit = {},
+    onMarkNoticeUnread: (String) -> Unit = {},
+    savedNoticeIds: Set<String> = emptySet(),
+    onToggleSavedNotice: (String) -> Unit = {},
+    lastSyncedAtMillis: Long = 0L,
+    onModerateNotice: ((String, String) -> Unit)? = null
+) {
     var query by rememberSaveable { mutableStateOf("") }
     var filterIndex by rememberSaveable { mutableIntStateOf(0) }
     var showComposer by rememberSaveable { mutableStateOf(false) }
@@ -234,15 +299,6 @@ fun NoticeBoardScreen(
             onFocusConsumed()
         }
     }
-
-    val moderationViewModel: AdminViewModel = hiltViewModel()
-    val moderationState by moderationViewModel.uiState.collectAsStateWithLifecycle()
-    val canModerateContent = moderationState.identity.isSuperAdmin ||
-        (moderationState.profile.role == UserRole.ADMIN &&
-            moderationState.identity.can(AdminPermission.MODERATE_REPORTS)) ||
-        (moderationState.profile.role == UserRole.MODERATOR &&
-            moderationState.profile.isModeratorApproved &&
-            moderationState.identity.can(AdminPermission.MODERATE_REPORTS))
 
     val canPost = uiState.profile.role == UserRole.CR ||
         uiState.profile.role == UserRole.ADMIN ||
@@ -317,19 +373,24 @@ fun NoticeBoardScreen(
                                 ).joinToString(" · ")
                                 FlagshipPageTitle(
                                     title = stringResource(R.string.notices_title),
-                                    subtitle = audienceLabel,
-                                    trailing = if (uiState.unreadNoticeCount > 0) {
-                                        {
-                                            TextButton(onClick = onMarkAllRead) {
-                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                                                    Icon(Icons.Default.DoneAll, contentDescription = null, modifier = Modifier.size(17.dp))
-                                                    Text(stringResource(R.string.mark_all_read))
-                                                }
-                                            }
-                                        }
-                                    } else null
+                                    subtitle = audienceLabel
                                 )
-                                C1FreshnessNote(updatedAtMillis = lastSyncedAtMillis)
+                                FlowRow(
+                                    Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    C1FreshnessNote(
+                                        updatedAtMillis = lastSyncedAtMillis,
+                                        modifier = Modifier.align(Alignment.CenterVertically)
+                                    )
+                                    if (uiState.unreadNoticeCount > 0) {
+                                        TextButton(onClick = onMarkAllRead) {
+                                            Icon(Icons.Default.DoneAll, contentDescription = null, modifier = Modifier.size(17.dp))
+                                            Spacer(Modifier.width(C1Spacing.xs))
+                                            Text(stringResource(R.string.mark_all_read))
+                                        }
+                                    }
+                                }
                                 var categoryExpanded by remember { mutableStateOf(false) }
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
@@ -366,8 +427,11 @@ fun NoticeBoardScreen(
                                         }
                                     }
                                 }
-                                LazyRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                                    items(NoticeFilter.entries) { choice ->
+                                FlowRow(
+                                    Modifier.fillMaxWidth().selectableGroup(),
+                                    horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)
+                                ) {
+                                    NoticeFilter.entries.forEach { choice ->
                                         val label = stringResource(when (choice) {
                                             NoticeFilter.ALL -> R.string.notices_filter_all
                                             NoticeFilter.PINNED -> R.string.home_pinned
@@ -383,6 +447,8 @@ fun NoticeBoardScreen(
                                         `in`.campusone.app.ui.components.C1FilterChip(
                                             label = if (count > 0) "$label ($count)" else label,
                                             selected = filter == choice,
+                                            compact = true,
+                                            role = Role.RadioButton,
                                             onClick = { filterIndex = choice.ordinal }
                                         )
                                     }
@@ -443,11 +509,11 @@ fun NoticeBoardScreen(
                                         onClick = { openNotice(notice.id) },
                                         onOpenPdf = { openNotice(notice.id, openFile = true) },
                                         isSelected = notice.id == selectedNoticeId,
-                                        canModerateContent = canModerateContent,
+                                        canModerateContent = onModerateNotice != null,
                                         isSaved = notice.id in savedNoticeIds,
                                         onToggleSaved = { onToggleSavedNotice(notice.id) },
                                         onModerateContent = { action ->
-                                            moderationViewModel.moderateSharedContent("NOTICE", notice.id, action)
+                                            onModerateNotice?.invoke(notice.id, action)
                                         }
                                     )
                                 }
@@ -469,11 +535,11 @@ fun NoticeBoardScreen(
                                             onClick = { openNotice(notice.id) },
                                             onOpenPdf = { openNotice(notice.id, openFile = true) },
                                             isSelected = notice.id == selectedNoticeId,
-                                            canModerateContent = canModerateContent,
+                                            canModerateContent = onModerateNotice != null,
                                             isSaved = notice.id in savedNoticeIds,
                                             onToggleSaved = { onToggleSavedNotice(notice.id) },
                                             onModerateContent = { action ->
-                                                moderationViewModel.moderateSharedContent("NOTICE", notice.id, action)
+                                                onModerateNotice?.invoke(notice.id, action)
                                             }
                                         )
                                     }

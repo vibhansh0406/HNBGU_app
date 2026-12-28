@@ -240,6 +240,8 @@ fun C1FilterChip(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    role: Role = Role.Checkbox,
     leadingIcon: (@Composable () -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null
 ) {
@@ -248,6 +250,7 @@ fun C1FilterChip(
     Box(
         modifier = modifier
             .heightIn(min = C1Height.touch)
+            .widthIn(min = C1Height.touch)
             .c1FocusRing(C1Radius.pill)
             .pressScale(interaction, pressedScale = 0.96f)
             .toggleSquash(selected)
@@ -256,7 +259,7 @@ fun C1FilterChip(
                 selected = selected,
                 interactionSource = interaction,
                 indication = ripple(),
-                role = Role.Checkbox,
+                role = role,
                 onClick = onClick
             ),
         contentAlignment = Alignment.Center
@@ -271,7 +274,7 @@ fun C1FilterChip(
             )
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = C1Spacing.md, vertical = C1Spacing.xs),
+                modifier = Modifier.padding(horizontal = if (compact) C1Spacing.sm else C1Spacing.md, vertical = C1Spacing.xs),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)
             ) {
@@ -279,7 +282,7 @@ fun C1FilterChip(
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    fontWeight = if (compact || selected) FontWeight.SemiBold else FontWeight.Medium,
                     color = if (selected) {
                         compColors.chipContentSelected
                     } else {
