@@ -230,6 +230,13 @@ Subjects opens the per-subject history sheets. Progress owns target changes and 
 - Keep the last successful sync time available on Home, the board and timetable. A failed refresh leaves cached records readable.
 - Use a flat list of file titles followed by subject, file information and actions. Assignment deletion requires an explicit confirmation. A notice opens in a reader, while composition moves from the draft to a review of content, audience and priority.
 
+## Course pages
+
+- Keep the course column centered, up to 840dp wide. In Notes, one chronological list reflects semester, category, saved state and search. Count the current results. A bookmark records a choice. Only show a local copy when the file has a local path.
+- Keep one actionable row for the next assignment. The completion track refers to the whole personal list. Grouping by subject removes the separate next-deadline heading. A link to a shared task brings that task ahead of the list.
+- Exams use a calendar date column with the subject, time and room beside it. In large print stack the date above the text. Use calendar days in India to describe relative dates. Use the entered date and start of the time range for new entries. A date without a time starts at midnight in India. Do not display a guessed time.
+- Syllabus groups topics into checklists. Progress uses one segment per item for small groups, a solid line for large groups and the actual completed count for accessibility. Keep each topic independently selectable.
+
 ## Owner and admin tools
 
 Start with the review queues and publishing links. Keep profile counts with People, and delivery, safety and monitoring controls with System. The staff hub builds its groups from the authorized action list. Do not render a destination before its role check.
