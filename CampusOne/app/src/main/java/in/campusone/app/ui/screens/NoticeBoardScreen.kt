@@ -743,23 +743,19 @@ private fun NoticeListCard(
                     color = scheme.onSurfaceVariant)
             }
             if (attachment.isNotBlank()) {
-                val fileAction = if (pdf) Modifier.clip(C1Radius.control)
-                    .background(scheme.surfaceVariant)
-                    .clickable(role = Role.Button, onClick = onOpenPdf)
-                    .heightIn(min = 48.dp).padding(horizontal = C1Spacing.md) else Modifier
-                Row(Modifier.fillMaxWidth().then(fileAction).padding(vertical = C1Spacing.xs),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)
-                ) {
-                    Icon(when { pdf -> Icons.Default.Description; image -> Icons.Default.Image; else -> Icons.Default.Link },
-                        null, tint = scheme.primary, modifier = Modifier.size(18.dp))
-                    Text(stringResource(when {
-                        pdf -> R.string.notice_view_pdf
-                        image -> R.string.notice_image_description
-                        else -> R.string.notice_source
-                    }), style = MaterialTheme.typography.labelLarge, color = scheme.primary, modifier = Modifier.weight(1f))
-                    if (pdf) Icon(Icons.AutoMirrored.Filled.ArrowForward, null,
-                        modifier = Modifier.size(16.dp), tint = scheme.primary)
+                if (pdf) {
+                    NoticePdfButton(onOpenPdf)
+                } else {
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = C1Spacing.xs),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)
+                    ) {
+                        Icon(if (image) Icons.Default.Image else Icons.Default.Link,
+                            null, tint = scheme.primary, modifier = Modifier.size(18.dp))
+                        Text(stringResource(if (image) R.string.notice_image_description else R.string.notice_source),
+                            style = MaterialTheme.typography.labelLarge, color = scheme.primary)
+                    }
                 }
             }
         }
@@ -894,20 +890,15 @@ private fun NoticeDetail(
                     NoticeLabels(notice)
                     if (notice.isOfficial) Text(stringResource(R.string.notice_official),
                         style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                    if (pdfLoading) {
-                        Text(stringResource(R.string.notice_loading_pdf),
-                            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                        LinearProgressIndicator(Modifier.fillMaxWidth())
-                    } else if (pdfFailed) {
-                        C1Banner(text = unavailableMessage, tone = C1Tone.WARNING,
-                            actionLabel = stringResource(R.string.home_retry), onAction = { pdfRequested = true })
-                    }
                     NoticeLocalizedContent(
                         title = notice.title,
                         body = excerpt,
                         sourceExcerpt = notice.isOfficial && notice.authorUid == "hnbgu-official-source"
-                    )
+                    ) {
+                        if (isPdf && attachment.isNotBlank()) {
+                            NoticePdfAction(pdfLoading, pdfFailed, onOpen = { pdfRequested = true })
+                        }
+                    }
                     if (notice.authorName.isNotBlank()) Text(
                         text = notice.authorName,
                         style = MaterialTheme.typography.labelLarge,
@@ -937,18 +928,15 @@ private fun NoticeDetail(
                 }
             }
 
-
-            if (attachment.isNotEmpty()) {
-                if (!isPdf && notice.attachmentType == AttachmentType.IMAGE) {
+            if (!isPdf && attachment.isNotBlank()) {
+                if (notice.attachmentType == AttachmentType.IMAGE) {
                     item {
                         NoticeImagePreview(url = attachment, onDownloadAttachment = onDownloadAttachment)
                     }
                 } else item {
                     C1SurfaceCard(
                         onClick = {
-                            if (isPdf) {
-                                pdfRequested = true
-                            } else if (!openUrl(context, attachment)) {
+                            if (!openUrl(context, attachment)) {
                                 scope.launch { snackbarHostState.showSnackbar(unavailableMessage) }
                             }
                         },
@@ -956,34 +944,18 @@ private fun NoticeDetail(
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Attachment,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.secondary
-                            )
-                            Spacer(modifier = Modifier.width(C1Spacing.sm))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = stringResource(if (isPdf) R.string.notice_document else R.string.notice_source),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Text(
-                                    text = if (pdfFailed) unavailableMessage else if (isPdf) "PDF" else Uri.parse(attachment).host.orEmpty(),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                            Icon(Icons.Default.Link, null, tint = MaterialTheme.colorScheme.secondary)
+                            Column(Modifier.weight(1f)) {
+                                Text(stringResource(R.string.notice_source), style = MaterialTheme.typography.titleSmall)
+                                Text(Uri.parse(attachment).host.orEmpty(), style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Text(
                                 modifier = Modifier.weight(1f),
-                                text = stringResource(when {
-                                    pdfLoading -> R.string.notice_loading_pdf
-                                    pdfFailed -> R.string.home_retry
-                                    isPdf -> R.string.notice_view_pdf
-                                    else -> R.string.notice_open_website
-                                }),
+                                text = stringResource(R.string.notice_open_website),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.secondary
                             )
@@ -1007,6 +979,47 @@ private fun NoticeDetail(
             title = notice.title,
             onDismiss = { pdfRequested = false; pdfBytes = null }
         )
+    }
+}
+
+@Composable
+private fun NoticePdfAction(loading: Boolean, failed: Boolean, onOpen: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        Modifier.fillMaxWidth().padding(top = C1Spacing.md).semantics { liveRegion = LiveRegionMode.Polite },
+        verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)
+    ) {
+        when {
+            loading -> {
+                Text(stringResource(R.string.notice_loading_pdf),
+                    style = MaterialTheme.typography.labelLarge, color = scheme.primary)
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+            failed -> C1Banner(
+                text = stringResource(R.string.notice_pdf_download_failed),
+                tone = C1Tone.WARNING,
+                actionLabel = stringResource(R.string.home_retry),
+                onAction = onOpen
+            )
+            else -> NoticePdfButton(onOpen)
+        }
+    }
+}
+
+@Composable
+private fun NoticePdfButton(onOpen: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().clip(C1Radius.control).background(scheme.surfaceVariant)
+            .clickable(role = Role.Button, onClick = onOpen)
+            .heightIn(min = 48.dp).padding(horizontal = C1Spacing.md, vertical = C1Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)
+    ) {
+        Icon(Icons.Default.Description, null, Modifier.size(18.dp), tint = scheme.primary)
+        Text(stringResource(R.string.notice_view_pdf), Modifier.weight(1f),
+            style = MaterialTheme.typography.labelLarge, color = scheme.primary)
+        Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(16.dp), tint = scheme.primary)
     }
 }
 

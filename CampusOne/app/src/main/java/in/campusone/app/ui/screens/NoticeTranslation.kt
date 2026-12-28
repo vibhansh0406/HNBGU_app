@@ -39,7 +39,8 @@ internal fun NoticeLocalizedContent(
     title: String,
     body: String,
     modifier: Modifier = Modifier,
-    sourceExcerpt: Boolean = false
+    sourceExcerpt: Boolean = false,
+    afterTitle: @Composable () -> Unit = {}
 ) {
     val isHindi = LocalConfiguration.current.locales[0]?.language == "hi"
     var translatedContent by remember(title, body, isHindi) {
@@ -123,6 +124,7 @@ internal fun NoticeLocalizedContent(
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.SemiBold
         )
+        afterTitle()
         if (body.isNotBlank()) {
             if (sourceExcerpt) Text(
                 text = stringResource(R.string.owner_notice_excerpt),
