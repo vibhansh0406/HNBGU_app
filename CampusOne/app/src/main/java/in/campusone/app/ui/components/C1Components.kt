@@ -1,5 +1,7 @@
 package `in`.campusone.app.ui.components
 
+import androidx.compose.material.icons.filled.Info
+import androidx.lifecycle.repeatOnLifecycle
 import `in`.campusone.app.ui.theme.C1Depth
 import `in`.campusone.app.ui.theme.c1Depth
 import androidx.compose.foundation.selection.selectableGroup
@@ -381,7 +383,8 @@ fun C1SectionHeader(
         Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
             Text(
                 title,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.semantics { heading() }
             )
@@ -2084,7 +2087,22 @@ fun C1FreshnessNote(
     updatedAtMillis: Long,
     modifier: Modifier = Modifier
 ) {
-    val now = remember(updatedAtMillis) { System.currentTimeMillis() }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    val now by androidx.compose.runtime.produceState(System.currentTimeMillis(), owner, updatedAtMillis) {
+        if (updatedAtMillis > 0L) owner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            while (true) {
+                val clock = System.currentTimeMillis()
+                value = clock
+                val age = (clock - updatedAtMillis).coerceAtLeast(0L)
+                val unit = when {
+                    age < 3_600_000L -> 60_000L
+                    age < 86_400_000L -> 3_600_000L
+                    else -> 86_400_000L
+                }
+                kotlinx.coroutines.delay(unit - age % unit)
+            }
+        }
+    }
     val label = when {
         updatedAtMillis <= 0L -> stringResource(R.string.saved_on_device)
         else -> {
@@ -2110,7 +2128,7 @@ fun C1FreshnessNote(
         horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)
     ) {
         Icon(
-            imageVector = Icons.Default.CloudDone,
+            imageVector = if (updatedAtMillis > 0L) Icons.Default.CloudDone else Icons.Default.Info,
             contentDescription = null,
             modifier = Modifier.size(14.dp),
             tint = MaterialTheme.colorScheme.onSurfaceVariant

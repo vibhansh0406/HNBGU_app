@@ -1,7 +1,14 @@
 package `in`.campusone.app.ui.components
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
+import `in`.campusone.app.ui.theme.C1Spacing
+import `in`.campusone.app.ui.theme.C1Motion
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.border
 import `in`.campusone.app.ui.theme.C1Border
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -14,11 +21,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -27,7 +31,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -42,7 +45,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
@@ -86,20 +88,7 @@ internal fun Modifier.navLabel(destination: C1NavDestination): Modifier {
     }
 }
 
-private val BarHeight = 68.dp
-
-// The selected capsule sits behind the icon only, never behind the label, and it is a
-// fixed size so every tab shows the same curve instead of one that stretches per slot.
-private val IndicatorWidth = 56.dp
-private val IndicatorHeight = 32.dp
-private val IndicatorTop = 8.dp
-
-/**
- * Floating navigation (Balanced Futurism). The bar itself is transparent so the curved
- * silhouette reads over whatever scrolls behind it; only the travelling indicator pill is
- * filled. Each tab shows an icon plus its label, and the whole slot is one TalkBack target.
- * Selected icon pops once, badges pop in.
- */
+/** Use the actual caption widths. Long names borrow space from shorter neighbours. */
 @Composable
 fun C1BottomBar(
     destinations: List<C1NavDestination>,
@@ -107,63 +96,58 @@ fun C1BottomBar(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    if (destinations.isEmpty()) return
+    if (selectedIndex !in destinations.indices) return
     val haptics = rememberC1Haptics()
+    val reduced = LocalReducedMotion.current
+    val scheme = MaterialTheme.colorScheme
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val labelStyle = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold)
+    val captions = destinations.map { it.shortLabel ?: it.label }
+    val minimums = remember(captions, density, labelStyle, measurer) {
+        captions.map { text ->
+            val pixels = measurer.measure(text, style = labelStyle, softWrap = false).size.width
+            maxOf(48.dp, with(density) { pixels.toDp() } + C1Spacing.sm)
+        }
+    }
+    val required = minimums.fold(0.dp) { width, part -> width + part }
     Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center
+        modifier.fillMaxWidth().background(scheme.surface)
+            .windowInsetsPadding(WindowInsets.navigationBars),
+        contentAlignment = Alignment.TopCenter
     ) {
-        Box(
-            modifier = Modifier
-                .widthIn(max = 520.dp)
-                .fillMaxWidth()
-                .clip(CircleShape)
-                .border(
-                    width = C1Border.thin,
-                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f),
-                    shape = CircleShape
-                )
-        ) {
-            BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(BarHeight)
-            ) {
-                val reducedMotion = LocalReducedMotion.current
-                val slot = maxWidth / destinations.size
-                val iconTop = if (LocalDensity.current.fontScale > 1.3f) {
-                    (BarHeight - IndicatorHeight) / 2
-                } else IndicatorTop
-                val indicatorWidth = minOf(IndicatorWidth, (slot - 4.dp).coerceAtLeast(0.dp))
-                val indicatorX by animateDpAsState(
-                    targetValue = slot * selectedIndex + (slot - indicatorWidth) / 2,
-                    animationSpec = if (reducedMotion) androidx.compose.animation.core.snap() else C1Springs.snappy(),
-                    label = "navIndicatorX"
-                )
-                Box(
-                    modifier = Modifier
-                        .offset { IntOffset(indicatorX.roundToPx(), iconTop.roundToPx()) }
-                        .size(indicatorWidth, IndicatorHeight)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primaryContainer)
-                )
-                Row(modifier = Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxWidth().heightIn(min = C1Border.thin).background(scheme.outlineVariant))
+        BoxWithConstraints(Modifier.widthIn(max = 520.dp).fillMaxWidth()) {
+            val fits = required <= maxWidth
+            val widths = minimums.map { minimum ->
+                if (fits) minimum + (maxWidth - required) / destinations.size
+                else maxWidth / destinations.size
+            }
+            val start = widths.take(selectedIndex).fold(0.dp) { x, w -> x + w }
+            val line = minOf(36.dp, widths[selectedIndex] * 0.65f)
+            val x by animateDpAsState(
+                targetValue = start + (widths[selectedIndex] - line) / 2,
+                animationSpec = if (reduced) androidx.compose.animation.core.snap() else C1Springs.snappy(),
+                label = "tabEdge"
+            )
+            Box(Modifier.offset { IntOffset(x.roundToPx(), 0) }
+                .size(line, C1Spacing.xs)
+                .background(scheme.primary, RoundedCornerShape(bottomStart = 4.dp, bottomEnd = 4.dp)))
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(Modifier.fillMaxWidth().selectableGroup()) {
                     destinations.forEachIndexed { index, destination ->
-                        NavSlot(
-                            destination = destination,
-                            iconTop = iconTop,
-                            selected = index == selectedIndex,
-                            onClick = {
-                                if (index != selectedIndex) {
-                                    haptics.tick()
-                                    onSelect(index)
-                                }
+                        NavSlot(destination, widths[index], fits, selectedIndex == index) {
+                            if (index != selectedIndex) {
+                                haptics.tick()
+                                onSelect(index)
                             }
-                        )
+                        }
                     }
+                }
+                if (!fits) {
+                    Text(destinations[selectedIndex].label,
+                        Modifier.clearAndSetSemantics {}.padding(bottom = C1Spacing.sm),
+                        style = labelStyle, color = scheme.primary)
                 }
             }
         }
@@ -171,14 +155,14 @@ fun C1BottomBar(
 }
 
 @Composable
-private fun RowScope.NavSlot(
+private fun NavSlot(
     destination: C1NavDestination,
-    iconTop: androidx.compose.ui.unit.Dp,
+    width: Dp,
+    showCaption: Boolean,
     selected: Boolean,
     onClick: () -> Unit
 ) {
     val reducedMotion = LocalReducedMotion.current
-    val largeText = LocalDensity.current.fontScale > 1.3f
     val interaction = remember { MutableInteractionSource() }
 
     // Icon pops once when it becomes selected. Skipped on first composition.
@@ -195,16 +179,16 @@ private fun RowScope.NavSlot(
     }
 
     val iconTint by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+        targetValue = if (selected) MaterialTheme.colorScheme.primary
         else MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = if (reducedMotion) androidx.compose.animation.core.snap() else tween(160),
+        animationSpec = if (reducedMotion) androidx.compose.animation.core.snap() else tween(C1Motion.fastMillis),
         label = "navIconTint"
     )
 
     Box(
         modifier = Modifier
-            .weight(1f)
-            .fillMaxSize()
+            .width(width)
+            .heightIn(min = if (showCaption) 66.dp else 48.dp)
             .pressScale(interaction, pressedScale = 0.94f)
             .selectable(
                 selected = selected,
@@ -214,16 +198,15 @@ private fun RowScope.NavSlot(
                 onClick = onClick
             )
             .navLabel(destination),
-        contentAlignment = Alignment.TopCenter
+        contentAlignment = Alignment.Center
     ) {
         Column(
-            modifier = Modifier.padding(top = iconTop),
+            modifier = Modifier.padding(vertical = C1Spacing.sm),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            // Fixed 32dp band so the capsule behind the icon stays perfectly centred.
             Box(
-                modifier = Modifier.height(IndicatorHeight),
+                modifier = Modifier.heightIn(min = 28.dp),
                 contentAlignment = Alignment.Center
             ) {
                 BadgedBox(
@@ -244,7 +227,7 @@ private fun RowScope.NavSlot(
                         contentDescription = null,
                         tint = iconTint,
                         modifier = Modifier
-                            .size(22.dp)
+                            .size(24.dp)
                             .graphicsLayer {
                                 scaleX = pop.value
                                 scaleY = pop.value
@@ -252,7 +235,7 @@ private fun RowScope.NavSlot(
                     )
                 }
             }
-            if (!largeText) {
+            if (showCaption) {
                 Text(
                     text = destination.shortLabel ?: destination.label,
                     style = MaterialTheme.typography.labelSmall,

@@ -1,5 +1,7 @@
 package `in`.campusone.app.ui.theme
 
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.runtime.remember
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -233,24 +235,27 @@ val CampusOneShapes = Shapes(
 /**
  * Create Material3 Typography from adaptive C1Typography.
  */
-fun campusTypography(windowSize: C1WindowSize): Typography {
+fun campusTypography(windowSize: C1WindowSize, hindi: Boolean = false): Typography {
     val c1 = c1Typography(windowSize)
+    fun script(style: androidx.compose.ui.text.TextStyle) =
+        if (hindi) style.copy(fontFamily = CampusOneHindiFamily, letterSpacing = androidx.compose.ui.unit.TextUnit.Unspecified)
+        else style
     return Typography(
-        displayLarge = c1.displayLarge,
-        displayMedium = c1.displayMedium,
-        displaySmall = c1.displaySmall,
-        headlineLarge = c1.headlineLarge,
-        headlineMedium = c1.headlineMedium,
-        headlineSmall = c1.headlineSmall,
-        titleLarge = c1.titleLarge,
-        titleMedium = c1.titleMedium,
-        titleSmall = c1.titleSmall,
-        bodyLarge = c1.bodyLarge,
-        bodyMedium = c1.bodyMedium,
-        bodySmall = c1.bodySmall,
-        labelLarge = c1.labelLarge,
-        labelMedium = c1.labelMedium,
-        labelSmall = c1.labelSmall
+        displayLarge = script(c1.displayLarge),
+        displayMedium = script(c1.displayMedium),
+        displaySmall = script(c1.displaySmall),
+        headlineLarge = script(c1.headlineLarge),
+        headlineMedium = script(c1.headlineMedium),
+        headlineSmall = script(c1.headlineSmall),
+        titleLarge = script(c1.titleLarge),
+        titleMedium = script(c1.titleMedium),
+        titleSmall = script(c1.titleSmall),
+        bodyLarge = script(c1.bodyLarge),
+        bodyMedium = script(c1.bodyMedium),
+        bodySmall = script(c1.bodySmall),
+        labelLarge = script(c1.labelLarge),
+        labelMedium = script(c1.labelMedium),
+        labelSmall = script(c1.labelSmall)
     )
 }
 
@@ -265,6 +270,8 @@ fun CampusOneTheme(
     content: @Composable () -> Unit
 ) {
     val reducedMotion = rememberReducedMotion()
+    val hindi = LocalConfiguration.current.locales[0].language == "hi"
+    val typography = remember(windowSize, hindi) { campusTypography(windowSize, hindi) }
     CompositionLocalProvider(
         LocalNightMode provides dark,
         LocalExtendedColors provides if (dark) NightExtended else LightExtendedColors,
@@ -275,7 +282,7 @@ fun CampusOneTheme(
     ) {
         MaterialTheme(
             colorScheme = if (dark) NightScheme else LightColorScheme,
-            typography = campusTypography(windowSize),
+            typography = typography,
             shapes = CampusOneShapes
         ) {
             CampusOneSystemBars(dark)

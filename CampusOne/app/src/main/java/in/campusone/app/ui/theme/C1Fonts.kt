@@ -14,8 +14,6 @@ import `in`.campusone.app.R
  * default already works and guarantees real 500/600/700/800 instances if it does not.
  * ExtraBold was missing before; AttendanceRing and headline numbers already ask for it.
  *
- * DELETE the old CampusOneDisplayFamily / CampusOneTextFamily from C1DesignSystem.kt
- * (the two `FontFamily(...)` blocks around line 499-511) so names do not clash.
  */
 private val weights = listOf(
     FontWeight.Normal,
@@ -37,3 +35,5 @@ private fun variableFamily(resId: Int): FontFamily = FontFamily(
 
 val CampusOneDisplayFamily: FontFamily = variableFamily(R.font.manrope_variable)
 val CampusOneTextFamily: FontFamily = variableFamily(R.font.inter_variable)
+
+internal val CampusOneHindiFamily: FontFamily = variableFamily(R.font.noto_sans_devanagari_variable)

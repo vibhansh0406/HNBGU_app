@@ -1,5 +1,6 @@
 package `in`.campusone.app.ui.components
 
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
@@ -61,7 +62,7 @@ private val RailPillHeight = 32.dp
 private val RailSlotTopPadding = 4.dp
 
 /**
- * Side navigation for tablets and foldables (>= 600dp). Same destinations, same pill
+ * Side navigation for tablets and foldables (>= 600dp). Same destinations, same edge
  * language as [C1BottomBar]; the thumb-reach bottom bar stays on phones.
  */
 @Composable
@@ -132,14 +133,14 @@ fun C1NavRail(
                         )
                         Box(
                             modifier = Modifier
-                                .align(Alignment.TopCenter)
+                                .align(Alignment.TopEnd)
                                 .offset(y = pillY + RailSlotTopPadding)
-                                .size(RailPillWidth, RailPillHeight)
+                                .size(4.dp, RailPillHeight)
                                 .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primaryContainer)
+                                .background(MaterialTheme.colorScheme.primary)
                         )
                     }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(Modifier.selectableGroup(), horizontalAlignment = Alignment.CenterHorizontally) {
                         destinations.forEachIndexed { index, destination ->
                             RailSlot(
                                 destination = destination,
@@ -179,7 +180,7 @@ private fun RailSlot(
     val reducedMotion = LocalReducedMotion.current
     val interaction = remember { MutableInteractionSource() }
     val tint by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+        targetValue = if (selected) MaterialTheme.colorScheme.primary
         else MaterialTheme.colorScheme.onSurfaceVariant,
         animationSpec = if (reducedMotion) snap() else tween(160),
         label = "railTint"
@@ -225,11 +226,10 @@ private fun RailSlot(
             }
         }
         Text(
-            text = destination.label,
+            text = destination.shortLabel ?: destination.label,
             style = MaterialTheme.typography.labelMedium,
-            color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
+            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             modifier = Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp),
             textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )

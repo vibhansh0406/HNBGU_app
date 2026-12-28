@@ -140,7 +140,7 @@ object C1Radius {
     val circle = RoundedCornerShape(50)
 
     /** Grouping surfaces: cards, sheets and list containers. */
-    val card = RoundedCornerShape(16.dp)
+    val card = RoundedCornerShape(12.dp)
 
     /** Interactive controls: buttons, inputs and dropdown surfaces. */
     val control = RoundedCornerShape(10.dp)
@@ -400,7 +400,7 @@ val LightExtendedColors = C1ExtendedColors(
     onSuccess = Color.White,
     successContainer = Color(0xFFDCECE1),
     onSuccessContainer = Color(0xFF173D2D),
-    warning = Color(0xFF9C641F),
+    warning = Color(0xFF885313),
     onWarning = Color.White,
     warningContainer = Color(0xFFF5EAD5),
     onWarningContainer = Color(0xFF513516),
@@ -520,7 +520,7 @@ fun c1Typography(windowSize: C1WindowSize): C1Typography {
         displayMedium = c1Type(CampusOneDisplayFamily, FontWeight.Bold, 36 + lift, 44 + lift, -0.8),
         displaySmall = c1Type(CampusOneDisplayFamily, FontWeight.Bold, 31 + lift, 39 + lift, -0.6),
         headlineLarge = c1Type(CampusOneDisplayFamily, FontWeight.Bold, 28 + lift, 36 + lift, -0.5),
-        headlineMedium = c1Type(CampusOneDisplayFamily, FontWeight.SemiBold, 25 + lift, 33 + lift, -0.4),
+        headlineMedium = c1Type(CampusOneDisplayFamily, FontWeight.Bold, 28 + lift, 35 + lift, -0.55),
         headlineSmall = c1Type(CampusOneDisplayFamily, FontWeight.SemiBold, 23 + lift, 30 + lift, -0.3),
         titleLarge = c1Type(CampusOneDisplayFamily, FontWeight.SemiBold, 21 + lift, 28 + lift, -0.2),
         titleMedium = c1Type(CampusOneTextFamily, FontWeight.SemiBold, 16, 23, 0.0),

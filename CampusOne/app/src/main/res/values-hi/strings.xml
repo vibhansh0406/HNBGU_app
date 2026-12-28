@@ -1418,4 +1418,7 @@
     <string name="daybook_study_progress">पूरा हुआ पाठ्यक्रम</string>
     <string name="daybook_study_topics">%2$d में से %1$d विषय पूरे</string>
     <string name="daybook_study_topic_add">विषय जोड़ें</string>
+    <string name="notice_translation_local">हिंदी अनुवाद · डिवाइस पर</string>
+    <string name="notice_translation_loading">हिंदी अनुवाद तैयार हो रहा है…</string>
+    <string name="staff_publication_approved">स्वीकृत</string>
 </resources>

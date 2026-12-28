@@ -207,7 +207,7 @@
     <string name="rsvp_not_going">Not Going</string>
     <string name="add_to_calendar">Add to Calendar</string>
     <string name="share_event">Share Event</string>
-    <string name="follow_club">Follow Club</string>
+    <string name="follow_club">Follow club</string>
     <string name="following_club">Following</string>
 
     <string name="lost_found">Lost &amp; Found Board</string>
@@ -1435,4 +1435,7 @@
     <string name="daybook_study_progress">Syllabus covered</string>
     <string name="daybook_study_topics">%1$d of %2$d topics complete</string>
     <string name="daybook_study_topic_add">Add topic</string>
+    <string name="notice_translation_local">Hindi translation on this device</string>
+    <string name="notice_translation_loading">Preparing Hindi translation…</string>
+    <string name="staff_publication_approved">Approved</string>
 </resources>
