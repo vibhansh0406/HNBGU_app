@@ -1,151 +1,116 @@
 package `in`.campusone.app.ui.screens
 
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.R
 import `in`.campusone.app.ui.components.C1Button
-import `in`.campusone.app.ui.components.RidgeBackdrop
 import `in`.campusone.app.ui.motion.LocalReducedMotion
-import `in`.campusone.app.ui.theme.C1Motion
-import `in`.campusone.app.ui.theme.C1Radius
-import `in`.campusone.app.ui.theme.CampusOneBrandGreen
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import `in`.campusone.app.ui.theme.C1Spacing
-import `in`.campusone.app.ui.theme.LocalWindowSize
+import `in`.campusone.app.ui.theme.*
 
-/** The host owns timing. The mark and attribution are legible from the first frame. */
+/** Custom vector artwork. Transparent sky leaves room for the date at the top left. */
+@Composable
+internal fun Valley(modifier: Modifier = Modifier) {
+    Image(
+        painterResource(if (LocalNightMode.current) R.drawable.garhwal_night else R.drawable.garhwal_day),
+        contentDescription = null, modifier = modifier.fillMaxWidth().aspectRatio(2.3f),
+        contentScale = ContentScale.FillBounds
+    )
+}
+
+@Composable
+internal fun CampusMark(size: Dp) {
+    Image(
+        painterResource(R.drawable.ic_campusone_c_mark), null,
+        Modifier.size(size).background(CampusOneBrandGreen, if (size < 40.dp) C1Radius.sm else C1Radius.md)
+            .padding(size * .19f), colorFilter = ColorFilter.tint(Color.White)
+    )
+}
+
 @Composable
 fun BrandSplash() {
-    val reduced = LocalReducedMotion.current
-    val reveal = remember(reduced) { Animatable(if (reduced) 1f else 0.72f) }
-    LaunchedEffect(reduced) {
-        if (!reduced) reveal.animateTo(1f, tween(C1Motion.slowMillis, easing = C1Motion.emphasizedEasing))
+    val still = LocalReducedMotion.current
+    val rise = remember(still) { Animatable(if (still) 1f else 0f) }
+    LaunchedEffect(still) {
+        if (!still) rise.animateTo(1f, tween(C1Motion.slowMillis, easing = C1Motion.emphasizedEasing))
     }
-
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            RidgeBackdrop(
-                color = CampusOneBrandGreen.copy(alpha = 0.16f),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .fillMaxHeight(0.42f),
-                reveal = { reveal.value }
-            )
-            Column(
-                modifier = Modifier.align(Alignment.Center),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.ic_campusone_brand_lockup),
-                    contentDescription = "CampusOne",
-                    modifier = Modifier.size(72.dp)
-                )
-                Spacer(Modifier.height(24.dp))
-                Text(
-                    text = stringResource(R.string.splash_veda_attribution),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-            }
+    Box(Modifier.fillMaxSize().c1ScreenBackground(), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
+            CampusMark(64.dp)
+            Text(stringResource(R.string.campus_brand_title), style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+            Text(stringResource(R.string.splash_veda_attribution), style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        BoxWithConstraints(Modifier.align(Alignment.BottomCenter)) {
+            if (maxHeight > 420.dp) Valley(Modifier.widthIn(max = maxHeight * .58f).graphicsLayer {
+                translationY = size.height * .16f * (1f - rise.value)
+                alpha = rise.value
+            })
         }
     }
 }
 
-/** Keep the primary action within reach and let the whole page scroll in a short window. */
 @Composable
-fun BrandSignIn(
-    onGoogleSignIn: () -> Unit,
-    isSigningIn: Boolean
-) {
-    val inset = C1Spacing.pagePadding(LocalWindowSize.current)
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            val minHeight = maxHeight
-            val short = minHeight < 460.dp
-            if (!short) {
-                RidgeBackdrop(
-                    color = CampusOneBrandGreen.copy(alpha = 0.12f),
-                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.34f),
-                    reveal = { 1f }
-                )
-            }
-            Column(
-                Modifier.align(Alignment.TopCenter).widthIn(max = 520.dp).fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .heightIn(min = minHeight)
-                    .padding(horizontal = inset, vertical = C1Spacing.xl),
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
-                    Spacer(Modifier.height(if (short) 0.dp else C1Spacing.xxl))
-                    Box(
-                        modifier = Modifier.size(if (short) 52.dp else 76.dp)
-                            .clip(C1Radius.xl).background(CampusOneBrandGreen),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Image(
-                            painter = painterResource(R.drawable.ic_campusone_c_mark),
-                            contentDescription = null,
-                            colorFilter = ColorFilter.tint(Color.White),
-                            modifier = Modifier.size(if (short) 26.dp else 38.dp)
-                        )
-                    }
-                    Text(
-                        stringResource(R.string.welcome_title),
-                        style = MaterialTheme.typography.headlineLarge,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                    Text(
-                        stringResource(R.string.daybook_intro),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(C1Spacing.lg))
+fun BrandSignIn(onGoogleSignIn: () -> Unit, isSigningIn: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    val pad = C1Spacing.pagePadding(windowSize) + C1Spacing.sm
+    BoxWithConstraints(Modifier.fillMaxSize().c1ScreenBackground(), contentAlignment = Alignment.Center) {
+        val roomy = maxWidth >= 720.dp
+        val height = maxHeight
+        val identity: @Composable () -> Unit = {
+            Column(Modifier.fillMaxWidth().padding(horizontal = pad, vertical = C1Spacing.xxl),
+                verticalArrangement = Arrangement.spacedBy(C1Spacing.xl)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
+                    CampusMark(40.dp)
+                    Text(stringResource(R.string.campus_brand_title), style = type.titleLarge, fontWeight = FontWeight.Bold)
                 }
-                C1Button(
-                    text = stringResource(R.string.sign_in_google),
-                    onClick = onGoogleSignIn,
-                    enabled = !isSigningIn,
-                    loading = isSigningIn,
-                    fullWidth = true,
-                    modifier = Modifier.heightIn(min = 54.dp)
-                )
+                Text(stringResource(R.string.river_intro), Modifier.semantics { heading() },
+                    style = type.displayMedium, color = colors.onBackground, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.river_intro_body), style = type.bodyLarge, color = colors.onSurfaceVariant)
+            }
+        }
+        val action: @Composable () -> Unit = {
+            Column(Modifier.fillMaxWidth().background(colors.surface).padding(horizontal = pad, vertical = C1Spacing.xxxl),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(C1Spacing.lg)) {
+                C1Button(text = stringResource(R.string.sign_in_google), onClick = onGoogleSignIn,
+                    enabled = !isSigningIn, loading = isSigningIn, fullWidth = true, modifier = Modifier.heightIn(min = 56.dp))
+                Text(stringResource(R.string.river_independent), style = type.bodySmall, color = colors.onSurfaceVariant,
+                    textAlign = TextAlign.Center)
+            }
+        }
+        Column(Modifier.widthIn(max = 1080.dp).fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = height),
+            verticalArrangement = Arrangement.SpaceBetween) {
+            if (roomy) {
+                Row(Modifier.fillMaxWidth().heightIn(min = height), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { identity(); Valley() }
+                    Box(Modifier.weight(1f)) { action() }
+                }
+            } else {
+                identity()
+                Column { if (height >= 400.dp) Valley(); action() }
             }
         }
     }

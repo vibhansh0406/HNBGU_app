@@ -33,6 +33,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.MenuBook
@@ -168,57 +170,29 @@ fun FlagshipAppHeader(
 ) {
     val ws = windowSize
     val campusLabel = if (campusName.isBlank()) stringResource(R.string.campus_default) else campusName
-    val defaultUniversity = remember { UserProfile().collegeName }
-    val shortCampus = when {
-        campusLabel.startsWith("Birla Campus", ignoreCase = true) -> stringResource(R.string.campus_campus_birla)
-        campusLabel.startsWith("Chauras Campus", ignoreCase = true) -> stringResource(R.string.campus_campus_chauras)
-        campusLabel == defaultUniversity -> stringResource(R.string.campus_short_name)
-        else -> campusLabel
-    }
     val notificationsLabel = if (unreadCount > 0) stringResource(R.string.inbox_bell_count, unreadCount)
         else stringResource(R.string.notifications_title)
     val profileLabel = stringResource(R.string.home_open_profile)
-    val reduced = LocalReducedMotion.current
-    val useTitle by remember(collapseProgress, collapsedTitle) {
-        derivedStateOf { collapsedTitle != null && collapseProgress() >= 0.5f }
-    }
     val compact = ws == C1WindowSize.COMPACT
+    val title = collapsedTitle?.takeIf { it.isNotBlank() } ?: stringResource(R.string.campus_brand_title)
     Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)
+        modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp)
             .padding(start = C1Spacing.pagePadding(ws), end = C1Spacing.pagePadding(ws) - C1Spacing.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (compact) {
-            Box(Modifier.size(36.dp).clip(C1Radius.sm).background(CampusOneBrandGreen),
-                contentAlignment = Alignment.Center) {
-                androidx.compose.foundation.Image(
-                    painter = painterResource(R.drawable.ic_campusone_c_mark),
-                    contentDescription = null,
-                    modifier = Modifier.size(23.dp),
-                    colorFilter = ColorFilter.tint(Color.White)
-                )
-            }
+        if (compact && collapsedTitle == null) {
+            CampusMark(32.dp)
             Spacer(Modifier.width(C1Spacing.sm))
         }
-        val title = if (useTitle) collapsedTitle.orEmpty() else stringResource(R.string.campus_brand_title)
-        Column(Modifier.weight(1f).clearAndSetSemantics {
+        Text(title, Modifier.weight(1f).clearAndSetSemantics {
+            heading()
             contentDescription = "$title, $campusLabel"
-        }) {
-            androidx.compose.animation.Crossfade(
-                targetState = title,
-                animationSpec = androidx.compose.animation.core.tween(if (reduced) 0 else 150),
-                label = "masthead"
-            ) { current ->
-                Text(current, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
-                    color = FlagshipBrand, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Text(if (compact) shortCampus else campusLabel, style = MaterialTheme.typography.labelSmall, color = FlagshipMuted,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+        }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+            color = FlagshipInk, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (showActions) {
             if (compact && showSearch) LocalOpenCommandPalette.current?.let { openPalette ->
                 IconButton(onClick = openPalette, modifier = Modifier.size(C1Height.touch)) {
-                    Icon(Icons.Default.Search, stringResource(R.string.cmd_open), tint = FlagshipInk)
+                    Icon(Icons.Outlined.Search, stringResource(R.string.cmd_open), tint = FlagshipInk)
                 }
             }
             if (showNotifications) {
@@ -228,7 +202,7 @@ fun FlagshipAppHeader(
                         modifier = Modifier.fillMaxSize()
                     ) {
                         Icon(
-                            Icons.Default.Notifications,
+                            Icons.Outlined.Notifications,
                             contentDescription = notificationsLabel,
                             tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(23.dp)
@@ -267,8 +241,8 @@ fun FlagshipAppHeader(
                     name = userName,
                     size = 32.dp,
                     imageUrl = avatarUrl,
-                    containerColor = FlagshipBrand,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     fontSize = 13
                 )
             }

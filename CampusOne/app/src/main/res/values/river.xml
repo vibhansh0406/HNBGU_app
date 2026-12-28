@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="river_intro">Your campus.\nOne place.</string>
+    <string name="river_intro_body">Your timetable, attendance and notices for Birla and Chauras.</string>
+    <string name="river_independent">An independent student app by VEDA LAB</string>
+    <string name="river_classes">Classes</string>
+    <string name="river_tasks">Deadlines</string>
+    <string name="river_empty_day">No classes on this day</string>
+    <string name="river_no_tasks">No deadlines on this day</string>
+    <string name="river_day_today">Today</string>
+    <string name="river_week">Next seven days</string>
+    <string name="river_course">Course files</string>
+    <string name="river_next_in">Next on %1$s</string>
+    <string name="river_check_in">Mark attendance</string>
+    <string name="river_day_count">%1$d scheduled</string>
+    <string name="river_later">Later this week</string>
+    <string name="river_cancelled">Cancelled</string>
+    <string name="river_overview">Overview</string>
+    <string name="river_register">Register</string>
+    <string name="river_subjects">Subjects</string>
+    <string name="river_progress">Progress</string>
+    <string name="river_my_campus">My campus</string>
+    <string name="river_board">Notice board</string>
+    <string name="river_search">Find a notice</string>
+    <string name="river_browse">Explore</string>
+    <string name="river_services">Campus services</string>
+    <string name="river_account">Account</string>
+    <string name="river_week_view">Week</string>
+    <string name="river_change_view">Change timetable view</string>
+    <string name="river_attendance">Log</string>
+    <string name="river_plan">Plan</string>
+    <string name="river_notices">Board</string>
+    <string name="river_library">More</string>
+</resources>

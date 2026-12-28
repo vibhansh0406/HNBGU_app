@@ -49,13 +49,14 @@ import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Home
 
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.material3.Button
@@ -618,13 +619,13 @@ fun CampusOneRoot(
     val imeVisible by remember { derivedStateOf { imeInsets.getBottom(imeDensity) > 0 } }
 
     val navDestinations = listOf(
-        C1NavDestination(Icons.Default.Home, Icons.Outlined.Home, stringResource(R.string.nav_home)),
-        C1NavDestination(Icons.Default.CheckCircle, Icons.Outlined.CheckCircle, stringResource(R.string.nav_attendance)),
-        C1NavDestination(Icons.Default.Schedule, Icons.Outlined.Schedule, stringResource(R.string.nav_timetable)),
-        C1NavDestination(Icons.Default.Campaign, Icons.Outlined.Campaign, stringResource(R.string.nav_notices), coreState.unreadNoticeCount),
+        C1NavDestination(Icons.Default.Home, Icons.Outlined.Home, stringResource(R.string.nav_home), shortLabel = stringResource(R.string.river_day_today)),
+        C1NavDestination(Icons.Default.CheckCircle, Icons.Outlined.CheckCircle, stringResource(R.string.nav_attendance), shortLabel = stringResource(R.string.river_attendance)),
+        C1NavDestination(Icons.Default.CalendarMonth, Icons.Outlined.CalendarMonth, stringResource(R.string.nav_timetable), shortLabel = stringResource(R.string.river_plan)),
+        C1NavDestination(Icons.Default.Campaign, Icons.Outlined.Campaign, stringResource(R.string.nav_notices), coreState.unreadNoticeCount, shortLabel = stringResource(R.string.river_notices)),
         C1NavDestination(
-            Icons.Filled.MenuBook,
-            Icons.Filled.MenuBook,
+            Icons.Filled.GridView,
+            Icons.Outlined.GridView,
             stringResource(R.string.nav_more),
             unreadNotifications,
             shortLabel = stringResource(R.string.nav_more_short)
