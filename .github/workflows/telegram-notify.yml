@@ -32,10 +32,9 @@ jobs:
           TITLE="${REPO} Â· ${EVENT} Â· ${REF} Â· by ${ACTOR}"
           BODY="${COMMIT_MSG:-$RELEASE_NAME}"
           if [ -n "$BODY" ]; then
-            TEXT="${TITLE}
-${BODY}"
+            TEXT=$(printf '%s\n%s' "$TITLE" "$BODY")
           else
-            TEXT="${TITLE}"
+            TEXT="$TITLE"
           fi
           curl -sS -X POST "https://api.telegram.org/bot${TOKEN}/sendMessage" \
             --data-urlencode "chat_id=${CHAT}" \
