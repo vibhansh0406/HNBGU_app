@@ -54,4 +54,20 @@
     <string name="river_pin_file">Pin file</string>
     <string name="river_year">Enter a four-digit year</string>
     <string name="river_change">Change</string>
+    <string name="river_find_file">Find a file, subject or year</string>
+    <string name="river_saved_files">Saved · %1$d</string>
+    <string name="river_library_empty">No files yet</string>
+    <string name="river_no_material">Notes and past papers shared with your class will appear here.</string>
+    <string name="river_no_files">No matching files</string>
+    <string name="river_files_help">Try another subject or check all semesters.</string>
+    <string name="river_tasks_done">%1$d of %2$d complete</string>
+    <string name="river_no_tasks_match">No matching assignments</string>
+    <string name="river_try_subject">Search by title or subject in this tab.</string>
+    <string name="river_exam_date">Exam date (YYYY-MM-DD)</string>
+    <string name="river_exam_title">Semester exam</string>
+    <string name="river_exam_invalid">Enter a valid date in YYYY-MM-DD format.</string>
+    <string name="river_try_syllabus">Check the syllabus</string>
+    <string name="river_try_exams">View exam dates</string>
+    <string name="river_exam_clock">Enter a start time or range, e.g. 09:00–12:00.</string>
+    <string name="river_exam_saved">Exam saved</string>
 </resources>

@@ -2516,6 +2516,8 @@ fun ExamsAndSyllabusScreen(
         var dateIso by rememberSaveable { mutableStateOf("") }
         var time by rememberSaveable { mutableStateOf("") }
         var venue by rememberSaveable { mutableStateOf("") }
+        val startMillis = examStartMillis(dateIso, time)
+        val examTitle = stringResource(R.string.river_exam_title)
 
         AlertDialog(
             onDismissRequest = { showAddExamDialog = false },
@@ -2524,17 +2526,20 @@ fun ExamsAndSyllabusScreen(
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                     C1TextField(value = code, onValueChange = { code = it }, label = stringResource(R.string.study_field_subject_code))
                     C1TextField(value = name, onValueChange = { name = it }, label = stringResource(R.string.study_field_subject_name))
-                    C1TextField(value = dateIso, onValueChange = { dateIso = it }, label = stringResource(R.string.study_field_exam_date))
-                    C1TextField(value = time, onValueChange = { time = it }, label = stringResource(R.string.study_field_time_slot))
+                    ExamDateField(dateIso) { dateIso = it }
+                    ExamTimeField(dateIso, time) { time = it }
                     C1TextField(value = venue, onValueChange = { venue = it }, label = stringResource(R.string.study_field_exam_venue))
                 }
             },
             confirmButton = {
                 C1Button(
                     text = stringResource(R.string.study_save_exam),
+                    enabled = startMillis != null && name.isNotBlank() && code.isNotBlank(),
                     onClick = {
-                        viewModel.addExam(code, name, "End-Semester Exam", dateIso, time, venue, 27)
-                        showAddExamDialog = false
+                        if (startMillis != null) {
+                            viewModel.addExam(code, name, examTitle, dateIso.trim(), time, venue, startMillis)
+                            showAddExamDialog = false
+                        }
                     }
                 )
             },

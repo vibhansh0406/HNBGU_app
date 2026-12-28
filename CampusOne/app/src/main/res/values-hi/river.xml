@@ -54,4 +54,20 @@
     <string name="river_pin_file">फ़ाइल पिन करें</string>
     <string name="river_year">चार अंकों का वर्ष भरें</string>
     <string name="river_change">बदलें</string>
+    <string name="river_find_file">फ़ाइल, विषय या साल खोजें</string>
+    <string name="river_saved_files">सहेजी गईं · %1$d</string>
+    <string name="river_library_empty">अभी कोई फ़ाइल नहीं है</string>
+    <string name="river_no_material">आपकी कक्षा के लिए साझा किए गए नोट्स और पुराने प्रश्नपत्र यहाँ दिखेंगे।</string>
+    <string name="river_no_files">कोई फ़ाइल नहीं मिली</string>
+    <string name="river_files_help">कोई और विषय खोजें या सभी सेमेस्टर देखें।</string>
+    <string name="river_tasks_done">%2$d में से %1$d पूरे</string>
+    <string name="river_no_tasks_match">कोई असाइनमेंट नहीं मिला</string>
+    <string name="river_try_subject">इस टैब में शीर्षक या विषय से खोजें।</string>
+    <string name="river_exam_date">परीक्षा की तारीख (YYYY-MM-DD)</string>
+    <string name="river_exam_title">सेमेस्टर परीक्षा</string>
+    <string name="river_exam_invalid">सही तारीख YYYY-MM-DD के रूप में भरें।</string>
+    <string name="river_try_syllabus">पाठ्यक्रम देखें</string>
+    <string name="river_try_exams">परीक्षा की तारीखें देखें</string>
+    <string name="river_exam_clock">शुरुआत का समय या अवधि लिखें, जैसे 09:00–12:00।</string>
+    <string name="river_exam_saved">परीक्षा सहेजी गई</string>
 </resources>

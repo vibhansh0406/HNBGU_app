@@ -14,6 +14,26 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DaybookLayoutTest {
+    @Test fun examRangeUsesTheCampusStartEvenOnAnotherDeviceTimezone() {
+        fun utc(iso: String) = java.time.Instant.parse(iso).toEpochMilli()
+        val date = "2027-01-02"
+        assertEquals(utc("2027-01-02T04:30:00Z"), examStartMillis(date, "10:00 AM – 01:00 PM"))
+        assertEquals(utc("2027-01-02T09:00:00Z"), examStartMillis(date, "14:30-16:30"))
+        assertEquals(utc("2027-01-02T06:30:00Z"), examStartMillis(date, "12 pm"))
+        assertEquals(utc("2027-01-01T18:30:00Z"), examStartMillis(date, "12:00 am"))
+        assertEquals(utc("2027-01-01T18:30:00Z"), examStartMillis(date, ""))
+        assertEquals(null, examStartMillis(date, "24:10"))
+        assertEquals(null, examStartMillis(date, "09:70"))
+        assertEquals(null, examStartMillis("2027-02-29", "09:40"))
+    }
+
+    @Test fun examDayUsesTheEnteredDateBeforeLegacyTimestamps() {
+        val beforeMidnightUtc = java.time.Instant.parse("2026-12-30T19:00:00Z").toEpochMilli()
+        assertEquals(java.time.LocalDate.of(2026, 12, 31), examDay("", beforeMidnightUtc))
+        assertEquals(java.time.LocalDate.of(2027, 1, 4), examDay(" 2027-01-04 ", beforeMidnightUtc))
+        assertEquals(null, examDay("unknown", 0L))
+    }
+
     @Test fun sectionSwitchRevealsOnlyTheMissingEdge() {
         assertEquals(30, sectionScrollTarget(60, 160, 200, 140, 30, false))
         assertEquals(0, sectionScrollTarget(0, 60, 200, 140, 30, false))

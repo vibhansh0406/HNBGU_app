@@ -1,5 +1,9 @@
 package `in`.campusone.app.ui.screens.admin
 
+import `in`.campusone.app.ui.screens.ExamDateField
+import `in`.campusone.app.ui.screens.ExamTimeField
+import `in`.campusone.app.ui.screens.examStartMillis
+import `in`.campusone.app.ui.screens.examDay
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -956,7 +960,7 @@ fun SuperAdminContentScreen(
     var examSubjectName by remember { mutableStateOf("") }
     var examSubjectCode by remember { mutableStateOf("") }
     var examDate by remember { mutableStateOf("") }
-    var examTime by remember { mutableStateOf("10:00 AM – 01:00 PM") }
+    var examTime by remember { mutableStateOf("") }
     var examRoom by remember { mutableStateOf("") }
     var showSyllabusDialog by remember { mutableStateOf(false) }
     var editingSyllabus by remember { mutableStateOf<SyllabusTopicEntity?>(null) }
@@ -1187,7 +1191,7 @@ fun SuperAdminContentScreen(
                         examSubjectName = ""
                         examSubjectCode = ""
                         examDate = ""
-                        examTime = "10:00 AM – 01:00 PM"
+                        examTime = ""
                         examRoom = ""
                         showExamDialog = true
                     }
@@ -1209,7 +1213,7 @@ fun SuperAdminContentScreen(
                                 examTitle = exam.examTitle
                                 examSubjectName = exam.subjectName
                                 examSubjectCode = exam.subjectCode
-                                examDate = exam.examDateFormatted
+                                examDate = examDay(exam.examDateIso, exam.examDateEpochMillis)?.toString().orEmpty()
                                 examTime = exam.examTimeFormatted
                                 examRoom = exam.roomOrCenter
                                 showExamDialog = true
@@ -1400,6 +1404,7 @@ fun SuperAdminContentScreen(
 
     if (showExamDialog) {
         ExamDialog(
+            editing = editingExam != null,
             title = examTitle,
             subjectName = examSubjectName,
             subjectCode = examSubjectCode,
@@ -1413,7 +1418,8 @@ fun SuperAdminContentScreen(
             onTimeChange = { examTime = it },
             onRoomChange = { examRoom = it },
             onDismiss = { showExamDialog = false },
-            onSave = {
+            onSave = save@{
+                val start = examStartMillis(examDate, examTime) ?: return@save
                 val exam = ExamEntity(
                     id = editingExam?.id ?: java.util.UUID.randomUUID().toString(),
                     sectionKey = editingExam?.sectionKey ?: uiState.sectionKey,
@@ -1421,10 +1427,10 @@ fun SuperAdminContentScreen(
                     subjectName = examSubjectName,
                     subjectCode = examSubjectCode,
                     examTitle = examTitle,
-                    examDateEpochMillis = System.currentTimeMillis(),
-                    examDateIso = examDate,
-                    examTimeFormatted = examTime,
-                    examDateFormatted = examDate,
+                    examDateEpochMillis = start,
+                    examDateIso = examDate.trim(),
+                    examTimeFormatted = examTime.trim(),
+                    examDateFormatted = listOf(examDate.trim(), examTime.trim()).filter(String::isNotBlank).joinToString(" · "),
                     roomOrCenter = examRoom
                 )
                 viewModel.saveExam(exam)
@@ -2669,12 +2675,12 @@ private fun ExamRow(
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = "${exam.subjectName} (${exam.subjectCode}) • ${exam.examDateFormatted}",
+                        text = "${exam.subjectName} (${exam.subjectCode}) · ${exam.examDateIso.ifBlank { exam.examDateFormatted }}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = "${exam.examTimeFormatted} • ${exam.roomOrCenter}",
+                        text = listOf(exam.examTimeFormatted, exam.roomOrCenter).filter(String::isNotBlank).joinToString(" · "),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -2823,6 +2829,7 @@ private fun AssignmentDialog(
 
 @Composable
 private fun ExamDialog(
+    editing: Boolean,
     title: String,
     subjectName: String,
     subjectCode: String,
@@ -2840,7 +2847,7 @@ private fun ExamDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (title.isNotBlank()) "Edit Exam" else "Add Exam") },
+        title = { Text(stringResource(if (editing) R.string.adm_edit_exam else R.string.adm_add_exam)) },
         text = {
             Column(
                 modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
@@ -2867,22 +2874,8 @@ private fun ExamDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    C1TextField(
-                        value = date,
-                        onValueChange = onDateChange,
-                        label = stringResource(R.string.att2_add_date),
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    C1TextField(
-                        value = time,
-                        onValueChange = onTimeChange,
-                        label = stringResource(R.string.adm_field_time),
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+                ExamDateField(date, onDateChange)
+                ExamTimeField(date, time, onTimeChange)
                 C1TextField(
                     value = room,
                     onValueChange = onRoomChange,
@@ -2896,7 +2889,7 @@ private fun ExamDialog(
             C1Button(
                 text = stringResource(R.string.adm_save_exam),
                 onClick = onSave,
-                enabled = title.isNotBlank() && subjectName.isNotBlank()
+                enabled = title.isNotBlank() && subjectName.isNotBlank() && examStartMillis(date, time) != null
             )
         },
         dismissButton = {
