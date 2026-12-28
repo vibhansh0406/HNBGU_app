@@ -31,4 +31,6 @@
     <string name="river_plan">Plan</string>
     <string name="river_notices">Board</string>
     <string name="river_library">More</string>
+    <string name="river_earlier">Show earlier classes (%1$d)</string>
+    <string name="river_fold">Hide earlier classes (%1$d)</string>
 </resources>

@@ -31,4 +31,6 @@
     <string name="river_plan">योजना</string>
     <string name="river_notices">सूचनाएँ</string>
     <string name="river_library">अन्य</string>
+    <string name="river_earlier">पहले की कक्षाएँ देखें (%1$d)</string>
+    <string name="river_fold">पहले की कक्षाएँ छिपाएँ (%1$d)</string>
 </resources>
