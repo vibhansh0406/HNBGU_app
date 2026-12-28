@@ -1,5 +1,7 @@
 # Android redesign verification
 
+See [the current planner layout](Planner.md) for the new branch. The checkpoints below cover earlier code.
+
 ## Student interface checkpoint · 28 December 2026
 
 [Implementation revision](https://github.com/vibhansh0406/HNBGU_app/commit/e779e854d21a5dd28612b7cc41db7ddf93133363) · [Interface decisions](Interface.md) · [GitHub secret scan](https://github.com/vibhansh0406/HNBGU_app/actions/runs/52269683260)

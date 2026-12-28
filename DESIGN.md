@@ -105,7 +105,7 @@ Use each semantic foreground/background pair from the theme rather than choosing
 ## Screen inventory (audited repository destinations)
 - **Entry and identity:** silent intro, Google sign-in, student onboarding, profile.
 - **Primary tabs:** Home, Attendance, Timetable and Notices; More is the feature library.
-- **Home:** student greeting/profile, next class, attendance summary, quick actions, announcements and upcoming assignments/exam at-a-glance.
+- **Home** shows the selected day, classes or deadlines, urgent notices, attendance and study shortcuts.
 - **Study:** Notes & PYQ, Assignments, Exams & Syllabus.
 - **Campus:** Notifications, Events & Clubs, Lost & Found, Campus Directory.
 - **Account:** Profile, Settings and Privacy Policy.
@@ -115,7 +115,7 @@ Use each semantic foreground/background pair from the theme rather than choosing
 No existing destination was removed. The role-gated administration branches remain protected by the existing role/permission checks.
 
 ## Information architecture
-Primary bottom navigation remains **Home / Attendance / Timetable / Notices / More**. This keeps the four highest-frequency academic destinations one tap away and avoids a risky rewrite of the existing state-based navigation.
+Keep Home, Attendance, Timetable, Notices and More in the same order for restored state, keyboard shortcuts and TalkBack. The phone dock labels the active tab. On wider devices the rail labels every destination.
 
 **More** is the organised feature library:
 - **Study:** Notes & PYQ, Assignments, Exams & Syllabus.
@@ -123,7 +123,7 @@ Primary bottom navigation remains **Home / Attendance / Timetable / Notices / Mo
 - **Account:** Profile, Settings, Privacy Policy, Sign out.
 - **Administration:** admin and super-admin destinations remain visible only to authorised roles. Never expose privileged controls to students.
 
-Home starts with the next class and the day strip. Show the priority notice once, then attendance and study shortcuts, the agenda and remaining notices.
+Home opens on the campus date. A seven-day selector changes the schedule and deadline list together. Keep a single priority notice, then attendance, study shortcuts, remaining notices and campus links.
 
 ## Settings behaviour
 - Preserve the existing theme preference and light and dark color pairs.
@@ -158,17 +158,19 @@ A setting is not a setting unless it changes app behaviour and survives process 
 Preserve package `in.campusone.app`, Supabase auth and RLS, role enforcement, existing repositories/ViewModels, FCM, WorkManager, Room and storage contracts. Keep privileged actions server-authorised. Do not add mock production data or unnecessary dependencies. The release certificate is fixed at `50:34:1B:DA:AE:1E:1C:FC:C7:E2:68:93:D3:CF:8A:1F:7A:FC:35:A2`; the release pipeline and secrets are immutable.
 
 ## Adaptive navigation
-- Phones below 600dp use `C1BottomBar`. Measure localized captions at the current font scale. If all five fit, give each at least 48dp plus its share of spare space. Otherwise show the active label below the icon row. Keep the full name, selection and exact unread count in semantics.
-- From 600dp use `C1NavRail` with the brand, search and the same destinations and badges. Derive the indicator position from measured label heights. Read the available content width after the rail and page margins.
+
+- Use the ink dock below 600dp. The moving selection expands to fit its label. Keep 48dp per target and put the full name below the dock when space runs out. The icon row can scroll in an exceptionally narrow window.
+- At 600dp and above use a scrollable 96dp rail with a brand mark, search and five named destinations. Size the content from the remaining width.
+- Use `PageSwitch` for mutually exclusive lists and `DateRibbon` for dates. Longer sets and large print can scroll. Selection stays visible when the user changes views. Use localized names and dates.
 
 ## Command palette
-- Header search icon (phones) or Ctrl+K / Ctrl+/ (keyboard) opens a quick-jump palette, `C1CommandPalette`, for student-level destinations only. Admin routes are never listed.
+- Open quick search from the phone header, rail, More or a keyboard. Compact layouts use the full window. Larger layouts use a centered, width-limited dialog. Display the destination and its group together. Include student destinations only.
 - Hardware keyboard: Ctrl+1..5 switches tabs; arrows move, Enter runs, Esc closes.
 - Filtering matches command title, English `keywords` and group name so localized group labels stay searchable. Command rows are single merged button targets with a 52dp minimum height.
-- New destinations are added in `C1AppCommands.kt` with en + hi strings and English `keywords`. Include the More hub tab as `tab_more` (`MenuBook`).
+- Add destinations in `C1AppCommands.kt` with localized English and Hindi titles and relevant search terms.
 
 ## More
-Show the profile once, followed by quick search, Study, Campus, Account and permitted staff tools. Align counts across rows and move them beneath long labels when type is large. Keep the header clear of duplicate profile and search buttons on this page.
+Show the profile once, then quick search and three sections. Study contains course files, assignments and exams. Campus contains events, clubs, lost property and contacts. Account contains profile settings, privacy and authorized staff tools. Preserve the selected section on return.
 
 ## Balanced Futurism (visual direction, locked)
 Keep Evergreen, Manrope, Inter and the C mark. Lead with one high-contrast task. Use the colour of the page for lists and a quiet solid surface for related actions. Verify the night palette too.
@@ -178,18 +180,20 @@ Keep Evergreen, Manrope, Inter and the C mark. Lead with one high-contrast task.
 | Background | `Modifier.c1ScreenBackground()` in `theme/Atmosphere.kt` | Root of every full screen. Solid `colorScheme.background`; no gradients, washes or translucent layers |
 | Surfaces | Material theme and `C1Depth` | Use solid fills for bottom navigation, command palette, sheets, dialogs and rows. |
 | Depth tiers | `C1Depth` / `c1Depth` | Solid cards (Raised), floating layers (Floating) |
-| Navigation | `C1BottomBar` and `C1NavRail` | A 4dp moving edge marks the current destination. |
+| Navigation | `C1BottomBar` and `C1NavRail` | Expand the current destination in the dock. Use a solid selection in the rail. |
 | Micro-3D | `Modifier.c1Tilt()` | Optional for a single hero. The academic timeline stays still for reading. |
 | Scroll depth | `Modifier.c1ScrollParallax(listState, itemIndex)` | Hero items only |
 | Motion typography | `C1RollingNumber` | Show the attendance value immediately. Animate the progress scale on subsequent changes. |
 | Organic shape | `C1BlobShape` | Illustrations and one hero accent. Never buttons or inputs |
-| Illustrations | `C1EmptyIllustration` (inside `C1EmptyState`) | Static empty states |
+| Illustrations | `Valley` and `C1EmptyIllustration` | The day and night landscape belongs on entry screens and Home. Use smaller symbols for empty lists. |
 
 Keep blur and idle animation off scrolling surfaces. Respect `LocalReducedMotion` and check the lowest supported Android 8 profile.
 
 ## Attendance
-Hierarchy: overall standing -> today (check-in) -> unmarked past classes -> subjects -> insights.
-One record per class (slot key `tHHmm`). Tapping the selected status clears it. Status colors: present = success container, absent = error container, cancelled = neutral. No per-row cards for lists of classes: one card, dividers between rows.
+
+Register opens with a dial for the latest overall percentage, a target mark, attended count and text advice. An empty history uses a dash. Mark each occurrence independently and tap a selected option again to undo. Catch-up entries stay with the register.
+
+Subjects opens the per-subject history sheets. Progress owns target changes and trends. A class retains its existing slot key and checked state across these views.
 
 ## Shared feedback components
 
@@ -199,7 +203,7 @@ One record per class (slot key `tHHmm`). Tapping the selected status clears it. 
 - Clickable `C1SurfaceCard`, `C1ElevatedCard`, `C1HeroCard`, `C1FeatureCard`, `C1ListRow`, `C1ListItem`, `C1Avatar`, `HubActionCard`, `HubListRow` and `FlagshipNotificationCard` expose `Role.Button` with ripple feedback; merged card/row content reads as one target and interactive rows keep at least 48dp minimum height.
 
 ## Notice and notification surfaces
-- Notice feed: visible All / Pinned / Unread / Official / Saved filters; pinned group before the chronological remainder. The Saved filter reads `saved_notice_ids` from DataStore (no Room migration) and shows bookmarked notices with the same card toggle.
+- The board opens on Inbox, with Unread and Saved alongside it. Pinned, official and category filters can narrow any of these views. Pin urgent information above the date groups according to the existing pin flag. Use separate open, bookmark and attachment targets.
 - Show a pinned group, then dated groups with thin rules. Use a visible unread label and expose read state to assistive technology. Keep the bookmark separate from the row action. The body opens detail. The PDF row starts the download in the reader and offers a retry on failure.
 - Notice detail: original content first, then intentional in-app PDF loading, retry and the existing original HTTPS link when available. Actions: bookmark toggle, share (`ACTION_SEND`) and mark unread (deletes local read state and syncs it). Do not present the ingestion timestamp as an official revision. In large and expanded windows, keep the list beside the reader if at least 736dp remains after navigation and font scale is at most 1.3×. Otherwise share bounds with the compact list when possible. Preserve search and scroll on return.
 - Notification inbox: grouped chronological rows, one accessible mark-all-read action, type label, date, real title/body and explicit unread state. Refresh uses Room data when available, with a cached-data warning after failure.
@@ -208,24 +212,24 @@ One record per class (slot key `tHHmm`). Tapping the selected status clears it. 
 
 ## Daily screens
 
-- Use the identity header, local date, greeting and section. The class heading opens the timetable. Show the campus countdown for today unless the start changed. The separate day strip expands in place. A future weekday belongs to the next class. Missing data keeps the surface neutral.
-- Show `C1FreshnessNote` on Home, Notice Board and Timetable using the persisted last successful sync timestamp; the Home header keeps it quiet beneath the title row.
-- Home and Today share a timeline scaled by class duration. Exclude cancelled periods. Hide the scale if a delay makes an end time uncertain and keep the individual rows. Read the campus clock at minute boundaries. Completed periods describe the timetable only.
-- The five timetable modes wrap in the header when the current font demands it. Today puts the class list before reminders. Align start and end times in the leading column, stack for larger type, and reserve the solid primary fill for the ongoing class. Use an outlined card for the upcoming class. Use the remaining grid width divided by the font scale, with a minimum scale of one. Show a single column under 320dp, two under 640dp and three above that. Keep calendar navigation immediate when motion is disabled.
-- Attendance opens at the saved value. Animate subsequent changes only. Surface the target and the number of classes the student can miss or needs to attend. With no history, offer guidance instead of a zero reading.
-- Use the same wrapping unread, category, pin and priority labels on Home and the notice board. Keep the full preview and attachment context on the board. Filters expose their selected state to accessibility services.
+- The weekday and date sit in the clear part of the Garhwal illustration. Move them above the image if either line is too wide. Keep the landscape still during reading.
+- Home starts on the date in Asia/Kolkata. Read classes in chronological order. Label the current or next class with its time, room and live status. A delayed class has no speculative countdown. A cancellation applies to today's occurrence. Keep completed classes retrievable.
+- Show the full seven-day set of eligible deadlines in the picker. Keep overdue personal work under today, after work due today. The separate short preview keeps its original cap.
+- A class opens its date in Timetable. Day contains the date picker and the current day's progress. Week offers list and grid. Month contains the existing academic calendar, filters and agenda. Keep the reminder controls below the class list.
+- Keep the last successful sync time available on Home, the board and timetable. A failed refresh leaves cached records readable.
+- Use a flat list of file titles followed by subject, file information and actions. Assignment deletion requires an explicit confirmation. A notice opens in a reader, while composition moves from the draft to a review of content, audience and priority.
 
 ## Owner and admin tools
+
+Start with the review queues and publishing links. Keep profile counts with People, and delivery, safety and monitoring controls with System. The staff hub builds its groups from the authorized action list. Do not render a destination before its role check.
 
 - Reuse the More header. Show review queues before operations. Pending content reports and flagged items are distinct. Moderator management uses registered profiles and server-confirmed role and course-scope changes.
 - Profile totals, completed onboarding, enabled accounts and suspended accounts describe account state. Do not label them active users. The user directory count is a loaded list size. Platform counts come from the owner-only overview, independently of that list limit.
 - The analytics chart shows seven or thirty calendar days in India, including today. Offer an exact daily breakdown. Failed refreshes keep the last same-account snapshot with its timestamp. Without one, label local counts separately and keep navigation usable.
 - Automated notice descriptions quote the listing, article or document. The model selects sentences only. Show the original document or link when no excerpt is available. Preserve the original notice and translation fallback.
 
-## Home section colors
-
-Use solid Evergreen for the featured class. Keep other surfaces neutral except for the existing meanings of notice priority, attendance health and overdue dates. Pair each state with text.
-
 ## Home layout
 
-On phones use the reading order above. With at least 624dp inside a non-compact content area and font scale up to 1.3×, place attendance and study shortcuts beside the featured period and priority notice. Put the agenda beside other announcements when both exist. Cached data stays visible with retry.
+Phones use a single scrollable column. With 624dp of usable content in a non-compact window and a font scale at most 1.3, keep the date selector with resources on the left and the selected day's agenda on the right. Retain one shared date selection.
+
+[Review the layouts and verification status](docs/android-redesign/Planner.md).
