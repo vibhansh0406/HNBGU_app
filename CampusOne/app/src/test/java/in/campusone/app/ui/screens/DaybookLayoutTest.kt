@@ -1,5 +1,11 @@
 package `in`.campusone.app.ui.screens
 
+import `in`.campusone.app.domain.model.AttachmentType
+import `in`.campusone.app.domain.model.ClassStatus
+import `in`.campusone.app.domain.model.ClassStatusKind
+import `in`.campusone.app.domain.model.TimetableSlot
+import `in`.campusone.app.domain.usecase.EvaluatedSlot
+import `in`.campusone.app.domain.usecase.SlotLiveState
 import `in`.campusone.app.ui.navigation.MoreSubScreen
 import `in`.campusone.app.ui.theme.C1WindowSize
 import org.junit.Assert.assertEquals
@@ -38,5 +44,34 @@ class DaybookLayoutTest {
         assertFalse(MoreSubScreen.ACADEMIC_REVIEW_TASKS.canDrawPortal(true, true, true))
         assertTrue(MoreSubScreen.NOTES_PYQ.canDrawPortal(false, false, false))
         assertTrue(MoreSubScreen.NOTIFICATIONS.canDrawPortal(false, false, false))
+    }
+
+    @Test fun homePairsOnlyWhenBothColumnsAreReadable() {
+        assertFalse(showHomeColumns(C1WindowSize.COMPACT, 700f, 1f))
+        assertFalse(showHomeColumns(C1WindowSize.MEDIUM, 623f, 1f))
+        assertTrue(showHomeColumns(C1WindowSize.MEDIUM, 624f, 1.3f))
+        assertFalse(showHomeColumns(C1WindowSize.EXPANDED, 1120f, 1.5f))
+    }
+
+    @Test fun feedAndReaderSharePdfDetection() {
+        assertTrue(isNoticePdf("notices/exam.PDF?token=sample#page=2", AttachmentType.LINK))
+        assertTrue(isNoticePdf("notices/document", AttachmentType.PDF))
+        assertFalse(isNoticePdf(" ", AttachmentType.PDF))
+        assertFalse(isNoticePdf("image.jpg?redirect=notice.pdf", AttachmentType.IMAGE))
+        assertFalse(isNoticePdf("https://example.invalid/#notice.pdf", AttachmentType.LINK))
+    }
+
+    @Test fun stripDoesNotMarkChangedTimesAsCompleted() {
+        val slot = TimetableSlot("a", "geology", "Petrology", "G1", "", "12", 1, "09:00", "10:00")
+        val first = EvaluatedSlot(slot, SlotLiveState.COMPLETED)
+        val second = EvaluatedSlot(slot.copy(id = "b", startTime = "11:00", endTime = "12:00"), SlotLiveState.UP_NEXT)
+        val rows = listOf(first, second)
+        fun strip(kind: ClassStatusKind, id: String = "a") = dayStripSchedule(rows, mapOf(
+            id to ClassStatus(slotId = id, dateIso = "2026-12-28", kind = kind, createdAtMillis = 0L)
+        ))
+        assertEquals(listOf(second), strip(ClassStatusKind.CANCELLED))
+        assertTrue(strip(ClassStatusKind.DELAYED).isEmpty())
+        assertEquals(rows, strip(ClassStatusKind.ROOM_CHANGED))
+        assertEquals(rows, strip(ClassStatusKind.DELAYED, "other"))
     }
 }
