@@ -38,11 +38,11 @@ fun <S> sharedAxisX(
     } else {
         // Equal z-indices let AnimatedContent put the latest target on top, even on reversal.
         val dir = if (isForward(initialState, targetState)) 1 else -1
-        (slideInHorizontally(tween(C1Motion.slowMillis, easing = C1Motion.emphasizedEasing)) { dir * it / 14 } +
+        (slideInHorizontally(tween(C1Motion.normalMillis, easing = C1Motion.emphasizedEasing)) { dir * it / 18 } +
             fadeIn(tween(C1Motion.normalMillis)))
             .togetherWith(
-                slideOutHorizontally(tween(C1Motion.normalMillis)) { -dir * it / 20 } +
+                slideOutHorizontally(tween(C1Motion.fastMillis)) { -dir * it / 26 } +
                     fadeOut(tween(C1Motion.fastMillis))
-            )
+            ).using(null)
     }
 }

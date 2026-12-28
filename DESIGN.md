@@ -150,6 +150,13 @@ A setting is not a setting unless it changes app behaviour and survives process 
 - Tilt is reserved for one hero surface per screen; `c1Tilt` may lean slightly with pointer velocity, clamped to its degree cap.
 - Respect system animator/reduced-motion settings where practical. New motion must honour `LocalReducedMotion`; there is no motion-only information.
 
+### How a change reads
+
+- The dock moves between the five primary pages. Its underline counterpart in sections follows the actual measured label widths, including scrolling tabs. Keep labels, icons and the selected state readable during travel.
+- In the planner, the date changes immediately. Move only the new agenda a few dp in the direction of the selection. Keep the illustration and the week fixed. On other pages the same short movement belongs below the selected tab.
+- Register marks, saved notices and saved files confirm a change in place. Do not start a success animation on touch down. Keep the count and spoken state accurate while the paint catches up.
+- On first display, after restoration and with reduced motion, show the final state. A change interrupts the previous motion. Avoid animations on incoming sync data, on every result row or on each keystroke.
+
 ## Accessibility and responsiveness
 - Use semantic headings (`heading()`) on screen titles and section headers; give non-decorative icons localized content descriptions. The command palette exposes its localized placeholder as the pane title and search-field description.
 - Every clickable card, row and segmented cell declares a role: buttons use `Role.Button`, tabs and exclusive segments announce selection, filter/event toggles use `Role.Checkbox`, switches use `Role.Switch`. Merge card/row descendants so TalkBack reads one target with its state (for example read/unread via `stateDescription`).

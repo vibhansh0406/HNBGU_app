@@ -1,5 +1,6 @@
 package `in`.campusone.app.ui.screens.admin
 
+import `in`.campusone.app.ui.motion.toggleSquash
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.*
@@ -72,7 +73,7 @@ internal fun PublicationApproval(approved: Boolean, approve: () -> Unit) {
 @Composable
 internal fun StaffApproval(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     val label = stringResource(R.string.staff_approved)
-    Checkbox(checked, onCheckedChange, Modifier.semantics { contentDescription = label })
+    Checkbox(checked, onCheckedChange, Modifier.toggleSquash(checked).semantics { contentDescription = label })
 }
 
 @Composable

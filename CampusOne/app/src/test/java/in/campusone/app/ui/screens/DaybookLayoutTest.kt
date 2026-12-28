@@ -14,6 +14,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DaybookLayoutTest {
+    @Test fun sectionSwitchRevealsOnlyTheMissingEdge() {
+        assertEquals(30, sectionScrollTarget(60, 160, 200, 140, 30, false))
+        assertEquals(0, sectionScrollTarget(0, 60, 200, 140, 30, false))
+        assertEquals(140, sectionScrollTarget(240, 340, 200, 140, 30, false))
+        assertEquals(90, sectionScrollTarget(100, 290, 200, 140, 30, false))
+    }
+
+    @Test fun sectionSwitchSupportsMirroredAndOversizedLabels() {
+        assertEquals(140, sectionScrollTarget(0, 100, 200, 140, 0, true))
+        assertEquals(0, sectionScrollTarget(280, 340, 200, 140, 120, true))
+        assertEquals(40, sectionScrollTarget(40, 260, 200, 140, 10, false))
+        assertEquals(0, sectionScrollTarget(40, 90, 200, Int.MAX_VALUE, 0, true))
+    }
+
     @Test fun timetableUsesRemainingWidthAndFontScale() {
         assertEquals(1, scheduleColumns(288f, 1f))
         assertEquals(2, scheduleColumns(328f, 1f))

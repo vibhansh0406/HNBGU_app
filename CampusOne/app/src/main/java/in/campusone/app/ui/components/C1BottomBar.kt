@@ -1,5 +1,6 @@
 package `in`.campusone.app.ui.components
 
+import `in`.campusone.app.ui.motion.toggleSquash
 import androidx.compose.foundation.border
 import `in`.campusone.app.ui.theme.LocalNightMode
 import androidx.compose.foundation.horizontalScroll
@@ -90,12 +91,14 @@ fun C1BottomBar(
         val extra = if (showTitle) labelWidth + 12.dp else 0.dp
         val slot = (interior - extra) / destinations.size
         val left by animateDpAsState(slot * selectedIndex,
-            if (reduced) snap() else C1Springs.snappy(), label = "dockPosition")
+            if (reduced) snap() else C1Springs.effects(), label = "dockPosition")
+        val selectionWidth by animateDpAsState(slot + extra,
+            if (reduced) snap() else C1Springs.effects(), label = "dockWidth")
         val scroll = rememberScrollState()
         val dockWidth = minOf(interior + C1Spacing.sm * 2, maxWidth)
         val activeLeft = with(density) { (slot * selectedIndex).roundToPx() }
         val activeWidth = with(density) { (slot + extra).roundToPx() }
-        LaunchedEffect(activeLeft, activeWidth, scroll.viewportSize) {
+        LaunchedEffect(activeLeft, activeWidth, scroll.viewportSize, scroll.maxValue, reduced) {
             if (scroll.maxValue > 0 && scroll.viewportSize > 0) {
                 val target = (activeLeft - (scroll.viewportSize - activeWidth) / 2).coerceIn(0, scroll.maxValue)
                 if (reduced) scroll.scrollTo(target) else scroll.animateScrollTo(target)
@@ -105,7 +108,7 @@ fun C1BottomBar(
             Box(Modifier.width(dockWidth).clip(C1Radius.pill).background(background)
                 .padding(C1Spacing.sm).horizontalScroll(scroll)) {
                 Box(Modifier.width(interior)) {
-                    Box(Modifier.offset { IntOffset(left.roundToPx(), 0) }.size(slot + extra, 48.dp)
+                    Box(Modifier.offset { IntOffset(left.roundToPx(), 0) }.size(selectionWidth, 48.dp)
                         .background(scheme.primaryContainer, C1Radius.pill)
                         .then(if (night) Modifier.border(1.dp, active, C1Radius.pill) else Modifier))
                     Row(Modifier.selectableGroup()) {
@@ -141,7 +144,7 @@ fun C1BottomBar(
 @Composable
 internal fun DockSymbol(entry: C1NavDestination, selected: Boolean, ink: Color) {
     Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
-        Icon(if (selected) entry.selectedIcon else entry.unselectedIcon, null, Modifier.size(23.dp), tint = ink)
+        Icon(if (selected) entry.selectedIcon else entry.unselectedIcon, null, Modifier.size(23.dp).toggleSquash(selected), tint = ink)
         if (entry.badgeCount > 0) Box(
             Modifier.align(Alignment.TopEnd).size(8.dp).background(MaterialTheme.colorScheme.error, C1Radius.circle)
         )

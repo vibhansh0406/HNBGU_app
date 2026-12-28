@@ -1,5 +1,7 @@
 package `in`.campusone.app.ui.screens
 
+import `in`.campusone.app.ui.motion.toggleSquash
+import `in`.campusone.app.ui.motion.sectionChange
 import androidx.compose.foundation.layout.widthIn
 import `in`.campusone.app.ui.theme.c1ScreenBackground
 import android.content.Intent
@@ -151,7 +153,7 @@ fun SettingsScreen(
             scroll.requestScrollToItem(0)
             page = it
         }
-        LazyColumn(state = scroll, modifier = Modifier.widthIn(max = 720.dp).fillMaxSize().padding(horizontal = pageInset),
+        LazyColumn(state = scroll, modifier = Modifier.widthIn(max = 720.dp).fillMaxSize().sectionChange(page).padding(horizontal = pageInset),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = C1Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(C1Spacing.lg)) {
             if (page == 0) {
@@ -579,7 +581,7 @@ private fun SettingsSwitchRow(
                 color = if (enabled) scheme.onSurface else scheme.onSurfaceVariant)
             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
         }
-        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled, modifier = Modifier.toggleSquash(checked))
     }
 }
 

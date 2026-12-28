@@ -1,5 +1,20 @@
 package `in`.campusone.app.ui.motion
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -29,6 +44,51 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.ui.theme.C1Motion
 import kotlinx.coroutines.launch
+
+/**
+ * Keep one list, one scroll owner and one set of actions during a section change.
+ * The sign of the remaining distance encodes direction. Read it only at draw time.
+ */
+fun Modifier.sectionChange(index: Int): Modifier = composed {
+    if (LocalReducedMotion.current) return@composed Modifier
+    val remaining = remember { Animatable(0f) }
+    var previous by remember { mutableIntStateOf(index) }
+    val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
+    LaunchedEffect(index) {
+        val step = index.compareTo(previous)
+        previous = index
+        if (step != 0) {
+            remaining.snapTo(step.toFloat())
+            remaining.animateTo(0f, tween(C1Motion.normalMillis, easing = C1Motion.emphasizedEasing))
+        }
+    }
+    Modifier.graphicsLayer {
+        translationX = direction * 10.dp.toPx() * remaining.value
+        alpha = 1f - .24f * kotlin.math.abs(remaining.value)
+    }
+}
+
+/** Reveal only the saved part of the glyph. Reversals start at the current fill. */
+@Composable
+internal fun SavedMark(saved: Boolean, description: String, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val reduced = LocalReducedMotion.current
+    val fill by animateFloatAsState(
+        if (saved) 1f else 0f,
+        if (reduced) snap() else tween(C1Motion.normalMillis, easing = C1Motion.standardEasing),
+        label = "savedMark"
+    )
+    Box(modifier.size(24.dp).toggleSquash(saved)) {
+        Icon(Icons.Filled.BookmarkBorder, description, Modifier.fillMaxSize(),
+            tint = if (saved) scheme.primary else scheme.onSurfaceVariant)
+        Icon(Icons.Filled.Bookmark, null, Modifier.fillMaxSize().drawWithContent {
+            val progress = fill
+            if (progress > 0f) {
+                clipRect(top = size.height * (1f - progress)) { this@drawWithContent.drawContent() }
+            }
+        }, tint = scheme.primary)
+    }
+}
 
 /**
  * One-shot spring squash for toggle-like surfaces: chips, segmented options, filter pills.

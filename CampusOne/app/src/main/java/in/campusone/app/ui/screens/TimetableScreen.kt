@@ -1,4 +1,7 @@
 package `in`.campusone.app.ui.screens
+import androidx.compose.animation.core.snap
+import `in`.campusone.app.ui.motion.sectionChange
+import `in`.campusone.app.ui.motion.toggleSquash
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import `in`.campusone.app.ui.theme.c1FocusRing
@@ -214,7 +217,8 @@ fun TimetableScreen(
         }
         PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = onRefresh,
             modifier = Modifier.widthIn(max = 920.dp).fillMaxSize()) {
-            LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(horizontal = pagePadding),
+            LazyColumn(state = listState, modifier = Modifier.fillMaxSize()
+                .sectionChange(selectedTab).padding(horizontal = pagePadding),
                 contentPadding = PaddingValues(top = C1Spacing.lg, bottom = C1Spacing.xxxl),
                 verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
                 if (selectedTab == 2) {
@@ -815,7 +819,7 @@ private fun CalendarDayCell(
         contentAlignment = Alignment.Center
     ) {
         Column(
-            modifier = Modifier.clearAndSetSemantics { },
+            modifier = Modifier.clearAndSetSemantics { }.toggleSquash(isSelected),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(
@@ -1067,7 +1071,11 @@ internal fun TimetableSlotCard(
     val meta = listOfNotNull(slot.subjectCode, slot.roomNumber.takeUnless {
         status?.kind == ClassStatusKind.ROOM_CHANGED
     }).filter { it.isNotBlank() }.joinToString(" · ")
-    val background = if (live) scheme.primaryContainer else Color.Transparent
+    val background by animateColorAsState(
+        if (live) scheme.primaryContainer else Color.Transparent,
+        if (LocalReducedMotion.current) snap() else tween(C1Motion.normalMillis),
+        label = "classInSession"
+    )
     Row(Modifier.fillMaxWidth().clip(C1Radius.md).background(background),
         horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
         Column(Modifier.weight(1f).padding(start = if (live) C1Spacing.md else 0.dp, top = C1Spacing.sm,

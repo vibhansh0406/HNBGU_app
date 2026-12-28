@@ -7,6 +7,21 @@ import `in`.campusone.app.domain.usecase.EvaluatedSlot
 import `in`.campusone.app.ui.navigation.MoreSubScreen
 import `in`.campusone.app.ui.theme.C1WindowSize
 
+/** Physical label edges come from the row before its viewport scroll is applied. */
+internal fun sectionScrollTarget(
+    left: Int, right: Int, viewport: Int, maxScroll: Int, current: Int, rtl: Boolean
+): Int {
+    if (viewport <= 0 || maxScroll == Int.MAX_VALUE || maxScroll <= 0) return 0
+    val full = maxScroll + viewport
+    val start = if (rtl) full - right else left
+    val end = if (rtl) full - left else right
+    return when {
+        end - start >= viewport || start < current -> start
+        end > current + viewport -> end - viewport
+        else -> current
+    }.coerceIn(0, maxScroll)
+}
+
 // Widths are the actual remaining space after navigation and parent padding.
 internal fun scheduleColumns(availableDp: Float, fontScale: Float): Int {
     val readingWidth = availableDp / fontScale.coerceAtLeast(1f)

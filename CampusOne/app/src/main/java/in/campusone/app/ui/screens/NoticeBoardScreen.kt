@@ -1,5 +1,8 @@
 package `in`.campusone.app.ui.screens
 
+import `in`.campusone.app.ui.motion.sectionChange
+import `in`.campusone.app.ui.motion.SavedMark
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.ui.graphics.Color
@@ -59,8 +62,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Attachment
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Info
@@ -359,7 +360,7 @@ internal fun NoticeBoardContent(
                 ) {
                     LazyColumn(
                         state = listState,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().sectionChange(filterIndex),
                         contentPadding = PaddingValues(
                             start = pagePadding,
                             end = pagePadding,
@@ -659,12 +660,8 @@ private fun NoticeListCard(
     val actions: @Composable () -> Unit = {
         Row(verticalAlignment = Alignment.CenterVertically) {
                 if (onToggleSaved != null) {
-                    IconButton(onClick = onToggleSaved) {
-                        Icon(
-                            imageVector = if (isSaved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
-                            contentDescription = saveLabel,
-                            tint = if (isSaved) scheme.primary else scheme.onSurfaceVariant
-                        )
+                    IconToggleButton(checked = isSaved, onCheckedChange = { onToggleSaved() }) {
+                        SavedMark(isSaved, saveLabel)
                     }
                 }
                 if (moderate) Box {
@@ -858,12 +855,8 @@ private fun NoticeDetail(
                         }
                     }
                     Spacer(Modifier.weight(1f))
-                    IconButton(onClick = onToggleSaved) {
-                        Icon(
-                            imageVector = if (isSaved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
-                            contentDescription = saveLabel,
-                            tint = if (isSaved) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    IconToggleButton(checked = isSaved, onCheckedChange = { onToggleSaved() }) {
+                        SavedMark(isSaved, saveLabel)
                     }
                     IconButton(onClick = { shareNotice(context, notice) }) {
                         Icon(

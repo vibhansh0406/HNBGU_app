@@ -1,9 +1,15 @@
 package `in`.campusone.app.ui.screens
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import `in`.campusone.app.ui.motion.toggleSquash
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onPlaced
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateIntOffsetAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -40,62 +46,52 @@ internal fun PageSwitch(
 ) {
     val colors = MaterialTheme.colorScheme
     val haptics = rememberC1Haptics()
-    val duration = if (LocalReducedMotion.current) 0 else C1Motion.fastMillis
-    val useScrolling = labels.size > 3 || LocalDensity.current.fontScale > 1.3f
-    if (useScrolling) {
-        val scroll = rememberScrollState()
-        val positions = remember(labels.size) { mutableStateMapOf<Int, Pair<Int, Int>>() }
-        val cursor = positions[index]
-        LaunchedEffect(cursor, scroll.viewportSize) {
-            if (cursor != null && scroll.viewportSize > 0) {
-                val left = cursor.first
-                val right = left + cursor.second
-                val goal = when {
-                    left < scroll.value -> left
-                    right > scroll.value + scroll.viewportSize -> right - scroll.viewportSize
-                    else -> scroll.value
-                }.coerceIn(0, scroll.maxValue)
-                if (duration == 0) scroll.scrollTo(goal) else scroll.animateScrollTo(goal, tween(duration))
-            }
-        }
-        Row(modifier.fillMaxWidth().horizontalScroll(scroll).selectableGroup()) {
-            labels.forEachIndexed { i, label ->
-                val active = i == index
-                Box(Modifier.onPlaced { position ->
-                    positions[i] = position.positionInParent().x.toInt() to position.size.width
-                }.selectable(active, role = Role.Tab) {
-                    if (!active) { haptics.tick(); onSelect(i) }
-                }.heightIn(min = 52.dp).drawBehind {
-                    val stroke = if (active) 3.dp.toPx() else 1.dp.toPx()
-                    val y = size.height - stroke / 2
-                    drawLine(if (active) colors.primary else colors.outlineVariant,
-                        androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), stroke)
-                }.padding(horizontal = C1Spacing.md, vertical = C1Spacing.md), contentAlignment = Alignment.Center) {
-                    Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
-                        color = if (active) colors.primary else colors.onSurfaceVariant)
-                }
-            }
-        }
-        return
+    if (index !in labels.indices) return
+    val reduced = LocalReducedMotion.current
+    val scrollable = labels.size > 3 || LocalDensity.current.fontScale > 1.3f
+    val scroll = rememberScrollState()
+    val bounds = remember(labels.size, scrollable) { mutableStateMapOf<Int, IntOffset>() }
+    val target = bounds[index]
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    // The pair holds physical pixel edges in the unscrolled row. Intrinsic labels can differ in width.
+    val underline = if (target != null) animateIntOffsetAsState(
+        target, if (reduced) snap() else tween(C1Motion.normalMillis, easing = C1Motion.emphasizedEasing),
+        label = "sectionEdges"
+    ) else null
+
+    LaunchedEffect(target, scroll.viewportSize, scroll.maxValue, reduced, rtl) {
+        if (!scrollable || target == null || scroll.viewportSize == 0) return@LaunchedEffect
+        val goal = sectionScrollTarget(target.x, target.y, scroll.viewportSize, scroll.maxValue, scroll.value, rtl)
+        if (reduced) scroll.scrollTo(goal) else scroll.animateScrollTo(goal, tween(C1Motion.normalMillis))
     }
-    Row(modifier.fillMaxWidth().heightIn(min = 51.dp).height(IntrinsicSize.Min).selectableGroup()) {
+
+    Row(modifier.fillMaxWidth().then(if (scrollable) Modifier.horizontalScroll(scroll) else Modifier)
+        .heightIn(min = 52.dp).height(IntrinsicSize.Min).selectableGroup()
+        .drawBehind {
+            val stroke = 1.dp.toPx()
+            val baseline = size.height - stroke / 2
+            drawLine(colors.outlineVariant, Offset(0f, baseline), Offset(size.width, baseline), stroke)
+            underline?.value?.let { edges ->
+                val y = size.height - 1.5.dp.toPx()
+                drawLine(colors.primary, Offset(edges.x.toFloat(), y), Offset(edges.y.toFloat(), y), 3.dp.toPx())
+            }
+        }) {
         labels.forEachIndexed { i, label ->
             val active = i == index
-            val line by animateColorAsState(
-                if (active) colors.primary else colors.outlineVariant, tween(duration), label = "sectionUnderline"
-            )
-            Column(Modifier.weight(1f).fillMaxHeight().selectable(active, role = Role.Tab) {
-                if (!active) { haptics.tick(); onSelect(i) }
-            }) {
-                Box(Modifier.weight(1f).fillMaxWidth().heightIn(min = 48.dp)
-                    .padding(vertical = C1Spacing.md, horizontal = C1Spacing.xs), contentAlignment = Alignment.Center) {
-                    Text(label, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleSmall,
-                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                        color = if (active) colors.primary else colors.onSurfaceVariant)
-                }
-                Box(Modifier.fillMaxWidth().height(3.dp), contentAlignment = Alignment.BottomCenter) {
-                    Box(Modifier.fillMaxWidth().height(if (active) 3.dp else 1.dp).background(line))
-                }
+            Box(
+                Modifier.then(if (scrollable) Modifier.widthIn(min = 48.dp) else Modifier.weight(1f))
+                    .fillMaxHeight().onPlaced { coordinates ->
+                        val left = coordinates.positionInParent().x.toInt()
+                        bounds[i] = IntOffset(left, left + coordinates.size.width)
+                    }.selectable(active, role = Role.Tab) {
+                        if (!active) { haptics.tick(); onSelect(i) }
+                    }.padding(horizontal = if (scrollable) C1Spacing.md else C1Spacing.xs,
+                        vertical = C1Spacing.md),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(label, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (active) colors.primary else colors.onSurfaceVariant)
             }
         }
     }
@@ -118,7 +114,7 @@ internal fun DateRibbon(
         val width = maxOf(48.dp, maxWidth / 7, 42.dp * LocalDensity.current.fontScale)
         val px = with(LocalDensity.current) { width.roundToPx() }
         val visible = with(LocalDensity.current) { maxWidth.roundToPx() }
-        LaunchedEffect(selected, start, visible, px) {
+        LaunchedEffect(selected, start, visible, px, duration, scroll.maxValue) {
             val cursor = (selected.toEpochDay() - start.toEpochDay()).toInt()
             val target = (cursor * px - (visible - px) / 2).coerceIn(0, scroll.maxValue)
             if (duration == 0) scroll.scrollTo(target) else scroll.animateScrollTo(target, tween(duration))
@@ -134,7 +130,7 @@ internal fun DateRibbon(
                     if (!checked) { haptic.tick(); onSelect(date) }
                 }.semantics(mergeDescendants = true) { contentDescription = spoken },
                     contentAlignment = Alignment.Center) {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp)
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp).toggleSquash(checked)
                         .background(if (checked) colors.primary else colors.background, C1Radius.md)
                         .padding(vertical = C1Spacing.sm).clearAndSetSemantics {},
                         horizontalAlignment = Alignment.CenterHorizontally) {

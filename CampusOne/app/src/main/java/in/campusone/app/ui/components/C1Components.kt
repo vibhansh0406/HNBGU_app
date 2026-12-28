@@ -747,8 +747,8 @@ fun C1ElevatedCard(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) C1Motion.pressScale else 1f,
-        animationSpec = tween(durationMillis = C1Motion.fastMillis),
+        targetValue = if (pressed && !LocalReducedMotion.current) C1Motion.pressScale else 1f,
+        animationSpec = if (LocalReducedMotion.current) snap() else tween(C1Motion.fastMillis),
         label = "elevatedCardPress"
     )
     val base = modifier
@@ -1002,7 +1002,7 @@ fun RowScope.C1NavItem(
 ) {
     val iconScale by animateFloatAsState(
         targetValue = if (selected) 1f else 0.92f,
-        animationSpec = tween(durationMillis = C1Motion.fastMillis),
+        animationSpec = if (LocalReducedMotion.current) snap() else tween(C1Motion.fastMillis),
         label = "navIconScale"
     )
     NavigationBarItem(
@@ -1055,7 +1055,7 @@ fun C1IconButton(
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed && enabled && !LocalReducedMotion.current) C1Motion.pressScale else 1f,
-        animationSpec = tween(durationMillis = C1Motion.fastMillis),
+        animationSpec = if (LocalReducedMotion.current) snap() else tween(C1Motion.fastMillis),
         label = "iconButtonPress"
     )
     IconButton(
@@ -1143,8 +1143,8 @@ fun C1HeroCard(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) C1Motion.pressScale else 1f,
-        animationSpec = tween(durationMillis = C1Motion.fastMillis),
+        targetValue = if (pressed && !LocalReducedMotion.current) C1Motion.pressScale else 1f,
+        animationSpec = if (LocalReducedMotion.current) snap() else tween(C1Motion.fastMillis),
         label = "heroCardPress"
     )
     val base = modifier
@@ -1231,8 +1231,8 @@ fun C1FeatureCard(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) C1Motion.pressScale else 1f,
-        animationSpec = tween(durationMillis = C1Motion.fastMillis),
+        targetValue = if (pressed && !LocalReducedMotion.current) C1Motion.pressScale else 1f,
+        animationSpec = if (LocalReducedMotion.current) snap() else tween(C1Motion.fastMillis),
         label = "featureCardPress"
     )
     val base = modifier
@@ -1758,7 +1758,7 @@ fun C1Badge(
         val displayText = if (count > maxCount) "$maxCount+" else count.toString()
         val pulseAlpha by animateFloatAsState(
             targetValue = if (pulse && !LocalReducedMotion.current) 0.88f else 1f,
-            animationSpec = tween(C1Motion.fastMillis),
+            animationSpec = if (LocalReducedMotion.current) snap() else tween(C1Motion.fastMillis),
             label = "badgeEmphasis"
         )
         Box(
@@ -2167,8 +2167,8 @@ fun HubActionCard(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) C1Motion.pressScale else 1f,
-        animationSpec = tween(durationMillis = C1Motion.fastMillis),
+        targetValue = if (pressed && !LocalReducedMotion.current) C1Motion.pressScale else 1f,
+        animationSpec = if (LocalReducedMotion.current) snap() else tween(C1Motion.fastMillis),
         label = "hubActionCardPress"
     )
     Surface(
@@ -2242,8 +2242,8 @@ fun HubListRow(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) C1Motion.pressScale else 1f,
-        animationSpec = tween(durationMillis = C1Motion.fastMillis),
+        targetValue = if (pressed && !LocalReducedMotion.current) C1Motion.pressScale else 1f,
+        animationSpec = if (LocalReducedMotion.current) snap() else tween(C1Motion.fastMillis),
         label = "hubListRowPress"
     )
     Surface(

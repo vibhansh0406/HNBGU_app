@@ -1,5 +1,15 @@
 package `in`.campusone.app.ui.screens
 
+import androidx.compose.runtime.key
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import `in`.campusone.app.ui.motion.sectionChange
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.snap
@@ -204,7 +214,7 @@ fun AttendanceHubScreen(
             listState.requestScrollToItem(0)
             page = it
         }
-        LazyColumn(state = listState, modifier = Modifier.widthIn(max = 760.dp).fillMaxSize(),
+        LazyColumn(state = listState, modifier = Modifier.widthIn(max = 760.dp).fillMaxSize().sectionChange(page),
             contentPadding = PaddingValues(start = padding, end = padding, top = C1Spacing.lg, bottom = C1Spacing.xxxl),
             verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
             if (uiState.isLoading) {
@@ -678,12 +688,14 @@ private fun CatchUpDayCard(
             ) { Text(stringResource(R.string.att2_day_all_present), maxLines = 1) }
         }
         classes.forEach { occurrence ->
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            ClassCheckInRow(
-                occurrence = occurrence,
-                ongoing = isOngoing(occurrence, now),
-                onSet = { onSet(occurrence, it) }
-            )
+            key(occurrence.date, occurrence.slot.id) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                ClassCheckInRow(
+                    occurrence = occurrence,
+                    ongoing = isOngoing(occurrence, now),
+                    onSet = { onSet(occurrence, it) }
+                )
+            }
         }
     }
 }
@@ -745,13 +757,17 @@ private fun StatusToggle(
 ) {
     val (container, content) = statusColors(status, selected)
     val label = statusLabel(status)
+    val reduced = LocalReducedMotion.current
+    val surface by animateColorAsState(
+        container, if (reduced) snap() else tween(C1Motion.fastMillis), label = "registerStatus"
+    )
     Surface(
         modifier = modifier
             .heightIn(min = C1Height.touch)
             .clip(C1Radius.control)
             .selectable(selected = selected, onClick = onClick, role = Role.RadioButton),
         shape = C1Radius.control,
-        color = container,
+        color = surface,
         border = if (selected) null else BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Row(
@@ -759,14 +775,17 @@ private fun StatusToggle(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
-            if (selected) {
-                Icon(
-                    imageVector = statusIcon(status),
-                    contentDescription = null,
-                    tint = content,
-                    modifier = Modifier.size(14.dp)
-                )
-                Spacer(Modifier.size(2.dp))
+            AnimatedVisibility(
+                visible = selected,
+                enter = if (reduced) EnterTransition.None else
+                    expandHorizontally(tween(C1Motion.fastMillis), expandFrom = Alignment.Start) +
+                        fadeIn(tween(C1Motion.instantMillis)),
+                exit = if (reduced) ExitTransition.None else
+                    shrinkHorizontally(tween(C1Motion.fastMillis), shrinkTowards = Alignment.Start) +
+                        fadeOut(tween(C1Motion.instantMillis))
+            ) {
+                Icon(statusIcon(status), null,
+                    Modifier.padding(end = 2.dp).size(14.dp), tint = content)
             }
             Text(
                 text = label,

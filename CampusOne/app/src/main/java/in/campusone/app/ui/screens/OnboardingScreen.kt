@@ -1,5 +1,6 @@
 package `in`.campusone.app.ui.screens
 
+import `in`.campusone.app.ui.motion.toggleSquash
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.Role
@@ -506,6 +507,7 @@ private fun CampusOption(
     val scheme = MaterialTheme.colorScheme
     val ink = if (selected) scheme.onPrimaryContainer else scheme.onSurface
     Column(Modifier.fillMaxWidth().clip(C1Radius.md)
+        .toggleSquash(selected)
         .background(if (selected) scheme.primaryContainer else scheme.surfaceVariant)
         .c1FocusRing(C1Radius.md)
         .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)

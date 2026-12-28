@@ -1,5 +1,6 @@
 package `in`.campusone.app
 
+import `in`.campusone.app.ui.motion.sharedAxisX
 import androidx.compose.runtime.CompositionLocalProvider
 import `in`.campusone.app.ui.components.C1CommandPalette
 import `in`.campusone.app.ui.components.C1NavRail
@@ -688,7 +689,9 @@ fun CampusOneRoot(
                     ) {
                         AnimatedContent(
                             targetState = currentTab,
-                            transitionSpec = fadeThrough<BottomNavTab>(LocalReducedMotion.current),
+                            transitionSpec = sharedAxisX<BottomNavTab>(LocalReducedMotion.current) { from, to ->
+                                to.ordinal > from.ordinal
+                            },
                             label = "bottomTabTransition"
                         ) { tab ->
                         stateHolder.SaveableStateProvider(tab.name) {

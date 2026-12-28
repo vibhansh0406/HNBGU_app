@@ -1,5 +1,6 @@
 package `in`.campusone.app.ui.screens
 
+import `in`.campusone.app.ui.motion.sectionChange
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.Crossfade
@@ -149,7 +150,7 @@ fun HomeScreen(
         Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
             PageSwitch(listOf(stringResource(R.string.river_classes),
                 stringResource(R.string.river_tasks) + if (agenda.isEmpty()) "" else " · " + agenda.size), focus) { focus = it }
-            Crossfade(targetState = focus,
+            Crossfade(targetState = focus, modifier = Modifier.sectionChange(offset),
                 animationSpec = tween(if (reduced) 0 else C1Motion.fastMillis), label = "dayContents") { mode ->
                 val date = selected
                 if (mode == 0) {
@@ -253,7 +254,8 @@ private fun DayMasthead(date: LocalDate, inset: androidx.compose.ui.unit.Dp) {
             heroWidth / fontScale < 345.dp || maxOf(dayWidth, labelWidth).toDp() + inset > heroWidth * .60f
         }
         val dateText: @Composable () -> Unit = {
-            Column(Modifier.padding(start = inset, top = C1Spacing.sm, end = inset).semantics(mergeDescendants = true) { heading() }) {
+            Column(Modifier.padding(start = inset, top = C1Spacing.sm, end = inset)
+                .sectionChange(date.toEpochDay().toInt()).semantics(mergeDescendants = true) { heading() }) {
                 Text(title, style = if (compact) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.displayMedium,
                     fontWeight = FontWeight.Bold, letterSpacing = (-1).sp, color = colors.onBackground)
                 Text(dateLine,
