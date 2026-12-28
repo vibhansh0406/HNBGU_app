@@ -1,5 +1,7 @@
 package `in`.campusone.app.ui.components
 
+import androidx.compose.foundation.border
+import `in`.campusone.app.ui.theme.LocalNightMode
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
@@ -65,6 +67,10 @@ fun C1BottomBar(
 ) {
     if (selectedIndex !in destinations.indices) return
     val scheme = MaterialTheme.colorScheme
+    val night = LocalNightMode.current
+    val background = if (night) scheme.surfaceVariant else scheme.inverseSurface
+    val inactive = if (night) scheme.onSurfaceVariant else scheme.inverseOnSurface
+    val active = if (night) scheme.primary else scheme.onPrimaryContainer
     val haptics = rememberC1Haptics()
     val reduced = LocalReducedMotion.current
     val typography = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
@@ -96,15 +102,16 @@ fun C1BottomBar(
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.width(dockWidth).clip(C1Radius.pill).background(scheme.inverseSurface)
+            Box(Modifier.width(dockWidth).clip(C1Radius.pill).background(background)
                 .padding(C1Spacing.sm).horizontalScroll(scroll)) {
                 Box(Modifier.width(interior)) {
                     Box(Modifier.offset { IntOffset(left.roundToPx(), 0) }.size(slot + extra, 48.dp)
-                        .background(scheme.primaryContainer, C1Radius.pill))
+                        .background(scheme.primaryContainer, C1Radius.pill)
+                        .then(if (night) Modifier.border(1.dp, active, C1Radius.pill) else Modifier))
                     Row(Modifier.selectableGroup()) {
                         destinations.forEachIndexed { index, entry ->
                             val selected = selectedIndex == index
-                            val ink = if (selected) scheme.onPrimaryContainer else scheme.inverseOnSurface
+                            val ink = if (selected) active else inactive
                             Row(
                                 Modifier.width(slot + if (selected) extra else 0.dp).height(48.dp)
                                     .clip(C1Radius.pill)

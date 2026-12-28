@@ -113,7 +113,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import `in`.campusone.app.R
-import `in`.campusone.app.ui.theme.CampusOneBrandGreen
 import `in`.campusone.app.ui.theme.C1Border
 import `in`.campusone.app.ui.theme.C1Elevation
 import `in`.campusone.app.ui.theme.C1Height
@@ -1490,10 +1489,14 @@ fun C1Button(
 ) {
     val colors = when (intent) {
         C1ButtonIntent.PRIMARY -> ButtonDefaults.buttonColors(
-            containerColor = CampusOneBrandGreen,
-            contentColor = Color.White,
-            disabledContainerColor = CampusOneBrandGreen.copy(alpha = C1State.disabledAlpha),
-            disabledContentColor = Color.White.copy(alpha = C1State.disabledAlpha)
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            disabledContainerColor = MaterialTheme.colorScheme.primary.copy(
+                alpha = if (loading) 1f else C1State.disabledAlpha
+            ),
+            disabledContentColor = MaterialTheme.colorScheme.onPrimary.copy(
+                alpha = if (loading) 1f else C1State.disabledAlpha
+            )
         )
         C1ButtonIntent.TONAL -> ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.secondaryContainer,
@@ -1566,7 +1569,7 @@ fun C1Button(
                     modifier = Modifier.size(20.dp).graphicsLayer { alpha = 1f - labelAlpha },
                     strokeWidth = 2.dp,
                     color = when (intent) {
-                        C1ButtonIntent.PRIMARY -> Color.White
+                        C1ButtonIntent.PRIMARY -> MaterialTheme.colorScheme.onPrimary
                         C1ButtonIntent.DANGER -> MaterialTheme.colorScheme.onErrorContainer
                         else -> MaterialTheme.colorScheme.primary
                     }

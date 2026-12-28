@@ -1,5 +1,7 @@
 package `in`.campusone.app.ui.components
 
+import androidx.compose.foundation.border
+import `in`.campusone.app.ui.theme.LocalNightMode
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -38,10 +40,14 @@ fun C1NavRail(
     onSearch: (() -> Unit)? = null
 ) {
     val scheme = MaterialTheme.colorScheme
+    val night = LocalNightMode.current
+    val background = if (night) scheme.surfaceVariant else scheme.inverseSurface
+    val inactive = if (night) scheme.onSurfaceVariant else scheme.inverseOnSurface
+    val active = if (night) scheme.primary else scheme.onPrimaryContainer
     val haptics = rememberC1Haptics()
     val inset = C1Spacing.sm
     Column(
-        modifier.width(96.dp).fillMaxHeight().background(scheme.inverseSurface)
+        modifier.width(96.dp).fillMaxHeight().background(background)
             .statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState())
             .padding(horizontal = inset, vertical = C1Spacing.xl),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -51,15 +57,16 @@ fun C1NavRail(
             Modifier.size(44.dp).background(CampusOneBrandGreen, C1Radius.card).padding(9.dp),
             colorFilter = ColorFilter.tint(Color.White))
         if (onSearch != null && searchLabel != null) {
-            IconButton(onClick = onSearch) { Icon(Icons.Outlined.Search, searchLabel, tint = scheme.inverseOnSurface) }
+            IconButton(onClick = onSearch) { Icon(Icons.Outlined.Search, searchLabel, tint = inactive) }
         }
-        HorizontalDivider(Modifier.padding(horizontal = C1Spacing.lg), color = scheme.inverseOnSurface.copy(alpha = .3f))
+        HorizontalDivider(Modifier.padding(horizontal = C1Spacing.lg), color = inactive.copy(alpha = .3f))
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(inset)) {
             destinations.forEachIndexed { index, entry ->
                 val selected = selectedIndex == index
-                val ink = if (selected) scheme.onPrimaryContainer else scheme.inverseOnSurface
+                val ink = if (selected) active else inactive
                 Column(Modifier.fillMaxWidth().clip(C1Radius.lg)
                     .background(if (selected) scheme.primaryContainer else Color.Transparent)
+                    .then(if (night && selected) Modifier.border(1.dp, active, C1Radius.lg) else Modifier)
                     .selectable(selected, role = Role.Tab) {
                         if (!selected) { haptics.tick(); onSelect(index) }
                     }.navLabel(entry).padding(horizontal = C1Spacing.xs, vertical = C1Spacing.md),

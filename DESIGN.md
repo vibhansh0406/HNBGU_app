@@ -76,6 +76,10 @@ Keep most surfaces neutral or soft sage. Do not turn every surface green or subs
 
 Do not use brand accents as arbitrary decoration. Keep most surfaces neutral or soft sage. Muted teal and amber are semantic/supporting tones, not competing brand identities. Use `MaterialTheme.colorScheme` and `extendedColors`; do not introduce screen-local hex values for theme roles.
 
+### After dark
+
+The night canvas is ink `#10141B`. Use slate `#191F28` for resting surfaces, `#232C38` for grouped actions, and a lighter step for dialogs. Primary and supporting text use `#F1F4F8` and `#B3BFCE`. Reserve sea green `#82E0C0` for action, selection and progress. The selected control sits on deep teal `#19413C`. The dock and rail use the slate surface, with a fine outline around the current destination. The illustration uses moonlit blue ridges, cool water and warm windows. Match its crescent cutout to the page.
+
 ## Logo and brand lockup
 - The official app mark is the supplied traced C shape; preserve its geometry and proportions.
 - The launcher icon uses a solid Evergreen background (`#1E634B`) with the original C mark in white (`#FFFFFF`).
@@ -85,7 +89,7 @@ Do not use brand accents as arbitrary decoration. Keep most surfaces neutral or 
 - Android adaptive icons must keep the C mark as a safe-zone foreground and the Evergreen field as a separate background resource. The monochrome layer must preserve the same C silhouette.
 
 ## Contrast
-Use each semantic foreground/background pair from the theme rather than choosing text colours by eye. Keep primary button text white on Evergreen. Do not place small white text on the amber tertiary tone. Verify actual text and icon contrast whenever a new surface or badge is introduced.
+Use each semantic foreground/background pair from the theme rather than choosing text colours by eye. Use white on Evergreen for light primary buttons and deep ink on sea green at night. Do not place small white text on the amber tertiary tone. Verify actual text and icon contrast whenever a new surface or badge is introduced.
 
 ## Typography
 - **Manrope** sets titles, section headings and prominent metrics. Use the bundled 600 and 700 instances for Compose headings to keep their weight on renderers that ignore the variable axis.
