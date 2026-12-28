@@ -1,5 +1,7 @@
 package `in`.campusone.app.ui.screens
 
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.text.selection.SelectionContainer
 import `in`.campusone.app.R
 import `in`.campusone.app.ui.theme.c1ScreenBackground
 import android.content.Intent
@@ -32,13 +34,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Key
-import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -209,19 +209,23 @@ private fun OverviewEventRow(event: CampusEventEntity) {
 
 @Composable
 private fun OverviewClubRow(club: ClubEntity) {
-    FlagshipCard(contentPadding = PaddingValues(13.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Surface(color = CampusPageGreenSoft, shape = RoundedCornerShape(11.dp)) {
-                Text(club.logoEmojiOrUrl, modifier = Modifier.padding(10.dp), fontSize = 20.sp)
-            }
-            Spacer(Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(club.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = CampusPageInk)
-                Text(stringResource(R.string.campus_club_meta, club.category.lowercase().replaceFirstChar { it.uppercase() }, club.memberCount), fontSize = 11.sp, color = CampusPageMuted)
-            }
-            FlagshipPill(stringResource(if (club.isFollowedByMe) R.string.following_club else R.string.campus_status_active))
-        }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+        Text(club.name, style = MaterialTheme.typography.titleMedium, color = CampusPageInk)
+        Text(stringResource(R.string.campus_club_meta, categoryName(club.category), club.memberCount),
+            style = MaterialTheme.typography.bodyMedium, color = CampusPageMuted)
+        if (club.isFollowedByMe) Text(stringResource(R.string.following_club),
+            style = MaterialTheme.typography.labelLarge, color = CampusPageGreen)
     }
+}
+
+@Composable
+private fun categoryName(raw: String): String = when (raw.uppercase()) {
+    "TECH" -> stringResource(R.string.campus_category_tech)
+    "CULTURAL" -> stringResource(R.string.campus_category_cultural)
+    "SPORTS" -> stringResource(R.string.campus_category_sports)
+    "LITERARY" -> stringResource(R.string.campus_category_literary)
+    "SOCIAL" -> stringResource(R.string.campus_category_social)
+    else -> raw.lowercase().replaceFirstChar { it.uppercase() }
 }
 
 @Composable
@@ -448,33 +452,21 @@ fun FlagshipEventsAndClubsScreen(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FlagshipEventCard(event: CampusEventEntity, onRsvp: (EventRsvpStatus) -> Unit, onReport: () -> Unit) {
-    FlagshipCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Surface(color = CampusPageBlue, shape = C1Radius.sm) {
-                Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = extendedColors.info, modifier = Modifier.padding(C1Spacing.md).size(23.dp))
-            }
-            Spacer(Modifier.width(C1Spacing.md))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(event.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = CampusPageInk)
-                Text(stringResource(R.string.campus_organised_by, event.clubName), style = MaterialTheme.typography.bodySmall, color = CampusPageMuted)
-            }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Text(listOf(event.eventDateFormatted, event.venue).filter(String::isNotBlank).joinToString(" · "),
+            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"), color = CampusPageGreen)
+        Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+            Text(event.title, style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.semantics { heading() }, color = CampusPageInk)
+            val category = categoryName(event.category)
+            val organiser = if (event.clubName.isBlank()) "" else stringResource(R.string.campus_organised_by, event.clubName)
+            val context = listOf(organiser, category).filter(String::isNotBlank).joinToString(" · ")
+            if (context.isNotEmpty()) Text(context, style = MaterialTheme.typography.bodyMedium, color = CampusPageMuted)
         }
-        Spacer(Modifier.height(C1Spacing.sm))
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm),
-            verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)
-        ) {
-            FlagshipPill(stringResource(R.string.campus_badge_verified), CampusPageGreenSoft, CampusPageGreen)
-            FlagshipPill(event.category.lowercase().replaceFirstChar { it.uppercase() }, CampusPageBlue, extendedColors.info)
-            FlagshipPill(event.eventDateFormatted, CampusPageOchre, extendedColors.warning)
+        if (event.description.isNotBlank()) {
+            Text(event.description, style = MaterialTheme.typography.bodyMedium, color = CampusPageInk)
         }
-        Spacer(Modifier.height(C1Spacing.sm))
-        Text(event.description, style = MaterialTheme.typography.bodyMedium, color = CampusPageMuted)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-            Icon(Icons.Default.LocationOn, contentDescription = null, tint = CampusPageGreen, modifier = Modifier.size(15.dp))
-            Text(event.venue, style = MaterialTheme.typography.bodySmall, color = CampusPageMuted)
-        }
-        Spacer(Modifier.height(C1Spacing.sm))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
             C1LiquidToggleChip(
                 label = stringResource(R.string.campus_rsvp_going_count, event.goingCount),
@@ -496,31 +488,23 @@ private fun FlagshipEventCard(event: CampusEventEntity, onRsvp: (EventRsvpStatus
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FlagshipClubCard(club: ClubEntity, onFollow: () -> Unit) {
-    FlagshipCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Surface(color = CampusPageGreenSoft, shape = C1Radius.sm) {
-                Text(
-                    club.logoEmojiOrUrl, modifier = Modifier.widthIn(max = 64.dp).padding(C1Spacing.sm),
-                    style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis
-                )
-            }
-            Spacer(Modifier.width(C1Spacing.md))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(club.name, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium, color = CampusPageInk)
-                Text(stringResource(R.string.campus_club_meta, club.category.lowercase().replaceFirstChar { it.uppercase() }, club.memberCount), style = MaterialTheme.typography.bodySmall, color = CampusPageMuted)
-            }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Text(club.name, style = MaterialTheme.typography.titleLarge, color = CampusPageInk,
+            modifier = Modifier.semantics { heading() })
+        Text(stringResource(R.string.campus_club_meta, categoryName(club.category), club.memberCount),
+            style = MaterialTheme.typography.bodyMedium, color = CampusPageMuted)
+        if (club.description.isNotBlank()) {
+            Text(club.description, style = MaterialTheme.typography.bodyMedium, color = CampusPageInk)
         }
-        Spacer(Modifier.height(C1Spacing.sm))
-        FlagshipPill(stringResource(if (club.isFollowedByMe) R.string.following_club else R.string.campus_status_active))
-        Spacer(Modifier.height(C1Spacing.xs))
-        Text(club.description, style = MaterialTheme.typography.bodyMedium, color = CampusPageMuted)
-        Spacer(Modifier.height(C1Spacing.sm))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-            Text(club.contactEmail, style = MaterialTheme.typography.bodySmall, color = CampusPageMuted)
-            if (club.contactEmail.isNotBlank()) {
-                TextButton(onClick = onFollow, modifier = Modifier.heightIn(min = C1Height.touch)) { Text(stringResource(if (club.isFollowedByMe) R.string.campus_club_joined else R.string.campus_club_join), color = CampusPageGreen) }
-            }
+        if (club.contactEmail.isNotBlank()) {
+            SelectionContainer { Text(club.contactEmail, style = MaterialTheme.typography.bodyMedium, color = CampusPageMuted) }
         }
+        C1LiquidToggleChip(
+            label = stringResource(if (club.isFollowedByMe) R.string.following_club else R.string.follow_club),
+            selected = club.isFollowedByMe,
+            onClick = onFollow
+        )
     }
 }
 
@@ -840,50 +824,54 @@ private fun FlagshipDirectoryContactCard(
     onEmail: () -> Unit,
     onCorrection: () -> Unit
 ) {
-    FlagshipCard(contentPadding = PaddingValues(C1Spacing.md), containerColor = if (contact.isEmergencyOrImportant) extendedColors.warningContainer else MaterialTheme.colorScheme.surface) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                if (contact.isEmergencyOrImportant) FlagshipPill(stringResource(R.string.campus_badge_priority_contact), CampusPageOchre, extendedColors.warning)
-                Text(contact.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = CampusPageInk)
-                Text(contact.designation + " · " + contact.department, style = MaterialTheme.typography.bodySmall, color = CampusPageMuted)
-                Text(contact.officeLocation, style = MaterialTheme.typography.bodySmall, color = CampusPageGreen, fontWeight = FontWeight.SemiBold)
-                if (contact.officeHours.isNotBlank()) Text(contact.officeHours, style = MaterialTheme.typography.bodySmall, color = CampusPageMuted)
-            }
-            if (contact.phone.isNotBlank() || contact.email.isNotBlank()) {
-                Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                    if (contact.phone.isNotBlank()) Surface(
-                        color = CampusPageGreenSoft,
-                        shape = CircleShape,
-                        modifier = Modifier.size(C1Height.touch).c1FocusRing(CircleShape).clip(CircleShape).clickable(role = Role.Button, onClick = onCall)
-                    ) {
-                        Icon(
-                            Icons.Default.Call,
-                            contentDescription = stringResource(R.string.campus_cd_call, contact.name),
-                            tint = CampusPageGreen,
-                            modifier = Modifier.padding(C1Spacing.md).size(24.dp)
-                        )
-                    }
-                    if (contact.email.isNotBlank()) Surface(
-                        color = CampusPageBlue,
-                        shape = CircleShape,
-                        modifier = Modifier.size(C1Height.touch).c1FocusRing(CircleShape).clip(CircleShape).clickable(role = Role.Button, onClick = onEmail)
-                    ) {
-                        Icon(
-                            Icons.Default.Email,
-                            contentDescription = stringResource(R.string.campus_cd_email, contact.name),
-                            tint = extendedColors.info,
-                            modifier = Modifier.padding(C1Spacing.md).size(24.dp)
-                        )
-                    }
-                }
-            }
+    val priority = contact.isEmergencyOrImportant
+    Column(
+        Modifier.fillMaxWidth()
+            .then(if (priority) Modifier.background(extendedColors.warningContainer, C1Radius.card)
+                .padding(C1Spacing.lg) else Modifier),
+        verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)
+    ) {
+        if (priority) {
+            Text(stringResource(R.string.campus_badge_priority_contact),
+                style = MaterialTheme.typography.labelLarge, color = extendedColors.warning)
+        } else {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Spacer(Modifier.height(C1Spacing.xs))
         }
-        if (contact.phone.isNotBlank() || contact.email.isNotBlank()) {
-            Spacer(Modifier.height(C1Spacing.sm))
-            Text((if (contact.phone.isNotBlank()) contact.phone else "") + (if (contact.phone.isNotBlank() && contact.email.isNotBlank()) " · " else "") + (if (contact.email.isNotBlank()) contact.email else ""), style = MaterialTheme.typography.bodySmall, color = CampusPageMuted)
+        Text(contact.name, style = MaterialTheme.typography.titleMedium,
+            color = CampusPageInk, modifier = Modifier.semantics { heading() })
+        val role = listOf(contact.designation, contact.department).filter(String::isNotBlank).joinToString(" · ")
+        if (role.isNotEmpty()) Text(role, style = MaterialTheme.typography.bodyMedium, color = CampusPageMuted)
+        val office = listOf(contact.officeLocation, contact.officeHours).filter(String::isNotBlank).joinToString(" · ")
+        if (office.isNotEmpty()) Text(office, style = MaterialTheme.typography.bodyMedium, color = CampusPageInk)
+        if (contact.phone.isNotBlank()) {
+            ContactAction(contact.phone, stringResource(R.string.campus_cd_call, contact.name), Icons.Default.Call, onCall)
+        }
+        if (contact.email.isNotBlank()) {
+            ContactAction(contact.email, stringResource(R.string.campus_cd_email, contact.name), Icons.Default.Email, onEmail)
         }
         TextButton(onClick = onCorrection, modifier = Modifier.heightIn(min = C1Height.touch)) {
             Text(stringResource(R.string.campus_suggest_correction_action))
         }
+    }
+}
+
+@Composable
+private fun ContactAction(
+    value: String,
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit
+) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = C1Height.touch).c1FocusRing(C1Radius.control)
+            .clickable(onClickLabel = label, role = Role.Button, onClick = onClick)
+            .padding(vertical = C1Spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(C1Spacing.md),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, null, tint = CampusPageGreen, modifier = Modifier.size(20.dp))
+        Text(value, style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
+            color = CampusPageGreen, fontWeight = FontWeight.Medium)
     }
 }

@@ -391,7 +391,9 @@ private fun MoreHubBody(
                 userName = profile.name,
                 avatarUrl = coreState.avatarUrl,
                 onNotifications = { onNavigate(MoreSubScreen.NOTIFICATIONS) },
-                onProfile = { onNavigate(MoreSubScreen.PROFILE) }
+                onProfile = { onNavigate(MoreSubScreen.PROFILE) },
+                showSearch = false,
+                showProfile = false
             )
             LazyColumn(
                 modifier = Modifier
@@ -405,7 +407,11 @@ private fun MoreHubBody(
             item {
                 HubProfileStrip(
                     name = profile.name.ifBlank { stringResource(R.string.hub_greeting_default) },
-                    detail = stringResource(R.string.hub_profile_detail, profile.semester, profile.section, profile.courseName),
+                    detail = listOfNotNull(
+                        profile.courseName.takeIf(String::isNotBlank),
+                        profile.semester.takeIf { it > 0 }?.let { stringResource(R.string.cal_semester, it) },
+                        profile.section.takeIf(String::isNotBlank)?.let { stringResource(R.string.home_profile_section, it) }
+                    ).joinToString(" · "),
                     avatar = {
                         C1Avatar(
                             name = profile.name,
@@ -479,7 +485,7 @@ private fun MoreHubBody(
                             )
                         )
                     }
-                    val rhythm = Arrangement.spacedBy(C1Spacing.md)
+                    val rhythm = Arrangement.spacedBy(C1Spacing.xs)
                     if (maxWidth >= 612.dp && LocalDensity.current.fontScale <= 1.3f) {
                         Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.xl)) {
                             Column(Modifier.weight(1f), verticalArrangement = rhythm) { study() }
@@ -488,7 +494,7 @@ private fun MoreHubBody(
                     } else {
                         Column(verticalArrangement = rhythm) {
                             study()
-                            Spacer(Modifier.height(C1Spacing.xs))
+                            Spacer(Modifier.height(C1Spacing.lg))
                             campus()
                         }
                     }
@@ -500,12 +506,6 @@ private fun MoreHubBody(
             item {
                 HubGroupCard(
                     rows = listOf(
-                        HubRowItem(
-                            title = stringResource(R.string.profile_title),
-                            subtitle = stringResource(R.string.profile_subtitle),
-                            icon = Icons.Default.Person,
-                            onClick = { onNavigate(MoreSubScreen.PROFILE) }
-                        ),
                         HubRowItem(
                             title = stringResource(R.string.hub_settings_title),
                             subtitle = stringResource(R.string.hub_settings_subtitle),
