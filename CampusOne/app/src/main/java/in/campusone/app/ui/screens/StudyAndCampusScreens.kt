@@ -9,10 +9,8 @@ import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.ui.res.pluralStringResource
 import `in`.campusone.app.ui.components.HubGroupCard
-import `in`.campusone.app.ui.components.HubProfileStrip
 import `in`.campusone.app.ui.components.HubRowItem
 import `in`.campusone.app.ui.components.HubSearchEntry
-import `in`.campusone.app.ui.components.HubFeatureGroup
 import `in`.campusone.app.ui.components.HubTileItem
 import `in`.campusone.app.ui.components.LocalOpenCommandPalette
 import `in`.campusone.app.ui.navigation.MoreSubScreen
@@ -24,7 +22,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -36,10 +33,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.ui.platform.LocalDensity
 import `in`.campusone.app.ui.components.C1SearchBar
-import `in`.campusone.app.ui.components.C1SegmentedButton
-import `in`.campusone.app.ui.components.C1SegmentedButtonColors
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -60,31 +54,21 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.Calculate
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.EventNote
 import androidx.compose.material.icons.filled.MenuBook
-import androidx.compose.material.icons.filled.FindInPage
 import androidx.compose.material.icons.filled.Flag
-import androidx.compose.material.icons.filled.Forum
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PushPin
-import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -102,7 +86,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -111,15 +94,10 @@ import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -135,11 +113,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -165,23 +139,18 @@ import `in`.campusone.app.domain.model.UserProfile
 import `in`.campusone.app.domain.model.UserRole
 import `in`.campusone.app.data.repository.AdminPermission
 import `in`.campusone.app.ui.viewmodel.AdminViewModel
-import `in`.campusone.app.domain.usecase.GradingScaleType
-import `in`.campusone.app.domain.usecase.SemesterGpaRecord
 import `in`.campusone.app.ui.components.C1Avatar
 import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.components.C1ButtonIntent
-import `in`.campusone.app.ui.components.C1CompactStatCard
 import `in`.campusone.app.ui.components.C1Dialog
 import `in`.campusone.app.ui.components.C1EmptyState
 import `in`.campusone.app.ui.components.C1FeatureCard
 import `in`.campusone.app.ui.components.C1FilterChip
 import `in`.campusone.app.ui.components.C1SectionHeader
-import `in`.campusone.app.ui.components.C1StatTile
 import `in`.campusone.app.ui.components.C1StatusChip
 import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.C1TextField
 import `in`.campusone.app.ui.components.C1Tone
-import `in`.campusone.app.ui.components.HubActionCard
 import `in`.campusone.app.ui.components.HubListRow
 import `in`.campusone.app.ui.theme.C1Height
 import `in`.campusone.app.ui.theme.C1Radius
@@ -1890,7 +1859,8 @@ fun AssignmentsScreen(
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
 
     val now = System.currentTimeMillis()
-    val endOfToday = now + 24 * 3_600_000L
+    val endOfToday = java.time.Instant.ofEpochMilli(now).atZone(HOME_CAMPUS_ZONE).toLocalDate()
+        .plusDays(1).atStartOfDay(HOME_CAMPUS_ZONE).toInstant().toEpochMilli() - 1L
     val isCrOrModerator = uiState.profile.role == UserRole.CR || uiState.profile.role == UserRole.MODERATOR
 
     LaunchedEffect(focusAssignmentId, uiState.assignments) {
@@ -1922,7 +1892,7 @@ fun AssignmentsScreen(
     }).filter { task ->
         assignmentQuery.isBlank() || task.title.contains(assignmentQuery, ignoreCase = true) || task.subjectTag.contains(assignmentQuery, ignoreCase = true)
     }
-    val nextDeadline = personalTasks.filter { !it.isCompleted && it.dueDateEpochMillis >= now }.minByOrNull { it.dueDateEpochMillis }
+    val nextDeadline = filteredTasks.filter { !it.isCompleted && it.dueDateEpochMillis >= now }.minByOrNull { it.dueDateEpochMillis }
     val completionRate = if (personalTasks.isEmpty()) "—" else "${(completedCount * 100) / personalTasks.size}%"
 
     Scaffold(
@@ -1941,8 +1911,13 @@ fun AssignmentsScreen(
             val tabs = listOf(stringResource(R.string.tab_today), stringResource(R.string.tab_upcoming),
                 stringResource(R.string.tab_overdue) + if (overdueCount == 0) "" else " · " + overdueCount,
                 stringResource(R.string.tab_completed))
-            PageSwitch(tabs, selectedTab, Modifier.padding(horizontal = C1Spacing.md)) { selectedTab = it }
+            val tasksState = androidx.compose.foundation.lazy.rememberLazyListState()
+            PageSwitch(tabs, selectedTab, Modifier.padding(horizontal = C1Spacing.md)) {
+                tasksState.requestScrollToItem(0)
+                selectedTab = it
+            }
             LazyColumn(
+                state = tasksState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = C1Spacing.lg, end = C1Spacing.lg, top = C1Spacing.md, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(C1Spacing.md)

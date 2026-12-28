@@ -85,4 +85,26 @@ class SmartAgendaTest {
         assertEquals(listOf("exam", "report"), plan.agenda.take(2).map { it.id })
         assertEquals(8, plan.agenda.size)
     }
+
+    @Test fun dayPickerKeepsLaterDatesWithoutChangingPreviewOrScope() {
+        val busy = (0..11).map { deadline("reading-$it", 0) } +
+            listOf(deadline("fieldbook", 6), deadline("other-section", 6, "other"), deadline("outside", 7))
+        val exam = exam("field-practical", "2026-12-27")
+        val preview = SmartAgenda.build(profile, emptyList(), busy, listOf(exam), now)
+        val week = SmartAgenda.build(profile, emptyList(), busy, listOf(exam), now, preview = false)
+        assertEquals(8, preview.size)
+        assertEquals(14, week.size)
+        assertEquals(setOf("fieldbook", "field-practical"),
+            week.filter { it.date == now.toLocalDate().plusDays(6) }.map { it.id }.toSet())
+        assertTrue(week.none { it.id in setOf("other-section", "outside") })
+    }
+
+    @Test fun dayPickerDeduplicatesAndRetainsPersonalOverdueTasks() {
+        val backlog = (1..5).map { deadline("pending-$it", -it.toLong()).copy(isAddedToPersonalList = true) }
+        val items = backlog + backlog.first() + deadline("shared", -1).copy(isAddedToPersonalList = false)
+        val week = SmartAgenda.build(profile, emptyList(), items, emptyList(), now, preview = false)
+        assertEquals(5, week.size)
+        assertTrue(week.all { it.isOverdue })
+        assertTrue(week.none { it.id == "shared" })
+    }
 }

@@ -24,7 +24,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -102,7 +101,9 @@ fun HomeScreen(
     val tasks = remember(profile, assignments, exams, today) {
         SmartAgenda.build(profile, emptyList(), assignments, exams, now, preview = false)
     }
-    val agenda = tasks.filter { it.date == selected || (it.isOverdue && selected == today) }
+    val agenda = remember(tasks, selected, today) {
+        tasks.filter { it.date == selected || (it.isOverdue && selected == today) }.sortedBy { it.isOverdue }
+    }
     val periods = remember(plan.today, selected, profile, uiState.allTimetableSlots) {
         if (selected == today) plan.today else HomePlan.build(
             profile, uiState.allTimetableSlots, emptyList(), emptyList(),
@@ -150,8 +151,9 @@ fun HomeScreen(
         Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
             PageSwitch(listOf(stringResource(R.string.river_classes),
                 stringResource(R.string.river_tasks) + if (agenda.isEmpty()) "" else " · " + agenda.size), focus) { focus = it }
-            Crossfade(targetState = selected to focus,
-                animationSpec = tween(if (reduced) 0 else C1Motion.fastMillis), label = "dayContents") { (date, mode) ->
+            Crossfade(targetState = focus,
+                animationSpec = tween(if (reduced) 0 else C1Motion.fastMillis), label = "dayContents") { mode ->
+                val date = selected
                 if (mode == 0) {
                     if (uiState.isLoading && uiState.allTimetableSlots.isEmpty()) C1SkeletonRows(rows = 3)
                     else if (periods.isEmpty()) {
@@ -243,13 +245,20 @@ private fun DayMasthead(date: LocalDate, inset: androidx.compose.ui.unit.Dp) {
     val colors = MaterialTheme.colorScheme
     val title = date.format(DateTimeFormatter.ofPattern("EEEE", locale))
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val compact = maxWidth / LocalDensity.current.fontScale < 340.dp || title.length > 9
         val heroWidth = minOf(620.dp, maxWidth)
+        val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+        val dayStyle = MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = (-1).sp)
+        val dayWidth = measurer.measure(title, style = dayStyle, softWrap = false).size.width
+        val dateLine = date.format(DateTimeFormatter.ofPattern("d MMMM yyyy", locale))
+        val labelWidth = measurer.measure(dateLine, style = MaterialTheme.typography.bodyLarge, softWrap = false).size.width
+        val compact = with(LocalDensity.current) {
+            heroWidth / fontScale < 345.dp || maxOf(dayWidth, labelWidth).toDp() + inset > heroWidth * .60f
+        }
         val dateText: @Composable () -> Unit = {
             Column(Modifier.padding(start = inset, top = C1Spacing.sm, end = inset).semantics(mergeDescendants = true) { heading() }) {
                 Text(title, style = if (compact) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.displayMedium,
                     fontWeight = FontWeight.Bold, letterSpacing = (-1).sp, color = colors.onBackground)
-                Text(date.format(DateTimeFormatter.ofPattern("d MMMM yyyy", locale)),
+                Text(dateLine,
                     style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
             }
         }

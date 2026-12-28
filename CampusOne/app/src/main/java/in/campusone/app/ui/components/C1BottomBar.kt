@@ -1,23 +1,20 @@
 package `in`.campusone.app.ui.components
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -34,7 +31,6 @@ import `in`.campusone.app.ui.motion.LocalReducedMotion
 import `in`.campusone.app.ui.motion.rememberC1Haptics
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.theme.C1Radius
-import `in`.campusone.app.ui.theme.CampusOneBrandGreen
 
 @Immutable
 data class C1NavDestination(
@@ -83,36 +79,48 @@ fun C1BottomBar(
             .padding(vertical = C1Spacing.sm), contentAlignment = Alignment.Center
     ) {
         val outer = if (maxWidth >= 340.dp) C1Spacing.lg else C1Spacing.xs
-        val interior = (minOf(maxWidth - outer * 2, 484.dp) - C1Spacing.sm * 2).coerceAtLeast(0.dp)
-        val spare = (interior - 48.dp * destinations.size).coerceAtLeast(0.dp)
+        val minTabs = 48.dp * destinations.size
+        val interior = (minOf(maxWidth - outer * 2, 484.dp) - C1Spacing.sm * 2).coerceAtLeast(minTabs)
+        val spare = interior - minTabs
         val showTitle = labelWidth + 12.dp <= spare
         val extra = if (showTitle) labelWidth + 12.dp else 0.dp
         val slot = (interior - extra) / destinations.size
         val left by animateDpAsState(slot * selectedIndex,
             if (reduced) snap() else C1Springs.snappy(), label = "dockPosition")
+        val scroll = rememberScrollState()
+        val dockWidth = minOf(interior + C1Spacing.sm * 2, maxWidth)
+        val activeLeft = with(density) { (slot * selectedIndex).roundToPx() }
+        val activeWidth = with(density) { (slot + extra).roundToPx() }
+        LaunchedEffect(activeLeft, activeWidth, scroll.viewportSize) {
+            if (scroll.maxValue > 0 && scroll.viewportSize > 0) {
+                val target = (activeLeft - (scroll.viewportSize - activeWidth) / 2).coerceIn(0, scroll.maxValue)
+                if (reduced) scroll.scrollTo(target) else scroll.animateScrollTo(target)
+            }
+        }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(
-                Modifier.clip(C1Radius.pill).background(scheme.inverseSurface).padding(C1Spacing.sm)
-            ) {
-                Box(Modifier.offset { IntOffset(left.roundToPx(), 0) }.size(slot + extra, 48.dp)
-                    .background(scheme.primaryContainer, C1Radius.pill))
-                Row(Modifier.selectableGroup()) {
-                    destinations.forEachIndexed { index, entry ->
-                        val selected = selectedIndex == index
-                        val ink = if (selected) scheme.onPrimaryContainer else scheme.inverseOnSurface
-                        Row(
-                            Modifier.width(slot + if (selected) extra else 0.dp).height(48.dp)
-                                .clip(C1Radius.pill)
-                                .selectable(selected, role = Role.Tab) {
-                                    if (!selected) { haptics.tick(); onSelect(index) }
-                                }.navLabel(entry),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            DockSymbol(entry, selected, ink)
-                            if (selected && showTitle) {
-                                Spacer(Modifier.width(C1Spacing.sm))
-                                Text(title, color = ink, style = typography, maxLines = 1)
+            Box(Modifier.width(dockWidth).clip(C1Radius.pill).background(scheme.inverseSurface)
+                .padding(C1Spacing.sm).horizontalScroll(scroll)) {
+                Box(Modifier.width(interior)) {
+                    Box(Modifier.offset { IntOffset(left.roundToPx(), 0) }.size(slot + extra, 48.dp)
+                        .background(scheme.primaryContainer, C1Radius.pill))
+                    Row(Modifier.selectableGroup()) {
+                        destinations.forEachIndexed { index, entry ->
+                            val selected = selectedIndex == index
+                            val ink = if (selected) scheme.onPrimaryContainer else scheme.inverseOnSurface
+                            Row(
+                                Modifier.width(slot + if (selected) extra else 0.dp).height(48.dp)
+                                    .clip(C1Radius.pill)
+                                    .selectable(selected, role = Role.Tab) {
+                                        if (!selected) { haptics.tick(); onSelect(index) }
+                                    }.navLabel(entry),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                DockSymbol(entry, selected, ink)
+                                if (selected && showTitle) {
+                                    Spacer(Modifier.width(C1Spacing.sm))
+                                    Text(title, color = ink, style = typography, maxLines = 1)
+                                }
                             }
                         }
                     }
