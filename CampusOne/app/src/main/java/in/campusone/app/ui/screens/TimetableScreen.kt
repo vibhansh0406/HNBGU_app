@@ -1,4 +1,6 @@
 package `in`.campusone.app.ui.screens
+import androidx.compose.ui.semantics.heading
+import `in`.campusone.app.ui.theme.CampusOneBrandGreen
 import android.net.Uri
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
@@ -190,6 +192,7 @@ fun TimetableScreen(
             .groupBy { it.dayOfWeek }
     }
     val availableDays = byDay.keys.toList()
+    val scheduledToday = dayStripSchedule(uiState.todaySchedule, uiState.todayClassStatuses)
     val scopeLabel = listOfNotNull(
         uiState.profile.courseName.takeIf { it.isNotBlank() },
         uiState.profile.semester.takeIf { it > 0 }?.let { stringResource(R.string.cal_semester, it) },
@@ -208,6 +211,7 @@ fun TimetableScreen(
     }
 
     Scaffold(
+        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0)
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -280,10 +284,9 @@ fun TimetableScreen(
                     } else if (uiState.isLoading && byDay.isEmpty()) {
                         item { C1SkeletonRows(rows = 3) }
                     } else if (selectedTab == 0) {
-                        if (uiState.todaySchedule.isNotEmpty()) {
+                        if (scheduledToday.isNotEmpty()) {
                             item(key = "day_progress") {
-                                DayStrip(uiState.todaySchedule, Modifier.fillMaxWidth().clip(C1Radius.card)
-                                    .background(MaterialTheme.colorScheme.primaryContainer).padding(C1Spacing.lg))
+                                DayStrip(scheduledToday, Modifier.fillMaxWidth().padding(vertical = C1Spacing.xs))
                             }
                         }
                         if (uiState.todaySchedule.isEmpty()) {
@@ -325,6 +328,7 @@ fun TimetableScreen(
                                 item(key = "schedule_day_$day") {
                                     Text(
                                         DayOfWeek.of(day).getDisplayName(JavaTextStyle.FULL, locale),
+                                        modifier = Modifier.semantics { heading() },
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.SemiBold
                                     )
@@ -410,7 +414,10 @@ fun TimetableScreen(
                                                         modifier = Modifier.width(16.dp).fillMaxHeight(),
                                                         first = index == 0,
                                                         last = index == daySlots.lastIndex,
-                                                        active = evaluated?.state == SlotLiveState.ONGOING
+                                                        active = evaluated?.state == SlotLiveState.ONGOING &&
+                                                            uiState.todayClassStatuses[slot.id]?.kind.let {
+                                                                it != ClassStatusKind.CANCELLED && it != ClassStatusKind.DELAYED
+                                                            }
                                                     )
                                                     Box(Modifier.weight(1f)) {
                                                         TimetableSlotCard(
@@ -456,9 +463,17 @@ fun TimetableScreen(
                                                     Text(stringResource(R.string.timetable_no_classes), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                                 } else {
                                                     slots.forEach { slot ->
-                                                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                            Text(slot.startTime + "–" + slot.endTime, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                                                        val change = uiState.todayClassStatuses[slot.id]?.takeIf { day == today.dayOfWeek.value }
+                                                        Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+                                                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                                            Text(stringResource(R.string.att2_time_range, slot.startTime, slot.endTime),
+                                                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                                                textDecoration = if (change?.kind == ClassStatusKind.CANCELLED ||
+                                                                    change?.kind == ClassStatusKind.DELAYED) TextDecoration.LineThrough else null,
+                                                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                                                             Text(slot.subjectName, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                                                            if (change != null) ClassStatusChips(change, fallbackRoom = slot.roomNumber,
+                                                                fallbackTime = slot.startTime)
                                                         }
                                                     }
                                                 }
@@ -1219,53 +1234,53 @@ internal fun TimetableSlotCard(
     onEditStatus: (() -> Unit)? = null
 ) {
     val scheme = MaterialTheme.colorScheme
-    val live = evaluated?.state == SlotLiveState.ONGOING
-    val next = evaluated?.state == SlotLiveState.UP_NEXT
     val cancelled = status?.kind == ClassStatusKind.CANCELLED
-    val ink = if (live) scheme.onPrimary else scheme.onSurface
-    val secondary = if (live) scheme.onPrimary else scheme.onSurfaceVariant
-    val dimmedTime = if (live) scheme.onPrimary else secondary.copy(alpha = 0.6f)
+    val delayed = status?.kind == ClassStatusKind.DELAYED
+    val live = !cancelled && !delayed && evaluated?.state == SlotLiveState.ONGOING
+    val next = !cancelled && !delayed && evaluated?.state == SlotLiveState.UP_NEXT
+    val ink = if (live) Color.White else scheme.onSurface
+    val secondary = if (live) Color.White else scheme.onSurfaceVariant
+    val dimmedTime = scheme.onSurfaceVariant
     val startColor = when {
         cancelled -> dimmedTime
         next -> scheme.primary
         else -> ink
     }
-    val timeDecoration = if (cancelled) TextDecoration.LineThrough else null
+    val timeDecoration = if (cancelled || delayed) TextDecoration.LineThrough else null
     val effectiveRoom = if (status != null && status.kind == ClassStatusKind.ROOM_CHANGED) {
         status.newRoom?.takeIf { it.isNotBlank() } ?: slot.roomNumber
     } else {
         slot.roomNumber
     }
-    val stacked = LocalDensity.current.fontScale > 1.2f || slot.startTime.length > 5 || slot.endTime.length > 5
-    C1SurfaceCard(
-        containerColor = if (live) scheme.primary else scheme.surface,
-        borderColor = if (live || next) scheme.primary else scheme.outlineVariant,
-        depth = if (live || next) C1Depth.Raised else C1Depth.Flat,
-        contentPadding = PaddingValues(C1Spacing.lg)
-    ) {
-        Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+    val stacked = LocalDensity.current.fontScale > 1.2f || slot.startTime.length > 5 ||
+        slot.endTime.length > 5 || cancelled || delayed
+    val shape = C1Radius.card
+    val treatment = when {
+        live -> Modifier.clip(shape).background(CampusOneBrandGreen)
+        next -> Modifier.clip(shape).background(scheme.surface).border(1.dp, scheme.primary, shape)
+        else -> Modifier
+    }
+    Column(Modifier.fillMaxWidth().then(treatment)) {
+        if (!next && !live) HorizontalDivider(color = scheme.outlineVariant)
+        Row(Modifier.fillMaxWidth().padding(horizontal = C1Spacing.md, vertical = C1Spacing.md),
             horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
             if (!stacked) {
-                Column(Modifier.widthIn(min = 64.dp), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                    Text(slot.startTime, style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold, color = startColor,
-                        textDecoration = timeDecoration)
-                    Text(slot.endTime, style = MaterialTheme.typography.bodyMedium,
-                        color = if (cancelled) dimmedTime else secondary,
-                        textDecoration = timeDecoration)
+                Box(Modifier.widthIn(min = 64.dp)) {
+                    PeriodTimes(slot.startTime, slot.endTime, startColor, secondary)
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
                 if (stacked) Text(stringResource(R.string.att2_time_range, slot.startTime, slot.endTime),
-                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-                    color = if (cancelled) dimmedTime else ink, textDecoration = timeDecoration)
+                    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                    color = if (cancelled || delayed) dimmedTime else ink, textDecoration = timeDecoration)
                 Text(slot.subjectName, style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold, color = ink)
-                val details = listOf(effectiveRoom, slot.subjectCode).filter { it.isNotBlank() }
+                val details = listOfNotNull(effectiveRoom.takeUnless { status?.kind == ClassStatusKind.ROOM_CHANGED },
+                    slot.subjectCode).filter { it.isNotBlank() }
                 if (details.isNotEmpty()) {
                     Row(verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                        if (effectiveRoom.isNotBlank()) Icon(Icons.Default.Place, null,
+                        if (effectiveRoom.isNotBlank() && status?.kind != ClassStatusKind.ROOM_CHANGED) Icon(Icons.Default.Place, null,
                             tint = secondary, modifier = Modifier.size(16.dp))
                         Text(details.joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = secondary)
                     }
@@ -1278,7 +1293,7 @@ internal fun TimetableSlotCard(
                     )
                 }
                 if (evaluated != null && !cancelled && status?.kind != ClassStatusKind.DELAYED) {
-                    SlotStateChip(evaluated)
+                    SlotStateLabel(evaluated, if (live) ink else if (next) scheme.primary else secondary)
                 }
             }
             if (onEditStatus != null) {
@@ -1298,25 +1313,14 @@ internal fun TimetableSlotCard(
 }
 
 @Composable
-private fun SlotStateChip(evaluated: EvaluatedSlot) {
-    when (evaluated.state) {
-        SlotLiveState.ONGOING -> C1StatusChip(
-            text = "${stringResource(R.string.ongoing_class_badge)} · " +
-                    stringResource(R.string.timetable_minutes_left, evaluated.minutesRemaining?.toInt() ?: 0),
-            tone = C1Tone.SUCCESS
-        )
-        SlotLiveState.UP_NEXT -> C1StatusChip(
-            text = "${stringResource(R.string.next_class_badge)} · " +
-                    stringResource(R.string.timetable_starts_in, evaluated.minutesUntilStart?.toInt() ?: 0),
-            tone = C1Tone.WARNING
-        )
-        SlotLiveState.COMPLETED -> C1StatusChip(
-            text = stringResource(R.string.timetable_completed),
-            tone = C1Tone.NEUTRAL
-        )
-        SlotLiveState.UPCOMING_LATER -> C1StatusChip(
-            text = stringResource(R.string.timetable_starts_in, evaluated.minutesUntilStart?.toInt() ?: 0),
-            tone = C1Tone.INFO
-        )
+private fun SlotStateLabel(evaluated: EvaluatedSlot, ink: Color) {
+    val state = when (evaluated.state) {
+        SlotLiveState.ONGOING -> stringResource(R.string.ongoing_class_badge) + " · " +
+            stringResource(R.string.timetable_minutes_left, evaluated.minutesRemaining?.toInt() ?: 0)
+        SlotLiveState.UP_NEXT -> stringResource(R.string.next_class_badge) + " · " +
+            stringResource(R.string.timetable_starts_in, evaluated.minutesUntilStart?.toInt() ?: 0)
+        SlotLiveState.COMPLETED -> stringResource(R.string.timetable_completed)
+        SlotLiveState.UPCOMING_LATER -> stringResource(R.string.timetable_starts_in, evaluated.minutesUntilStart?.toInt() ?: 0)
     }
+    Text(state, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = ink)
 }

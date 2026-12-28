@@ -1,5 +1,18 @@
 package `in`.campusone.app.ui.screens
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.text.rememberTextMeasurer
+import `in`.campusone.app.ui.motion.LocalReducedMotion
+import `in`.campusone.app.ui.theme.C1Motion
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -72,7 +85,6 @@ import `in`.campusone.app.domain.usecase.AttendanceCheckIn
 import `in`.campusone.app.domain.usecase.AttendanceHealth
 import `in`.campusone.app.domain.usecase.AttendanceInsight
 import `in`.campusone.app.domain.usecase.ClassOccurrence
-import `in`.campusone.app.ui.components.AnimatedAttendanceRing
 import `in`.campusone.app.ui.components.C1Banner
 import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.components.C1ButtonIntent
@@ -188,7 +200,7 @@ fun AttendanceHubScreen(
         stringResource(R.string.att2_subtitle, uiState.profile.courseName, uiState.profile.semester)
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxSize().c1ScreenBackground(), horizontalAlignment = Alignment.CenterHorizontally) {
         FlagshipAppHeader(
             campusName = uiState.profile.collegeName,
             userName = uiState.profile.name,
@@ -207,7 +219,7 @@ fun AttendanceHubScreen(
         }
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize().c1ScreenBackground(),
+            modifier = Modifier.widthIn(max = 760.dp).fillMaxSize(),
             contentPadding = PaddingValues(
                 start = C1Spacing.pagePadding(ws),
                 end = C1Spacing.pagePadding(ws),
@@ -401,6 +413,82 @@ internal fun attendanceAdvice(insight: AttendanceInsight): String = when {
     else -> stringResource(R.string.day_protect_target)
 }
 
+/** The number is authoritative. Only the paint follows the animation. */
+@Composable
+internal fun AttendanceSummary(insight: AttendanceInsight, compact: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    val hasData = insight.health != AttendanceHealth.NO_DATA
+    val accent = when (insight.health) {
+        AttendanceHealth.CRITICAL -> scheme.error
+        AttendanceHealth.WARNING, AttendanceHealth.ON_EDGE -> extendedColors.warning
+        else -> scheme.primary
+    }
+    val label = stringResource(if (compact) R.string.attendance_page_title else R.string.attendance_overall_label)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+        if (hasData) {
+            val reading = stringResource(R.string.home_attendance_percent, insight.currentPercentage)
+            val count = stringResource(R.string.attendance_classes_attended, insight.attended, insight.totalConducted)
+            val target = stringResource(R.string.attendance_target, insight.targetPercentage)
+            val metric: @Composable () -> Unit = {
+                val style = if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.displayMedium
+                Text(reading, style = style.copy(fontFeatureSettings = "tnum"), color = accent, fontWeight = FontWeight.Bold)
+            }
+            val captions: @Composable () -> Unit = {
+                Column {
+                    Text(label, style = MaterialTheme.typography.titleMedium, color = scheme.onSurface)
+                    Text(if (compact) target else count, style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant)
+                }
+            }
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+                if (maxWidth / scale < 240.dp) {
+                    Column { captions(); metric() }
+                } else {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(C1Spacing.md),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { captions() }
+                        metric()
+                    }
+                }
+            }
+            AttendanceScale(insight, accent)
+        } else {
+            Text(label, style = MaterialTheme.typography.titleMedium, color = scheme.onSurface)
+        }
+        Text(attendanceAdvice(insight),
+            style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleMedium,
+            color = scheme.onSurface)
+    }
+}
+
+@Composable
+private fun AttendanceScale(insight: AttendanceInsight, accent: Color) {
+    val track = MaterialTheme.colorScheme.surfaceContainerHigh
+    val marker = MaterialTheme.colorScheme.onSurface
+    val cutout = MaterialTheme.colorScheme.surface
+    val goal = (insight.targetPercentage / 100f).coerceIn(0f, 1f)
+    val progress by animateFloatAsState(
+        targetValue = (insight.currentPercentage / 100.0).toFloat().coerceIn(0f, 1f),
+        animationSpec = if (LocalReducedMotion.current) snap() else tween(C1Motion.normalMillis, easing = C1Motion.decelerateEasing),
+        label = "attendanceScale"
+    )
+    Canvas(Modifier.fillMaxWidth().height(18.dp)) {
+        val stroke = 7.dp.toPx()
+        val left = stroke / 2f
+        val length = (size.width - stroke).coerceAtLeast(0f)
+        val y = size.height / 2f
+        val start = Offset(left, y)
+        drawLine(track, start, Offset(left + length, y), stroke, StrokeCap.Round)
+        if (progress > 0f) drawLine(accent, start, Offset(left + length * progress, y), stroke, StrokeCap.Round)
+        val mark = left + length * goal
+        val top = Offset(mark, 2.dp.toPx())
+        val bottom = Offset(mark, size.height - 2.dp.toPx())
+        drawLine(cutout, top, bottom, 5.dp.toPx(), StrokeCap.Round)
+        drawLine(marker, top, bottom, 2.dp.toPx(), StrokeCap.Round)
+    }
+}
+
 @Composable
 private fun OverviewCard(
     insight: AttendanceInsight,
@@ -408,93 +496,48 @@ private fun OverviewCard(
     onTargetChange: (Int) -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
-    val hasData = insight.health != AttendanceHealth.NO_DATA
-    val (chipTone, chipLabel) = when {
-        !hasData -> C1Tone.NEUTRAL to R.string.attendance_tracking
-        insight.classesCanMissSafely > 0 -> C1Tone.SUCCESS to R.string.attendance_safe_zone
-        insight.classesMustAttendToRecover == 0 -> C1Tone.WARNING to R.string.attendance_on_edge
-        insight.health == AttendanceHealth.CRITICAL -> C1Tone.DANGER to R.string.attendance_recovery_needed
-        else -> C1Tone.WARNING to R.string.attendance_recovery_needed
-    }
     FlagshipCard {
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val stacked = maxWidth < 380.dp || LocalDensity.current.fontScale > 1.2f
-            if (stacked) {
-                Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
-                    if (hasData) {
-                        AnimatedAttendanceRing(
-                            percentage = insight.currentPercentage,
-                            health = insight.health,
-                            size = if (LocalDensity.current.fontScale > 1.15f) 112.dp else 100.dp,
-                            strokeWidth = 9.dp,
-                            targetPercentage = target
-                        )
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                        Text(stringResource(R.string.attendance_overall_label),
-                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        if (hasData) {
-                            Text(stringResource(R.string.attendance_classes_attended, insight.attended, insight.totalConducted),
-                                style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
-                            C1StatusChip(text = stringResource(chipLabel), tone = chipTone)
-                        }
-                    }
-                }
-            } else {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(C1Spacing.lg)) {
-                    if (hasData) AnimatedAttendanceRing(
-                        percentage = insight.currentPercentage,
-                        health = insight.health,
-                        size = 100.dp,
-                        strokeWidth = 9.dp,
-                        targetPercentage = target
-                    )
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                        Text(stringResource(R.string.attendance_overall_label),
-                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        if (hasData) {
-                            Text(stringResource(R.string.attendance_classes_attended, insight.attended, insight.totalConducted),
-                                style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
-                            C1StatusChip(text = stringResource(chipLabel), tone = chipTone)
-                        }
-                    }
-                }
+        AttendanceSummary(insight, compact = false)
+        HorizontalDivider(Modifier.padding(vertical = C1Spacing.md), color = scheme.outlineVariant)
+        val controls: @Composable () -> Unit = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                StepIconButton(
+                    icon = Icons.Default.Remove,
+                    description = stringResource(R.string.att2_target_decrease),
+                    enabled = target > MIN_TARGET_PCT,
+                    onClick = { onTargetChange((target - TARGET_STEP_PCT).coerceAtLeast(MIN_TARGET_PCT)) }
+                )
+                Text(
+                    text = stringResource(R.string.att2_target_value, target),
+                    modifier = Modifier.padding(horizontal = C1Spacing.sm),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                    textAlign = TextAlign.Center
+                )
+                StepIconButton(
+                    icon = Icons.Default.Add,
+                    description = stringResource(R.string.att2_target_increase),
+                    enabled = target < MAX_TARGET_PCT,
+                    onClick = { onTargetChange((target + TARGET_STEP_PCT).coerceAtMost(MAX_TARGET_PCT)) }
+                )
             }
         }
-        Text(attendanceAdvice(insight), modifier = Modifier.fillMaxWidth().padding(top = C1Spacing.md),
-            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        HorizontalDivider(
-            modifier = Modifier.padding(vertical = C1Spacing.md),
-            color = MaterialTheme.colorScheme.outlineVariant
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = stringResource(R.string.att2_target_label),
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold
-            )
-            StepIconButton(
-                icon = Icons.Default.Remove,
-                description = stringResource(R.string.att2_target_decrease),
-                enabled = target > MIN_TARGET_PCT,
-                onClick = { onTargetChange((target - TARGET_STEP_PCT).coerceAtLeast(MIN_TARGET_PCT)) }
-            )
-            Text(
-                text = stringResource(R.string.att2_target_value, target),
-                modifier = Modifier.padding(horizontal = C1Spacing.sm),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary,
-                textAlign = TextAlign.Center
-            )
-            StepIconButton(
-                icon = Icons.Default.Add,
-                description = stringResource(R.string.att2_target_increase),
-                enabled = target < MAX_TARGET_PCT,
-                onClick = { onTargetChange((target + TARGET_STEP_PCT).coerceAtMost(MAX_TARGET_PCT)) }
-            )
+        val label: @Composable () -> Unit = {
+            Text(stringResource(R.string.att2_target_label), style = MaterialTheme.typography.titleSmall)
+        }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            if (maxWidth / LocalDensity.current.fontScale.coerceAtLeast(1f) < 284.dp) {
+                Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                    label()
+                    controls()
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { label() }
+                    controls()
+                }
+            }
         }
     }
 }
@@ -626,7 +669,17 @@ private fun ClassCheckInRow(
     val slot = occurrence.slot
     val timeRange = stringResource(R.string.att2_time_range, slot.startTime, slot.endTime)
     val meta = listOfNotNull(timeRange, slot.roomNumber.takeIf { it.isNotBlank() }).joinToString(" · ")
-    val stacked = LocalDensity.current.fontScale > 1.15f
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+    val options = listOf(AttendanceStatus.PRESENT, AttendanceStatus.ABSENT, AttendanceStatus.CANCELLED)
+    val labels = options.map { statusLabel(it) }
+    val density = LocalDensity.current
+    val required = remember(labels, measurer, style, density) {
+        labels.map { text ->
+            val w = measurer.measure(text, style = style, softWrap = false).size.width
+            maxOf(48.dp, with(density) { w.toDp() } + 28.dp)
+        }
+    }
 
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = C1Spacing.lg, vertical = C1Spacing.md),
@@ -643,45 +696,26 @@ private fun ClassCheckInRow(
                 )
                 Text(
                     text = meta,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             if (ongoing) C1StatusChip(text = stringResource(R.string.att2_now), tone = C1Tone.INFO)
         }
-        if (stacked) {
-            Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                AttendanceStatus.values().forEach { status ->
-                    StatusToggle(
-                        status = status,
-                        selected = occurrence.status == status,
-                        onClick = { onSet(AttendanceCheckIn.toggled(occurrence.status, status)) },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
+        BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup()) {
+            val total = required.fold(C1Spacing.sm * 2) { sum, w -> sum + w }
+            val option: @Composable (AttendanceStatus, Modifier) -> Unit = { status, mod ->
+                StatusToggle(status = status, selected = occurrence.status == status,
+                    onClick = { onSet(AttendanceCheckIn.toggled(occurrence.status, status)) }, modifier = mod)
             }
-        } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                StatusToggle(
-                    status = AttendanceStatus.PRESENT,
-                    selected = occurrence.status == AttendanceStatus.PRESENT,
-                    onClick = { onSet(AttendanceCheckIn.toggled(occurrence.status, AttendanceStatus.PRESENT)) },
-                    modifier = Modifier.weight(1f)
-                )
-                StatusToggle(
-                    status = AttendanceStatus.ABSENT,
-                    selected = occurrence.status == AttendanceStatus.ABSENT,
-                    onClick = { onSet(AttendanceCheckIn.toggled(occurrence.status, AttendanceStatus.ABSENT)) },
-                    modifier = Modifier.weight(1f)
-                )
-                StatusToggle(
-                    status = AttendanceStatus.CANCELLED,
-                    selected = occurrence.status == AttendanceStatus.CANCELLED,
-                    onClick = { onSet(AttendanceCheckIn.toggled(occurrence.status, AttendanceStatus.CANCELLED)) },
-                    modifier = Modifier.weight(1.2f)
-                )
+            if (total > maxWidth) {
+                Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+                    options.forEach { option(it, Modifier.fillMaxWidth()) }
+                }
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                    options.forEachIndexed { i, status -> option(status, Modifier.weight(required[i].value)) }
+                }
             }
         }
     }
@@ -741,7 +775,11 @@ private fun SubjectRow(subject: SubjectWithInsight, onClick: () -> Unit) {
     val healthy = insight.health == AttendanceHealth.SAFE ||
         insight.health == AttendanceHealth.ON_EDGE ||
         insight.health == AttendanceHealth.NO_DATA
-    val accent = if (healthy) MaterialTheme.colorScheme.primary else extendedColors.warning
+    val accent = when (insight.health) {
+        AttendanceHealth.CRITICAL -> MaterialTheme.colorScheme.error
+        AttendanceHealth.ON_EDGE, AttendanceHealth.WARNING -> extendedColors.warning
+        else -> MaterialTheme.colorScheme.primary
+    }
     val helper = when {
         summary.totalClasses == 0 -> stringResource(R.string.att2_subject_no_data)
         insight.classesCanMissSafely > 0 -> pluralStringResource(
@@ -757,7 +795,7 @@ private fun SubjectRow(subject: SubjectWithInsight, onClick: () -> Unit) {
     val percentText = if (summary.totalClasses == 0) {
         "—"
     } else {
-        String.format(Locale.getDefault(), "%.0f%%", insight.currentPercentage)
+        stringResource(R.string.home_attendance_percent, insight.currentPercentage)
     }
 
     Column(
@@ -798,12 +836,7 @@ private fun SubjectRow(subject: SubjectWithInsight, onClick: () -> Unit) {
                 )
             }
         }
-        LinearProgressIndicator(
-            progress = { (insight.currentPercentage / 100.0).toFloat().coerceIn(0f, 1f) },
-            modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
-            color = accent,
-            trackColor = MaterialTheme.colorScheme.surfaceVariant
-        )
+        if (summary.totalClasses > 0) AttendanceScale(insight, accent)
         Text(
             text = helper,
             style = MaterialTheme.typography.bodySmall,

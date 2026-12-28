@@ -1,5 +1,9 @@
 package `in`.campusone.app.ui.screens
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.runtime.derivedStateOf
+import `in`.campusone.app.ui.theme.C1WindowSize
+import `in`.campusone.app.ui.components.C1SectionHeader
 import `in`.campusone.app.ui.theme.c1ScreenBackground
 import `in`.campusone.app.ui.components.C1Avatar
 import `in`.campusone.app.ui.components.LocalOpenCommandPalette
@@ -158,85 +162,56 @@ fun FlagshipAppHeader(
     showNotifications: Boolean = true,
     unreadCount: Int = LocalUnreadNotificationCount.current,
     collapsedTitle: String? = null,
-    collapseProgress: () -> Float = { 0f }
+    collapseProgress: () -> Float = { 0f },
+    showSearch: Boolean = true,
+    showProfile: Boolean = true
 ) {
     val ws = windowSize
     val campusLabel = if (campusName.isBlank()) stringResource(R.string.campus_default) else campusName
     val notificationsLabel = if (unreadCount > 0) stringResource(R.string.inbox_bell_count, unreadCount)
         else stringResource(R.string.notifications_title)
     val profileLabel = stringResource(R.string.home_open_profile)
+    val reduced = LocalReducedMotion.current
+    val useTitle by remember(collapseProgress, collapsedTitle) {
+        derivedStateOf { collapsedTitle != null && collapseProgress() >= 0.5f }
+    }
+    val compact = ws == C1WindowSize.COMPACT
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 64.dp)
-            .padding(horizontal = C1Spacing.pagePadding(ws), vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)
+            .padding(start = C1Spacing.pagePadding(ws), end = C1Spacing.pagePadding(ws) - C1Spacing.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(C1Radius.tile)
-                .background(CampusOneBrandGreen)
-                .graphicsLayer {
-                    scaleX = 1f - 0.4f * collapseProgress()
-                    scaleY = 1f - 0.4f * collapseProgress()
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            androidx.compose.foundation.Image(
-                painter = painterResource(R.drawable.ic_campusone_c_mark),
-                contentDescription = null,
-                modifier = Modifier.size(26.dp),
-                colorFilter = ColorFilter.tint(Color.White)
-            )
-        }
-        Spacer(Modifier.width(C1Spacing.sm))
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Box {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.graphicsLayer { alpha = 1f - collapseProgress() }
-                ) {
-                    Text(
-                        "CampusOne",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = FlagshipBrand
-                    )
-
-                }
-                collapsedTitle?.let { title ->
-                    Text(
-                        title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = FlagshipBrand,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .align(Alignment.CenterStart)
-                            .graphicsLayer { alpha = collapseProgress() }
-                    )
-                }
+        if (compact) {
+            Box(Modifier.size(36.dp).clip(C1Radius.sm).background(CampusOneBrandGreen),
+                contentAlignment = Alignment.Center) {
+                androidx.compose.foundation.Image(
+                    painter = painterResource(R.drawable.ic_campusone_c_mark),
+                    contentDescription = null,
+                    modifier = Modifier.size(23.dp),
+                    colorFilter = ColorFilter.tint(Color.White)
+                )
             }
-            Text(
-                campusLabel,
-                style = MaterialTheme.typography.labelSmall,
-                color = FlagshipMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.graphicsLayer { alpha = 1f - collapseProgress() }
-            )
+            Spacer(Modifier.width(C1Spacing.sm))
+        }
+        val title = if (useTitle) collapsedTitle.orEmpty() else "CampusOne"
+        Column(Modifier.weight(1f).clearAndSetSemantics {
+            contentDescription = "$title, $campusLabel"
+        }) {
+            androidx.compose.animation.Crossfade(
+                targetState = title,
+                animationSpec = androidx.compose.animation.core.tween(if (reduced) 0 else 150),
+                label = "masthead"
+            ) { current ->
+                Text(current, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                    color = FlagshipBrand, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Text(campusLabel, style = MaterialTheme.typography.labelSmall, color = FlagshipMuted,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (showActions) {
-            LocalOpenCommandPalette.current?.let { openPalette ->
+            if (compact && showSearch) LocalOpenCommandPalette.current?.let { openPalette ->
                 IconButton(onClick = openPalette, modifier = Modifier.size(C1Height.touch)) {
-                    Icon(
-                        Icons.Default.Search,
-                        contentDescription = stringResource(R.string.cmd_open),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(23.dp)
-                    )
+                    Icon(Icons.Default.Search, stringResource(R.string.cmd_open), tint = FlagshipInk)
                 }
             }
             if (showNotifications) {
@@ -256,7 +231,7 @@ fun FlagshipAppHeader(
                         Box(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
-                                .padding(top = 2.dp, end = 2.dp)
+                                .clearAndSetSemantics {}.padding(top = 2.dp, end = 2.dp)
                                 .widthIn(min = 18.dp)
                                 .heightIn(min = 18.dp)
                                 .clip(CircleShape)
@@ -275,7 +250,7 @@ fun FlagshipAppHeader(
                     }
                 }
             }
-            IconButton(
+            if (showProfile) IconButton(
                 onClick = onProfile,
                 modifier = Modifier
                     .size(C1Height.touch)
@@ -317,6 +292,7 @@ fun FlagshipSubHeader(
             Column(modifier = Modifier.weight(1f).padding(start = 4.dp, end = 8.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
                     title,
+                    modifier = Modifier.semantics { heading() },
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = FlagshipInk,
@@ -412,19 +388,7 @@ fun FlagshipSectionTitle(
     action: String? = null,
     onAction: (() -> Unit)? = null
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-            Text(title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, color = FlagshipInk, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (!subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = FlagshipMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
-        if (action != null && onAction != null) TextButton(onClick = onAction, modifier = Modifier.heightIn(min = C1Height.touch)) {
-            Text(action, color = FlagshipBrand, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-        }
-    }
+    C1SectionHeader(title = title, subtitle = subtitle, actionLabel = action, onAction = onAction)
 }
 
 @Composable
