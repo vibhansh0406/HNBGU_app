@@ -1,5 +1,12 @@
 package `in`.campusone.app.ui.screens
 
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.RadioButton
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.HorizontalDivider
+import `in`.campusone.app.ui.theme.c1FocusRing
 import `in`.campusone.app.ui.theme.c1ScreenBackground
 import `in`.campusone.app.ui.motion.c1PopupOrigin
 import androidx.compose.animation.AnimatedContent
@@ -9,7 +16,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.ui.semantics.selected
 import `in`.campusone.app.ui.motion.LocalReducedMotion
 import `in`.campusone.app.ui.motion.sharedAxisX
 import `in`.campusone.app.ui.components.C1SegmentedButton
@@ -28,7 +34,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -44,8 +49,6 @@ import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -142,7 +145,8 @@ fun OnboardingScreen(
         val bodyScroll = rememberScrollState()
         LaunchedEffect(step) { bodyScroll.scrollTo(0) }
         Column(
-            modifier = if (short) Modifier.fillMaxWidth().verticalScroll(bodyScroll) else Modifier.fillMaxSize(),
+            modifier = Modifier.align(Alignment.TopCenter).widthIn(max = 584.dp)
+                .then(if (short) Modifier.fillMaxWidth().verticalScroll(bodyScroll) else Modifier.fillMaxSize()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Column(
@@ -223,17 +227,21 @@ fun OnboardingScreen(
                             Spacer(Modifier.height(C1Spacing.xl))
                             FieldLabel(stringResource(R.string.onboarding_select_campus))
                             Spacer(Modifier.height(C1Spacing.sm))
-                            campuses.forEach { campus ->
-                                SelectableOptionCard(
-                                    title = campus,
-                                    subtitle = if (campus.contains("Birla")) stringResource(R.string.onboarding_campus_main) else stringResource(R.string.onboarding_campus_chauras),
-                                    selected = selectedCampus == campus,
-                                    onClick = { selectedCampus = campus },
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                Spacer(Modifier.height(C1Spacing.sm))
+                            Column(Modifier.selectableGroup()) {
+                                campuses.forEachIndexed { index, campus ->
+                                    if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                    CampusOption(
+                                        title = campus,
+                                        subtitle = stringResource(
+                                            if (campus.contains("Birla")) R.string.onboarding_campus_main
+                                            else R.string.onboarding_campus_chauras
+                                        ),
+                                        selected = selectedCampus == campus,
+                                        onClick = { selectedCampus = campus }
+                                    )
+                                }
                             }
-                            Spacer(Modifier.height(C1Spacing.md))
+                            Spacer(Modifier.height(C1Spacing.lg))
                             FieldLabel(stringResource(R.string.onboarding_programme))
                             Spacer(Modifier.height(C1Spacing.sm))
                             Box {
@@ -503,56 +511,27 @@ private fun ProfileField(
 }
 
 @Composable
-private fun SelectableOptionCard(
+private fun CampusOption(
     title: String,
     subtitle: String,
     selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    onClick: () -> Unit
 ) {
-    Card(
-        onClick = onClick,
-        modifier = modifier.heightIn(min = 76.dp).semantics { this.selected = selected },
-        shape = C1Radius.md,
-        colors = CardDefaults.cardColors(
-            containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
-        ),
-        border = BorderStroke(
-            if (selected) 1.5.dp else 1.dp,
-            if (selected) extendedColors.brandForeground else MaterialTheme.colorScheme.outlineVariant
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 68.dp)
+            .c1FocusRing(C1Radius.control)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(vertical = C1Spacing.md),
+        horizontalArrangement = Arrangement.spacedBy(C1Spacing.md),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = C1Spacing.lg, vertical = C1Spacing.md),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            if (selected) {
-                Box(
-                    modifier = Modifier.size(28.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Default.Check, contentDescription = stringResource(R.string.onboarding_selected), tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(17.dp))
-                }
-            } else {
-                Box(
-                    modifier = Modifier.size(22.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)
-                )
-            }
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium,
+                color = if (selected) extendedColors.brandForeground else MaterialTheme.colorScheme.onSurface)
+            Text(subtitle, style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        RadioButton(selected = selected, onClick = null, modifier = Modifier.padding(end = C1Spacing.sm))
     }
 }
 

@@ -1,5 +1,6 @@
 package `in`.campusone.app.ui.screens
 
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -105,7 +106,8 @@ fun BrandSignIn(
                 )
             }
             Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                Modifier.align(Alignment.TopCenter).widthIn(max = 520.dp).fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .heightIn(min = minHeight)
                     .padding(horizontal = inset, vertical = C1Spacing.xl),
                 verticalArrangement = Arrangement.SpaceBetween

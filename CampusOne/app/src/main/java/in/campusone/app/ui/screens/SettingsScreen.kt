@@ -1,5 +1,6 @@
 package `in`.campusone.app.ui.screens
 
+import androidx.compose.foundation.layout.widthIn
 import `in`.campusone.app.ui.theme.c1ScreenBackground
 import android.content.Intent
 import android.net.Uri
@@ -144,10 +145,11 @@ fun SettingsScreen(
     )
 
     val pageInset = C1Spacing.pagePadding(LocalWindowSize.current)
-    LazyColumn(
+    Box(Modifier.fillMaxSize().c1ScreenBackground(), contentAlignment = Alignment.TopCenter) {
+        LazyColumn(
             modifier = Modifier
+                .widthIn(max = 720.dp)
                 .fillMaxSize()
-                .c1ScreenBackground()
                 .padding(horizontal = pageInset),
             verticalArrangement = Arrangement.spacedBy(C1Spacing.lg)
         ) {
@@ -373,15 +375,12 @@ fun SettingsScreen(
             }
             item {
                 Column(modifier = Modifier.fillMaxWidth().padding(vertical = C1Spacing.md), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Default.Palette, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(24.dp))
-                    Spacer(Modifier.height(C1Spacing.xs))
-                    Text("CampusOne", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(stringResource(R.string.settings_version_format, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(stringResource(R.string.settings_made_for_campus), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             item { Spacer(Modifier.height(C1Spacing.xl)) }
         }
+    }
 
     if (showEditProfile) {
         val courseOptions = (HnbguAcademicCatalog.courses + (profile.courseId to profile.courseName))
@@ -567,10 +566,13 @@ private fun SettingsSwitchRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
     ) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(22.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val scheme = MaterialTheme.colorScheme
+        Icon(icon, contentDescription = null, tint = if (enabled) scheme.primary else scheme.onSurfaceVariant,
+            modifier = Modifier.size(22.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+            Text(title, style = MaterialTheme.typography.titleMedium,
+                color = if (enabled) scheme.onSurface else scheme.onSurfaceVariant)
+            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
         }
         Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
