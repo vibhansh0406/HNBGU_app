@@ -106,37 +106,28 @@ fun AdminEventsScreen(
         StaffList(padding, uiState.events.size, uiState.remoteLoading) {
             items(uiState.events, key = { it.id }) { event ->
                 StaffRecord(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(vertical = 12.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(text = event.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                Text(
-                                    text = "${event.clubName} • ${event.category}",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = extendedColors.brandForeground
-                                )
-                                Text(
-                                    text = "${event.eventDateFormatted} • ${event.venue}",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                if (event.description.isNotBlank()) {
-                                    Spacer(modifier = Modifier.height(C1Spacing.xs))
-                                    Text(text = event.description, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
-                                }
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                                StaffApproval(
-                                    checked = event.isApproved,
-                                    onCheckedChange = { viewModel.approveEvent(event.id) }
-                                )
-                                IconButton(onClick = { viewModel.deleteEvent(event.id) }) {
-                                    Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.community_delete))
-                                }
+                    Column(Modifier.fillMaxWidth().padding(vertical = C1Spacing.md),
+                        verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+                        Text(text = event.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            text = "${event.clubName} • ${event.category}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = extendedColors.brandForeground
+                        )
+                        Text(
+                            text = "${event.eventDateFormatted} • ${event.venue}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (event.description.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(C1Spacing.xs))
+                            Text(text = event.description, style = MaterialTheme.typography.bodyMedium)
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically) {
+                            PublicationApproval(event.isApproved) { viewModel.approveEvent(event.id) }
+                            IconButton(onClick = { viewModel.deleteEvent(event.id) }) {
+                                Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.community_delete))
                             }
                         }
                     }

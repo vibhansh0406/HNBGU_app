@@ -51,6 +51,19 @@ internal fun StaffList(
     }
 }
 
+/** Club and event approval has no reverse operation. Moderator permissions do. */
+@Composable
+internal fun PublicationApproval(approved: Boolean, approve: () -> Unit) {
+    if (approved) {
+        Text(stringResource(R.string.staff_publication_approved),
+            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+    } else {
+        TextButton(onClick = approve, modifier = Modifier.heightIn(min = C1Height.touch)) {
+            Text(stringResource(R.string.staff_approve))
+        }
+    }
+}
+
 @Composable
 internal fun StaffApproval(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     val label = stringResource(R.string.staff_approved)

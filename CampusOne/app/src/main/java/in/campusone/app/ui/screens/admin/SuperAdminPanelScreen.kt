@@ -1,5 +1,10 @@
 package `in`.campusone.app.ui.screens.admin
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import `in`.campusone.app.ui.theme.c1FocusRing
+import `in`.campusone.app.ui.theme.C1Radius
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.*
@@ -118,104 +123,106 @@ fun SuperAdminPanelScreen(
     LaunchedEffect(Unit) { viewModel.refreshOwnerOverview() }
     val data = state.overview
     val padding = C1Spacing.pagePadding(windowSize)
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().c1ScreenBackground(),
-        contentPadding = PaddingValues(horizontal = padding, vertical = C1Spacing.md),
-        verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
-    ) {
-        item("status") { OverviewStatus(state, viewModel::refreshOwnerOverview) }
-        item("queues") {
-            StaffPair(first = {
-                Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                    C1SectionHeader(stringResource(R.string.owner_review),
-                        subtitle = if (data != null && data.pendingRoles == 0 && data.pendingReports == 0 &&
-                            data.pendingReviews == 0) stringResource(R.string.owner_queue_clear) else null)
-                    C1SurfaceCard(contentPadding = PaddingValues(0.dp)) {
-                        QueueRow(R.string.owner_reviews, Icons.AutoMirrored.Filled.FactCheck, data?.pendingReviews,
-                            data?.let { stringResource(R.string.owner_review_detail, it.unassigned, it.submitted) }) {
-                            onOpenSection(SuperAdminSection.MONITOR)
-                        }
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        QueueRow(R.string.owner_roles, Icons.Default.Shield, data?.pendingRoles) {
-                            onOpenSection(SuperAdminSection.ROLES)
-                        }
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        QueueRow(R.string.owner_reports, Icons.Default.Description, data?.pendingReports) {
-                            onOpenSection(SuperAdminSection.MODERATION)
+    Box(Modifier.fillMaxSize().c1ScreenBackground(), contentAlignment = Alignment.TopCenter) {
+        LazyColumn(
+            modifier = Modifier.widthIn(max = 1040.dp).fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = padding, vertical = C1Spacing.md),
+            verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
+        ) {
+            item("status") { OverviewStatus(state, viewModel::refreshOwnerOverview) }
+            item("queues") {
+                StaffPair(first = {
+                    Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                        C1SectionHeader(stringResource(R.string.owner_review),
+                            subtitle = if (data != null && data.pendingRoles == 0 && data.pendingReports == 0 &&
+                                data.pendingReviews == 0) stringResource(R.string.owner_queue_clear) else null)
+                        C1SurfaceCard(contentPadding = PaddingValues(0.dp)) {
+                            QueueRow(R.string.owner_reviews, Icons.AutoMirrored.Filled.FactCheck, data?.pendingReviews,
+                                data?.let { stringResource(R.string.owner_review_detail, it.unassigned, it.submitted) }) {
+                                onOpenSection(SuperAdminSection.MONITOR)
+                            }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            QueueRow(R.string.owner_roles, Icons.Default.Shield, data?.pendingRoles) {
+                                onOpenSection(SuperAdminSection.ROLES)
+                            }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            QueueRow(R.string.owner_reports, Icons.Default.Description, data?.pendingReports) {
+                                onOpenSection(SuperAdminSection.MODERATION)
+                            }
                         }
                     }
+                }, second = {
+                    Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                        C1SectionHeader(stringResource(R.string.owner_actions))
+                        HubGroupCard(listOf(
+                            HubRowItem(stringResource(R.string.owner_notices), icon = Icons.Default.Campaign,
+                                tint = MaterialTheme.colorScheme.primary) { onOpenSection(SuperAdminSection.NOTICES) },
+                            HubRowItem(stringResource(R.string.owner_terminus), icon = Icons.Default.History,
+                                subtitle = data?.let { if (it.runs == 0) stringResource(R.string.owner_no_runs)
+                                    else stringResource(R.string.owner_monitor_detail, it.runs, it.runIssues) }) {
+                                onOpenSection(SuperAdminSection.MONITOR)
+                            },
+                            HubRowItem(stringResource(R.string.owner_manage), icon = Icons.Default.School) {
+                                onOpenSection(SuperAdminSection.OPERATIONS)
+                            },
+                            HubRowItem(stringResource(R.string.owner_content), icon = Icons.Default.Description) {
+                                onOpenSection(SuperAdminSection.CONTENT)
+                            }
+                        ))
+                    }
+                })
+            }
+            if (data != null) item("overview") {
+                C1SurfaceCard(onClick = { onOpenSection(SuperAdminSection.ANALYTICS) }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.owner_analytics), Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = MaterialTheme.colorScheme.primary)
+                    }
+                    StaffCount(stringResource(R.string.owner_profiles), data.profiles)
+                    StaffCount(stringResource(R.string.owner_onboarded), data.onboarded)
+                    StaffCount(stringResource(R.string.owner_suspended), data.suspended)
                 }
-            }, second = {
+            }
+            item("access") {
                 Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                    C1SectionHeader(stringResource(R.string.owner_actions))
+                    C1SectionHeader(stringResource(R.string.owner_people))
                     HubGroupCard(listOf(
-                        HubRowItem(stringResource(R.string.owner_notices), icon = Icons.Default.Campaign,
-                            tint = MaterialTheme.colorScheme.primary) { onOpenSection(SuperAdminSection.NOTICES) },
-                        HubRowItem(stringResource(R.string.owner_terminus), icon = Icons.Default.History,
-                            subtitle = data?.let { if (it.runs == 0) stringResource(R.string.owner_no_runs)
-                                else stringResource(R.string.owner_monitor_detail, it.runs, it.runIssues) }) {
-                            onOpenSection(SuperAdminSection.MONITOR)
+                        HubRowItem(stringResource(R.string.admin_manage_users), icon = Icons.Default.People) {
+                            onOpenSection(SuperAdminSection.USERS)
                         },
-                        HubRowItem(stringResource(R.string.owner_manage), icon = Icons.Default.School) {
-                            onOpenSection(SuperAdminSection.OPERATIONS)
-                        },
-                        HubRowItem(stringResource(R.string.owner_content), icon = Icons.Default.Description) {
-                            onOpenSection(SuperAdminSection.CONTENT)
+                        HubRowItem(stringResource(R.string.admin_manage_moderators), icon = Icons.Default.Group) {
+                            onOpenSection(SuperAdminSection.MODERATORS)
                         }
                     ))
                 }
-            })
-        }
-        if (data != null) item("overview") {
-            C1SurfaceCard(onClick = { onOpenSection(SuperAdminSection.ANALYTICS) }) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.owner_analytics), Modifier.weight(1f),
-                        style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                    Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = MaterialTheme.colorScheme.primary)
+            }
+            item("monitor-controls") { OwnerDeliveryControls(viewModel) }
+            item("platform") {
+                Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                    C1SectionHeader(stringResource(R.string.owner_system))
+                    HubGroupCard(listOfNotNull(
+                        if (data == null) HubRowItem(stringResource(R.string.owner_analytics), icon = Icons.Default.InsertChart) {
+                            onOpenSection(SuperAdminSection.ANALYTICS)
+                        } else null,
+                        HubRowItem(stringResource(R.string.owner_security_inbox), icon = Icons.Default.Shield) {
+                            onOpenSection(SuperAdminSection.SECURITY)
+                        },
+                        HubRowItem(stringResource(R.string.push_test_menu_title), icon = Icons.Default.Campaign,
+                            subtitle = stringResource(R.string.push_test_menu_subtitle)) {
+                            onOpenSection(SuperAdminSection.PUSH_TEST)
+                        },
+                        HubRowItem(stringResource(R.string.owner_logs), icon = Icons.Default.History) {
+                            onOpenSection(SuperAdminSection.AUDIT)
+                        },
+                        HubRowItem(stringResource(R.string.owner_academic), icon = Icons.Default.School) {
+                            onOpenSection(SuperAdminSection.ACADEMIC)
+                        },
+                        HubRowItem(stringResource(R.string.owner_settings), icon = Icons.Default.Tune) {
+                            onOpenSection(SuperAdminSection.SETTINGS)
+                        }
+                    ))
                 }
-                StaffCount(stringResource(R.string.owner_profiles), data.profiles)
-                StaffCount(stringResource(R.string.owner_onboarded), data.onboarded)
-                StaffCount(stringResource(R.string.owner_suspended), data.suspended)
-            }
-        }
-        item("access") {
-            Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                C1SectionHeader(stringResource(R.string.owner_people))
-                HubGroupCard(listOf(
-                    HubRowItem(stringResource(R.string.admin_manage_users), icon = Icons.Default.People) {
-                        onOpenSection(SuperAdminSection.USERS)
-                    },
-                    HubRowItem(stringResource(R.string.admin_manage_moderators), icon = Icons.Default.Group) {
-                        onOpenSection(SuperAdminSection.MODERATORS)
-                    }
-                ))
-            }
-        }
-        item("monitor-controls") { OwnerDeliveryControls(viewModel) }
-        item("platform") {
-            Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                C1SectionHeader(stringResource(R.string.owner_system))
-                HubGroupCard(listOf(
-                    HubRowItem(stringResource(R.string.owner_analytics), icon = Icons.Default.InsertChart) {
-                        onOpenSection(SuperAdminSection.ANALYTICS)
-                    },
-                    HubRowItem(stringResource(R.string.owner_security_inbox), icon = Icons.Default.Shield) {
-                        onOpenSection(SuperAdminSection.SECURITY)
-                    },
-                    HubRowItem(stringResource(R.string.push_test_menu_title), icon = Icons.Default.Campaign,
-                        subtitle = stringResource(R.string.push_test_menu_subtitle)) {
-                        onOpenSection(SuperAdminSection.PUSH_TEST)
-                    },
-                    HubRowItem(stringResource(R.string.owner_logs), icon = Icons.Default.History) {
-                        onOpenSection(SuperAdminSection.AUDIT)
-                    },
-                    HubRowItem(stringResource(R.string.owner_academic), icon = Icons.Default.School) {
-                        onOpenSection(SuperAdminSection.ACADEMIC)
-                    },
-                    HubRowItem(stringResource(R.string.owner_settings), icon = Icons.Default.Tune) {
-                        onOpenSection(SuperAdminSection.SETTINGS)
-                    }
-                ))
             }
         }
     }
@@ -224,15 +231,24 @@ fun SuperAdminPanelScreen(
 @Composable
 private fun QueueRow(label: Int, icon: ImageVector, count: Int?, detail: String? = null, open: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = open)
-        .heightIn(min = 64.dp).padding(horizontal = C1Spacing.lg, vertical = C1Spacing.md),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
-        Icon(icon, null, tint = if ((count ?: 0) > 0) scheme.primary else scheme.onSurfaceVariant)
-        Column(Modifier.weight(1f)) {
+    val tint = if (count != null && count > 0) scheme.primary else scheme.onSurfaceVariant
+    val large = LocalDensity.current.fontScale > 1.3f
+    val pending = count?.let { stringResource(R.string.owner_queue_count, it) }
+    Row(
+        Modifier.fillMaxWidth().c1FocusRing(C1Radius.control).clickable(role = Role.Button, onClick = open)
+            .heightIn(min = 64.dp).padding(horizontal = C1Spacing.lg, vertical = C1Spacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
+    ) {
+        if (!large) Icon(icon, null, tint = tint)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
             Text(stringResource(label), style = MaterialTheme.typography.titleMedium)
-            if (count != null) Text(stringResource(R.string.owner_queue_count, count),
-                style = MaterialTheme.typography.labelLarge, color = if (count > 0) scheme.primary else scheme.onSurfaceVariant)
             if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+            if (large && pending != null) Text(pending, style = MaterialTheme.typography.labelLarge, color = tint)
+        }
+        if (!large && pending != null) {
+            Text(count.toString(), modifier = Modifier.clearAndSetSemantics { contentDescription = pending },
+                style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"), color = tint)
         }
         Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(18.dp), tint = scheme.onSurfaceVariant)
     }
