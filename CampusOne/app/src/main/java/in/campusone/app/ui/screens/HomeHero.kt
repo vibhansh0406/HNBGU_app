@@ -1,6 +1,6 @@
 package `in`.campusone.app.ui.screens
 
-import androidx.compose.animation.animateContentSize
+import `in`.campusone.app.ui.motion.ValleyMotion.beat
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -65,6 +65,7 @@ internal fun DayItinerary(
     isToday: Boolean,
     next: NextClassResult?,
     statuses: Map<String, ClassStatus>,
+    arrival: () -> Float = { 1f },
     onOpen: () -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -77,9 +78,12 @@ internal fun DayItinerary(
     val rows = if (canFold && !expanded) periods.drop(completed) else periods
     Column(Modifier.fillMaxWidth()) {
         if (canFold) {
+            val turn = animateFloatAsState(if (expanded) 180f else 0f,
+                tween(if (LocalReducedMotion.current) 0 else C1Motion.normalMillis, easing = C1Motion.standardEasing),
+                label = "earlierClasses")
             androidx.compose.material3.TextButton(onClick = { expanded = !expanded }) {
                 Text(stringResource(if (expanded) R.string.river_fold else R.string.river_earlier, completed))
-                Icon(Icons.Default.ExpandMore, null, Modifier.graphicsLayer { rotationZ = if (expanded) 180f else 0f })
+                Icon(Icons.Default.ExpandMore, null, Modifier.graphicsLayer { rotationZ = turn.value })
             }
         }
         rows.forEachIndexed { index, evaluated ->
@@ -123,11 +127,18 @@ internal fun DayItinerary(
                 Canvas(Modifier.width(16.dp).fillMaxHeight()) {
                     val y = 23.dp.toPx().coerceAtMost(size.height)
                     val x = size.width / 2
-                    drawLine(scheme.outlineVariant, Offset(x, if (index == 0) y else 0f),
-                        Offset(x, if (index == rows.lastIndex) y else size.height), 1.5.dp.toPx())
+                    val at = arrival()
+                    val line = (beat(at, .08f, .94f) * rows.size - index).coerceIn(0f, 1f)
+                    val from = if (index == 0) y else 0f
+                    val to = if (index == rows.lastIndex) y else size.height
+                    drawLine(scheme.outlineVariant, Offset(x, from),
+                        Offset(x, from + (to - from) * line), 1.5.dp.toPx())
                     val dot = Offset(x, y)
                     drawCircle(scheme.background, 7.dp.toPx(), dot)
-                    if (highlight) drawCircle(ink.copy(alpha = .16f), 8.dp.toPx(), dot)
+                    if (highlight) {
+                        val settle = beat(at, .32f, .86f)
+                        drawCircle(ink.copy(alpha = .16f), (4f + 4f * settle).dp.toPx(), dot)
+                    }
                     drawCircle(if (highlight || cancelled || delayed) ink else scheme.outline, 4.dp.toPx(), dot)
                     if (!highlight && !cancelled && !delayed) drawCircle(scheme.background, 2.5.dp.toPx(), dot)
                 }

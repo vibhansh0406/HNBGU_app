@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="river_intro">आपका कैंपस।\nएक ही जगह।</string>
+    <string name="river_replay">पहाड़ों का एनिमेशन दोबारा देखें</string>
+    <string name="river_saving_profile">प्रोफ़ाइल सेव हो रही है…</string>
+    <string name="river_setup_retry">प्रोफ़ाइल सेव नहीं हो पाई। कनेक्शन जाँचें और फिर कोशिश करें।</string>
     <string name="river_intro_body">बिड़ला और चौरास कैंपस की समय सारणी, उपस्थिति और सूचनाएँ।</string>
     <string name="river_independent">VEDA LAB का स्वतंत्र छात्र ऐप</string>
     <string name="river_classes">कक्षाएँ</string>

@@ -185,6 +185,8 @@ object C1Motion {
     val normalMillis = 220
     val slowMillis = 280
     val slowerMillis = 600
+    const val arrivalMillis = 2200
+    const val homeValleyMillis = 760
     val emphasizedEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
     val standardEasing = CubicBezierEasing(0.2f, 0f, 0.2f, 1f)
     val decelerateEasing = CubicBezierEasing(0f, 0f, 0.2f, 1f)

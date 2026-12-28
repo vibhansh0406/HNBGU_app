@@ -4,7 +4,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
-import `in`.campusone.app.ui.motion.toggleSquash
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onPlaced
@@ -119,30 +124,56 @@ internal fun DateRibbon(
             val target = (cursor * px - (visible - px) / 2).coerceIn(0, scroll.maxValue)
             if (duration == 0) scroll.scrollTo(target) else scroll.animateScrollTo(target, tween(duration))
         }
-        Row(Modifier.horizontalScroll(scroll).selectableGroup()) {
-            repeat(7) { offset ->
-                val date = start.plusDays(offset.toLong())
+        val cursor = (selected.toEpochDay() - start.toEpochDay()).toInt()
+        val position = key(start) {
+            animateFloatAsState(cursor.toFloat(), if (duration == 0) snap() else
+                tween(C1Motion.normalMillis, easing = C1Motion.standardEasing), label = "daySelection")
+        }
+        val mask = remember { Path() }
+        val days = remember(start) { List(7) { start.plusDays(it.toLong()) } }
+        // One row owns input and accessibility. Clip a second coat of high-contrast
+        // lettering to the moving selection, so no number disappears during travel.
+        val cells: @Composable (Boolean) -> Unit = { painted ->
+            days.forEach { date ->
                 val checked = date == selected
-                val ink = if (checked) colors.onPrimary else colors.onSurface
                 val spoken = if (date == today) stringResource(R.string.river_day_today) + ", " + date.format(full)
                     else date.format(full)
-                Box(Modifier.width(width).clip(C1Radius.md).selectable(checked, role = Role.Tab) {
-                    if (!checked) { haptic.tick(); onSelect(date) }
-                }.semantics(mergeDescendants = true) { contentDescription = spoken },
-                    contentAlignment = Alignment.Center) {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp).toggleSquash(checked)
-                        .background(if (checked) colors.primary else colors.background, C1Radius.md)
-                        .padding(vertical = C1Spacing.sm).clearAndSetSemantics {},
-                        horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(date.format(weekday), color = if (checked) ink else colors.onSurfaceVariant,
-                            style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
-                        Text(date.format(number), color = ink, style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold)
-                        Box(Modifier.size(4.dp).background(if (date == today) {
-                            if (checked) ink else colors.primary
-                        } else androidx.compose.ui.graphics.Color.Transparent, C1Radius.circle))
-                    }
+                val interaction = if (painted) Modifier else Modifier.clip(C1Radius.md)
+                    .selectable(checked, role = Role.Tab) {
+                        if (!checked) {
+                            haptic.tick()
+                            onSelect(date)
+                        }
+                    }.semantics(mergeDescendants = true) { contentDescription = spoken }
+                Column(Modifier.width(width).then(interaction).padding(horizontal = 2.dp, vertical = C1Spacing.sm)
+                    .clearAndSetSemantics {}, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(date.format(weekday), color = if (painted) colors.onPrimary else colors.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+                    Text(date.format(number), color = if (painted) colors.onPrimary else colors.onSurface,
+                        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Box(Modifier.size(4.dp).background(when {
+                        date != today -> androidx.compose.ui.graphics.Color.Transparent
+                        painted -> colors.onPrimary
+                        else -> colors.primary
+                    }, C1Radius.circle))
                 }
+            }
+        }
+        Box(Modifier.horizontalScroll(scroll)) {
+            Row(Modifier.selectableGroup()) { cells(false) }
+            if (cursor in days.indices) {
+                Row(Modifier.matchParentSize().clearAndSetSemantics {}.drawWithContent {
+                    val index = if (layoutDirection == LayoutDirection.Rtl) 6f - position.value else position.value
+                    val left = index * px
+                    val gap = 2.dp.toPx()
+                    mask.reset()
+                    mask.addRoundRect(RoundRect(left + gap, 0f, left + px - gap, size.height,
+                        CornerRadius(16.dp.toPx())))
+                    clipPath(mask) {
+                        drawRect(colors.primary)
+                        this@drawWithContent.drawContent()
+                    }
+                }) { cells(true) }
             }
         }
     }

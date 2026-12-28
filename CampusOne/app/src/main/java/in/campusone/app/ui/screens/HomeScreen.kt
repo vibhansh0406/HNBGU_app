@@ -1,5 +1,6 @@
 package `in`.campusone.app.ui.screens
 
+import androidx.compose.foundation.lazy.rememberLazyListState
 import `in`.campusone.app.ui.motion.sectionChange
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.animation.core.tween
@@ -122,8 +123,10 @@ fun HomeScreen(
     val reduced = LocalReducedMotion.current
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
+    val valleyTime = rememberValleyTime("homeValley", C1Motion.homeValleyMillis)
+    val dateList = rememberLazyListState()
     val identity: @Composable () -> Unit = {
-        DayMasthead(selected, margin)
+        DayMasthead(selected, margin, valleyTime) { dateList.firstVisibleItemScrollOffset }
         DateRibbon(today, selected, today, Modifier.padding(horizontal = C1Spacing.sm, vertical = C1Spacing.sm)) {
             offset = (it.toEpochDay() - today.toEpochDay()).toInt()
         }
@@ -160,7 +163,8 @@ fun HomeScreen(
                             stringResource(if (uiState.allTimetableSlots.isEmpty()) R.string.day_timetable_missing else R.string.timetable_day_empty_hint),
                             compact = true, actionLabel = stringResource(R.string.timetable_title), onAction = { onOpenDay(selected.toEpochDay()) })
                     } else {
-                        DayItinerary(periods, date == today, plan.next, uiState.todayClassStatuses) { onOpenDay(date.toEpochDay()) }
+                        DayItinerary(periods, date == today, plan.next, uiState.todayClassStatuses,
+                            valleyTime) { onOpenDay(date.toEpochDay()) }
                     }
                 } else {
                     Column {
@@ -216,7 +220,7 @@ fun HomeScreen(
             val wide = showHomeColumns(ws, (maxWidth - margin * 2).value, LocalDensity.current.fontScale)
             if (wide) {
                 Row(Modifier.fillMaxSize()) {
-                    LazyColumn(Modifier.weight(.48f), contentPadding = PaddingValues(bottom = C1Spacing.xxl)) {
+                    LazyColumn(Modifier.weight(.48f), state = dateList, contentPadding = PaddingValues(bottom = C1Spacing.xxl)) {
                         item { identity() }
                         item { Box(Modifier.padding(margin)) { links() } }
                     }
@@ -228,7 +232,7 @@ fun HomeScreen(
                     }
                 }
             } else {
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = C1Spacing.xxl)) {
+                LazyColumn(Modifier.fillMaxSize(), state = dateList, contentPadding = PaddingValues(bottom = C1Spacing.xxl)) {
                     item("date") { identity() }
                     item("agenda") { Box(Modifier.padding(horizontal = margin)) { body() } }
                     item("resources") { Box(Modifier.padding(horizontal = margin, vertical = C1Spacing.lg)) { links() } }
@@ -239,7 +243,10 @@ fun HomeScreen(
 }
 
 @Composable
-private fun DayMasthead(date: LocalDate, inset: androidx.compose.ui.unit.Dp) {
+private fun DayMasthead(
+    date: LocalDate, inset: androidx.compose.ui.unit.Dp,
+    time: () -> Float, scroll: () -> Int
+) {
     val locale = LocalConfiguration.current.locales[0]
     val colors = MaterialTheme.colorScheme
     val title = date.format(DateTimeFormatter.ofPattern("EEEE", locale))
@@ -265,7 +272,7 @@ private fun DayMasthead(date: LocalDate, inset: androidx.compose.ui.unit.Dp) {
         Column(Modifier.align(Alignment.TopCenter).widthIn(max = heroWidth)) {
             if (compact) dateText()
             Box {
-                Valley()
+                Valley(time = time, scroll = scroll)
                 if (!compact) dateText()
             }
         }

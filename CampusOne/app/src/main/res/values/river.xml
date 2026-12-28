@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="river_intro">Your campus.\nOne place.</string>
+    <string name="river_replay">Replay the valley animation</string>
+    <string name="river_saving_profile">Saving profile…</string>
+    <string name="river_setup_retry">Couldn’t save your profile. Check your connection and try again.</string>
     <string name="river_intro_body">Your timetable, attendance and notices for Birla and Chauras.</string>
     <string name="river_independent">An independent student app by VEDA LAB</string>
     <string name="river_classes">Classes</string>

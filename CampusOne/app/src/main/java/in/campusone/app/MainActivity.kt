@@ -130,7 +130,8 @@ import `in`.campusone.app.ui.screens.NoticeBoardScreen
 import `in`.campusone.app.ui.screens.OnboardingScreen
 import `in`.campusone.app.ui.screens.TimetableScreen
 import `in`.campusone.app.ui.theme.CampusOneTheme
-import `in`.campusone.app.ui.motion.fadeThrough
+import `in`.campusone.app.ui.theme.C1Motion
+import `in`.campusone.app.ui.viewmodel.SetupSaveState
 import `in`.campusone.app.ui.motion.PredictiveBackNav
 import `in`.campusone.app.ui.viewmodel.CommunityViewModel
 import `in`.campusone.app.ui.viewmodel.CoreViewModel
@@ -311,55 +312,43 @@ class MainActivity : AppCompatActivity() {
             }
             val darkMode by userPreferences.darkMode.collectAsStateWithLifecycle(initialValue = false)
             CampusOneTheme(windowSize = ws, dark = darkMode) {
-                val reduced = LocalReducedMotion.current
-                var showSplash by rememberSaveable { mutableStateOf(true) }
-                LaunchedEffect(Unit) {
-                    delay(450)
-                    showSplash = false
-                }
-                AnimatedContent(
-                    targetState = showSplash,
-                    transitionSpec = fadeThrough<Boolean>(reduced),
-                    label = "splashToRoot"
-                ) { splash ->
-                    if (splash) BrandSplash() else AppGate(
-                        status = updateStatus,
-                        currentVersionName = BuildConfig.VERSION_NAME,
-                        dismissed = dismissedUpdate,
-                        downloadState = updateDownloadState,
-                        onStartUpdate = { apkUpdateManager.startDownload(updateStatus.url, updateStatus.versionCode) },
-                        onInstallUpdate = { apkUpdateManager.install() },
-                        onCancelDownload = { apkUpdateManager.cancelDownload() },
-                        onOpenInBrowser = { openUpdateUrl(updateStatus.url) },
-                        onDismissUpdate = { code -> appConfigRepository.dismissOptionalUpdate(code) },
-                        onRetry = { lifecycleScope.launch { appConfigRepository.refresh(force = true) } }
-                    ) { CampusOneRoot(
-                        onGoogleSignIn = onGoogleSignIn,
-                        authSession = authManager.session,
-                        onSignOut = {
-                            lifecycleScope.launch {
-                                // Deactivate the device token while the session is
-                                // still valid, then wipe account-scoped local data.
-                                val fcmToken = runCatching { FirebaseMessaging.getInstance().token.await() }
-                                    .getOrNull()
-                                if (!fcmToken.isNullOrBlank()) {
-                                    runCatching { supabaseSync.deactivateDeviceToken(fcmToken) }
-                                }
-                                withContext(Dispatchers.IO) {
-                                    runCatching { database.clearAllTables() }
-                                    runCatching { userPreferences.clearUserScoped() }
-                                    runCatching { syncStateStore.clearAll() }
-                                }
-                                authManager.signOut()
+                AppGate(
+                    status = updateStatus,
+                    currentVersionName = BuildConfig.VERSION_NAME,
+                    dismissed = dismissedUpdate,
+                    downloadState = updateDownloadState,
+                    onStartUpdate = { apkUpdateManager.startDownload(updateStatus.url, updateStatus.versionCode) },
+                    onInstallUpdate = { apkUpdateManager.install() },
+                    onCancelDownload = { apkUpdateManager.cancelDownload() },
+                    onOpenInBrowser = { openUpdateUrl(updateStatus.url) },
+                    onDismissUpdate = { code -> appConfigRepository.dismissOptionalUpdate(code) },
+                    onRetry = { lifecycleScope.launch { appConfigRepository.refresh(force = true) } }
+                ) { CampusOneRoot(
+                    onGoogleSignIn = onGoogleSignIn,
+                    authSession = authManager.session,
+                    onSignOut = {
+                        lifecycleScope.launch {
+                            // Deactivate the device token while the session is
+                            // still valid, then wipe account-scoped local data.
+                            val fcmToken = runCatching { FirebaseMessaging.getInstance().token.await() }
+                                .getOrNull()
+                            if (!fcmToken.isNullOrBlank()) {
+                                runCatching { supabaseSync.deactivateDeviceToken(fcmToken) }
                             }
-                        },
-                        isSigningIn = signInInFlight,
-                        pendingNotificationTarget = pendingNotificationTarget,
-                        onNotificationConsumed = { pendingNotificationTarget = null },
-                        appConfig = appConfig,
-                        onRetryConfig = { lifecycleScope.launch { appConfigRepository.refresh(force = true) } }
-                    ) }
-                }
+                            withContext(Dispatchers.IO) {
+                                runCatching { database.clearAllTables() }
+                                runCatching { userPreferences.clearUserScoped() }
+                                runCatching { syncStateStore.clearAll() }
+                            }
+                            authManager.signOut()
+                        }
+                    },
+                    isSigningIn = signInInFlight,
+                    pendingNotificationTarget = pendingNotificationTarget,
+                    onNotificationConsumed = { pendingNotificationTarget = null },
+                    appConfig = appConfig,
+                    onRetryConfig = { lifecycleScope.launch { appConfigRepository.refresh(force = true) } }
+                ) }
             }
         }
     }
@@ -441,7 +430,8 @@ class MainActivity : AppCompatActivity() {
 }
 
 @Composable
-private fun NotificationPermissionRequest() {
+private fun NotificationPermissionRequest(afterSetup: Boolean) {
+    val reduced = LocalReducedMotion.current
     val context = androidx.compose.ui.platform.LocalContext.current
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -454,6 +444,8 @@ private fun NotificationPermissionRequest() {
                 Manifest.permission.POST_NOTIFICATIONS
             ) != PackageManager.PERMISSION_GRANTED
         ) {
+            // Give the newly saved timetable its first frame before opening the system sheet.
+            if (afterSetup && !reduced) delay(C1Motion.homeValleyMillis.toLong() + C1Motion.normalMillis)
             asked = true
             launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
@@ -520,24 +512,34 @@ fun CampusOneRoot(
         }
     }
 
-    // If not signed in to Supabase/Google, show sign-in screen
+    var fromSetup by rememberSaveable { mutableStateOf(false) }
     if (authSessionState == null) {
+        val seen by coreViewModel.introSeen.collectAsStateWithLifecycle()
+        if (seen == null) {
+            BrandSplash()
+            return
+        }
         Box(
             modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
             contentAlignment = Alignment.TopCenter
         ) {
-            Box(modifier = Modifier.widthIn(max = 560.dp).fillMaxSize()) {
-                BrandSignIn(
-                    onGoogleSignIn = onGoogleSignIn,
-                    isSigningIn = isSigningIn
-                )
-            }
+            BrandSignIn(
+                onGoogleSignIn = onGoogleSignIn,
+                isSigningIn = isSigningIn,
+                seen = seen == true,
+                onIntroSeen = coreViewModel::markIntroSeen
+            )
         }
         return
     }
 
-    // If not onboarded locally, show onboarding
+    // A restored session is not a new student while Room reads the saved profile.
+    if (coreState.isLoading) {
+        BrandSplash()
+        return
+    }
     if (!coreState.isOnboarded) {
+        val saveState by coreViewModel.setupSaveState.collectAsStateWithLifecycle()
         val signedInEmail = authSessionState?.user?.email ?: coreState.profile.email
         Box(
             modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
@@ -546,9 +548,12 @@ fun CampusOneRoot(
             Box(modifier = Modifier.widthIn(max = 760.dp).fillMaxSize()) {
                 OnboardingScreen(
                     initialEmail = signedInEmail,
+                    saving = saveState == SetupSaveState.SAVING,
+                    saveFailed = saveState == SetupSaveState.FAILED,
                     isOwner = authSessionState?.user?.id == CoreCampusRepository.OWNER_UID ||
                         coreState.profile.uid == CoreCampusRepository.OWNER_UID,
                     onCompleteSetup = { name, email, collegeName, courseId, courseName, semester, section, role ->
+                        fromSetup = true
                         coreViewModel.completeOnboarding(
                             name, email, collegeName, courseId, courseName, semester, section, role
                         )
@@ -612,7 +617,7 @@ fun CampusOneRoot(
     }
 
     // Ask for notifications only now: signed in and onboarded, not over the splash/sign-in screen.
-    NotificationPermissionRequest()
+    NotificationPermissionRequest(afterSetup = fromSetup && pendingNotificationTarget == null)
 
     // Edge-to-edge ignores adjustResize on Android 11+, so the keyboard must be handled explicitly.
     val imeInsets = WindowInsets.ime

@@ -1,8 +1,13 @@
 package `in`.campusone.app.ui.screens
 
-import `in`.campusone.app.ui.motion.sessionEntrance
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.platform.LocalDensity
+import `in`.campusone.app.ui.motion.ValleyMotion.beat
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -16,7 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -30,16 +34,6 @@ import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.motion.LocalReducedMotion
 import `in`.campusone.app.ui.theme.*
 
-/** Custom vector artwork. Transparent sky leaves room for the date at the top left. */
-@Composable
-internal fun Valley(modifier: Modifier = Modifier) {
-    Image(
-        painterResource(if (LocalNightMode.current) R.drawable.garhwal_night else R.drawable.garhwal_day),
-        contentDescription = null, modifier = modifier.fillMaxWidth().aspectRatio(2.3f),
-        contentScale = ContentScale.FillBounds
-    )
-}
-
 @Composable
 internal fun CampusMark(size: Dp) {
     Image(
@@ -49,72 +43,106 @@ internal fun CampusMark(size: Dp) {
     )
 }
 
+/** Only visible while restoring local state. No artificial splash delay. */
 @Composable
 fun BrandSplash() {
-    val still = LocalReducedMotion.current
-    val rise = remember(still) { Animatable(if (still) 1f else 0f) }
-    LaunchedEffect(still) {
-        if (!still) rise.animateTo(1f, tween(C1Motion.slowMillis, easing = C1Motion.emphasizedEasing))
-    }
     Box(Modifier.fillMaxSize().c1ScreenBackground(), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
-            CampusMark(64.dp)
-            Text(stringResource(R.string.campus_brand_title), style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
-            Text(stringResource(R.string.splash_veda_attribution), style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        BoxWithConstraints(Modifier.align(Alignment.BottomCenter)) {
-            if (maxHeight > 420.dp) Valley(Modifier.widthIn(max = maxHeight * .58f).graphicsLayer {
-                translationY = size.height * .16f * (1f - rise.value)
-                alpha = rise.value
-            })
-        }
+        CampusMark(64.dp)
     }
 }
 
 @Composable
-fun BrandSignIn(onGoogleSignIn: () -> Unit, isSigningIn: Boolean) {
+fun BrandSignIn(
+    onGoogleSignIn: () -> Unit,
+    isSigningIn: Boolean,
+    seen: Boolean = false,
+    onIntroSeen: () -> Unit = {}
+) {
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
     val pad = C1Spacing.pagePadding(windowSize) + C1Spacing.sm
+    val reduced = LocalReducedMotion.current
+    var replay by remember { mutableIntStateOf(0) }
+    val time = rememberValleyTime("welcome", C1Motion.arrivalMillis, seen, replay)
+    LaunchedEffect(Unit) { if (!seen) onIntroSeen() }
+
     BoxWithConstraints(Modifier.fillMaxSize().c1ScreenBackground(), contentAlignment = Alignment.Center) {
-        val roomy = maxWidth >= 720.dp
-        val height = maxHeight
+        val sideBySide = maxWidth >= 720.dp || (maxWidth >= 560.dp && maxWidth > maxHeight * 1.3f)
+        val compact = maxHeight < 620.dp || maxWidth < 350.dp || LocalDensity.current.fontScale > 1.15f
+        val portrait = !sideBySide && maxHeight >= maxWidth * 1.72f && !compact
+        val gap = if (compact) C1Spacing.md else C1Spacing.xl
+        val title = stringResource(R.string.river_intro)
         val identity: @Composable () -> Unit = {
-            Column(Modifier.fillMaxWidth().padding(horizontal = pad, vertical = C1Spacing.xxl),
-                verticalArrangement = Arrangement.spacedBy(C1Spacing.xl)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = pad).padding(top = gap, bottom = C1Spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(gap)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
                     CampusMark(40.dp)
-                    Text(stringResource(R.string.campus_brand_title), style = type.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.campus_brand_title), Modifier.weight(1f),
+                        style = type.titleLarge, fontWeight = FontWeight.Bold, color = colors.onBackground)
+                    if (!reduced) {
+                        IconButton(onClick = { replay++ }, enabled = !isSigningIn, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.river_replay),
+                                modifier = Modifier.size(22.dp).graphicsLayer {
+                                    rotationZ = -270f * (1f - beat(time(), 0f, .45f))
+                                }, tint = colors.onSurfaceVariant)
+                        }
+                    }
                 }
-                Text(stringResource(R.string.river_intro), Modifier.semantics { heading() },
-                    style = type.displayMedium, color = colors.onBackground, fontWeight = FontWeight.Bold)
-                Text(stringResource(R.string.river_intro_body), style = type.bodyLarge, color = colors.onSurfaceVariant)
+                Column(Modifier.semantics(mergeDescendants = true) { heading() }) {
+                    title.lines().forEachIndexed { index, line ->
+                        Box(Modifier.clipToBounds()) {
+                            Text(line, modifier = Modifier.graphicsLayer {
+                                val reveal = beat(time(), .06f + .08f * index, .29f + .08f * index)
+                                translationY = (1f - reveal) * size.height
+                            }, style = if (compact) type.displayMedium else type.displayLarge,
+                                color = if (index == 0) colors.onBackground else colors.primary,
+                                fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+                Text(stringResource(R.string.river_intro_body), Modifier.graphicsLayer {
+                    val reveal = beat(time(), .26f, .48f)
+                    alpha = reveal
+                    translationY = (1f - reveal) * 8.dp.toPx()
+                }, style = type.bodyLarge, color = colors.onSurfaceVariant)
             }
         }
         val action: @Composable () -> Unit = {
-            Column(Modifier.fillMaxWidth().background(colors.surface).padding(horizontal = pad, vertical = C1Spacing.xxxl),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(C1Spacing.lg)) {
+            Column(Modifier.fillMaxWidth().background(colors.surface).padding(horizontal = pad, vertical = gap),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
                 C1Button(text = stringResource(R.string.sign_in_google), onClick = onGoogleSignIn,
                     enabled = !isSigningIn, loading = isSigningIn, fullWidth = true, modifier = Modifier.heightIn(min = 56.dp))
                 Text(stringResource(R.string.river_independent), style = type.bodySmall, color = colors.onSurfaceVariant,
                     textAlign = TextAlign.Center)
             }
         }
-        Column(Modifier.widthIn(max = 1080.dp).fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = height),
-            verticalArrangement = Arrangement.SpaceBetween) {
-            if (roomy) {
-                Row(Modifier.fillMaxWidth().heightIn(min = height), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) { identity(); Valley(Modifier.sessionEntrance("signInValley", offset = C1Spacing.md)) }
-                    Box(Modifier.weight(1f)) { action() }
-                }
-            } else {
-                identity()
-                Column {
-                    if (height >= 400.dp) Valley(Modifier.sessionEntrance("signInValley", offset = C1Spacing.md))
+        if (sideBySide) {
+            Row(Modifier.widthIn(max = 1080.dp).fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { Valley(portrait = true, time = time) }
+                Column(Modifier.weight(1f)) {
+                    identity()
                     action()
                 }
+            }
+        } else {
+            Column(Modifier.widthIn(max = 560.dp).fillMaxSize()) {
+                // Keep the action reachable even when a large type size needs scrolling above it.
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
+                    val available = maxHeight
+                    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = available),
+                        verticalArrangement = Arrangement.SpaceBetween) {
+                        identity()
+                        Valley(Modifier.graphicsLayer {
+                            val pull = 1f - beat(time(), 0f, .43f)
+                            transformOrigin = TransformOrigin(.55f, 1f)
+                            scaleX = 1f + (if (portrait) .6f else .22f) * pull
+                            scaleY = scaleX
+                        }, portrait = portrait, time = time)
+                    }
+                }
+                action()
             }
         }
     }
