@@ -27,7 +27,7 @@ from hnbgu_ai_calendar import extract_events_with_ai
 from hnbgu_notice_excerpt import NoticeExcerpt, describe_notice
 from hnbgu_content_router import extract_academic_content
 from hnbgu_source_index import read_source_key_pages
-from hnbgu_run_guard import latest_production_run, should_start_automatic
+from hnbgu_run_guard import latest_production_run, monitor_paused, should_start_automatic
 from hnbgu_source_fetch import (SourceFetcher, SourceTooLarge, SourceResponse, allowed_url,
                                 BASE_DOMAIN, USER_AGENT)
 
@@ -1790,10 +1790,24 @@ def publish_notice(api_url: str, service_key: str, item: dict, source_key: str,
     return str(notice_id)
 
 
+def dedupe_digest_items(items: list[dict]) -> list[dict]:
+    """Keep one entry per source identity so alias listing pages cannot repeat lines."""
+    unique: list[dict] = []
+    seen: set[str] = set()
+    for item in items or []:
+        identity = str(item.get("source_key") or item.get("notice_id") or "").strip()
+        if identity and identity in seen:
+            continue
+        if identity:
+            seen.add(identity)
+        unique.append(item)
+    return unique
+
+
 def build_notification_digest_payload(kind: str, bucket: dict, digest_key: str, *,
                                       require_notice_id: bool = True) -> dict:
     """Build a deduplicated inbox + push digest linked to a real published notice."""
-    items = bucket.get("items") or []
+    items = dedupe_digest_items(bucket.get("items") or [])
     if not items:
         raise ValueError("Notification digest cannot be empty")
     notice_id = next((str(item.get("notice_id") or "").strip() for item in items
@@ -2109,6 +2123,9 @@ def run() -> int:
             print(f"Owner security push accepted={sent}, deferred={deferred}")
         except Exception as exc:
             print(f"WARNING owner security dispatch unavailable ({type(exc).__name__})")
+    if not dry_run and monitor_paused(SESSION, api_url, supabase_headers(service_key)):
+        print("Monitor paused via monitor_controls; skipping ingestion and notification dispatch.")
+        return 0
     if not dry_run and os.environ.get("CAMPUSONE_AUTOMATIC_MONITOR", "").lower() == "true":
         latest = latest_production_run(SESSION, api_url, supabase_headers(service_key))
         if not should_start_automatic(latest, monitor_now_ms()):
@@ -2154,6 +2171,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
     scanned_documents = existing_academic_scans(api_url, service_key)
     academic_scans = academic_events = 0
     digest_buckets: dict[tuple[str, str], dict] = {}
+    processed_versions: set[tuple[str, str, str]] = set()
     excerpt_budget = 8  # New/revised recent notices only. Historical loads stay local.
     processed, skipped, errors = 0, 0, 0
     trace_errors = 0
@@ -2254,6 +2272,15 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                 "published_at_text": item.get("source_last_updated", ""),
                 "decision": "SKIPPED", "created_at": monitor_now_ms(),
             }
+            version_key = (source_key, str(item.get("source_last_updated") or ""), linked)
+            if version_key in processed_versions:
+                skipped += 1
+                item_rows.append({
+                    **item_record,
+                    "result_reason": "Duplicate alias listing page in this run; the same source version was already processed.",
+                })
+                continue
+            processed_versions.add(version_key)
             try:
                 if is_video_url(linked) or is_hindi_locale_url(linked) or is_hindi_locale_url(item.get("source_page_url", "")):
                     item_record["decision"] = "SKIPPED"
@@ -3021,6 +3048,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                                        )})
                 time.sleep(0.2)
             except Exception as exc:
+                processed_versions.discard(version_key)
                 errors += 1
                 metrics["errors_count"] = errors
                 item_rows.append({
@@ -3062,14 +3090,17 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
     # deadline changes get one immediate alert per audience; routine updates get
     # one digest, never one push per notice. Queue keys make retries idempotent.
     for (kind, audience_json), bucket in digest_buckets.items():
-        items_for_audience = bucket["items"]
-        source_keys = sorted(item["source_key"] for item in items_for_audience)
+        items_for_audience = dedupe_digest_items(bucket["items"])
+        if not items_for_audience:
+            continue
+        source_keys = sorted({item["source_key"] for item in items_for_audience})
         digest_key = hashlib.sha256(
             (kind + "|" + audience_json + "|" + "|".join(source_keys)).encode("utf-8")
         ).hexdigest()[:32]
         try:
             payload = build_notification_digest_payload(
-                kind, bucket, digest_key, require_notice_id=not dry_run,
+                kind, {**bucket, "items": items_for_audience}, digest_key,
+                require_notice_id=not dry_run,
             )
         except ValueError as exc:
             errors += 1

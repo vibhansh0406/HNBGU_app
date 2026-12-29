@@ -1,6 +1,6 @@
 import unittest
 from unittest.mock import Mock
-from hnbgu_run_guard import should_start_automatic, latest_production_run
+from hnbgu_run_guard import should_start_automatic, latest_production_run, monitor_paused
 
 NOW = 1800000000000
 MIN = 60000
@@ -36,6 +36,29 @@ class RunGuardTests(unittest.TestCase):
         session.get.return_value.raise_for_status.side_effect = RuntimeError("unavailable")
         with self.assertRaises(RuntimeError):
             latest_production_run(session,"https://example.invalid",{})
+
+    def test_monitor_pause_flag_is_read_from_narrow_rpc(self):
+        session = Mock()
+        headers = {"apikey": "service-key", "Authorization": "Bearer service-key"}
+        session.post.return_value.json.return_value = {"paused": True, "drafts_paused": False}
+        self.assertTrue(monitor_paused(session, "https://example.invalid", headers))
+        session.post.assert_called_once_with(
+            "https://example.invalid/rest/v1/rpc/service_monitor_state",
+            json={}, headers=headers, timeout=20,
+        )
+        session.post.return_value.json.return_value = {"paused": False, "drafts_paused": True}
+        self.assertFalse(monitor_paused(session, "https://example.invalid", headers))
+
+    def test_monitor_pause_check_fails_closed_on_error_or_bad_payload(self):
+        session = Mock()
+        session.post.return_value.raise_for_status.side_effect = RuntimeError("unavailable")
+        with self.assertRaises(RuntimeError):
+            monitor_paused(session, "https://example.invalid", {})
+        for payload in ({"drafts_paused": False}, {"paused": "false"}, [], None):
+            session = Mock()
+            session.post.return_value.json.return_value = payload
+            with self.assertRaises(RuntimeError):
+                monitor_paused(session, "https://example.invalid", {})
 
 if __name__ == "__main__":
     unittest.main()

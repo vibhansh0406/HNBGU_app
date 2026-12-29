@@ -28,3 +28,16 @@ def latest_production_run(session, api_url: str, headers: dict) -> dict | None:
     if not isinstance(rows, list) or len(rows) > 1:
         raise RuntimeError("Unexpected monitor freshness response")
     return rows[0] if rows else None
+
+
+def monitor_paused(session, api_url: str, headers: dict) -> bool:
+    """Fail closed unless the database explicitly reports the monitor as running."""
+    response = session.post(
+        f"{api_url}/rest/v1/rpc/service_monitor_state",
+        json={}, headers=headers, timeout=20,
+    )
+    response.raise_for_status()
+    data = response.json()
+    if not isinstance(data, dict) or not isinstance(data.get("paused"), bool):
+        raise RuntimeError("Unexpected monitor pause response")
+    return data["paused"]
