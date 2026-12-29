@@ -31,7 +31,8 @@ object SmartAgenda {
         assignments: List<AssignmentEntity>,
         exams: List<ExamEntity>,
         now: ZonedDateTime,
-        featuredClassId: String? = null
+        featuredClassId: String? = null,
+        preview: Boolean = true
     ): List<AgendaEntry> {
         val today = now.toLocalDate()
         val horizon = today.plusDays(6)
@@ -79,6 +80,7 @@ object SmartAgenda {
             }
         }.thenBy { it.time ?: LocalTime.MAX }.thenBy { it.kind }.thenBy { it.id }
         val unique = entries.distinctBy { it.kind to it.id }
+        if (!preview) return unique.sortedWith(order)
         return unique.filterNot { it.isOverdue }.sortedWith(order).take(8) +
             unique.filter { it.isOverdue }.sortedWith(order).take(2)
     }

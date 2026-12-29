@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -120,10 +121,10 @@ internal fun ClassStatusSheetContent(
     onPublishingChange: (Boolean) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
-    var kind by remember { mutableStateOf<ClassStatusKind?>(null) }
-    var newRoom by remember { mutableStateOf("") }
-    var newStartTime by remember { mutableStateOf("") }
-    var note by remember { mutableStateOf("") }
+    var kind by rememberSaveable { mutableStateOf<ClassStatusKind?>(null) }
+    var newRoom by rememberSaveable { mutableStateOf("") }
+    var newStartTime by rememberSaveable { mutableStateOf("") }
+    var note by rememberSaveable { mutableStateOf("") }
     var publishing by remember { mutableStateOf(false) }
     var outcome by remember { mutableStateOf<ClassStatusPublishOutcome?>(null) }
 

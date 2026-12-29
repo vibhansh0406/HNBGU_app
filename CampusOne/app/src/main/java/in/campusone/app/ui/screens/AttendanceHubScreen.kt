@@ -1,10 +1,32 @@
 package `in`.campusone.app.ui.screens
 
+import androidx.compose.runtime.key
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import `in`.campusone.app.ui.motion.sectionChange
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.text.rememberTextMeasurer
+import `in`.campusone.app.ui.motion.LocalReducedMotion
+import `in`.campusone.app.ui.theme.C1Motion
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -33,7 +55,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -58,6 +79,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import `in`.campusone.app.ui.motion.toggleSquash
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,7 +97,6 @@ import `in`.campusone.app.domain.usecase.AttendanceCheckIn
 import `in`.campusone.app.domain.usecase.AttendanceHealth
 import `in`.campusone.app.domain.usecase.AttendanceInsight
 import `in`.campusone.app.domain.usecase.ClassOccurrence
-import `in`.campusone.app.ui.components.AnimatedAttendanceRing
 import `in`.campusone.app.ui.components.C1Banner
 import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.components.C1ButtonIntent
@@ -129,10 +154,10 @@ fun AttendanceHubScreen(
     onAddExtraClassForNewSubject: (subjectName: String, date: LocalDate, status: AttendanceStatus) -> Unit = { _, _, _ -> }
 ) {
     val haptics = rememberC1Haptics()
-    val now by produceState(initialValue = LocalDateTime.now()) {
+    val now by produceState(initialValue = LocalDateTime.now(HOME_CAMPUS_ZONE)) {
         while (true) {
             delay(60_000L)
-            value = LocalDateTime.now()
+            value = LocalDateTime.now(HOME_CAMPUS_ZONE)
         }
     }
     val today = now.toLocalDate()
@@ -166,7 +191,7 @@ fun AttendanceHubScreen(
     }
 
     var catchUpOpen by rememberSaveable { mutableStateOf(false) }
-    var insightsOpen by rememberSaveable { mutableStateOf(false) }
+    var insightsOpen by rememberSaveable { mutableStateOf(true) }
     var sheetSubjectId by rememberSaveable { mutableStateOf<String?>(null) }
     var addDialogOpen by rememberSaveable { mutableStateOf(false) }
     var addDialogSubjectId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -178,162 +203,158 @@ fun AttendanceHubScreen(
         }
     }
 
+    var page by rememberSaveable(uiState.profile.uid) { mutableStateOf(0) }
     val listState = rememberLazyListState()
-    val collapseProgress = rememberTitleCollapse(listState)
     val ws = windowSize
-    val subtitle = if (uiState.profile.courseName.isBlank()) {
-        stringResource(R.string.att2_subtitle_semester, uiState.profile.semester)
-    } else {
-        stringResource(R.string.att2_subtitle, uiState.profile.courseName, uiState.profile.semester)
-    }
-
-    Column(modifier = Modifier.fillMaxSize()) {
-        FlagshipAppHeader(
-            campusName = uiState.profile.collegeName,
-            userName = uiState.profile.name,
-            avatarUrl = uiState.avatarUrl,
-            onNotifications = onOpenNotifications,
-            onProfile = onOpenProfile,
-            collapsedTitle = stringResource(R.string.attendance_page_title),
-            collapseProgress = collapseProgress
-        )
-        if (showClassAdded) {
-            C1Banner(
-                text = stringResource(R.string.att2_class_added),
-                tone = C1Tone.SUCCESS,
-                modifier = Modifier.padding(horizontal = C1Spacing.pagePadding(ws), vertical = C1Spacing.sm)
-            )
+    val padding = C1Spacing.pagePadding(ws)
+    val colors = MaterialTheme.colorScheme
+    val tabs = listOf(stringResource(R.string.river_register), stringResource(R.string.river_subjects),
+        stringResource(R.string.river_progress))
+    Column(Modifier.fillMaxSize().c1ScreenBackground(), horizontalAlignment = Alignment.CenterHorizontally) {
+        FlagshipAppHeader(uiState.profile.collegeName, uiState.profile.name, uiState.avatarUrl,
+            onOpenNotifications, onOpenProfile, collapsedTitle = stringResource(R.string.attendance_page_title))
+        if (showClassAdded) C1Banner(text = stringResource(R.string.att2_class_added),
+            tone = C1Tone.SUCCESS, modifier = Modifier.padding(horizontal = padding, vertical = C1Spacing.sm))
+        PageSwitch(tabs, page, Modifier.widthIn(max = 760.dp).padding(horizontal = padding)) {
+            listState.requestScrollToItem(0)
+            page = it
         }
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize().c1ScreenBackground(),
-            contentPadding = PaddingValues(
-                start = C1Spacing.pagePadding(ws),
-                end = C1Spacing.pagePadding(ws),
-                top = C1Spacing.lg,
-                bottom = C1Spacing.xxxl
-            ),
-            verticalArrangement = Arrangement.spacedBy(C1Spacing.lg)
-        ) {
-            item(key = "title") {
-                FlagshipPageTitle(stringResource(R.string.attendance_page_title), subtitle)
-            }
-
+        LazyColumn(state = listState, modifier = Modifier.widthIn(max = 760.dp).fillMaxSize()
+            .pageSwipe(page, tabs.size) {
+                listState.requestScrollToItem(0)
+                page = it
+            }.sectionChange(page),
+            contentPadding = PaddingValues(start = padding, end = padding, top = C1Spacing.lg, bottom = C1Spacing.xxxl),
+            verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
             if (uiState.isLoading) {
-                item(key = "loading") {
-                    FlagshipCard {
-                        C1SkeletonRows(rows = 4)
-                    }
-                }
-            }
-
-            if (!uiState.isLoading) {
-            item(key = "overview") {
-                OverviewCard(
-                    insight = uiState.overallInsight,
-                    target = target,
-                    onTargetChange = {
-                        haptics.tick()
-                        onTargetPctChange(it)
-                    }
-                )
-            }
-
-            item(key = "today_title") {
-                FlagshipSectionTitle(
-                    title = stringResource(R.string.att2_today_title),
-                    subtitle = shortDate(today)
-                )
-            }
-            item(key = "today") {
-                TodayCard(
-                    classes = todayClasses,
-                    now = now,
-                    onSet = { occurrence, status ->
-                        haptics.confirm()
-                        onSetStatus(occurrence, status)
-                    },
-                    onMarkAllPresent = { pending ->
-                        haptics.confirm()
-                        onMarkMany(pending, AttendanceStatus.PRESENT)
-                    },
-                    onAddClass = {
-                        addDialogSubjectId = null
-                        addDialogOpen = true
-                    }
-                )
-            }
-
-            if (catchUp.isNotEmpty()) {
-                item(key = "catch_up") {
-                    Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                        C1Banner(
-                            text = pluralStringResource(R.plurals.att2_catch_up_title, catchUp.size, catchUp.size),
-                            tone = C1Tone.INFO,
-                            icon = Icons.Default.Info,
-                            actionLabel = stringResource(
-                                if (catchUpOpen) R.string.att2_hide else R.string.att2_review
-                            ),
-                            onAction = { catchUpOpen = !catchUpOpen }
-                        )
-                        if (catchUpOpen) {
-                            catchUp.groupBy { it.date }.forEach { (date, dayClasses) ->
-                                CatchUpDayCard(
-                                    date = date,
-                                    today = today,
-                                    classes = dayClasses,
-                                    now = now,
-                                    onSet = { occurrence, status ->
-                                        haptics.confirm()
-                                        onSetStatus(occurrence, status)
-                                    },
-                                    onMarkAll = { status ->
-                                        haptics.confirm()
-                                        onMarkMany(dayClasses, status)
-                                    }
-                                )
+                item("loading") { C1SkeletonRows(rows = 4) }
+            } else {
+                if (page == 2) item("reading") { RegisterReading(uiState.overallInsight, target) }
+                if (page == 0) {
+                    item("today_title") {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(shortDate(today), style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold)
+                                if (todayClasses.isNotEmpty()) Text(stringResource(R.string.river_marked,
+                                    todayClasses.count { it.status != null }, todayClasses.size),
+                                    style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                            }
+                            if (todayClasses.isNotEmpty()) TextButton(onClick = {
+                                addDialogSubjectId = null
+                                addDialogOpen = true
+                            }) {
+                                Icon(Icons.Default.Add, null)
+                                Text(stringResource(R.string.att2_add_class))
                             }
                         }
                     }
-                }
-            }
+                    if (todayClasses.isNotEmpty()) {
+                        item("meter") { RegisterMeter(uiState.overallInsight, target) }
+                        items(todayClasses, key = { "roll_" + it.slot.id }) { slot ->
+                            ClassCheckInRow(slot, isOngoing(slot, now)) { status ->
+                                haptics.confirm()
+                                onSetStatus(slot, status)
+                            }
+                        }
+                    }
+                    item(key = "today") {
+                        RegisterActions(
+                            classes = todayClasses,
+                            onMarkAllPresent = { pending ->
+                                haptics.confirm()
+                                onMarkMany(pending, AttendanceStatus.PRESENT)
+                            },
+                            onAddClass = {
+                                addDialogSubjectId = null
+                                addDialogOpen = true
+                            }
+                        )
+                    }
 
-            item(key = "subjects_title") {
-                FlagshipSectionTitle(title = stringResource(R.string.att2_subjects_title))
-            }
-            if (uiState.subjectInsights.isEmpty()) {
-                item(key = "subjects_empty") {
-                    FlagshipCard {
-                        C1EmptyState(
-                            icon = Icons.Default.DateRange,
-                            title = stringResource(R.string.att2_subjects_empty_title),
-                            message = stringResource(R.string.att2_subjects_empty_message)
+                    if (catchUp.isNotEmpty()) {
+                        item(key = "catch_up") {
+                            Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                                C1Banner(
+                                    text = pluralStringResource(R.plurals.att2_catch_up_title, catchUp.size, catchUp.size),
+                                    tone = C1Tone.INFO,
+                                    icon = Icons.Default.Info,
+                                    actionLabel = stringResource(
+                                        if (catchUpOpen) R.string.att2_hide else R.string.att2_review
+                                    ),
+                                    onAction = { catchUpOpen = !catchUpOpen }
+                                )
+                                if (catchUpOpen) {
+                                    catchUp.groupBy { it.date }.forEach { (date, dayClasses) ->
+                                        CatchUpDayCard(
+                                            date = date,
+                                            today = today,
+                                            classes = dayClasses,
+                                            now = now,
+                                            onSet = { occurrence, status ->
+                                                haptics.confirm()
+                                                onSetStatus(occurrence, status)
+                                            },
+                                            onMarkAll = { status ->
+                                                haptics.confirm()
+                                                onMarkMany(dayClasses, status)
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                } else if (page == 1) {
+                    item("course") {
+                        Column {
+                            Text(uiState.profile.courseName.ifBlank { stringResource(R.string.att2_subjects_title) },
+                                style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.att2_subtitle_semester, uiState.profile.semester),
+                                style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                        }
+                    }
+                    if (uiState.subjectInsights.isEmpty()) {
+                        item(key = "subjects_empty") {
+                            FlagshipCard {
+                                C1EmptyState(
+                                    icon = Icons.Default.DateRange,
+                                    title = stringResource(R.string.att2_subjects_empty_title),
+                                    message = stringResource(R.string.att2_subjects_empty_message)
+                                )
+                            }
+                        }
+                    } else {
+                        item(key = "subjects") {
+                            Column(Modifier.fillMaxWidth()) {
+                                uiState.subjectInsights.forEachIndexed { index, subject ->
+                                    if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                    SubjectRow(subject = subject, onClick = { sheetSubjectId = subject.summary.subjectId })
+                                }
+                            }
+                        }
+                    }
+
+                } else {
+                    item("target") {
+                        TargetControl(target) {
+                            haptics.tick()
+                            onTargetPctChange(it)
+                        }
+                    }
+                    item(key = "insights") {
+                        InsightsCard(
+                            open = insightsOpen,
+                            onToggle = { insightsOpen = !insightsOpen },
+                            today = today,
+                            logs = uiState.attendanceWindowLogs,
+                            insight = uiState.overallInsight,
+                            target = target
                         )
                     }
                 }
-            } else {
-                item(key = "subjects") {
-                    FlagshipCard(contentPadding = PaddingValues(vertical = C1Spacing.xs)) {
-                        uiState.subjectInsights.forEachIndexed { index, subject ->
-                            if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                            SubjectRow(subject = subject, onClick = { sheetSubjectId = subject.summary.subjectId })
-                        }
-                    }
-                }
             }
-
-            item(key = "insights") {
-                InsightsCard(
-                    open = insightsOpen,
-                    onToggle = { insightsOpen = !insightsOpen },
-                    today = today,
-                    logs = uiState.attendanceWindowLogs,
-                    insight = uiState.overallInsight,
-                    target = target
-                )
-            }
-            }
-
             item(key = "footnote") {
                 Text(
                     text = stringResource(R.string.attendance_disclaimer),
@@ -400,74 +421,181 @@ internal fun attendanceAdvice(insight: AttendanceInsight): String = when {
     else -> stringResource(R.string.day_protect_target)
 }
 
+/** The number is authoritative. Only the paint follows the animation. */
 @Composable
-private fun OverviewCard(
-    insight: AttendanceInsight,
-    target: Int,
-    onTargetChange: (Int) -> Unit
-) {
-    val scheme = MaterialTheme.colorScheme
+private fun RegisterReading(insight: AttendanceInsight, target: Int) {
+    val colors = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
     val hasData = insight.health != AttendanceHealth.NO_DATA
-    val (chipTone, chipLabel) = when {
-        !hasData -> C1Tone.NEUTRAL to R.string.attendance_tracking
-        insight.classesCanMissSafely > 0 -> C1Tone.SUCCESS to R.string.attendance_safe_zone
-        insight.classesMustAttendToRecover == 0 -> C1Tone.WARNING to R.string.attendance_on_edge
-        insight.health == AttendanceHealth.CRITICAL -> C1Tone.DANGER to R.string.attendance_recovery_needed
-        else -> C1Tone.WARNING to R.string.attendance_recovery_needed
+    val accent = when (insight.health) {
+        AttendanceHealth.CRITICAL -> colors.error
+        AttendanceHealth.WARNING, AttendanceHealth.ON_EDGE -> extendedColors.warning
+        else -> colors.primary
     }
-    FlagshipCard {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(C1Spacing.lg)) {
-            if (hasData) AnimatedAttendanceRing(
-                percentage = insight.currentPercentage,
-                health = insight.health,
-                size = if (LocalDensity.current.fontScale > 1.15f) 112.dp else 100.dp,
-                strokeWidth = 9.dp,
-                targetPercentage = target
-            )
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                Text(stringResource(R.string.attendance_overall_label),
-                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                if (hasData) {
-                    Text(stringResource(R.string.attendance_classes_attended, insight.attended, insight.totalConducted),
-                        style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
-                    C1StatusChip(text = stringResource(chipLabel), tone = chipTone)
-                }
+    val progress by animateFloatAsState(
+        if (hasData) (insight.currentPercentage / 100.0).toFloat().coerceIn(0f, 1f) else 0f,
+        animationSpec = if (LocalReducedMotion.current) snap() else tween(C1Motion.normalMillis),
+        label = "registerProgress"
+    )
+    val dial: @Composable () -> Unit = {
+        val scale = LocalDensity.current.fontScale.coerceIn(1f, 1.6f)
+        Box(Modifier.size(124.dp * scale), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize().padding(9.dp)) {
+                val stroke = androidx.compose.ui.graphics.drawscope.Stroke(9.dp.toPx(), cap = StrokeCap.Round)
+                drawArc(colors.surfaceContainerHigh, 135f, 270f, false, style = stroke)
+                if (progress > 0f) drawArc(accent, 135f, 270f * progress, false, style = stroke)
+                val angle = Math.toRadians(135.0 + 270.0 * target.coerceIn(0, 100) / 100)
+                val unit = Offset(kotlin.math.cos(angle).toFloat(), kotlin.math.sin(angle).toFloat())
+                val radius = size.minDimension / 2
+                val a = center + unit * (radius - 7.dp.toPx())
+                val b = center + unit * (radius + 7.dp.toPx())
+                drawLine(colors.background, a, b, 6.dp.toPx(), StrokeCap.Round)
+                drawLine(colors.onSurface, a, b, 2.dp.toPx(), StrokeCap.Round)
+            }
+            Text(if (hasData) stringResource(R.string.home_attendance_percent, insight.currentPercentage) else "—",
+                style = type.titleLarge.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center, color = colors.onSurface)
+        }
+    }
+    val reading: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+            Text(stringResource(R.string.attendance_target, target), color = colors.primary,
+                style = type.labelLarge, fontWeight = FontWeight.SemiBold)
+            if (hasData) Text(stringResource(R.string.attendance_classes_attended, insight.attended, insight.totalConducted),
+                style = type.titleMedium, fontWeight = FontWeight.Bold)
+            Text(attendanceAdvice(insight), color = colors.onSurfaceVariant, style = type.bodyMedium)
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth / LocalDensity.current.fontScale < 278.dp) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) { dial(); reading() }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(C1Spacing.lg)) {
+                dial()
+                Box(Modifier.weight(1f)) { reading() }
             }
         }
-        Text(attendanceAdvice(insight), modifier = Modifier.fillMaxWidth().padding(top = C1Spacing.md),
-            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        HorizontalDivider(
-            modifier = Modifier.padding(vertical = C1Spacing.md),
-            color = MaterialTheme.colorScheme.outlineVariant
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = stringResource(R.string.att2_target_label),
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold
-            )
-            StepIconButton(
-                icon = Icons.Default.Remove,
-                description = stringResource(R.string.att2_target_decrease),
-                enabled = target > MIN_TARGET_PCT,
-                onClick = { onTargetChange((target - TARGET_STEP_PCT).coerceAtLeast(MIN_TARGET_PCT)) }
-            )
-            Text(
-                text = stringResource(R.string.att2_target_value, target),
-                modifier = Modifier.padding(horizontal = C1Spacing.sm),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary,
-                textAlign = TextAlign.Center
-            )
-            StepIconButton(
-                icon = Icons.Default.Add,
-                description = stringResource(R.string.att2_target_increase),
-                enabled = target < MAX_TARGET_PCT,
-                onClick = { onTargetChange((target + TARGET_STEP_PCT).coerceAtMost(MAX_TARGET_PCT)) }
-            )
+    }
+    HorizontalDivider(color = colors.outlineVariant)
+}
+
+@Composable
+internal fun AttendanceSummary(insight: AttendanceInsight, compact: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    val hasData = insight.health != AttendanceHealth.NO_DATA
+    val accent = when (insight.health) {
+        AttendanceHealth.CRITICAL -> scheme.error
+        AttendanceHealth.WARNING, AttendanceHealth.ON_EDGE -> extendedColors.warning
+        else -> scheme.primary
+    }
+    val label = stringResource(if (compact) R.string.attendance_page_title else R.string.attendance_overall_label)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+        if (hasData) {
+            val reading = stringResource(R.string.home_attendance_percent, insight.currentPercentage)
+            val count = stringResource(R.string.attendance_classes_attended, insight.attended, insight.totalConducted)
+            val target = stringResource(R.string.attendance_target, insight.targetPercentage)
+            val metric: @Composable () -> Unit = {
+                val style = if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.displayMedium
+                Text(reading, style = style.copy(fontFeatureSettings = "tnum"), color = accent, fontWeight = FontWeight.Bold)
+            }
+            val captions: @Composable () -> Unit = {
+                Column {
+                    Text(label, style = MaterialTheme.typography.titleMedium, color = scheme.onSurface)
+                    Text(if (compact) target else count, style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant)
+                }
+            }
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+                if (maxWidth / scale < 240.dp) {
+                    Column { captions(); metric() }
+                } else {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(C1Spacing.md),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { captions() }
+                        metric()
+                    }
+                }
+            }
+            AttendanceScale(insight, accent)
+        } else {
+            Text(label, style = MaterialTheme.typography.titleMedium, color = scheme.onSurface)
+        }
+        Text(attendanceAdvice(insight),
+            style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleMedium,
+            color = scheme.onSurface)
+    }
+}
+
+@Composable
+private fun AttendanceScale(insight: AttendanceInsight, accent: Color) {
+    val track = MaterialTheme.colorScheme.surfaceContainerHigh
+    val marker = MaterialTheme.colorScheme.onSurface
+    val cutout = MaterialTheme.colorScheme.surface
+    val goal = (insight.targetPercentage / 100f).coerceIn(0f, 1f)
+    val progress by animateFloatAsState(
+        targetValue = (insight.currentPercentage / 100.0).toFloat().coerceIn(0f, 1f),
+        animationSpec = if (LocalReducedMotion.current) snap() else tween(C1Motion.normalMillis, easing = C1Motion.decelerateEasing),
+        label = "attendanceScale"
+    )
+    Canvas(Modifier.fillMaxWidth().height(18.dp)) {
+        val stroke = 7.dp.toPx()
+        val left = stroke / 2f
+        val length = (size.width - stroke).coerceAtLeast(0f)
+        val y = size.height / 2f
+        val start = Offset(left, y)
+        drawLine(track, start, Offset(left + length, y), stroke, StrokeCap.Round)
+        if (progress > 0f) drawLine(accent, start, Offset(left + length * progress, y), stroke, StrokeCap.Round)
+        val mark = left + length * goal
+        val top = Offset(mark, 2.dp.toPx())
+        val bottom = Offset(mark, size.height - 2.dp.toPx())
+        drawLine(cutout, top, bottom, 5.dp.toPx(), StrokeCap.Round)
+        drawLine(marker, top, bottom, 2.dp.toPx(), StrokeCap.Round)
+    }
+}
+
+@Composable
+private fun TargetControl(target: Int, onTargetChange: (Int) -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        val controls: @Composable () -> Unit = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                StepIconButton(
+                    icon = Icons.Default.Remove,
+                    description = stringResource(R.string.att2_target_decrease),
+                    enabled = target > MIN_TARGET_PCT,
+                    onClick = { onTargetChange((target - TARGET_STEP_PCT).coerceAtLeast(MIN_TARGET_PCT)) }
+                )
+                Text(
+                    text = stringResource(R.string.att2_target_value, target),
+                    modifier = Modifier.padding(horizontal = C1Spacing.sm),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                    textAlign = TextAlign.Center
+                )
+                StepIconButton(
+                    icon = Icons.Default.Add,
+                    description = stringResource(R.string.att2_target_increase),
+                    enabled = target < MAX_TARGET_PCT,
+                    onClick = { onTargetChange((target + TARGET_STEP_PCT).coerceAtMost(MAX_TARGET_PCT)) }
+                )
+            }
+        }
+        val label: @Composable () -> Unit = {
+            Text(stringResource(R.string.att2_target_label), style = MaterialTheme.typography.titleSmall)
+        }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            if (maxWidth / LocalDensity.current.fontScale.coerceAtLeast(1f) < 284.dp) {
+                Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                    label()
+                    controls()
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { label() }
+                    controls()
+                }
+            }
         }
     }
 }
@@ -495,14 +623,37 @@ private fun StepIconButton(
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun TodayCard(
+private fun RegisterMeter(insight: AttendanceInsight, target: Int) {
+    val colors = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    val accent = if (insight.health == AttendanceHealth.CRITICAL) colors.error else colors.primary
+    Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
+        liveRegion = LiveRegionMode.Polite
+    }) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
+            val percentage = if (insight.health == AttendanceHealth.NO_DATA) "—"
+                else stringResource(R.string.home_attendance_percent, insight.currentPercentage)
+            Text(percentage, style = type.headlineMedium.copy(fontFeatureSettings = "tnum"),
+                fontWeight = FontWeight.Bold, color = accent)
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                Text(stringResource(R.string.attendance_target, target), color = colors.onSurfaceVariant,
+                    style = type.labelMedium)
+                if (insight.totalConducted > 0) Text(stringResource(R.string.attendance_classes_attended,
+                    insight.attended, insight.totalConducted), style = type.labelLarge)
+            }
+        }
+        if (insight.totalConducted > 0) AttendanceScale(insight, accent)
+    }
+}
+
+@Composable
+private fun RegisterActions(
     classes: List<ClassOccurrence>,
-    now: LocalDateTime,
-    onSet: (ClassOccurrence, AttendanceStatus?) -> Unit,
     onMarkAllPresent: (List<ClassOccurrence>) -> Unit,
     onAddClass: () -> Unit
 ) {
-    FlagshipCard(contentPadding = PaddingValues(vertical = C1Spacing.xs)) {
+    Column(Modifier.fillMaxWidth()) {
         if (classes.isEmpty()) {
             C1EmptyState(
                 icon = Icons.Default.DateRange,
@@ -511,20 +662,13 @@ private fun TodayCard(
                 actionLabel = stringResource(R.string.att2_add_class),
                 onAction = onAddClass
             )
-            return@FlagshipCard
+            return@Column
         }
-        classes.forEachIndexed { index, occurrence ->
-            if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            ClassCheckInRow(
-                occurrence = occurrence,
-                ongoing = isOngoing(occurrence, now),
-                onSet = { onSet(occurrence, it) }
-            )
-        }
+        // The register composes individual occurrences lazily above these bulk actions.
         val unmarked = classes.filter { it.status == null }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = C1Spacing.lg, vertical = C1Spacing.md),
+            modifier = Modifier.fillMaxWidth().padding(vertical = C1Spacing.md),
             verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
         ) {
             if (unmarked.size >= 2) {
@@ -535,17 +679,8 @@ private fun TodayCard(
                     fullWidth = true
                 )
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = stringResource(R.string.att2_undo_hint),
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                TextButton(onClick = onAddClass, modifier = Modifier.heightIn(min = C1Height.touch)) {
-                    Text(stringResource(R.string.att2_add_class), maxLines = 1)
-                }
-            }
+            Text(stringResource(R.string.att2_undo_hint), style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -580,12 +715,14 @@ private fun CatchUpDayCard(
             ) { Text(stringResource(R.string.att2_day_all_present), maxLines = 1) }
         }
         classes.forEach { occurrence ->
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            ClassCheckInRow(
-                occurrence = occurrence,
-                ongoing = isOngoing(occurrence, now),
-                onSet = { onSet(occurrence, it) }
-            )
+            key(occurrence.date, occurrence.slot.id) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                ClassCheckInRow(
+                    occurrence = occurrence,
+                    ongoing = isOngoing(occurrence, now),
+                    onSet = { onSet(occurrence, it) }
+                )
+            }
         }
     }
 }
@@ -599,106 +736,51 @@ private fun ClassCheckInRow(
     val slot = occurrence.slot
     val timeRange = stringResource(R.string.att2_time_range, slot.startTime, slot.endTime)
     val meta = listOfNotNull(timeRange, slot.roomNumber.takeIf { it.isNotBlank() }).joinToString(" · ")
-    val stacked = LocalDensity.current.fontScale > 1.15f
-
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = C1Spacing.lg, vertical = C1Spacing.md),
-        verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
-    ) {
+    val measurer = rememberTextMeasurer()
+    val type = MaterialTheme.typography
+    val colors = MaterialTheme.colorScheme
+    val style = type.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+    val options = listOf(AttendanceStatus.PRESENT, AttendanceStatus.ABSENT, AttendanceStatus.CANCELLED)
+    val labels = options.map { statusLabel(it) }
+    val density = LocalDensity.current
+    val largest = remember(labels, measurer, style, density) {
+        val px = labels.maxOf { measurer.measure(it, style = style, softWrap = false).size.width }
+        with(density) { px.toDp() } + C1Spacing.md
+    }
+    Column(Modifier.fillMaxWidth().padding(top = C1Spacing.xs, bottom = C1Spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = slot.subjectName,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = meta,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+            Column(Modifier.weight(1f)) {
+                Text(slot.subjectName, style = type.titleMedium, fontWeight = FontWeight.Bold)
+                Text(meta, style = type.bodySmall.copy(fontFeatureSettings = "tnum"), color = colors.onSurfaceVariant)
             }
             if (ongoing) C1StatusChip(text = stringResource(R.string.att2_now), tone = C1Tone.INFO)
         }
-        if (stacked) {
-            Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                AttendanceStatus.values().forEach { status ->
-                    StatusToggle(
-                        status = status,
-                        selected = occurrence.status == status,
-                        onClick = { onSet(AttendanceCheckIn.toggled(occurrence.status, status)) },
-                        modifier = Modifier.fillMaxWidth()
-                    )
+        BoxWithConstraints(Modifier.fillMaxWidth().clip(C1Radius.control)
+            .background(colors.surfaceContainer).selectableGroup().padding(C1Spacing.xs)) {
+            val stack = largest > maxWidth / 3
+            val symbol = stack || largest + 19.dp <= maxWidth / 3
+            val option: @Composable (Int, Modifier) -> Unit = { i, mod ->
+                val status = options[i]
+                val selected = occurrence.status == status
+                val (paint, ink) = statusColors(status, selected)
+                val fill by animateColorAsState(paint, if (LocalReducedMotion.current) snap()
+                    else tween(C1Motion.fastMillis), label = "registerMark")
+                val description = stringResource(R.string.river_class_status,
+                    slot.subjectName + " " + slot.startTime, labels[i])
+                Row(mod.heightIn(min = C1Height.touch).clip(C1Radius.md).background(fill)
+                    .selectable(selected, role = Role.Button) {
+                        onSet(AttendanceCheckIn.toggled(occurrence.status, status))
+                    }.semantics { contentDescription = description },
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    if (symbol) Icon(statusIcon(status), null,
+                        Modifier.padding(end = C1Spacing.xs).size(15.dp).toggleSquash(selected), tint = ink)
+                    Text(labels[i], style = style, color = ink,
+                        textDecoration = if (selected) androidx.compose.ui.text.style.TextDecoration.Underline else null)
                 }
             }
-        } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                StatusToggle(
-                    status = AttendanceStatus.PRESENT,
-                    selected = occurrence.status == AttendanceStatus.PRESENT,
-                    onClick = { onSet(AttendanceCheckIn.toggled(occurrence.status, AttendanceStatus.PRESENT)) },
-                    modifier = Modifier.weight(1f)
-                )
-                StatusToggle(
-                    status = AttendanceStatus.ABSENT,
-                    selected = occurrence.status == AttendanceStatus.ABSENT,
-                    onClick = { onSet(AttendanceCheckIn.toggled(occurrence.status, AttendanceStatus.ABSENT)) },
-                    modifier = Modifier.weight(1f)
-                )
-                StatusToggle(
-                    status = AttendanceStatus.CANCELLED,
-                    selected = occurrence.status == AttendanceStatus.CANCELLED,
-                    onClick = { onSet(AttendanceCheckIn.toggled(occurrence.status, AttendanceStatus.CANCELLED)) },
-                    modifier = Modifier.weight(1.2f)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun StatusToggle(
-    status: AttendanceStatus,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val (container, content) = statusColors(status, selected)
-    val label = statusLabel(status)
-    Surface(
-        modifier = modifier
-            .heightIn(min = C1Height.touch)
-            .clip(C1Radius.control)
-            .selectable(selected = selected, onClick = onClick, role = Role.RadioButton),
-        shape = C1Radius.control,
-        color = container,
-        border = if (selected) null else BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = C1Spacing.xs, vertical = C1Spacing.xs),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            if (selected) {
-                Icon(
-                    imageVector = statusIcon(status),
-                    contentDescription = null,
-                    tint = content,
-                    modifier = Modifier.size(14.dp)
-                )
-                Spacer(Modifier.size(2.dp))
-            }
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                color = content,
-                textAlign = TextAlign.Center
-            )
+            if (stack) Column { options.indices.forEach { option(it, Modifier.fillMaxWidth()) } }
+            else Row(Modifier.fillMaxWidth()) { options.indices.forEach { option(it, Modifier.weight(1f)) } }
         }
     }
 }
@@ -714,7 +796,11 @@ private fun SubjectRow(subject: SubjectWithInsight, onClick: () -> Unit) {
     val healthy = insight.health == AttendanceHealth.SAFE ||
         insight.health == AttendanceHealth.ON_EDGE ||
         insight.health == AttendanceHealth.NO_DATA
-    val accent = if (healthy) MaterialTheme.colorScheme.primary else extendedColors.warning
+    val accent = when (insight.health) {
+        AttendanceHealth.CRITICAL -> MaterialTheme.colorScheme.error
+        AttendanceHealth.ON_EDGE, AttendanceHealth.WARNING -> extendedColors.warning
+        else -> MaterialTheme.colorScheme.primary
+    }
     val helper = when {
         summary.totalClasses == 0 -> stringResource(R.string.att2_subject_no_data)
         insight.classesCanMissSafely > 0 -> pluralStringResource(
@@ -730,7 +816,7 @@ private fun SubjectRow(subject: SubjectWithInsight, onClick: () -> Unit) {
     val percentText = if (summary.totalClasses == 0) {
         "—"
     } else {
-        String.format(Locale.getDefault(), "%.0f%%", insight.currentPercentage)
+        stringResource(R.string.home_attendance_percent, insight.currentPercentage)
     }
 
     Column(
@@ -771,12 +857,7 @@ private fun SubjectRow(subject: SubjectWithInsight, onClick: () -> Unit) {
                 )
             }
         }
-        LinearProgressIndicator(
-            progress = { (insight.currentPercentage / 100.0).toFloat().coerceIn(0f, 1f) },
-            modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
-            color = accent,
-            trackColor = MaterialTheme.colorScheme.surfaceVariant
-        )
+        if (summary.totalClasses > 0) AttendanceScale(insight, accent)
         Text(
             text = helper,
             style = MaterialTheme.typography.bodySmall,
@@ -1258,9 +1339,9 @@ private fun statusColors(status: AttendanceStatus, selected: Boolean): Pair<Colo
     val scheme = MaterialTheme.colorScheme
     if (!selected) return scheme.surfaceContainer to scheme.onSurfaceVariant
     return when (status) {
-        AttendanceStatus.PRESENT -> extendedColors.successContainer to extendedColors.onSuccessContainer
-        AttendanceStatus.ABSENT -> scheme.errorContainer to scheme.onErrorContainer
-        AttendanceStatus.CANCELLED -> scheme.surfaceContainerHigh to scheme.onSurface
+        AttendanceStatus.PRESENT -> scheme.primary to scheme.onPrimary
+        AttendanceStatus.ABSENT -> scheme.error to scheme.onError
+        AttendanceStatus.CANCELLED -> scheme.inverseSurface to scheme.inverseOnSurface
     }
 }
 
@@ -1291,8 +1372,9 @@ private fun slotTimeLabel(slotId: String): String? {
     return match.groupValues[1] + ":" + match.groupValues[2]
 }
 
+@Composable
 private fun shortDate(date: LocalDate): String =
-    date.format(DateTimeFormatter.ofPattern("EEE, d MMM", Locale.getDefault()))
+    date.format(DateTimeFormatter.ofPattern("EEE, d MMM", androidx.compose.ui.platform.LocalConfiguration.current.locales[0]))
 
 @Composable
 private fun dayLabel(date: LocalDate, today: LocalDate): String = when (date) {

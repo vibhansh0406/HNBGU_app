@@ -82,6 +82,14 @@ android {
                 "proguard-rules.pro"
             )
         }
+        // Keep the same package, signatures, ABI coverage and data on both editions.
+        create("lite") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFile("lite-rules.pro")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

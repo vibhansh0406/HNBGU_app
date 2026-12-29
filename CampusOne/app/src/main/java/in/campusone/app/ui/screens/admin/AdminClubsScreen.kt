@@ -1,42 +1,23 @@
 package `in`.campusone.app.ui.screens.admin
 
+import `in`.campusone.app.ui.theme.C1Spacing
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Group
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import `in`.campusone.app.data.local.entity.ClubEntity
 import `in`.campusone.app.ui.viewmodel.AdminViewModel
 import `in`.campusone.app.ui.viewmodel.AdminViewModel.AdminUiState
 import androidx.compose.ui.res.stringResource
 import `in`.campusone.app.R
 import `in`.campusone.app.ui.theme.extendedColors
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdminClubsScreen(
     uiState: AdminUiState,
@@ -44,44 +25,21 @@ fun AdminClubsScreen(
     onBack: () -> Unit
 ) {
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Manage Clubs") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                    }
-                }
-            )
-        },
-        floatingActionButton = {
-            androidx.compose.material3.FloatingActionButton(onClick = { }) {
-                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.adm_add_club))
-            }
-        }
+        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0)
     ) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
+        StaffList(padding, uiState.clubs.size, uiState.remoteLoading) {
             items(uiState.clubs, key = { it.id }) { club ->
-                ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Column {
-                                Text(text = "${club.logoEmojiOrUrl}  ${club.name}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                Text(text = club.category, style = MaterialTheme.typography.bodyMedium, color = extendedColors.brandForeground)
-                                Text(text = stringResource(R.string.adm_club_meta, club.memberCount, club.adminName), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                if (club.description.isNotBlank()) {
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Text(text = club.description, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
-                                }
-                            }
-                            Checkbox(
-                                checked = club.isApproved,
-                                onCheckedChange = { viewModel.approveClub(club.id) }
-                            )
+                StaffRecord(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(vertical = C1Spacing.md),
+                        verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+                        Text(club.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(club.category, style = MaterialTheme.typography.bodyMedium, color = extendedColors.brandForeground)
+                        Text(stringResource(R.string.adm_club_meta, club.memberCount, club.adminName),
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (club.description.isNotBlank()) {
+                            Text(club.description, style = MaterialTheme.typography.bodyMedium)
                         }
+                        PublicationApproval(club.isApproved) { viewModel.approveClub(club.id) }
                     }
                 }
             }

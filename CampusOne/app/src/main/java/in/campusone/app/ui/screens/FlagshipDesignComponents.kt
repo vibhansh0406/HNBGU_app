@@ -1,5 +1,10 @@
 package `in`.campusone.app.ui.screens
 
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.runtime.derivedStateOf
+import `in`.campusone.app.ui.theme.C1WindowSize
+import `in`.campusone.app.ui.components.C1SectionHeader
 import `in`.campusone.app.ui.theme.c1ScreenBackground
 import `in`.campusone.app.ui.components.C1Avatar
 import `in`.campusone.app.ui.components.LocalOpenCommandPalette
@@ -8,9 +13,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,37 +30,27 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.ArrowForward
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -76,8 +71,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -88,13 +82,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import `in`.campusone.app.R
-import `in`.campusone.app.domain.model.AttendanceStatus
 import `in`.campusone.app.domain.model.AppNotification
-import `in`.campusone.app.domain.usecase.AttendanceCalculator
-import `in`.campusone.app.domain.usecase.AttendanceHealth
 import `in`.campusone.app.ui.components.C1SurfaceCard
-import `in`.campusone.app.ui.viewmodel.CoreUiState
-import `in`.campusone.app.ui.theme.CampusOneBrandGreen
 import `in`.campusone.app.ui.theme.C1Height
 import `in`.campusone.app.ui.theme.C1Radius
 import `in`.campusone.app.ui.theme.C1Spacing
@@ -102,20 +91,16 @@ import `in`.campusone.app.ui.theme.componentColors
 import `in`.campusone.app.ui.theme.extendedColors
 import `in`.campusone.app.ui.theme.windowSize
 import `in`.campusone.app.ui.components.C1Button
-import `in`.campusone.app.ui.components.C1FilterChip
-import `in`.campusone.app.ui.components.C1StatusChip
 import `in`.campusone.app.ui.components.C1Tone
 import `in`.campusone.app.ui.components.rememberTitleCollapse
 import `in`.campusone.app.ui.viewmodel.CommunityViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.text.style.TextAlign
 import `in`.campusone.app.ui.motion.rememberC1Haptics
 import `in`.campusone.app.ui.motion.LocalReducedMotion
 import `in`.campusone.app.ui.motion.pressScale
 import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
@@ -156,85 +141,35 @@ fun FlagshipAppHeader(
     showNotifications: Boolean = true,
     unreadCount: Int = LocalUnreadNotificationCount.current,
     collapsedTitle: String? = null,
-    collapseProgress: () -> Float = { 0f }
+    collapseProgress: () -> Float = { 0f },
+    showSearch: Boolean = true,
+    showProfile: Boolean = true
 ) {
     val ws = windowSize
     val campusLabel = if (campusName.isBlank()) stringResource(R.string.campus_default) else campusName
     val notificationsLabel = if (unreadCount > 0) stringResource(R.string.inbox_bell_count, unreadCount)
         else stringResource(R.string.notifications_title)
     val profileLabel = stringResource(R.string.home_open_profile)
+    val compact = ws == C1WindowSize.COMPACT
+    val title = collapsedTitle?.takeIf { it.isNotBlank() } ?: stringResource(R.string.campus_brand_title)
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 64.dp)
-            .padding(horizontal = C1Spacing.pagePadding(ws), vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp)
+            .padding(start = C1Spacing.pagePadding(ws), end = C1Spacing.pagePadding(ws) - C1Spacing.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(C1Radius.tile)
-                .background(CampusOneBrandGreen)
-                .graphicsLayer {
-                    scaleX = 1f - 0.4f * collapseProgress()
-                    scaleY = 1f - 0.4f * collapseProgress()
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            androidx.compose.foundation.Image(
-                painter = painterResource(R.drawable.ic_campusone_c_mark),
-                contentDescription = null,
-                modifier = Modifier.size(26.dp),
-                colorFilter = ColorFilter.tint(Color.White)
-            )
+        if (compact && collapsedTitle == null) {
+            CampusMark(32.dp)
+            Spacer(Modifier.width(C1Spacing.sm))
         }
-        Spacer(Modifier.width(C1Spacing.sm))
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Box {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.graphicsLayer { alpha = 1f - collapseProgress() }
-                ) {
-                    Text(
-                        "CampusOne",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = FlagshipBrand
-                    )
-
-                }
-                collapsedTitle?.let { title ->
-                    Text(
-                        title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = FlagshipBrand,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .align(Alignment.CenterStart)
-                            .graphicsLayer { alpha = collapseProgress() }
-                    )
-                }
-            }
-            Text(
-                campusLabel,
-                style = MaterialTheme.typography.labelSmall,
-                color = FlagshipMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.graphicsLayer { alpha = 1f - collapseProgress() }
-            )
-        }
+        Text(title, Modifier.weight(1f).clearAndSetSemantics {
+            heading()
+            contentDescription = "$title, $campusLabel"
+        }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+            color = FlagshipInk, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (showActions) {
-            LocalOpenCommandPalette.current?.let { openPalette ->
+            if (compact && showSearch) LocalOpenCommandPalette.current?.let { openPalette ->
                 IconButton(onClick = openPalette, modifier = Modifier.size(C1Height.touch)) {
-                    Icon(
-                        Icons.Default.Search,
-                        contentDescription = stringResource(R.string.cmd_open),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(23.dp)
-                    )
+                    Icon(Icons.Outlined.Search, stringResource(R.string.cmd_open), tint = FlagshipInk)
                 }
             }
             if (showNotifications) {
@@ -244,7 +179,7 @@ fun FlagshipAppHeader(
                         modifier = Modifier.fillMaxSize()
                     ) {
                         Icon(
-                            Icons.Default.Notifications,
+                            Icons.Outlined.Notifications,
                             contentDescription = notificationsLabel,
                             tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(23.dp)
@@ -254,7 +189,7 @@ fun FlagshipAppHeader(
                         Box(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
-                                .padding(top = 2.dp, end = 2.dp)
+                                .clearAndSetSemantics {}.padding(top = 2.dp, end = 2.dp)
                                 .widthIn(min = 18.dp)
                                 .heightIn(min = 18.dp)
                                 .clip(CircleShape)
@@ -273,7 +208,7 @@ fun FlagshipAppHeader(
                     }
                 }
             }
-            IconButton(
+            if (showProfile) IconButton(
                 onClick = onProfile,
                 modifier = Modifier
                     .size(C1Height.touch)
@@ -283,8 +218,8 @@ fun FlagshipAppHeader(
                     name = userName,
                     size = 32.dp,
                     imageUrl = avatarUrl,
-                    containerColor = FlagshipBrand,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     fontSize = 13
                 )
             }
@@ -299,41 +234,23 @@ fun FlagshipSubHeader(
     subtitle: String? = null,
     actions: (@Composable androidx.compose.foundation.layout.RowScope.() -> Unit)? = null
 ) {
-    val ws = windowSize
-    val backLabel = stringResource(R.string.action_back)
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 64.dp)
-                .padding(start = C1Spacing.pagePadding(ws) - 8.dp, end = C1Spacing.pagePadding(ws) - 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+    val margin = C1Spacing.pagePadding(windowSize)
+    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = margin - 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack, modifier = Modifier.size(C1Height.touch)) {
-                Icon(Icons.Default.ArrowBack, contentDescription = backLabel)
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back),
+                    tint = MaterialTheme.colorScheme.primary)
             }
-            Column(modifier = Modifier.weight(1f).padding(start = 4.dp, end = 8.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = FlagshipInk,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (!subtitle.isNullOrBlank()) {
-                    Text(
-                        subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = FlagshipMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
+            Text(title, modifier = Modifier.weight(1f).semantics { heading() },
+                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                color = FlagshipInk, maxLines = 2, overflow = TextOverflow.Ellipsis)
             actions?.let { it() }
         }
-        androidx.compose.material3.HorizontalDivider(color = FlagshipLine)
+        if (!subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.bodyMedium,
+            color = FlagshipMuted, modifier = Modifier.padding(start = margin, end = margin, bottom = C1Spacing.md))
+        androidx.compose.material3.HorizontalDivider(Modifier.padding(horizontal = margin), color = FlagshipLine)
     }
 }
 
@@ -343,16 +260,30 @@ fun FlagshipPageTitle(
     subtitle: String,
     trailing: (@Composable () -> Unit)? = null
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.Top
-    ) {
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-            Text(title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, color = FlagshipInk, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = FlagshipMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    val headingBlock: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+            Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.SemiBold, color = FlagshipInk)
+            if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = FlagshipMuted)
         }
-        trailing?.let { Box(modifier = Modifier.padding(start = 8.dp), contentAlignment = Alignment.CenterEnd) { it() } }
+    }
+    if (trailing == null) {
+        headingBlock()
+        return
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth < 360.dp || LocalDensity.current.fontScale > 1.15f) {
+            Column(Modifier.fillMaxWidth()) {
+                headingBlock()
+                trailing()
+            }
+        } else {
+            val actionWidth = maxWidth * 0.45f
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                Box(Modifier.weight(1f)) { headingBlock() }
+                Box(Modifier.widthIn(max = actionWidth)) { trailing() }
+            }
+        }
     }
 }
 
@@ -396,19 +327,7 @@ fun FlagshipSectionTitle(
     action: String? = null,
     onAction: (() -> Unit)? = null
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-            Text(title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, color = FlagshipInk, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (!subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = FlagshipMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
-        if (action != null && onAction != null) TextButton(onClick = onAction, modifier = Modifier.heightIn(min = C1Height.touch)) {
-            Text(action, color = FlagshipBrand, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-        }
-    }
+    C1SectionHeader(title = title, subtitle = subtitle, actionLabel = action, onAction = onAction)
 }
 
 @Composable
@@ -451,8 +370,8 @@ fun FlagshipNotificationsScreen(
         }.sortedByDescending { it.createdAtMillis }
     }
     val unread = uiState.notifications.count { !it.isRead }
-    val today = LocalDate.now()
-    val zone = ZoneId.systemDefault()
+    val zone = HOME_CAMPUS_ZONE
+    val today = LocalDate.now(zone)
     val grouped = remember(visible, today, zone) {
         visible.groupBy { notification ->
             val date = Instant.ofEpochMilli(notification.createdAtMillis).atZone(zone).toLocalDate()
@@ -468,35 +387,40 @@ fun FlagshipNotificationsScreen(
     val filters = listOf("ALL" to R.string.inbox_all, "UNREAD" to R.string.notifications_unread,
         "ACADEMIC" to R.string.inbox_academic, "NOTICES" to R.string.nav_notices, "DEADLINES" to R.string.inbox_deadlines)
     val scroll = rememberLazyListState()
-    LaunchedEffect(filter) { scroll.scrollToItem(0) }
+    val selectFilter: (String) -> Unit = { next ->
+        if (next != filter) {
+            scroll.requestScrollToItem(0)
+            filter = next
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize().c1ScreenBackground()) {
         FlagshipSubHeader(
             title = stringResource(R.string.notifications_title),
             onBack = onBack
         )
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = C1Spacing.pagePadding(ws), vertical = C1Spacing.md),
-            verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-            Text(
-                stringResource(R.string.inbox_recent_summary, unread),
-                style = MaterialTheme.typography.bodyMedium, color = FlagshipMuted
-            )
-            if (unread > 0) TextButton(onClick = viewModel::markAllNotificationsRead) {
-                Text(stringResource(R.string.notifications_mark_all))
-            }
-            androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                items(filters.size) { idx ->
-                    val (key, res) = filters[idx]
-                    C1FilterChip(label = stringResource(res), selected = filter == key, onClick = { filter = key })
-                }
-            }
-        }
+        PageSwitch(filters.map { stringResource(it.second) }, filters.indexOfFirst { it.first == filter },
+            Modifier.padding(horizontal = C1Spacing.pagePadding(ws))) { selectFilter(filters[it].first) }
         PullToRefreshBox(isRefreshing = uiState.notificationsRefreshing,
             onRefresh = viewModel::refreshNotifications, modifier = Modifier.weight(1f)) {
             androidx.compose.foundation.lazy.LazyColumn(
-                state = scroll, modifier = Modifier.fillMaxSize(),
+                state = scroll, modifier = Modifier.fillMaxSize()
+                    .pageSwipe(filters.indexOfFirst { it.first == filter }, filters.size) { selectFilter(filters[it].first) },
                 contentPadding = PaddingValues(horizontal = C1Spacing.pagePadding(ws), vertical = C1Spacing.sm)
             ) {
+                item(key = "inbox_controls") {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                        if (uiState.notificationsLoaded || uiState.notifications.isNotEmpty()) {
+                            Text(
+                                stringResource(R.string.inbox_recent_summary, unread),
+                                style = MaterialTheme.typography.bodyMedium, color = FlagshipMuted
+                            )
+                        }
+                        if (unread > 0) TextButton(onClick = viewModel::markAllNotificationsRead) {
+                            Text(stringResource(R.string.notifications_mark_all))
+                        }
+                    }
+                }
                 if (uiState.notificationsError && uiState.notifications.isNotEmpty()) item {
                     C1Banner(text = stringResource(R.string.inbox_cached), tone = C1Tone.WARNING,
                         actionLabel = stringResource(R.string.home_retry), onAction = viewModel::refreshNotifications)
@@ -504,7 +428,7 @@ fun FlagshipNotificationsScreen(
                 if (visible.isEmpty()) {
                     item {
                         when {
-                            uiState.notifications.isEmpty() && !uiState.notificationsLoaded -> C1SkeletonRows(rows = 4)
+                            uiState.notifications.isEmpty() && !uiState.notificationsLoaded && !uiState.notificationsError -> C1SkeletonRows(rows = 4)
                             uiState.notificationsError && uiState.notifications.isEmpty() -> C1ErrorState(
                                 title = stringResource(R.string.inbox_load_error),
                                 message = stringResource(R.string.inbox_load_error_hint),
@@ -515,7 +439,7 @@ fun FlagshipNotificationsScreen(
                                 title = stringResource(if (filter == "UNREAD") R.string.notifications_empty_title else R.string.inbox_empty),
                                 message = stringResource(if (filter != "ALL") R.string.inbox_filter_empty else R.string.inbox_empty_hint),
                                 actionLabel = stringResource(if (filter != "ALL") R.string.inbox_all else R.string.home_retry),
-                                onAction = if (filter != "ALL") { { filter = "ALL" } } else viewModel::refreshNotifications
+                                onAction = if (filter != "ALL") { { selectFilter("ALL") } } else viewModel::refreshNotifications
                             )
                         }
                     }
@@ -559,40 +483,39 @@ private fun FlagshipNotificationCard(notification: AppNotification, onClick: () 
     val scheme = MaterialTheme.colorScheme
     val readLabel = stringResource(if (notification.isRead) R.string.inbox_read else R.string.notifications_unread)
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    Row(
-        modifier = Modifier.fillMaxWidth()
-            .clip(C1Radius.tile)
-            .background(if (notification.isRead) scheme.surface else scheme.primaryContainer.copy(alpha = .48f))
-            .semantics(mergeDescendants = true) { stateDescription = readLabel }
-            .then(if (LocalReducedMotion.current) Modifier else Modifier.pressScale(interaction))
-            .clickable(interactionSource = interaction, indication = androidx.compose.material3.ripple(), role = Role.Button, onClick = onClick)
-            .defaultMinSize(minHeight = C1Height.touch)
-            .padding(C1Spacing.md),
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
-    ) {
-        Box(Modifier.size(40.dp).clip(C1Radius.tile).background(
-            if (notification.isRead) scheme.surfaceVariant else scheme.primaryContainer),
-            contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, tint = if (notification.isRead) scheme.onSurfaceVariant else scheme.onPrimaryContainer,
-                modifier = Modifier.size(21.dp))
+    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { stateDescription = readLabel }
+        .then(if (LocalReducedMotion.current) Modifier else Modifier.pressScale(interaction))
+        .clickable(interactionSource = interaction, indication = androidx.compose.material3.ripple(),
+            role = Role.Button, onClick = onClick)
+        .defaultMinSize(minHeight = C1Height.touch).padding(vertical = C1Spacing.md),
+        horizontalArrangement = Arrangement.spacedBy(C1Spacing.md), verticalAlignment = Alignment.Top) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+            Text(Instant.ofEpochMilli(notification.createdAtMillis).atZone(HOME_CAMPUS_ZONE)
+                .format(DateTimeFormatter.ofPattern("d MMM\nHH:mm", androidx.compose.ui.platform.LocalConfiguration.current.locales[0])),
+                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                color = if (notification.isRead) scheme.onSurfaceVariant else scheme.primary)
+            if (!notification.isRead) Box(Modifier.size(7.dp).background(scheme.primary, CircleShape))
         }
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-            Text(stringResource(labelRes), style = MaterialTheme.typography.labelMedium,
-                color = scheme.primary, fontWeight = FontWeight.SemiBold)
-            Text(notification.title, style = MaterialTheme.typography.titleSmall, color = scheme.onSurface,
-                fontWeight = if (notification.isRead) FontWeight.SemiBold else FontWeight.SemiBold)
-            if (notification.body.isNotBlank() && notification.body.trim() != notification.title.trim())
-                Text(notification.body, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                Text(Instant.ofEpochMilli(notification.createdAtMillis).atZone(ZoneId.systemDefault())
-                    .format(DateTimeFormatter.ofPattern("dd MMM · hh:mm a", Locale.getDefault())),
-                    style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
-                if (!notification.isRead) Text(readLabel, style = MaterialTheme.typography.labelMedium,
-                    color = scheme.primary, fontWeight = FontWeight.SemiBold)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                Icon(icon, null, Modifier.size(16.dp), tint = scheme.primary)
+                Text(stringResource(labelRes), style = MaterialTheme.typography.labelLarge, color = scheme.primary)
+            }
+            Text(`in`.campusone.app.service.notificationLine(notification.title),
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.titleMedium, color = scheme.onSurface,
+                fontWeight = if (notification.isRead) FontWeight.Medium else FontWeight.Bold)
+            var expanded by rememberSaveable(notification.id) { mutableStateOf(false) }
+            if (!expanded && notification.body.isNotBlank() && notification.body.trim() != notification.title.trim())
+                Text(`in`.campusone.app.service.notificationLine(notification.body), maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant)
+            if (notification.targetId.isBlank() && notification.body.isNotBlank()) {
+                TextButton(onClick = { expanded = !expanded }) {
+                    Text(stringResource(if (expanded) R.string.river_collapse else R.string.river_expand))
+                }
+                if (expanded) Text(notification.body, style = MaterialTheme.typography.bodyLarge)
             }
         }
-        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null,
-            tint = scheme.onSurfaceVariant, modifier = Modifier.size(18.dp).align(Alignment.CenterVertically))
     }
 }

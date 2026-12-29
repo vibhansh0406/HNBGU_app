@@ -27,10 +27,12 @@ internal fun NotificationCompat.Builder.campusPresentation(
     context: Context, channelId: String, title: String, body: String, categoryLabel: String, destination: PendingIntent
 ): NotificationCompat.Builder = setSmallIcon(R.drawable.ic_notification)
     .setColor(ContextCompat.getColor(context, R.color.campusone_primary))
-    .setContentTitle(title)
-    .setContentText(body)
+    .setContentTitle(notificationLine(title).ifBlank { categoryLabel })
+    .setContentText(notificationLine(body).ifBlank { context.getString(R.string.river_alert_title) })
     .setSubText(categoryLabel)
-    .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+    .setStyle(NotificationCompat.BigTextStyle()
+        .setBigContentTitle(notificationLine(title).ifBlank { categoryLabel })
+        .bigText(body.trim().ifBlank { context.getString(R.string.river_alert_title) }))
     .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
     .setPublicVersion(NotificationCompat.Builder(context, channelId)
         .setSmallIcon(R.drawable.ic_notification)
@@ -41,3 +43,7 @@ internal fun NotificationCompat.Builder.campusPresentation(
     .addAction(0, context.getString(R.string.push_open), destination)
     .setOnlyAlertOnce(true)
     .setAutoCancel(true)
+
+private val lineBreaks = Regex("[\\s\\p{Z}]+")
+/** Fold line breaks only for previews. Keep Hindi vowel signs and joiners attached. */
+internal fun notificationLine(value: String): String = value.trim().replace(lineBreaks, " ")
