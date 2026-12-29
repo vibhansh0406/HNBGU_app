@@ -54,7 +54,18 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'notices SELECT policy does not use campusone_notice_reader_context()';
   END IF;
-END $$;
+  IF EXISTS (
+    SELECT 1 FROM pg_catalog.pg_policies
+    WHERE schemaname='public' AND tablename='notices'
+      AND policyname='notices_owner_manage'
+      AND (qual NOT LIKE '%SELECT%campusone_is_owner%'
+        OR qual NOT LIKE '%SELECT%campusone_caller_role%'
+        OR with_check NOT LIKE '%SELECT%campusone_is_owner%'
+        OR with_check NOT LIKE '%SELECT%campusone_caller_role%')
+  ) THEN
+    RAISE EXCEPTION 'owner_manage request identity not cached in both clauses';
+  END IF;
+END $;
 
 -- Seed synthetic users and notices (rolled back at end of test).
 INSERT INTO auth.users(id, email) VALUES
