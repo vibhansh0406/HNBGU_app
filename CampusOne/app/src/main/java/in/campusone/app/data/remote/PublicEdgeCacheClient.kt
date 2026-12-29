@@ -9,6 +9,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.GZIPInputStream
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -18,11 +19,11 @@ import javax.inject.Singleton
  *
  * Security boundary:
  * - ONLY fetches strictly public university-wide datasets (public notices and
- *   public academic calendar events).
- * - NEVER sends Authorization headers, JWTs, or private student identifiers.
+ *   public academic calendar events) over HTTPS.
+ * - NEVER sends Authorization headers, API keys, JWTs, or private identifiers.
+ * - Validates every row against [PublicCachePolicy] before caching or returning.
  * - Uses ETag / If-None-Match (304 Not Modified), gzip decompression, in-flight
- *   request coalescing, and a fail-open circuit breaker so any edge outage
- *   transparently falls back to authenticated Supabase origin.
+ *   request coalescing, epoch-guarded clears, and a fail-open circuit breaker.
  */
 @Singleton
 class PublicEdgeCacheClient @Inject constructor(
@@ -33,40 +34,49 @@ class PublicEdgeCacheClient @Inject constructor(
     private val etagCache = ConcurrentHashMap<String, CachedEntry>()
     private val coalescer = InFlightCoalescer<String, List<Map<String, Any>>?>()
     private val circuitBreaker = CircuitBreaker(failureThreshold = 3, openDurationMs = 60_000L)
+    private val cacheEpoch = AtomicInteger(0)
 
-    fun isConfigured(): Boolean = config.publicCacheUrl.isNotBlank()
+    fun isConfigured(): Boolean = PublicCachePolicy.isValidPublicCacheUrl(config.publicCacheUrl)
 
     suspend fun fetchPublicNotices(): List<Map<String, Any>>? =
-        fetchPublicList("/v1/public/notices")
+        fetchPublicList("/v1/public/notices", PublicCachePolicy::isPublicNoticeEligible)
 
     suspend fun fetchPublicAcademicCalendar(): List<Map<String, Any>>? =
-        fetchPublicList("/v1/public/calendar")
+        fetchPublicList("/v1/public/calendar", PublicCachePolicy::isPublicCalendarEligible)
 
     fun clearCache() {
+        cacheEpoch.incrementAndGet()
         etagCache.clear()
         circuitBreaker.reset()
     }
 
-    private suspend fun fetchPublicList(path: String): List<Map<String, Any>>? {
-        val base = config.publicCacheUrl.trimEnd('/')
-        if (base.isBlank() || !circuitBreaker.allowRequest()) return null
+    private suspend fun fetchPublicList(
+        path: String,
+        validator: (Map<String, Any>) -> Boolean
+    ): List<Map<String, Any>>? {
+        val base = config.publicCacheUrl.trim().trimEnd('/')
+        if (!PublicCachePolicy.isValidPublicCacheUrl(base) || !circuitBreaker.allowRequest()) return null
+        val startEpoch = cacheEpoch.get()
 
-        return coalescer.coalesce(path) {
+        return coalescer.coalesce("$startEpoch:$path") {
             withContext(Dispatchers.IO) {
-                val url = "$base$path"
-                val conn = (URL(url).openConnection() as HttpURLConnection)
+                var conn: HttpURLConnection? = null
                 try {
+                    val url = "$base$path"
+                    conn = (URL(url).openConnection() as HttpURLConnection)
                     conn.requestMethod = "GET"
                     conn.setRequestProperty("Accept", "application/json")
                     conn.setRequestProperty("Accept-Encoding", "gzip")
-                    etagCache[path]?.etag?.let { conn.setRequestProperty("If-None-Match", it) }
+                    if (cacheEpoch.get() == startEpoch) {
+                        etagCache[path]?.etag?.let { conn.setRequestProperty("If-None-Match", it) }
+                    }
                     conn.connectTimeout = 5_000
                     conn.readTimeout = 6_000
 
                     val code = conn.responseCode
                     if (code == HttpURLConnection.HTTP_NOT_MODIFIED) {
                         circuitBreaker.recordSuccess()
-                        return@withContext etagCache[path]?.rows
+                        return@withContext if (cacheEpoch.get() == startEpoch) etagCache[path]?.rows else null
                     }
                     if (code !in 200..299) {
                         circuitBreaker.recordFailure()
@@ -74,21 +84,21 @@ class PublicEdgeCacheClient @Inject constructor(
                     }
                     val raw = readStream(conn.inputStream, conn.contentEncoding)
                     val parsed = parseRows(String(raw, StandardCharsets.UTF_8))
-                    if (parsed == null) {
+                    if (parsed == null || !parsed.all(validator)) {
                         circuitBreaker.recordFailure()
                         return@withContext null
                     }
                     val etag = conn.getHeaderField("ETag")?.trim().orEmpty()
-                    if (etag.isNotBlank()) {
+                    if (etag.isNotBlank() && cacheEpoch.get() == startEpoch) {
                         etagCache[path] = CachedEntry(etag, parsed)
                     }
                     circuitBreaker.recordSuccess()
-                    parsed
+                    if (cacheEpoch.get() == startEpoch) parsed else null
                 } catch (_: Exception) {
                     circuitBreaker.recordFailure()
                     null
                 } finally {
-                    conn.disconnect()
+                    conn?.disconnect()
                 }
             }
         }
@@ -112,7 +122,7 @@ class PublicEdgeCacheClient @Inject constructor(
         }
         buildList<Map<String, Any>> {
             for (i in 0 until arr.length()) {
-                val obj = arr.optJSONObject(i) ?: continue
+                val obj = arr.optJSONObject(i) ?: return@runCatching null
                 add(obj.toMapAny())
             }
         }

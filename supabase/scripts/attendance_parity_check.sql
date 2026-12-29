@@ -1,34 +1,60 @@
 -- ============================================================================
--- CampusOne Phase 5 — Strict Per-Session Attendance Parity Verification
+-- CampusOne Phase 9 — Strict Per-Session Attendance Parity Verification
 -- Verifies 100% session-by-session equality between public.attendance_logs
--- and decoded public.attendance_bitmaps + attendance_subject_map + attendance_journal:
---   - Exact user_id, subject_id, date_iso, slot_id, status, and note
---   - Aggregate present_cnt and total_cnt parity
---   - Zero missing sessions and zero extra sessions
+-- and decoded public.attendance_bitmaps + attendance_subject_map + attendance_journal
+-- using shared canonical UUID, date, slot-key, and latest-note semantics.
+-- Surfaces diagnostics (unmarked_legacy_rows, invalid_uuid_rows,
+-- invalid_date_rows, duplicate_canonical_legacy_keys) alongside parity counts.
 -- ============================================================================
 
-WITH legacy AS (
+WITH raw_legacy AS (
   SELECT
-    l.user_id::uuid AS user_id,
+    l.id,
+    l.user_id AS raw_user_id,
     l.subject_id,
-    l.date_iso,
-    coalesce(nullif(replace(l.id, l.subject_id || '_' || l.date_iso || '_', ''), ''), 'default') AS slot_id,
-    CASE upper(coalesce(l.status, ''))
+    l.date_iso AS raw_date_iso,
+    public.campusone_is_uuid(l.user_id) AS valid_uuid,
+    public.campusone_attendance_canonical_date(l.date_iso) AS date_iso,
+    public.campusone_attendance_slot_key(l.id, l.subject_id, l.date_iso) AS slot_id,
+    CASE upper(trim(coalesce(l.status, '')))
       WHEN 'ABSENT' THEN 'ABSENT'
       WHEN 'PRESENT' THEN 'PRESENT'
       WHEN 'CANCELLED' THEN 'CANCELLED'
       WHEN 'CANCELED' THEN 'CANCELLED'
       ELSE 'UNMARKED'
     END AS status,
-    left(coalesce(l.note, ''), 240) AS note
+    left(coalesce(l.note, ''), 240) AS note,
+    coalesce(l.updated_at, 0) AS updated_at
   FROM public.attendance_logs l
-  WHERE l.user_id ~ '^[0-9a-fA-F-]{36}$'
+),
+legacy_valid AS (
+  SELECT DISTINCT ON (trim(raw_user_id)::uuid, subject_id, date_iso, slot_id)
+    trim(raw_user_id)::uuid AS user_id,
+    subject_id,
+    date_iso,
+    slot_id,
+    status,
+    note
+  FROM raw_legacy
+  WHERE valid_uuid
+    AND date_iso IS NOT NULL
+    AND status <> 'UNMARKED'
+  ORDER BY trim(raw_user_id)::uuid, subject_id, date_iso, slot_id, updated_at DESC, id DESC
+),
+dup_keys AS (
+  SELECT count(*) AS cnt
+  FROM (
+    SELECT trim(raw_user_id)::uuid, subject_id, date_iso, slot_id
+    FROM raw_legacy
+    WHERE valid_uuid AND date_iso IS NOT NULL AND status <> 'UNMARKED'
+    GROUP BY 1, 2, 3, 4
+    HAVING count(*) > 1
+  ) d
 ),
 latest_notes AS (
   SELECT DISTINCT ON (user_id, subject_idx, sem_key, slot_idx)
     user_id, subject_idx, sem_key, slot_idx, note
   FROM public.attendance_journal
-  WHERE note <> ''
   ORDER BY user_id, subject_idx, sem_key, slot_idx, id DESC
 ),
 decoded AS (
@@ -54,14 +80,18 @@ decoded AS (
   WHERE ((get_byte(b.slots, s.idx / 4) >> ((s.idx % 4) * 2)) & 3) <> 0
 ),
 only_in_legacy AS (
-  SELECT * FROM legacy EXCEPT SELECT * FROM decoded
+  SELECT * FROM legacy_valid EXCEPT SELECT * FROM decoded
 ),
 only_in_decoded AS (
-  SELECT * FROM decoded EXCEPT SELECT * FROM legacy
+  SELECT * FROM decoded EXCEPT SELECT * FROM legacy_valid
 )
 SELECT
-  (SELECT count(*) FROM legacy) AS legacy_sessions,
+  (SELECT count(*) FROM legacy_valid) AS legacy_sessions,
   (SELECT count(*) FROM decoded) AS decoded_sessions,
   (SELECT count(*) FROM only_in_legacy) AS missing_from_binary,
   (SELECT count(*) FROM only_in_decoded) AS extra_in_binary,
-  (SELECT max(coalesce(array_length(slot_day_offsets, 1), 0)) FROM public.attendance_bitmaps) AS max_sessions_in_single_subject;
+  (SELECT count(*) FROM raw_legacy WHERE NOT valid_uuid) AS invalid_uuid_rows,
+  (SELECT count(*) FROM raw_legacy WHERE valid_uuid AND date_iso IS NULL) AS invalid_date_rows,
+  (SELECT count(*) FROM raw_legacy WHERE valid_uuid AND date_iso IS NOT NULL AND status = 'UNMARKED') AS unmarked_legacy_rows,
+  (SELECT cnt FROM dup_keys) AS duplicate_canonical_legacy_keys,
+  (SELECT coalesce(max(coalesce(array_length(slot_day_offsets, 1), 0)), 0) FROM public.attendance_bitmaps) AS max_sessions_in_single_subject;

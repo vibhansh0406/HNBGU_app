@@ -23,6 +23,38 @@ class BinaryAttendanceSyncAdapter @Inject constructor(
 ) {
     companion object {
         const val DEFAULT_SEM_KEY = 262
+        private val CANONICAL_ID_REGEX = Regex("^(.+)_(\\d{4}-\\d{2}-\\d{2})_(.+)$")
+
+        internal fun parseClearEntries(
+            logIds: List<String>,
+            semKey: Int = DEFAULT_SEM_KEY,
+            legacyLookup: Map<String, Pair<String, String>> = emptyMap()
+        ): List<Map<String, Any>> = logIds.distinct().mapNotNull { rawId ->
+            val match = CANONICAL_ID_REGEX.matchEntire(rawId)
+            if (match != null) {
+                val slotId = match.groupValues[3].trim().ifEmpty { "default" }
+                mapOf(
+                    "subject_id" to match.groupValues[1],
+                    "sem_key" to semKey,
+                    "date_iso" to match.groupValues[2],
+                    "slot_id" to slotId,
+                    "state" to BinaryAttendanceCodec.STATE_UNMARKED,
+                    "note" to ""
+                )
+            } else if (rawId.startsWith("att-")) {
+                val (subjectId, dateIso) = legacyLookup[rawId] ?: return@mapNotNull null
+                mapOf(
+                    "subject_id" to subjectId,
+                    "sem_key" to semKey,
+                    "date_iso" to dateIso,
+                    "slot_id" to rawId.trim(),
+                    "state" to BinaryAttendanceCodec.STATE_UNMARKED,
+                    "note" to ""
+                )
+            } else {
+                null
+            }
+        }
     }
 
     data class SlotWriteResult(
@@ -92,26 +124,36 @@ class BinaryAttendanceSyncAdapter @Inject constructor(
 
     /**
      * Marks deleted Room attendance logs as UNMARKED (state 0) in the binary bitmap.
+     * Supports both canonical `<subjectId>_<dateIso>_<slotId>` IDs and legacy `att-...`
+     * IDs (resolved from [legacyLookup] or lazily via [fetchAttendanceSnapshot] only
+     * when an unresolved `att-...` ID is present).
      */
     suspend fun clearSessionIds(
         logIds: List<String>,
-        semKey: Int = DEFAULT_SEM_KEY
+        semKey: Int = DEFAULT_SEM_KEY,
+        legacyLookup: Map<String, Pair<String, String>> = emptyMap()
     ): Result<Int> = runCatching {
-        val entries = logIds.mapNotNull { id ->
-            val match = Regex("^(.+)_(\\d{4}-\\d{2}-\\d{2})_(.+)$").matchEntire(id) ?: return@mapNotNull null
-            mapOf(
-                "subject_id" to match.groupValues[1],
-                "sem_key" to semKey,
-                "date_iso" to match.groupValues[2],
-                "slot_id" to match.groupValues[3],
-                "state" to BinaryAttendanceCodec.STATE_UNMARKED,
-                "note" to ""
-            )
+        val uniqueIds = logIds.distinct()
+        val hasUnresolvedLegacy = uniqueIds.any { it.startsWith("att-") && it !in legacyLookup }
+        val resolvedLookup = if (hasUnresolvedLegacy) {
+            val snapshot = fetchAttendanceSnapshot("self").getOrThrow()
+            legacyLookup + snapshot
+                .filter { it.slotId.startsWith("att-") }
+                .associate { it.slotId to (it.subjectId to it.dateIso) }
+        } else {
+            legacyLookup
         }
+        val entries = parseClearEntries(uniqueIds, semKey, resolvedLookup)
         if (entries.isEmpty()) return@runCatching 0
-        val res = supabaseClient.rpc("campusone_set_attendance_batch", mapOf("p_entries" to entries))
-        check(res.isSuccess) { res.error ?: "Attendance clear RPC failed (HTTP ${res.statusCode})" }
-        entries.size
+        var applied = 0
+        for (chunk in entries.chunked(200)) {
+            val res = supabaseClient.rpc("campusone_set_attendance_batch", mapOf("p_entries" to chunk))
+            check(res.isSuccess) { res.error ?: "Attendance clear RPC failed (HTTP ${res.statusCode})" }
+            val count = ((res.data as? Map<*, *>)?.get("applied") as? Number)?.toInt()
+            check(count == chunk.size) { "Incomplete attendance clear acknowledgement" }
+            applied += requireNotNull(count)
+        }
+        applied
     }
 
     /**

@@ -1975,6 +1975,46 @@ def publish_academic_events(
     return int(response.json() or 0)
 
 
+def invalidate_public_cache(
+    dataset: str,
+    *,
+    cache_url: str | None = None,
+    invalidate_key: str | None = None,
+    session=None,
+) -> bool:
+    """Bump the Cloudflare KV public cache version after a publish or hide.
+
+    Fail-soft: returns False when unconfigured, non-HTTPS, invalid dataset, or
+    if the edge Worker returns an error. Never logs the invalidation secret and
+    never aborts ingestion after a committed Supabase write.
+    """
+    if dataset not in {"notices", "calendar"}:
+        return False
+    base = (os.environ.get("PUBLIC_CACHE_URL", "") if cache_url is None else cache_url).strip().rstrip("/")
+    token = (os.environ.get("CACHE_INVALIDATE_KEY", "") if invalidate_key is None else invalidate_key).strip()
+    if not base or not token:
+        return False
+    if not base.startswith("https://"):
+        print("WARNING PUBLIC_CACHE_URL must use HTTPS; skipping cache invalidation")
+        return False
+    http = session or SESSION
+    try:
+        resp = http.post(
+            f"{base}/v1/public/invalidate",
+            params={"dataset": dataset},
+            headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
+            timeout=10,
+        )
+        if 200 <= resp.status_code < 300:
+            print(f"CACHE_INVALIDATED dataset={dataset} status={resp.status_code}")
+            return True
+        print(f"WARNING public cache invalidation returned HTTP {resp.status_code} for dataset={dataset}")
+        return False
+    except Exception as exc:
+        print(f"WARNING public cache invalidation failed for dataset={dataset}: {exc.__class__.__name__}")
+        return False
+
+
 
 def publish_structured_academic_content(api_url: str, service_key: str, source_document_key: str, content: dict, *, replace_records: bool = True) -> dict:
     """Publish validated assignments/exams/syllabus topics idempotently and queue uncertain rows."""
@@ -2170,6 +2210,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
     known = existing_sources(api_url, service_key)
     scanned_documents = existing_academic_scans(api_url, service_key)
     academic_scans = academic_events = 0
+    public_notices_dirty = False
     digest_buckets: dict[tuple[str, str], dict] = {}
     processed_versions: set[tuple[str, str, str]] = set()
     excerpt_budget = 8  # New/revised recent notices only. Historical loads stay local.
@@ -2686,6 +2727,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     else:
                         try:
                             hide_existing_notice(api_url, service_key, source_key)
+                            invalidate_public_cache("notices")
                         except Exception as hide_exc:
                             errors += 1
                             print(f"WARNING could not hide previous student notice for {item['title']}: {hide_exc}")
@@ -2719,6 +2761,11 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                             api_url, service_key, item, source_key, attachment_url,
                             source_hash, created_at, publish_classification,
                         )
+                        if classification.get("notify"):
+                            invalidate_public_cache("notices")
+                            public_notices_dirty = False
+                        else:
+                            public_notices_dirty = True
                     else:
                         monitor_event(api_url, service_key, run_id, "notice",
                                       f"Diagnostic: would publish/update {item['title']}.",
@@ -2803,6 +2850,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                             inserted = publish_academic_events(
                                 api_url, service_key, source_key, extracted_events
                             )
+                            invalidate_public_cache("calendar")
                             scan_status = (
                                 "FAILED" if ai_trace.get("status") == "FAILED" or (calendar_candidate and not extracted_events)
                                 else ("CALENDAR_PARSED" if inserted else "CALENDAR_NO_MATCH")
@@ -3085,6 +3133,9 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                             errors_count=errors,
                         ),
                     )
+
+    if public_notices_dirty and not dry_run:
+        invalidate_public_cache("notices")
 
     # Group all new records from this scan by exact audience. Urgent exam/result/
     # deadline changes get one immediate alert per audience; routine updates get
