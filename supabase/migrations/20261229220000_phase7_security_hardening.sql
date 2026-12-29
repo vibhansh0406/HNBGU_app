@@ -85,13 +85,40 @@ GRANT EXECUTE ON FUNCTION public.campusone_recover_owner_admin() TO authenticate
 REVOKE ALL ON FUNCTION public.campusone_trg_mirror_attendance_log() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.campusone_trg_mirror_notice_read() FROM PUBLIC, anon, authenticated;
 
+-- All Android compact mutations must go through validated RPCs. The legacy
+-- mirror triggers still execute their private internal helper as database owner.
+CREATE OR REPLACE FUNCTION public.campusone_set_attendance_session(
+  p_subject_id text, p_sem_key smallint, p_date_iso text,
+  p_slot_id text, p_new_state smallint, p_note text DEFAULT ''
+) RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_uid uuid := public.campusone_assert_active_user();
+BEGIN
+  IF p_subject_id IS NULL OR length(trim(p_subject_id)) NOT BETWEEN 1 AND 256
+    OR p_sem_key IS NULL OR p_sem_key NOT BETWEEN 0 AND 2000
+    OR p_date_iso IS NULL OR p_date_iso !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+    OR p_slot_id IS NULL OR length(trim(p_slot_id)) NOT BETWEEN 1 AND 64
+    OR p_new_state IS NULL OR p_new_state NOT BETWEEN 0 AND 3
+    OR length(coalesce(p_note, '')) > 500 THEN
+    RAISE EXCEPTION 'Invalid attendance session parameters' USING ERRCODE = '22023';
+  END IF;
+  RETURN public.campusone_upsert_attendance_session_internal(
+    v_uid, p_subject_id, p_sem_key, p_date_iso, p_slot_id, p_new_state, coalesce(p_note, '')
+  );
+END $$;
+
 -- =============================================================================
 -- 4. Harden campusone_set_attendance_batch (Max 200 Entries, Note Cap, Active User)
 -- =============================================================================
 CREATE OR REPLACE FUNCTION public.campusone_set_attendance_batch(p_entries jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
-SET search_path = 'pg_catalog', 'public'
+SECURITY DEFINER
+SET search_path = ''
 AS $$
 DECLARE
   v_uid uuid := public.campusone_assert_active_user();
@@ -113,13 +140,12 @@ BEGIN
     IF jsonb_typeof(v_item) <> 'object' THEN
       RAISE EXCEPTION 'Each attendance entry must be a JSON object' USING ERRCODE = '22023';
     END IF;
-    v_note := left(coalesce(v_item->>'note', ''), 500);
-    PERFORM public.campusone_upsert_attendance_session_internal(
-      v_uid,
+    v_note := coalesce(v_item->>'note', '');
+    PERFORM public.campusone_set_attendance_session(
       v_item->>'subject_id',
       coalesce((v_item->>'sem_key')::smallint, 262::smallint),
       v_item->>'date_iso',
-      left(coalesce(v_item->>'slot_id', 'default'), 64),
+      coalesce(v_item->>'slot_id', 'default'),
       (v_item->>'state')::smallint,
       v_note
     );
@@ -141,7 +167,8 @@ CREATE OR REPLACE FUNCTION public.campusone_set_attendance_slot(
 )
 RETURNS jsonb
 LANGUAGE plpgsql
-SET search_path = 'pg_catalog', 'public'
+SECURITY DEFINER
+SET search_path = ''
 AS $$
 DECLARE
   v_uid uuid := public.campusone_assert_active_user();
@@ -238,7 +265,8 @@ END $$;
 CREATE OR REPLACE FUNCTION public.campusone_mark_notices_read(p_notice_ids text[])
 RETURNS integer
 LANGUAGE plpgsql
-SET search_path = 'pg_catalog', 'public'
+SECURITY DEFINER
+SET search_path = ''
 AS $$
 DECLARE
   v_uid uuid := public.campusone_assert_active_user();
@@ -247,6 +275,10 @@ DECLARE
 BEGIN
   IF coalesce(array_length(p_notice_ids, 1), 0) > 500 THEN
     RAISE EXCEPTION 'Notice read batch exceeds maximum size of 500 IDs' USING ERRCODE = '22023';
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM unnest(coalesce(p_notice_ids, '{}'::text[])) AS id WHERE length(trim(id)) > 256) THEN
+    RAISE EXCEPTION 'Notice ID exceeds 256 characters' USING ERRCODE = '22023';
   END IF;
 
   WITH cleaned AS (
@@ -283,7 +315,8 @@ END $$;
 CREATE OR REPLACE FUNCTION public.campusone_unmark_notice_read(p_notice_id text)
 RETURNS integer
 LANGUAGE plpgsql
-SET search_path = 'pg_catalog', 'public'
+SECURITY DEFINER
+SET search_path = ''
 AS $$
 DECLARE
   v_uid uuid := public.campusone_assert_active_user();
@@ -318,3 +351,32 @@ END $$;
 DROP POLICY IF EXISTS notice_reads_delete_own ON public.notice_reads;
 CREATE POLICY notice_reads_delete_own ON public.notice_reads FOR DELETE TO authenticated
   USING (user_id = (SELECT auth.uid()));
+
+-- Close alternate mutation routes: the new compact tables do not need direct
+-- client DML. SELECT remains owner-scoped; service/admin scripts and trigger
+-- owners can still perform controlled backfill and legacy mirrors.
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON
+  public.attendance_bitmaps, public.attendance_subject_map, public.attendance_journal,
+  public.notice_reads_buckets, public.notice_reads_compact FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.campusone_upsert_attendance_session_internal(uuid, text, smallint, text, text, smallint, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.campusone_set_attendance_session(text, smallint, text, text, smallint, text) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.campusone_set_attendance_batch(jsonb) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.campusone_set_attendance_slot(smallint, smallint, smallint, smallint, text) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.campusone_mark_notices_read(text[]) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.campusone_unmark_notice_read(text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.campusone_set_attendance_session(text, smallint, text, text, smallint, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.campusone_set_attendance_batch(jsonb) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.campusone_set_attendance_slot(smallint, smallint, smallint, smallint, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.campusone_mark_notices_read(text[]) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.campusone_unmark_notice_read(text) TO authenticated;
+
+-- For read-only compact data, a restrictive active-profile guard cannot be
+-- bypassed by a permissive own-row policy. The helper runs once per statement.
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['attendance_bitmaps','attendance_subject_map','attendance_journal','notice_reads_buckets','notice_reads_compact'] LOOP
+    EXECUTE format('DROP POLICY IF EXISTS compact_active_user ON public.%I',t);
+    EXECUTE format('CREATE POLICY compact_active_user ON public.%I AS RESTRICTIVE FOR SELECT TO authenticated USING (user_id = (SELECT public.campusone_assert_active_user()))',t);
+  END LOOP;
+END $$;

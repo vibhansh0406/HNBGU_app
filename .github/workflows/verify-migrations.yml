@@ -199,3 +199,4 @@ jobs:
           done
           psql "$DB" -v ON_ERROR_STOP=1 -c "select 1 / case when to_regclass('public.attendance_bitmaps') is not null and to_regclass('public.notice_reads_buckets') is not null and to_regclass('public.ai_telemetry_rollups') is not null then 1 else 0 end;"
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/tests/phase_handover_uuid_receipts.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/tests/phase7_compact_rpc_boundary.sql
