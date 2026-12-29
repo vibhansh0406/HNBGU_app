@@ -77,7 +77,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Button
 import `in`.campusone.app.ui.viewmodel.NoticeSubmission
 import `in`.campusone.app.service.notificationLine
 import `in`.campusone.app.DeviceBudget
@@ -430,14 +429,13 @@ internal fun NoticeBoardContent(
                                 }
                                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     if (canPost) {
-                                        Button(onClick = { posted = false; showComposer = true },
-                                            modifier = Modifier.heightIn(min = 48.dp), shape = C1Radius.control,
-                                            enabled = submission != NoticeSubmission.POSTING) {
-                                            Icon(Icons.Default.Add, null, Modifier.size(18.dp))
-                                            Spacer(Modifier.width(C1Spacing.xs))
-                                            Text(stringResource(if (submission == NoticeSubmission.POSTING)
-                                                R.string.river_sending else R.string.river_add_notice))
-                                        }
+                                        C1Button(
+                                            text = stringResource(if (submission == NoticeSubmission.POSTING)
+                                                R.string.river_sending else R.string.river_add_notice),
+                                            icon = { Icon(Icons.Default.Add, null, Modifier.size(18.dp)) },
+                                            onClick = { posted = false; showComposer = true },
+                                            loading = submission == NoticeSubmission.POSTING
+                                        )
                                     } else C1FreshnessNote(updatedAtMillis = lastSyncedAtMillis,
                                         modifier = Modifier.align(Alignment.CenterVertically))
                                     if (uiState.unreadNoticeCount > 0 && filter != NoticeFilter.SAVED) {

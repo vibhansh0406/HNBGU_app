@@ -249,11 +249,11 @@ fun TimetableScreen(
                             if (scopeLabel.isNotBlank()) Text(scopeLabel, style = type.bodyMedium, color = colors.onSurfaceVariant)
                             if (selectedTab == 0) {
                                 val start = if (dayOffset in 0..6) today else
-                                selectedDate.minusDays(selectedDate.dayOfWeek.value - 1L)
-                            if (dayOffset !in 0..6) TextButton(onClick = { dayOffset = 0 }) {
-                                Text(stringResource(R.string.cal_today))
-                            }
-                            DateRibbon(start, selectedDate, today, Modifier.padding(top = C1Spacing.sm)) {
+                                    selectedDate.minusDays(selectedDate.dayOfWeek.value - 1L)
+                                if (dayOffset !in 0..6) TextButton(onClick = { dayOffset = 0 }) {
+                                    Text(stringResource(R.string.cal_today))
+                                }
+                                DateRibbon(start, selectedDate, today, Modifier.padding(top = C1Spacing.sm)) {
                                     dayOffset = (it.toEpochDay() - today.toEpochDay()).toInt()
                                 }
                             } else {

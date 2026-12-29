@@ -55,50 +55,58 @@ internal fun PageSwitch(
     val haptics = rememberC1Haptics()
     if (index !in labels.indices) return
     val reduced = LocalReducedMotion.current
-    val scrollable = labels.size > 3 || LocalDensity.current.fontScale > 1.3f
-    val scroll = rememberScrollState()
-    val bounds = remember(labels.size, scrollable) { mutableStateMapOf<Int, IntOffset>() }
-    val target = bounds[index]
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    // The pair holds physical pixel edges in the unscrolled row. Intrinsic labels can differ in width.
-    val underline = if (target != null) animateIntOffsetAsState(
-        target, if (reduced) snap() else tween(C1Motion.normalMillis, easing = C1Motion.emphasizedEasing),
-        label = "sectionEdges"
-    ) else null
-
-    LaunchedEffect(target, scroll.viewportSize, scroll.maxValue, reduced, rtl) {
-        if (!scrollable || target == null || scroll.viewportSize == 0) return@LaunchedEffect
-        val goal = sectionScrollTarget(target.x, target.y, scroll.viewportSize, scroll.maxValue, scroll.value, rtl)
-        if (reduced) scroll.scrollTo(goal) else scroll.animateScrollTo(goal, tween(C1Motion.normalMillis))
+    val density = LocalDensity.current
+    val measure = androidx.compose.ui.text.rememberTextMeasurer()
+    val style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
+    val minimumSlot = remember(measure, density, style, labels) {
+        val px = labels.maxOf { measure.measure(it, style = style, softWrap = false).size.width }
+        with(density) { maxOf(48.dp, px.toDp() + C1Spacing.md) }
     }
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val scrollable = labels.size > 3 || minimumSlot * labels.size > maxWidth
+        val scroll = rememberScrollState()
+        val bounds = remember(labels.size, scrollable) { mutableStateMapOf<Int, IntOffset>() }
+        val target = bounds[index]
+        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+        // The pair holds physical pixel edges in the unscrolled row. Intrinsic labels can differ in width.
+        val underline = if (target != null) animateIntOffsetAsState(
+            target, if (reduced) snap() else tween(C1Motion.normalMillis, easing = C1Motion.emphasizedEasing),
+            label = "sectionEdges"
+        ) else null
 
-    Row(modifier.fillMaxWidth().then(if (scrollable) Modifier.horizontalScroll(scroll) else Modifier)
-        .heightIn(min = 52.dp).height(IntrinsicSize.Min).selectableGroup()
-        .drawBehind {
-            val stroke = 1.dp.toPx()
-            val baseline = size.height - stroke / 2
-            drawLine(colors.outlineVariant, Offset(0f, baseline), Offset(size.width, baseline), stroke)
-            underline?.value?.let { edges ->
-                val y = size.height - 1.5.dp.toPx()
-                drawLine(colors.primary, Offset(edges.x.toFloat(), y), Offset(edges.y.toFloat(), y), 3.dp.toPx())
-            }
-        }) {
-        labels.forEachIndexed { i, label ->
-            val active = i == index
-            Box(
-                Modifier.then(if (scrollable) Modifier.widthIn(min = 48.dp) else Modifier.weight(1f))
-                    .fillMaxHeight().onPlaced { coordinates ->
-                        val left = coordinates.positionInParent().x.toInt()
-                        bounds[i] = IntOffset(left, left + coordinates.size.width)
-                    }.selectable(active, role = Role.Tab) {
-                        if (!active) { haptics.tick(); onSelect(i) }
-                    }.padding(horizontal = if (scrollable) C1Spacing.md else C1Spacing.xs,
-                        vertical = C1Spacing.md),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(label, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (active) colors.primary else colors.onSurfaceVariant)
+        LaunchedEffect(target, scroll.viewportSize, scroll.maxValue, reduced, rtl) {
+            if (!scrollable || target == null || scroll.viewportSize == 0) return@LaunchedEffect
+            val goal = sectionScrollTarget(target.x, target.y, scroll.viewportSize, scroll.maxValue, scroll.value, rtl)
+            if (reduced) scroll.scrollTo(goal) else scroll.animateScrollTo(goal, tween(C1Motion.normalMillis))
+        }
+
+        Row(Modifier.fillMaxWidth().then(if (scrollable) Modifier.horizontalScroll(scroll) else Modifier)
+            .heightIn(min = 52.dp).height(IntrinsicSize.Min).selectableGroup()
+            .drawBehind {
+                val stroke = 1.dp.toPx()
+                val baseline = size.height - stroke / 2
+                drawLine(colors.outlineVariant, Offset(0f, baseline), Offset(size.width, baseline), stroke)
+                underline?.value?.let { edges ->
+                    val y = size.height - 1.5.dp.toPx()
+                    drawLine(colors.primary, Offset(edges.x.toFloat(), y), Offset(edges.y.toFloat(), y), 3.dp.toPx())
+                }
+            }) {
+            labels.forEachIndexed { i, label ->
+                val active = i == index
+                Box(
+                    Modifier.then(if (scrollable) Modifier.widthIn(min = 48.dp) else Modifier.weight(1f))
+                        .fillMaxHeight().onPlaced { coordinates ->
+                            val left = coordinates.positionInParent().x.toInt()
+                            bounds[i] = IntOffset(left, left + coordinates.size.width)
+                        }.selectable(active, role = Role.Tab) {
+                            if (!active) { haptics.tick(); onSelect(i) }
+                        }.padding(horizontal = if (scrollable) C1Spacing.md else C1Spacing.xs,
+                            vertical = C1Spacing.md),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(label, textAlign = TextAlign.Center, style = style, maxLines = 1,
+                        color = if (active) colors.primary else colors.onSurfaceVariant)
+                }
             }
         }
     }
@@ -117,8 +125,16 @@ internal fun DateRibbon(
     val haptic = rememberC1Haptics()
     val duration = if (LocalReducedMotion.current) 0 else C1Motion.fastMillis
     val scroll = rememberScrollState()
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val density = LocalDensity.current
+    val dayStyle = MaterialTheme.typography.labelSmall
+    val dayWidth = remember(start, weekday, dayStyle, density, measurer) {
+        val px = (0L..6L).maxOf { measurer.measure(start.plusDays(it).format(weekday),
+            style = dayStyle, softWrap = false).size.width }
+        with(density) { px.toDp() } + C1Spacing.sm
+    }
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        val width = maxOf(48.dp, maxWidth / 7, 42.dp * LocalDensity.current.fontScale)
+        val width = maxOf(dayWidth, 48.dp, maxWidth / 7, 42.dp * density.fontScale)
         val px = with(LocalDensity.current) { width.roundToPx() }
         val visible = with(LocalDensity.current) { maxWidth.roundToPx() }
         LaunchedEffect(selected, start, visible, px, duration, scroll.maxValue) {

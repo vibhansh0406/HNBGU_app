@@ -43,6 +43,9 @@ internal fun NoticeLocalizedContent(
     afterTitle: @Composable () -> Unit = {}
 ) {
     val isHindi = LocalConfiguration.current.locales[0]?.language == "hi"
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var original by remember(title, body, isHindi) { mutableStateOf(false) }
+    var lowSpace by remember(title, body, isHindi) { mutableStateOf(false) }
     var translatedContent by remember(title, body, isHindi) {
         mutableStateOf<Pair<String, String>?>(null)
     }
@@ -83,15 +86,26 @@ internal fun NoticeLocalizedContent(
                 .build()
             val translator = Translation.getClient(options)
             try {
-                translator.downloadModelIfNeeded(
-                    DownloadConditions.Builder().requireWifi().build()
-                ).await()
+                // A previously installed model works offline even when storage is low.
+                // Never start a new model download below the image cache reserve.
+                val hasSpace = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    context.cacheDir.usableSpace > `in`.campusone.app.DeviceBudget.FREE_RESERVE
+                }
+                if (hasSpace) {
+                    translator.downloadModelIfNeeded(
+                        DownloadConditions.Builder().requireWifi().build()
+                    ).await()
+                } else {
+                    lowSpace = true
+                }
                 val translatedTitle = if (title.isBlank()) "" else translator.translate(title).await()
                 val translatedBody = if (body.isBlank()) "" else translator.translate(body).await()
                 translatedContent = translatedTitle to translatedBody
             } finally {
                 translator.close()
             }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             // Translation is an enhancement, never a reason to hide the official notice.
             translatedContent = null
@@ -100,15 +114,14 @@ internal fun NoticeLocalizedContent(
         }
     }
 
-    val translated = translatedContent
+    val translated = if (original) null else translatedContent
     Column(modifier = modifier.fillMaxWidth()) {
-        if (isHindi && translated != null) {
-            Text(
-                text = stringResource(R.string.notice_translation_local),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.secondary,
-                modifier = Modifier.padding(bottom = 8.dp)
-            )
+        if (translatedContent != null) {
+            androidx.compose.material3.TextButton(onClick = { original = !original }) {
+                Text(stringResource(if (original) R.string.river_read_hindi else R.string.river_original))
+            }
+            if (!original) Text(stringResource(R.string.notice_translation_local),
+                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
         } else if (isHindi && isTranslating) {
             Text(
                 text = stringResource(R.string.notice_translation_loading),
@@ -116,6 +129,9 @@ internal fun NoticeLocalizedContent(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 8.dp)
             )
+        } else if (lowSpace) {
+            Text(stringResource(R.string.river_translation_storage), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
         Text(

@@ -766,7 +766,8 @@ private fun ClassCheckInRow(
                 val (paint, ink) = statusColors(status, selected)
                 val fill by animateColorAsState(paint, if (LocalReducedMotion.current) snap()
                     else tween(C1Motion.fastMillis), label = "registerMark")
-                val description = stringResource(R.string.river_class_status, slot.subjectName, labels[i])
+                val description = stringResource(R.string.river_class_status,
+                    slot.subjectName + " " + slot.startTime, labels[i])
                 Row(mod.heightIn(min = C1Height.touch).clip(C1Radius.md).background(fill)
                     .selectable(selected, role = Role.Button) {
                         onSet(AttendanceCheckIn.toggled(occurrence.status, status))
@@ -1371,8 +1372,9 @@ private fun slotTimeLabel(slotId: String): String? {
     return match.groupValues[1] + ":" + match.groupValues[2]
 }
 
+@Composable
 private fun shortDate(date: LocalDate): String =
-    date.format(DateTimeFormatter.ofPattern("EEE, d MMM", Locale.getDefault()))
+    date.format(DateTimeFormatter.ofPattern("EEE, d MMM", androidx.compose.ui.platform.LocalConfiguration.current.locales[0]))
 
 @Composable
 private fun dayLabel(date: LocalDate, today: LocalDate): String = when (date) {

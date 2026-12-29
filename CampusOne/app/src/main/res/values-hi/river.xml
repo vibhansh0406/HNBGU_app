@@ -104,4 +104,7 @@
     <string name="river_find_course">कोर्स खोजें</string>
     <string name="river_show_courses">सभी %1$d कोर्स देखें</string>
     <string name="river_no_course">कोई कोर्स नहीं मिला</string>
+    <string name="river_read_hindi">हिन्दी अनुवाद पढ़ें</string>
+    <string name="river_original">मूल सूचना देखें</string>
+    <string name="river_translation_storage">हिन्दी अनुवाद के लिए स्टोरेज खाली करें</string>
 </resources>

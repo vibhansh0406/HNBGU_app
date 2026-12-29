@@ -1371,7 +1371,7 @@ fun C1Dialog(
     confirmLabel: String?,
     onConfirm: (() -> Unit)? = null,
     confirmIntent: C1ButtonIntent = C1ButtonIntent.PRIMARY,
-    dismissLabel: String? = "Cancel",
+    dismissLabel: String? = stringResource(R.string.action_cancel),
     content: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     confirmHoldMillis: Int? = null
@@ -1524,13 +1524,15 @@ fun C1Button(
 
     val height = C1ButtonHeight(size)
     val padding = C1ButtonPadding(size)
+    // Wide form actions align with their input fields. Inline actions keep a smaller silhouette.
+    val outline = if (fullWidth) C1Radius.control else C1Radius.pill
 
     val m = modifier
         .heightIn(min = height)
         .widthIn(min = 88.dp)
-        .c1FocusRing(C1Radius.pill)
+        .c1FocusRing(outline)
         .pressScale(interactionSource)
-        .then(if (intent == C1ButtonIntent.PRIMARY) Modifier.magneticHover() else Modifier)
+        .then(if (!fullWidth && intent == C1ButtonIntent.PRIMARY) Modifier.magneticHover() else Modifier)
     val buttonModifier = if (fullWidth) m.fillMaxWidth() else m
 
     val reduced = LocalReducedMotion.current
@@ -1585,7 +1587,7 @@ fun C1Button(
             onClick = { if (!loading) onClick() },
             modifier = buttonModifier,
             enabled = enabled && !loading,
-            shape = C1Radius.pill,
+            shape = outline,
             colors = colors,
             border = BorderStroke(C1Border.thin, MaterialTheme.colorScheme.outlineVariant),
             contentPadding = PaddingValues(horizontal = padding, vertical = C1Spacing.md),
@@ -1597,7 +1599,7 @@ fun C1Button(
             onClick = { if (!loading) onClick() },
             modifier = buttonModifier,
             enabled = enabled && !loading,
-            shape = C1Radius.pill,
+            shape = outline,
             colors = colors,
             contentPadding = PaddingValues(horizontal = padding, vertical = C1Spacing.md),
             interactionSource = interactionSource
@@ -1608,7 +1610,7 @@ fun C1Button(
             onClick = { if (!loading) onClick() },
             modifier = buttonModifier,
             enabled = enabled && !loading,
-            shape = C1Radius.pill,
+            shape = outline,
             colors = colors,
             elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
             contentPadding = PaddingValues(horizontal = padding, vertical = C1Spacing.md),
@@ -2039,7 +2041,7 @@ fun C1SearchBar(
             .fillMaxWidth()
             .onFocusChanged { isFocusedState.value = it.isFocused }
             .graphicsLayer {
-                val expand = 0.965f + focusEffect * 0.035f
+                val expand = if (reducedMotion) 1f else 0.985f + focusEffect * 0.015f
                 scaleX = expand
                 transformOrigin = TransformOrigin(0f, 0.5f)
             },
