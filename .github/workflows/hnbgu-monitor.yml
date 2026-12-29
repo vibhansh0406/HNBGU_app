@@ -30,6 +30,10 @@ on:
           - supabase-cron
           - worker-sentinel
         default: manual
+      reason:
+        description: "Why this dispatch was requested (change, heartbeat, manual)."
+        type: string
+        default: "manual"
   schedule:
     # Hourly at minute 17, staggered away from top-of-hour load. Reduced from
     # every 20 minutes after the 25 Dec load review (72 -> 24 runs/day).
@@ -108,8 +112,11 @@ jobs:
           HNBGU_GROQ_MODELS: ${{ vars.HNBGU_GROQ_MODELS }}
           HNBGU_OPENROUTER_MODELS: ${{ vars.HNBGU_OPENROUTER_MODELS }}
           # The Cloudflare Worker sentinel dispatches production runs with origin
-          # worker-sentinel; they use the same freshness/overlap guard as schedule runs.
+          # worker-sentinel; they use the same freshness/overlap guard as schedule
+          # runs. A change dispatch bypasses the 20-minute cadence so a detected
+          # official page update is scanned as soon as the runner is free.
           CAMPUSONE_AUTOMATIC_MONITOR: ${{ github.event_name == 'schedule' || inputs.origin == 'supabase-cron' || inputs.origin == 'worker-sentinel' }}
+          CAMPUSONE_MONITOR_REASON: ${{ inputs.reason }}
         run: python scripts/hnbgu_monitor.py
       - name: Prune class status events and old monitor telemetry
         # Retention: Live Class Board events (90 days) and monitor telemetry

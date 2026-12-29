@@ -15,6 +15,14 @@ class RunGuardTests(unittest.TestCase):
         self.assertTrue(should_start_automatic(run("SUCCESS",20,18),NOW))
         self.assertFalse(should_start_automatic(run("SUCCESS",19,18),NOW))
 
+    def test_change_reason_bypasses_cadence(self):
+        # A Worker-detected change bypasses the 20-minute cadence but still
+        # blocks on an active RUNNING runner.
+        self.assertTrue(should_start_automatic(run("SUCCESS",19,18),NOW, reason="change"))
+        self.assertTrue(should_start_automatic(run("FAILED",5,4),NOW, reason="change"))
+        self.assertFalse(should_start_automatic(run("RUNNING",75,1),NOW, reason="change"))
+        self.assertTrue(should_start_automatic(run("RUNNING",100,91),NOW, reason="change"))
+
     def test_active_or_stale_runner(self):
         self.assertFalse(should_start_automatic(run("RUNNING",75,1),NOW))
         self.assertTrue(should_start_automatic(run("RUNNING",100,91),NOW))

@@ -5,13 +5,17 @@ CADENCE_MS = 20 * 60 * 1000
 ACTIVE_HEARTBEAT_MS = 90 * 60 * 1000
 
 
-def should_start_automatic(latest: dict | None, now_ms: int) -> bool:
+def should_start_automatic(latest: dict | None, now_ms: int, reason: str = "auto") -> bool:
     if latest is None:
         return True
     started = int(latest["started_at"])
     heartbeat = int(latest["heartbeat_at"])
     if latest["status"] == "RUNNING" and heartbeat > now_ms - ACTIVE_HEARTBEAT_MS:
         return False
+    if reason == "change":
+        # A Worker-detected change bypasses the 20-minute cadence: scan as soon
+        # as the runner is free. Active runs still block.
+        return True
     return started <= now_ms - CADENCE_MS
 
 

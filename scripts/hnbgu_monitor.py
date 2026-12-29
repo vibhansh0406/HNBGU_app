@@ -2128,7 +2128,8 @@ def run() -> int:
         return 0
     if not dry_run and os.environ.get("CAMPUSONE_AUTOMATIC_MONITOR", "").lower() == "true":
         latest = latest_production_run(SESSION, api_url, supabase_headers(service_key))
-        if not should_start_automatic(latest, monitor_now_ms()):
+        monitor_reason = os.environ.get("CAMPUSONE_MONITOR_REASON", "auto")
+        if not should_start_automatic(latest, monitor_now_ms(), reason=monitor_reason):
             try:
                 dispatch_pending_notifications(api_url, service_key)
             except Exception as exc:
