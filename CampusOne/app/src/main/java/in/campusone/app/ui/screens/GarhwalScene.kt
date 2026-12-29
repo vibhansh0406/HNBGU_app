@@ -158,8 +158,8 @@ private fun DrawScope.drawSky(t: Float, portrait: Boolean, night: Boolean, wing:
         val lift = span * (.41f + flap * .5f)
         wing.reset()
         wing.moveTo(bx - span, by - lift)
-        wing.quadraticBezierTo(bx - span * .3f, by - lift - 1f, bx, by)
-        wing.quadraticBezierTo(bx + span * .4f, by - lift - 2f, bx + span, by - lift - 1f)
+        wing.quadraticTo(bx - span * .3f, by - lift - 1f, bx, by)
+        wing.quadraticTo(bx + span * .4f, by - lift - 2f, bx + span, by - lift - 1f)
         drawPath(wing, ink, style = feather)
     }
 }

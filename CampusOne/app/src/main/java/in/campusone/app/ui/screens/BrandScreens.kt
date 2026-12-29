@@ -78,8 +78,11 @@ fun BrandSignIn(
 
     BoxWithConstraints(Modifier.fillMaxSize().c1ScreenBackground(), contentAlignment = Alignment.Center) {
         val sideBySide = maxWidth >= 720.dp || (maxWidth >= 560.dp && maxWidth > maxHeight * 1.3f)
-        val compact = maxHeight < 620.dp || maxWidth < 350.dp || LocalDensity.current.fontScale > 1.15f
-        val portrait = !sideBySide && maxHeight >= maxWidth * 1.72f && !compact
+        val typeScale = LocalDensity.current.fontScale
+        val compact = maxHeight < 680.dp || maxWidth < 350.dp || typeScale > 1.15f
+        // The compact text style also works with the tall illustration at larger font sizes.
+        val portrait = !sideBySide && maxHeight >= 610.dp && maxHeight >= maxWidth * 1.66f && typeScale <= 1.45f
+        val titleInset = if (sideBySide) 0.dp else ((maxHeight - 680.dp) * .30f).coerceIn(0.dp, C1Spacing.xxxxxx)
         val gap = if (compact) C1Spacing.md else C1Spacing.xl
         val title = stringResource(R.string.river_intro)
         val identity: @Composable () -> Unit = {
@@ -101,7 +104,7 @@ fun BrandSignIn(
                             }, tint = colors.onSurfaceVariant)
                     }
                 }
-                Column(Modifier.semantics(mergeDescendants = true) { heading() }) {
+                Column(Modifier.padding(top = titleInset).semantics(mergeDescendants = true) { heading() }) {
                     title.lines().forEachIndexed { index, line ->
                         Box(Modifier.clipToBounds()) {
                             Text(line, modifier = Modifier.graphicsLayer {
