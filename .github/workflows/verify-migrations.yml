@@ -244,3 +244,15 @@ jobs:
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261230040000_phase9_6_calendar_fingerprint.sql
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261230040000_phase9_6_calendar_fingerprint.sql
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/tests/phase9_6_calendar_fingerprint.sql
+
+      - name: Verify Phase 10 attendance backfill batch retries and parity
+        run: |
+          set -euo pipefail
+          DB="postgresql://postgres:postgres@127.0.0.1:55322/postgres"
+          psql "$DB" -X -v ON_ERROR_STOP=1 -f supabase/tests/phase10_attendance_backfill_batches.sql
+          result="$(psql "$DB" -X -tA -v ON_ERROR_STOP=1 -f supabase/scripts/attendance_parity_check.sql)"
+          echo "$result"
+          IFS='|' read -r legacy decoded missing extra rest <<< "$result"
+          test "$legacy" = "$decoded"
+          test "$missing" = 0
+          test "$extra" = 0
