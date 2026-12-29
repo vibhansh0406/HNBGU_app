@@ -744,8 +744,35 @@ class SupabaseSyncRepository @Inject constructor(
         withContext(Dispatchers.IO) {
             val cache = context.getSharedPreferences("notice_manifest_v1", Context.MODE_PRIVATE)
             val scope = "$uid:$section"
-            val old: Map<String, *> = if (cache.getString("scope", null) == scope) cache.all else emptyMap<String, Any>()
-            val known = old.keys.filter { it.length == 64 }.associateWith { true }
+            val scopeMatches = cache.getString("scope", null) == scope
+            val old: Map<String, *> = if (scopeMatches) cache.all else emptyMap<String, Any>()
+            val oldByFull = old.entries
+                .mapNotNull { (k, v) -> if (k.length == 64 && v is String) k to v else null }
+                .toMap()
+            val oldByPrefix = oldByFull.entries.associate { (k, v) -> k.take(16) to (k to v) }
+            val savedHash = if (scopeMatches) cache.getString("manifest_hash", null)?.takeIf { it.length == 64 } else null
+            val savedOrder = if (scopeMatches) {
+                runCatching {
+                    val arr = org.json.JSONArray(cache.getString("manifest_order", "[]"))
+                    (0 until arr.length()).map { arr.getString(it) }
+                }.getOrNull()
+            } else null
+
+            // Fast path: lightweight manifest v2 (92-byte zero-change response, 16-char prefix deltas)
+            val v2Result = loadNoticeManifestV2(
+                cache = cache,
+                scope = scope,
+                uid = uid,
+                section = section,
+                oldByFull = oldByFull,
+                oldByPrefix = oldByPrefix,
+                savedHash = savedHash,
+                savedOrder = savedOrder
+            )
+            if (v2Result != null) return@withContext v2Result
+
+            // Backward-compatible fallback: legacy 2-arg campusone_notice_manifest RPC
+            val known = oldByFull.keys.associateWith { true }
             val response = supabaseClient.rpc("campusone_notice_manifest",
                 mapOf("p_section" to section, "p_known" to known))
             if (!response.isSuccess) return@withContext null
@@ -754,25 +781,99 @@ class SupabaseSyncRepository @Inject constructor(
             val edit = cache.edit().clear().putString("scope", scope)
             val digest = java.security.MessageDigest.getInstance("SHA-256")
             val result = ArrayList<Map<String, Any>>(rows.length())
+            val orderArr = org.json.JSONArray()
             for (i in 0 until rows.length()) {
                 val row = rows.getJSONObject(i)
                 val key = row.getString("k")
-                val payload = if (row.has("v")) row.getString("v") else old[key] as? String
+                val payload = if (row.has("v")) row.getString("v") else oldByFull[key]
                 if (payload == null) return@withContext null
-                val hash = java.math.BigInteger(1, digest.digest(payload.toByteArray(Charsets.UTF_8)))
-                    .toString(16).padStart(64, '0')
+                val hash = sha256Hex(digest, payload)
                 if (hash != key) {
                     cache.edit().clear().apply()
                     return@withContext null
                 }
                 edit.putString(key, payload)
+                orderArr.put(key)
                 @Suppress("UNCHECKED_CAST")
                 result.add(noticeJson(org.json.JSONObject(payload)) as Map<String, Any>)
             }
             if (uid != currentUserId) return@withContext null
-            edit.apply()
+            edit.putString("manifest_order", orderArr.toString()).apply()
             result
         }
+
+    private suspend fun loadNoticeManifestV2(
+        cache: android.content.SharedPreferences,
+        scope: String,
+        uid: String,
+        section: String,
+        oldByFull: Map<String, String>,
+        oldByPrefix: Map<String, Pair<String, String>>,
+        savedHash: String?,
+        savedOrder: List<String>?
+    ): List<Map<String, Any>>? {
+        val knownPrefixes = oldByFull.keys.associate { it.take(16) to true }
+        val params = mutableMapOf<String, Any>(
+            "p_section" to section,
+            "p_known" to knownPrefixes
+        )
+        if (savedHash != null && savedOrder != null) {
+            params["p_manifest_hash"] = savedHash
+        }
+        val response = supabaseClient.rpc("campusone_notice_manifest_v2", params)
+        if (!response.isSuccess) return null
+        val data = response.data as? Map<*, *> ?: return null
+        val serverHash = data["m"] as? String ?: return null
+        if (serverHash.length != 64) return null
+
+        if (data["unchanged"] == true) {
+            if (savedHash == null || savedHash != serverHash || savedOrder == null) return null
+            if (uid != currentUserId) return null
+            val cachedRows = ArrayList<Map<String, Any>>(savedOrder.size)
+            for (key in savedOrder) {
+                val payload = oldByFull[key] ?: return null
+                @Suppress("UNCHECKED_CAST")
+                cachedRows.add(noticeJson(org.json.JSONObject(payload)) as Map<String, Any>)
+            }
+            return cachedRows
+        }
+
+        val rows = data["rows"] as? org.json.JSONArray ?: return null
+        val edit = cache.edit().clear().putString("scope", scope).putString("manifest_hash", serverHash)
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        val result = ArrayList<Map<String, Any>>(rows.length())
+        val orderArr = org.json.JSONArray()
+        for (i in 0 until rows.length()) {
+            val item = rows.get(i)
+            val pair: Pair<String, String> = when (item) {
+                is String -> oldByPrefix[item] ?: return null
+                is org.json.JSONObject -> {
+                    val key = item.getString("k")
+                    val payload = item.optString("v", "").takeIf { item.has("v") } ?: oldByFull[key] ?: return null
+                    key to payload
+                }
+                else -> return null
+            }
+            val (key, payload) = pair
+            if (sha256Hex(digest, payload) != key) {
+                cache.edit().clear().apply()
+                return null
+            }
+            edit.putString(key, payload)
+            orderArr.put(key)
+            @Suppress("UNCHECKED_CAST")
+            result.add(noticeJson(org.json.JSONObject(payload)) as Map<String, Any>)
+        }
+        if (uid != currentUserId) return null
+        edit.putString("manifest_order", orderArr.toString()).apply()
+        return result
+    }
+
+    private fun sha256Hex(digest: java.security.MessageDigest, payload: String): String {
+        digest.reset()
+        return java.math.BigInteger(1, digest.digest(payload.toByteArray(Charsets.UTF_8)))
+            .toString(16).padStart(64, '0')
+    }
 
     private fun noticeJson(value: Any?): Any? = when (value) {
         null, org.json.JSONObject.NULL -> null
