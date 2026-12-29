@@ -1,3 +1,4 @@
+import hnbgu_source_fetch
 import unittest
 from unittest.mock import Mock
 
@@ -123,3 +124,20 @@ class SourceFetchTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PdfIntegrityTests(unittest.TestCase):
+    def test_verify_pdf_integrity_accepts_valid_pdf(self):
+        sample = b"%PDF-1.4\n" + (b"0" * 200) + b"\n%%EOF\n"
+        ok, reason = hnbgu_source_fetch.verify_pdf_integrity(sample)
+        self.assertTrue(ok)
+        self.assertEqual(reason, "ok")
+
+    def test_verify_pdf_integrity_rejects_html_and_truncated_pdf(self):
+        ok_html, reason_html = hnbgu_source_fetch.verify_pdf_integrity(b"<!DOCTYPE html><html>" + b"x" * 200 + b"</html>")
+        self.assertFalse(ok_html)
+        self.assertIn("HTML", reason_html)
+
+        ok_trunc, reason_trunc = hnbgu_source_fetch.verify_pdf_integrity(b"%PDF-1.7\n" + b"x" * 200)
+        self.assertFalse(ok_trunc)
+        self.assertIn("EOF", reason_trunc)

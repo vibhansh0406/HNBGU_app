@@ -1,0 +1,272 @@
+{
+  "100": {
+    "a_single_array": {
+      "total_bytes": 65536,
+      "heap_bytes": 8192,
+      "index_bytes": 16384,
+      "toast_bytes": 8192,
+      "read_ms": 20.2,
+      "payload_bytes": 2716,
+      "write_ms_per_op": 0.76,
+      "wal_bytes_per_op": 734.7,
+      "dead_tuples_after_30_ops": 30,
+      "conc_8w_wall_ms": 102.42,
+      "conc_8w_max_ms": 99.65
+    },
+    "b_chunked_array": {
+      "total_bytes": 65536,
+      "heap_bytes": 8192,
+      "index_bytes": 16384,
+      "toast_bytes": 8192,
+      "read_ms": 20.74,
+      "payload_bytes": 3841,
+      "write_ms_per_op": 0.79,
+      "wal_bytes_per_op": 307.2,
+      "dead_tuples_after_30_ops": 25,
+      "conc_8w_wall_ms": 100.04,
+      "conc_8w_max_ms": 91.2
+    },
+    "c_compact_rel": {
+      "total_bytes": 57344,
+      "heap_bytes": 8192,
+      "index_bytes": 16384,
+      "toast_bytes": 0,
+      "read_ms": 20.01,
+      "payload_bytes": 392,
+      "write_ms_per_op": 0.71,
+      "wal_bytes_per_op": 184.8,
+      "dead_tuples_after_30_ops": 5,
+      "conc_8w_wall_ms": 98.26,
+      "conc_8w_max_ms": 89.79
+    },
+    "d_bitmap_blocks": {
+      "total_bytes": 65536,
+      "heap_bytes": 8192,
+      "index_bytes": 16384,
+      "toast_bytes": 8192,
+      "read_ms": 21.18,
+      "payload_bytes": 200,
+      "write_ms_per_op": 0.75,
+      "wal_bytes_per_op": 129.3,
+      "dead_tuples_after_30_ops": 30,
+      "conc_8w_wall_ms": 100.71,
+      "conc_8w_max_ms": 89.25
+    }
+  },
+  "1000": {
+    "a_single_array": {
+      "total_bytes": 114688,
+      "heap_bytes": 8192,
+      "index_bytes": 16384,
+      "toast_bytes": 57344,
+      "read_ms": 20.35,
+      "payload_bytes": 27016,
+      "write_ms_per_op": 0.94,
+      "wal_bytes_per_op": 5129.6,
+      "dead_tuples_after_30_ops": 30,
+      "conc_8w_wall_ms": 104.43,
+      "conc_8w_max_ms": 93.82
+    },
+    "b_chunked_array": {
+      "total_bytes": 98304,
+      "heap_bytes": 40960,
+      "index_bytes": 16384,
+      "toast_bytes": 8192,
+      "read_ms": 20.31,
+      "payload_bytes": 28462,
+      "write_ms_per_op": 0.76,
+      "wal_bytes_per_op": 728.3,
+      "dead_tuples_after_30_ops": 30,
+      "conc_8w_wall_ms": 99.82,
+      "conc_8w_max_ms": 88.76
+    },
+    "c_compact_rel": {
+      "total_bytes": 147456,
+      "heap_bytes": 57344,
+      "index_bytes": 57344,
+      "toast_bytes": 0,
+      "read_ms": 20.28,
+      "payload_bytes": 4893,
+      "write_ms_per_op": 0.71,
+      "wal_bytes_per_op": 184.8,
+      "dead_tuples_after_30_ops": 5,
+      "conc_8w_wall_ms": 93.84,
+      "conc_8w_max_ms": 87.25
+    },
+    "d_bitmap_blocks": {
+      "total_bytes": 65536,
+      "heap_bytes": 8192,
+      "index_bytes": 16384,
+      "toast_bytes": 8192,
+      "read_ms": 20.13,
+      "payload_bytes": 200,
+      "write_ms_per_op": 0.77,
+      "wal_bytes_per_op": 137.3,
+      "dead_tuples_after_30_ops": 29,
+      "conc_8w_wall_ms": 98.33,
+      "conc_8w_max_ms": 92.86
+    }
+  },
+  "5000": {
+    "a_single_array": {
+      "total_bytes": 131072,
+      "heap_bytes": 8192,
+      "index_bytes": 16384,
+      "toast_bytes": 73728,
+      "read_ms": 21.98,
+      "payload_bytes": 135016,
+      "write_ms_per_op": 1.72,
+      "wal_bytes_per_op": 24138.4,
+      "dead_tuples_after_30_ops": 30,
+      "conc_8w_wall_ms": 110.3,
+      "conc_8w_max_ms": 107.25
+    },
+    "b_chunked_array": {
+      "total_bytes": 106496,
+      "heap_bytes": 49152,
+      "index_bytes": 16384,
+      "toast_bytes": 8192,
+      "read_ms": 22.38,
+      "payload_bytes": 136462,
+      "write_ms_per_op": 0.76,
+      "wal_bytes_per_op": 909.3,
+      "dead_tuples_after_30_ops": 30,
+      "conc_8w_wall_ms": 98.52,
+      "conc_8w_max_ms": 91.23
+    },
+    "c_compact_rel": {
+      "total_bytes": 516096,
+      "heap_bytes": 262144,
+      "index_bytes": 221184,
+      "toast_bytes": 0,
+      "read_ms": 21.09,
+      "payload_bytes": 28893,
+      "write_ms_per_op": 0.71,
+      "wal_bytes_per_op": 184.0,
+      "dead_tuples_after_30_ops": 5,
+      "conc_8w_wall_ms": 92.96,
+      "conc_8w_max_ms": 88.52
+    },
+    "d_bitmap_blocks": {
+      "total_bytes": 65536,
+      "heap_bytes": 8192,
+      "index_bytes": 16384,
+      "toast_bytes": 8192,
+      "read_ms": 20.62,
+      "payload_bytes": 1000,
+      "write_ms_per_op": 0.76,
+      "wal_bytes_per_op": 137.3,
+      "dead_tuples_after_30_ops": 29,
+      "conc_8w_wall_ms": 99.33,
+      "conc_8w_max_ms": 96.14
+    }
+  },
+  "10000": {
+    "a_single_array": {
+      "total_bytes": 155648,
+      "heap_bytes": 8192,
+      "index_bytes": 16384,
+      "toast_bytes": 98304,
+      "read_ms": 22.95,
+      "payload_bytes": 270016,
+      "write_ms_per_op": 2.86,
+      "wal_bytes_per_op": 48106.9,
+      "dead_tuples_after_30_ops": 30,
+      "conc_8w_wall_ms": 133.08,
+      "conc_8w_max_ms": 128.58
+    },
+    "b_chunked_array": {
+      "total_bytes": 122880,
+      "heap_bytes": 65536,
+      "index_bytes": 16384,
+      "toast_bytes": 8192,
+      "read_ms": 23.63,
+      "payload_bytes": 271462,
+      "write_ms_per_op": 0.79,
+      "wal_bytes_per_op": 1199.5,
+      "dead_tuples_after_30_ops": 30,
+      "conc_8w_wall_ms": 98.67,
+      "conc_8w_max_ms": 96.19
+    },
+    "c_compact_rel": {
+      "total_bytes": 983040,
+      "heap_bytes": 524288,
+      "index_bytes": 425984,
+      "toast_bytes": 0,
+      "read_ms": 21.2,
+      "payload_bytes": 58894,
+      "write_ms_per_op": 0.69,
+      "wal_bytes_per_op": 184.0,
+      "dead_tuples_after_30_ops": 5,
+      "conc_8w_wall_ms": 94.7,
+      "conc_8w_max_ms": 84.42
+    },
+    "d_bitmap_blocks": {
+      "total_bytes": 65536,
+      "heap_bytes": 8192,
+      "index_bytes": 16384,
+      "toast_bytes": 8192,
+      "read_ms": 20.09,
+      "payload_bytes": 2000,
+      "write_ms_per_op": 0.72,
+      "wal_bytes_per_op": 129.3,
+      "dead_tuples_after_30_ops": 30,
+      "conc_8w_wall_ms": 100.78,
+      "conc_8w_max_ms": 93.39
+    }
+  },
+  "50000": {
+    "a_single_array": {
+      "total_bytes": 335872,
+      "heap_bytes": 8192,
+      "index_bytes": 16384,
+      "toast_bytes": 278528,
+      "read_ms": 31.88,
+      "payload_bytes": 1350016,
+      "write_ms_per_op": 11.2,
+      "wal_bytes_per_op": 239452.0,
+      "dead_tuples_after_30_ops": 30,
+      "conc_8w_wall_ms": 257.91,
+      "conc_8w_max_ms": 253.22
+    },
+    "b_chunked_array": {
+      "total_bytes": 458752,
+      "heap_bytes": 8192,
+      "index_bytes": 16384,
+      "toast_bytes": 401408,
+      "read_ms": 33.07,
+      "payload_bytes": 1351462,
+      "write_ms_per_op": 1.0,
+      "wal_bytes_per_op": 5157.1,
+      "dead_tuples_after_30_ops": 30,
+      "conc_8w_wall_ms": 106.63,
+      "conc_8w_max_ms": 100.99
+    },
+    "c_compact_rel": {
+      "total_bytes": 4702208,
+      "heap_bytes": 2613248,
+      "index_bytes": 2056192,
+      "toast_bytes": 0,
+      "read_ms": 26.85,
+      "payload_bytes": 338894,
+      "write_ms_per_op": 0.75,
+      "wal_bytes_per_op": 184.8,
+      "dead_tuples_after_30_ops": 5,
+      "conc_8w_wall_ms": 93.42,
+      "conc_8w_max_ms": 86.46
+    },
+    "d_bitmap_blocks": {
+      "total_bytes": 73728,
+      "heap_bytes": 16384,
+      "index_bytes": 16384,
+      "toast_bytes": 8192,
+      "read_ms": 20.76,
+      "payload_bytes": 9839,
+      "write_ms_per_op": 0.77,
+      "wal_bytes_per_op": 139.5,
+      "dead_tuples_after_30_ops": 30,
+      "conc_8w_wall_ms": 103.04,
+      "conc_8w_max_ms": 96.82
+    }
+  }
+}

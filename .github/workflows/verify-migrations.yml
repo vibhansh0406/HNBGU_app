@@ -179,3 +179,24 @@ jobs:
           DB="postgresql://postgres:postgres@127.0.0.1:55322/postgres"
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261221000100_owner_overview.sql
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/tests/owner_overview.sql
+
+      - name: Restore prerequisites omitted by historical schema snapshot
+        run: |
+          set -euo pipefail
+          DB="postgresql://postgres:postgres@127.0.0.1:55322/postgres"
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/tests/phase_handover_legacy_fixture.sql
+          for f in supabase/migrations/20261221000200_*.sql supabase/migrations/20261221000300_*.sql supabase/migrations/20261224150000_*.sql supabase/migrations/20261229060000_*.sql; do
+            psql "$DB" -v ON_ERROR_STOP=1 -f "$f"
+          done
+
+      - name: Apply cumulative Phase 3–8 migrations to the isolated database
+        run: |
+          set -euo pipefail
+          DB="postgresql://postgres:postgres@127.0.0.1:55322/postgres"
+          for f in supabase/migrations/20261229{183000,190000,200000,210000,220000,230000}_*.sql; do
+            echo "Applying $f"
+            psql "$DB" -v ON_ERROR_STOP=1 -f "$f"
+          done
+          psql "$DB" -v ON_ERROR_STOP=1 -c "select 1 / case when to_regclass('public.attendance_bitmaps') is not null and to_regclass('public.notice_reads_buckets') is not null and to_regclass('public.ai_telemetry_rollups') is not null then 1 else 0 end;"
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/tests/phase_handover_uuid_receipts.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/tests/phase7_compact_rpc_boundary.sql

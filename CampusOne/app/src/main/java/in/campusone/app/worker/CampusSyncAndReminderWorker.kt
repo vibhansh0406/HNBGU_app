@@ -35,6 +35,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import java.time.LocalDateTime
 import java.util.concurrent.TimeUnit
+import kotlin.random.Random
 
 @HiltWorker
 class CampusSyncAndReminderWorker @AssistedInject constructor(
@@ -176,8 +177,10 @@ class CampusSyncAndReminderWorker @AssistedInject constructor(
         val archiveCutoff = nowMillis - CampusLifeEngine.AUTO_ARCHIVE_WINDOW_MILLIS
         campusLifeDao.autoArchiveOldLostFound(archiveCutoff)
 
-        // Keep reminders and local cleanup available offline. Only sync waits for network.
-        CampusConnectedSyncWorker.enqueue(appContext)
+        // Keep reminders and local cleanup available offline.
+        // Throttle & jitter background network sync (>= 20m interval + 5..45s jitter)
+        // so the 15-minute local reminder loop never causes a periodic sync storm.
+        CampusConnectedSyncWorker.enqueueIfDue(appContext)
         return Result.success()
     }
 
@@ -255,13 +258,29 @@ class CampusConnectedSyncWorker @AssistedInject constructor(
 
     companion object {
         private const val WORK_NAME = "campusone_connected_periodic_sync"
+        private const val PREFS_NAME = "campusone_connected_sync_throttle"
+        private const val KEY_LAST_ENQUEUE = "last_enqueue_ms"
+        private const val MIN_ENQUEUE_INTERVAL_MS = 20 * 60_000L
+        private const val MIN_JITTER_MS = 5_000L
+        private const val MAX_JITTER_MS = 45_000L
 
-        fun enqueue(context: Context) {
-            val request = OneTimeWorkRequestBuilder<CampusConnectedSyncWorker>()
+        fun enqueueIfDue(context: Context) {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val now = System.currentTimeMillis()
+            val last = prefs.getLong(KEY_LAST_ENQUEUE, 0L)
+            if (last > 0L && (now - last) in 0L until MIN_ENQUEUE_INTERVAL_MS) return
+            prefs.edit().putLong(KEY_LAST_ENQUEUE, now).apply()
+            enqueue(context, jitterMs = Random.nextLong(MIN_JITTER_MS, MAX_JITTER_MS + 1L))
+        }
+
+        fun enqueue(context: Context, jitterMs: Long = 0L) {
+            val builder = OneTimeWorkRequestBuilder<CampusConnectedSyncWorker>()
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
-                .build()
-            WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.KEEP, request)
+            if (jitterMs > 0L) {
+                builder.setInitialDelay(jitterMs, TimeUnit.MILLISECONDS)
+            }
+            WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.KEEP, builder.build())
         }
     }
 }

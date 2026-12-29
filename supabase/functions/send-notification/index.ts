@@ -194,22 +194,36 @@ async function sendFcmMessage(
       },
     };
 
-    const response = await fetch(
-      `https://fcm.googleapis.com/v1/projects/${FCM_PROJECT_ID}/messages:send`,
-      {
-        method: "POST",
-        headers: {
-          "Authorization": `Bearer ${accessToken}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(message),
-      }
-    );
+    const maxAttempts = 3;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const response = await fetch(
+        `https://fcm.googleapis.com/v1/projects/${FCM_PROJECT_ID}/messages:send`,
+        {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${accessToken}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(message),
+        }
+      );
 
-    if (!response.ok) {
-      // Log the FCM error body (never the registration token) so invalid
-      // credentials, disabled APIs and stale device tokens are distinguishable.
+      if (response.ok) {
+        return { delivered: true, unregistered: false };
+      }
+
       const errorText = await response.text();
+      // Bounded exponential backoff with jitter for transient FCM 429 / 503 throttling
+      if ((response.status === 429 || response.status === 503 || response.status === 500) && attempt < maxAttempts - 1) {
+        const retryAfterSec = Number(response.headers.get("Retry-After"));
+        const baseDelayMs = Number.isFinite(retryAfterSec) && retryAfterSec > 0
+          ? Math.min(retryAfterSec * 1000, 4000)
+          : Math.min(250 * (2 ** attempt), 2000);
+        const jitterMs = Math.floor(Math.random() * 200);
+        await new Promise((resolve) => setTimeout(resolve, baseDelayMs + jitterMs));
+        continue;
+      }
+
       let errorPayload: Record<string, any> = {};
       try {
         const parsed = JSON.parse(errorText);
@@ -228,7 +242,7 @@ async function sendFcmMessage(
       }
       return { delivered: false, unregistered };
     }
-    return { delivered: true, unregistered: false };
+    return { delivered: false, unregistered: false };
   } catch (error) {
     console.error("FCM send error:", error);
     return { delivered: false, unregistered: false };

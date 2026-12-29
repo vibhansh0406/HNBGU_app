@@ -1,0 +1,21 @@
+{
+  "name": "campusone-public-cache-worker",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-29",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "kv_namespaces": [
+    {
+      "binding": "PUBLIC_CACHE",
+      // Replace with the deployed namespace ID from Cloudflare Dashboard before deploy
+      "id": "REPLACE_WITH_CAMPUSONE_PUBLIC_CACHE_KV_ID"
+    }
+  ],
+  "vars": {
+    "SUPABASE_URL": "https://eorgwoncslexxzauziwi.supabase.co",
+    "PUBLIC_TTL_SECONDS": "300"
+  }
+  // Secrets to configure in Cloudflare Dashboard / wrangler secret put (NEVER commit):
+  // - SUPABASE_ANON_KEY (public read-only key; RLS still enforced at origin)
+  // - CACHE_INVALIDATE_KEY (random >=32-byte key used by hnbgu-monitor.yml after publish)
+}

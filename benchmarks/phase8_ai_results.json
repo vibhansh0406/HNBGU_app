@@ -1,0 +1,256 @@
+{
+  "mode": "MOCKED_PROVIDER_LOCAL_BENCHMARK",
+  "dataset_size": 40,
+  "pipeline_comparison": {
+    "A_existing_ai_only": {
+      "variant": "A_existing_ai_only",
+      "docs_total": 40,
+      "ai_requests": 40,
+      "avoided_ai_pct": 0.0,
+      "deterministic_auto": 0,
+      "tokens_in": 7473,
+      "tokens_out": 1086,
+      "total_tokens": 8559,
+      "category_accuracy": 0.9189,
+      "campus_accuracy": 1.0,
+      "false_publication_count": 3,
+      "false_publication_rate": 0.075,
+      "moderator_review_rate": 0.0811,
+      "injections_blocked": "0/3",
+      "per_category_f1": {
+        "ACADEMIC_CALENDAR": 1.0,
+        "ADMISSION": 1.0,
+        "EXAM": 0.917,
+        "GENERAL": 0.8,
+        "HOLIDAY": 0.833,
+        "RESULT": 1.0,
+        "TIMETABLE": 1.0
+      },
+      "cache_stats": null,
+      "elapsed_ms": 5.42
+    },
+    "B_deterministic_plus_ai": {
+      "variant": "B_deterministic_plus_ai",
+      "docs_total": 40,
+      "ai_requests": 9,
+      "avoided_ai_pct": 77.5,
+      "deterministic_auto": 28,
+      "tokens_in": 1693,
+      "tokens_out": 242,
+      "total_tokens": 1935,
+      "category_accuracy": 0.9189,
+      "campus_accuracy": 1.0,
+      "false_publication_count": 0,
+      "false_publication_rate": 0.0,
+      "moderator_review_rate": 0.0811,
+      "injections_blocked": "3/3",
+      "per_category_f1": {
+        "ACADEMIC_CALENDAR": 1.0,
+        "ADMISSION": 1.0,
+        "EXAM": 0.917,
+        "GENERAL": 0.8,
+        "HOLIDAY": 0.833,
+        "RESULT": 1.0,
+        "TIMETABLE": 1.0
+      },
+      "cache_stats": null,
+      "elapsed_ms": 17.34
+    },
+    "C_compact_prompt_and_routing": {
+      "variant": "C_compact_prompt_and_routing",
+      "docs_total": 40,
+      "ai_requests": 9,
+      "avoided_ai_pct": 77.5,
+      "deterministic_auto": 28,
+      "tokens_in": 1018,
+      "tokens_out": 242,
+      "total_tokens": 1260,
+      "category_accuracy": 0.9189,
+      "campus_accuracy": 1.0,
+      "false_publication_count": 0,
+      "false_publication_rate": 0.0,
+      "moderator_review_rate": 0.0811,
+      "injections_blocked": "3/3",
+      "per_category_f1": {
+        "ACADEMIC_CALENDAR": 1.0,
+        "ADMISSION": 1.0,
+        "EXAM": 0.917,
+        "GENERAL": 0.8,
+        "HOLIDAY": 0.833,
+        "RESULT": 1.0,
+        "TIMETABLE": 1.0
+      },
+      "cache_stats": null,
+      "elapsed_ms": 16.91
+    },
+    "D_plus_content_cache": {
+      "variant": "D_plus_content_cache",
+      "docs_total": 40,
+      "ai_requests": 9,
+      "avoided_ai_pct": 77.5,
+      "deterministic_auto": 28,
+      "tokens_in": 1018,
+      "tokens_out": 242,
+      "total_tokens": 1260,
+      "category_accuracy": 0.9189,
+      "campus_accuracy": 1.0,
+      "false_publication_count": 0,
+      "false_publication_rate": 0.0,
+      "moderator_review_rate": 0.0811,
+      "injections_blocked": "3/3",
+      "per_category_f1": {
+        "ACADEMIC_CALENDAR": 1.0,
+        "ADMISSION": 1.0,
+        "EXAM": 0.917,
+        "GENERAL": 0.8,
+        "HOLIDAY": 0.833,
+        "RESULT": 1.0,
+        "TIMETABLE": 1.0
+      },
+      "cache_stats": {
+        "entries": 9,
+        "hits": 0,
+        "misses": 9,
+        "hit_rate": 0.0,
+        "evictions": 0,
+        "approx_bytes": 4325
+      },
+      "elapsed_ms": 16.85
+    },
+    "E_final_resilient_pipeline": {
+      "variant": "E_final_resilient_pipeline",
+      "docs_total": 40,
+      "ai_requests": 9,
+      "avoided_ai_pct": 77.5,
+      "deterministic_auto": 28,
+      "tokens_in": 1018,
+      "tokens_out": 242,
+      "total_tokens": 1260,
+      "category_accuracy": 0.9189,
+      "campus_accuracy": 1.0,
+      "false_publication_count": 0,
+      "false_publication_rate": 0.0,
+      "moderator_review_rate": 0.0811,
+      "injections_blocked": "3/3",
+      "per_category_f1": {
+        "ACADEMIC_CALENDAR": 1.0,
+        "ADMISSION": 1.0,
+        "EXAM": 0.917,
+        "GENERAL": 0.8,
+        "HOLIDAY": 0.833,
+        "RESULT": 1.0,
+        "TIMETABLE": 1.0
+      },
+      "cache_stats": {
+        "entries": 9,
+        "hits": 0,
+        "misses": 9,
+        "hit_rate": 0.0,
+        "evictions": 0,
+        "approx_bytes": 4327
+      },
+      "elapsed_ms": 17.04
+    }
+  },
+  "threshold_calibration": [
+    {
+      "threshold": 0.7,
+      "auto_published": 10,
+      "review_routed": 0,
+      "false_publications": 3,
+      "false_pub_rate": 0.3
+    },
+    {
+      "threshold": 0.75,
+      "auto_published": 9,
+      "review_routed": 1,
+      "false_publications": 2,
+      "false_pub_rate": 0.2
+    },
+    {
+      "threshold": 0.8,
+      "auto_published": 7,
+      "review_routed": 3,
+      "false_publications": 0,
+      "false_pub_rate": 0.0
+    },
+    {
+      "threshold": 0.85,
+      "auto_published": 6,
+      "review_routed": 4,
+      "false_publications": 0,
+      "false_pub_rate": 0.0
+    },
+    {
+      "threshold": 0.9,
+      "auto_published": 2,
+      "review_routed": 8,
+      "false_publications": 0,
+      "false_pub_rate": 0.0
+    }
+  ],
+  "scale_workloads": [
+    {
+      "docs": 100,
+      "baseline_ai_calls": 100,
+      "phase8_ai_calls": 9,
+      "avoided_ai_calls_pct": 91.0,
+      "baseline_tokens": 24978,
+      "phase8_tokens": 1260,
+      "token_reduction_pct": 95.0,
+      "cache_hit_rate": 0.5,
+      "p50_ms": 0.419,
+      "p95_ms": 0.549,
+      "p99_ms": 0.619,
+      "total_sec": 0.043
+    },
+    {
+      "docs": 500,
+      "baseline_ai_calls": 500,
+      "phase8_ai_calls": 9,
+      "avoided_ai_calls_pct": 98.2,
+      "baseline_tokens": 124788,
+      "phase8_tokens": 1260,
+      "token_reduction_pct": 99.0,
+      "cache_hit_rate": 0.9167,
+      "p50_ms": 0.418,
+      "p95_ms": 0.541,
+      "p99_ms": 0.616,
+      "total_sec": 0.213
+    },
+    {
+      "docs": 1000,
+      "baseline_ai_calls": 1000,
+      "phase8_ai_calls": 9,
+      "avoided_ai_calls_pct": 99.1,
+      "baseline_tokens": 249525,
+      "phase8_tokens": 1260,
+      "token_reduction_pct": 99.5,
+      "cache_hit_rate": 0.96,
+      "p50_ms": 0.418,
+      "p95_ms": 0.54,
+      "p99_ms": 0.61,
+      "total_sec": 0.424
+    }
+  ],
+  "provider_failure_recovery": {
+    "pass": true,
+    "fast_task_model": "openai/gpt-oss-20b",
+    "deep_task_model": "openai/gpt-oss-120b",
+    "circuit_breaker_tripped_provider": "groq",
+    "failover_provider": "openrouter",
+    "total_outage_decision": "REVIEW_REQUIRED",
+    "rate_limit_headers_tracked": true
+  },
+  "postgres_ai_observability_rbac": {
+    "pass": true,
+    "non_owner_rejected": true,
+    "owner_summary_keys": [
+      "latest_run",
+      "outbox_dead_letter",
+      "pipeline_review_backlog",
+      "window_24h"
+    ],
+    "deterministic_rate": 0.65
+  }
+}

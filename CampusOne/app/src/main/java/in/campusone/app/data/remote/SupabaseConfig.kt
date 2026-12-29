@@ -10,7 +10,8 @@ data class SupabaseConfig(
     val googleWebClientId: String = "",
     val oauthCallbackUrl: String = "",
     val edgeFunctionUrl: String = "",
-    val storageApiUrl: String = ""
+    val storageApiUrl: String = "",
+    val publicCacheUrl: String = ""
 )
 
 object SupabaseConfigLoader {
@@ -35,7 +36,8 @@ object SupabaseConfigLoader {
                 if (value(BuildConfig.SUPABASE_URL, "supabase.url").trimEnd('/') ==
                     "https://eorgwoncslexxzauziwi.supabase.co"
                 ) "https://campusone-storage-infrastructure.vvibhansh.workers.dev" else ""
-            }
+            },
+            publicCacheUrl = value(BuildConfig.PUBLIC_CACHE_URL, "public.cache.url")
         )
     }
 

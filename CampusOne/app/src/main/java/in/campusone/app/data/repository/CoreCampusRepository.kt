@@ -1,6 +1,7 @@
 package `in`.campusone.app.data.repository
 
 import android.content.Context
+import `in`.campusone.app.BuildConfig
 import android.net.Uri
 import dagger.hilt.android.qualifiers.ApplicationContext
 import `in`.campusone.app.data.local.dao.AcademicCalendarDao
@@ -15,6 +16,8 @@ import `in`.campusone.app.data.remote.AuthManager
 import `in`.campusone.app.data.remote.FileStore
 import `in`.campusone.app.data.remote.StorageBuckets
 import `in`.campusone.app.data.remote.SupabaseClient
+import `in`.campusone.app.data.attendance.BinaryAttendanceSyncAdapter
+import `in`.campusone.app.data.remote.HttpSupabaseClient
 import `in`.campusone.app.data.remote.SupabaseSyncRepository
 import `in`.campusone.app.data.sync.SyncPolicy
 import `in`.campusone.app.data.sync.SyncStateStore
@@ -67,7 +70,8 @@ class CoreCampusRepository @Inject constructor(
     private val authManager: AuthManager,
     private val fileStore: FileStore,
     private val syncStateStore: SyncStateStore,
-    private val database: CampusOneDatabase
+    private val database: CampusOneDatabase,
+    private val binaryAttendanceSync: BinaryAttendanceSyncAdapter
 ) {
 
     companion object {
@@ -211,6 +215,34 @@ class CoreCampusRepository @Inject constructor(
      * full-refresh safety net. [forceRefresh] (pull-to-refresh, profile edit)
      * bypasses all of them.
      */
+
+    /**
+     * Notice-only incremental sync for FCM push notifications.
+     * Reuses the SHA-256 notice manifest delta (p_known) and reconciles
+     * persistent notice_reads without triggering unrelated timetable,
+     * academic calendar, or attendance full syncs.
+     */
+    suspend fun syncNoticesIncrementalFromPush(sectionKey: String, expectedUserId: String): Result<Unit> {
+        return syncMutex.withLock {
+            try {
+                val profile = prefs.userProfile.first()
+                if (authManager.currentUserId() != expectedUserId || profile.uid != expectedUserId ||
+                    profile.sectionKey != sectionKey) return@withLock Result.success(Unit)
+                check(authManager.ensureFreshToken()) { "Unable to refresh session for notice sync" }
+                // Notice edits may reuse an existing ID. Manifest delta detects actual changes.
+                // A notice-only refresh must never mark timetable/calendar fingerprints fresh.
+                syncNoticeReadStates(expectedUserId, strict = true)
+                if (authManager.currentUserId() != expectedUserId) return@withLock Result.success(Unit)
+                syncNotices(sectionKey, strict = true)
+                Result.success(Unit)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Result.failure(error)
+            }
+        }
+    }
+
     private suspend fun seedSectionData(sectionKey: String, forceRefresh: Boolean = false) {
         val profile = prefs.userProfile.first()
         if (profile.sectionKey != sectionKey) return
@@ -378,9 +410,13 @@ class CoreCampusRepository @Inject constructor(
      * downloads. Cloud reads restore state after reinstall; local reads are
      * retried after offline periods without resetting the notice feed.
      */
-    private suspend fun syncNoticeReadStates(userId: String) {
+    private suspend fun syncNoticeReadStates(userId: String, strict: Boolean = false) {
         val cloudResult = supabaseSync.downloadReadNoticeIds(userId)
-        if (cloudResult.isFailure) return
+        if (cloudResult.isFailure) {
+            if (strict) throw cloudResult.exceptionOrNull()!!
+            return
+        }
+        if (authManager.currentUserId() != userId) return
 
         val cloudReadIds = cloudResult.getOrThrow()
         val localReadIds = noticeReadStateDao.getReadNoticeIds(userId).toSet()
@@ -396,7 +432,10 @@ class CoreCampusRepository @Inject constructor(
         if (missingInCloud.isNotEmpty()) {
             // If the network is still unavailable, the local rows remain and
             // will be retried during the next sync opportunity.
-            supabaseSync.uploadReadNoticeIds(userId, missingInCloud)
+            if (authManager.currentUserId() != userId) return
+            if (!supabaseSync.uploadReadNoticeIds(userId, missingInCloud) && strict) {
+                throw IllegalStateException("Notice read-state upload failed")
+            }
         }
     }
 
@@ -405,18 +444,20 @@ class CoreCampusRepository @Inject constructor(
         // Replace the local notice feed only when BOTH cloud snapshots succeeded.
         // A network/RLS failure must never be mistaken for an empty feed, otherwise
         // a device could wipe its cached notices even though nothing was deleted.
+        val userId = authManager.currentUserId()?.takeIf { it.isNotBlank() } ?: run {
+            if (strict) throw IllegalStateException("Session missing")
+            return false
+        }
         val noticesResult = supabaseSync.downloadSectionAndGlobalNotices(sectionKey)
         if (noticesResult.isFailure) {
             if (strict) throw noticesResult.exceptionOrNull()!!
             return false
         }
-        val userId = authManager.currentUserId()?.takeIf { it.isNotBlank() } ?: run {
-            if (strict) throw IllegalStateException("Session missing")
-            return false
-        }
+        if (authManager.currentUserId() != userId) return false
         val readIds = noticeReadStateDao.getReadNoticeIds(userId).toSet()
         run {
             val profile = prefs.userProfile.first()
+            if (profile.uid != userId || profile.sectionKey != sectionKey || authManager.currentUserId() != userId) return false
             val remoteNotices = noticesResult.getOrThrow()
                 .distinctBy { it["id"] }
                 .filter { map ->
@@ -434,6 +475,7 @@ class CoreCampusRepository @Inject constructor(
                 val source = row["source_url"] as? String ?: continue
                 if (attachment.contains("/hnbgu-official-documents/official/")) sources.putString(attachment, source)
             }
+            if (authManager.currentUserId() != userId) return false
             sources.apply()
             noticeDao.replaceSectionNotices(sectionKey, remoteNotices.map { map ->
                 NoticeEntity(
@@ -476,9 +518,19 @@ class CoreCampusRepository @Inject constructor(
         val profile = prefs.userProfile.first()
         if (!profile.syncAttendanceToCloud) return
         if (attendanceDao.getAttendanceLogsSnapshot(uid).isNotEmpty()) return
+        val queuedDeletes = prefs.pendingAttendanceDeletes()
+        // Primary: lossless binary attendance snapshot (97.6% smaller payload, full date/slot/note parity)
+        val binaryRestored = (if (BuildConfig.COMPACT_SYNC_ENABLED) {
+            binaryAttendanceSync.fetchAttendanceSnapshot(uid).getOrNull()
+        } else null)?.filterNot { it.id in queuedDeletes }
+        if (!binaryRestored.isNullOrEmpty()) {
+            if (authManager.currentUserId() != uid) return
+            attendanceDao.upsertAttendanceLogs(binaryRestored)
+            return
+        }
+        // Fallback: legacy attendance_logs table for pre-migration environments
         val remoteLogs = supabaseSync.downloadAttendanceLogs(uid)
         if (remoteLogs.isEmpty()) return
-        val queuedDeletes = prefs.pendingAttendanceDeletes()
         val entities = remoteLogs.mapNotNull { map ->
             val id = map["id"] as? String ?: return@mapNotNull null
             if (id in queuedDeletes) return@mapNotNull null
@@ -503,6 +555,7 @@ class CoreCampusRepository @Inject constructor(
             )
         }
         if (entities.isNotEmpty()) {
+            if (authManager.currentUserId() != uid) return
             attendanceDao.upsertAttendanceLogs(entities)
         }
     }
@@ -649,8 +702,9 @@ class CoreCampusRepository @Inject constructor(
             val pending = prefs.pendingAttendanceDeletes().toList()
             if (pending.isEmpty() || cloudAttendanceUserId() == null) return
             pending.chunked(50).forEach { chunk ->
+                val binaryCleared = !BuildConfig.COMPACT_SYNC_ENABLED || binaryAttendanceSync.clearSessionIds(chunk).isSuccess
                 val response = supabaseClient.from("attendance_logs").inArray("id", chunk).delete()
-                if (response.isSuccess) prefs.removePendingAttendanceDeletes(chunk)
+                if (binaryCleared && response.isSuccess) prefs.removePendingAttendanceDeletes(chunk)
                 else if (strict) throw SyncHttpException(response.statusCode)
             }
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -676,6 +730,17 @@ class CoreCampusRepository @Inject constructor(
             // legacy row; the current user's rows are the only valid payload.
             val owned = entities.filter { it.ownerId == uid }
             if (owned.isEmpty()) return
+            // Primary: 1-roundtrip atomic binary attendance batch RPC (supports >128 sessions + notes)
+            if (BuildConfig.COMPACT_SYNC_ENABLED) {
+                val binaryResult = binaryAttendanceSync.pushSessionBatch(owned)
+                if (binaryResult.isSuccess && authManager.currentUserId() == uid) {
+                    attendanceDao.markLogsSynced(uid, owned.map { it.id })
+                    return
+                }
+                if (strict) throw binaryResult.exceptionOrNull() ?: IllegalStateException("Attendance account changed")
+                return
+            }
+            // Fallback: legacy attendance_logs upsert if binary RPC is not yet deployed
             val response = supabaseClient.from("attendance_logs").upsert(
                 owned.map { log ->
                     mapOf<String, Any>(
@@ -1083,6 +1148,8 @@ class CoreCampusRepository @Inject constructor(
             database.clearAllTables()
             prefs.clearUserScoped()
             syncStateStore.clearAll()
+            supabaseSync.clearAccountCaches()
+            (supabaseClient as? HttpSupabaseClient)?.clearCaches()
         }
     }
 }

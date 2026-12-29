@@ -344,7 +344,7 @@ class StudyAndCampusRepository @Inject constructor(
                 })
             }
             val remoteLostFound = supabaseClient.from("lost_found_items")
-                .select("*")
+                .select("id,college_id,type,category,title,description,location,photo_url,poster_uid,poster_name,poster_phone,poster_email,contact_approved,is_resolved,is_hidden,created_at,updated_at")
                 .eq("college_id", collegeId)
                 .order("created_at", ascending = false)
                 .limit(1000)
