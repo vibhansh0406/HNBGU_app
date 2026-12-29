@@ -65,9 +65,10 @@ class SyncPolicyTest {
         assertFalse(SyncPolicy.isOlderThan(now, now - minute, SyncPolicy.TIMETABLE_MAX_AGE_MILLIS))
     }
 
-    @Test fun academicCalendarRefreshesOnTheMonitorCadence() {
-        assertEquals(20 * minute, SyncPolicy.ACADEMIC_CALENDAR_MAX_AGE_MILLIS)
-        assertTrue(SyncPolicy.isOlderThan(now, now - 21 * minute, SyncPolicy.ACADEMIC_CALENDAR_MAX_AGE_MILLIS))
-        assertFalse(SyncPolicy.isOlderThan(now, now - 19 * minute, SyncPolicy.ACADEMIC_CALENDAR_MAX_AGE_MILLIS))
+    @Test fun academicCalendarUsesSixHourFallbackCadence() {
+        val sixHours = 6 * 60 * minute
+        assertEquals(sixHours, SyncPolicy.ACADEMIC_CALENDAR_MAX_AGE_MILLIS)
+        assertTrue(SyncPolicy.isOlderThan(now, now - sixHours - minute, SyncPolicy.ACADEMIC_CALENDAR_MAX_AGE_MILLIS))
+        assertFalse(SyncPolicy.isOlderThan(now, now - sixHours + minute, SyncPolicy.ACADEMIC_CALENDAR_MAX_AGE_MILLIS))
     }
 }
