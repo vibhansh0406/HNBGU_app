@@ -27,7 +27,7 @@ fun Modifier.c1Depth(shape: Shape, depth: C1Depth = C1Depth.Raised): Modifier = 
         val tint = if (LocalNightMode.current) glassColors.shadow else MaterialTheme.colorScheme.onBackground
         val floating = depth == C1Depth.Floating
         Modifier.shadow(
-            elevation = if (floating) 16.dp else 4.dp,
+            elevation = if (floating) 8.dp else 1.dp,
             shape = shape,
             clip = false,
             ambientColor = tint.copy(alpha = if (floating) 0.12f else 0.07f),

@@ -1,0 +1,7 @@
+node_modules/
+.expo/
+dist/
+components.json
+src/components/
+src/lib/
+package-lock.json

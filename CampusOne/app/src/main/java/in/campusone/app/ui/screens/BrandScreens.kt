@@ -1,184 +1,171 @@
 package `in`.campusone.app.ui.screens
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
+import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import `in`.campusone.app.ui.motion.ValleyMotion.beat
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.R
 import `in`.campusone.app.ui.components.C1Button
-import `in`.campusone.app.ui.components.RidgeBackdrop
-import `in`.campusone.app.ui.motion.C1Springs
 import `in`.campusone.app.ui.motion.LocalReducedMotion
-import `in`.campusone.app.ui.theme.C1Motion
-import `in`.campusone.app.ui.theme.C1Radius
-import `in`.campusone.app.ui.theme.CampusOneBrandGreen
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import `in`.campusone.app.ui.theme.*
 
-/**
- * Splash with one choreographed moment: ridges rise, the mark settles with a spring,
- * attribution fades in last. Replaces SplashScreen() in MainActivity.kt.
- */
+@Composable
+internal fun CampusMark(size: Dp) {
+    Image(
+        painterResource(R.drawable.ic_campusone_c_mark), null,
+        Modifier.size(size).background(CampusOneBrandGreen, if (size < 40.dp) C1Radius.sm else C1Radius.md)
+            .padding(size * .19f), colorFilter = ColorFilter.tint(Color.White)
+    )
+}
+
+/** Only visible while restoring local state. No artificial splash delay. */
 @Composable
 fun BrandSplash() {
-    val reduced = LocalReducedMotion.current
-    val reveal = remember { Animatable(if (reduced) 1f else 0f) }
-    val markScale = remember { Animatable(if (reduced) 1f else 0.82f) }
-    val markAlpha = remember { Animatable(if (reduced) 1f else 0f) }
-    val credit = remember { Animatable(if (reduced) 1f else 0f) }
-
-    LaunchedEffect(Unit) {
-        if (!reduced) {
-            launch { reveal.animateTo(1f, tween(700, easing = C1Motion.emphasizedEasing)) }
-            launch { delay(200); markAlpha.animateTo(1f, tween(240)) }
-            launch { delay(200); markScale.animateTo(1f, C1Springs.spatial()) }
-            launch { delay(520); credit.animateTo(1f, tween(300)) }
-        }
-    }
-
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            RidgeBackdrop(
-                color = CampusOneBrandGreen.copy(alpha = 0.16f),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .fillMaxHeight(0.42f),
-                reveal = { reveal.value }
-            )
-            Column(
-                modifier = Modifier.align(Alignment.Center),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.ic_campusone_brand_lockup),
-                    contentDescription = "CampusOne",
-                    modifier = Modifier
-                        .size(72.dp)
-                        .graphicsLayer {
-                            scaleX = markScale.value
-                            scaleY = markScale.value
-                            alpha = markAlpha.value
-                        }
-                )
-                Spacer(Modifier.height(24.dp))
-                Text(
-                    text = stringResource(R.string.splash_veda_attribution),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.graphicsLayer { alpha = credit.value }
-                )
-            }
-        }
+    Box(Modifier.fillMaxSize().c1ScreenBackground(), contentAlignment = Alignment.Center) {
+        CampusMark(64.dp)
     }
 }
 
-/**
- * Sign-in with the same ridge reveal. Fixes two things from the old screen:
- *  - the logo tile now follows DESIGN.md (white C on fixed Evergreen, both themes);
- *  - no hard-coded "Signing in..." string: the button's own loading state is used.
- */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun BrandSignIn(
     onGoogleSignIn: () -> Unit,
-    isSigningIn: Boolean
+    isSigningIn: Boolean,
+    seen: Boolean = false,
+    onNightChange: (Boolean) -> Unit,
+    onIntroSeen: () -> Unit = {}
 ) {
+    val colors = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    val pad = C1Spacing.pagePadding(windowSize) + C1Spacing.sm
     val reduced = LocalReducedMotion.current
-    val reveal = remember { Animatable(if (reduced) 1f else 0f) }
-    val mark = remember { Animatable(if (reduced) 1f else 0.8f) }
-    val body = remember { Animatable(if (reduced) 1f else 0f) }
+    var replay by remember { mutableIntStateOf(0) }
+    val night = LocalNightMode.current
+    val time = rememberValleyTime("welcome", C1Motion.arrivalMillis, seen, replay)
+    val replayLabel = stringResource(R.string.river_replay)
+    val picture = if (reduced || isSigningIn) Modifier else Modifier
+        .semantics { contentDescription = replayLabel }
+        .clickable(role = Role.Button) { replay++ }
+    LaunchedEffect(Unit) { if (!seen) onIntroSeen() }
 
-    LaunchedEffect(Unit) {
-        if (!reduced) {
-            launch { reveal.animateTo(1f, tween(800, easing = C1Motion.emphasizedEasing)) }
-            launch { delay(250); mark.animateTo(1f, C1Springs.spatial()) }
-            launch { delay(450); body.animateTo(1f, tween(300)) }
-        }
-    }
-
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            RidgeBackdrop(
-                color = CampusOneBrandGreen.copy(alpha = 0.18f),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .fillMaxHeight(0.5f),
-                reveal = { reveal.value }
-            )
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(92.dp)
-                        .graphicsLayer {
-                            scaleX = mark.value
-                            scaleY = mark.value
-                            alpha = mark.value.coerceIn(0f, 1f)
-                        }
-                        .clip(C1Radius.xl)
-                        .background(CampusOneBrandGreen),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Image(
-                        painter = painterResource(R.drawable.ic_campusone_c_mark),
-                        contentDescription = "CampusOne",
-                        colorFilter = ColorFilter.tint(Color.White),
-                        modifier = Modifier.size(46.dp)
-                    )
+    BoxWithConstraints(Modifier.fillMaxSize().c1ScreenBackground()
+        .semantics { testTagsAsResourceId = true }, contentAlignment = Alignment.Center) {
+        val sideBySide = maxWidth >= 720.dp || (maxWidth >= 560.dp && maxWidth > maxHeight * 1.3f)
+        val typeScale = LocalDensity.current.fontScale
+        val compact = maxHeight < 680.dp || maxWidth < 350.dp || typeScale > 1.15f
+        // The compact text style also works with the tall illustration at larger font sizes.
+        val portrait = !sideBySide && maxHeight >= 610.dp && maxHeight >= maxWidth * 1.66f && typeScale <= 1.45f
+        val titleInset = if (sideBySide) 0.dp else ((maxHeight - 680.dp) * .30f).coerceIn(0.dp, C1Spacing.xxxxxx)
+        val gap = if (compact) C1Spacing.md else C1Spacing.xl
+        val title = stringResource(R.string.river_intro)
+        val identity: @Composable () -> Unit = {
+            Column(Modifier.fillMaxWidth().padding(horizontal = pad).padding(top = gap, bottom = C1Spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(gap)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
+                    CampusMark(40.dp)
+                    Text(stringResource(R.string.campus_brand_title), Modifier.weight(1f),
+                        style = type.titleLarge, fontWeight = FontWeight.Bold, color = colors.onBackground)
+                    val modeLabel = stringResource(if (night) R.string.river_light_mode else R.string.river_dark_mode)
+                    IconButton(onClick = {
+                        onNightChange(!night)
+                        if (!reduced) replay++
+                    }, enabled = !isSigningIn, modifier = Modifier.size(48.dp)
+                        .testTag(if (night) "entry_light" else "entry_dark")
+                        .semantics { contentDescription = modeLabel }) {
+                        Icon(if (night) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                            contentDescription = null,
+                            modifier = Modifier.size(22.dp).graphicsLayer {
+                                rotationZ = -32f * (1f - beat(time(), 0f, .46f))
+                            }, tint = colors.onSurfaceVariant)
+                    }
                 }
-                Spacer(Modifier.height(36.dp))
-                Text(
-                    text = stringResource(R.string.welcome_title),
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.graphicsLayer { alpha = body.value }
-                )
-                Spacer(Modifier.height(32.dp))
-                C1Button(
-                    text = stringResource(R.string.sign_in_google),
-                    onClick = onGoogleSignIn,
-                    enabled = !isSigningIn,
-                    loading = isSigningIn,
-                    fullWidth = true,
-                    modifier = Modifier
-                        .height(54.dp)
-                        .graphicsLayer { alpha = body.value }
-                )
-                Spacer(Modifier.height(56.dp))
+                Column(Modifier.padding(top = titleInset).semantics(mergeDescendants = true) { heading() }) {
+                    title.lines().forEachIndexed { index, line ->
+                        Box(Modifier.clipToBounds()) {
+                            Text(line, modifier = Modifier.graphicsLayer {
+                                val reveal = if (replay > 0) 1f else beat(time(), .06f + .08f * index, .29f + .08f * index)
+                                translationY = (1f - reveal) * size.height
+                            }, style = if (compact) type.displayMedium else type.displayLarge,
+                                color = if (index == 0) colors.onBackground else colors.primary,
+                                fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+                Text(stringResource(R.string.river_intro_body), Modifier.graphicsLayer {
+                    val reveal = beat(time(), .26f, .48f)
+                    alpha = reveal
+                    translationY = (1f - reveal) * 8.dp.toPx()
+                }, style = type.bodyLarge, color = colors.onSurfaceVariant)
+            }
+        }
+        val action: @Composable () -> Unit = {
+            Column(Modifier.fillMaxWidth().background(colors.surface).padding(horizontal = pad, vertical = gap),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
+                C1Button(text = stringResource(R.string.sign_in_google), onClick = onGoogleSignIn,
+                    enabled = !isSigningIn, loading = isSigningIn, fullWidth = true,
+                    modifier = Modifier.heightIn(min = 56.dp).testTag("entry_google"))
+                Text(stringResource(R.string.river_independent), style = type.bodySmall, color = colors.onSurfaceVariant,
+                    textAlign = TextAlign.Center)
+            }
+        }
+        if (sideBySide) {
+            Row(Modifier.widthIn(max = 1080.dp).fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { Valley(picture, portrait = true, time = time) }
+                Column(Modifier.weight(1f)) {
+                    identity()
+                    action()
+                }
+            }
+        } else {
+            Column(Modifier.widthIn(max = 560.dp).fillMaxSize()) {
+                // Keep the action reachable even when a large type size needs scrolling above it.
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
+                    val available = maxHeight
+                    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = available),
+                        verticalArrangement = Arrangement.SpaceBetween) {
+                        identity()
+                        Valley(picture.graphicsLayer {
+                            val pull = 1f - beat(time(), 0f, .43f)
+                            transformOrigin = TransformOrigin(.55f, 1f)
+                            scaleX = 1f + (if (portrait) .6f else .22f) * pull
+                            scaleY = scaleX
+                        }, portrait = portrait, time = time)
+                    }
+                }
+                action()
             }
         }
     }

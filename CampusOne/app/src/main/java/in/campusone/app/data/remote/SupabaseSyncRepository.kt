@@ -132,9 +132,10 @@ class SupabaseSyncRepository @Inject constructor(
         }.getOrDefault(false)
     }
 
-    suspend fun downloadProfile(uid: String): Map<String, Any>? {
-        if (!isSyncedEnabled()) return null
+    suspend fun downloadProfile(uid: String, requireSnapshot: Boolean = false): Map<String, Any>? {
+        if (!isSyncedEnabled() && !requireSnapshot) return null
         val result = supabaseClient.from("profiles").select("*").eq("id", uid).execute()
+        if (requireSnapshot) check(result.isSuccess && result.data is List<*> && uid == currentUserId)
         return (result.data as? List<Map<String, Any>>)?.firstOrNull()
     }
 
@@ -169,7 +170,9 @@ class SupabaseSyncRepository @Inject constructor(
                     "updated_at" to System.currentTimeMillis()
                 )
             )
-        return result.isSuccess
+        val confirmed = (result.data as? List<*>)?.singleOrNull() as? Map<*, *>
+        return result.isSuccess && currentUserId == uid && confirmed?.get("id") == uid &&
+            confirmed?.get("onboarding_completed") == true
     }
 
     // =========================================================================
@@ -1346,18 +1349,28 @@ class SupabaseSyncRepository @Inject constructor(
         if (!isSyncedEnabled() || uid != currentUserId) {
             return Result.failure(IllegalStateException("Notice read-state requires the active signed-in user"))
         }
-        val result = supabaseClient.from("notice_reads")
-            .select("notice_id")
-            .eq("user_id", uid)
-            .execute()
-        if (!result.isSuccess) {
-            logFailure("notice read-state download", result.error)
-            return Result.failure(IllegalStateException(safeError(result.error)))
+        val ids = linkedSetOf<String>()
+        var before: String? = null
+        while (true) {
+            if (currentUserId != uid) return Result.failure(IllegalStateException("Account changed"))
+            val query = supabaseClient.from("notice_reads").select("notice_id")
+                .eq("user_id", uid).order("notice_id", ascending = false).limit(500)
+            before?.let { query.lt("notice_id", it) }
+            val result = query.execute()
+            val rows = result.data as? List<*>
+            if (!result.isSuccess || rows == null) {
+                logFailure("notice read-state download", result.error)
+                return Result.failure(IllegalStateException(safeError(result.error)))
+            }
+            val page = rows.map { row ->
+                (row as? Map<*, *>)?.get("notice_id") as? String
+                    ?: return Result.failure(IllegalStateException("Invalid read receipt"))
+            }
+            ids.addAll(page)
+            if (page.size < 500) break
+            if (before == page.last()) return Result.failure(IllegalStateException("Duplicate page"))
+            before = page.last()
         }
-        val ids = (result.data as? List<Map<String, Any>>)
-            .orEmpty()
-            .mapNotNull { it["notice_id"]?.toString()?.takeIf(String::isNotBlank) }
-            .toSet()
         return Result.success(ids)
     }
 
@@ -1400,10 +1413,11 @@ class SupabaseSyncRepository @Inject constructor(
         return result.data as? List<Map<String, Any>> ?: emptyList()
     }
 
-    suspend fun markNotificationRead(notificationId: String): Boolean {
-        if (!isSyncedEnabled()) return false
+    suspend fun markNotificationRead(notificationId: String, uid: String): Boolean {
+        if (!isSyncedEnabled() || uid != currentUserId) return false
         val result = supabaseClient.from("notifications")
             .eq("id", notificationId)
+            .eq("user_id", uid)
             .update(mapOf("is_read" to true))
         return result.isSuccess
     }

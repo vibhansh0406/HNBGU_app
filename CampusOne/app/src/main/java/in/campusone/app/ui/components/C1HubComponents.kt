@@ -1,5 +1,10 @@
 package `in`.campusone.app.ui.components
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -7,7 +12,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,13 +37,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.ui.motion.pressScale
 import `in`.campusone.app.ui.theme.C1Depth
 import `in`.campusone.app.ui.theme.C1Radius
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.theme.c1Depth
+import `in`.campusone.app.ui.theme.c1FocusRing
 
 /**
  * More-hub building blocks. The hub is a finder, not a poster: profile strip, one search
@@ -72,39 +76,20 @@ fun HubProfileStrip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    C1SurfaceCard(
-        modifier = modifier,
-        onClick = onClick,
-        contentPadding = PaddingValues(horizontal = C1Spacing.lg, vertical = C1Spacing.md)
+    Row(modifier.fillMaxWidth().c1FocusRing(C1Radius.control)
+        .clickable(role = Role.Button, onClick = onClick)
+        .padding(vertical = C1Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
-        ) {
-            avatar()
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = detail,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+        avatar()
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+            Text(name, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurface)
+            if (detail.isNotBlank()) Text(detail, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -120,6 +105,7 @@ fun HubSearchEntry(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)
+            .c1FocusRing(C1Radius.control)
             .pressScale(interaction, pressedScale = 0.985f)
             .clickable(
                 interactionSource = interaction,
@@ -127,8 +113,8 @@ fun HubSearchEntry(
                 role = Role.Button,
                 onClick = onClick
             ),
-        shape = C1Radius.pill,
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = C1Radius.control,
+        color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Row(
@@ -158,18 +144,41 @@ fun HubFeatureGroup(
     tint: Color,
     modifier: Modifier = Modifier
 ) {
-    HubGroupCard(
-        modifier = modifier,
-        rows = items.map { item ->
-            HubRowItem(
-                title = item.title,
-                subtitle = item.subtitle,
-                icon = item.icon,
-                tint = tint,
-                onClick = item.onClick
-            )
+    val scheme = MaterialTheme.colorScheme
+    Column(modifier.fillMaxWidth()) {
+        items.forEach { item ->
+            HorizontalDivider(color = scheme.outlineVariant)
+            Row(Modifier.fillMaxWidth().c1FocusRing(C1Radius.control)
+                .clickable(role = Role.Button, onClick = item.onClick)
+                .heightIn(min = 60.dp).padding(vertical = C1Spacing.sm),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
+            ) {
+                Icon(item.icon, null, tint = tint, modifier = Modifier.size(22.dp))
+                BoxWithConstraints(Modifier.weight(1f)) {
+                    val label: @Composable () -> Unit = {
+                        Text(item.title, style = MaterialTheme.typography.titleSmall, color = scheme.onSurface)
+                    }
+                    val count: @Composable () -> Unit = {
+                        Text(item.subtitle, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                            color = scheme.onSurfaceVariant)
+                    }
+                    val countWidth = maxWidth * 0.4f
+                    if (maxWidth / LocalDensity.current.fontScale.coerceAtLeast(1f) < 252.dp) {
+                        Column { label(); count() }
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                            Box(Modifier.weight(1f)) { label() }
+                            Box(Modifier.widthIn(max = countWidth)) { count() }
+                        }
+                    }
+                }
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null,
+                    tint = scheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+            }
         }
-    )
+    }
 }
 
 /** Settings-style grouped list: one card, hairline dividers, no nested cards. */
@@ -178,24 +187,10 @@ fun HubGroupCard(
     rows: List<HubRowItem>,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .c1Depth(C1Radius.card, C1Depth.Raised),
-        shape = C1Radius.card,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    ) {
-        Column {
-            rows.forEachIndexed { index, row ->
-                HubGroupRow(row)
-                if (index < rows.lastIndex) {
-                    HorizontalDivider(
-                        modifier = Modifier.padding(start = 64.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant
-                    )
-                }
-            }
+    Column(modifier.fillMaxWidth()) {
+        rows.forEachIndexed { index, row ->
+            if (index != 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            HubGroupRow(row)
         }
     }
 }
@@ -206,9 +201,10 @@ private fun HubGroupRow(row: HubRowItem) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
+            .heightIn(min = 64.dp)
+            .c1FocusRing(C1Radius.md)
             .clickable(role = Role.Button, onClick = row.onClick)
-            .padding(horizontal = C1Spacing.lg, vertical = C1Spacing.sm),
+            .padding(vertical = C1Spacing.md),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
     ) {
@@ -223,17 +219,13 @@ private fun HubGroupRow(row: HubRowItem) {
                 text = row.title,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
-                color = if (row.tint == null) MaterialTheme.colorScheme.onSurface else tint,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                color = if (row.tint == MaterialTheme.colorScheme.error) tint else MaterialTheme.colorScheme.onSurface
             )
             if (row.subtitle != null) {
                 Text(
                     text = row.subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }

@@ -1,35 +1,27 @@
 package `in`.campusone.app.ui.screens.admin
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -37,6 +29,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -50,10 +43,10 @@ import `in`.campusone.app.ui.components.AudienceTargetingSelector
 import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.components.C1ButtonIntent
 import `in`.campusone.app.ui.components.C1EmptyState
-import `in`.campusone.app.ui.components.C1SurfaceCard
+import `in`.campusone.app.ui.components.C1ErrorState
+import `in`.campusone.app.ui.components.C1SkeletonRows
 import `in`.campusone.app.ui.components.C1TextField
 import `in`.campusone.app.ui.theme.C1Spacing
-import `in`.campusone.app.ui.theme.extendedColors
 import `in`.campusone.app.ui.viewmodel.AdminViewModel
 import `in`.campusone.app.ui.viewmodel.AdminViewModel.AdminUiState
 import `in`.campusone.app.util.TimetableCsvParser
@@ -75,8 +68,7 @@ fun AdminTimetableScreen(
     var showUploadDialog by rememberSaveable { mutableStateOf(false) }
     var csvText by rememberSaveable { mutableStateOf("") }
     var showHistoryDialog by rememberSaveable { mutableStateOf(false) }
-    var historyImports by rememberSaveable { mutableStateOf<List<Map<String, Any>>>(emptyList()) }
-    var historyLoading by rememberSaveable { mutableStateOf(false) }
+    var historyImports by remember { mutableStateOf<List<Map<String, Any>>>(emptyList()) }
 
     val profile = uiState.profile
     val courseCode = profile.courseId
@@ -111,16 +103,6 @@ fun AdminTimetableScreen(
         csvText = ""
     }
 
-    fun loadHistory() {
-        historyLoading = true
-        viewModel.viewModelScope.launch {
-            val result = vm.repository.listTimetableImports()
-            historyImports = if (result.isSuccess) result.getOrNull() ?: emptyList() else emptyList()
-            historyLoading = false
-        }
-        showHistoryDialog = true
-    }
-
     fun deleteImport(importId: String) {
         viewModel.viewModelScope.launch {
             vm.deleteTimetableImport(importId)
@@ -128,250 +110,178 @@ fun AdminTimetableScreen(
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Timetable Management") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                    }
-                }
-            )
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = C1Spacing.lg),
+        verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
+    ) {
+        item {
+            Text(stringResource(R.string.staff_scope, courseName, semester.toString(), section.toString()),
+                style = MaterialTheme.typography.titleMedium)
         }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier.fillMaxSize().padding(innerPadding),
-            verticalArrangement = Arrangement.spacedBy(C1Spacing.lg)
-        ) {
-            // Scope header
-            C1SurfaceCard(
-                modifier = Modifier.fillMaxWidth(),
-                containerColor = MaterialTheme.colorScheme.primaryContainer
-            ) {
-                Column(modifier = Modifier.padding(C1Spacing.lg)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Schedule, contentDescription = null, tint = extendedColors.brandForeground, modifier = Modifier.size(24.dp))
-                        Spacer(modifier = Modifier.width(C1Spacing.sm))
-                        Column {
-                            Text("Course Scope", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(
-                                text = "$courseName · Semester $semester · Section $section",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Action cards
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
-            ) {
-                C1SurfaceCard(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    containerColor = MaterialTheme.colorScheme.surface
-                ) {
-                    Column(modifier = Modifier.padding(C1Spacing.lg)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.CloudUpload, contentDescription = null, tint = extendedColors.brandForeground, modifier = Modifier.size(24.dp))
-                            Spacer(modifier = Modifier.width(C1Spacing.sm))
-                            Text("Upload CSV", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        }
-                        Spacer(modifier = Modifier.height(C1Spacing.xs))
-                        Text(
-                            "Paste CSV content: Subject Code, Subject Name, Room, Day (1-7), Start (HH:mm), End (HH:mm)",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(C1Spacing.md))
-                        C1Button(
-                            text = stringResource(R.string.adm_open_csv_editor),
-                            onClick = { showUploadDialog = true },
-                            intent = C1ButtonIntent.PRIMARY,
-                            fullWidth = true,
-                            icon = { Icon(Icons.Default.CloudUpload, contentDescription = null) }
-                        )
-                    }
-                }
-
-                C1SurfaceCard(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    containerColor = MaterialTheme.colorScheme.surface
-                ) {
-                    Column(modifier = Modifier.padding(C1Spacing.lg)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.History, contentDescription = null, tint = extendedColors.brandForeground, modifier = Modifier.size(24.dp))
-                            Spacer(modifier = Modifier.width(C1Spacing.sm))
-                            Text("Import History", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        }
-                        Spacer(modifier = Modifier.height(C1Spacing.xs))
-                        Text(
-                            "View previously published timetables and delete if needed.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(C1Spacing.md))
-                        C1Button(
-                            text = stringResource(R.string.adm_view_history),
-                            onClick = { loadHistory() },
-                            intent = C1ButtonIntent.TONAL,
-                            fullWidth = true,
-                            icon = { Icon(Icons.Default.History, contentDescription = null) }
-                        )
-                    }
-                }
-            }
-
-            // Current local slots preview
-            if (uiState.timetableSlots.isNotEmpty()) {
-                C1SurfaceCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(C1Spacing.lg)) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("Current Local Slots", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            Text("${uiState.timetableSlots.size} slots", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Spacer(modifier = Modifier.height(C1Spacing.sm))
-                        LazyColumn(
-                            modifier = Modifier.fillMaxWidth().height(200.dp),
-                            verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)
-                        ) {
-                            items(uiState.timetableSlots, key = { it.id }) { slot ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = C1Spacing.xs, horizontal = C1Spacing.sm)
-                                        .background(MaterialTheme.colorScheme.surfaceVariant),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Column {
-                                        Text("${slot.subjectName} (${slot.subjectCode})", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                                        Text("${slot.roomNumber} · Day ${slot.dayOfWeek} · ${slot.startTime}–${slot.endTime}",
-                                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                    Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                                        IconButton(onClick = { vm.deleteTimetableSlot(slot.id, uiState.sectionKey) }) {
-                                            Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.action_delete), tint = MaterialTheme.colorScheme.error)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            } else {
-                C1SurfaceCard(modifier = Modifier.fillMaxWidth()) {
-                    C1EmptyState(
-                        icon = Icons.Default.Schedule,
-                        title = stringResource(R.string.adm_timetable_empty),
-                        message = stringResource(R.string.adm_csv_hint)
-                    )
-                }
-            }
-        }
-    }
-
-    // Upload Dialog - simplified without AlertDialog
-    if (showUploadDialog) {
-        C1SurfaceCard(
-            modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim),
-            containerColor = MaterialTheme.colorScheme.surface
-        ) {
-            Column(
-                modifier = Modifier
-                    .width(400.dp)
-                    .height(560.dp)
-                    .verticalScroll(rememberScrollState())
-                    .padding(C1Spacing.lg),
-                verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
-            ) {
-                Text("Paste CSV Content", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                C1TextField(
-                    value = csvText,
-                    onValueChange = { csvText = it },
-                    label = stringResource(R.string.adm_csv_content),
-                    modifier = Modifier.fillMaxWidth()
+        item {
+            StaffPair(first = {
+                C1Button(
+                    text = stringResource(R.string.adm_open_csv_editor),
+                    onClick = { showUploadDialog = true },
+                    intent = C1ButtonIntent.PRIMARY, fullWidth = true,
+                    icon = { Icon(Icons.Default.CloudUpload, contentDescription = null) }
                 )
-                if (canChooseAudience) {
-                    AudienceTargetingSelector(
-                        value = audienceTarget,
-                        onValueChange = { audienceTarget = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        lockedCampus = null,
-                        lockedCourseId = null
-                    )
-                } else {
-                    Text("Audience: Your assigned academic section", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.staff_csv), Modifier.padding(top = C1Spacing.xs),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }, second = {
+                C1Button(
+                    text = stringResource(R.string.adm_view_history),
+                    onClick = { showHistoryDialog = true },
+                    intent = C1ButtonIntent.TONAL, fullWidth = true,
+                    icon = { Icon(Icons.Default.History, contentDescription = null) }
+                )
+                Text(stringResource(R.string.staff_history_hint), Modifier.padding(top = C1Spacing.xs),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            })
+        }
+        if (uiState.timetableSlots.isNotEmpty()) {
+            item {
+                Text(stringResource(R.string.staff_slots, uiState.timetableSlots.size),
+                    Modifier.padding(top = C1Spacing.md), style = MaterialTheme.typography.titleMedium)
+            }
+            items(uiState.timetableSlots, key = { it.id }) { slot ->
+                StaffRecord {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f).padding(vertical = C1Spacing.sm)) {
+                            Text(stringResource(R.string.staff_slot, slot.dayOfWeek.toString(),
+                                slot.startTime.toString(), slot.endTime.toString(), slot.roomNumber),
+                                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                            Text("${slot.subjectName} (${slot.subjectCode})", style = MaterialTheme.typography.bodyLarge)
+                        }
+                        IconButton(onClick = { vm.deleteTimetableSlot(slot.id, uiState.sectionKey) }) {
+                            Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.action_delete),
+                                tint = MaterialTheme.colorScheme.error)
+                        }
+                    }
                 }
-                Text("Format: subject_code,subject_name,room,day,start,end", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Example: SOET-CS-301,Data Structures,Dr. Smith,Room 101,1,09:00,10:00", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
-                    C1Button(text = stringResource(R.string.action_cancel), onClick = { showUploadDialog = false }, intent = C1ButtonIntent.GHOST)
-                    C1Button(text = stringResource(R.string.action_publish), onClick = { publishCsv() }, enabled = csvText.isNotBlank(), intent = C1ButtonIntent.PRIMARY)
+            }
+        } else if (uiState.remoteLoading) {
+            item { C1SkeletonRows(rows = 3) }
+        } else {
+            item {
+                C1EmptyState(
+                    icon = Icons.Default.Schedule,
+                    title = stringResource(R.string.adm_timetable_empty),
+                    message = stringResource(R.string.adm_csv_hint)
+                )
+            }
+        }
+    }
+
+    if (showUploadDialog) {
+        androidx.compose.ui.window.Dialog(onDismissRequest = { showUploadDialog = false }) {
+            androidx.compose.material3.Surface(shape = MaterialTheme.shapes.large) {
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(C1Spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
+                ) {
+                    Text(stringResource(R.string.adm_open_csv_editor), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                    C1TextField(
+                        value = csvText,
+                        onValueChange = { csvText = it },
+                        label = stringResource(R.string.adm_csv_content),
+                        singleLine = false,
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp)
+                    )
+                    if (canChooseAudience) {
+                        AudienceTargetingSelector(
+                            value = audienceTarget,
+                            onValueChange = { audienceTarget = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            lockedCampus = null,
+                            lockedCourseId = null
+                        )
+                    } else {
+                        Text("Audience: Your assigned academic section", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text(stringResource(R.string.staff_csv), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+                        C1Button(fullWidth = true, text = stringResource(R.string.action_cancel), onClick = { showUploadDialog = false }, intent = C1ButtonIntent.GHOST)
+                        C1Button(fullWidth = true, text = stringResource(R.string.action_publish), onClick = { publishCsv() }, enabled = csvText.isNotBlank(), intent = C1ButtonIntent.PRIMARY)
+                    }
                 }
             }
         }
     }
 
-    // History Dialog - simplified without AlertDialog
     if (showHistoryDialog) {
-        C1SurfaceCard(
-            modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim),
-            containerColor = MaterialTheme.colorScheme.surface
-        ) {
-            Column(
-                modifier = Modifier
-                    .width(400.dp)
-                    .height(500.dp)
-                    .padding(C1Spacing.lg),
-                verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
-            ) {
-                Text("Import History", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                if (historyLoading) {
-                    CircularProgressIndicator(modifier = Modifier.fillMaxWidth().padding(C1Spacing.xxxl))
-                } else if (historyImports.isEmpty()) {
-                    C1EmptyState(
-                        icon = Icons.Default.History,
-                        title = stringResource(R.string.adm_imports_empty),
-                        message = stringResource(R.string.adm_imports_empty_hint)
-                    )
-                } else {
+        var historyRequest by remember { mutableIntStateOf(0) }
+        var historyLoading by remember { mutableStateOf(true) }
+        var historyFailed by remember { mutableStateOf(false) }
+        LaunchedEffect(historyRequest) {
+            historyLoading = true
+            val result = vm.repository.listTimetableImports()
+            historyFailed = result.isFailure
+            historyImports = result.getOrNull().orEmpty()
+            historyLoading = false
+        }
+        androidx.compose.ui.window.Dialog(onDismissRequest = { showHistoryDialog = false }) {
+            androidx.compose.material3.Surface(shape = MaterialTheme.shapes.large) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(C1Spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
+                ) {
+                    Text(stringResource(R.string.adm_view_history), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                     LazyColumn(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
                         verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)
                     ) {
-                        items(historyImports, key = { it["id"] as String }) { imp ->
-                            C1SurfaceCard(
-                                modifier = Modifier.fillMaxWidth(),
-                                containerColor = MaterialTheme.colorScheme.surface
-                            ) {
-                                Column(modifier = Modifier.padding(C1Spacing.md)) {
-                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Column {
-                                            Text(imp["file_name"] as? String ?: "Unknown", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                                            Text(
-                                                "Course: ${imp["course_code"]} · Sem ${imp["semester"]} · Sec ${imp["section"]} · ${imp["row_count"]} rows",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                            Text(
-                                                "Published: ${SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()).format(Date((imp["created_at"] as? Number)?.toLong() ?: 0L))}",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                        IconButton(onClick = { deleteImport(imp["id"] as String) }) {
-                                            Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.action_delete), tint = MaterialTheme.colorScheme.error)
+                        if (historyLoading) {
+                            item { C1SkeletonRows(rows = 2) }
+                        } else if (historyFailed) {
+                            item {
+                                C1ErrorState(
+                                    title = stringResource(R.string.delivery_error),
+                                    message = stringResource(R.string.inbox_load_error_hint),
+                                    compact = true,
+                                    onRetry = { historyRequest++ }
+                                )
+                            }
+                        } else if (historyImports.isEmpty()) {
+                            item {
+                                C1EmptyState(
+                                    icon = Icons.Default.History,
+                                    title = stringResource(R.string.adm_imports_empty),
+                                    message = stringResource(R.string.adm_imports_empty_hint),
+                                    compact = true
+                                )
+                            }
+                        } else {
+                            items(historyImports, key = { it["id"] as String }) { imp ->
+                                StaffRecord {
+                                    Column(modifier = Modifier.padding(C1Spacing.md)) {
+                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text(imp["file_name"] as? String ?: "Unknown", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                                                Text(
+                                                    "Course: ${imp["course_code"]} · Sem ${imp["semester"]} · Sec ${imp["section"]} · ${imp["row_count"]} rows",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                                Text(
+                                                    "Published: ${SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()).format(Date((imp["created_at"] as? Number)?.toLong() ?: 0L))}",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                            IconButton(onClick = { deleteImport(imp["id"] as String) }) {
+                                                Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.action_delete), tint = MaterialTheme.colorScheme.error)
+                                            }
                                         }
                                     }
                                 }
                             }
                         }
                     }
+                    C1Button(text = stringResource(R.string.cal_close), onClick = { showHistoryDialog = false }, intent = C1ButtonIntent.GHOST)
                 }
-                C1Button(text = stringResource(R.string.cal_close), onClick = { showHistoryDialog = false }, intent = C1ButtonIntent.GHOST)
             }
         }
     }

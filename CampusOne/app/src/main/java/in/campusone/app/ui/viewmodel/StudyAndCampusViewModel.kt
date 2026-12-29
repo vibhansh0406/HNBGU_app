@@ -362,7 +362,7 @@ class StudyAndCampusViewModel @Inject constructor(
         examDateIso: String,
         examTime: String,
         venue: String,
-        daysFromNow: Int
+        startMillis: Long
     ) {
         val p = uiState.value.profile
         val isStaffPublisher = p.role != UserRole.STUDENT
@@ -376,10 +376,10 @@ class StudyAndCampusViewModel @Inject constructor(
                 examDateIso = examDateIso,
                 examTimeFormatted = examTime,
                 venue = venue,
-                daysFromNow = daysFromNow,
+                startMillis = startMillis,
                 publishedByCr = isStaffPublisher
             )
-            _statusMessages.emit("Exam added with countdown & reminder!")
+            _statusMessages.emit(appContext.getString(`in`.campusone.app.R.string.river_exam_saved))
         }
     }
 

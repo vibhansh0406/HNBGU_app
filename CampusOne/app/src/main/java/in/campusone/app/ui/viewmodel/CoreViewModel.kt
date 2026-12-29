@@ -39,6 +39,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
@@ -61,6 +63,8 @@ data class SubjectWithInsight(
     val summary: SubjectAttendanceSummary,
     val insight: AttendanceInsight
 )
+
+enum class SetupSaveState { READY, SAVING, FAILED }
 
 enum class NoticeNavigationError {
     NOT_FOUND,
@@ -91,6 +95,8 @@ data class CoreUiState(
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
+enum class NoticeSubmission { IDLE, POSTING, FAILED, PUBLISHED }
+
 @HiltViewModel
 class CoreViewModel @Inject constructor(
     private val repository: CoreCampusRepository,
@@ -141,6 +147,9 @@ class CoreViewModel @Inject constructor(
     private val _timetableRefreshing = MutableStateFlow(false)
     val timetableRefreshing: StateFlow<Boolean> = _timetableRefreshing.asStateFlow()
 
+    private val _setupSaveState = MutableStateFlow(SetupSaveState.READY)
+    val setupSaveState: StateFlow<SetupSaveState> = _setupSaveState.asStateFlow()
+
     private val _avatarUrl = MutableStateFlow(authManager.currentUserAvatarUrl())
 
     /** Locally bookmarked notice ids (device-scoped). */
@@ -154,23 +163,53 @@ class CoreViewModel @Inject constructor(
     val introSeen: StateFlow<Boolean?> = prefs.hasSeenIntro
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    fun chooseNightMode(night: Boolean) {
+        viewModelScope.launch { prefs.setDarkMode(night) }
+    }
+
     fun markIntroSeen() {
         viewModelScope.launch { prefs.markIntroSeen() }
     }
 
+    private val _profileReady = MutableStateFlow<String?>(null)
+    val profileReady = _profileReady.asStateFlow()
+    private val _profileFailed = MutableStateFlow<String?>(null)
+    val profileFailed = _profileFailed.asStateFlow()
+    private val _tourOwner = MutableStateFlow<String?>(null)
+    val tourOwner = _tourOwner.asStateFlow()
+    fun consumeTour() { _tourOwner.value = null }
+
     init {
         viewModelScope.launch {
-            authManager.session.collect { session ->
+            authManager.session.distinctUntilChangedBy { it?.user?.id }.collectLatest { session ->
                 _avatarUrl.value = authManager.currentUserAvatarUrl()
-                if (session != null) {
-                    runCatching {
-                        syncProfileOnSignIn(
-                            uid = session.user?.id,
-                            sessionEmail = session.user?.email
-                        )
-                    }
-                }
+                _profileReady.value = null
+                _profileFailed.value = null
+                _setupSaveState.value = SetupSaveState.READY
+                _tourOwner.value = null
+                _focusedNoticeId.value = null
+                _noticeNavigationError.value = null
+                session?.user?.id?.let { restoreProfile(it) }
             }
+        }
+    }
+
+    fun retryProfile() {
+        val uid = authManager.currentUserId() ?: return
+        if (!_profileFailed.compareAndSet(uid, null)) return
+        viewModelScope.launch { restoreProfile(uid) }
+    }
+
+    private suspend fun restoreProfile(uid: String) {
+        try {
+            val cached = prefs.userProfile.first()
+            if (cached.uid == uid && cached.onboardingCompleted) _profileReady.value = uid
+            syncProfileOnSignIn(uid, authManager.currentUserEmail())
+            if (authManager.currentUserId() == uid) _profileReady.value = uid
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            if (authManager.currentUserId() == uid && _profileReady.value != uid) _profileFailed.value = uid
         }
     }
 
@@ -197,7 +236,8 @@ class CoreViewModel @Inject constructor(
 
         // A temporary network/read failure must never erase a completed local profile.
         // Restore it to Supabase when possible; otherwise keep the user inside the app.
-        val remote = runCatching { repository.fetchRemoteProfile(resolvedUid) }.getOrNull()
+        val remote = repository.fetchRemoteProfile(resolvedUid)
+        if (authManager.currentUserId() != resolvedUid) return
 
         if (remote == null) {
             if (localProfileIsComplete) {
@@ -278,7 +318,7 @@ class CoreViewModel @Inject constructor(
     ) { onboarded, profile, lang ->
         Triple(onboarded, profile, lang)
     }.flatMapLatest { (onboarded, profile, lang) ->
-        viewModelScope.launch {
+        if (onboarded && profile.onboardingCompleted && profile.uid == authManager.currentUserId()) viewModelScope.launch {
             _noticesSyncError.value = repository.ensureSeededForSection(profile.sectionKey).isFailure
         }
         val campusToday = LocalDate.now(CAMPUS_ZONE)
@@ -374,8 +414,14 @@ class CoreViewModel @Inject constructor(
         section: String,
         role: UserRole
     ) {
+        val previous = _setupSaveState.value
+        if (previous == SetupSaveState.SAVING ||
+            !_setupSaveState.compareAndSet(previous, SetupSaveState.SAVING)) return
         viewModelScope.launch {
-            val uid = authManager.currentUserId() ?: "local_${email.hashCode().toUInt()}"
+            val uid = authManager.currentUserId() ?: run {
+                _setupSaveState.value = SetupSaveState.FAILED
+                return@launch
+            }
             val signedInEmail = authManager.currentUserEmail().orEmpty()
             val isOwner = uid == CoreCampusRepository.OWNER_UID
             val requestedRole = role
@@ -395,33 +441,31 @@ class CoreViewModel @Inject constructor(
                 section = section,
                 onboardingCompleted = false // Not yet persisted to server
             )
-            // Save locally first (not yet onboarded) so data isn't lost if server fails.
-            prefs.saveUserProfile(profile, markOnboarded = false)
-            repository.ensureSeededForSection(profile.sectionKey)
+            try {
+                // Save locally first (not yet onboarded) so data isn't lost if server fails.
+                prefs.saveUserProfile(profile, markOnboarded = false)
+                // The sync operation owns bootstrap. The first feed sync follows confirmation.
+                // Sync full profile (including onboarding_completed = true) to cloud.
+                // Only mark as onboarded locally once server persistence is confirmed.
+                val cloudProfile = profile.copy(onboardingCompleted = true)
+                val syncResult = repository.syncProfileToCloud(cloudProfile)
+                if (syncResult.isFailure) {
+                    _setupSaveState.value = SetupSaveState.FAILED
+                    return@launch
+                }
 
-            // Persist to server: bootstrap profile + upload full details.
-            val bootstrapResult = authManager.ensureUserProfile(
-                uid = uid,
-                email = profileEmail,
-                name = name,
-                role = effectiveRole.name
-            )
-            if (!bootstrapResult.isSuccess) {
-                _uiMessages.emit("Could not save profile to server. Please try again.")
+                // Only now mark as onboarded locally — server persistence succeeded.
+                if (uid != authManager.currentUserId()) return@launch
+                prefs.saveUserProfile(cloudProfile, markOnboarded = true)
+                _tourOwner.value = uid
+                _setupSaveState.value = SetupSaveState.READY
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                _setupSaveState.value = SetupSaveState.READY
+                throw cancelled
+            } catch (_: Exception) {
+                _setupSaveState.value = SetupSaveState.FAILED
                 return@launch
             }
-
-            // Sync full profile (including onboarding_completed = true) to cloud.
-            // Only mark as onboarded locally once server persistence is confirmed.
-            val cloudProfile = profile.copy(onboardingCompleted = true)
-            val syncResult = repository.syncProfileToCloud(cloudProfile)
-            if (syncResult.isFailure) {
-                _uiMessages.emit(syncResult.exceptionOrNull()?.message ?: "Could not sync profile to server. Please try again.")
-                return@launch
-            }
-
-            // Only now mark as onboarded locally — server persistence succeeded.
-            prefs.saveUserProfile(cloudProfile, markOnboarded = true)
 
             if (!isOwner && requestedRole != UserRole.STUDENT) {
                 repository.requestRoleChange(requestedRole, "Requested during onboarding")
@@ -595,6 +639,16 @@ class CoreViewModel @Inject constructor(
     suspend fun downloadNoticeAttachment(url: String): Result<ByteArray> =
         repository.downloadNoticeAttachment(url)
 
+    private val _submission = MutableStateFlow(NoticeSubmission.IDLE)
+    val submission = _submission.asStateFlow()
+    private var pendingNotice: Pair<List<Any?>, String>? = null
+
+    fun resetSubmission() {
+        if (_submission.value == NoticeSubmission.POSTING) return
+        pendingNotice = null
+        _submission.value = NoticeSubmission.IDLE
+    }
+
     fun postNotice(
         title: String,
         body: String,
@@ -606,9 +660,19 @@ class CoreViewModel @Inject constructor(
         isOfficial: Boolean = false,
         audienceTarget: AudienceTarget = AudienceTarget.forProfile(uiState.value.profile)
     ) {
+        // The view model outlives a rotated editor. Reuse the ID only for an
+        // unchanged retry, including the same account and recipient selection.
+        if (_submission.value == NoticeSubmission.POSTING || _submission.value == NoticeSubmission.PUBLISHED) return
+        val owner = uiState.value.profile
+        val input = listOf(owner.uid, owner.role, title, body, attachmentUrl, attachmentType,
+            isPinned, category, priority, isOfficial, audienceTarget)
+        val id = pendingNotice?.takeIf { it.first == input }?.second ?: java.util.UUID.randomUUID().toString()
+        pendingNotice = input to id
+        _submission.value = NoticeSubmission.POSTING
         viewModelScope.launch {
             val result = repository.postNotice(
-                profile = uiState.value.profile,
+                profile = owner,
+                noticeId = id,
                 title = title,
                 body = body,
                 attachmentUrl = attachmentUrl,
@@ -619,10 +683,14 @@ class CoreViewModel @Inject constructor(
                 isOfficial = isOfficial,
                 audienceTarget = audienceTarget
             )
-            if (result.isSuccess) {
-                _uiMessages.emit("Notice published to section!")
+            if (owner.uid != uiState.value.profile.uid) {
+                pendingNotice = null
+                _submission.value = NoticeSubmission.IDLE
+            } else if (result.isSuccess) {
+                pendingNotice = null
+                _submission.value = NoticeSubmission.PUBLISHED
             } else {
-                _uiMessages.emit(result.exceptionOrNull()?.message ?: "Failed to post notice")
+                _submission.value = NoticeSubmission.FAILED
             }
         }
     }

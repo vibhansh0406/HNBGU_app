@@ -1,5 +1,12 @@
 package `in`.campusone.app.ui.screens.admin
 
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import `in`.campusone.app.ui.screens.PageSwitch
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.res.stringResource
 import `in`.campusone.app.R
@@ -7,13 +14,11 @@ import `in`.campusone.app.ui.theme.c1ScreenBackground
 import `in`.campusone.app.ui.theme.windowSize
 import `in`.campusone.app.ui.components.C1SectionHeader
 import `in`.campusone.app.ui.components.C1SkeletonRows
-import `in`.campusone.app.ui.components.C1SurfaceCard
 import `in`.campusone.app.ui.components.HubGroupCard
 import `in`.campusone.app.ui.components.HubRowItem
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
@@ -27,7 +32,6 @@ import androidx.compose.material.icons.filled.Policy
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -68,32 +72,40 @@ fun AdminHubScreen(
     }
     val scheme = MaterialTheme.colorScheme
     val pad = C1Spacing.pagePadding(windowSize)
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().c1ScreenBackground(),
-        contentPadding = PaddingValues(horizontal = pad, vertical = C1Spacing.md),
-        verticalArrangement = Arrangement.spacedBy(C1Spacing.lg)
-    ) {
-        if (allowedRoutes != null) item("section") { C1SectionHeader(title) }
-        if (visible.isEmpty()) item { Text(stringResource(R.string.owner_denied)) }
-        if (visible.any { it.route == "NOTICES" }) item("notices") {
-            C1SurfaceCard(onClick = { onNavigate("NOTICES") }, containerColor = scheme.primary,
-                borderColor = scheme.primary, contentPadding = PaddingValues(C1Spacing.xl)) {
-                Icon(Icons.Default.Notifications, null, tint = scheme.onPrimary)
-                Text(stringResource(R.string.owner_notices), Modifier.padding(top = C1Spacing.sm),
-                    style = MaterialTheme.typography.headlineSmall, color = scheme.onPrimary)
-                Text(stringResource(R.string.owner_notice_ops), Modifier.padding(top = C1Spacing.xs),
-                    style = MaterialTheme.typography.bodyMedium, color = scheme.onPrimary)
-            }
+    val groups = visible.groupBy { it.group }.entries.toList()
+    var groupIndex by rememberSaveable { mutableIntStateOf(0) }
+    val active = groupIndex.coerceIn(0, groups.lastIndex.coerceAtLeast(0))
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    Column(Modifier.fillMaxSize().c1ScreenBackground(), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (groups.size > 1) PageSwitch(groups.map {
+            stringResource(when (it.key) {
+                R.string.owner_academic_ops -> R.string.river_study
+                R.string.owner_campus_ops -> R.string.cmd_group_campus
+                else -> R.string.river_access
+            })
+        }, active, Modifier.widthIn(max = 780.dp).padding(horizontal = pad)) {
+            list.requestScrollToItem(0)
+            groupIndex = it
         }
-        visible.filter { it.route != "NOTICES" }.groupBy { it.group }.forEach { (label, group) ->
-            item(key = label) {
-                Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                    C1SectionHeader(stringResource(label))
-                    HubGroupCard(group.map { action ->
-                        HubRowItem(stringResource(action.label), icon = actionIcon(action.route)) {
-                            onNavigate(action.route)
-                        }
-                    })
+        LazyColumn(state = list, modifier = Modifier.widthIn(max = 780.dp).fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = pad, vertical = C1Spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(C1Spacing.lg)) {
+            if (allowedRoutes != null) item("section") { C1SectionHeader(title) }
+            if (groups.isEmpty()) item { Text(stringResource(R.string.owner_denied)) }
+            val group = groups.getOrNull(active)
+            if (group != null) {
+                item(key = group.key) {
+                    Text(stringResource(group.key), style = MaterialTheme.typography.headlineSmall, color = scheme.onSurface)
+                }
+                items(count = group.value.size, key = { group.value[it].route }) { index ->
+                    val action = group.value[index]
+                    val lead = action.route == "NOTICES"
+                    HubGroupCard(listOf(HubRowItem(stringResource(action.label), icon = actionIcon(action.route),
+                        subtitle = if (lead) stringResource(R.string.owner_notice_ops) else null,
+                        tint = if (lead) scheme.primary else scheme.onSurfaceVariant) {
+                        onNavigate(action.route)
+                    }))
+                    androidx.compose.material3.HorizontalDivider(color = scheme.outlineVariant)
                 }
             }
         }

@@ -28,7 +28,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalConfiguration
 import `in`.campusone.app.data.remote.OwnerMetric
-import `in`.campusone.app.ui.components.C1FilterChip
+import `in`.campusone.app.ui.components.C1SegmentedButton
+import `in`.campusone.app.ui.components.C1SegmentedButtonColors
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 
 private val OwnerMetric.label: Int
     get() = when (this) {
@@ -80,11 +84,14 @@ fun SuperAdminAnalyticsScreen(uiState: AdminUiState, viewModel: AdminViewModel, 
         val today = Instant.ofEpochMilli(data.atMillis).atZone(ZoneId.of("Asia/Kolkata")).toLocalDate()
         val days = values.indices.map { today.minusDays((period - 1 - it).toLong()).format(formatter) }
         item("window") {
-            Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                listOf(7, 30).forEach { n ->
-                    C1FilterChip(stringResource(R.string.owner_period, n), period == n, { period = n })
-                }
-            }
+            val periods = listOf(7, 30)
+            val scheme = MaterialTheme.colorScheme
+            C1SegmentedButton(
+                selected = periods.indexOf(period),
+                onSelectionChange = { period = periods[it] },
+                labels = periods.map { stringResource(R.string.owner_period, it) },
+                colors = C1SegmentedButtonColors(scheme.primary, scheme.onPrimary, scheme.onSurfaceVariant)
+            )
         }
         item("chart") {
             val scheme = MaterialTheme.colorScheme
@@ -99,7 +106,8 @@ fun SuperAdminAnalyticsScreen(uiState: AdminUiState, viewModel: AdminViewModel, 
                 if (peak == 0) {
                     Text(stringResource(R.string.owner_no_activity), style = MaterialTheme.typography.bodyMedium)
                 } else {
-                    Canvas(Modifier.fillMaxWidth().height(104.dp)) {
+                    val summary = stringResource(R.string.staff_peak, peak, days[values.indexOf(peak)])
+                    Canvas(Modifier.fillMaxWidth().height(104.dp).semantics { contentDescription = summary }) {
                         val step = size.width / values.size
                         val width = (step * 0.72f).coerceAtMost(40.dp.toPx())
                         values.forEachIndexed { i, value ->
@@ -132,7 +140,7 @@ fun SuperAdminAnalyticsScreen(uiState: AdminUiState, viewModel: AdminViewModel, 
                         Row(
                             Modifier.fillMaxWidth().background(
                                 if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
-                            ).selectable(selected = selected, onClick = {
+                            ).selectable(selected = selected, role = Role.RadioButton, onClick = {
                                 metric = entry
                                 expanded = false
                                 listState.requestScrollToItem(1)

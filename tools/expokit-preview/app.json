@@ -1,0 +1,9 @@
+{
+  "expo": {
+    "name": "CampusOne UI Lab",
+    "slug": "campusone-ui-lab",
+    "plugins": [
+      "expo-router"
+    ]
+  }
+}

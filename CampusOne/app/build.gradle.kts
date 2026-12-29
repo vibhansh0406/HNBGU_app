@@ -82,6 +82,14 @@ android {
                 "proguard-rules.pro"
             )
         }
+        // Keep the same package, signatures, ABI coverage and data on both editions.
+        create("lite") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFile("lite-rules.pro")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -169,6 +177,9 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
 
     // Instrumented Testing
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
     androidTestImplementation(libs.androidx.room.testing)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)

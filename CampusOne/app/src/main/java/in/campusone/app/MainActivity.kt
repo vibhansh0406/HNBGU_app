@@ -1,5 +1,6 @@
 package `in`.campusone.app
 
+import `in`.campusone.app.ui.motion.sharedAxisX
 import androidx.compose.runtime.CompositionLocalProvider
 import `in`.campusone.app.ui.components.C1CommandPalette
 import `in`.campusone.app.ui.components.C1NavRail
@@ -49,19 +50,16 @@ import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Home
 
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -96,7 +94,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.delay
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount
 import com.google.firebase.messaging.FirebaseMessaging
@@ -121,6 +118,7 @@ import `in`.campusone.app.ui.screens.AnnouncementBanner
 import `in`.campusone.app.ui.screens.AppGate
 import `in`.campusone.app.ui.screens.FeatureUnavailableScreen
 import `in`.campusone.app.ui.screens.MaintenanceScreen
+import `in`.campusone.app.ui.motion.LocalReducedMotion
 import `in`.campusone.app.ui.screens.BrandSplash
 import `in`.campusone.app.ui.screens.BrandSignIn
 import `in`.campusone.app.ui.screens.AttendanceHubScreen
@@ -132,7 +130,15 @@ import `in`.campusone.app.ui.screens.NoticeBoardScreen
 import `in`.campusone.app.ui.screens.OnboardingScreen
 import `in`.campusone.app.ui.screens.TimetableScreen
 import `in`.campusone.app.ui.theme.CampusOneTheme
-import `in`.campusone.app.ui.motion.fadeThrough
+import `in`.campusone.app.ui.screens.CampusTour
+import `in`.campusone.app.ui.screens.tourStops
+import `in`.campusone.app.ui.screens.mayStartTour
+import `in`.campusone.app.ui.components.C1ErrorState
+import androidx.compose.runtime.key
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import `in`.campusone.app.ui.viewmodel.SetupSaveState
 import `in`.campusone.app.ui.motion.PredictiveBackNav
 import `in`.campusone.app.ui.viewmodel.CommunityViewModel
 import `in`.campusone.app.ui.viewmodel.CoreViewModel
@@ -313,54 +319,45 @@ class MainActivity : AppCompatActivity() {
             }
             val darkMode by userPreferences.darkMode.collectAsStateWithLifecycle(initialValue = false)
             CampusOneTheme(windowSize = ws, dark = darkMode) {
-                var showSplash by rememberSaveable { mutableStateOf(true) }
-                LaunchedEffect(Unit) {
-                    delay(450)
-                    showSplash = false
-                }
-                AnimatedContent(
-                    targetState = showSplash,
-                    transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(180)) },
-                    label = "splashToRoot"
-                ) { splash ->
-                    if (splash) BrandSplash() else AppGate(
-                        status = updateStatus,
-                        currentVersionName = BuildConfig.VERSION_NAME,
-                        dismissed = dismissedUpdate,
-                        downloadState = updateDownloadState,
-                        onStartUpdate = { apkUpdateManager.startDownload(updateStatus.url, updateStatus.versionCode) },
-                        onInstallUpdate = { apkUpdateManager.install() },
-                        onCancelDownload = { apkUpdateManager.cancelDownload() },
-                        onOpenInBrowser = { openUpdateUrl(updateStatus.url) },
-                        onDismissUpdate = { code -> appConfigRepository.dismissOptionalUpdate(code) },
-                        onRetry = { lifecycleScope.launch { appConfigRepository.refresh(force = true) } }
-                    ) { CampusOneRoot(
-                        onGoogleSignIn = onGoogleSignIn,
-                        authSession = authManager.session,
-                        onSignOut = {
-                            lifecycleScope.launch {
-                                // Deactivate the device token while the session is
-                                // still valid, then wipe account-scoped local data.
-                                val fcmToken = runCatching { FirebaseMessaging.getInstance().token.await() }
-                                    .getOrNull()
-                                if (!fcmToken.isNullOrBlank()) {
-                                    runCatching { supabaseSync.deactivateDeviceToken(fcmToken) }
-                                }
-                                withContext(Dispatchers.IO) {
-                                    runCatching { database.clearAllTables() }
-                                    runCatching { userPreferences.clearUserScoped() }
-                                    runCatching { syncStateStore.clearAll() }
-                                }
-                                authManager.signOut()
+                AppGate(
+                    status = updateStatus,
+                    currentVersionName = BuildConfig.VERSION_NAME,
+                    dismissed = dismissedUpdate,
+                    downloadState = updateDownloadState,
+                    onStartUpdate = { apkUpdateManager.startDownload(updateStatus.url, updateStatus.versionCode) },
+                    onInstallUpdate = { apkUpdateManager.install() },
+                    onCancelDownload = { apkUpdateManager.cancelDownload() },
+                    onOpenInBrowser = { openUpdateUrl(updateStatus.url) },
+                    onDismissUpdate = { code -> appConfigRepository.dismissOptionalUpdate(code) },
+                    onRetry = { lifecycleScope.launch { appConfigRepository.refresh(force = true) } }
+                ) { CampusOneRoot(
+                    onGoogleSignIn = onGoogleSignIn,
+                    authSession = authManager.session,
+                    onSignOut = {
+                        lifecycleScope.launch {
+                            // Deactivate the device token while the session is
+                            // still valid, then wipe account-scoped local data.
+                            val fcmToken = runCatching { FirebaseMessaging.getInstance().token.await() }
+                                .getOrNull()
+                            if (!fcmToken.isNullOrBlank()) {
+                                runCatching { supabaseSync.deactivateDeviceToken(fcmToken) }
                             }
-                        },
-                        isSigningIn = signInInFlight,
-                        pendingNotificationTarget = pendingNotificationTarget,
-                        onNotificationConsumed = { pendingNotificationTarget = null },
-                        appConfig = appConfig,
-                        onRetryConfig = { lifecycleScope.launch { appConfigRepository.refresh(force = true) } }
-                    ) }
-                }
+                            withContext(Dispatchers.IO) {
+                                runCatching { database.clearAllTables() }
+                                runCatching { userPreferences.clearUserScoped() }
+                                runCatching { syncStateStore.clearAll() }
+                            }
+                            pendingNotificationTarget = null
+                            androidx.core.app.NotificationManagerCompat.from(this@MainActivity).cancelAll()
+                            authManager.signOut()
+                        }
+                    },
+                    isSigningIn = signInInFlight,
+                    pendingNotificationTarget = pendingNotificationTarget,
+                    onNotificationConsumed = { pendingNotificationTarget = null },
+                    appConfig = appConfig,
+                    onRetryConfig = { lifecycleScope.launch { appConfigRepository.refresh(force = true) } }
+                ) }
             }
         }
     }
@@ -442,21 +439,22 @@ class MainActivity : AppCompatActivity() {
 }
 
 @Composable
-private fun NotificationPermissionRequest() {
+private fun AlertOptIn(onDismiss: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val launcher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { }
-    var asked by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        if (!asked && Build.VERSION.SDK_INT >= 33 &&
-            androidx.core.content.ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) != PackageManager.PERMISSION_GRANTED
-        ) {
-            asked = true
-            launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    if (Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(
+        context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.tour_later))
+            }
+            Button(onClick = {
+                launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                onDismiss()
+            }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.tour_alerts))
+            }
         }
     }
 }
@@ -479,11 +477,18 @@ fun CampusOneRoot(
     val coreState by coreViewModel.uiState.collectAsStateWithLifecycle()
     val studyCampusState by studyCampusViewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
-    val stateHolder = rememberSaveableStateHolder()
-    var currentTab by rememberSaveable { mutableStateOf(BottomNavTab.HOME) }
-    var pendingMoreScreen by rememberSaveable { mutableStateOf<MoreSubScreen?>(null) }
-    var paletteOpen by rememberSaveable { mutableStateOf(false) }
-    var pendingAssignmentId by rememberSaveable { mutableStateOf<String?>(null) }
+    val account = authSessionState?.user?.id
+    val stateHolder = key(account) { rememberSaveableStateHolder() }
+    var touring by rememberSaveable(account) { mutableStateOf(false) }
+    var offerAlerts by rememberSaveable(account) { mutableStateOf(false) }
+    val tourOwner by coreViewModel.tourOwner.collectAsStateWithLifecycle()
+    val readyAccount by coreViewModel.profileReady.collectAsStateWithLifecycle()
+    val failedAccount by coreViewModel.profileFailed.collectAsStateWithLifecycle()
+    var currentTab by rememberSaveable(account) { mutableStateOf(BottomNavTab.HOME) }
+    var pendingMoreScreen by rememberSaveable(account) { mutableStateOf<MoreSubScreen?>(null) }
+    var paletteOpen by rememberSaveable(account) { mutableStateOf(false) }
+    var pendingDay by rememberSaveable(account) { mutableStateOf<Long?>(null) }
+    var pendingAssignmentId by rememberSaveable(account) { mutableStateOf<String?>(null) }
     val noticesSyncError by coreViewModel.noticesSyncError.collectAsStateWithLifecycle()
     val focusedNoticeId by coreViewModel.focusedNoticeId.collectAsStateWithLifecycle()
     val noticeNavigationError by coreViewModel.noticeNavigationError.collectAsStateWithLifecycle()
@@ -520,32 +525,57 @@ fun CampusOneRoot(
         }
     }
 
-    // If not signed in to Supabase/Google, show sign-in screen
     if (authSessionState == null) {
+        val seen by coreViewModel.introSeen.collectAsStateWithLifecycle()
+        if (seen == null) {
+            BrandSplash()
+            return
+        }
         Box(
             modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
             contentAlignment = Alignment.TopCenter
         ) {
-            Box(modifier = Modifier.widthIn(max = 560.dp).fillMaxSize()) {
-                BrandSignIn(
-                    onGoogleSignIn = onGoogleSignIn,
-                    isSigningIn = isSigningIn
-                )
-            }
+            BrandSignIn(
+                onGoogleSignIn = onGoogleSignIn,
+                isSigningIn = isSigningIn,
+                seen = seen == true,
+                onNightChange = coreViewModel::chooseNightMode,
+                onIntroSeen = coreViewModel::markIntroSeen
+            )
         }
         return
     }
 
-    // If not onboarded locally, show onboarding
+    // A restored session is not a new student while Room reads the saved profile.
+    if (failedAccount != null && failedAccount == account) {
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
+            .verticalScroll(rememberScrollState()).padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            C1ErrorState(title = stringResource(R.string.setup_restore), message = stringResource(R.string.setup_connection),
+                retryLabel = stringResource(R.string.action_retry), onRetry = coreViewModel::retryProfile)
+            TextButton(onClick = onSignOut) { Text(stringResource(R.string.setup_switch)) }
+        }
+        return
+    }
+    if (coreState.isLoading || account.isNullOrBlank() || readyAccount != account ||
+        coreState.profile.uid != account || coreState.isOnboarded != coreState.profile.onboardingCompleted) {
+        BrandSplash()
+        return
+    }
     if (!coreState.isOnboarded) {
+        val saveState by coreViewModel.setupSaveState.collectAsStateWithLifecycle()
         val signedInEmail = authSessionState?.user?.email ?: coreState.profile.email
         Box(
             modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
             contentAlignment = Alignment.TopCenter
         ) {
             Box(modifier = Modifier.widthIn(max = 760.dp).fillMaxSize()) {
-                OnboardingScreen(
+                key(account) { OnboardingScreen(
+                    initialName = coreState.profile.name,
                     initialEmail = signedInEmail,
+                    googleEmailKnown = !authSessionState?.user?.email.isNullOrBlank(),
+                    saving = saveState == SetupSaveState.SAVING,
+                    saveFailed = saveState == SetupSaveState.FAILED,
                     isOwner = authSessionState?.user?.id == CoreCampusRepository.OWNER_UID ||
                         coreState.profile.uid == CoreCampusRepository.OWNER_UID,
                     onCompleteSetup = { name, email, collegeName, courseId, courseName, semester, section, role ->
@@ -553,7 +583,7 @@ fun CampusOneRoot(
                             name, email, collegeName, courseId, courseName, semester, section, role
                         )
                     }
-                )
+                ) }
             }
         }
         return
@@ -567,6 +597,9 @@ fun CampusOneRoot(
 
     // Consume push links only after onboarding and maintenance checks have passed.
     fun openNotification(rawType: String, id: String) {
+        touring = false
+        offerAlerts = false
+        coreViewModel.consumeTour()
         val type = rawType.trim().uppercase()
         pendingAssignmentId = null
         pendingMoreScreen = null
@@ -611,8 +644,31 @@ fun CampusOneRoot(
         onNotificationConsumed()
     }
 
-    // Ask for notifications only now: signed in and onboarded, not over the splash/sign-in screen.
-    NotificationPermissionRequest()
+    val stops = remember(appConfig.featureAttendance, appConfig.featureNotices, isStaff) {
+        tourStops(appConfig.featureAttendance || isStaff, appConfig.featureNotices || isStaff)
+    }
+    fun beginTour() {
+        pendingMoreScreen = null
+        currentTab = BottomNavTab.HOME
+        paletteOpen = false
+        touring = true
+    }
+    fun endTour() {
+        touring = false
+        currentTab = BottomNavTab.HOME
+    }
+    LaunchedEffect(tourOwner, account, pendingNotificationTarget) {
+        if (tourOwner != null) {
+            if (mayStartTour(tourOwner, coreState.profile.uid, coreState.isOnboarded, pendingNotificationTarget != null)) {
+                offerAlerts = true
+                beginTour()
+            }
+            coreViewModel.consumeTour()
+        }
+    }
+    LaunchedEffect(currentTab, stops, pendingMoreScreen, focusedNoticeId, paletteOpen) {
+        if (currentTab !in stops || pendingMoreScreen != null || focusedNoticeId != null || paletteOpen) touring = false
+    }
 
     // Edge-to-edge ignores adjustResize on Android 11+, so the keyboard must be handled explicitly.
     val imeInsets = WindowInsets.ime
@@ -620,13 +676,13 @@ fun CampusOneRoot(
     val imeVisible by remember { derivedStateOf { imeInsets.getBottom(imeDensity) > 0 } }
 
     val navDestinations = listOf(
-        C1NavDestination(Icons.Default.Home, Icons.Outlined.Home, stringResource(R.string.nav_home)),
-        C1NavDestination(Icons.Default.CheckCircle, Icons.Outlined.CheckCircle, stringResource(R.string.nav_attendance)),
-        C1NavDestination(Icons.Default.Schedule, Icons.Outlined.Schedule, stringResource(R.string.nav_timetable)),
-        C1NavDestination(Icons.Default.Campaign, Icons.Outlined.Campaign, stringResource(R.string.nav_notices), coreState.unreadNoticeCount),
+        C1NavDestination(Icons.Default.Home, Icons.Outlined.Home, stringResource(R.string.nav_home), shortLabel = stringResource(R.string.river_day_today)),
+        C1NavDestination(Icons.Default.CheckCircle, Icons.Outlined.CheckCircle, stringResource(R.string.nav_attendance), shortLabel = stringResource(R.string.river_attendance)),
+        C1NavDestination(Icons.Default.CalendarMonth, Icons.Outlined.CalendarMonth, stringResource(R.string.nav_timetable), shortLabel = stringResource(R.string.river_plan)),
+        C1NavDestination(Icons.Default.Campaign, Icons.Outlined.Campaign, stringResource(R.string.nav_notices), coreState.unreadNoticeCount, shortLabel = stringResource(R.string.river_notices)),
         C1NavDestination(
-            Icons.Filled.MenuBook,
-            Icons.Filled.MenuBook,
+            Icons.Filled.GridView,
+            Icons.Outlined.GridView,
             stringResource(R.string.nav_more),
             unreadNotifications,
             shortLabel = stringResource(R.string.nav_more_short)
@@ -655,7 +711,7 @@ fun CampusOneRoot(
             Box(modifier = Modifier.weight(1f).fillMaxSize()) {
             Scaffold(
                 containerColor = Color.Transparent,
-                snackbarHost = { SnackbarHost(snackbarHostState, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) },
+                snackbarHost = { `in`.campusone.app.ui.components.CampusMessages(snackbarHostState) },
                 bottomBar = {
                     if (!railMode && !imeVisible) {
                         C1BottomBar(
@@ -689,7 +745,9 @@ fun CampusOneRoot(
                     ) {
                         AnimatedContent(
                             targetState = currentTab,
-                            transitionSpec = fadeThrough<BottomNavTab>(),
+                            transitionSpec = sharedAxisX<BottomNavTab>(LocalReducedMotion.current) { from, to ->
+                                to.ordinal > from.ordinal
+                            },
                             label = "bottomTabTransition"
                         ) { tab ->
                         stateHolder.SaveableStateProvider(tab.name) {
@@ -719,8 +777,14 @@ fun CampusOneRoot(
                                 },
                                 onOpenAttendance = { currentTab = BottomNavTab.ATTENDANCE },
                                 onOpenTimetable = { currentTab = BottomNavTab.TIMETABLE },
+                                onNightChange = coreViewModel::chooseNightMode,
+                                onOpenDay = { epochDay ->
+                                    pendingDay = epochDay
+                                    currentTab = BottomNavTab.TIMETABLE
+                                },
                                 onOpenNotices = { currentTab = BottomNavTab.NOTICES },
                                 onOpenNotice = { noticeId ->
+                                    touring = false
                                     coreViewModel.openNoticeFromNotification(noticeId)
                                     currentTab = BottomNavTab.NOTICES
                                 },
@@ -759,6 +823,8 @@ fun CampusOneRoot(
                                 }
                                 )
                                 BottomNavTab.TIMETABLE -> TimetableScreen(
+                                requestedDay = pendingDay,
+                                consumeDay = { pendingDay = null },
                                 uiState = coreState,
                                 onUpdateReminderMinutes = coreViewModel::updateReminderLeadMinutes,
                                 onRefresh = coreViewModel::refreshTimetable,
@@ -784,9 +850,11 @@ fun CampusOneRoot(
                                     FeatureUnavailableScreen(stringResource(R.string.nav_notices))
                                 } else NoticeBoardScreen(
                                 uiState = coreState,
-                                onMarkNoticeRead = coreViewModel::markNoticeRead,
+                                onMarkNoticeRead = { id -> touring = false; coreViewModel.markNoticeRead(id) },
                                 onMarkAllRead = coreViewModel::markAllNoticesRead,
                                 onPostNotice = coreViewModel::postNotice,
+                                submission = coreViewModel.submission.collectAsStateWithLifecycle().value,
+                                onResetSubmission = coreViewModel::resetSubmission,
                                 onUploadNoticeAttachment = coreViewModel::uploadNoticeAttachment,
                                 onDownloadNoticeAttachment = coreViewModel::downloadNoticeAttachment,
                                 dataRefreshError = noticesSyncError,
@@ -818,6 +886,8 @@ fun CampusOneRoot(
                                 onOpenTimetable = { currentTab = BottomNavTab.TIMETABLE },
                                 onOpenAttendance = { currentTab = BottomNavTab.ATTENDANCE },
                                 onOpenNotices = { currentTab = BottomNavTab.NOTICES },
+                                onReplayTour = ::beginTour,
+                                onOpenDestination = { touring = false },
                                 deepLink = pendingMoreScreen,
                                 onDeepLinkConsumed = { pendingMoreScreen = null },
                                 communityViewModel = communityViewModel,
@@ -831,10 +901,21 @@ fun CampusOneRoot(
                     }
                     }
                 }
+                if (!imeVisible && !paletteOpen && pendingNotificationTarget == null) {
+                    if (touring) {
+                        CampusTour(currentTab, stops, navDestinations, { currentTab = it }, ::endTour)
+                    } else if (offerAlerts && currentTab == BottomNavTab.HOME) {
+                        AlertOptIn { offerAlerts = false }
+                    }
+                }
             }
                 }
         }
             }
+        }
+        androidx.activity.compose.BackHandler(enabled = touring && !paletteOpen && !imeVisible) {
+            val previous = stops.indexOf(currentTab) - 1
+            if (previous >= 0) currentTab = stops[previous] else endTour()
         }
         if (paletteOpen) {
             C1CommandPalette(

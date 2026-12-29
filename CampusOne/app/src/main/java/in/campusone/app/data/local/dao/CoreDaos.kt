@@ -158,6 +158,12 @@ interface NoticeDao {
 
 @Dao
 interface NoticeReadStateDao {
+    @Query("SELECT EXISTS(SELECT 1 FROM notice_read_states WHERE userId = :userId AND noticeId = :id)")
+    suspend fun hasRead(userId: String, id: String): Boolean
+
+    @Query("DELETE FROM notice_read_states WHERE userId = :userId AND noticeId IN (:ids)")
+    suspend fun deleteReadStates(userId: String, ids: List<String>)
+
     @Query("SELECT noticeId FROM notice_read_states WHERE userId = :userId")
     fun observeReadNoticeIds(userId: String): Flow<List<String>>
 

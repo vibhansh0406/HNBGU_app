@@ -1,106 +1,55 @@
 package `in`.campusone.app.ui.screens
 
-import `in`.campusone.app.ui.navigation.MoreSubScreen
-import `in`.campusone.app.ui.theme.c1ScreenBackground
+import androidx.compose.foundation.lazy.rememberLazyListState
+import `in`.campusone.app.ui.motion.sectionChange
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import `in`.campusone.app.ui.theme.C1WindowSize
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Assignment
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Campaign
-import androidx.compose.material.icons.filled.ContactPhone
 import androidx.compose.material.icons.automirrored.filled.EventNote
-import androidx.compose.material.icons.filled.MenuBook
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.remember
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import `in`.campusone.app.R
 import `in`.campusone.app.data.local.entity.AssignmentEntity
 import `in`.campusone.app.data.local.entity.CampusEventEntity
 import `in`.campusone.app.data.local.entity.ExamEntity
-import `in`.campusone.app.domain.model.NoticeItem
-import `in`.campusone.app.domain.usecase.AttendanceHealth
-import `in`.campusone.app.domain.usecase.AttendanceInsight
-import `in`.campusone.app.domain.usecase.NextClassResult
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.material3.VerticalDivider
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextAlign
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
-import `in`.campusone.app.ui.components.C1Banner
-import `in`.campusone.app.ui.components.C1EmptyState
-import `in`.campusone.app.ui.components.C1ErrorState
-import `in`.campusone.app.ui.components.C1FreshnessNote
-import `in`.campusone.app.ui.components.C1SkeletonRows
-import `in`.campusone.app.ui.components.C1SectionHeader
-import `in`.campusone.app.ui.components.C1SurfaceCard
-import `in`.campusone.app.ui.components.C1Tone
-import `in`.campusone.app.ui.components.HubGroupCard
-import `in`.campusone.app.ui.components.HubRowItem
-import `in`.campusone.app.ui.theme.homeSurfaceColors
-import `in`.campusone.app.ui.theme.C1Radius
-import `in`.campusone.app.ui.theme.C1Spacing
-import `in`.campusone.app.ui.motion.sessionEntrance
-import `in`.campusone.app.ui.theme.extendedColors
-import `in`.campusone.app.ui.theme.windowSize
+import `in`.campusone.app.domain.model.*
+import `in`.campusone.app.domain.usecase.*
+import `in`.campusone.app.ui.components.*
+import `in`.campusone.app.ui.motion.LocalReducedMotion
+import `in`.campusone.app.ui.navigation.MoreSubScreen
+import `in`.campusone.app.ui.theme.*
 import `in`.campusone.app.ui.viewmodel.CoreUiState
-import java.text.SimpleDateFormat
+import java.time.LocalDate
+import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
-import `in`.campusone.app.domain.usecase.AgendaKind
-import `in`.campusone.app.domain.usecase.HomePlan
-import `in`.campusone.app.domain.usecase.AgendaEntry
-import java.util.Date
-import java.time.LocalDate
-import java.time.ZoneId
 
-private val HOME_CAMPUS_ZONE: ZoneId = ZoneId.of("Asia/Kolkata")
+internal val HOME_CAMPUS_ZONE: ZoneId = ZoneId.of("Asia/Kolkata")
 
 @Composable
 fun HomeScreen(
@@ -121,11 +70,10 @@ fun HomeScreen(
     unreadNotifications: Int = 0,
     lastSyncedAtMillis: Long = 0L,
     onStartClassStatusSync: () -> Unit = {},
-    onStopClassStatusSync: () -> Unit = {}
+    onStopClassStatusSync: () -> Unit = {},
+    onOpenDay: (Long) -> Unit = { onOpenTimetable() },
+    onNightChange: ((Boolean) -> Unit)? = null
 ) {
-    // The next-class card shows the same status as the timetable, so it needs the
-    // same foreground refresh; otherwise a cancellation only appears after the
-    // student opens the timetable tab.
     DisposableEffect(Unit) {
         onStartClassStatusSync()
         onDispose { onStopClassStatusSync() }
@@ -142,239 +90,259 @@ fun HomeScreen(
             }
         }
     }
-    val plan = remember(
-        uiState.profile,
-        uiState.allTimetableSlots,
-        uiState.todayClassStatuses,
-        assignments,
-        exams,
-        now
-    ) {
-        HomePlan.build(
-            uiState.profile,
-            uiState.allTimetableSlots,
-            assignments,
-            exams,
-            now,
-            uiState.todayClassStatuses
-        )
+    val today = now.toLocalDate()
+    val profile = uiState.profile
+    var offset by rememberSaveable(profile.uid, profile.sectionKey, today) { mutableIntStateOf(0) }
+    var focus by rememberSaveable(profile.uid, profile.sectionKey) { mutableIntStateOf(0) }
+    val selected = today.plusDays(offset.toLong())
+    val locale = LocalConfiguration.current.locales[0]
+    val plan = remember(profile, uiState.allTimetableSlots, uiState.todayClassStatuses, now) {
+        HomePlan.build(profile, uiState.allTimetableSlots, emptyList(), emptyList(), now, uiState.todayClassStatuses)
     }
-    val upcoming = remember(campusEvents, now) {
-        val cutoff = now.toInstant().toEpochMilli()
-        campusEvents.filter { it.isApproved && it.eventEpochMillis >= cutoff }
+    val tasks = remember(profile, assignments, exams, today) {
+        SmartAgenda.build(profile, emptyList(), assignments, exams, now, preview = false)
+    }
+    val agenda = remember(tasks, selected, today) {
+        tasks.filter { it.date == selected || (it.isOverdue && selected == today) }.sortedBy { it.isOverdue }
+    }
+    val periods = remember(plan.today, selected, profile, uiState.allTimetableSlots) {
+        if (selected == today) plan.today else HomePlan.build(
+            profile, uiState.allTimetableSlots, emptyList(), emptyList(),
+            selected.atStartOfDay(HOME_CAMPUS_ZONE)
+        ).today
+    }
+    val priority = remember(uiState.notices) {
+        uiState.notices.asSequence().filter { !it.isHidden && !it.isRead &&
+            (it.priority.equals("HIGH", true) || it.priority.equals("URGENT", true)) }
+            .maxWithOrNull(compareBy<NoticeItem> { it.priority.equals("URGENT", true) }.thenBy { it.createdAtMillis })
+    }
+    val events = remember(campusEvents, now) {
+        campusEvents.filter { it.isApproved && !it.isFlagged && it.eventEpochMillis >= now.toInstant().toEpochMilli() }
             .sortedBy { it.eventEpochMillis }.take(2)
     }
-    var expanded by rememberSaveable(uiState.profile.uid, uiState.profile.sectionKey, now.toLocalDate()) {
-        mutableStateOf(false)
+    val margin = C1Spacing.pagePadding(ws)
+    val reduced = LocalReducedMotion.current
+    val colors = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    val valleyTime = rememberValleyTime("homeValley", C1Motion.homeValleyMillis)
+    val dateList = rememberLazyListState()
+    val identity: @Composable () -> Unit = {
+        DayMasthead(selected, margin, valleyTime, onNightChange) { dateList.firstVisibleItemScrollOffset }
+        DateRibbon(today, selected, today, Modifier.padding(horizontal = C1Spacing.sm, vertical = C1Spacing.sm)) {
+            offset = (it.toEpochDay() - today.toEpochDay()).toInt()
+        }
     }
-    Column(
-        modifier = Modifier.fillMaxSize().c1ScreenBackground(),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        FlagshipAppHeader(
-            campusName = uiState.profile.collegeName,
-            userName = uiState.profile.name,
-            avatarUrl = uiState.avatarUrl,
-            onNotifications = onOpenNotifications,
-            onProfile = onOpenProfile,
-            unreadCount = unreadNotifications
-        )
-        val margin = C1Spacing.pagePadding(ws)
-        BoxWithConstraints(Modifier.weight(1f).widthIn(max = 1120.dp).fillMaxWidth()) {
-            val wide = ws != C1WindowSize.COMPACT && maxWidth - margin * 2 >= 624.dp &&
-                LocalDensity.current.fontScale <= 1.3f
-            val hero: @Composable () -> Unit = {
-                NextClassHero(
-                    uiState = uiState.copy(nextClass = plan.next, todaySchedule = plan.today),
-                    onOpenTimetable = onOpenTimetable,
-                    modifier = Modifier,
-                    minuteOfDay = now.hour * 60f + now.minute,
-                    cancelledNext = plan.cancelledNext
-                )
+    val register: @Composable () -> Unit = {
+        val insight = uiState.overallInsight
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .clickable(role = Role.Button, onClick = onOpenAttendance)
+            .padding(horizontal = margin, vertical = C1Spacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+            Icon(Icons.Default.CheckCircleOutline, null, tint = colors.primary, modifier = Modifier.size(20.dp))
+            Text(stringResource(R.string.river_check_in), style = type.titleSmall,
+                modifier = Modifier.weight(1f), color = colors.primary)
+            if (insight.health != AttendanceHealth.NO_DATA) {
+                Text(stringResource(R.string.home_attendance_percent, insight.currentPercentage),
+                    color = if (insight.health == AttendanceHealth.CRITICAL) colors.error else colors.onSurface,
+                    style = type.titleSmall.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold)
             }
-            val study: @Composable () -> Unit = {
-                StudyTools(uiState.overallInsight, onOpenAttendance, onOpenMore)
-            }
-            val notices: @Composable () -> Unit = {
-                AnnouncementsSection(uiState, dataRefreshError, onOpenNotice, onOpenNotices, onRetryRefresh)
-            }
-            val agenda: @Composable () -> Unit = {
-                SmartAgendaSection(
-                    plan.agenda, now.toLocalDate(), expanded, { expanded = !expanded },
-                    onOpenTimetable, onOpenAssignment, { onOpenMore(MoreSubScreen.EXAMS_SYLLABUS) }
-                )
-            }
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = margin, end = margin, top = C1Spacing.sm, bottom = C1Spacing.xxl),
-                verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
-            ) {
-                item(key = "header") {
-                    Box(Modifier.sessionEntrance("home.header", 0)) {
-                        HomeHeader(uiState, now.toLocalDate(), lastSyncedAtMillis)
-                    }
-                }
-                if (wide) {
-                    item(key = "overview") { HomeColumns(hero, study) }
-                    item(key = "updates") { HomeColumns(agenda, notices) }
-                } else {
-                    item(key = "hero") { hero() }
-                    item(key = "study") { study() }
-                    if (plan.agenda.isNotEmpty()) {
-                        item(key = "agenda") { agenda() }
-                    }
-                    item(key = "notices") { notices() }
-                }
-                val campus: @Composable () -> Unit = { CampusLinks(onOpenMore) }
-                if (upcoming.isNotEmpty()) {
-                    val events: @Composable () -> Unit = {
-                        CampusBuzzSection(upcoming) { onOpenMore(MoreSubScreen.EVENTS_CLUBS) }
-                    }
-                    if (wide) item(key = "campus") { HomeColumns(events, campus) }
-                    else {
-                        item(key = "events") { events() }
-                        item(key = "links") { campus() }
+            Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(18.dp), tint = colors.primary)
+        }
+    }
+    val body: @Composable () -> Unit = {
+        Column(Modifier.pageSwipe(focus, 2) { focus = it },
+            verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+            PageSwitch(listOf(stringResource(R.string.river_classes),
+                stringResource(R.string.river_tasks) + if (agenda.isEmpty()) "" else " · " + agenda.size), focus) { focus = it }
+            Crossfade(targetState = focus, modifier = Modifier.sectionChange(offset),
+                animationSpec = tween(if (reduced) 0 else C1Motion.fastMillis), label = "dayContents") { mode ->
+                val date = selected
+                if (mode == 0) {
+                    if (uiState.isLoading && uiState.allTimetableSlots.isEmpty()) C1SkeletonRows(rows = 3)
+                    else if (periods.isEmpty()) {
+                        C1EmptyState(Icons.Default.DateRange, stringResource(R.string.river_empty_day),
+                            stringResource(if (uiState.allTimetableSlots.isEmpty()) R.string.day_timetable_missing else R.string.river_pick_another_day),
+                            compact = true, actionLabel = stringResource(R.string.timetable_title), onAction = { onOpenDay(selected.toEpochDay()) })
+                    } else {
+                        DayItinerary(periods, date == today, plan.next, uiState.todayClassStatuses,
+                            valleyTime) { onOpenDay(date.toEpochDay()) }
                     }
                 } else {
-                    item(key = "links") { campus() }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun HomeColumns(left: @Composable () -> Unit, right: @Composable () -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(C1Spacing.lg)) {
-        Box(Modifier.weight(1f)) { left() }
-        Box(Modifier.weight(1f)) { right() }
-    }
-}
-
-@Composable
-private fun HomeHeader(
-    uiState: CoreUiState,
-    today: LocalDate,
-    lastSyncedAtMillis: Long
-) {
-    val firstName = uiState.profile.name.trim().substringBefore(" ")
-        .ifBlank { stringResource(R.string.home_student) }
-    val context = listOfNotNull(
-        uiState.profile.courseName.takeIf { it.isNotBlank() },
-        uiState.profile.semester.takeIf { it > 0 }?.let { stringResource(R.string.cal_semester, it) },
-        uiState.profile.section.takeIf { it.isNotBlank() }?.let {
-            stringResource(R.string.home_profile_section, it)
-        }
-    ).joinToString(" · ")
-
-    val date = today.format(DateTimeFormatter.ofPattern("EEE, d MMM", LocalConfiguration.current.locales[0]))
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-            Text(
-                text = stringResource(R.string.home_greeting, firstName),
-                modifier = Modifier.weight(1f).semantics { heading() },
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (LocalDensity.current.fontScale <= 1.05f) {
-                Text(date, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        val subtitle = if (LocalDensity.current.fontScale > 1.05f) {
-            listOf(date, context).filter(String::isNotBlank).joinToString(" · ")
-        } else context
-        if (subtitle.isNotBlank()) Text(
-            text = subtitle,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        C1FreshnessNote(updatedAtMillis = lastSyncedAtMillis)
-    }
-}
-
-@Composable
-private fun SmartAgendaSection(
-    entries: List<AgendaEntry>,
-    today: LocalDate,
-    expanded: Boolean,
-    onToggle: () -> Unit,
-    onOpenTimetable: () -> Unit,
-    onOpenAssignment: (String) -> Unit,
-    onOpenExams: () -> Unit
-) {
-    val visible = if (expanded) entries else entries.take(2)
-    val palette = homeSurfaceColors()
-    val timetablePalette = homeSurfaceColors(active = true)
-    val dateFormat = DateTimeFormatter.ofPattern("EEE, d MMM", LocalConfiguration.current.locales[0])
-    Column {
-        C1SectionHeader(
-            title = stringResource(R.string.home_smart_agenda),
-            actionLabel = when {
-                entries.size <= 2 -> stringResource(R.string.timetable_title)
-                expanded -> stringResource(R.string.home_agenda_less)
-                else -> stringResource(R.string.home_agenda_all, entries.size)
-            },
-            onAction = if (entries.size > 2) onToggle else onOpenTimetable
-        )
-        C1SurfaceCard(contentPadding = PaddingValues(0.dp), containerColor = palette.surface,
-            borderColor = palette.border) {
-            if (entries.isEmpty()) {
-                Text(stringResource(R.string.home_agenda_clear),
-                    modifier = Modifier.padding(C1Spacing.lg),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            visible.forEachIndexed { index, entry ->
-                val date = when {
-                    entry.isOverdue -> stringResource(R.string.home_agenda_overdue, entry.date.format(dateFormat))
-                    entry.date == today -> stringResource(R.string.due_today)
-                    entry.date == today.plusDays(1) -> stringResource(R.string.due_tomorrow)
-                    else -> entry.date.format(dateFormat)
-                }
-                val (icon, kind) = when (entry.kind) {
-                    AgendaKind.CLASS -> Icons.Default.Schedule to stringResource(R.string.home_agenda_class)
-                    AgendaKind.ASSIGNMENT -> Icons.AutoMirrored.Filled.Assignment to stringResource(R.string.home_agenda_assignment)
-                    AgendaKind.EXAM -> Icons.Default.CalendarMonth to stringResource(R.string.home_agenda_exam)
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) {
-                        when (entry.kind) {
-                            AgendaKind.CLASS -> onOpenTimetable()
-                            AgendaKind.ASSIGNMENT -> onOpenAssignment(entry.id)
-                            AgendaKind.EXAM -> onOpenExams()
+                    Column {
+                        if (agenda.isEmpty()) C1EmptyState(Icons.AutoMirrored.Filled.Assignment,
+                            stringResource(R.string.river_no_tasks), date.format(DateTimeFormatter.ofPattern("EEEE, d MMM", locale)),
+                            compact = true, actionLabel = stringResource(R.string.qa_assignments),
+                            onAction = { onOpenMore(MoreSubScreen.ASSIGNMENTS) })
+                        agenda.forEach { task ->
+                            val exam = task.kind == AgendaKind.EXAM
+                            val tag = when {
+                                task.isOverdue -> stringResource(R.string.home_agenda_overdue, task.date.format(DateTimeFormatter.ofPattern("d MMM", locale)))
+                                exam -> stringResource(R.string.home_agenda_exam)
+                                else -> stringResource(R.string.home_agenda_assignment)
+                            }
+                            DayLink(tag, task.title, task.detail, task.isOverdue) {
+                                if (exam) onOpenMore(MoreSubScreen.EXAMS_SYLLABUS) else onOpenAssignment(task.id)
+                            }
                         }
-                    }.heightIn(min = 64.dp).padding(horizontal = C1Spacing.md, vertical = C1Spacing.sm),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
-                ) {
-                    val accent = when (entry.kind) {
-                        AgendaKind.CLASS -> if (entry.isLive) timetablePalette else palette
-                        AgendaKind.ASSIGNMENT, AgendaKind.EXAM -> palette
-                    }
-                    Box(Modifier.size(32.dp).clip(C1Radius.md).background(accent.well),
-                        contentAlignment = Alignment.Center) {
-                        Icon(icon, contentDescription = null, tint = accent.ink, modifier = Modifier.size(20.dp))
-                    }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                        Text("$kind · $date", style = MaterialTheme.typography.labelSmall,
-                            color = if (entry.isOverdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(entry.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
-                            maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        if (entry.detail.isNotBlank()) Text(entry.detail, style = MaterialTheme.typography.bodySmall,
-                            maxLines = 2, overflow = TextOverflow.Ellipsis,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (entry.isLive) Text(stringResource(R.string.home_slot_live),
-                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                     }
                 }
-                if (index != visible.lastIndex) HomeDivider()
+            }
+            if (selected == today && plan.next?.isToday == false) {
+                val slot = checkNotNull(plan.next).slot
+                val day = java.time.DayOfWeek.of(slot.dayOfWeek).getDisplayName(java.time.format.TextStyle.FULL, locale)
+                DayLink(stringResource(R.string.river_next_in, day), slot.subjectName,
+                    listOf(slot.startTime, slot.roomNumber).filter { it.isNotBlank() }.joinToString(" · "), false) {
+                    val offsetDays = (slot.dayOfWeek - today.dayOfWeek.value + 7) % 7
+                    if (offsetDays == 0) onOpenTimetable() else onOpenDay(today.plusDays(offsetDays.toLong()).toEpochDay())
+                }
+            }
+        }
+    }
+    val links: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
+            StudyShortcuts(onOpenMore)
+            if (priority == null || uiState.notices.any { it.id != priority.id && !it.isHidden } || dataRefreshError) {
+                AnnouncementsSection(uiState, dataRefreshError, onOpenNotice, onOpenNotices, onRetryRefresh, priority?.id)
+            }
+            if (events.isNotEmpty()) CampusBuzzSection(events) { onOpenMore(MoreSubScreen.EVENTS_CLUBS) }
+            CampusLinks(onOpenMore)
+            Text(listOf(profile.collegeName, profile.courseName,
+                stringResource(R.string.cal_semester, profile.semester), stringResource(R.string.home_profile_section, profile.section))
+                .filter { it.isNotBlank() }.joinToString(" · "), style = type.bodySmall, color = colors.onSurfaceVariant)
+            C1FreshnessNote(lastSyncedAtMillis)
+        }
+    }
+    Column(Modifier.fillMaxSize().c1ScreenBackground()) {
+        FlagshipAppHeader(profile.collegeName, profile.name, uiState.avatarUrl, onOpenNotifications, onOpenProfile,
+            unreadCount = unreadNotifications)
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val wide = showHomeColumns(ws, (maxWidth - margin * 2).value, LocalDensity.current.fontScale)
+            if (wide) {
+                Row(Modifier.fillMaxSize()) {
+                    LazyColumn(Modifier.weight(.48f), state = dateList, contentPadding = PaddingValues(bottom = C1Spacing.xxl)) {
+                        item { identity() }
+                    item { register() }
+                    if (priority != null) item { Box(Modifier.padding(horizontal = margin)) { PriorityNoticeRow(priority, onOpenNotice) } }
+                        item { Box(Modifier.padding(margin)) { links() } }
+                    }
+                    VerticalDivider(color = colors.outlineVariant)
+                    LazyColumn(Modifier.weight(.52f), contentPadding = PaddingValues(horizontal = margin, vertical = C1Spacing.lg)) {
+                        item { Text(selected.format(DateTimeFormatter.ofPattern("EEEE, d MMM", locale)),
+                            style = type.headlineMedium, fontWeight = FontWeight.Bold) }
+                        item { body() }
+                    }
+                }
+            } else {
+                LazyColumn(Modifier.fillMaxSize(), state = dateList, contentPadding = PaddingValues(bottom = C1Spacing.xxl)) {
+                    item("date") { identity() }
+                    if (priority != null) item("urgent") {
+                        Box(Modifier.padding(horizontal = margin)) { PriorityNoticeRow(priority, onOpenNotice) }
+                    }
+                    if (selected == today) item("checkin") { register() }
+                    item("agenda") { Box(Modifier.padding(horizontal = margin)) { body() } }
+                    if (selected != today) item("today_register") { register() }
+                    item("resources") { Box(Modifier.padding(horizontal = margin, vertical = C1Spacing.lg)) { links() } }
+                }
             }
         }
     }
 }
+
+@Composable
+private fun DayMasthead(
+    date: LocalDate, inset: androidx.compose.ui.unit.Dp,
+    time: () -> Float, onNightChange: ((Boolean) -> Unit)?, scroll: () -> Int
+) {
+    val locale = LocalConfiguration.current.locales[0]
+    val colors = MaterialTheme.colorScheme
+    val title = date.format(DateTimeFormatter.ofPattern("EEEE", locale))
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val heroWidth = minOf(620.dp, maxWidth)
+        val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+        // Keep Devanagari shaping intact and measure with the same spacing used for display.
+        val tracking = if (locale.language == "hi") 0.sp else (-1).sp
+        val dayStyle = MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = tracking)
+        val dayWidth = measurer.measure(title, style = dayStyle, softWrap = false).size.width
+        val dateLine = date.format(DateTimeFormatter.ofPattern("d MMMM yyyy", locale))
+        val labelWidth = measurer.measure(dateLine, style = MaterialTheme.typography.bodyLarge, softWrap = false).size.width
+        val compact = with(LocalDensity.current) {
+            heroWidth / fontScale < 345.dp || maxOf(dayWidth, labelWidth).toDp() + inset > heroWidth * .60f
+        }
+        val dateText: @Composable () -> Unit = {
+            Column(Modifier.padding(start = inset, top = C1Spacing.sm, end = inset)
+                .sectionChange(date.toEpochDay().toInt()).semantics(mergeDescendants = true) { heading() }) {
+                Text(title, modifier = if (compact) Modifier.fillMaxWidth() else Modifier,
+                    style = if (compact) MaterialTheme.typography.headlineLarge else dayStyle,
+                    fontWeight = FontWeight.Bold, letterSpacing = tracking, color = colors.onBackground)
+                Text(dateLine,
+                    style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+            }
+        }
+        Column(Modifier.align(Alignment.TopCenter).widthIn(max = heroWidth)) {
+            if (compact) dateText()
+            Box {
+                Valley(time = time, scroll = scroll)
+                if (!compact) dateText()
+                // Align the accessible theme switch to the sun and moon in the landscape.
+                if (onNightChange != null) {
+                    val night = `in`.campusone.app.ui.theme.LocalNightMode.current
+                    val description = stringResource(if (night) R.string.river_light_mode else R.string.river_dark_mode)
+                    val hit = maxOf(48.dp, heroWidth * (60f / 460f))
+                    Box(Modifier.offset(x = heroWidth * (317f / 460f) - hit / 2,
+                        y = (heroWidth * (47f / 460f) - hit / 2).coerceAtLeast(0.dp))
+                        .size(hit).clip(C1Radius.circle)
+                        .semantics { contentDescription = description }
+                        .clickable(role = Role.Button) { onNightChange(!night) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DayLink(kicker: String, title: String, detail: String, warning: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 56.dp)
+        .padding(vertical = C1Spacing.md), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(kicker, style = MaterialTheme.typography.labelLarge, color = if (warning) colors.error else colors.primary)
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            if (detail.isNotBlank()) Text(detail, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+        }
+        Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(18.dp), tint = colors.primary)
+    }
+    HorizontalDivider(color = colors.outlineVariant)
+}
+
+@Composable
+@OptIn(ExperimentalLayoutApi::class)
+private fun PriorityNoticeRow(notice: NoticeItem, onOpenNotice: (String) -> Unit) {
+    val urgent = notice.priority.equals("URGENT", true)
+    val accent = if (urgent) MaterialTheme.colorScheme.onErrorContainer else extendedColors.onWarningContainer
+    Row(
+        modifier = Modifier.fillMaxWidth().clip(C1Radius.control)
+            .background(if (urgent) MaterialTheme.colorScheme.errorContainer else extendedColors.warningContainer)
+            .clickable(role = Role.Button) { onOpenNotice(notice.id) }
+            .heightIn(min = 48.dp)
+            .padding(horizontal = C1Spacing.md, vertical = C1Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
+    ) {
+        Icon(Icons.Default.Campaign, null, tint = accent, modifier = Modifier.size(22.dp))
+        val priority = stringResource(if (urgent) R.string.notice_priority_urgent else R.string.notice_priority_high)
+        Text(notice.title, modifier = Modifier.weight(1f).semantics { stateDescription = priority },
+            style = MaterialTheme.typography.titleSmall, color = accent,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Icon(
+            Icons.AutoMirrored.Filled.ArrowForward,
+            contentDescription = null,
+            tint = accent,
+            modifier = Modifier.size(20.dp)
+        )
+    }
+}
+
 
 @Composable
 private fun HomeDivider() {
@@ -404,11 +372,11 @@ private fun CampusBuzzSection(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
                 ) {
-                    val date = Date(event.eventEpochMillis)
+                    val date = java.time.Instant.ofEpochMilli(event.eventEpochMillis).atZone(HOME_CAMPUS_ZONE)
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(SimpleDateFormat("d", locale).format(date),
+                        Text(date.format(DateTimeFormatter.ofPattern("d", locale)),
                             style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
-                        Text(SimpleDateFormat("MMM", locale).format(date),
+                        Text(date.format(DateTimeFormatter.ofPattern("MMM", locale)),
                             style = MaterialTheme.typography.labelMedium, color = palette.ink)
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
@@ -425,49 +393,6 @@ private fun CampusBuzzSection(
     }
 }
 
-@Composable
-private fun StudyTools(
-    insight: AttendanceInsight,
-    onAttendance: () -> Unit,
-    onOpenMore: (MoreSubScreen) -> Unit
-) {
-    val palette = homeSurfaceColors()
-    val scheme = MaterialTheme.colorScheme
-    val hasData = insight.health != AttendanceHealth.NO_DATA
-    val progressColor = when (insight.health) {
-        AttendanceHealth.CRITICAL -> scheme.error
-        AttendanceHealth.WARNING, AttendanceHealth.ON_EDGE -> extendedColors.warning
-        else -> scheme.primary
-    }
-    C1SurfaceCard(containerColor = palette.surface, borderColor = palette.border,
-        contentPadding = PaddingValues(0.dp)) {
-        Column(
-            Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onAttendance)
-                .heightIn(min = 48.dp).padding(horizontal = C1Spacing.lg, vertical = C1Spacing.md),
-            verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                Text(stringResource(R.string.attendance_page_title), Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                if (hasData) {
-                    Text(stringResource(R.string.home_attendance_percent, insight.currentPercentage),
-                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                }
-                Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = palette.ink, modifier = Modifier.size(20.dp))
-            }
-            if (hasData) {
-                val fraction = (insight.currentPercentage / 100.0).toFloat().coerceIn(0f, 1f)
-                Box(Modifier.fillMaxWidth().height(C1Spacing.xs).clip(C1Radius.pill).background(scheme.surfaceVariant)) {
-                    Spacer(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(progressColor))
-                }
-            }
-            Text(attendanceAdvice(insight), style = MaterialTheme.typography.bodySmall, color = palette.ink)
-        }
-        HomeDivider()
-        StudyShortcuts(onOpenMore)
-    }
-}
 
 private data class HomeQuickAction(
     val icon: ImageVector,
@@ -484,7 +409,7 @@ private val studyActions = listOf(
 @Composable
 private fun StudyShortcuts(onOpenMore: (MoreSubScreen) -> Unit) {
     val labels = studyActions.map { stringResource(it.labelRes) }
-    val style = MaterialTheme.typography.labelLarge
+    val style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val scheme = MaterialTheme.colorScheme
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -497,12 +422,11 @@ private fun StudyShortcuts(onOpenMore: (MoreSubScreen) -> Unit) {
                     if (index > 0) VerticalDivider(Modifier.height(32.dp), color = extendedColors.hairline)
                     Column(
                         Modifier.weight(1f).fillMaxHeight().clickable(role = Role.Button) { onOpenMore(action.screen) }
-                            .heightIn(min = 64.dp).padding(vertical = C1Spacing.md),
+                            .heightIn(min = 56.dp).padding(vertical = C1Spacing.sm),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(C1Spacing.xs, Alignment.CenterVertically)
                     ) {
-                        Icon(action.icon, null, tint = scheme.primary, modifier = Modifier.size(22.dp))
-                        Text(labels[index], style = style, textAlign = TextAlign.Center)
+                        Text(labels[index], style = style, color = scheme.primary, textAlign = TextAlign.Center)
                     }
                 }
             }
@@ -541,14 +465,22 @@ private fun AnnouncementsSection(
     dataRefreshError: Boolean,
     onOpenNotice: (String) -> Unit,
     onOpenNotices: () -> Unit,
-    onRetryRefresh: () -> Unit
+    onRetryRefresh: () -> Unit,
+    featuredNoticeId: String? = null
 ) {
     val hairline = extendedColors.hairline
     val palette = homeSurfaceColors()
-    val visibleNotices = remember(uiState.notices) {
-        uiState.notices
+    val visibleNotices = remember(uiState.notices, featuredNoticeId) {
+        uiState.notices.filter { !it.isHidden && it.id != featuredNoticeId }
             .sortedWith(
-                compareByDescending<NoticeItem> { it.isPinned }
+                compareByDescending<NoticeItem> {
+                    when (it.priority.uppercase()) {
+                        "URGENT" -> 2
+                        "HIGH" -> 1
+                        else -> 0
+                    }
+                }
+                    .thenByDescending { it.isPinned }
                     .thenByDescending { it.createdAtMillis }
             )
             .take(2)
@@ -561,7 +493,7 @@ private fun AnnouncementsSection(
             onAction = onOpenNotices
         )
         when {
-            uiState.isLoading && visibleNotices.isEmpty() -> C1SurfaceCard(
+            uiState.isLoading && visibleNotices.isEmpty() && featuredNoticeId == null -> C1SurfaceCard(
                 modifier = Modifier.fillMaxWidth(),
                 contentPadding = PaddingValues(0.dp),
                 containerColor = palette.surface,
@@ -573,7 +505,7 @@ private fun AnnouncementsSection(
                 )
             }
 
-            dataRefreshError && visibleNotices.isEmpty() -> C1SurfaceCard(
+            dataRefreshError && visibleNotices.isEmpty() && featuredNoticeId == null -> C1SurfaceCard(
                 modifier = Modifier.fillMaxWidth(),
                 contentPadding = PaddingValues(0.dp),
                 containerColor = palette.surface,
@@ -587,7 +519,7 @@ private fun AnnouncementsSection(
                 )
             }
 
-            visibleNotices.isEmpty() -> C1SurfaceCard(
+            visibleNotices.isEmpty() && featuredNoticeId == null -> C1SurfaceCard(
                 modifier = Modifier.fillMaxWidth(),
                 contentPadding = PaddingValues(0.dp),
                 containerColor = palette.surface,
@@ -616,7 +548,7 @@ private fun AnnouncementsSection(
                         }
                     }
                 }
-                C1SurfaceCard(
+                if (visibleNotices.isNotEmpty()) C1SurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
                     containerColor = palette.surface,
                     borderColor = palette.border,
@@ -646,7 +578,8 @@ private fun NoticePreview(
 ) {
     val locale = LocalConfiguration.current.locales[0]
     val date = remember(locale, notice.createdAtMillis) {
-        SimpleDateFormat("d MMM", locale).format(Date(notice.createdAtMillis))
+        java.time.Instant.ofEpochMilli(notice.createdAtMillis).atZone(HOME_CAMPUS_ZONE)
+            .format(DateTimeFormatter.ofPattern("d MMM", locale))
     }
     Column(
         modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { onOpenNotice(notice.id) }
@@ -664,10 +597,4 @@ private fun NoticePreview(
         if (notice.authorName.isNotBlank()) Text(notice.authorName, style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
-}
-
-@Composable
-fun SmartCalculatorBanner(insight: AttendanceInsight) {
-    Text(attendanceAdvice(insight), style = MaterialTheme.typography.bodyMedium,
-        fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
 }

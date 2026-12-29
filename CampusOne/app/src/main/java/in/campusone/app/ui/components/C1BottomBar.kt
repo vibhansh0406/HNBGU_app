@@ -1,60 +1,34 @@
 package `in`.campusone.app.ui.components
 
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.border
-import `in`.campusone.app.ui.theme.C1Border
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
+import `in`.campusone.app.ui.motion.toggleSquash
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import `in`.campusone.app.R
 import `in`.campusone.app.ui.motion.C1Springs
 import `in`.campusone.app.ui.motion.LocalReducedMotion
-import `in`.campusone.app.ui.motion.pressScale
 import `in`.campusone.app.ui.motion.rememberC1Haptics
+import `in`.campusone.app.ui.theme.C1Spacing
+import `in`.campusone.app.ui.theme.C1Radius
 
 @Immutable
 data class C1NavDestination(
@@ -69,20 +43,19 @@ data class C1NavDestination(
     val shortLabel: String? = null
 )
 
-private val BarHeight = 64.dp
+// Keep the whole localized name and exact unread count even with an abbreviated caption.
+@Composable
+internal fun Modifier.navLabel(destination: C1NavDestination): Modifier {
+    val unread = if (destination.badgeCount > 0) {
+        stringResource(R.string.home_today_unread_count, destination.badgeCount)
+    } else null
+    return clearAndSetSemantics {
+        contentDescription = destination.label
+        if (unread != null) stateDescription = unread
+    }
+}
 
-// The selected capsule sits behind the icon only, never behind the label, and it is a
-// fixed size so every tab shows the same curve instead of one that stretches per slot.
-private val IndicatorWidth = 56.dp
-private val IndicatorHeight = 32.dp
-private val IndicatorTop = 9.dp
-
-/**
- * Floating navigation (Balanced Futurism). The bar itself is transparent so the curved
- * silhouette reads over whatever scrolls behind it; only the travelling indicator pill is
- * filled. Each tab shows an icon plus its label, and the whole slot is one TalkBack target.
- * Selected icon pops once, badges pop in.
- */
+/** Fixed destinations stay under the same finger as the selection moves. */
 @Composable
 fun C1BottomBar(
     destinations: List<C1NavDestination>,
@@ -90,152 +63,72 @@ fun C1BottomBar(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    if (selectedIndex !in destinations.indices) return
+    val scheme = MaterialTheme.colorScheme
     val haptics = rememberC1Haptics()
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center
+    val reduced = LocalReducedMotion.current
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    val caption = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold)
+    val labels = destinations.map { it.shortLabel ?: it.label }
+    val widest = remember(labels, density, measurer, caption) {
+        val px = labels.maxOf { measurer.measure(it, style = caption, softWrap = false).size.width }
+        with(density) { px.toDp() } + C1Spacing.sm
+    }
+    BoxWithConstraints(
+        modifier.fillMaxWidth().background(scheme.surface).navigationBarsPadding(),
+        contentAlignment = Alignment.TopCenter
     ) {
-        Box(
-            modifier = Modifier
-                .widthIn(max = 520.dp)
-                .fillMaxWidth()
-                .clip(CircleShape)
-                .border(
-                    width = C1Border.thin,
-                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f),
-                    shape = CircleShape
-                )
-        ) {
-            BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(BarHeight)
-            ) {
-                val reducedMotion = LocalReducedMotion.current
-                val slot = maxWidth / destinations.size
-                val indicatorWidth = minOf(IndicatorWidth, slot - 4.dp)
-                val indicatorX by animateDpAsState(
-                    targetValue = slot * selectedIndex + (slot - indicatorWidth) / 2,
-                    animationSpec = if (reducedMotion) androidx.compose.animation.core.snap() else C1Springs.snappy(),
-                    label = "navIndicatorX"
-                )
-                Box(
-                    modifier = Modifier
-                        .offset { IntOffset(indicatorX.roundToPx(), IndicatorTop.roundToPx()) }
-                        .size(indicatorWidth, IndicatorHeight)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primaryContainer)
-                )
-                Row(modifier = Modifier.fillMaxSize()) {
-                    destinations.forEachIndexed { index, destination ->
-                        NavSlot(
-                            destination = destination,
-                            selected = index == selectedIndex,
-                            onClick = {
-                                if (index != selectedIndex) {
-                                    haptics.tick()
-                                    onSelect(index)
-                                }
+        val width = minOf(maxWidth, 540.dp).coerceAtLeast(48.dp * destinations.size)
+        val slot = width / destinations.size
+        val captionsFit = widest <= slot
+        val scroll = rememberScrollState()
+        val position by animateDpAsState(slot * selectedIndex,
+            if (reduced) snap() else C1Springs.effects(), label = "tabPosition")
+        LaunchedEffect(selectedIndex, scroll.maxValue) {
+            if (scroll.maxValue > 0) {
+                val x = with(density) { (slot * selectedIndex + (slot - maxWidth) / 2).roundToPx() }
+                scroll.scrollTo(x.coerceIn(0, scroll.maxValue))
+            }
+        }
+        HorizontalDivider(color = scheme.outlineVariant, thickness = 0.5.dp)
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.horizontalScroll(scroll)) {
+                Box(Modifier.width(width)) {
+                    Box(Modifier.offset { IntOffset(position.roundToPx(), 0) }
+                        .width(slot).height(3.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(32.dp, 3.dp).background(scheme.primary, C1Radius.pill))
+                    }
+                    Row(Modifier.fillMaxWidth().selectableGroup()) {
+                        destinations.forEachIndexed { i, entry ->
+                            val active = selectedIndex == i
+                            val ink = if (active) scheme.primary else scheme.onSurfaceVariant
+                            Column(Modifier.weight(1f).heightIn(min = 52.dp)
+                                .selectable(active, role = Role.Tab) {
+                                    if (!active) { haptics.tick(); onSelect(i) }
+                                }.navLabel(entry).padding(vertical = C1Spacing.sm),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center) {
+                                DockSymbol(entry, active, ink)
+                                if (captionsFit) Text(labels[i], color = ink, style = caption, maxLines = 1)
                             }
-                        )
+                        }
                     }
                 }
             }
+            if (!captionsFit) Text(destinations[selectedIndex].label, color = scheme.primary,
+                modifier = Modifier.clearAndSetSemantics {}.padding(bottom = C1Spacing.sm),
+                textAlign = TextAlign.Center, style = caption)
         }
     }
 }
 
 @Composable
-private fun RowScope.NavSlot(
-    destination: C1NavDestination,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val reduced = LocalReducedMotion.current
-
-    // Icon pops once when it becomes selected. Skipped on first composition.
-    val pop = remember { Animatable(1f) }
-    var firstPass by remember { mutableStateOf(true) }
-    LaunchedEffect(selected) {
-        if (selected && !firstPass && !reduced) {
-            pop.snapTo(0.91f)
-            pop.animateTo(1f, spring(dampingRatio = 0.74f, stiffness = Spring.StiffnessMedium))
-        }
-        firstPass = false
-    }
-
-    val iconTint by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-        else MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = tween(160),
-        label = "navIconTint"
-    )
-
-    Box(
-        modifier = Modifier
-            .weight(1f)
-            .fillMaxSize()
-            .pressScale(interaction, pressedScale = 0.94f)
-            .selectable(
-                selected = selected,
-                interactionSource = interaction,
-                indication = null,
-                role = Role.Tab,
-                onClick = onClick
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            // Fixed 32dp band so the capsule behind the icon stays perfectly centred.
-            Box(
-                modifier = Modifier.height(IndicatorHeight),
-                contentAlignment = Alignment.Center
-            ) {
-                BadgedBox(
-                    badge = {
-                        if (destination.badgeCount > 0) {
-                            Badge {
-                                Text(
-                                    text = if (destination.badgeCount > 9) "9+" else destination.badgeCount.toString(),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                        }
-                    }
-                ) {
-                    Icon(
-                        imageVector = if (selected) destination.selectedIcon else destination.unselectedIcon,
-                        contentDescription = null,
-                        tint = iconTint,
-                        modifier = Modifier
-                            .size(22.dp)
-                            .graphicsLayer {
-                                scaleX = pop.value
-                                scaleY = pop.value
-                            }
-                    )
-                }
-            }
-            Text(
-                text = destination.shortLabel ?: destination.label,
-                style = MaterialTheme.typography.labelSmall,
-                fontSize = 10.sp,
-                lineHeight = 12.sp,
-                color = iconTint,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
+internal fun DockSymbol(entry: C1NavDestination, selected: Boolean, ink: Color) {
+    Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+        Icon(if (selected) entry.selectedIcon else entry.unselectedIcon, null, Modifier.size(23.dp).toggleSquash(selected), tint = ink)
+        if (entry.badgeCount > 0) Box(
+            Modifier.align(Alignment.TopEnd).size(8.dp).background(MaterialTheme.colorScheme.error, C1Radius.circle)
+        )
     }
 }

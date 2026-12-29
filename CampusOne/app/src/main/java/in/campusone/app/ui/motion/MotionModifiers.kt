@@ -2,13 +2,12 @@ package `in`.campusone.app.ui.motion
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithCache
@@ -18,7 +17,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.ui.theme.componentColors
@@ -32,6 +30,7 @@ fun Modifier.pressScale(
     interactionSource: InteractionSource,
     pressedScale: Float = 0.97f
 ): Modifier = composed {
+    if (LocalReducedMotion.current) return@composed Modifier
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed) pressedScale else 1f,
@@ -45,19 +44,17 @@ fun Modifier.pressScale(
 }
 
 /**
- * Shared-clock shimmer. Phase comes from the frame clock, so every skeleton on screen
- * sweeps in sync, and the gradient scales with the element instead of a fixed 400px.
- * State is read in the draw phase only: no recomposition per frame.
+ * One light pass when the placeholder appears. A slow connection should never
+ * keep the frame clock running. The animated value is only read during draw.
  */
 fun Modifier.shimmer(shape: Shape = RectangleShape): Modifier = composed {
     val base = componentColors.skeletonBase
     val highlight = componentColors.skeletonHighlight
     val reduced = LocalReducedMotion.current
-    val clock = produceState(0L, reduced) {
-        // Reduced motion draws a static skeleton, so do not wake the frame clock at all.
-        if (reduced) return@produceState
-        while (true) {
-            withFrameNanos { value = it }
+    val sweep = remember { Animatable(if (reduced) 1f else 0f) }
+    LaunchedEffect(reduced) {
+        if (sweep.value < 1f) {
+            if (reduced) sweep.snapTo(1f) else sweep.animateTo(1f, tween(850))
         }
     }
     Modifier.drawWithCache {
@@ -65,19 +62,20 @@ fun Modifier.shimmer(shape: Shape = RectangleShape): Modifier = composed {
         val path = when (outline) {
             is Outline.Rectangle -> Path().apply { addRect(outline.rect) }
             is Outline.Generic -> outline.path
-            else -> Path().apply { addRect(Rect(0f, 0f, size.width, size.height)) }
+            is Outline.Rounded -> Path().apply { addRoundRect(outline.roundRect) }
         }
         val band = size.width * 0.6f
+        val colors = listOf(base, highlight, base)
         onDrawBehind {
-            if (reduced || size.width <= 0f) {
+            val phase = if (reduced) 1f else sweep.value
+            if (phase >= 1f || size.width <= 0f) {
                 drawPath(path, color = base)
             } else {
-                val phase = ((clock.value / 1_000_000L) % 1500L) / 1500f
                 val x = -band + phase * (size.width + band)
                 drawPath(
                     path,
                     Brush.horizontalGradient(
-                        colors = listOf(base, highlight, base),
+                        colors = colors,
                         startX = x,
                         endX = x + band
                     )
@@ -97,15 +95,17 @@ fun Modifier.sessionEntrance(
     offset: Dp = 20.dp
 ): Modifier = composed {
     val reduced = LocalReducedMotion.current
-    val skip = remember { reduced || EntranceGate.hasPlayed(key) }
-    val progress = remember { Animatable(if (skip) 1f else 0f) }
-    LaunchedEffect(Unit) {
-        if (!skip) {
-            delay(index * 60L)
-            progress.animateTo(1f, C1Springs.spatial())
-        }
-        EntranceGate.markPlayed(key)
+    val progress = remember(key, reduced) {
+        if (reduced || EntranceGate.hasPlayed(key)) null else Animatable(0f)
     }
+    LaunchedEffect(key, reduced) {
+        // Claim the entrance before the delay so leaving mid-animation cannot replay it.
+        EntranceGate.markPlayed(key)
+        if (progress == null) return@LaunchedEffect
+        delay(index * 60L)
+        progress.animateTo(1f, C1Springs.spatial())
+    }
+    if (progress == null) return@composed Modifier
     Modifier.graphicsLayer {
         val p = progress.value
         alpha = p.coerceIn(0f, 1f)

@@ -1,6 +1,11 @@
 package `in`.campusone.app.ui.motion
 
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
@@ -45,9 +50,18 @@ val LocalReducedMotion = compositionLocalOf { false }
 @Composable
 fun rememberReducedMotion(): Boolean {
     val resolver = LocalContext.current.contentResolver
-    return remember(resolver) {
-        Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    fun readScale() = Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    val reduced = remember(resolver) { mutableStateOf(readScale()) }
+    DisposableEffect(resolver) {
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) { reduced.value = readScale() }
+        }
+        val setting = Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE)
+        resolver.registerContentObserver(setting, false, observer)
+        reduced.value = readScale()
+        onDispose { resolver.unregisterContentObserver(observer) }
     }
+    return reduced.value
 }
 
 /** Two haptic levels so screens do not pick raw HapticFeedbackType values. */
