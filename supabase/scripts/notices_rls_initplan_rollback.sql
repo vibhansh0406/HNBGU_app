@@ -15,6 +15,8 @@
 -- drops campusone_notice_reader_context(). On consolidated hosted databases,
 -- re-apply the captured notices_select_unified qual verbatim instead of
 -- recreating notices_select_scoped.
+-- It deliberately does NOT restore legacy blanket policies
+-- (campusone_read_notices, notices_select, campusone_staff_write_notices).
 -- ============================================================================
 
 CREATE OR REPLACE FUNCTION public.campusone_notice_author_college(p_author_uid text, p_posted_by uuid)

@@ -91,6 +91,9 @@ ON CONFLICT (id) DO UPDATE SET
   is_moderator_approved = EXCLUDED.is_moderator_approved,
   is_suspended = EXCLUDED.is_suspended;
 ALTER TABLE public.profiles ENABLE TRIGGER USER;
+-- campusone_on_auth_user_created auto-provisions a STUDENT profile on auth.users insert;
+-- remove it for the synthetic missing-profile actor so case 10 tests fail-closed behavior.
+DELETE FROM public.profiles WHERE id = 'd9000000-0000-4000-8000-000000000099';
 
 ALTER TABLE public.notices DISABLE TRIGGER USER;
 INSERT INTO public.notices(id, section_key, title, body, is_hidden, is_official, author_uid, posted_by, created_at, audience, source_origin) VALUES
@@ -108,11 +111,21 @@ INSERT INTO public.notices(id, section_key, title, body, is_hidden, is_official,
 ON CONFLICT (id) DO NOTHING;
 ALTER TABLE public.notices ENABLE TRIGGER USER;
 
--- verify-migrations.yml omits 20261123195042_scope_notice_visibility_and_inbox_by_college_audience.sql,
--- which drops historical schema.sql's permissive USING (true) policies. Drop them inside this
--- rolled-back test transaction so scoped assertions match the production policy set.
-DROP POLICY IF EXISTS campusone_read_notices ON public.notices;
-DROP POLICY IF EXISTS notices_select ON public.notices;
+-- Assert the migration itself removed legacy permissive policies (never mask them in tests).
+DO $$
+DECLARE
+  v_legacy text[];
+BEGIN
+  SELECT array_agg(policyname ORDER BY policyname)
+    INTO v_legacy
+    FROM pg_catalog.pg_policies
+   WHERE schemaname = 'public'
+     AND tablename = 'notices'
+     AND policyname IN ('campusone_read_notices', 'notices_select', 'campusone_staff_write_notices');
+  IF v_legacy IS NOT NULL THEN
+    RAISE EXCEPTION 'Legacy permissive notices policies still present: %', v_legacy;
+  END IF;
+END $$;
 
 SET LOCAL ROLE authenticated;
 
@@ -152,6 +165,14 @@ BEGIN
     FROM public.notices WHERE id LIKE 'p9_n_%';
   IF v_ids IS DISTINCT FROM ARRAY['p9_n_hnbgu_sec','p9_n_posted_by_fb','p9_n_target_stu_a','p9_n_target_wrong_campus'] THEN
     RAISE EXCEPTION 'CR visibility mismatch: %', v_ids;
+  END IF;
+  UPDATE public.notices SET title = 'blocked' WHERE id IN ('p9_n_chauras_sec', 'p9_n_global_auto');
+  IF FOUND THEN
+    RAISE EXCEPTION 'CR was able to UPDATE cross-campus or HNBGU_AUTO notice';
+  END IF;
+  DELETE FROM public.notices WHERE id IN ('p9_n_chauras_sec', 'p9_n_global_auto');
+  IF FOUND THEN
+    RAISE EXCEPTION 'CR was able to DELETE cross-campus or HNBGU_AUTO notice';
   END IF;
 
   -- 4. Approved active moderator: sees hidden + own-college + non-official global target_stu_b

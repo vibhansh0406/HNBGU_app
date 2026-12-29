@@ -119,6 +119,18 @@ $fn$;
 REVOKE ALL ON FUNCTION public.campusone_notice_author_college(text, uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.campusone_notice_author_college(text, uuid) TO authenticated, service_role;
 
+-- Remove legacy blanket permissive policies if still present:
+--   - campusone_read_notices (schema.sql:1128, USING true for public) and
+--     notices_select (schema.sql:1875, USING true for authenticated) were
+--     dropped by 20261123195042 (skipped by historical baseline CI replay).
+--   - campusone_staff_write_notices (schema.sql:2239, FOR ALL USING
+--     campusone_is_staff()) was never dropped by any subsequent migration and
+--     allows active CRs and unapproved moderators to bypass read/write scoping
+--     on all non-hidden notices.
+DROP POLICY IF EXISTS campusone_read_notices ON public.notices;
+DROP POLICY IF EXISTS notices_select ON public.notices;
+DROP POLICY IF EXISTS campusone_staff_write_notices ON public.notices;
+
 -- Restrictive policy: hidden notices visible only to owner, active ADMIN with
 -- MODERATE_REPORTS, or active approved MODERATOR.
 DROP POLICY IF EXISTS notices_hold_visibility ON public.notices;

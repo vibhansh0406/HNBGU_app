@@ -15,8 +15,8 @@
 --     {"unchanged":true,"m":"<64-char sha256>"} (~88 bytes raw, ~99.4%+ smaller).
 --   - Changed path (single DB roundtrip — avoids double-hit on 4,000-device bursts):
 --     returns {"unchanged":false,"m":"<64-char sha256>","rows":[...]} where
---     rows already present in p_known (full 64-char or 24-char hex prefix) emit
---     only the 24-char prefix string instead of a 74-byte object, and new/edited
+--     rows already present in p_known (full 64-char or 16-char hex prefix) emit
+--     only the 16-char prefix string instead of a 74-byte object, and new/edited
 --     rows emit {"k":"<64-char sha256>","v":"<row json>"}.
 --
 -- Transaction-compatible (no BEGIN/COMMIT), idempotent.

@@ -205,8 +205,12 @@ jobs:
         run: |
           set -euo pipefail
           DB="postgresql://postgres:postgres@127.0.0.1:55322/postgres"
+          # Historical 20261123195042 is omitted because its policy/trigger replacements are
+          # superseded by 20261214185433 and 20261216060431; 20261230000000 explicitly drops
+          # legacy campusone_read_notices, notices_select, and campusone_staff_write_notices.
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261230000000_phase9_notices_rls_initplan.sql
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261230000000_phase9_notices_rls_initplan.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -c "select 1 / case when not exists (select 1 from pg_policies where schemaname='public' and tablename='notices' and policyname in ('campusone_read_notices','notices_select','campusone_staff_write_notices')) then 1 else 0 end;"
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/tests/phase9_notices_rls_initplan.sql
 
       - name: Apply and verify Phase 9 Task 2 attendance parity normalization
