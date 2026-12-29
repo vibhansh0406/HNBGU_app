@@ -7,7 +7,9 @@
     <string name="river_light_mode">लाइट थीम लगाएँ</string>
     <string name="river_dark_mode">डार्क थीम लगाएँ</string>
     <string name="river_setup_course">इसी के हिसाब से समय सारणी और सूचनाएँ मिलेंगी। इसे प्रोफ़ाइल में बदल सकते हैं।</string>
-    <string name="river_setup_class">इस सेमेस्टर की अपनी कक्षा चुनें।</string>
+    <string name="river_setup_class">अगले चरण में सेमेस्टर और सेक्शन चुनें।</string>
+    <string name="river_role_rep">कक्षा प्रतिनिधि (CR)</string>
+    <string name="river_pick_another_day">ऊपर कोई और तारीख चुनें या समय सारणी खोलें।</string>
     <string name="river_setup_save">कक्षा को प्रोफ़ाइल में सेव करने के लिए सेटअप पूरा करें।</string>
     <string name="river_setup_cr">CR के लिए एडमिन की मंज़ूरी चाहिए।</string>
     <string name="river_intro_body">बिड़ला और चौरास कैंपस की समय सारणी, उपस्थिति और सूचनाएँ।</string>

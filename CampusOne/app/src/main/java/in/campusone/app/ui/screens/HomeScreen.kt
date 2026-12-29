@@ -160,7 +160,7 @@ fun HomeScreen(
                     if (uiState.isLoading && uiState.allTimetableSlots.isEmpty()) C1SkeletonRows(rows = 3)
                     else if (periods.isEmpty()) {
                         C1EmptyState(Icons.Default.DateRange, stringResource(R.string.river_empty_day),
-                            stringResource(if (uiState.allTimetableSlots.isEmpty()) R.string.day_timetable_missing else R.string.timetable_day_empty_hint),
+                            stringResource(if (uiState.allTimetableSlots.isEmpty()) R.string.day_timetable_missing else R.string.river_pick_another_day),
                             compact = true, actionLabel = stringResource(R.string.timetable_title), onAction = { onOpenDay(selected.toEpochDay()) })
                     } else {
                         DayItinerary(periods, date == today, plan.next, uiState.todayClassStatuses,

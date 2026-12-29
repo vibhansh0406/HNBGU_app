@@ -56,7 +56,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -233,7 +232,7 @@ fun OnboardingScreen(
                             Spacer(Modifier.height(C1Spacing.sm))
                             BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup()) {
                                 val choice: @Composable (String) -> Unit = { campus ->
-                                    CampusOption(title = campus.substringBefore(","),
+                                    CampusOption(title = campus.substringBefore(",").removeSuffix(" Campus"),
                                         subtitle = campus.substringAfter(", ", ""),
                                         selected = selectedCampus == campus,
                                         onClick = { selectedCampus = campus })
@@ -309,19 +308,28 @@ fun OnboardingScreen(
                             Spacer(Modifier.height(C1Spacing.xl))
                             FieldLabel(stringResource(R.string.onboarding_semester))
                             Spacer(Modifier.height(C1Spacing.sm))
-                            (1..2).forEach { rowIndex ->
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    ((rowIndex - 1) * 4 + 1..rowIndex * 4).forEach { semester ->
-                                        FilterChip(
-                                            enabled = !saving,
-                                            selected = selectedSemester == semester,
-                                            onClick = { selectedSemester = semester },
-                                            label = { Text(semester.toString(), fontWeight = FontWeight.SemiBold) },
-                                            modifier = Modifier.weight(1f)
-                                        )
+                            val scheme = MaterialTheme.colorScheme
+                            Column(Modifier.fillMaxWidth().selectableGroup(),
+                                verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                                repeat(2) { row ->
+                                    Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                                        repeat(4) { column ->
+                                            val semester = row * 4 + column + 1
+                                            val selected = selectedSemester == semester
+                                            Box(Modifier.weight(1f).heightIn(min = 48.dp)
+                                                .toggleSquash(selected)
+                                                .clip(C1Radius.md)
+                                                .background(if (selected) scheme.primary else scheme.surfaceVariant)
+                                                .c1FocusRing(C1Radius.md)
+                                                .selectable(selected, enabled = !saving, role = Role.RadioButton) {
+                                                    selectedSemester = semester
+                                                }, contentAlignment = Alignment.Center) {
+                                                Text(semester.toString(), style = MaterialTheme.typography.titleMedium,
+                                                    color = if (selected) scheme.onPrimary else scheme.onSurfaceVariant)
+                                            }
+                                        }
                                     }
                                 }
-                                if (rowIndex == 1) Spacer(Modifier.height(4.dp))
                             }
                             Spacer(Modifier.height(C1Spacing.xl))
                             FieldLabel(stringResource(R.string.onboarding_section))
@@ -345,22 +353,16 @@ fun OnboardingScreen(
                             } else {
                                 FieldLabel(stringResource(R.string.onboarding_role))
                                 Spacer(Modifier.height(C1Spacing.sm))
-                                Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                                    FilterChip(
-                                        enabled = !saving,
-                                        selected = selectedRole == UserRole.STUDENT,
-                                        onClick = { selectedRole = UserRole.STUDENT },
-                                        label = { Text(stringResource(R.string.role_student)) },
-                                        modifier = Modifier.weight(1f)
+                                C1SegmentedButton(
+                                    selected = if (selectedRole == UserRole.CR) 1 else 0,
+                                    onSelectionChange = {
+                                        if (!saving) selectedRole = if (it == 1) UserRole.CR else UserRole.STUDENT
+                                    },
+                                    labels = listOf(stringResource(R.string.role_student), stringResource(R.string.river_role_rep)),
+                                    colors = C1SegmentedButtonColors(
+                                        scheme.surface, extendedColors.brandForeground, scheme.onSurfaceVariant
                                     )
-                                    FilterChip(
-                                        enabled = !saving,
-                                        selected = selectedRole == UserRole.CR,
-                                        onClick = { selectedRole = UserRole.CR },
-                                        label = { Text(stringResource(R.string.role_cr)) },
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
+                                )
                                 Text(
                                     stringResource(R.string.river_setup_cr),
                                     style = MaterialTheme.typography.bodySmall,
