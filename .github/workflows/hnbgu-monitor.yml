@@ -28,6 +28,7 @@ on:
         options:
           - manual
           - supabase-cron
+          - worker-sentinel
         default: manual
   schedule:
     # Hourly at minute 17, staggered away from top-of-hour load. Reduced from
@@ -92,6 +93,7 @@ jobs:
           case "$SUPABASE_URL" in https://*) ;; *) echo "::error::SUPABASE_URL must be an HTTPS Supabase project URL"; exit 1 ;; esac
       - name: Fetch and publish official HNBGU notices
         # AI/PDF ingestion is restricted to the hourly schedule or an explicit production dispatch. Main pushes run tests only.
+        # The Python runner also checks monitor_controls.paused (and fails closed on DB errors) before any ingestion or push delivery.
         if: vars.CAMPUSONE_HNBGU_INGESTION_PAUSED != 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'production'))
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -105,7 +107,9 @@ jobs:
           HNBGU_AI_PROVIDER_ORDER: ${{ vars.HNBGU_AI_PROVIDER_ORDER }}
           HNBGU_GROQ_MODELS: ${{ vars.HNBGU_GROQ_MODELS }}
           HNBGU_OPENROUTER_MODELS: ${{ vars.HNBGU_OPENROUTER_MODELS }}
-          CAMPUSONE_AUTOMATIC_MONITOR: ${{ github.event_name == 'schedule' || inputs.origin == 'supabase-cron' }}
+          # The Cloudflare Worker sentinel dispatches production runs with origin
+          # worker-sentinel; they use the same freshness/overlap guard as schedule runs.
+          CAMPUSONE_AUTOMATIC_MONITOR: ${{ github.event_name == 'schedule' || inputs.origin == 'supabase-cron' || inputs.origin == 'worker-sentinel' }}
         run: python scripts/hnbgu_monitor.py
       - name: Prune class status events and old monitor telemetry
         # Retention: Live Class Board events (90 days) and monitor telemetry

@@ -1,7 +1,10 @@
 # ADR — independent scheduling for HNBGU ingestion
 
-Status: approved for draft implementation on 20 December 2026. Production
-cutover, secure credential provisioning, and observation remain separate gates.
+Status: **superseded** on 29 December 2026 by
+`ADR-20261229-monitor-worker-sentinel.md` (Cloudflare Worker change-sentinel +
+GitHub App dispatch). The Supabase pg_cron/`http`/Vault scheduler described
+here was never cut over and its migration (`20261220024500_hnbgu_independent_scheduler.sql`)
+must not be applied. Kept for historical context only.
 
 ## Evidence
 

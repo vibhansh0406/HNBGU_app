@@ -1,0 +1,32 @@
+name: HNBGU Sentinel Worker Tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'workers/hnbgu-sentinel/**'
+      - '.github/workflows/hnbgu-sentinel-ci.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'workers/hnbgu-sentinel/**'
+      - '.github/workflows/hnbgu-sentinel-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: workers/hnbgu-sentinel
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+      - name: Run sentinel unit tests
+        run: node --test test/*.test.mjs

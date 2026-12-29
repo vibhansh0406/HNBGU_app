@@ -1,0 +1,8 @@
+{
+  "name": "campusone-hnbgu-sentinel",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/"
+  }
+}

@@ -1,3 +1,8 @@
+-- SUPERSEDED 29 Dec 2026 — DO NOT APPLY to production.
+-- ADR-20261229-monitor-worker-sentinel replaced this Supabase pg_cron/http/Vault
+-- dispatcher with the Cloudflare Worker `campusone-hnbgu-sentinel` and a GitHub
+-- App installation token. Retained only because verify-migrations replays it locally.
+--
 -- Independent dispatcher; deployed disabled. No credentials/publication are
 -- performed by this migration. GitHub's original schedule remains a fallback.
 create extension if not exists pg_cron;

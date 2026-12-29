@@ -1,0 +1,27 @@
+{
+  "name": "campusone-hnbgu-sentinel",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-29",
+  "workers_dev": true,
+  "observability": {
+    "enabled": true
+  },
+  "triggers": {
+    // Five-minute sentinel cadence. Free tier: 288 cron ticks/day, each tick
+    // exits after one Supabase state read while monitor_controls.paused = true.
+    "crons": ["*/5 * * * *"]
+  },
+  "kv_namespaces": [
+    {
+      "binding": "SENTINEL_STATE",
+      "id": "e7fcf8f702594a819c1a425909cdc9b6"
+    }
+  ],
+  "vars": {
+    "SUPABASE_URL": "https://eorgwoncslexxzauziwi.supabase.co",
+    "GITHUB_REPO": "vibhansh0406/HNBGU_app",
+    "GITHUB_REF": "main",
+    "GITHUB_WORKFLOW_FILE": "hnbgu-monitor.yml",
+    "OWNER_CHAT_ID": "7374511203"
+  }
+}
