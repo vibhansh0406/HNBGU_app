@@ -275,3 +275,46 @@ jobs:
         run: |
           rm -f "$HOME/.android/campusone-release.jks" local.properties app/google-services.json
           echo "Removed keystore and generated secret files."
+
+  first-visit:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+
+      - name: Compile the offline fixture with debug signing
+        env:
+          KEYSTORE_FILE: unused-for-debug
+          KEYSTORE_PASSWORD: unused-for-debug
+          KEY_ALIAS: unused-for-debug
+          KEY_PASSWORD: unused-for-debug
+        run: |
+          cp app/google-services.json.example app/google-services.json
+          gradle --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" -Pkotlin.compiler.execution.strategy=in-process :app:assembleDebug :app:assembleDebugAndroidTest
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+      - name: Exercise profile and tour without signing in
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          working-directory: CampusOne
+          api-level: 35
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: python3 scripts/check_first_visit.py
+      - name: Retain synthetic first-visit captures
+        if: always() && hashFiles('CampusOne/app/build/reports/first-visit/*.png') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: campusone-first-visit-${{ github.sha }}
+          path: CampusOne/app/build/reports/first-visit/*.png
+          retention-days: 7
