@@ -20,6 +20,14 @@ Backend, website and repository updates on `main` after v1.4.0 (no new APK relea
 - Redesigned `README.md` with a brand banner, live status badges, architecture diagram and project map; added a GitHub social preview image asset.
 - Removed local agent tooling, audit screenshots and stale session state from git tracking; removed obsolete one-off release and signing workflows.
 
+## [1.4.1] - 2026-12-30
+
+### Fixed
+
+- Synchronize notice read receipts with the inbox per account across devices.
+- Queue offline receipt changes for retry and suppress alerts for previously opened notices.
+- Preserve existing app layouts and notice-triggered calendar refresh.
+
 ## [1.4.0] - 2026-12-24
 
 ### Added

@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.map
 @Singleton
 class CommunityRepository @Inject constructor(
     private val dao: CommunityDao,
+    private val receipts: NoticeReceipts,
     private val supabaseSync: SupabaseSyncRepository,
     private val prefs: UserPreferencesRepository
 ) {
@@ -210,13 +211,25 @@ class CommunityRepository @Inject constructor(
     }
 
     suspend fun markNotificationRead(notificationId: String, userId: String) {
+        val linked = dao.linkedUnreadNotices(userId, notificationId)
         dao.markNotificationRead(notificationId, userId)
-        supabaseSync.markNotificationRead(notificationId)
+        receipts.mark(userId, linked)
+        try {
+            supabaseSync.markNotificationRead(notificationId, userId)
+        } catch (_: java.io.IOException) {
+            // Linked notice receipts are already queued. Keep the local inbox read.
+        }
     }
 
     suspend fun markAllNotificationsRead(userId: String) {
+        val linked = dao.linkedUnreadNotices(userId, null)
         dao.markAllNotificationsRead(userId)
-        supabaseSync.markAllNotificationsRead(userId)
+        receipts.mark(userId, linked)
+        try {
+            supabaseSync.markAllNotificationsRead(userId)
+        } catch (_: java.io.IOException) {
+            // Do not retry a blanket update later. It would include newer alerts.
+        }
     }
 
     suspend fun deleteNotification(notificationId: String, userId: String): Result<Unit> = runCatching {
