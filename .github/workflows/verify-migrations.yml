@@ -208,3 +208,11 @@ jobs:
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261230000000_phase9_notices_rls_initplan.sql
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261230000000_phase9_notices_rls_initplan.sql
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/tests/phase9_notices_rls_initplan.sql
+
+      - name: Apply and verify Phase 9 Task 2 attendance parity normalization
+        run: |
+          set -euo pipefail
+          DB="postgresql://postgres:postgres@127.0.0.1:55322/postgres"
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261230010000_phase9_attendance_parity_normalization.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261230010000_phase9_attendance_parity_normalization.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/tests/phase9_attendance_parity.sql
