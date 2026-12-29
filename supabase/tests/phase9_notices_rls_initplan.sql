@@ -65,7 +65,7 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'owner_manage request identity not cached in both clauses';
   END IF;
-END $;
+END $$;
 
 -- Seed synthetic users and notices (rolled back at end of test).
 INSERT INTO auth.users(id, email) VALUES
