@@ -87,8 +87,8 @@ object C1Spacing {
     fun pagePadding(windowSize: C1WindowSize): Dp = when (windowSize) {
         C1WindowSize.COMPACT -> 16.dp
         C1WindowSize.MEDIUM -> 20.dp
-        C1WindowSize.LARGE -> 28.dp
-        C1WindowSize.EXPANDED -> 40.dp
+        C1WindowSize.LARGE -> 24.dp
+        C1WindowSize.EXPANDED -> 32.dp
     }
 
     /** Adaptive section gap based on window size. */
@@ -140,7 +140,7 @@ object C1Radius {
     val circle = RoundedCornerShape(50)
 
     /** Grouping surfaces: cards, sheets and list containers. */
-    val card = RoundedCornerShape(16.dp)
+    val card = RoundedCornerShape(12.dp)
 
     /** Interactive controls: buttons, inputs and dropdown surfaces. */
     val control = RoundedCornerShape(10.dp)
@@ -182,9 +182,11 @@ object C1IconSize {
 object C1Motion {
     val instantMillis = 80
     val fastMillis = 150
-    val normalMillis = 250
-    val slowMillis = 400
+    val normalMillis = 220
+    val slowMillis = 280
     val slowerMillis = 600
+    const val arrivalMillis = 2200
+    const val homeValleyMillis = 760
     val emphasizedEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
     val standardEasing = CubicBezierEasing(0.2f, 0f, 0.2f, 1f)
     val decelerateEasing = CubicBezierEasing(0f, 0f, 0.2f, 1f)
@@ -242,7 +244,7 @@ val C1TouchTarget: Dp = 48.dp
  * Button height based on size variant.
  */
 fun C1ButtonHeight(size: C1ButtonSize): Dp = when (size) {
-    C1ButtonSize.SMALL -> 40.dp
+    C1ButtonSize.SMALL -> C1Height.touch
     C1ButtonSize.MEDIUM -> 48.dp
     C1ButtonSize.LARGE -> 56.dp
 }
@@ -338,34 +340,34 @@ val LightSemanticColors = C1SemanticColors(
 )
 
 val DarkSemanticColors = C1SemanticColors(
-    primary = Color(0xFF9BD3B5),
-    onPrimary = Color(0xFF0C2A1D),
-    primaryContainer = Color(0xFF22452F),
-    onPrimaryContainer = Color(0xFFD6EDE0),
-    secondary = Color(0xFFA9CDD6),
-    onSecondary = Color(0xFF0E2C34),
-    secondaryContainer = Color(0xFF1D3A3F),
-    onSecondaryContainer = Color(0xFFD4E8ED),
-    tertiary = Color(0xFFE7BD8A),
-    onTertiary = Color(0xFF3B2615),
-    tertiaryContainer = Color(0xFF3D2C1A),
-    onTertiaryContainer = Color(0xFFF3DDC2),
-    error = Color(0xFFFF8A7A),
-    onError = Color(0xFF3B0A04),
-    errorContainer = Color(0xFF4A1E18),
-    onErrorContainer = Color(0xFFFFDAD4),
-    background = Color(0xFF0B120F),
-    onBackground = Color(0xFFEDF4EE),
-    surface = Color(0xFF121C16),
-    onSurface = Color(0xFFEDF4EE),
-    surfaceVariant = Color(0xFF1B2A21),
-    onSurfaceVariant = Color(0xFFA8B9AD),
-    outline = Color(0xFF4A5D51),
-    outlineVariant = Color(0xFF2A3A30),
-    inverseSurface = Color(0xFFE3EDE5),
-    inverseOnSurface = Color(0xFF1A2A21),
+    primary = Color(0xFF82E0C0),
+    onPrimary = Color(0xFF062D28),
+    primaryContainer = Color(0xFF19413C),
+    onPrimaryContainer = Color(0xFFD4F7EB),
+    secondary = Color(0xFFA7CDEF),
+    onSecondary = Color(0xFF0B2B43),
+    secondaryContainer = Color(0xFF203951),
+    onSecondaryContainer = Color(0xFFD7EBFF),
+    tertiary = Color(0xFFF6C887),
+    onTertiary = Color(0xFF3E2B12),
+    tertiaryContainer = Color(0xFF47341E),
+    onTertiaryContainer = Color(0xFFFFE4BC),
+    error = Color(0xFFFFACA6),
+    onError = Color(0xFF450E11),
+    errorContainer = Color(0xFF552329),
+    onErrorContainer = Color(0xFFFFDFDD),
+    background = Color(0xFF10141B),
+    onBackground = Color(0xFFF1F4F8),
+    surface = Color(0xFF191F28),
+    onSurface = Color(0xFFF1F4F8),
+    surfaceVariant = Color(0xFF232C38),
+    onSurfaceVariant = Color(0xFFB3BFCE),
+    outline = Color(0xFF7F8EA1),
+    outlineVariant = Color(0xFF333E4C),
+    inverseSurface = Color(0xFFE4E9F0),
+    inverseOnSurface = Color(0xFF202833),
     inversePrimary = Color(0xFF1E634B),
-    surfaceTint = Color(0xFF9BD3B5),
+    surfaceTint = Color(0xFF82E0C0),
     scrim = Color(0xCC000000)
 )
 
@@ -400,7 +402,7 @@ val LightExtendedColors = C1ExtendedColors(
     onSuccess = Color.White,
     successContainer = Color(0xFFDCECE1),
     onSuccessContainer = Color(0xFF173D2D),
-    warning = Color(0xFF9C641F),
+    warning = Color(0xFF885313),
     onWarning = Color.White,
     warningContainer = Color(0xFFF5EAD5),
     onWarningContainer = Color(0xFF513516),
@@ -509,31 +511,28 @@ private fun c1Type(
  * On larger screens, headings scale up slightly; body text stays readable.
  */
 fun c1Typography(windowSize: C1WindowSize): C1Typography {
-    val scale = when (windowSize) {
-        C1WindowSize.COMPACT -> 1.0f
-        C1WindowSize.MEDIUM -> 1.05f
-        C1WindowSize.LARGE -> 1.1f
-        C1WindowSize.EXPANDED -> 1.15f
+    // Enlarge the top of the hierarchy only. Supporting text follows system font scale.
+    val lift = when (windowSize) {
+        C1WindowSize.COMPACT -> 0
+        C1WindowSize.MEDIUM -> 1
+        C1WindowSize.LARGE, C1WindowSize.EXPANDED -> 2
     }
-
-    fun scaled(size: Int): Int = (size * scale).toInt().coerceAtLeast(12)
-
     return C1Typography(
-        displayLarge = c1Type(CampusOneDisplayFamily, FontWeight.SemiBold, scaled(48), scaled(54), -1.4),
-        displayMedium = c1Type(CampusOneDisplayFamily, FontWeight.SemiBold, scaled(39), scaled(46), -1.0),
-        displaySmall = c1Type(CampusOneDisplayFamily, FontWeight.SemiBold, scaled(33), scaled(40), -0.8),
-        headlineLarge = c1Type(CampusOneDisplayFamily, FontWeight.SemiBold, scaled(28), scaled(36), -0.6),
-        headlineMedium = c1Type(CampusOneDisplayFamily, FontWeight.SemiBold, scaled(25), scaled(32), -0.4),
-        headlineSmall = c1Type(CampusOneDisplayFamily, FontWeight.SemiBold, scaled(22), scaled(29), -0.3),
-        titleLarge = c1Type(CampusOneDisplayFamily, FontWeight.SemiBold, scaled(20), scaled(26), -0.2),
-        titleMedium = c1Type(CampusOneTextFamily, FontWeight.SemiBold, scaled(16), scaled(22), -0.1),
-        titleSmall = c1Type(CampusOneTextFamily, FontWeight.SemiBold, scaled(14), scaled(20), -0.1),
-        bodyLarge = c1Type(CampusOneTextFamily, FontWeight.Normal, scaled(16), scaled(24), -0.1),
-        bodyMedium = c1Type(CampusOneTextFamily, FontWeight.Normal, scaled(14), scaled(21), -0.1),
-        bodySmall = c1Type(CampusOneTextFamily, FontWeight.Normal, scaled(13), scaled(19), -0.1),
-        labelLarge = c1Type(CampusOneTextFamily, FontWeight.SemiBold, scaled(14), scaled(20), 0.0),
-        labelMedium = c1Type(CampusOneTextFamily, FontWeight.Medium, scaled(12), scaled(16), 0.1),
-        labelSmall = c1Type(CampusOneTextFamily, FontWeight.Medium, scaled(11), scaled(15), 0.2)
+        displayLarge = c1Type(CampusOneDisplayFamily, FontWeight.Bold, 38 + lift, 46 + lift, -1.0),
+        displayMedium = c1Type(CampusOneDisplayFamily, FontWeight.Bold, 33 + lift, 40 + lift, -0.8),
+        displaySmall = c1Type(CampusOneDisplayFamily, FontWeight.Bold, 29 + lift, 36 + lift, -0.6),
+        headlineLarge = c1Type(CampusOneDisplayFamily, FontWeight.Bold, 26 + lift, 33 + lift, -0.5),
+        headlineMedium = c1Type(CampusOneDisplayFamily, FontWeight.Bold, 24 + lift, 31 + lift, -0.55),
+        headlineSmall = c1Type(CampusOneDisplayFamily, FontWeight.SemiBold, 21 + lift, 28 + lift, -0.3),
+        titleLarge = c1Type(CampusOneDisplayFamily, FontWeight.SemiBold, 19 + lift, 26 + lift, -0.2),
+        titleMedium = c1Type(CampusOneTextFamily, FontWeight.SemiBold, 15, 21, 0.0),
+        titleSmall = c1Type(CampusOneTextFamily, FontWeight.SemiBold, 14, 20, 0.0),
+        bodyLarge = c1Type(CampusOneTextFamily, FontWeight.Normal, 15, 23, 0.0),
+        bodyMedium = c1Type(CampusOneTextFamily, FontWeight.Normal, 14, 21, 0.0),
+        bodySmall = c1Type(CampusOneTextFamily, FontWeight.Normal, 13, 19, 0.0),
+        labelLarge = c1Type(CampusOneTextFamily, FontWeight.SemiBold, 13, 19, 0.0),
+        labelMedium = c1Type(CampusOneTextFamily, FontWeight.Medium, 13, 18, 0.0),
+        labelSmall = c1Type(CampusOneTextFamily, FontWeight.Medium, 12, 17, 0.0)
     )
 }
 

@@ -1,12 +1,32 @@
 package `in`.campusone.app.ui.screens
 
+import androidx.compose.ui.draw.clipToBounds
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import `in`.campusone.app.ui.motion.sessionEntrance
+import `in`.campusone.app.ui.motion.toggleSquash
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.RadioButton
+import androidx.compose.foundation.layout.widthIn
+import `in`.campusone.app.ui.theme.c1FocusRing
 import `in`.campusone.app.ui.theme.c1ScreenBackground
 import `in`.campusone.app.ui.motion.c1PopupOrigin
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.imePadding
+import `in`.campusone.app.ui.motion.LocalReducedMotion
+import `in`.campusone.app.ui.motion.sharedAxisX
+import `in`.campusone.app.ui.components.C1SegmentedButton
+import `in`.campusone.app.ui.components.C1SegmentedButtonColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,8 +41,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -34,14 +52,10 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -49,8 +63,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -60,8 +74,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
@@ -79,19 +91,20 @@ import `in`.campusone.app.domain.model.UserRole
 import `in`.campusone.app.ui.theme.C1Motion
 import `in`.campusone.app.ui.theme.C1Radius
 import `in`.campusone.app.ui.theme.C1Spacing
-import `in`.campusone.app.ui.theme.CampusOneBrandGreen
 import `in`.campusone.app.ui.theme.extendedColors
 
 /**
- * Three deliberate onboarding moments:
- * 1. Personal details, 2. Campus and programme, 3. Semester and section.
+ * Two steps collect campus details, then class and role.
  * This screen only collects profile fields; persistence and role authority remain
  * in CoreViewModel/AuthManager and the existing Supabase policies.
  */
 @Composable
 fun OnboardingScreen(
     initialEmail: String = "",
+    googleEmailKnown: Boolean = false,
     isOwner: Boolean = false,
+    saving: Boolean = false,
+    saveFailed: Boolean = false,
     onCompleteSetup: (
         name: String,
         email: String,
@@ -106,30 +119,47 @@ fun OnboardingScreen(
     val haptics = LocalHapticFeedback.current
     var step by rememberSaveable { mutableIntStateOf(0) }
     var name by rememberSaveable { mutableStateOf("") }
-    var email by rememberSaveable { mutableStateOf(initialEmail) }
+    var contact by rememberSaveable(initialEmail) { mutableStateOf(initialEmail) }
+    val email = if (googleEmailKnown) initialEmail else contact
     val campuses = HnbguAcademicCatalog.campuses
     var selectedCampus by rememberSaveable { mutableStateOf(campuses.first()) }
     val courses = HnbguAcademicCatalog.courses
     var selectedCourseIndex by rememberSaveable { mutableIntStateOf(0) }
     var selectedSemester by rememberSaveable { mutableIntStateOf(3) }
     var selectedSection by rememberSaveable { mutableStateOf("A") }
-    var selectedRole by remember { mutableStateOf(UserRole.STUDENT) }
+    var selectedRole by rememberSaveable { mutableStateOf(UserRole.STUDENT) }
     var showCourseMenu by remember { mutableStateOf(false) }
 
-    val progress by animateFloatAsState(
+    val reduced = LocalReducedMotion.current
+    val focus = LocalFocusManager.current
+    fun goBack() {
+        focus.clearFocus()
+        step = 0
+    }
+    BackHandler(enabled = step == 1 && !saving) { goBack() }
+    val progress = animateFloatAsState(
         targetValue = (step + 1) / 2f,
-        animationSpec = tween(C1Motion.normalMillis, easing = C1Motion.emphasizedEasing),
+        animationSpec = tween(if (reduced) 0 else C1Motion.normalMillis, easing = C1Motion.emphasizedEasing),
         label = "onboardingProgress"
     )
-    val emailValid = email.trim().matches(Regex("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+$"))
+    val emailValid = googleEmailKnown || email.trim().matches(Regex("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+$"))
     val canContinue = step != 0 || (name.isNotBlank() && emailValid)
 
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
     ) {
+        BoxWithConstraints(Modifier.fillMaxSize().c1ScreenBackground().imePadding()) {
+        // Let the header and actions scroll away too when the keyboard leaves little room.
+        val short = maxHeight < 380.dp || (maxHeight < 520.dp && androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f)
+        val showLandscape = !short && maxHeight >= 585.dp &&
+            androidx.compose.ui.platform.LocalDensity.current.fontScale < 1.3f
+        val bodyScroll = rememberScrollState()
+        LaunchedEffect(step) { bodyScroll.scrollTo(0) }
         Column(
-            modifier = Modifier.fillMaxSize().c1ScreenBackground(),
+            modifier = Modifier.align(Alignment.TopCenter).widthIn(max = 584.dp)
+                .then(if (short) Modifier.fillMaxWidth().verticalScroll(bodyScroll) else Modifier.fillMaxSize())
+                .sessionEntrance("setup", offset = C1Spacing.md),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Column(
@@ -138,98 +168,46 @@ fun OnboardingScreen(
                     .padding(horizontal = C1Spacing.lg)
                     .padding(top = C1Spacing.md)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(CampusOneBrandGreen),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Image(
-                                painter = painterResource(R.drawable.ic_campusone_c_mark),
-                                contentDescription = "CampusOne",
-                                modifier = Modifier.size(25.dp),
-                                colorFilter = ColorFilter.tint(Color.White)
-                            )
-                        }
-                        Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                            Text("CampusOne", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                    Spacer(Modifier.weight(1f))
-                    }
-
-                Spacer(Modifier.height(C1Spacing.xl))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    repeat(2) { index ->
-                        val segmentColor = if (index <= step) extendedColors.brandForeground else MaterialTheme.colorScheme.surfaceVariant
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(4.dp)
-                                .clip(CircleShape)
-                                .background(segmentColor)
-                        )
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
+                    CampusMark(36.dp)
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.onboarding_step_of, step + 1, 2),
+                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                        Text(stringResource(if (step == 0) R.string.onboarding_your_campus else R.string.onboarding_your_class),
+                            modifier = Modifier.semantics { heading() },
+                            style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     }
                 }
-                Spacer(Modifier.height(C1Spacing.sm))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = stringResource(if (step == 0) R.string.onboarding_your_campus else R.string.onboarding_your_class),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = stringResource(R.string.onboarding_step_of, step + 1, 2),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                Spacer(Modifier.height(C1Spacing.md))
+            }
+            if (showLandscape) {
+                // The picture stays mounted while the form changes. Follow the bridge to the campus.
+                Box(Modifier.fillMaxWidth().height(88.dp).clipToBounds(), contentAlignment = Alignment.Center) {
+                    Valley(Modifier.wrapContentHeight(unbounded = true).graphicsLayer {
+                        scaleX = 1.22f
+                        scaleY = 1.22f
+                        translationX = size.width * .10f * (3f - progress.value * 4f)
+                        translationY = -size.height * .15f
+                    })
                 }
             }
+            LinearProgressIndicator(progress = { progress.value }, modifier = Modifier.fillMaxWidth().height(3.dp))
 
             AnimatedContent(
                 targetState = step,
                 label = "onboardingStep",
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
+                transitionSpec = sharedAxisX<Int>(reduced) { from, to -> to > from },
+                modifier = if (short) Modifier.fillMaxWidth() else Modifier.weight(1f).fillMaxWidth()
             ) { currentStep ->
                 Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
+                    modifier = (if (short) Modifier.fillMaxWidth() else Modifier.fillMaxSize().verticalScroll(rememberScrollState()))
                         .padding(horizontal = C1Spacing.lg)
-                        .padding(top = C1Spacing.xxl, bottom = C1Spacing.xl),
+                        .padding(top = C1Spacing.lg, bottom = C1Spacing.xl),
                     horizontalAlignment = Alignment.Start
                 ) {
                     when (currentStep) {
                         0 -> {
-                            StepHeading(
-                                title = stringResource(R.string.onboarding_verify_title),
-                                subtitle = stringResource(R.string.onboarding_verify_subtitle)
-                            )
-                            Spacer(Modifier.height(C1Spacing.lg))
-                            InfoStrip(
-                                icon = { Icon(Icons.Default.Lock, contentDescription = null) },
-                                text = stringResource(R.string.onboarding_google_signin_note)
-                            )
-                            Spacer(Modifier.height(C1Spacing.lg))
                             ProfileField(
                                 value = name,
                                 onValueChange = { name = it },
@@ -241,27 +219,36 @@ fun OnboardingScreen(
                             Spacer(Modifier.height(C1Spacing.md))
                             ProfileField(
                                 value = email,
-                                onValueChange = { email = it },
+                                onValueChange = { contact = it },
+                                readOnly = googleEmailKnown,
                                 label = stringResource(R.string.onboarding_google_email),
                                 placeholder = stringResource(R.string.onboarding_email_placeholder),
-                                icon = { Icon(Icons.Default.Email, contentDescription = null) },
+                                icon = { Icon(if (googleEmailKnown) Icons.Default.Lock else Icons.Default.Email, null) },
                                 keyboardType = KeyboardType.Email,
                                 supportingText = if (email.isNotBlank() && !emailValid) stringResource(R.string.onboarding_email_invalid) else null
                             )
                             Spacer(Modifier.height(C1Spacing.xl))
                             FieldLabel(stringResource(R.string.onboarding_select_campus))
                             Spacer(Modifier.height(C1Spacing.sm))
-                            campuses.forEach { campus ->
-                                SelectableOptionCard(
-                                    title = campus,
-                                    subtitle = if (campus.contains("Birla")) stringResource(R.string.onboarding_campus_main) else stringResource(R.string.onboarding_campus_chauras),
-                                    selected = selectedCampus == campus,
-                                    onClick = { selectedCampus = campus },
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                Spacer(Modifier.height(C1Spacing.sm))
+                            BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup()) {
+                                val choice: @Composable (String) -> Unit = { campus ->
+                                    CampusOption(title = campus.substringBefore(",").removeSuffix(" Campus"),
+                                        subtitle = campus.substringAfter(", ", ""),
+                                        selected = selectedCampus == campus,
+                                        onClick = { selectedCampus = campus })
+                                }
+                                if (maxWidth / androidx.compose.ui.platform.LocalDensity.current.fontScale >= 320.dp &&
+                                    campuses.size == 2) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                                        campuses.forEach { campus -> Box(Modifier.weight(1f)) { choice(campus) } }
+                                    }
+                                } else {
+                                    Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                                        campuses.forEach { choice(it) }
+                                    }
+                                }
                             }
-                            Spacer(Modifier.height(C1Spacing.md))
+                            Spacer(Modifier.height(C1Spacing.lg))
                             FieldLabel(stringResource(R.string.onboarding_programme))
                             Spacer(Modifier.height(C1Spacing.sm))
                             Box {
@@ -305,19 +292,15 @@ fun OnboardingScreen(
                             }
                             Spacer(Modifier.height(C1Spacing.md))
                             Text(
-                                stringResource(R.string.onboarding_programme_note),
+                                stringResource(R.string.river_setup_course),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         else -> {
-                            StepHeading(
-                                title = stringResource(R.string.onboarding_academic_title),
-                                subtitle = stringResource(R.string.onboarding_academic_subtitle)
-                            )
-                            Spacer(Modifier.height(C1Spacing.lg))
                             FlagshipCard(containerColor = MaterialTheme.colorScheme.primaryContainer) {
-                                Text(stringResource(R.string.selected_programme), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.SemiBold)
+                                Text(stringResource(R.string.selected_programme), style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.SemiBold)
                                 Spacer(Modifier.height(C1Spacing.xs))
                                 Text(courses.getOrNull(selectedCourseIndex)?.second ?: stringResource(R.string.onboarding_programme_not_selected), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
                                 Text(selectedCampus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f))
@@ -325,32 +308,42 @@ fun OnboardingScreen(
                             Spacer(Modifier.height(C1Spacing.xl))
                             FieldLabel(stringResource(R.string.onboarding_semester))
                             Spacer(Modifier.height(C1Spacing.sm))
-                            (1..2).forEach { rowIndex ->
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    ((rowIndex - 1) * 4 + 1..rowIndex * 4).forEach { semester ->
-                                        FilterChip(
-                                            selected = selectedSemester == semester,
-                                            onClick = { selectedSemester = semester },
-                                            label = { Text(semester.toString(), fontWeight = FontWeight.SemiBold) },
-                                            modifier = Modifier.weight(1f)
-                                        )
+                            val scheme = MaterialTheme.colorScheme
+                            Column(Modifier.fillMaxWidth().selectableGroup(),
+                                verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                                repeat(2) { row ->
+                                    Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                                        repeat(4) { column ->
+                                            val semester = row * 4 + column + 1
+                                            val selected = selectedSemester == semester
+                                            Box(Modifier.weight(1f).heightIn(min = 48.dp)
+                                                .toggleSquash(selected)
+                                                .clip(C1Radius.md)
+                                                .background(if (selected) scheme.primary else scheme.surfaceVariant)
+                                                .c1FocusRing(C1Radius.md)
+                                                .selectable(selected, enabled = !saving, role = Role.RadioButton) {
+                                                    selectedSemester = semester
+                                                }, contentAlignment = Alignment.Center) {
+                                                Text(semester.toString(), style = MaterialTheme.typography.titleMedium,
+                                                    color = if (selected) scheme.onPrimary else scheme.onSurfaceVariant)
+                                            }
+                                        }
                                     }
                                 }
-                                if (rowIndex == 1) Spacer(Modifier.height(4.dp))
                             }
                             Spacer(Modifier.height(C1Spacing.xl))
                             FieldLabel(stringResource(R.string.onboarding_section))
                             Spacer(Modifier.height(C1Spacing.sm))
-                            Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                                listOf("A", "B", "C").forEach { section ->
-                                    FilterChip(
-                                        selected = selectedSection == section,
-                                        onClick = { selectedSection = section },
-                                        label = { Text(stringResource(R.string.onboarding_section_option, section)) },
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-                            }
+                            val sections = listOf("A", "B", "C")
+                            C1SegmentedButton(
+                                selected = sections.indexOf(selectedSection),
+                                onSelectionChange = { if (!saving) selectedSection = sections[it] },
+                                labels = sections.map { stringResource(R.string.onboarding_section_option, it) },
+                                colors = C1SegmentedButtonColors(
+                                    MaterialTheme.colorScheme.surface, extendedColors.brandForeground,
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            )
                             Spacer(Modifier.height(C1Spacing.xl))
                             if (isOwner) {
                                 InfoStrip(
@@ -360,32 +353,23 @@ fun OnboardingScreen(
                             } else {
                                 FieldLabel(stringResource(R.string.onboarding_role))
                                 Spacer(Modifier.height(C1Spacing.sm))
-                                Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                                    FilterChip(
-                                        selected = selectedRole == UserRole.STUDENT,
-                                        onClick = { selectedRole = UserRole.STUDENT },
-                                        label = { Text(stringResource(R.string.role_student)) },
-                                        modifier = Modifier.weight(1f)
+                                C1SegmentedButton(
+                                    selected = if (selectedRole == UserRole.CR) 1 else 0,
+                                    onSelectionChange = {
+                                        if (!saving) selectedRole = if (it == 1) UserRole.CR else UserRole.STUDENT
+                                    },
+                                    labels = listOf(stringResource(R.string.role_student), stringResource(R.string.river_role_rep)),
+                                    colors = C1SegmentedButtonColors(
+                                        scheme.surface, extendedColors.brandForeground, scheme.onSurfaceVariant
                                     )
-                                    FilterChip(
-                                        selected = selectedRole == UserRole.CR,
-                                        onClick = { selectedRole = UserRole.CR },
-                                        label = { Text(stringResource(R.string.role_cr)) },
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
+                                )
                                 Text(
-                                    stringResource(R.string.onboarding_cr_review_note),
+                                    stringResource(R.string.river_setup_cr),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(top = C1Spacing.sm)
                                 )
                             }
-                            Spacer(Modifier.height(C1Spacing.md))
-                            InfoStrip(
-                                icon = { Icon(Icons.Default.Lock, contentDescription = null) },
-                                text = stringResource(R.string.onboarding_academic_saved_note)
-                            )
                         }
                     }
                 }
@@ -407,7 +391,8 @@ fun OnboardingScreen(
                     ) {
                         if (step > 0) {
                             OutlinedButton(
-                                onClick = { step -= 1 },
+                                onClick = ::goBack,
+                                enabled = !saving,
                                 modifier = Modifier.size(54.dp),
                                 shape = C1Radius.md,
                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
@@ -417,6 +402,7 @@ fun OnboardingScreen(
                         }
                         Button(
                             onClick = {
+                                focus.clearFocus()
                                 if (step < 1) {
                                     step += 1
                                 } else {
@@ -434,59 +420,53 @@ fun OnboardingScreen(
                                     )
                                 }
                             },
-                            enabled = canContinue,
-                            modifier = Modifier.weight(1f).height(54.dp),
+                            enabled = canContinue && !saving,
+                            modifier = Modifier.weight(1f).heightIn(min = 54.dp),
                             shape = C1Radius.md,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                                disabledContainerColor = if (saving) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.surfaceVariant,
+                                disabledContentColor = if (saving) MaterialTheme.colorScheme.onPrimary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         ) {
-                            Text(
-                                if (step == 1) stringResource(R.string.onboarding_finish) else stringResource(R.string.action_next),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Spacer(Modifier.width(C1Spacing.sm))
-                            Icon(
-                                if (step == 1) Icons.Default.Check else Icons.AutoMirrored.Filled.ArrowForward,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
+                            if (saving) {
+                                if (!reduced) {
+                                    androidx.compose.material3.CircularProgressIndicator(
+                                        Modifier.size(18.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp)
+                                    Spacer(Modifier.width(C1Spacing.sm))
+                                }
+                                Text(stringResource(R.string.river_saving_profile),
+                                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                    style = MaterialTheme.typography.titleMedium)
+                            } else {
+                                Text(stringResource(if (step == 1) R.string.onboarding_finish else R.string.action_next),
+                                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                Spacer(Modifier.width(C1Spacing.sm))
+                                Icon(if (step == 1) Icons.Default.Check else Icons.AutoMirrored.Filled.ArrowForward,
+                                    contentDescription = null, modifier = Modifier.size(18.dp))
+                            }
                         }
                     }
                     Spacer(Modifier.height(2.dp))
+                    val failed = step == 1 && saveFailed
                     Text(
-                        text = stringResource(if (step == 1) R.string.onboarding_saved_hint else R.string.onboarding_review_hint),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = stringResource(when {
+                            failed -> R.string.river_setup_retry
+                            step == 1 -> R.string.river_setup_save
+                            else -> R.string.river_setup_class
+                        }),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = C1Spacing.sm)
+                            .semantics { if (failed) liveRegion = LiveRegionMode.Polite }
                     )
                 }
             }
         }
     }
-}
-
-@Composable
-private fun StepHeading(
-    title: String,
-    subtitle: String,
-    modifier: Modifier = Modifier
-) {
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-        Text(
-            title,
-            style = MaterialTheme.typography.headlineLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.semantics { heading() }
-        )
-        Text(
-            subtitle,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
     }
 }
 
@@ -510,13 +490,15 @@ private fun ProfileField(
     icon: @Composable () -> Unit,
     keyboardType: KeyboardType,
     supportingText: String? = null,
+    readOnly: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
         OutlinedTextField(
+            label = { Text(label) },
             value = value,
             onValueChange = onValueChange,
+            readOnly = readOnly,
             modifier = Modifier.fillMaxWidth(),
             placeholder = { Text(placeholder) },
             leadingIcon = icon,
@@ -530,56 +512,26 @@ private fun ProfileField(
 }
 
 @Composable
-private fun SelectableOptionCard(
+private fun CampusOption(
     title: String,
     subtitle: String,
     selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    onClick: () -> Unit
 ) {
-    Card(
-        onClick = onClick,
-        modifier = modifier.heightIn(min = 76.dp),
-        shape = C1Radius.md,
-        colors = CardDefaults.cardColors(
-            containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
-        ),
-        border = BorderStroke(
-            if (selected) 1.5.dp else 1.dp,
-            if (selected) extendedColors.brandForeground else MaterialTheme.colorScheme.outlineVariant
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = C1Spacing.lg, vertical = C1Spacing.md),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            if (selected) {
-                Box(
-                    modifier = Modifier.size(28.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Default.Check, contentDescription = stringResource(R.string.onboarding_selected), tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(17.dp))
-                }
-            } else {
-                Box(
-                    modifier = Modifier.size(22.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)
-                )
-            }
+    val scheme = MaterialTheme.colorScheme
+    val ink = if (selected) scheme.onPrimaryContainer else scheme.onSurface
+    Column(Modifier.fillMaxWidth().clip(C1Radius.md)
+        .toggleSquash(selected)
+        .background(if (selected) scheme.primaryContainer else scheme.surfaceVariant)
+        .c1FocusRing(C1Radius.md)
+        .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+        .padding(C1Spacing.md), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                color = ink, modifier = Modifier.weight(1f))
+            RadioButton(selected = selected, onClick = null)
         }
+        if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = ink)
     }
 }
 

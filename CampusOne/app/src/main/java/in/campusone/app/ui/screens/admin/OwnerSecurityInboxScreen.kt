@@ -52,23 +52,32 @@ private fun SecurityInboxContent(viewModel: AdminViewModel) {
             busy = false
         }
     }
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val formatter = remember(androidx.compose.ui.platform.LocalConfiguration.current.locales[0]) {
+        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+    }
+    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
-            Text(stringResource(R.string.owner_security_inbox), style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold)
-            Text(stringResource(R.string.owner_security_description), style = MaterialTheme.typography.bodyMedium)
-            TextButton(onClick = { refresh++ }, enabled = !busy) { Text(stringResource(R.string.home_retry)) }
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text(stringResource(R.string.owner_security_description), Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick = { refresh++ }, enabled = !busy) {
+                    Text(stringResource(if (failed) R.string.home_retry else R.string.action_refresh))
+                }
+            }
         }
         if (busy) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         if (failed) item { Text(stringResource(R.string.owner_security_error), color = MaterialTheme.colorScheme.error) }
         if (!busy && !failed && rows.isEmpty()) item { Text(stringResource(R.string.owner_security_empty)) }
         items(rows, key = { it.id }) { alert ->
-            ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(alert.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            StaffRecord {
+                Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val state = stringResource(if (alert.readAt == null) R.string.staff_unread else R.string.staff_read)
+                    Text(stringResource(R.string.staff_alert, state, formatter.format(Date(alert.createdAt))),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (alert.readAt == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(alert.title, style = MaterialTheme.typography.titleMedium,
+                        fontWeight = if (alert.readAt == null) FontWeight.Bold else FontWeight.Medium)
                     Text(alert.detail, style = MaterialTheme.typography.bodyMedium)
-                    Text(DateFormat.getDateTimeInstance().format(Date(alert.createdAt)),
-                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (alert.readAt == null) TextButton(enabled = !busy, onClick = {
                         scope.launch {
                             busy = true

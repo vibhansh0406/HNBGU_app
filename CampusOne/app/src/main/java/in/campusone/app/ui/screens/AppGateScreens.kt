@@ -114,20 +114,20 @@ private fun FullScreenMessage(
                 .widthIn(max = 480.dp)
                 .padding(horizontal = C1Spacing.pagePadding(LocalWindowSize.current))
                 .verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally,
+            horizontalAlignment = Alignment.Start,
             verticalArrangement = Arrangement.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                modifier = Modifier.size(56.dp),
+                modifier = Modifier.size(36.dp),
                 tint = MaterialTheme.colorScheme.primary
             )
             Spacer(Modifier.height(C1Spacing.xl))
             Text(
                 text = title,
                 style = MaterialTheme.typography.headlineSmall,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Start
             )
             if (message.isNotBlank()) {
                 Spacer(Modifier.height(C1Spacing.md))
@@ -135,7 +135,7 @@ private fun FullScreenMessage(
                     text = message,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
+                    textAlign = TextAlign.Start
                 )
             }
             if (supportingContent != null) {
@@ -153,7 +153,7 @@ private fun FullScreenMessage(
             }
             if (secondaryLabel != null) {
                 Spacer(Modifier.height(C1Spacing.sm))
-                TextButton(onClick = onSecondary) { Text(secondaryLabel) }
+                TextButton(onClick = onSecondary, modifier = Modifier.fillMaxWidth()) { Text(secondaryLabel) }
             }
         }
     }

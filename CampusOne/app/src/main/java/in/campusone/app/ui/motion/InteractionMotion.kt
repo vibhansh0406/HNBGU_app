@@ -1,5 +1,20 @@
 package `in`.campusone.app.ui.motion
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -27,7 +42,53 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import `in`.campusone.app.ui.theme.C1Motion
 import kotlinx.coroutines.launch
+
+/**
+ * Keep one list, one scroll owner and one set of actions during a section change.
+ * The sign of the remaining distance encodes direction. Read it only at draw time.
+ */
+fun Modifier.sectionChange(index: Int): Modifier = composed {
+    if (LocalReducedMotion.current) return@composed Modifier
+    val remaining = remember { Animatable(0f) }
+    var previous by remember { mutableIntStateOf(index) }
+    val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
+    LaunchedEffect(index) {
+        val step = index.compareTo(previous)
+        previous = index
+        if (step != 0) {
+            remaining.snapTo(step.toFloat())
+            remaining.animateTo(0f, tween(C1Motion.normalMillis, easing = C1Motion.emphasizedEasing))
+        }
+    }
+    Modifier.graphicsLayer {
+        translationX = direction * 10.dp.toPx() * remaining.value
+        alpha = 1f - .24f * kotlin.math.abs(remaining.value)
+    }
+}
+
+/** Reveal only the saved part of the glyph. Reversals start at the current fill. */
+@Composable
+internal fun SavedMark(saved: Boolean, description: String, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val reduced = LocalReducedMotion.current
+    val fill by animateFloatAsState(
+        if (saved) 1f else 0f,
+        if (reduced) snap() else tween(C1Motion.normalMillis, easing = C1Motion.standardEasing),
+        label = "savedMark"
+    )
+    Box(modifier.size(24.dp).toggleSquash(saved)) {
+        Icon(Icons.Filled.BookmarkBorder, description, Modifier.fillMaxSize(),
+            tint = if (saved) scheme.primary else scheme.onSurfaceVariant)
+        Icon(Icons.Filled.Bookmark, null, Modifier.fillMaxSize().drawWithContent {
+            val progress = fill
+            if (progress > 0f) {
+                clipRect(top = size.height * (1f - progress)) { this@drawWithContent.drawContent() }
+            }
+        }, tint = scheme.primary)
+    }
+}
 
 /**
  * One-shot spring squash for toggle-like surfaces: chips, segmented options, filter pills.
@@ -121,12 +182,16 @@ fun Modifier.c1PopupOrigin(
     val reduced = LocalReducedMotion.current
     val scale = remember { Animatable(if (reduced) 1f else startScale) }
     val alpha = remember { Animatable(if (reduced) 1f else 0f) }
-    LaunchedEffect(Unit) {
-        if (!reduced) {
+    LaunchedEffect(reduced) {
+        if (reduced) {
+            scale.snapTo(1f)
+            alpha.snapTo(1f)
+        } else if (scale.value != 1f || alpha.value != 1f) {
             launch { scale.animateTo(1f, C1Springs.snappy()) }
             launch { alpha.animateTo(1f, C1Springs.effects()) }
         }
     }
+    if (reduced) return@composed Modifier
     Modifier.graphicsLayer {
         scaleX = scale.value
         scaleY = scale.value
@@ -145,24 +210,22 @@ fun Modifier.liquidFill(
     color: Color,
     maxScale: Float = 0.9f
 ): Modifier = composed {
-    val reduced = LocalReducedMotion.current
-    val fill = remember { Animatable(if (selected) 1f else 0f) }
-    var first by remember { mutableStateOf(true) }
-    LaunchedEffect(selected) {
-        if (first) {
-            first = false
-            fill.snapTo(if (selected) 1f else 0f)
-        } else if (reduced) {
-            fill.snapTo(if (selected) 1f else 0f)
-        } else if (selected) {
-            fill.snapTo(0.35f)
-            fill.animateTo(1f, C1Springs.snappy())
-        } else {
-            fill.animateTo(0f, C1Springs.effects())
+    val target = if (selected) 1f else 0f
+    val fill = if (LocalReducedMotion.current) null else {
+        val progress = remember { Animatable(target) }
+        LaunchedEffect(selected) {
+            if (progress.value == target) return@LaunchedEffect
+            if (selected) {
+                if (progress.value < 0.35f) progress.snapTo(0.35f)
+                progress.animateTo(target, C1Springs.snappy())
+            } else {
+                progress.animateTo(target, C1Springs.effects())
+            }
         }
+        progress
     }
     Modifier.drawBehind {
-        val p = fill.value.coerceIn(0f, 1f)
+        val p = (fill?.value ?: target).coerceIn(0f, 1f)
         if (p > 0.001f) {
             val base = maxOf(size.width, size.height) * maxScale
             drawCircle(color = color, radius = base * p, center = center)
@@ -186,12 +249,13 @@ fun C1SkeletonHandoff(
         targetState = loading,
         modifier = modifier,
         transitionSpec = {
-            if (reduced) {
+            val handoff = if (reduced) {
                 EnterTransition.None togetherWith ExitTransition.None
             } else {
-                fadeIn(tween(durationMillis = 220, delayMillis = 40)) togetherWith
+                fadeIn(tween(durationMillis = C1Motion.fastMillis)) togetherWith
                     fadeOut(tween(durationMillis = 120))
             }
+            handoff.using(null)
         },
         label = "skeletonHandoff"
     ) { isLoading ->

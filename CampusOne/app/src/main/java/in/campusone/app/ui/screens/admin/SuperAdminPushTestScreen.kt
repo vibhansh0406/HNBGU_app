@@ -19,7 +19,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -67,14 +66,9 @@ fun SuperAdminPushTestScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        ElevatedCard(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.elevatedCardColors(
-                containerColor = MaterialTheme.colorScheme.surface
-            )
-        ) {
+        StaffRecord {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(C1Spacing.lg),
+                modifier = Modifier.fillMaxWidth().padding(vertical = C1Spacing.md),
                 verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
             ) {
                 Text(
@@ -100,16 +94,15 @@ fun SuperAdminPushTestScreen(
             }
         }
 
-        Button(
+        `in`.campusone.app.ui.components.C1Button(
+            text = stringResource(R.string.push_test_send),
             onClick = { showConfirmation = true },
             enabled = !testState.isSending,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(stringResource(R.string.push_test_send))
-        }
+            loading = testState.isSending,
+            fullWidth = true
+        )
 
         if (testState.isSending) {
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             Text(
                 text = stringResource(R.string.push_test_sending),
                 style = MaterialTheme.typography.bodyMedium,
@@ -133,9 +126,9 @@ fun SuperAdminPushTestScreen(
         }
 
         testState.result?.let { result ->
-            ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+            StaffRecord(modifier = Modifier.fillMaxWidth()) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(C1Spacing.lg),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = C1Spacing.md),
                     verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
                 ) {
                     Text(

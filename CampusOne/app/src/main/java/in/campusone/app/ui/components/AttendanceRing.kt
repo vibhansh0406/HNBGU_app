@@ -1,10 +1,7 @@
 package `in`.campusone.app.ui.components
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
@@ -15,8 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,20 +19,20 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.res.stringResource
-import `in`.campusone.app.R
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import `in`.campusone.app.R
 import `in`.campusone.app.domain.usecase.AttendanceHealth
 import `in`.campusone.app.ui.motion.LocalReducedMotion
+import `in`.campusone.app.ui.theme.C1Motion
 import `in`.campusone.app.ui.theme.extendedColors
 import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.sin
-import kotlinx.coroutines.launch
 
 /** Show the current value immediately and animate only subsequent changes. */
 @Composable
@@ -57,8 +52,7 @@ fun AnimatedAttendanceRing(
         diameter = size,
         strokeWidth = strokeWidth,
         modifier = modifier,
-        targetPercentage = targetPercentage,
-        semanticsText = attendanceDescription(percentage, health)
+        targetPercentage = targetPercentage
     ) { shown ->
         if (showLabel) {
             Column(
@@ -66,7 +60,7 @@ fun AnimatedAttendanceRing(
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
-                    text = formatPct(shown.toDouble(), health),
+                    text = shown,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.ExtraBold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -98,11 +92,10 @@ fun CompactAttendanceRing(
         diameter = size,
         strokeWidth = strokeWidth,
         modifier = modifier,
-        targetPercentage = null,
-        semanticsText = attendanceDescription(percentage, health)
+        targetPercentage = null
     ) { shown ->
         Text(
-            text = formatPct(shown.toDouble(), health),
+            text = shown,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface
@@ -111,9 +104,21 @@ fun CompactAttendanceRing(
 }
 
 @Composable
-private fun attendanceDescription(value: Double, health: AttendanceHealth): String =
-    if (health == AttendanceHealth.NO_DATA) stringResource(R.string.no_classes_recorded)
-    else stringResource(R.string.day_attendance_readout, formatPct(value, health))
+private fun attendanceDescription(
+    value: String,
+    health: AttendanceHealth,
+    targetPercentage: Int?
+): String = if (health == AttendanceHealth.NO_DATA) {
+    stringResource(R.string.no_classes_recorded)
+} else if (targetPercentage != null) {
+    stringResource(
+        R.string.attendance_ring_readout_with_target,
+        value,
+        targetPercentage
+    )
+} else {
+    stringResource(R.string.day_attendance_readout, value)
+}
 
 private fun formatPct(value: Double, health: AttendanceHealth): String =
     if (health == AttendanceHealth.NO_DATA) "--" else String.format(Locale.US, "%.0f%%", value)
@@ -126,27 +131,18 @@ private fun RingGraphic(
     strokeWidth: Dp,
     modifier: Modifier,
     targetPercentage: Int?,
-    semanticsText: String,
-    label: @Composable BoxScope.(shown: Float) -> Unit
+    label: @Composable BoxScope.(shown: String) -> Unit
 ) {
-    val reduced = LocalReducedMotion.current
-    val target = percentage.toFloat().coerceIn(0f, 100f)
-    val sweep = remember { Animatable(target) }
-    val shown = remember { Animatable(target) }
-
-    LaunchedEffect(target, reduced) {
-        if (reduced || (shown.value == target && sweep.value == target)) {
-            sweep.snapTo(target)
-            shown.snapTo(target)
-        } else {
-            launch {
-                sweep.animateTo(
-                    target,
-                    spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessVeryLow)
-                )
-            }
-            launch { shown.animateTo(target, tween(900, easing = FastOutSlowInEasing)) }
-        }
+    val value = percentage.coerceIn(0.0, 100.0)
+    val shown = remember(value, health) { formatPct(value, health) }
+    val semanticsText = attendanceDescription(shown, health, targetPercentage)
+    // Only the canvas follows intermediate frames. Text and TalkBack share the actual reading.
+    val animate = !LocalReducedMotion.current && health != AttendanceHealth.NO_DATA
+    val target = value.toFloat()
+    val sweep = if (animate) {
+        animateFloatAsState(target, tween(300, easing = C1Motion.decelerateEasing), label = "ringSweep")
+    } else {
+        null
     }
 
     val extended = extendedColors
@@ -156,7 +152,11 @@ private fun RingGraphic(
         AttendanceHealth.CRITICAL -> MaterialTheme.colorScheme.error
         AttendanceHealth.NO_DATA -> MaterialTheme.colorScheme.outline
     }
-    val ringColor = if (reduced) ringTarget else animateColorAsState(ringTarget, tween(400), label = "ringColor").value
+    val ringColor = if (animate) {
+        animateColorAsState(ringTarget, tween(300, easing = C1Motion.decelerateEasing), label = "ringColor")
+    } else {
+        null
+    }
     val trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
     val notchColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
 
@@ -182,10 +182,10 @@ private fun RingGraphic(
                 size = arcSize,
                 style = stroke
             )
-            val sweepAngle = (sweep.value / 100f * 360f).coerceIn(0f, 360f)
+            val sweepAngle = ((sweep?.value ?: target) / 100f * 360f).coerceIn(0f, 360f)
             if (sweepAngle > 0.5f && health != AttendanceHealth.NO_DATA) {
                 drawArc(
-                    color = ringColor,
+                    color = ringColor?.value ?: ringTarget,
                     startAngle = -90f,
                     sweepAngle = sweepAngle,
                     useCenter = false,
@@ -215,6 +215,6 @@ private fun RingGraphic(
                 )
             }
         }
-        label(shown.value)
+        label(shown)
     }
 }

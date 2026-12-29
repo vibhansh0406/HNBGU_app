@@ -1,5 +1,17 @@
 package `in`.campusone.app.ui.theme
 
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import `in`.campusone.app.DeviceBudget
+import androidx.compose.runtime.remember
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -105,85 +117,85 @@ private val NightScheme = DarkSemanticColors.let { palette ->
         inversePrimary = palette.inversePrimary,
         surfaceTint = palette.surfaceTint,
         scrim = palette.scrim,
-        surfaceBright = Color(0xFF34463D),
+        surfaceBright = Color(0xFF384554),
         surfaceDim = palette.background,
-        surfaceContainerLowest = Color(0xFF080F0C),
+        surfaceContainerLowest = Color(0xFF0B0F15),
         surfaceContainerLow = palette.surface,
-        surfaceContainer = Color(0xFF17241D),
-        surfaceContainerHigh = Color(0xFF203128),
-        surfaceContainerHighest = Color(0xFF2B3E34)
+        surfaceContainer = Color(0xFF1E2631),
+        surfaceContainerHigh = Color(0xFF252F3D),
+        surfaceContainerHighest = Color(0xFF303C4C)
     )
 }
 
 val LocalNightMode = staticCompositionLocalOf { false }
 
 private val NightExtended = C1ExtendedColors(
-    success = Color(0xFF9BD3B5),
-    onSuccess = Color(0xFF0C2A1D),
-    successContainer = Color(0xFF22452F),
-    onSuccessContainer = Color(0xFFD6EDE0),
-    warning = Color(0xFFF3C980),
-    onWarning = Color(0xFF382300),
-    warningContainer = Color(0xFF4B3315),
-    onWarningContainer = Color(0xFFFFE4B6),
-    info = Color(0xFFA9D7E4),
-    onInfo = Color(0xFF0E2C34),
-    infoContainer = Color(0xFF1D3A3F),
-    onInfoContainer = Color(0xFFD4E8ED),
-    hairline = Color(0xFF304239),
-    divider = Color(0xFF42564B),
+    success = Color(0xFF82E0C0),
+    onSuccess = Color(0xFF062D28),
+    successContainer = Color(0xFF19413C),
+    onSuccessContainer = Color(0xFFD4F7EB),
+    warning = Color(0xFFF6C887),
+    onWarning = Color(0xFF3E2B12),
+    warningContainer = Color(0xFF47341E),
+    onWarningContainer = Color(0xFFFFE4BC),
+    info = Color(0xFFA7CDEF),
+    onInfo = Color(0xFF0B2B43),
+    infoContainer = Color(0xFF203951),
+    onInfoContainer = Color(0xFFD7EBFF),
+    hairline = Color(0xFF333E4C),
+    divider = Color(0xFF495667),
     scrim = Color(0xCC000000),
     overlay = Color(0xCC000000),
-    surfaceTint = Color(0xFF9BD3B5),
-    brandForeground = Color(0xFF9BD3B5)
+    surfaceTint = Color(0xFF82E0C0),
+    brandForeground = Color(0xFF82E0C0)
 )
 
 private val NightComponent = C1ComponentColors(
-    cardBackground = Color(0xFF121C16),
-    cardBorder = Color(0xFF304239),
-    cardHover = Color(0xFF203128),
-    cardPressed = Color(0xFF2B3E34),
-    surfaceElevated = Color(0xFF203128),
-    surfaceElevatedBorder = Color(0xFF42564B),
-    inputBackground = Color(0xFF17241D),
-    inputBorder = Color(0xFF71887B),
-    inputBorderFocused = Color(0xFF9BD3B5),
-    inputBorderError = Color(0xFFFF8A7A),
-    chipBackground = Color(0xFF1B2A21),
-    chipBackgroundSelected = Color(0xFF9BD3B5),
-    chipContentSelected = Color(0xFF0C2A1D),
-    chipBorder = Color(0xFF42564B),
-    chipBorderSelected = Color(0xFF9BD3B5),
-    dividerColor = Color(0xFF304239),
-    skeletonBase = Color(0xFF203128),
-    skeletonHighlight = Color(0xFF34463D),
-    badgeBackground = Color(0xFF9BD3B5),
-    badgeContent = Color(0xFF0C2A1D)
+    cardBackground = Color(0xFF191F28),
+    cardBorder = Color(0xFF333E4C),
+    cardHover = Color(0xFF252F3D),
+    cardPressed = Color(0xFF303C4C),
+    surfaceElevated = Color(0xFF252F3D),
+    surfaceElevatedBorder = Color(0xFF495667),
+    inputBackground = Color(0xFF1E2631),
+    inputBorder = Color(0xFF7F8EA1),
+    inputBorderFocused = Color(0xFF82E0C0),
+    inputBorderError = Color(0xFFFFACA6),
+    chipBackground = Color(0xFF232C38),
+    chipBackgroundSelected = Color(0xFF82E0C0),
+    chipContentSelected = Color(0xFF062D28),
+    chipBorder = Color(0xFF495667),
+    chipBorderSelected = Color(0xFF82E0C0),
+    dividerColor = Color(0xFF333E4C),
+    skeletonBase = Color(0xFF252F3D),
+    skeletonHighlight = Color(0xFF384554),
+    badgeBackground = Color(0xFF82E0C0),
+    badgeContent = Color(0xFF062D28)
 )
 
 private val NightGlass = C1GlassColors(
-    auraPrimary = Color(0x209BD3B5),
-    auraSecondary = Color(0x16A9CDD6),
-    auraWarm = Color(0x12E7BD8A),
-    cardTop = Color(0xF51C2C24),
-    cardBottom = Color(0xF213201A),
-    raisedTop = Color(0xFA25392F),
-    raisedBottom = Color(0xFA192A21),
-    subtleTop = Color(0xDE1B2A21),
-    subtleBottom = Color(0xDE132119),
-    navTop = Color(0xFC20342B),
-    navBottom = Color(0xFB132119),
-    sheetTop = Color(0xFF21352B),
-    sheetBottom = Color(0xFF14231C),
-    fieldFill = Color(0xE61C2F25),
-    borderTop = Color(0x60688373),
-    borderBottom = Color(0x40394F43),
-    borderStrong = Color(0x908CA698),
+    auraPrimary = Color(0x2082E0C0),
+    auraSecondary = Color(0x16A7CDEF),
+    auraWarm = Color(0x12F6C887),
+    cardTop = Color(0xF5202936),
+    cardBottom = Color(0xF2191F28),
+    raisedTop = Color(0xFA293440),
+    raisedBottom = Color(0xFA202833),
+    subtleTop = Color(0xDE232C38),
+    subtleBottom = Color(0xDE181F28),
+    navTop = Color(0xFC242D39),
+    navBottom = Color(0xFB181F28),
+    sheetTop = Color(0xFF232D3A),
+    sheetBottom = Color(0xFF191F28),
+    fieldFill = Color(0xE6202A38),
+    borderTop = Color(0x608596A9),
+    borderBottom = Color(0x40425467),
+    borderStrong = Color(0x90ACB9C9),
     sheen = Color(0x0DFFFFFF),
-    ripple = Color(0x339BD3B5),
+    ripple = Color(0x3382E0C0),
     shadow = Color(0x99000000),
-    topBar = Color(0xF2121C16),
-    pillFill = Color(0xF52B4436)
+    topBar = Color(0xF2191F28),
+    pillFill = Color(0xF525493F)
 )
 
 private fun Context.findActivity(): Activity? {
@@ -233,24 +245,27 @@ val CampusOneShapes = Shapes(
 /**
  * Create Material3 Typography from adaptive C1Typography.
  */
-fun campusTypography(windowSize: C1WindowSize): Typography {
+fun campusTypography(windowSize: C1WindowSize, hindi: Boolean = false): Typography {
     val c1 = c1Typography(windowSize)
+    fun script(style: androidx.compose.ui.text.TextStyle) =
+        if (hindi) style.copy(fontFamily = CampusOneHindiFamily, letterSpacing = androidx.compose.ui.unit.TextUnit.Unspecified)
+        else style
     return Typography(
-        displayLarge = c1.displayLarge,
-        displayMedium = c1.displayMedium,
-        displaySmall = c1.displaySmall,
-        headlineLarge = c1.headlineLarge,
-        headlineMedium = c1.headlineMedium,
-        headlineSmall = c1.headlineSmall,
-        titleLarge = c1.titleLarge,
-        titleMedium = c1.titleMedium,
-        titleSmall = c1.titleSmall,
-        bodyLarge = c1.bodyLarge,
-        bodyMedium = c1.bodyMedium,
-        bodySmall = c1.bodySmall,
-        labelLarge = c1.labelLarge,
-        labelMedium = c1.labelMedium,
-        labelSmall = c1.labelSmall
+        displayLarge = script(c1.displayLarge),
+        displayMedium = script(c1.displayMedium),
+        displaySmall = script(c1.displaySmall),
+        headlineLarge = script(c1.headlineLarge),
+        headlineMedium = script(c1.headlineMedium),
+        headlineSmall = script(c1.headlineSmall),
+        titleLarge = script(c1.titleLarge),
+        titleMedium = script(c1.titleMedium),
+        titleSmall = script(c1.titleSmall),
+        bodyLarge = script(c1.bodyLarge),
+        bodyMedium = script(c1.bodyMedium),
+        bodySmall = script(c1.bodySmall),
+        labelLarge = script(c1.labelLarge),
+        labelMedium = script(c1.labelMedium),
+        labelSmall = script(c1.labelSmall)
     )
 }
 
@@ -264,27 +279,55 @@ fun CampusOneTheme(
     dark: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val reducedMotion = rememberReducedMotion()
+    val context = LocalContext.current
+    val compact = remember(context) { DeviceBudget.from(context).compact }
+    val reducedMotion = rememberReducedMotion() || compact
+    // One composition. Change palette under a brief canvas wipe without a bitmap snapshot.
+    var visibleNight by remember { mutableStateOf(dark) }
+    val cover = remember { Animatable(0f) }
+    LaunchedEffect(dark, reducedMotion) {
+        if (reducedMotion) {
+            visibleNight = dark
+            cover.snapTo(0f)
+        } else {
+            if (visibleNight != dark) {
+                cover.animateTo(1f, tween(155))
+                visibleNight = dark
+            }
+            if (cover.value > 0f) cover.animateTo(0f, tween(125))
+        }
+    }
+    val night = if (reducedMotion) dark else visibleNight
+    val curtain = if (dark) NightScheme.background else LightColorScheme.background
+    val hindi = LocalConfiguration.current.locales[0].language == "hi"
+    val typography = remember(windowSize, hindi) { campusTypography(windowSize, hindi) }
     CompositionLocalProvider(
-        LocalNightMode provides dark,
-        LocalExtendedColors provides if (dark) NightExtended else LightExtendedColors,
-        LocalComponentColors provides if (dark) NightComponent else LightComponentColors,
-        LocalGlassColors provides if (dark) NightGlass else LightGlassColors,
+        LocalNightMode provides night,
+        LocalExtendedColors provides if (night) NightExtended else LightExtendedColors,
+        LocalComponentColors provides if (night) NightComponent else LightComponentColors,
+        LocalGlassColors provides if (night) NightGlass else LightGlassColors,
         LocalReducedMotion provides reducedMotion,
         LocalWindowSize provides windowSize
     ) {
         MaterialTheme(
-            colorScheme = if (dark) NightScheme else LightColorScheme,
-            typography = campusTypography(windowSize),
+            colorScheme = if (night) NightScheme else LightColorScheme,
+            typography = typography,
             shapes = CampusOneShapes
         ) {
-            CampusOneSystemBars(dark)
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
-            ) {
-                content()
+            CampusOneSystemBars(night)
+            val colors = MaterialTheme.colorScheme
+            CompositionLocalProvider(LocalContentColor provides colors.onBackground) {
+                Box(Modifier.fillMaxSize().background(colors.background).drawWithContent {
+                    drawContent()
+                    val fraction = cover.value
+                    if (fraction > 0f && !reducedMotion) {
+                        val origin = Offset(size.width * .69f, size.height * .14f)
+                        val reach = Offset(origin.x, size.height - origin.y).getDistance() + 1f
+                        drawCircle(curtain, reach * fraction, origin)
+                    }
+                }) {
+                    content()
+                }
             }
         }
     }
