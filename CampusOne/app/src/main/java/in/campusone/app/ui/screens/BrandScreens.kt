@@ -11,6 +11,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import `in`.campusone.app.ui.motion.ValleyMotion.beat
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -55,6 +57,7 @@ fun BrandSplash() {
     }
 }
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun BrandSignIn(
     onGoogleSignIn: () -> Unit,
@@ -76,7 +79,8 @@ fun BrandSignIn(
         .clickable(role = Role.Button) { replay++ }
     LaunchedEffect(Unit) { if (!seen) onIntroSeen() }
 
-    BoxWithConstraints(Modifier.fillMaxSize().c1ScreenBackground(), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(Modifier.fillMaxSize().c1ScreenBackground()
+        .semantics { testTagsAsResourceId = true }, contentAlignment = Alignment.Center) {
         val sideBySide = maxWidth >= 720.dp || (maxWidth >= 560.dp && maxWidth > maxHeight * 1.3f)
         val typeScale = LocalDensity.current.fontScale
         val compact = maxHeight < 680.dp || maxWidth < 350.dp || typeScale > 1.15f
@@ -93,12 +97,15 @@ fun BrandSignIn(
                     CampusMark(40.dp)
                     Text(stringResource(R.string.campus_brand_title), Modifier.weight(1f),
                         style = type.titleLarge, fontWeight = FontWeight.Bold, color = colors.onBackground)
+                    val modeLabel = stringResource(if (night) R.string.river_light_mode else R.string.river_dark_mode)
                     IconButton(onClick = {
                         onNightChange(!night)
                         if (!reduced) replay++
-                    }, enabled = !isSigningIn, modifier = Modifier.size(48.dp)) {
+                    }, enabled = !isSigningIn, modifier = Modifier.size(48.dp)
+                        .testTag(if (night) "entry_light" else "entry_dark")
+                        .semantics { contentDescription = modeLabel }) {
                         Icon(if (night) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
-                            contentDescription = stringResource(if (night) R.string.river_light_mode else R.string.river_dark_mode),
+                            contentDescription = null,
                             modifier = Modifier.size(22.dp).graphicsLayer {
                                 rotationZ = -32f * (1f - beat(time(), 0f, .46f))
                             }, tint = colors.onSurfaceVariant)
@@ -127,7 +134,8 @@ fun BrandSignIn(
             Column(Modifier.fillMaxWidth().background(colors.surface).padding(horizontal = pad, vertical = gap),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
                 C1Button(text = stringResource(R.string.sign_in_google), onClick = onGoogleSignIn,
-                    enabled = !isSigningIn, loading = isSigningIn, fullWidth = true, modifier = Modifier.heightIn(min = 56.dp))
+                    enabled = !isSigningIn, loading = isSigningIn, fullWidth = true,
+                    modifier = Modifier.heightIn(min = 56.dp).testTag("entry_google"))
                 Text(stringResource(R.string.river_independent), style = type.bodySmall, color = colors.onSurfaceVariant,
                     textAlign = TextAlign.Center)
             }

@@ -252,13 +252,15 @@ jobs:
           # hosted Linux emulator exit before ADB can see a device.
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           script: |
+            adb shell cmd connectivity airplane-mode enable
             adb install -r app/build/outputs/apk/release/app-release.apk
             adb shell pm path in.campusone.app
-            python3 scripts/check_entry_layout.py standard
+            python3 scripts/check_entry_layout.py standard || touch app/build/standard-check-failed
             adb install -r app/build/outputs/apk/lite/app-lite.apk
             adb shell pm path in.campusone.app
             python3 scripts/check_entry_layout.py lite
             adb shell pidof in.campusone.app
+            test ! -f app/build/standard-check-failed
 
       - name: Keep signed-out phone, Hindi and tablet previews
         if: always() && hashFiles('CampusOne/app/build/reports/entry/*.png') != ''
