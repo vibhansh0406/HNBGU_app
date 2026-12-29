@@ -4,9 +4,25 @@
 -- ============================================================================
 
 -- 1. Drop 100% duplicate index on public.notices
--- Verified identical definition: btree (section_key, created_at DESC)
--- Keeps notices_section_idx; drops duplicate notices_section_created_idx (~1 MB saved at 10k rows)
-DROP INDEX IF EXISTS public.notices_section_created_idx;
+-- Local fixtures had two indexes; the hosted database currently has only
+-- notices_section_created_idx. Never remove the last usable index.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_catalog.pg_index survivor
+    JOIN pg_catalog.pg_index candidate ON survivor.indrelid = candidate.indrelid
+    WHERE survivor.indexrelid = to_regclass('public.notices_section_idx')
+      AND candidate.indexrelid = to_regclass('public.notices_section_created_idx')
+      AND survivor.indrelid = 'public.notices'::regclass
+      AND survivor.indisvalid AND survivor.indisready AND candidate.indisvalid
+      AND NOT candidate.indisunique AND NOT candidate.indisprimary
+      AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_constraint WHERE conindid = candidate.indexrelid)
+      AND substring(pg_get_indexdef(survivor.indexrelid) FROM ' USING .*') =
+          substring(pg_get_indexdef(candidate.indexrelid) FROM ' USING .*')
+  ) THEN
+    DROP INDEX public.notices_section_created_idx;
+  END IF;
+END $$;
 
 -- 2. Compact per-student notice read-state storage (90.1% smaller, 16.6x faster read)
 -- Stores all read notice IDs in ONE row per student instead of 100s of rows + 2 B-tree indexes.
