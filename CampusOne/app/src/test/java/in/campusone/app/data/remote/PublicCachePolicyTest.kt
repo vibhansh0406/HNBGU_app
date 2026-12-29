@@ -63,11 +63,11 @@ class PublicCachePolicyTest {
     fun `authoritative merge prevents stale deletions and duplicates`() {
         val authoritative = listOf(
             validNotice + ("title" to "Updated Title"),
-            validNotice + ("id" to "n1", "title" to "Duplicate Dropped")
+            validNotice + mapOf("id" to "n1", "title" to "Duplicate Dropped")
         )
         val stalePublic = listOf(
             validNotice + ("title" to "Stale Title"),
-            validNotice + ("id" to "deleted_notice", "title" to "Should Not Resurrect")
+            validNotice + mapOf("id" to "deleted_notice", "title" to "Should Not Resurrect")
         )
         val merged = PublicCachePolicy.mergeAuthoritativeWithPublic(authoritative, stalePublic, keyField = "id")
         assertEquals(1, merged.size)
@@ -80,7 +80,7 @@ class PublicCachePolicyTest {
         val rows = listOf(
             validCalendar,
             validCalendar + ("id" to "c1-dup"),
-            validCalendar + ("id" to "c2", "source_key" to "")
+            validCalendar + mapOf("id" to "c2", "source_key" to "")
         )
         val deduped = PublicCachePolicy.dedupeByKey(rows, keyField = "source_key")
         assertEquals(2, deduped.size)
