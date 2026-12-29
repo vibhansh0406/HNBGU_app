@@ -12,7 +12,6 @@ WITH latest_notes AS (
   SELECT DISTINCT ON (user_id, subject_idx, sem_key, slot_idx)
     user_id, subject_idx, sem_key, slot_idx, note
   FROM public.attendance_journal
-  WHERE note <> ''
   ORDER BY user_id, subject_idx, sem_key, slot_idx, id DESC
 ),
 decoded AS (
@@ -37,6 +36,10 @@ decoded AS (
     ON ln.user_id = b.user_id AND ln.subject_idx = b.subject_idx
    AND ln.sem_key = b.sem_key AND ln.slot_idx = s.idx
 )
+-- NOTE: Legacy rows whose id contains unnormalized trailing whitespace or
+-- non-canonical date_iso will not collide on PRIMARY KEY (id) with the
+-- canonical reconstructed id below; inspect duplicate_canonical_legacy_keys in
+-- attendance_parity_check.sql before rolling back if any exist.
 INSERT INTO public.attendance_logs (id, user_id, subject_id, date_iso, status, note, updated_at)
 SELECT
   CASE WHEN slot_id LIKE 'att-%' THEN slot_id ELSE subject_id || '_' || date_iso || '_' || slot_id END,
