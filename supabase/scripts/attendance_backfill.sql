@@ -101,6 +101,66 @@ WHERE date_iso IS NOT NULL AND state<>0
 ORDER BY user_id,subject_id,date_iso,slot_key,updated_at DESC,id DESC;
 CREATE UNIQUE INDEX ON c1_backfill_expected(user_id,subject_id,date_iso,slot_key);
 
+-- Fast path for untouched users: allocate subject/slot indices once and build
+-- bitmaps in sets. Existing compact state always uses the conservative helper.
+-- The two other locks prevent a concurrent compact writer from creating a
+-- subject mapping or journal between the eligibility check and insert.
+LOCK TABLE public.attendance_subject_map IN SHARE ROW EXCLUSIVE MODE;
+LOCK TABLE public.attendance_journal IN SHARE ROW EXCLUSIVE MODE;
+
+CREATE TEMP TABLE c1_backfill_fast_users ON COMMIT DROP AS
+SELECT u.uid FROM c1_backfill_users u
+WHERE NOT EXISTS (SELECT 1 FROM public.attendance_subject_map m WHERE m.user_id=u.uid)
+  AND NOT EXISTS (SELECT 1 FROM public.attendance_bitmaps b WHERE b.user_id=u.uid)
+  AND NOT EXISTS (SELECT 1 FROM public.attendance_journal j WHERE j.user_id=u.uid);
+
+CREATE TEMP TABLE c1_backfill_fast_sessions ON COMMIT DROP AS
+SELECT e.*,
+       (dense_rank() OVER(PARTITION BY e.user_id ORDER BY e.subject_id)-1)::smallint AS subject_idx,
+       (row_number() OVER(PARTITION BY e.user_id,e.subject_id ORDER BY e.date_iso,e.slot_key)-1)::integer AS slot_idx,
+       (e.date_iso::date-DATE '1970-01-01'-20454)::smallint AS day_offset
+FROM c1_backfill_expected e JOIN c1_backfill_fast_users u ON u.uid=e.user_id;
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM c1_backfill_fast_sessions WHERE slot_idx>=1024 OR subject_idx>1000) THEN
+    RAISE EXCEPTION 'Legacy subject/session count exceeds compact limits; no partial conversion';
+  END IF;
+END $$;
+
+INSERT INTO public.attendance_subject_map(user_id,subject_id,subject_idx)
+SELECT DISTINCT user_id,subject_id,subject_idx FROM c1_backfill_fast_sessions;
+
+-- The packed bytes match the existing helper: low two bits = first session,
+-- four sessions per byte, padded in 32-byte increments up to 256 bytes.
+WITH session_groups AS (
+  SELECT user_id,subject_idx,
+    array_agg(day_offset ORDER BY slot_idx) AS offsets,
+    array_agg(slot_key ORDER BY slot_idx) AS keys,
+    count(*) FILTER(WHERE state=2)::smallint AS present_cnt,
+    count(*) FILTER(WHERE state IN (1,2))::smallint AS total_cnt,
+    count(*)::int AS version
+  FROM c1_backfill_fast_sessions GROUP BY user_id,subject_idx
+), bytes AS (
+  SELECT user_id,subject_idx,slot_idx/4 AS byte_idx,
+         sum(state::int << ((slot_idx%4)*2))::int AS packed
+  FROM c1_backfill_fast_sessions GROUP BY user_id,subject_idx,slot_idx/4
+), packed AS (
+  SELECT user_id,subject_idx,string_agg(lpad(to_hex(packed),2,'0'),'' ORDER BY byte_idx) AS hex_data
+  FROM bytes GROUP BY user_id,subject_idx
+)
+INSERT INTO public.attendance_bitmaps
+ (user_id,subject_idx,sem_key,slots,base_epoch_day,slot_day_offsets,slot_keys,present_cnt,total_cnt,version,updated_at)
+SELECT g.user_id,g.subject_idx,262::smallint,
+       decode(rpad(p.hex_data,((length(p.hex_data)+63)/64)*64,'0'),'hex'),
+       20454,g.offsets,g.keys,g.present_cnt,g.total_cnt,g.version,
+       (extract(epoch FROM now())*1000)::bigint
+FROM session_groups g JOIN packed p USING(user_id,subject_idx);
+
+INSERT INTO public.attendance_journal(user_id,subject_idx,sem_key,slot_idx,prev_state,new_state,note)
+SELECT user_id,subject_idx,262::smallint,slot_idx::smallint,0::smallint,state,note
+FROM c1_backfill_fast_sessions WHERE note<>'';
+
 CREATE TEMP VIEW c1_backfill_decoded AS
 WITH latest_notes AS (
   SELECT DISTINCT ON (j.user_id,j.subject_idx,j.sem_key,j.slot_idx)
@@ -154,7 +214,7 @@ END $$;
 SELECT json_build_object(
   'users', (SELECT count(*) FROM c1_backfill_users),
   'sessions', (SELECT count(*) FROM c1_backfill_expected),
-  'changes', (SELECT count(*) FROM c1_backfill_changes),
+  'changes', (SELECT count(*) FROM c1_backfill_changes)+(SELECT count(*) FROM c1_backfill_fast_sessions),
   'next_cursor', coalesce((SELECT max(uid::text) FROM c1_backfill_users), :'after_user'),
   'done', (SELECT count(*) FROM c1_backfill_users) < (SELECT batch_users FROM c1_backfill_config)
 )::text AS batch_result \gset
