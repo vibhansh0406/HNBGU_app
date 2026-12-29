@@ -29,14 +29,56 @@ class SupabaseSyncRepository @Inject constructor(
     private val currentUserId: String?
         get() = authManager.currentUserId()
 
+    private val lastObservedUserId = java.util.concurrent.atomic.AtomicReference<String?>(null)
+
     /** Check if Supabase is configured and user is signed in. */
     fun isSyncedEnabled(): Boolean = currentUserId != null
 
     /** Clears account-scoped sync caches on sign-out or account switch. */
     fun clearAccountCaches() {
+        lastObservedUserId.set(null)
         context.getSharedPreferences("notice_manifest_v1", Context.MODE_PRIVATE).edit().clear().apply()
         context.getSharedPreferences("notice_read_cursor_v1", Context.MODE_PRIVATE).edit().clear().apply()
         publicEdgeCache.clearCache()
+    }
+
+    private fun ensureAccountScope(uid: String) {
+        val previous = lastObservedUserId.getAndSet(uid)
+        if (previous != null && previous != uid) {
+            context.getSharedPreferences("notice_manifest_v1", Context.MODE_PRIVATE).edit().clear().apply()
+            context.getSharedPreferences("notice_read_cursor_v1", Context.MODE_PRIVATE).edit().clear().apply()
+            publicEdgeCache.clearCache()
+        }
+    }
+
+    /** Non-destructive edge-cached public notices read (never used alone to delete Room rows). */
+    suspend fun fetchPublicNoticesFromEdge(): Result<List<Map<String, Any>>> {
+        if (!publicEdgeCache.isConfigured()) {
+            return Result.failure(IllegalStateException("Public cache URL not configured"))
+        }
+        val uid = currentUserId
+        if (uid != null) ensureAccountScope(uid)
+        val rows = publicEdgeCache.fetchPublicNotices()
+            ?: return Result.failure(IllegalStateException("Public notice cache unavailable"))
+        if (uid != null && currentUserId != uid) {
+            return Result.failure(IllegalStateException("Session changed"))
+        }
+        return Result.success(PublicCachePolicy.dedupeByKey(rows, keyField = "id"))
+    }
+
+    /** Non-destructive edge-cached public academic calendar read (never replaces scoped origin). */
+    suspend fun fetchPublicCalendarFromEdge(): Result<List<Map<String, Any>>> {
+        if (!publicEdgeCache.isConfigured()) {
+            return Result.failure(IllegalStateException("Public cache URL not configured"))
+        }
+        val uid = currentUserId
+        if (uid != null) ensureAccountScope(uid)
+        val rows = publicEdgeCache.fetchPublicAcademicCalendar()
+            ?: return Result.failure(IllegalStateException("Public calendar cache unavailable"))
+        if (uid != null && currentUserId != uid) {
+            return Result.failure(IllegalStateException("Session changed"))
+        }
+        return Result.success(PublicCachePolicy.dedupeByKey(rows, keyField = "source_key"))
     }
 
     private val downloadFailures = java.util.concurrent.atomic.AtomicInteger(0)
@@ -715,6 +757,7 @@ class SupabaseSyncRepository @Inject constructor(
     suspend fun downloadSectionAndGlobalNotices(sectionKey: String): Result<List<Map<String, Any>>> {
         if (!isSyncedEnabled()) return Result.success(emptyList())
         val uid = currentUserId ?: return Result.failure(IllegalStateException("Session missing"))
+        ensureAccountScope(uid)
         val manifest = try {
             loadNoticeManifest(sectionKey, uid)
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -723,7 +766,10 @@ class SupabaseSyncRepository @Inject constructor(
             null // Missing RPC or unusable cache: recover from a complete RLS-filtered snapshot.
         }
         if (uid != currentUserId) return Result.failure(IllegalStateException("Session changed"))
-        if (manifest != null) return Result.success(manifest)
+        if (manifest != null) return Result.success(PublicCachePolicy.dedupeByKey(manifest, keyField = "id"))
+        // Public edge cache is exposed via fetchPublicNoticesFromEdge() for non-destructive
+        // reads. Do not substitute or make a discarded edge request here because syncNotices()
+        // treats the returned list as complete for deletions.
         val result = supabaseClient.from("notices")
             .select("id,section_key,title,body,attachment_url,attachment_type,is_pinned,is_hidden,category,priority,is_official,author_uid,author_name,author_role,created_at,audience,source_url,source_origin")
             .or("section_key.eq.$sectionKey,section_key.eq.global")
@@ -731,11 +777,13 @@ class SupabaseSyncRepository @Inject constructor(
             .order("created_at", ascending = false)
             .limit(NOTICE_DOWNLOAD_LIMIT)
             .execute()
+        if (uid != currentUserId) return Result.failure(IllegalStateException("Session changed"))
         if (!result.isSuccess) {
             logFailure("notice download", result.error)
             return Result.failure(SyncHttpException(result.statusCode))
         }
-        return Result.success(result.data as? List<Map<String, Any>> ?: emptyList())
+        val originRows = result.data as? List<Map<String, Any>> ?: emptyList()
+        return Result.success(PublicCachePolicy.dedupeByKey(originRows, keyField = "id"))
     }
 
     // A cache entry can only be reused if the server still lists its exact digest.
@@ -799,19 +847,22 @@ class SupabaseSyncRepository @Inject constructor(
      */
     suspend fun downloadAcademicCalendarEvents(): Result<List<Map<String, Any>>> {
         if (!isSyncedEnabled()) return Result.success(emptyList())
-        // Layer 2 Edge Cache: strictly public university calendar events served via Cloudflare KV
-        // with ETag 304 and fail-open circuit breaker fallback to authenticated Supabase origin.
+        val uid = currentUserId ?: return Result.failure(IllegalStateException("Session missing"))
+        ensureAccountScope(uid)
         // A public-only cache is not a complete authenticated calendar snapshot.
-        // Keep the scoped origin authoritative until a partitioned merge is verified.
+        // Public edge reads are exposed via fetchPublicCalendarFromEdge(); keep the
+        // scoped authenticated origin authoritative so targeted events and deletions stay exact.
         val result = supabaseClient.from("academic_calendar_events")
             .select("id,source_key,source_document_key,title,description,event_date,event_type,course_code,course_name,semester,audience,source_url,source_page_url,confidence,is_official,updated_at")
             .order("event_date", ascending = true)
             .execute()
+        if (uid != currentUserId) return Result.failure(IllegalStateException("Session changed"))
         if (!result.isSuccess) {
             logFailure("academic calendar download", result.error)
             return Result.failure(IllegalStateException(safeError(result.error)))
         }
-        return Result.success(result.data as? List<Map<String, Any>> ?: emptyList())
+        val originRows = result.data as? List<Map<String, Any>> ?: emptyList()
+        return Result.success(PublicCachePolicy.dedupeByKey(originRows, keyField = "source_key"))
     }
 
     /**
