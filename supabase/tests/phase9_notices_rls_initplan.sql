@@ -108,6 +108,12 @@ INSERT INTO public.notices(id, section_key, title, body, is_hidden, is_official,
 ON CONFLICT (id) DO NOTHING;
 ALTER TABLE public.notices ENABLE TRIGGER USER;
 
+-- verify-migrations.yml omits 20261123195042_scope_notice_visibility_and_inbox_by_college_audience.sql,
+-- which drops historical schema.sql's permissive USING (true) policies. Drop them inside this
+-- rolled-back test transaction so scoped assertions match the production policy set.
+DROP POLICY IF EXISTS campusone_read_notices ON public.notices;
+DROP POLICY IF EXISTS notices_select ON public.notices;
+
 SET LOCAL ROLE authenticated;
 
 DO $$
