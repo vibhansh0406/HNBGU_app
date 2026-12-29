@@ -59,6 +59,31 @@ class SourceTooLarge(ValueError):
     pass
 
 
+class MalformedPdfError(ValueError):
+    pass
+
+
+PDF_MIN_BYTES = 128
+PDF_MAX_BYTES = 16 * 1024 * 1024
+
+
+def verify_pdf_integrity(data: bytes) -> tuple[bool, str]:
+    """Validate PDF magic header, EOF trailer, and reject HTML error pages."""
+    if not data or len(data) < PDF_MIN_BYTES:
+        return False, "PDF payload too small or empty"
+    if len(data) > PDF_MAX_BYTES:
+        return False, "PDF payload exceeds maximum size limit"
+    head = data[:1024].lstrip()
+    if head.startswith((b"<html", b"<!DOCTYPE", b"<!doctype", b"<HTML")):
+        return False, "HTML error page returned instead of PDF"
+    if not head.startswith(b"%PDF-"):
+        return False, "Missing %PDF- magic header"
+    tail = data[-2048:]
+    if b"%%EOF" not in tail:
+        return False, "Missing %%EOF trailer (truncated PDF)"
+    return True, "ok"
+
+
 class TransientSourceError(requests.exceptions.RequestException):
     def __init__(self, message: str, retry_after: float = 0):
         super().__init__(message)

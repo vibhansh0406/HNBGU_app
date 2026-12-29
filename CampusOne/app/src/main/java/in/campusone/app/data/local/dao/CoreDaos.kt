@@ -127,6 +127,10 @@ interface NoticeDao {
     @Query("SELECT id FROM notices WHERE sectionKey = :sectionKey AND isHidden = 0")
     suspend fun getVisibleNoticeIds(sectionKey: String): List<String>
 
+    @Query("SELECT * FROM notices WHERE id = :noticeId LIMIT 1")
+    suspend fun getNoticeById(noticeId: String): NoticeEntity?
+
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertNotices(notices: List<NoticeEntity>)
 

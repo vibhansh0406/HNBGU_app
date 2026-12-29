@@ -1,0 +1,109 @@
+{
+  "test1_priority_and_fanout": {
+    "pass": true,
+    "preempted_first": "p6_urgent_exam",
+    "duplicate_suppressed": true,
+    "scales": [
+      {
+        "recipients": 100,
+        "accepted": 99,
+        "cleaned": 1,
+        "db_roundtrip_ms": 20.81
+      },
+      {
+        "recipients": 500,
+        "accepted": 498,
+        "cleaned": 2,
+        "db_roundtrip_ms": 21.18
+      },
+      {
+        "recipients": 1000,
+        "accepted": 995,
+        "cleaned": 5,
+        "db_roundtrip_ms": 20.33
+      },
+      {
+        "recipients": 4000,
+        "accepted": 3980,
+        "cleaned": 20,
+        "db_roundtrip_ms": 20.51
+      }
+    ]
+  },
+  "test2_crash_lease_recovery": {
+    "pass": true,
+    "stale_lease_rejected": true,
+    "reclaim_stuck_ok": true
+  },
+  "test3_scheduler_lease_race": {
+    "pass": true,
+    "concurrent_workers": 8,
+    "winners": 1,
+    "rejected": 7,
+    "expired_takeover": true
+  },
+  "test4_fcm_retry_and_dead_letter": {
+    "pass": true,
+    "backoff_schedule_sec": [
+      143.0,
+      264.0,
+      504.0,
+      967.0,
+      1936.0
+    ],
+    "dead_lettered_at_attempt": 10,
+    "retry_all_failed_ok": true
+  },
+  "test5_pdf_and_pipeline": {
+    "pass": true,
+    "pdf_checks": {
+      "valid": true,
+      "html_rejected": "HTML error page returned instead of PDF",
+      "truncated_rejected": "Missing %%EOF trailer (truncated PDF)",
+      "empty_rejected": "PDF payload too small or empty"
+    },
+    "duplicate_revision": 1,
+    "corrected_revision": 2,
+    "low_confidence_stage": "REVIEW_REQUIRED"
+  },
+  "test6_regressions_and_rbac": {
+    "pass": true,
+    "int_min_bucket_safe": true,
+    "pagination_50k": {
+      "pages": 4,
+      "max_page_bytes": 249111,
+      "total_bytes": 993265,
+      "reconstructed_ids": 50000,
+      "delta_noop_bytes": 103
+    },
+    "duplicate_attendance_journal_rows": 1,
+    "legacy_modern_read_consistent": true,
+    "pruning_safe": {
+      "pruned": {
+        "pruned_receipts": 0,
+        "pruned_public_jobs": 0,
+        "pruned_sent_outbox": 1
+      },
+      "attendance_preserved": true
+    },
+    "owner_rbac_enforced": true
+  },
+  "test7_concurrent_burst_isolation": {
+    "pass": true,
+    "outbox_jobs_drained": 2000,
+    "drain_seconds": 26.24,
+    "outbox_jobs_per_sec": 76.2,
+    "student_threads": 16,
+    "student_ops_ok": 1920,
+    "student_ops_err": 0,
+    "student_p50_ms": 213.3,
+    "student_p95_ms": 243.35,
+    "student_p99_ms": 257.3,
+    "wal_generated_mb": 2.05,
+    "dead_tuples_after_burst": {
+      "hnbgu_notification_outbox": 3940,
+      "attendance_bitmaps": 50,
+      "notice_reads_buckets": 149
+    }
+  }
+}

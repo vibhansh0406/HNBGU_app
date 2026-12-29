@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import `in`.campusone.app.R
+import `in`.campusone.app.data.local.dao.NoticeReadStateDao
 import `in`.campusone.app.data.remote.AuthManager
 import `in`.campusone.app.data.remote.SupabaseSyncRepository
 import `in`.campusone.app.data.preferences.UserPreferencesRepository
@@ -71,6 +72,9 @@ class CampusFirebaseMessagingService : FirebaseMessagingService() {
 
     @Inject
     lateinit var userPreferencesRepository: UserPreferencesRepository
+
+    @Inject
+    lateinit var noticeReadStateDao: NoticeReadStateDao
 
     private val notificationManagerCompat by lazy {
         NotificationManagerCompat.from(this)
@@ -182,7 +186,12 @@ class CampusFirebaseMessagingService : FirebaseMessagingService() {
         // dispatches the notice digest. Refresh Room immediately on that push,
         // independently of whether this user muted the notification category.
         if (data["target_type"].equals("NOTICE", ignoreCase = true)) {
-            CampusNoticeRealtimeSyncWorker.enqueue(applicationContext)
+            CampusNoticeRealtimeSyncWorker.enqueue(
+                context = applicationContext,
+                accountKey = authManager.currentUserId()?.takeIf { it.isNotBlank() } ?: "active",
+                noticeIdHint = data["target_id"]?.takeIf { it.isNotBlank() },
+                immediate = false
+            )
         }
         // Server sends data-only messages. Complete rendering before this FCM
         // callback returns; a detached coroutine can be killed with the service
@@ -232,6 +241,14 @@ class CampusFirebaseMessagingService : FirebaseMessagingService() {
         if (!userPreferencesRepository.isNotificationCategoryEnabled(category)) {
             android.util.Log.i("CampusOneFCM", "Notification suppressed by in-app category preference: $category")
             return
+        }
+        // Cross-device consistency: never alert a student for a notice already marked read on another device.
+        if (targetType.equals("NOTICE", ignoreCase = true) && targetId.isNotBlank()) {
+            val uid = authManager.currentUserId().orEmpty()
+            if (uid.isNotBlank() && targetId in noticeReadStateDao.getReadNoticeIds(uid)) {
+                android.util.Log.i("CampusOneFCM", "Notification suppressed: notice $targetId already read")
+                return
+            }
         }
         showNotification(title, body, category, targetType, targetId, dedupeKey)
     }

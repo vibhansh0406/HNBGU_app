@@ -1,0 +1,135 @@
+{
+  "rbac_matrix": [
+    {
+      "case": "anon_recover_owner_admin",
+      "role": "anon",
+      "expect_allowed": false,
+      "pass": true
+    },
+    {
+      "case": "student_recover_owner_admin",
+      "role": "authenticated",
+      "expect_allowed": false,
+      "pass": true
+    },
+    {
+      "case": "anon_mark_notices_read",
+      "role": "anon",
+      "expect_allowed": false,
+      "pass": true
+    },
+    {
+      "case": "anon_set_attendance_slot",
+      "role": "anon",
+      "expect_allowed": false,
+      "pass": true
+    },
+    {
+      "case": "student_owner_delivery_status",
+      "role": "authenticated",
+      "expect_allowed": false,
+      "pass": true
+    },
+    {
+      "case": "student_owner_delivery_action",
+      "role": "authenticated",
+      "expect_allowed": false,
+      "pass": true
+    },
+    {
+      "case": "student_acquire_scheduler_lease",
+      "role": "authenticated",
+      "expect_allowed": false,
+      "pass": true
+    },
+    {
+      "case": "student_enqueue_outbox",
+      "role": "authenticated",
+      "expect_allowed": false,
+      "pass": true
+    },
+    {
+      "case": "student_claim_push",
+      "role": "authenticated",
+      "expect_allowed": false,
+      "pass": true
+    },
+    {
+      "case": "student_pipeline_advance",
+      "role": "authenticated",
+      "expect_allowed": false,
+      "pass": true
+    },
+    {
+      "case": "student_prune_ops",
+      "role": "authenticated",
+      "expect_allowed": false,
+      "pass": true
+    },
+    {
+      "case": "suspended_set_attendance_slot",
+      "role": "authenticated",
+      "expect_allowed": false,
+      "pass": true
+    },
+    {
+      "case": "suspended_mark_notices_read",
+      "role": "authenticated",
+      "expect_allowed": false,
+      "pass": true
+    },
+    {
+      "case": "suspended_set_attendance_batch",
+      "role": "authenticated",
+      "expect_allowed": false,
+      "pass": true
+    },
+    {
+      "case": "student_a_permitted_attendance_slot",
+      "role": "authenticated",
+      "expect_allowed": true,
+      "pass": true
+    },
+    {
+      "case": "student_a_permitted_mark_read",
+      "role": "authenticated",
+      "expect_allowed": true,
+      "pass": true
+    },
+    {
+      "case": "owner_permitted_delivery_status",
+      "role": "authenticated",
+      "expect_allowed": true,
+      "pass": true
+    },
+    {
+      "case": "student_a_cannot_read_student_b_attendance",
+      "role": "authenticated",
+      "expect_allowed": false,
+      "pass": true
+    }
+  ],
+  "abuse_tests": {
+    "pass": true,
+    "oversized_attendance_batch_201_blocked": true,
+    "invalid_slot_state_subject_blocked": true,
+    "oversized_notice_read_batch_501_blocked": true,
+    "oversized_notice_id_300_blocked": true,
+    "sql_injection_neutralized": true
+  },
+  "privilege_audit": {
+    "pass": true,
+    "recover_owner_anon_exec": false,
+    "recover_owner_pub_exec": false,
+    "trg_att_auth_exec": false,
+    "trg_read_auth_exec": false,
+    "tables_without_rls": 0
+  },
+  "perf_overhead": {
+    "attendance_slot_p50_ms": 21.52,
+    "attendance_slot_p95_ms": 26.29,
+    "mark_notice_read_p50_ms": 21.86,
+    "mark_notice_read_p95_ms": 25.57,
+    "note": "Includes psql subprocess spawn + BEGIN/SET ROLE/COMMIT overhead"
+  }
+}
