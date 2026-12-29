@@ -121,7 +121,12 @@ jobs:
           echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
 
       - name: Build signed standard and Lite APKs
-        run: gradle assembleRelease assembleLite
+        # Limit simultaneous compilers. R8 needs more heap than the default local debug build.
+        run: >-
+          gradle --no-daemon --max-workers=2
+          -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
+          -Pkotlin.compiler.execution.strategy=in-process
+          assembleRelease assembleLite
 
       - name: Verify release APK, signing identity, schemes and permissions
         shell: bash
