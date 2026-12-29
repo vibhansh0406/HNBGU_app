@@ -80,16 +80,22 @@ class NoticeReceipts @Inject constructor(
         }
     }
 
+    private suspend fun trySend(request: suspend () -> Boolean): Boolean = try {
+        request()
+    } catch (_: java.io.IOException) {
+        false // Leave unacknowledged IDs for the next connected sync.
+    }
+
     private suspend fun flush(uid: String) {
         if (!active(uid)) return
         val pending = prefs.pendingReceipts(uid)
         if (pending.isEmpty()) return
         val sent = mutableSetOf<String>()
         pending.filter { it.startsWith("+") }.chunked(100).forEach { batch ->
-            if (cloud.uploadReadNoticeIds(uid, batch.map { it.drop(1) })) sent.addAll(batch)
+            if (trySend { cloud.uploadReadNoticeIds(uid, batch.map { it.drop(1) }) }) sent.addAll(batch)
         }
         for (entry in pending) {
-            if (entry.startsWith("-") && cloud.deleteReadNoticeId(uid, entry.drop(1))) sent.add(entry)
+            if (entry.startsWith("-") && trySend { cloud.deleteReadNoticeId(uid, entry.drop(1)) }) sent.add(entry)
         }
         if (sent.isNotEmpty()) local.withLock {
             // An opposite tap while the request was running must survive its acknowledgement.
@@ -99,7 +105,11 @@ class NoticeReceipts @Inject constructor(
 
     suspend fun sync(uid: String): Boolean = network.withLock {
         if (!active(uid)) return@withLock false
-        val snapshot = cloud.downloadReadNoticeIds(uid).getOrNull()
+        val snapshot = try {
+            cloud.downloadReadNoticeIds(uid).getOrNull()
+        } catch (_: java.io.IOException) {
+            null
+        }
         local.withLock {
             if (!active(uid)) return false
             val current = board.getReadNoticeIds(uid).toSet()

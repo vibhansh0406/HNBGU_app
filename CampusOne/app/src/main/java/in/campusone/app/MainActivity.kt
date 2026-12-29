@@ -784,6 +784,7 @@ fun CampusOneRoot(
                                 },
                                 onOpenNotices = { currentTab = BottomNavTab.NOTICES },
                                 onOpenNotice = { noticeId ->
+                                    touring = false
                                     coreViewModel.openNoticeFromNotification(noticeId)
                                     currentTab = BottomNavTab.NOTICES
                                 },
@@ -849,7 +850,7 @@ fun CampusOneRoot(
                                     FeatureUnavailableScreen(stringResource(R.string.nav_notices))
                                 } else NoticeBoardScreen(
                                 uiState = coreState,
-                                onMarkNoticeRead = coreViewModel::markNoticeRead,
+                                onMarkNoticeRead = { id -> touring = false; coreViewModel.markNoticeRead(id) },
                                 onMarkAllRead = coreViewModel::markAllNoticesRead,
                                 onPostNotice = coreViewModel::postNotice,
                                 submission = coreViewModel.submission.collectAsStateWithLifecycle().value,
@@ -886,6 +887,7 @@ fun CampusOneRoot(
                                 onOpenAttendance = { currentTab = BottomNavTab.ATTENDANCE },
                                 onOpenNotices = { currentTab = BottomNavTab.NOTICES },
                                 onReplayTour = ::beginTour,
+                                onOpenDestination = { touring = false },
                                 deepLink = pendingMoreScreen,
                                 onDeepLinkConsumed = { pendingMoreScreen = null },
                                 communityViewModel = communityViewModel,

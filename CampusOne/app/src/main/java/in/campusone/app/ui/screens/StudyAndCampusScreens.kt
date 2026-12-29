@@ -872,6 +872,7 @@ fun MoreHubScreen(
     onOpenAttendance: () -> Unit = {},
     onOpenNotices: () -> Unit = {},
     onReplayTour: () -> Unit = {},
+    onOpenDestination: () -> Unit = {},
     deepLink: MoreSubScreen? = null,
     onDeepLinkConsumed: () -> Unit = {},
     adminViewModel: `in`.campusone.app.ui.viewmodel.AdminViewModel = hiltViewModel(),
@@ -883,7 +884,10 @@ fun MoreHubScreen(
     onFocusAssignmentConsumed: () -> Unit = {}
 ) {
     var activeScreen by rememberSaveable { mutableStateOf(MoreSubScreen.HUB) }
-    val onNavigate = { screen: MoreSubScreen -> activeScreen = screen }
+    val onNavigate = { screen: MoreSubScreen ->
+        if (screen != MoreSubScreen.HUB) onOpenDestination()
+        activeScreen = screen
+    }
     val destinations = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     LaunchedEffect(deepLink) {
         if (deepLink != null) {

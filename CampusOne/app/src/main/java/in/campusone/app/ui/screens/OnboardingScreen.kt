@@ -139,9 +139,10 @@ fun OnboardingScreen(
 
     val reduced = LocalReducedMotion.current
     val focus = LocalFocusManager.current
+    val emailValid = (googleEmailKnown && email.isNotBlank()) || email.trim().matches(Regex("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+$"))
     fun goBack() {
         focus.clearFocus()
-        step = if (editing && selectedCourseIndex >= 0 && name.isNotBlank()) 3 else (step - 1).coerceAtLeast(0)
+        step = if (editing && selectedCourseIndex >= 0 && name.isNotBlank() && emailValid) 3 else (step - 1).coerceAtLeast(0)
         editing = false
     }
     BackHandler(enabled = saving || editing || step > 0) { if (!saving) goBack() }
@@ -150,7 +151,6 @@ fun OnboardingScreen(
         animationSpec = tween(if (reduced) 0 else C1Motion.normalMillis, easing = C1Motion.emphasizedEasing),
         label = "onboardingProgress"
     )
-    val emailValid = googleEmailKnown || email.trim().matches(Regex("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+$"))
     val canContinue = canAdvanceSetup(step, name.isNotBlank() && emailValid,
         selectedCampus, selectedCourseIndex, selectedSemester, selectedSection)
 
@@ -160,7 +160,7 @@ fun OnboardingScreen(
     ) {
         BoxWithConstraints(Modifier.fillMaxSize().c1ScreenBackground().imePadding()) {
         // Let the header and actions scroll away too when the keyboard leaves little room.
-        val short = maxHeight < 380.dp || (maxHeight < 520.dp && androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f)
+        val short = maxHeight < 380.dp || maxHeight / androidx.compose.ui.platform.LocalDensity.current.fontScale < 350.dp
         val showLandscape = !short && maxHeight >= 585.dp &&
             androidx.compose.ui.platform.LocalDensity.current.fontScale < 1.3f
         val bodyScroll = rememberScrollState()

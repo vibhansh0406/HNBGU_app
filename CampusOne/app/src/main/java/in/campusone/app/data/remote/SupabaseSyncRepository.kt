@@ -170,7 +170,9 @@ class SupabaseSyncRepository @Inject constructor(
                     "updated_at" to System.currentTimeMillis()
                 )
             )
-        return result.isSuccess
+        val confirmed = (result.data as? List<*>)?.singleOrNull() as? Map<*, *>
+        return result.isSuccess && currentUserId == uid && confirmed?.get("id") == uid &&
+            confirmed?.get("onboarding_completed") == true
     }
 
     // =========================================================================

@@ -214,14 +214,22 @@ class CommunityRepository @Inject constructor(
         val linked = dao.linkedUnreadNotices(userId, notificationId)
         dao.markNotificationRead(notificationId, userId)
         receipts.mark(userId, linked)
-        supabaseSync.markNotificationRead(notificationId, userId)
+        try {
+            supabaseSync.markNotificationRead(notificationId, userId)
+        } catch (_: java.io.IOException) {
+            // Linked notice receipts are already queued. Keep the local inbox read.
+        }
     }
 
     suspend fun markAllNotificationsRead(userId: String) {
         val linked = dao.linkedUnreadNotices(userId, null)
         dao.markAllNotificationsRead(userId)
         receipts.mark(userId, linked)
-        supabaseSync.markAllNotificationsRead(userId)
+        try {
+            supabaseSync.markAllNotificationsRead(userId)
+        } catch (_: java.io.IOException) {
+            // Do not retry a blanket update later. It would include newer alerts.
+        }
     }
 
     suspend fun deleteNotification(notificationId: String, userId: String): Result<Unit> = runCatching {

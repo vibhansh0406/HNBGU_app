@@ -193,6 +193,9 @@ class CoreCampusRepository @Inject constructor(
             val syncIdentityKey = "${authManager.currentUserId().orEmpty()}:$sectionKey"
             if (!forceRefresh &&
                 syncIdentityKey == lastSyncSectionKey &&
+                // A quick logout clears the persisted account cache, even when
+                // the same UID logs back in inside the in-memory throttle.
+                syncStateStore.lastCheckAt(SyncPolicy.coreKey(authManager.currentUserId().orEmpty(), sectionKey)) > 0L &&
                 now - lastSyncAtMillis < SYNC_THROTTLE_MILLIS
             ) {
                 return@withLock Result.success(Unit)
