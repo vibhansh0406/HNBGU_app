@@ -5,11 +5,11 @@
 // hardcoded version.
 import { redis } from '../_lib/redis.js';
 
-const FALLBACK_VERSION = 'v1.4.0';
-const FALLBACK_APK_URL = 'https://github.com/vibhansh0406/HNBGU_app/releases/latest';
+const FALLBACK_VERSION = 'v1.4.1';
+const FALLBACK_APK_URL = 'https://github.com/vibhansh0406/HNBGU_app/releases/download/v1.4.1/CampusOne-v1.4.1.apk';
 const RELEASE_PREFIX = 'https://github.com/vibhansh0406/HNBGU_app/releases/';
 const TTL = 3600;
-const CACHE_KEY = 'cache:version';
+const CACHE_KEY = 'cache:version:4004002';
 const HEADERS = {
   'Content-Type': 'application/json',
   'Cache-Control': 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400',

@@ -282,6 +282,7 @@ jobs:
           generate_release_notes: true
           fail_on_unmatched_files: true
           make_latest: true
+          overwrite_files: true
           files: |
             CampusOne/CampusOne-${{ inputs.release_tag || github.ref_name }}.apk
             CampusOne/CampusOne-${{ inputs.release_tag || github.ref_name }}.apk.sha256
@@ -298,9 +299,9 @@ jobs:
           set -euo pipefail
           MARKER="<!-- campusone-release-footer -->"
           BODY="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json body -q .body)"
-          if printf '%s' "$BODY" | grep -Fq "$MARKER"; then
-            echo "Release notes already contain the standard footer; skipping."
-            exit 0
+          BODY="${BODY%%"$MARKER"*}"
+          if [[ "$RELEASE_TAG" == "v1.4.1" && "$RELEASE_CODE" == "4004002" ]]; then
+            BODY="CampusOne 1.4.1 includes the redesigned home planner, attendance register, timetable and notice reader, with updated light and dark themes. Notice read status syncs across devices and offline changes retry when connected. This signed rebuild replaces the initial 1.4.1 APK. Install it over the previous build to get the new interface."
           fi
 
           BODY_FILE="$RUNNER_TEMP/release-body.md"
