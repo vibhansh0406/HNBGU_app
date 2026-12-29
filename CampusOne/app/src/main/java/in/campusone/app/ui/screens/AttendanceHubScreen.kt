@@ -79,6 +79,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import `in`.campusone.app.ui.motion.toggleSquash
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -149,10 +154,10 @@ fun AttendanceHubScreen(
     onAddExtraClassForNewSubject: (subjectName: String, date: LocalDate, status: AttendanceStatus) -> Unit = { _, _, _ -> }
 ) {
     val haptics = rememberC1Haptics()
-    val now by produceState(initialValue = LocalDateTime.now()) {
+    val now by produceState(initialValue = LocalDateTime.now(HOME_CAMPUS_ZONE)) {
         while (true) {
             delay(60_000L)
-            value = LocalDateTime.now()
+            value = LocalDateTime.now(HOME_CAMPUS_ZONE)
         }
     }
     val today = now.toLocalDate()
@@ -214,15 +219,17 @@ fun AttendanceHubScreen(
             listState.requestScrollToItem(0)
             page = it
         }
-        LazyColumn(state = listState, modifier = Modifier.widthIn(max = 760.dp).fillMaxSize().sectionChange(page),
+        LazyColumn(state = listState, modifier = Modifier.widthIn(max = 760.dp).fillMaxSize()
+            .pageSwipe(page, tabs.size) {
+                listState.requestScrollToItem(0)
+                page = it
+            }.sectionChange(page),
             contentPadding = PaddingValues(start = padding, end = padding, top = C1Spacing.lg, bottom = C1Spacing.xxxl),
             verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
             if (uiState.isLoading) {
                 item("loading") { C1SkeletonRows(rows = 4) }
             } else {
-                if (page != 1) item("reading") {
-                    RegisterReading(uiState.overallInsight, target)
-                }
+                if (page == 2) item("reading") { RegisterReading(uiState.overallInsight, target) }
                 if (page == 0) {
                     item("today_title") {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -242,14 +249,18 @@ fun AttendanceHubScreen(
                             }
                         }
                     }
-                    item(key = "today") {
-                        TodayCard(
-                            classes = todayClasses,
-                            now = now,
-                            onSet = { occurrence, status ->
+                    if (todayClasses.isNotEmpty()) {
+                        item("meter") { RegisterMeter(uiState.overallInsight, target) }
+                        items(todayClasses, key = { "roll_" + it.slot.id }) { slot ->
+                            ClassCheckInRow(slot, isOngoing(slot, now)) { status ->
                                 haptics.confirm()
-                                onSetStatus(occurrence, status)
-                            },
+                                onSetStatus(slot, status)
+                            }
+                        }
+                    }
+                    item(key = "today") {
+                        RegisterActions(
+                            classes = todayClasses,
                             onMarkAllPresent = { pending ->
                                 haptics.confirm()
                                 onMarkMany(pending, AttendanceStatus.PRESENT)
@@ -612,10 +623,33 @@ private fun StepIconButton(
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun TodayCard(
+private fun RegisterMeter(insight: AttendanceInsight, target: Int) {
+    val colors = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    val accent = if (insight.health == AttendanceHealth.CRITICAL) colors.error else colors.primary
+    Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
+        liveRegion = LiveRegionMode.Polite
+    }) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
+            val percentage = if (insight.health == AttendanceHealth.NO_DATA) "—"
+                else stringResource(R.string.home_attendance_percent, insight.currentPercentage)
+            Text(percentage, style = type.headlineMedium.copy(fontFeatureSettings = "tnum"),
+                fontWeight = FontWeight.Bold, color = accent)
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                Text(stringResource(R.string.attendance_target, target), color = colors.onSurfaceVariant,
+                    style = type.labelMedium)
+                if (insight.totalConducted > 0) Text(stringResource(R.string.attendance_classes_attended,
+                    insight.attended, insight.totalConducted), style = type.labelLarge)
+            }
+        }
+        if (insight.totalConducted > 0) AttendanceScale(insight, accent)
+    }
+}
+
+@Composable
+private fun RegisterActions(
     classes: List<ClassOccurrence>,
-    now: LocalDateTime,
-    onSet: (ClassOccurrence, AttendanceStatus?) -> Unit,
     onMarkAllPresent: (List<ClassOccurrence>) -> Unit,
     onAddClass: () -> Unit
 ) {
@@ -630,14 +664,7 @@ private fun TodayCard(
             )
             return@Column
         }
-        classes.forEachIndexed { index, occurrence ->
-            if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            ClassCheckInRow(
-                occurrence = occurrence,
-                ongoing = isOngoing(occurrence, now),
-                onSet = { onSet(occurrence, it) }
-            )
-        }
+        // The register composes individual occurrences lazily above these bulk actions.
         val unmarked = classes.filter { it.status == null }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Column(
@@ -710,90 +737,49 @@ private fun ClassCheckInRow(
     val timeRange = stringResource(R.string.att2_time_range, slot.startTime, slot.endTime)
     val meta = listOfNotNull(timeRange, slot.roomNumber.takeIf { it.isNotBlank() }).joinToString(" · ")
     val measurer = rememberTextMeasurer()
-    val style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+    val type = MaterialTheme.typography
+    val colors = MaterialTheme.colorScheme
+    val style = type.labelLarge.copy(fontWeight = FontWeight.SemiBold)
     val options = listOf(AttendanceStatus.PRESENT, AttendanceStatus.ABSENT, AttendanceStatus.CANCELLED)
     val labels = options.map { statusLabel(it) }
     val density = LocalDensity.current
-    val required = remember(labels, measurer, style, density) {
-        labels.map { text ->
-            val w = measurer.measure(text, style = style, softWrap = false).size.width
-            maxOf(48.dp, with(density) { w.toDp() } + 28.dp)
-        }
+    val largest = remember(labels, measurer, style, density) {
+        val px = labels.maxOf { measurer.measure(it, style = style, softWrap = false).size.width }
+        with(density) { px.toDp() } + C1Spacing.md
     }
-
-    Column(Modifier.fillMaxWidth().padding(vertical = C1Spacing.lg),
+    Column(Modifier.fillMaxWidth().padding(top = C1Spacing.xs, bottom = C1Spacing.sm),
         verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-            Text(meta, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+            Column(Modifier.weight(1f)) {
+                Text(slot.subjectName, style = type.titleMedium, fontWeight = FontWeight.Bold)
+                Text(meta, style = type.bodySmall.copy(fontFeatureSettings = "tnum"), color = colors.onSurfaceVariant)
+            }
             if (ongoing) C1StatusChip(text = stringResource(R.string.att2_now), tone = C1Tone.INFO)
         }
-        Text(slot.subjectName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-        BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup()) {
-            val total = required.fold(C1Spacing.sm * 2) { sum, w -> sum + w }
-            val option: @Composable (AttendanceStatus, Modifier) -> Unit = { status, mod ->
-                StatusToggle(status = status, selected = occurrence.status == status,
-                    onClick = { onSet(AttendanceCheckIn.toggled(occurrence.status, status)) }, modifier = mod)
-            }
-            if (total > maxWidth) {
-                Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                    options.forEach { option(it, Modifier.fillMaxWidth()) }
+        BoxWithConstraints(Modifier.fillMaxWidth().clip(C1Radius.control)
+            .background(colors.surfaceContainer).selectableGroup().padding(C1Spacing.xs)) {
+            val stack = largest > maxWidth / 3
+            val symbol = stack || largest + 19.dp <= maxWidth / 3
+            val option: @Composable (Int, Modifier) -> Unit = { i, mod ->
+                val status = options[i]
+                val selected = occurrence.status == status
+                val (paint, ink) = statusColors(status, selected)
+                val fill by animateColorAsState(paint, if (LocalReducedMotion.current) snap()
+                    else tween(C1Motion.fastMillis), label = "registerMark")
+                val description = stringResource(R.string.river_class_status, slot.subjectName, labels[i])
+                Row(mod.heightIn(min = C1Height.touch).clip(C1Radius.md).background(fill)
+                    .selectable(selected, role = Role.Button) {
+                        onSet(AttendanceCheckIn.toggled(occurrence.status, status))
+                    }.semantics { contentDescription = description },
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    if (symbol) Icon(statusIcon(status), null,
+                        Modifier.padding(end = C1Spacing.xs).size(15.dp).toggleSquash(selected), tint = ink)
+                    Text(labels[i], style = style, color = ink,
+                        textDecoration = if (selected) androidx.compose.ui.text.style.TextDecoration.Underline else null)
                 }
-            } else {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                    options.forEachIndexed { i, status -> option(status, Modifier.weight(required[i].value)) }
-                }
             }
-        }
-    }
-}
-
-@Composable
-private fun StatusToggle(
-    status: AttendanceStatus,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val (container, content) = statusColors(status, selected)
-    val label = statusLabel(status)
-    val reduced = LocalReducedMotion.current
-    val surface by animateColorAsState(
-        container, if (reduced) snap() else tween(C1Motion.fastMillis), label = "registerStatus"
-    )
-    Surface(
-        modifier = modifier
-            .heightIn(min = C1Height.touch)
-            .clip(C1Radius.control)
-            .selectable(selected = selected, onClick = onClick, role = Role.RadioButton),
-        shape = C1Radius.control,
-        color = surface,
-        border = if (selected) null else BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = C1Spacing.xs, vertical = C1Spacing.xs),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            AnimatedVisibility(
-                visible = selected,
-                enter = if (reduced) EnterTransition.None else
-                    expandHorizontally(tween(C1Motion.fastMillis), expandFrom = Alignment.Start) +
-                        fadeIn(tween(C1Motion.instantMillis)),
-                exit = if (reduced) ExitTransition.None else
-                    shrinkHorizontally(tween(C1Motion.fastMillis), shrinkTowards = Alignment.Start) +
-                        fadeOut(tween(C1Motion.instantMillis))
-            ) {
-                Icon(statusIcon(status), null,
-                    Modifier.padding(end = 2.dp).size(14.dp), tint = content)
-            }
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                color = content,
-                textAlign = TextAlign.Center
-            )
+            if (stack) Column { options.indices.forEach { option(it, Modifier.fillMaxWidth()) } }
+            else Row(Modifier.fillMaxWidth()) { options.indices.forEach { option(it, Modifier.weight(1f)) } }
         }
     }
 }
@@ -1352,9 +1338,9 @@ private fun statusColors(status: AttendanceStatus, selected: Boolean): Pair<Colo
     val scheme = MaterialTheme.colorScheme
     if (!selected) return scheme.surfaceContainer to scheme.onSurfaceVariant
     return when (status) {
-        AttendanceStatus.PRESENT -> extendedColors.successContainer to extendedColors.onSuccessContainer
-        AttendanceStatus.ABSENT -> scheme.errorContainer to scheme.onErrorContainer
-        AttendanceStatus.CANCELLED -> scheme.surfaceContainerHigh to scheme.onSurface
+        AttendanceStatus.PRESENT -> scheme.primary to scheme.onPrimary
+        AttendanceStatus.ABSENT -> scheme.error to scheme.onError
+        AttendanceStatus.CANCELLED -> scheme.inverseSurface to scheme.inverseOnSurface
     }
 }
 

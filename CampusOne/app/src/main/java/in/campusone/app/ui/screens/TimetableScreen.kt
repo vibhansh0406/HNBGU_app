@@ -176,7 +176,7 @@ fun TimetableScreen(
     }
     // Same role gate as notices publishing: CR, MODERATOR and ADMIN only.
     val canPublishStatus = uiState.profile.role == UserRole.CR ||
-        uiState.profile.role == UserRole.MODERATOR ||
+        (uiState.profile.role == UserRole.MODERATOR && uiState.profile.isModeratorApproved) ||
         uiState.profile.role == UserRole.ADMIN
     var statusSheetSlot by remember { mutableStateOf<TimetableSlot?>(null) }
     var dayOffset by rememberSaveable(today) { mutableIntStateOf(0) }
@@ -218,12 +218,25 @@ fun TimetableScreen(
         PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = onRefresh,
             modifier = Modifier.widthIn(max = 920.dp).fillMaxSize()) {
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize()
-                .sectionChange(selectedTab).padding(horizontal = pagePadding),
+                .then(if (selectedTab == 2) Modifier else
+                    Modifier.pageSwipe(selectedTab, 3) {
+                        listState.requestScrollToItem(0)
+                        selectedTab = it
+                    })
+                .sectionChange(selectedTab)
+                .padding(horizontal = if (selectedTab == 2) minOf(pagePadding, C1Spacing.md) else pagePadding),
                 contentPadding = PaddingValues(top = C1Spacing.lg, bottom = C1Spacing.xxxl),
                 verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
                 if (selectedTab == 2) {
                     item("month") {
-                        AcademicCalendarMonthGrid(events = uiState.academicCalendarEvents, scopeLabel = scopeLabel)
+                        AcademicCalendarMonthGrid(events = uiState.academicCalendarEvents,
+                            scopeLabel = scopeLabel, selectedDay = selectedDate,
+                            onChooseDate = { dayOffset = (it.toEpochDay() - today.toEpochDay()).toInt() },
+                            onOpenDay = {
+                                dayOffset = (it.toEpochDay() - today.toEpochDay()).toInt()
+                                listState.requestScrollToItem(0)
+                                selectedTab = 0
+                            })
                     }
                 } else {
                     item("schedule_title") {
@@ -235,7 +248,12 @@ fun TimetableScreen(
                                 modifier = Modifier.semantics { heading() })
                             if (scopeLabel.isNotBlank()) Text(scopeLabel, style = type.bodyMedium, color = colors.onSurfaceVariant)
                             if (selectedTab == 0) {
-                                DateRibbon(today, selectedDate, today, Modifier.padding(top = C1Spacing.sm)) {
+                                val start = if (dayOffset in 0..6) today else
+                                selectedDate.minusDays(selectedDate.dayOfWeek.value - 1L)
+                            if (dayOffset !in 0..6) TextButton(onClick = { dayOffset = 0 }) {
+                                Text(stringResource(R.string.cal_today))
+                            }
+                            DateRibbon(start, selectedDate, today, Modifier.padding(top = C1Spacing.sm)) {
                                     dayOffset = (it.toEpochDay() - today.toEpochDay()).toInt()
                                 }
                             } else {
@@ -390,7 +408,10 @@ private fun calendarTypeLabel(type: String): String = stringResource(
 @Composable
 private fun AcademicCalendarMonthGrid(
     events: List<AcademicCalendarEventEntity>,
-    scopeLabel: String
+    scopeLabel: String,
+    selectedDay: LocalDate,
+    onChooseDate: (LocalDate) -> Unit,
+    onOpenDay: (LocalDate) -> Unit
 ) {
     val locale = LocalConfiguration.current.locales[0]
     val reducedMotion = LocalReducedMotion.current
@@ -405,10 +426,10 @@ private fun AcademicCalendarMonthGrid(
     val haptics = rememberC1Haptics()
     val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(
-        initialPage = CALENDAR_BASE_PAGE,
+        initialPage = CALENDAR_BASE_PAGE + ChronoUnit.MONTHS.between(baseMonth, YearMonth.from(selectedDay)).toInt(),
         pageCount = { CALENDAR_PAGE_COUNT }
     )
-    var selectedDateText by rememberSaveable { mutableStateOf(today.toString()) }
+    var selectedDateText by rememberSaveable { mutableStateOf(selectedDay.toString()) }
     var activeTypesText by rememberSaveable { mutableStateOf("") }
     var selectedEventId by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -418,6 +439,7 @@ private fun AcademicCalendarMonthGrid(
     }
 
     // Swiping to another month moves the selection into that month.
+    LaunchedEffect(selectedDateText) { selectedDate?.let(onChooseDate) }
     LaunchedEffect(pagerState, today) {
         snapshotFlow { pagerState.settledPage }.collect { page ->
             val month = baseMonth.plusMonths((page - CALENDAR_BASE_PAGE).toLong())
@@ -460,24 +482,11 @@ private fun AcademicCalendarMonthGrid(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
     ) {
-        // Title
-        Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-            Text(
-                stringResource(R.string.cal_title),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            if (scopeLabel.isNotBlank()) {
-                Text(
-                    scopeLabel,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
-                )
-            }
+        if (scopeLabel.isNotBlank()) {
+            Text(scopeLabel, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
-
         // Month navigation
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -540,148 +549,169 @@ private fun AcademicCalendarMonthGrid(
             }
         }
 
-        // Month grid
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = C1Radius.card,
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-        ) {
-            Column(modifier = Modifier.padding(horizontal = C1Spacing.sm, vertical = C1Spacing.sm)) {
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    for (i in 0 until 7) {
-                        Box(
-                            modifier = Modifier.weight(1f).height(32.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                DayOfWeek.MONDAY.plus(i.toLong())
-                                    .getDisplayName(JavaTextStyle.NARROW, locale),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = FontWeight.SemiBold
-                            )
+        val calendar: @Composable () -> Unit = {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                // Keep the 48dp floor without a horizontal scroller fighting the month pager.
+                val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+                val cell = maxOf(CALENDAR_CELL_HEIGHT, 30.dp * scale)
+                val seven = maxWidth >= cell * 7
+                val columns = if (seven) 7 else (maxWidth / cell).toInt().coerceIn(1, 4)
+                val rows = if (seven) 6 else (31 + columns - 1) / columns
+                val height = if (seven) cell else maxOf(64.dp, 48.dp * scale)
+                Column {
+                    if (seven) Row(Modifier.fillMaxWidth()) {
+                        repeat(7) { day ->
+                            Box(Modifier.weight(1f).heightIn(min = 28.dp),
+                                contentAlignment = Alignment.Center) {
+                                Text(DayOfWeek.MONDAY.plus(day.toLong()).getDisplayName(JavaTextStyle.NARROW, locale),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
-                }
-                HorizontalPager(
-                    state = pagerState,
-                    modifier = Modifier.fillMaxWidth().height(CALENDAR_CELL_HEIGHT * 6)
-                ) { page ->
-                    CalendarMonthPage(
-                        month = baseMonth.plusMonths((page - CALENDAR_BASE_PAGE).toLong()),
-                        today = today,
-                        selectedDateText = selectedDateText,
-                        byDate = byDate,
-                        onSelect = { date ->
-                            haptics.tick()
-                            selectedDateText = date.toString()
-                        }
-                    )
-                }
-            }
-        }
-
-        // Agenda
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(if (reducedMotion) Modifier else Modifier.animateContentSize(tween(C1Motion.normalMillis))),
-            verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
-        ) {
-            if (events.isEmpty()) {
-                C1EmptyState(
-                    icon = Icons.Default.CalendarMonth,
-                    title = stringResource(R.string.cal_empty_title),
-                    message = stringResource(R.string.cal_empty_message),
-                    modifier = Modifier.fillMaxWidth().padding(vertical = C1Spacing.lg)
-                )
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = C1Spacing.xs),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        selectedDate?.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", locale)).orEmpty(),
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    if (selectedEvents.isNotEmpty()) {
-                        C1StatusChip(
-                            text = pluralStringResource(
-                                R.plurals.cal_item_count, selectedEvents.size, selectedEvents.size
-                            ),
-                            tone = C1Tone.NEUTRAL
+                    HorizontalPager(state = pagerState, modifier = Modifier.fillMaxWidth().height(height * rows)) { page ->
+                        CalendarMonthPage(
+                            month = baseMonth.plusMonths((page - CALENDAR_BASE_PAGE).toLong()),
+                            today = today, columns = columns, rows = rows,
+                            selectedDateText = selectedDateText, byDate = byDate,
+                            onSelect = { date ->
+                                haptics.tick()
+                                selectedDateText = date.toString()
+                            }
                         )
                     }
                 }
+            }
+        }
+        val agenda: @Composable () -> Unit = {
+            if (selectedDate != null) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                    .clip(C1Radius.md).background(MaterialTheme.colorScheme.primaryContainer)
+                    .clickable(role = Role.Button) { onOpenDay(selectedDate) }
+                    .padding(horizontal = C1Spacing.md, vertical = C1Spacing.sm),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                    Text(selectedDate.format(DateTimeFormatter.ofPattern("EEE, d MMM", locale)),
+                        Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text(stringResource(R.string.river_day_schedule), style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Icon(Icons.Default.ChevronRight, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                }
+            }
 
-                if (selectedEvents.isEmpty()) {
-                    Text(
-                        stringResource(R.string.cal_nothing_scheduled),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(if (reducedMotion) Modifier else Modifier.animateContentSize(tween(C1Motion.normalMillis))),
+                verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
+            ) {
+                if (events.isEmpty()) {
+                    C1EmptyState(
+                        icon = Icons.Default.CalendarMonth,
+                        title = stringResource(R.string.cal_empty_title),
+                        message = stringResource(R.string.cal_empty_message),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = C1Spacing.lg)
                     )
                 } else {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = C1Radius.card,
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = C1Spacing.xs),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
-                            selectedEvents.forEachIndexed { index, event ->
-                                if (index > 0) {
-                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Text(
+                            selectedDate?.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", locale)).orEmpty(),
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        if (selectedEvents.isNotEmpty()) {
+                            C1StatusChip(
+                                text = pluralStringResource(
+                                    R.plurals.cal_item_count, selectedEvents.size, selectedEvents.size
+                                ),
+                                tone = C1Tone.NEUTRAL
+                            )
+                        }
+                    }
+
+                    if (selectedEvents.isEmpty()) {
+                        Text(
+                            stringResource(R.string.cal_nothing_scheduled),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = C1Radius.card,
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        ) {
+                            Column {
+                                selectedEvents.forEachIndexed { index, event ->
+                                    if (index > 0) {
+                                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                    }
+                                    AcademicCalendarAgendaRow(event = event, onClick = { selectedEventId = event.id })
                                 }
-                                AcademicCalendarAgendaRow(event = event, onClick = { selectedEventId = event.id })
+                            }
+                        }
+                    }
+
+                    if (upcoming.isNotEmpty()) {
+                        Text(
+                            stringResource(R.string.cal_up_next),
+                            modifier = Modifier.padding(top = C1Spacing.sm),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = C1Radius.card,
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        ) {
+                            Column {
+                                upcoming.forEachIndexed { index, event ->
+                                    if (index > 0) {
+                                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                    }
+                                    AcademicCalendarUpcomingRow(
+                                        event = event,
+                                        today = today,
+                                        onClick = {
+                                            val date = runCatching {
+                                                LocalDate.parse(event.eventDateIso.take(10))
+                                            }.getOrNull()
+                                            if (date != null) {
+                                                haptics.tick()
+                                                selectedDateText = date.toString()
+                                                selectedEventId = event.id
+                                                goToPage(
+                                                    CALENDAR_BASE_PAGE + ChronoUnit.MONTHS
+                                                        .between(baseMonth, YearMonth.from(date)).toInt()
+                                                )
+                                            }
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
                 }
-
-                if (upcoming.isNotEmpty()) {
-                    Text(
-                        stringResource(R.string.cal_up_next),
-                        modifier = Modifier.padding(top = C1Spacing.sm),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = C1Radius.card,
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                    ) {
-                        Column {
-                            upcoming.forEachIndexed { index, event ->
-                                if (index > 0) {
-                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                                }
-                                AcademicCalendarUpcomingRow(
-                                    event = event,
-                                    today = today,
-                                    onClick = {
-                                        val date = runCatching {
-                                            LocalDate.parse(event.eventDateIso.take(10))
-                                        }.getOrNull()
-                                        if (date != null) {
-                                            haptics.tick()
-                                            selectedDateText = date.toString()
-                                            selectedEventId = event.id
-                                            goToPage(
-                                                CALENDAR_BASE_PAGE + ChronoUnit.MONTHS
-                                                    .between(baseMonth, YearMonth.from(date)).toInt()
-                                            )
-                                        }
-                                    }
-                                )
-                            }
-                        }
-                    }
+            }
+        }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            if (maxWidth >= 700.dp && LocalDensity.current.fontScale <= 1.3f) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(C1Spacing.xl)) {
+                    Column(Modifier.weight(1.1f)) { calendar() }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) { agenda() }
+                }
+            } else {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
+                    calendar()
+                    agenda()
                 }
             }
         }
@@ -740,25 +770,27 @@ private fun AcademicCalendarMonthGrid(
 private fun CalendarMonthPage(
     month: YearMonth,
     today: LocalDate,
+    columns: Int,
+    rows: Int,
     selectedDateText: String,
     byDate: Map<String, List<AcademicCalendarEventEntity>>,
     onSelect: (LocalDate) -> Unit
 ) {
-    val leading = month.atDay(1).dayOfWeek.value - 1 // Monday-first
+    val leading = if (columns == 7) month.atDay(1).dayOfWeek.value - 1 else 0 // Monday-first
     val days = month.lengthOfMonth()
     // Always 6 rows so the card never changes height between months.
     Column(modifier = Modifier.fillMaxSize()) {
-        repeat(6) { week ->
+        repeat(rows) { week ->
             Row(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                repeat(7) { weekday ->
-                    val number = week * 7 + weekday - leading + 1
+                repeat(columns) { weekday ->
+                    val number = week * columns + weekday - leading + 1
                     if (number !in 1..days) {
                         Spacer(Modifier.weight(1f).fillMaxHeight())
                     } else {
                         val date = month.atDay(number)
                         CalendarDayCell(
                             modifier = Modifier.weight(1f).fillMaxHeight(),
-                            date = date,
+                            date = date, showWeekday = columns < 7,
                             isToday = date == today,
                             isSelected = date.toString() == selectedDateText,
                             dayEvents = byDate[date.toString()].orEmpty(),
@@ -774,6 +806,7 @@ private fun CalendarMonthPage(
 @Composable
 private fun CalendarDayCell(
     date: LocalDate,
+    showWeekday: Boolean,
     isToday: Boolean,
     isSelected: Boolean,
     dayEvents: List<AcademicCalendarEventEntity>,
@@ -807,7 +840,8 @@ private fun CalendarDayCell(
     val eventsLabel = if (dayEvents.isEmpty()) null
     else pluralStringResource(R.plurals.cal_event_count, dayEvents.size, dayEvents.size)
     val todayLabel = if (isToday) stringResource(R.string.cal_today) else null
-    val description = listOfNotNull(dateLabel, eventsLabel, todayLabel).joinToString(", ")
+    val labels = types.map { calendarTypeLabel(it) }.joinToString(", ").ifBlank { null }
+    val description = listOfNotNull(dateLabel, eventsLabel, labels, todayLabel).joinToString(", ")
 
     Box(
         modifier = modifier
@@ -822,9 +856,11 @@ private fun CalendarDayCell(
             modifier = Modifier.clearAndSetSemantics { }.toggleSquash(isSelected),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            if (showWeekday) Text(date.dayOfWeek.getDisplayName(JavaTextStyle.NARROW, locale),
+                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Box(
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(maxOf(36.dp, 26.dp * LocalDensity.current.fontScale))
                     .clip(CircleShape)
                     .background(circleColor)
                     .then(
@@ -1093,9 +1129,13 @@ internal fun TimetableSlotCard(
                 SlotStateLabel(evaluated, if (live) scheme.onPrimaryContainer else accent)
             }
         }
-        if (onEditStatus != null) IconButton(onClick = onEditStatus) {
-            Icon(Icons.Default.MoreVert, stringResource(R.string.class_status_pick_title),
-                tint = if (live) scheme.onPrimaryContainer else scheme.onSurface)
+        if (onEditStatus != null) {
+            val description = stringResource(R.string.river_update_class, slot.subjectName)
+            TextButton(onClick = onEditStatus, modifier = Modifier.heightIn(min = 48.dp)
+                .semantics { contentDescription = description }) {
+                Text(stringResource(R.string.river_change), style = MaterialTheme.typography.labelLarge,
+                    color = if (live) scheme.onPrimaryContainer else scheme.primary)
+            }
         }
     }
     if (!live) HorizontalDivider(color = scheme.outlineVariant)
