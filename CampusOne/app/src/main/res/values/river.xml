@@ -31,9 +31,9 @@
     <string name="river_search">Find a notice</string>
     <string name="river_account">Account</string>
     <string name="river_week_view">Week</string>
-    <string name="river_attendance">Log</string>
+    <string name="river_attendance">Register</string>
     <string name="river_plan">Plan</string>
-    <string name="river_notices">Board</string>
+    <string name="river_notices">Notices</string>
     <string name="river_earlier">Show earlier classes (%1$d)</string>
     <string name="river_fold">Hide earlier classes (%1$d)</string>
     <string name="river_marked">%1$d of %2$d marked</string>
@@ -64,7 +64,7 @@
     <string name="river_unpin_file">Unpin file</string>
     <string name="river_pin_file">Pin file</string>
     <string name="river_year">Enter a four-digit year</string>
-    <string name="river_change">Change</string>
+    <string name="river_change">Update</string>
     <string name="river_find_file">Find a file, subject or year</string>
     <string name="river_saved_files">Saved · %1$d</string>
     <string name="river_library_empty">No files yet</string>
@@ -85,4 +85,18 @@
     <string name="river_by_subject">Group by subject</string>
     <string name="river_find_task">Find a task or subject</string>
     <string name="river_set_date">Set date</string>
+    <string name="river_add_notice">New notice</string>
+    <string name="river_filter">Filter notices</string>
+    <string name="river_update_class">Update %1$s</string>
+    <string name="river_day_schedule">View schedule</string>
+    <string name="river_view_image">Load image</string>
+    <string name="river_alert_title">New update</string>
+    <string name="river_send_to">Send to</string>
+    <string name="river_sending">Publishing…</string>
+    <string name="river_published">Notice published</string>
+    <string name="river_post_failed">Couldn’t confirm publication. Check your connection and retry.</string>
+    <string name="river_complete_scope">Choose who should receive this notice</string>
+    <string name="river_dismiss">Dismiss</string>
+    <string name="river_class_status">%1$s, %2$s</string>
+    <string name="river_notice_count">%1$d unread</string>
 </resources>

@@ -41,9 +41,9 @@ fun C1NavRail(
 ) {
     val scheme = MaterialTheme.colorScheme
     val night = LocalNightMode.current
-    val background = if (night) scheme.surfaceVariant else scheme.inverseSurface
-    val inactive = if (night) scheme.onSurfaceVariant else scheme.inverseOnSurface
-    val active = if (night) scheme.primary else scheme.onPrimaryContainer
+    val background = scheme.surface
+    val inactive = scheme.onSurfaceVariant
+    val active = scheme.onPrimaryContainer
     val haptics = rememberC1Haptics()
     val inset = C1Spacing.sm
     Column(

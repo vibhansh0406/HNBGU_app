@@ -1,8 +1,6 @@
 package `in`.campusone.app.ui.components
 
 import `in`.campusone.app.ui.motion.toggleSquash
-import androidx.compose.foundation.border
-import `in`.campusone.app.ui.theme.LocalNightMode
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
@@ -15,7 +13,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
@@ -58,7 +55,7 @@ internal fun Modifier.navLabel(destination: C1NavDestination): Modifier {
     }
 }
 
-/** The selected stop gets the spare width. Never shrink a neighbour below a full touch target. */
+/** Fixed destinations stay under the same finger as the selection moves. */
 @Composable
 fun C1BottomBar(
     destinations: List<C1NavDestination>,
@@ -68,75 +65,60 @@ fun C1BottomBar(
 ) {
     if (selectedIndex !in destinations.indices) return
     val scheme = MaterialTheme.colorScheme
-    val night = LocalNightMode.current
-    val background = if (night) scheme.surfaceVariant else scheme.inverseSurface
-    val inactive = if (night) scheme.onSurfaceVariant else scheme.inverseOnSurface
-    val active = if (night) scheme.primary else scheme.onPrimaryContainer
     val haptics = rememberC1Haptics()
     val reduced = LocalReducedMotion.current
-    val typography = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
-    val measure = rememberTextMeasurer()
     val density = LocalDensity.current
-    val title = destinations[selectedIndex].let { it.shortLabel ?: it.label }
-    val labelWidth = with(density) { measure.measure(title, style = typography, softWrap = false).size.width.toDp() }
+    val measurer = rememberTextMeasurer()
+    val caption = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold)
+    val labels = destinations.map { it.shortLabel ?: it.label }
+    val widest = remember(labels, density, measurer, caption) {
+        val px = labels.maxOf { measurer.measure(it, style = caption, softWrap = false).size.width }
+        with(density) { px.toDp() } + C1Spacing.sm
+    }
     BoxWithConstraints(
-        modifier.fillMaxWidth().background(scheme.background).navigationBarsPadding()
-            .padding(vertical = C1Spacing.sm), contentAlignment = Alignment.Center
+        modifier.fillMaxWidth().background(scheme.surface).navigationBarsPadding(),
+        contentAlignment = Alignment.TopCenter
     ) {
-        val outer = if (maxWidth >= 340.dp) C1Spacing.lg else C1Spacing.xs
-        val minTabs = 48.dp * destinations.size
-        val interior = (minOf(maxWidth - outer * 2, 484.dp) - C1Spacing.sm * 2).coerceAtLeast(minTabs)
-        val spare = interior - minTabs
-        val showTitle = labelWidth + 12.dp <= spare
-        val extra = if (showTitle) labelWidth + 12.dp else 0.dp
-        val slot = (interior - extra) / destinations.size
-        val left by animateDpAsState(slot * selectedIndex,
-            if (reduced) snap() else C1Springs.effects(), label = "dockPosition")
-        val selectionWidth by animateDpAsState(slot + extra,
-            if (reduced) snap() else C1Springs.effects(), label = "dockWidth")
+        val width = minOf(maxWidth, 540.dp).coerceAtLeast(48.dp * destinations.size)
+        val slot = width / destinations.size
+        val captionsFit = widest <= slot
         val scroll = rememberScrollState()
-        val dockWidth = minOf(interior + C1Spacing.sm * 2, maxWidth)
-        val activeLeft = with(density) { (slot * selectedIndex).roundToPx() }
-        val activeWidth = with(density) { (slot + extra).roundToPx() }
-        LaunchedEffect(activeLeft, activeWidth, scroll.viewportSize, scroll.maxValue, reduced) {
-            if (scroll.maxValue > 0 && scroll.viewportSize > 0) {
-                val target = (activeLeft - (scroll.viewportSize - activeWidth) / 2).coerceIn(0, scroll.maxValue)
-                if (reduced) scroll.scrollTo(target) else scroll.animateScrollTo(target)
+        val position by animateDpAsState(slot * selectedIndex,
+            if (reduced) snap() else C1Springs.effects(), label = "tabPosition")
+        LaunchedEffect(selectedIndex, scroll.maxValue) {
+            if (scroll.maxValue > 0) {
+                val x = with(density) { (slot * selectedIndex + (slot - maxWidth) / 2).roundToPx() }
+                scroll.scrollTo(x.coerceIn(0, scroll.maxValue))
             }
         }
+        HorizontalDivider(color = scheme.outlineVariant, thickness = 0.5.dp)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.width(dockWidth).clip(C1Radius.pill).background(background)
-                .padding(C1Spacing.sm).horizontalScroll(scroll)) {
-                Box(Modifier.width(interior)) {
-                    Box(Modifier.offset { IntOffset(left.roundToPx(), 0) }.size(selectionWidth, 48.dp)
-                        .background(scheme.primaryContainer, C1Radius.pill)
-                        .then(if (night) Modifier.border(1.dp, active, C1Radius.pill) else Modifier))
-                    Row(Modifier.selectableGroup()) {
-                        destinations.forEachIndexed { index, entry ->
-                            val selected = selectedIndex == index
-                            val ink = if (selected) active else inactive
-                            Row(
-                                Modifier.width(slot + if (selected) extra else 0.dp).height(48.dp)
-                                    .clip(C1Radius.pill)
-                                    .selectable(selected, role = Role.Tab) {
-                                        if (!selected) { haptics.tick(); onSelect(index) }
-                                    }.navLabel(entry),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center
-                            ) {
-                                DockSymbol(entry, selected, ink)
-                                if (selected && showTitle) {
-                                    Spacer(Modifier.width(C1Spacing.sm))
-                                    Text(title, color = ink, style = typography, maxLines = 1)
-                                }
+            Box(Modifier.horizontalScroll(scroll)) {
+                Box(Modifier.width(width)) {
+                    Box(Modifier.offset { IntOffset(position.roundToPx(), 0) }
+                        .width(slot).height(3.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(32.dp, 3.dp).background(scheme.primary, C1Radius.pill))
+                    }
+                    Row(Modifier.fillMaxWidth().selectableGroup()) {
+                        destinations.forEachIndexed { i, entry ->
+                            val active = selectedIndex == i
+                            val ink = if (active) scheme.primary else scheme.onSurfaceVariant
+                            Column(Modifier.weight(1f).heightIn(min = 52.dp)
+                                .selectable(active, role = Role.Tab) {
+                                    if (!active) { haptics.tick(); onSelect(i) }
+                                }.navLabel(entry).padding(vertical = C1Spacing.sm),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center) {
+                                DockSymbol(entry, active, ink)
+                                if (captionsFit) Text(labels[i], color = ink, style = caption, maxLines = 1)
                             }
                         }
                     }
                 }
             }
-            if (!showTitle) Text(destinations[selectedIndex].label,
-                modifier = Modifier.clearAndSetSemantics {}.padding(top = C1Spacing.xs),
-                textAlign = TextAlign.Center, color = scheme.onSurface, style = typography)
+            if (!captionsFit) Text(destinations[selectedIndex].label, color = scheme.primary,
+                modifier = Modifier.clearAndSetSemantics {}.padding(bottom = C1Spacing.sm),
+                textAlign = TextAlign.Center, style = caption)
         }
     }
 }

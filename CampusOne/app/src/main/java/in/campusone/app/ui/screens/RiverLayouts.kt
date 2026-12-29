@@ -1,5 +1,7 @@
 package `in`.campusone.app.ui.screens
 
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -176,5 +178,34 @@ internal fun DateRibbon(
                 }) { cells(true) }
             }
         }
+    }
+}
+
+/** An optional shortcut over page content. Buttons remain usable with TalkBack or a keyboard. */
+@Composable
+internal fun Modifier.pageSwipe(page: Int, count: Int, select: (Int) -> Unit): Modifier {
+    val change by rememberUpdatedState(select)
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    return pointerInput(page, count, rtl) {
+        val edge = 24.dp.toPx()
+        val travel = 56.dp.toPx()
+        var dx = 0f
+        var inBounds = false
+        detectHorizontalDragGestures(
+            onDragStart = { point ->
+                inBounds = point.x > edge && point.x < size.width - edge
+                dx = 0f
+            },
+            onHorizontalDrag = { _, amount -> dx += amount },
+            onDragEnd = {
+                val distance = if (rtl) -dx else dx
+                val next = when {
+                    distance >= travel -> page - 1
+                    distance <= -travel -> page + 1
+                    else -> page
+                }
+                if (inBounds && next != page && next in 0 until count) change(next)
+            }
+        )
     }
 }

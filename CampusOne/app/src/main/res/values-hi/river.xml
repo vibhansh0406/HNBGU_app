@@ -32,7 +32,7 @@
     <string name="river_account">खाता</string>
     <string name="river_week_view">सप्ताह</string>
     <string name="river_attendance">हाज़िरी</string>
-    <string name="river_plan">योजना</string>
+    <string name="river_plan">कैलेंडर</string>
     <string name="river_notices">सूचनाएँ</string>
     <string name="river_earlier">पहले की कक्षाएँ देखें (%1$d)</string>
     <string name="river_fold">पहले की कक्षाएँ छिपाएँ (%1$d)</string>
@@ -85,4 +85,18 @@
     <string name="river_by_subject">विषय के अनुसार</string>
     <string name="river_find_task">कार्य या विषय खोजें</string>
     <string name="river_set_date">तारीख चुनें</string>
+    <string name="river_add_notice">नई सूचना</string>
+    <string name="river_filter">सूचनाएँ छाँटें</string>
+    <string name="river_update_class">%1$s में बदलाव</string>
+    <string name="river_day_schedule">समय-सारणी देखें</string>
+    <string name="river_view_image">चित्र खोलें</string>
+    <string name="river_alert_title">नई जानकारी</string>
+    <string name="river_send_to">प्राप्तकर्ता</string>
+    <string name="river_sending">प्रकाशित हो रही है…</string>
+    <string name="river_published">सूचना प्रकाशित हुई</string>
+    <string name="river_post_failed">प्रकाशन की पुष्टि नहीं हुई। कनेक्शन जाँचकर फिर कोशिश करें।</string>
+    <string name="river_complete_scope">सूचना के लिए समूह चुनें</string>
+    <string name="river_dismiss">बंद करें</string>
+    <string name="river_class_status">%1$s, %2$s</string>
+    <string name="river_notice_count">%1$d अपठित</string>
 </resources>
