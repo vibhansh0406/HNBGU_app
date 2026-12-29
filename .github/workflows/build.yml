@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, perf/phase9-release-candidate]
 
 permissions:
   contents: read

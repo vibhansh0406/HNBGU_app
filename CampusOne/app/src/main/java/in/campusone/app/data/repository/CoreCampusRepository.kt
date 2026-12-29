@@ -262,8 +262,9 @@ class CoreCampusRepository @Inject constructor(
 
         // Allow forced refresh and account changes, coalesce repeat opens.
         syncNoticeReadStates(uid)
+        val rawFingerprint = supabaseSync.fetchSyncFingerprint(sectionKey, profile.collegeId)
         val serverFingerprint = SyncPolicy.fingerprintOf(
-            supabaseSync.fetchSyncFingerprint(sectionKey, profile.collegeId),
+            rawFingerprint,
             SyncPolicy.CORE_FINGERPRINT_KEYS
         )
         val noticesAction = SyncPolicy.decide(
@@ -283,11 +284,21 @@ class CoreCampusRepository @Inject constructor(
         }
 
         val calendarKey = SyncPolicy.calendarKey(uid, sectionKey)
-        val calendarDue = forceRefresh || SyncPolicy.isOlderThan(
-            now, syncStateStore.lastFullAt(calendarKey), SyncPolicy.ACADEMIC_CALENDAR_MAX_AGE_MILLIS
-        )
+        val serverCalendarFp = rawFingerprint?.get("academic_calendar")
+        val storedCalendarFp = syncStateStore.fingerprint(calendarKey)
+        val calendarDue = forceRefresh || if (serverCalendarFp != null && storedCalendarFp != null) {
+            serverCalendarFp != storedCalendarFp || SyncPolicy.isOlderThan(
+                now, syncStateStore.lastFullAt(calendarKey), SyncPolicy.FULL_REFRESH_MAX_AGE_MILLIS
+            )
+        } else {
+            SyncPolicy.isOlderThan(
+                now, syncStateStore.lastFullAt(calendarKey), SyncPolicy.ACADEMIC_CALENDAR_MAX_AGE_MILLIS
+            )
+        }
         if (calendarDue && syncAcademicCalendar(profile)) {
-            syncStateStore.markFullSync(calendarKey, null, now)
+            syncStateStore.markFullSync(calendarKey, serverCalendarFp, now)
+        } else if (!calendarDue && serverCalendarFp != null) {
+            syncStateStore.markChecked(calendarKey, now)
         }
         if (noticesAction == SyncPolicy.Action.DOWNLOAD) {
             if (syncNotices(sectionKey)) {

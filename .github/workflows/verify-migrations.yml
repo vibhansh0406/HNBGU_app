@@ -236,3 +236,11 @@ jobs:
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261230030000_phase9_lightweight_notice_manifest.sql
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261230030000_phase9_lightweight_notice_manifest.sql
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/tests/phase9_lightweight_notice_manifest.sql
+
+      - name: Apply and verify Phase 9.6 academic calendar fingerprint
+        run: |
+          set -euo pipefail
+          DB="postgresql://postgres:postgres@127.0.0.1:55322/postgres"
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261230040000_phase9_6_calendar_fingerprint.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261230040000_phase9_6_calendar_fingerprint.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/tests/phase9_6_calendar_fingerprint.sql

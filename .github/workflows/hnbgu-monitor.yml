@@ -8,7 +8,7 @@ on:
       - 'supabase/migrations/**'
       - '.github/workflows/hnbgu-monitor.yml'
   pull_request:
-    branches: [main]
+    branches: [main, perf/phase9-release-candidate]
     paths:
       - 'scripts/**'
       - '.github/workflows/hnbgu-monitor.yml'
@@ -110,6 +110,8 @@ jobs:
           # The Cloudflare Worker sentinel dispatches production runs with origin
           # worker-sentinel; they use the same freshness/overlap guard as schedule runs.
           CAMPUSONE_AUTOMATIC_MONITOR: ${{ github.event_name == 'schedule' || inputs.origin == 'supabase-cron' || inputs.origin == 'worker-sentinel' }}
+          PUBLIC_CACHE_URL: ${{ vars.PUBLIC_CACHE_URL }}
+          CACHE_INVALIDATE_KEY: ${{ secrets.CACHE_INVALIDATE_KEY }}
         run: python scripts/hnbgu_monitor.py
       - name: Prune class status events and old monitor telemetry
         # Retention: Live Class Board events (90 days) and monitor telemetry
