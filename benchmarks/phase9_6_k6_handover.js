@@ -29,6 +29,7 @@
 import http from 'k6/http';
 import { check, sleep, group } from 'k6';
 import { Rate, Trend } from 'k6/metrics';
+import encoding from 'k6/encoding';
 
 const SUPABASE_URL = (__ENV.STAGING_SUPABASE_URL || '').replace(/\/+$/, '');
 const SUPABASE_ANON_KEY = __ENV.STAGING_SUPABASE_ANON_KEY || '';
@@ -49,6 +50,27 @@ if (PUBLIC_CACHE_URL && !/^https:\/\/campusone-public-cache-staging\.[a-z0-9-]+\
   throw new Error('Only a separately named campusone-public-cache-staging Worker is permitted.');
 }
 
+
+// Reject privileged keys before any HTTP traffic. These local checks do not
+// authenticate a JWT; the staging origin must still verify its signature.
+function jwtClaims(token) {
+  try { return JSON.parse(encoding.b64decode(token.split('.')[1], 'rawurl', 's')); }
+  catch { throw new Error('Expected a valid staging JWT'); }
+}
+const userClaims = jwtClaims(TEST_USER_JWT);
+if (userClaims.role !== 'authenticated' || userClaims.iss !== SUPABASE_URL + '/auth/v1') {
+  throw new Error('TEST_USER_JWT must be an authenticated staging user token');
+}
+if (!SUPABASE_ANON_KEY.startsWith('sb_publishable_')) {
+  const anonClaims = jwtClaims(SUPABASE_ANON_KEY);
+  if (anonClaims.role !== 'anon' || (anonClaims.ref && anonClaims.ref !== STAGING_REF)) {
+    throw new Error('Only a staging anon/publishable key is permitted');
+  }
+}
+const minimumSeconds = {steady_4k_dau: 900, exam_week: 600, soak_120m: 7200}[SCENARIO];
+if (!minimumSeconds || !Number.isFinite(userClaims.exp) || userClaims.exp <= Date.now()/1000 + minimumSeconds + 60) {
+  throw new Error('Staging JWT must remain valid for the selected scenario plus 60 seconds; do not extend production JWT lifetime.');
+}
 
 const fpDuration = new Trend('c1_sync_fingerprint_ms', true);
 const manifestV2Duration = new Trend('c1_manifest_v2_ms', true);
@@ -167,7 +189,18 @@ export default function () {
       recordBytes(res);
       check(res, {
         'manifest v2 unchanged 200': (r) => r.status === 200,
-        'manifest v2 compact body (<256 B)': (r) => (r.body ? r.body.length < 256 : true),
+        'manifest v2 compact or valid changed response': (r) => {
+          try {
+            const body = r.json();
+            if (!body || typeof body.m !== 'string' || body.m.length !== 64) return false;
+            if (body.unchanged === true) return Boolean(r.body && r.body.length < 256);
+            if (body.unchanged === false && Array.isArray(body.rows)) {
+              cachedManifestHash = body.m;
+              return true;
+            }
+            return false;
+          } catch { return false; }
+        },
       });
     });
   } else if (roll < 0.90) {
