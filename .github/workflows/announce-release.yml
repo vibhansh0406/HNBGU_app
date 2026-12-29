@@ -48,7 +48,7 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           RUN_TAG: ${{ github.event.workflow_run.head_branch }}
-          RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
           IN_TAG: ${{ inputs.tag }}
           IN_CODE: ${{ inputs.version_code }}
           IN_MIN: ${{ inputs.min_supported_version_code }}
@@ -62,30 +62,16 @@ jobs:
             TAG="$IN_TAG"; CODE="$IN_CODE"; MIN="$IN_MIN"; NOTES="$IN_NOTES"; DOWN="$IN_DOWN"
           else
             TAG="$RUN_TAG"
-            # Prefer the versionCode recorded in the release manifest. It is the only
-            # value guaranteed to match the APK that was actually published, including
-            # releases that used a versionCode override; deriving from the tag would
-            # announce the wrong code and the in-app popup would never fire.
-            CODE=""
-            MANIFEST_DIR="${RUNNER_TEMP:-/tmp}/campusone-manifest"
-            mkdir -p "$MANIFEST_DIR"
-            if gh release download "$TAG" --repo "$REPO" --pattern "*manifest.txt" --dir "$MANIFEST_DIR" --clobber >/dev/null 2>&1; then
-              CODE="$(sed -n 's/^Version code:[[:space:]]*//p' "$MANIFEST_DIR"/*manifest.txt 2>/dev/null | head -n1 | tr -dc '0-9' || true)"
+            if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              TAG="$(gh release view --repo "$REPO" --json tagName --jq .tagName)"
             fi
-            if [ -z "$CODE" ]; then
-              VERSION_NAME="${TAG#v}"
-              IFS='.' read -r MAJOR MINOR PATCH <<< "$VERSION_NAME"
-              MAJOR_NUM=$((10#$MAJOR))
-              MINOR_NUM=$((10#$MINOR))
-              PATCH_NUM=$((10#$PATCH))
-              if (( MAJOR_NUM > 2099 || MINOR_NUM > 999 || PATCH_NUM > 999 )); then
-                echo "::error::Version segments exceed the supported Android versionCode range."
-                exit 1
-              fi
-              # Must match release.yml exactly (incl. the 3,000,000 offset above
-              # the legacy v1.1.5 code 300002) or the in-app popup never fires.
-              CODE=$((3000000 + MAJOR_NUM * 1000000 + MINOR_NUM * 1000 + PATCH_NUM))
-            fi
+            [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+            DIR="$(mktemp -d)"
+            FILE="CampusOne-$TAG-manifest.txt"
+            gh release download "$TAG" --repo "$REPO" --pattern "$FILE" --dir "$DIR"
+            grep -Fxq "Release tag: $TAG" "$DIR/$FILE"
+            grep -Fxq "Source commit: $RUN_SHA" "$DIR/$FILE" || { echo "::error::Release source differs from completed build"; exit 1; }
+            CODE="$(sed -n 's/^Version code: //p' "$DIR/$FILE")"
             MIN=""; NOTES=""; DOWN="false"
           fi
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Tag '$TAG' must look like v1.2.3"; exit 1; }
@@ -150,8 +136,15 @@ jobs:
           psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 \
             -v code="$CODE" -v vname="$VNAME" -v url="$URL" \
             -v notes="$NOTES" -v minc="$MIN" -v down="$DOWN" <<'SQL'
-          select public.campusone_announce_release(
-            :code::integer, :'vname', :'url', :'notes',
-            nullif(:'minc', '')::integer, :down::boolean
-          );
+          select to_regprocedure('public.campusone_announce_release(integer,text,text,text,integer,boolean)') is not null as has_min \gset
+          \if :has_min
+            select public.campusone_announce_release(:code::integer, :'vname', :'url', :'notes', nullif(:'minc', '')::integer, :down::boolean);
+          \else
+            select :'minc' <> '' as requested_min \gset
+            \if :requested_min
+              \echo 'Force-update requires the six-argument announcement function'
+              do $ begin raise exception 'Force-update is unavailable on this schema'; end $;
+            \endif
+            select public.campusone_announce_release(:code::integer, :'vname', :'url', :'notes', :down::boolean);
+          \endif
           SQL
