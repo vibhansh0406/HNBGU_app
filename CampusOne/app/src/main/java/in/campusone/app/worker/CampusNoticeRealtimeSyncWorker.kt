@@ -26,7 +26,8 @@ import kotlin.random.Random
  * Replaces the legacy full forceRefresh=true sync (which also pulled timetable,
  * academic calendar, and attendance logs across every device simultaneously):
  * - Syncs ONLY notices (reusing p_known SHA-256 manifest delta) + notice_reads.
- * - Coalesces bursts via per-account unique work name + ExistingWorkPolicy.KEEP.
+ * - Serializes pushes in a durable per-account chain, without dropping a change
+ *   that arrives while another worker is running.
  * - Spreads background syncs with bounded randomized jitter (0..15s) while
  *   keeping foreground/user-opened refreshes immediate (0s delay).
  */
@@ -44,10 +45,12 @@ class CampusNoticeRealtimeSyncWorker @AssistedInject constructor(
             if (profile.uid.isBlank() || profile.sectionKey.isBlank()) {
                 return Result.success()
             }
-            val noticeIdHint = inputData.getString(KEY_NOTICE_ID)
+            val expectedUserId = inputData.getString(KEY_ACCOUNT)
+            // A worker queued for a previous account must not write the active account.
+            if (expectedUserId.isNullOrBlank() || expectedUserId != profile.uid) return Result.success()
             val result = repository.syncNoticesIncrementalFromPush(
                 sectionKey = profile.sectionKey,
-                noticeIdHint = noticeIdHint
+                expectedUserId = expectedUserId
             )
             if (result.isSuccess) Result.success() else Result.retry()
         } catch (cancelled: CancellationException) {
@@ -59,19 +62,19 @@ class CampusNoticeRealtimeSyncWorker @AssistedInject constructor(
 
     companion object {
         private const val WORK_PREFIX = "campusone_notice_incremental_sync_"
-        private const val KEY_NOTICE_ID = "notice_id_hint"
+        private const val KEY_ACCOUNT = "expected_account_id"
         private const val MAX_BACKGROUND_JITTER_MS = 15_000L
 
         /**
-         * Enqueues a coalesced, notice-only incremental sync.
+         * Enqueues a durable, notice-only incremental sync.
          * @param immediate true when app is in foreground or user tapped the notification.
          */
         fun enqueue(
             context: Context,
-            accountKey: String = "active",
-            noticeIdHint: String? = null,
+            accountKey: String,
             immediate: Boolean = false
         ) {
+            if (accountKey.isBlank() || accountKey == "active") return
             val jitterMs = if (immediate) 0L else Random.nextLong(0L, MAX_BACKGROUND_JITTER_MS + 1L)
             val builder = OneTimeWorkRequestBuilder<CampusNoticeRealtimeSyncWorker>()
                 .setConstraints(
@@ -86,7 +89,7 @@ class CampusNoticeRealtimeSyncWorker @AssistedInject constructor(
                 )
                 .setInputData(
                     Data.Builder()
-                        .putString(KEY_NOTICE_ID, noticeIdHint)
+                        .putString(KEY_ACCOUNT, accountKey)
                         .build()
                 )
             if (jitterMs > 0L) {
@@ -95,7 +98,7 @@ class CampusNoticeRealtimeSyncWorker @AssistedInject constructor(
 
             WorkManager.getInstance(context).enqueueUniqueWork(
                 "$WORK_PREFIX$accountKey",
-                if (immediate) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
+                ExistingWorkPolicy.APPEND_OR_REPLACE,
                 builder.build()
             )
         }

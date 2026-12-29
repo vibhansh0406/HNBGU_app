@@ -29,7 +29,7 @@ BEGIN
   FROM public.profiles p
   WHERE p.id = v_uid;
 
-  IF coalesce(v_suspended, false) THEN
+  IF NOT FOUND OR v_suspended IS DISTINCT FROM false THEN
     RAISE EXCEPTION 'Account suspended' USING ERRCODE = '42501';
   END IF;
 
@@ -303,7 +303,7 @@ BEGIN
   WHERE user_id = v_uid AND bucket_id = v_bucket;
 
   DELETE FROM public.notice_reads
-  WHERE user_id = v_uid AND notice_id = v_clean;
+  WHERE user_id = v_uid AND notice_id::text = v_clean;
 
   SELECT coalesce(sum(coalesce(array_length(read_ids, 1), 0)), 0)::int
     INTO v_count
@@ -312,3 +312,9 @@ BEGIN
 
   RETURN v_count;
 END $$;
+
+-- Hosted legacy read receipts have UUID notice IDs and no DELETE policy.
+-- Allow only the caller's own receipt to be deleted by either sync path.
+DROP POLICY IF EXISTS notice_reads_delete_own ON public.notice_reads;
+CREATE POLICY notice_reads_delete_own ON public.notice_reads FOR DELETE TO authenticated
+  USING (user_id = (SELECT auth.uid()));

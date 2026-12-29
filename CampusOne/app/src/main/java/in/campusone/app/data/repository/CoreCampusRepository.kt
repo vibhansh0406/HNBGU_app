@@ -86,7 +86,6 @@ class CoreCampusRepository @Inject constructor(
 
     private val syncMutex = Mutex()
     private val attendanceMutex = Mutex()
-    private val pendingNoticePushSync = java.util.concurrent.atomic.AtomicBoolean(false)
     private var lastSyncAtMillis = 0L
     private var lastSyncSectionKey = ""
 
@@ -223,60 +222,24 @@ class CoreCampusRepository @Inject constructor(
      * persistent notice_reads without triggering unrelated timetable,
      * academic calendar, or attendance full syncs.
      */
-    suspend fun syncNoticesIncrementalFromPush(
-        sectionKey: String,
-        noticeIdHint: String? = null
-    ): Result<Unit> {
-        if (!supabaseSync.isSyncedEnabled()) return Result.success(Unit)
-        // If another sync already holds the lock, mark a dirty flag so the active
-        // holder runs one coalesced follow-up notice delta pass instead of dropping
-        // a push that arrived mid-sync.
-        if (!syncMutex.tryLock()) {
-            pendingNoticePushSync.set(true)
-            return Result.success(Unit)
-        }
-        return try {
-            var currentHint = noticeIdHint
-            var lastResult: Result<Unit> = Result.success(Unit)
-            do {
-                pendingNoticePushSync.set(false)
-                lastResult = runCatching {
-                    val profile = prefs.userProfile.first()
-                    if (profile.sectionKey != sectionKey) return@runCatching
-                    val uid = authManager.currentUserId() ?: return@runCatching
-                    val coreKey = SyncPolicy.coreKey(uid, sectionKey)
-                    val now = System.currentTimeMillis()
-
-                    // Short-circuit if the pushed notice is already present in Room
-                    if (!currentHint.isNullOrBlank() &&
-                        noticeDao.getNoticeById(currentHint) != null
-                    ) {
-                        return@runCatching
-                    }
-
-                    runCatching { authManager.ensureFreshToken() }
-                    if (!supabaseSync.isSyncedEnabled()) return@runCatching
-
-                    val serverFingerprint = SyncPolicy.fingerprintOf(
-                        supabaseSync.fetchSyncFingerprint(sectionKey, profile.collegeId),
-                        SyncPolicy.CORE_FINGERPRINT_KEYS
-                    )
-                    if (serverFingerprint != null && serverFingerprint == syncStateStore.fingerprint(coreKey)) {
-                        syncStateStore.markChecked(coreKey, now)
-                        return@runCatching
-                    }
-
-                    if (syncNotices(sectionKey)) {
-                        syncStateStore.markFullSync(coreKey, serverFingerprint, now)
-                    }
-                    syncNoticeReadStates(uid)
-                }
-                // Clear hint on coalesced follow-up pass so a newly arrived push is fetched.
-                currentHint = null
-            } while (pendingNoticePushSync.compareAndSet(true, false))
-            lastResult
-        } finally {
-            syncMutex.unlock()
+    suspend fun syncNoticesIncrementalFromPush(sectionKey: String, expectedUserId: String): Result<Unit> {
+        return syncMutex.withLock {
+            try {
+                val profile = prefs.userProfile.first()
+                if (authManager.currentUserId() != expectedUserId || profile.uid != expectedUserId ||
+                    profile.sectionKey != sectionKey) return@withLock Result.success(Unit)
+                check(authManager.ensureFreshToken()) { "Unable to refresh session for notice sync" }
+                // Notice edits may reuse an existing ID. Manifest delta detects actual changes.
+                // A notice-only refresh must never mark timetable/calendar fingerprints fresh.
+                syncNoticeReadStates(expectedUserId, strict = true)
+                if (authManager.currentUserId() != expectedUserId) return@withLock Result.success(Unit)
+                syncNotices(sectionKey, strict = true)
+                Result.success(Unit)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Result.failure(error)
+            }
         }
     }
 
@@ -447,9 +410,13 @@ class CoreCampusRepository @Inject constructor(
      * downloads. Cloud reads restore state after reinstall; local reads are
      * retried after offline periods without resetting the notice feed.
      */
-    private suspend fun syncNoticeReadStates(userId: String) {
+    private suspend fun syncNoticeReadStates(userId: String, strict: Boolean = false) {
         val cloudResult = supabaseSync.downloadReadNoticeIds(userId)
-        if (cloudResult.isFailure) return
+        if (cloudResult.isFailure) {
+            if (strict) throw cloudResult.exceptionOrNull()!!
+            return
+        }
+        if (authManager.currentUserId() != userId) return
 
         val cloudReadIds = cloudResult.getOrThrow()
         val localReadIds = noticeReadStateDao.getReadNoticeIds(userId).toSet()
@@ -465,7 +432,10 @@ class CoreCampusRepository @Inject constructor(
         if (missingInCloud.isNotEmpty()) {
             // If the network is still unavailable, the local rows remain and
             // will be retried during the next sync opportunity.
-            supabaseSync.uploadReadNoticeIds(userId, missingInCloud)
+            if (authManager.currentUserId() != userId) return
+            if (!supabaseSync.uploadReadNoticeIds(userId, missingInCloud) && strict) {
+                throw IllegalStateException("Notice read-state upload failed")
+            }
         }
     }
 
@@ -474,18 +444,20 @@ class CoreCampusRepository @Inject constructor(
         // Replace the local notice feed only when BOTH cloud snapshots succeeded.
         // A network/RLS failure must never be mistaken for an empty feed, otherwise
         // a device could wipe its cached notices even though nothing was deleted.
+        val userId = authManager.currentUserId()?.takeIf { it.isNotBlank() } ?: run {
+            if (strict) throw IllegalStateException("Session missing")
+            return false
+        }
         val noticesResult = supabaseSync.downloadSectionAndGlobalNotices(sectionKey)
         if (noticesResult.isFailure) {
             if (strict) throw noticesResult.exceptionOrNull()!!
             return false
         }
-        val userId = authManager.currentUserId()?.takeIf { it.isNotBlank() } ?: run {
-            if (strict) throw IllegalStateException("Session missing")
-            return false
-        }
+        if (authManager.currentUserId() != userId) return false
         val readIds = noticeReadStateDao.getReadNoticeIds(userId).toSet()
         run {
             val profile = prefs.userProfile.first()
+            if (profile.uid != userId || profile.sectionKey != sectionKey || authManager.currentUserId() != userId) return false
             val remoteNotices = noticesResult.getOrThrow()
                 .distinctBy { it["id"] }
                 .filter { map ->
@@ -503,6 +475,7 @@ class CoreCampusRepository @Inject constructor(
                 val source = row["source_url"] as? String ?: continue
                 if (attachment.contains("/hnbgu-official-documents/official/")) sources.putString(attachment, source)
             }
+            if (authManager.currentUserId() != userId) return false
             sources.apply()
             noticeDao.replaceSectionNotices(sectionKey, remoteNotices.map { map ->
                 NoticeEntity(

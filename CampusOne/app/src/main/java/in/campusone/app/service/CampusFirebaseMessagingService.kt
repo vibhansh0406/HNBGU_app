@@ -189,7 +189,6 @@ class CampusFirebaseMessagingService : FirebaseMessagingService() {
             CampusNoticeRealtimeSyncWorker.enqueue(
                 context = applicationContext,
                 accountKey = authManager.currentUserId()?.takeIf { it.isNotBlank() } ?: "active",
-                noticeIdHint = data["target_id"]?.takeIf { it.isNotBlank() },
                 immediate = false
             )
         }

@@ -428,13 +428,13 @@ ALTER TABLE public.notice_reads_buckets SET (
 INSERT INTO public.notice_reads_buckets (user_id, bucket_id, read_ids, updated_at)
 SELECT
   c.user_id,
-  (abs(hashtext(nid)) % 64)::smallint AS bucket_id,
+  (hashtext(nid) & 63)::smallint AS bucket_id,
   array_agg(DISTINCT nid ORDER BY nid) AS read_ids,
   max(c.updated_at) AS updated_at
 FROM public.notice_reads_compact c,
 LATERAL unnest(c.read_ids) AS nid
 WHERE trim(nid) <> ''
-GROUP BY c.user_id, (abs(hashtext(nid)) % 64)::smallint
+GROUP BY c.user_id, (hashtext(nid) & 63)::smallint
 ON CONFLICT (user_id, bucket_id) DO UPDATE SET
   read_ids = (
     SELECT coalesce(array_agg(DISTINCT x ORDER BY x), '{}'::text[])
@@ -459,7 +459,7 @@ BEGIN
   END IF;
 
   WITH cleaned AS (
-    SELECT DISTINCT trim(id) AS nid, (abs(hashtext(trim(id))) % 64)::smallint AS b
+    SELECT DISTINCT trim(id) AS nid, (hashtext(trim(id)) & 63)::smallint AS b
     FROM unnest(coalesce(p_notice_ids, '{}'::text[])) AS id
     WHERE trim(id) <> ''
   ), grouped AS (
@@ -505,7 +505,7 @@ BEGIN
     RAISE EXCEPTION 'Authentication required' USING ERRCODE = '28000';
   END IF;
   IF v_clean = '' THEN RETURN 0; END IF;
-  v_bucket := (abs(hashtext(v_clean)) % 64)::smallint;
+  v_bucket := (hashtext(v_clean) & 63)::smallint;
 
   UPDATE public.notice_reads_buckets
   SET read_ids = array_remove(read_ids, v_clean),
@@ -619,9 +619,9 @@ BEGIN
   IF TG_OP = 'DELETE' THEN
     IF OLD.user_id::text !~ '^[0-9a-fA-F-]{36}$' THEN RETURN OLD; END IF;
     v_uid := OLD.user_id::uuid;
-    v_bucket := (abs(hashtext(trim(OLD.notice_id))) % 64)::smallint;
+    v_bucket := (hashtext(trim(OLD.notice_id::text)) & 63)::smallint;
     UPDATE public.notice_reads_buckets
-    SET read_ids = array_remove(read_ids, trim(OLD.notice_id)),
+    SET read_ids = array_remove(read_ids, trim(OLD.notice_id::text)),
         updated_at = v_now
     WHERE user_id = v_uid AND bucket_id = v_bucket;
     RETURN OLD;
@@ -629,13 +629,13 @@ BEGIN
 
   IF NEW.user_id::text !~ '^[0-9a-fA-F-]{36}$' THEN RETURN NEW; END IF;
   v_uid := NEW.user_id::uuid;
-  v_bucket := (abs(hashtext(trim(NEW.notice_id))) % 64)::smallint;
+  v_bucket := (hashtext(trim(NEW.notice_id::text)) & 63)::smallint;
   INSERT INTO public.notice_reads_buckets (user_id, bucket_id, read_ids, updated_at)
-  VALUES (v_uid, v_bucket, ARRAY[trim(NEW.notice_id)], v_now)
+  VALUES (v_uid, v_bucket, ARRAY[trim(NEW.notice_id::text)], v_now)
   ON CONFLICT (user_id, bucket_id) DO UPDATE SET
-    read_ids = CASE WHEN trim(NEW.notice_id) = ANY(notice_reads_buckets.read_ids)
+    read_ids = CASE WHEN trim(NEW.notice_id::text) = ANY(notice_reads_buckets.read_ids)
                     THEN notice_reads_buckets.read_ids
-                    ELSE array_append(notice_reads_buckets.read_ids, trim(NEW.notice_id)) END,
+                    ELSE array_append(notice_reads_buckets.read_ids, trim(NEW.notice_id::text)) END,
     updated_at = EXCLUDED.updated_at;
   RETURN NEW;
 END $$;

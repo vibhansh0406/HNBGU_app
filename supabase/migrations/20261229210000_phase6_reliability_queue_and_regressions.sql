@@ -89,7 +89,7 @@ BEGIN
   -- Also clear any legacy notice_reads row so older app versions stay consistent
   -- (trigger uses pg_trigger_depth() < 1 so no recursion occurs).
   DELETE FROM public.notice_reads
-  WHERE user_id = v_uid AND notice_id = v_clean;
+  WHERE user_id = v_uid AND notice_id::text = v_clean;
 
   SELECT coalesce(sum(coalesce(array_length(read_ids, 1), 0)), 0)::int
     INTO v_count
@@ -163,9 +163,9 @@ BEGIN
   IF TG_OP = 'DELETE' THEN
     IF OLD.user_id::text !~ '^[0-9a-fA-F-]{36}$' THEN RETURN OLD; END IF;
     v_uid := OLD.user_id::uuid;
-    v_bucket := public.campusone_notice_bucket(OLD.notice_id);
+    v_bucket := public.campusone_notice_bucket(OLD.notice_id::text);
     UPDATE public.notice_reads_buckets
-    SET read_ids = array_remove(read_ids, trim(OLD.notice_id)),
+    SET read_ids = array_remove(read_ids, trim(OLD.notice_id::text)),
         updated_at = v_now
     WHERE user_id = v_uid AND bucket_id = v_bucket;
     RETURN OLD;
@@ -173,13 +173,13 @@ BEGIN
 
   IF NEW.user_id::text !~ '^[0-9a-fA-F-]{36}$' THEN RETURN NEW; END IF;
   v_uid := NEW.user_id::uuid;
-  v_bucket := public.campusone_notice_bucket(NEW.notice_id);
+  v_bucket := public.campusone_notice_bucket(NEW.notice_id::text);
   INSERT INTO public.notice_reads_buckets (user_id, bucket_id, read_ids, updated_at)
-  VALUES (v_uid, v_bucket, ARRAY[trim(NEW.notice_id)], v_now)
+  VALUES (v_uid, v_bucket, ARRAY[trim(NEW.notice_id::text)], v_now)
   ON CONFLICT (user_id, bucket_id) DO UPDATE SET
-    read_ids = CASE WHEN trim(NEW.notice_id) = ANY(notice_reads_buckets.read_ids)
+    read_ids = CASE WHEN trim(NEW.notice_id::text) = ANY(notice_reads_buckets.read_ids)
                     THEN notice_reads_buckets.read_ids
-                    ELSE array_append(notice_reads_buckets.read_ids, trim(NEW.notice_id)) END,
+                    ELSE array_append(notice_reads_buckets.read_ids, trim(NEW.notice_id::text)) END,
     updated_at = EXCLUDED.updated_at;
   RETURN NEW;
 END $$;

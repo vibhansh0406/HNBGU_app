@@ -103,14 +103,14 @@ class PublicEdgeCacheClient @Inject constructor(
         return decoded.use { it.readBytes() }
     }
 
-    private fun parseRows(json: String): List<Map<String, Any>>? = runCatching {
+    private fun parseRows(json: String): List<Map<String, Any>>? = runCatching<List<Map<String, Any>>?> {
         val trimmed = json.trimStart()
         val arr = when {
             trimmed.startsWith("[") -> JSONArray(trimmed)
             trimmed.startsWith("{") -> JSONObject(trimmed).optJSONArray("data") ?: return@runCatching null
             else -> return@runCatching null
         }
-        buildList {
+        buildList<Map<String, Any>> {
             for (i in 0 until arr.length()) {
                 val obj = arr.optJSONObject(i) ?: continue
                 add(obj.toMapAny())
