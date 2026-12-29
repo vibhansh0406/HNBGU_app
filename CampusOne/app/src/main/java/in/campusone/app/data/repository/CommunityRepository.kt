@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.map
 @Singleton
 class CommunityRepository @Inject constructor(
     private val dao: CommunityDao,
+    private val receipts: NoticeReceipts,
     private val supabaseSync: SupabaseSyncRepository,
     private val prefs: UserPreferencesRepository
 ) {
@@ -210,12 +211,16 @@ class CommunityRepository @Inject constructor(
     }
 
     suspend fun markNotificationRead(notificationId: String, userId: String) {
+        val linked = dao.linkedUnreadNotices(userId, notificationId)
         dao.markNotificationRead(notificationId, userId)
-        supabaseSync.markNotificationRead(notificationId)
+        receipts.mark(userId, linked)
+        supabaseSync.markNotificationRead(notificationId, userId)
     }
 
     suspend fun markAllNotificationsRead(userId: String) {
+        val linked = dao.linkedUnreadNotices(userId, null)
         dao.markAllNotificationsRead(userId)
+        receipts.mark(userId, linked)
         supabaseSync.markAllNotificationsRead(userId)
     }
 

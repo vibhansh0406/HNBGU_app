@@ -63,6 +63,29 @@ class UserPreferencesRepository @Inject constructor(
         val SAVED_NOTICE_IDS = stringSetPreferencesKey("saved_notice_ids")
     }
 
+    // Only pending notice IDs survive logout, isolated by the account that made
+    // the change. No profile, notice text or credentials are kept in this queue.
+    private fun receiptKey(uid: String) = stringSetPreferencesKey(
+        "receipt_queue_" + java.util.UUID.nameUUIDFromBytes(uid.toByteArray())
+    )
+
+    internal suspend fun pendingReceipts(uid: String): Set<String> =
+        context.dataStore.data.first()[receiptKey(uid)].orEmpty()
+
+    internal suspend fun savePendingReceipts(uid: String, entries: Set<String>) {
+        context.dataStore.edit { data ->
+            val key = receiptKey(uid)
+            if (entries.isEmpty()) data.remove(key) else data[key] = entries
+        }
+    }
+
+    internal val receiptsImported: Flow<Boolean> =
+        context.dataStore.data.map { it[booleanPreferencesKey("receipts_imported")] == true }
+
+    internal suspend fun markReceiptsImported() {
+        context.dataStore.edit { it[booleanPreferencesKey("receipts_imported")] = true }
+    }
+
     val isOnboarded: Flow<Boolean> = context.dataStore.data.map { it[Keys.IS_ONBOARDED] ?: false }
 
     val hasSeenIntro: Flow<Boolean> = context.dataStore.data.map { it[Keys.INTRO_SEEN] ?: false }
