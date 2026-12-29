@@ -101,4 +101,7 @@
     <string name="river_notice_count">%1$d unread</string>
     <string name="river_expand">Read message</string>
     <string name="river_collapse">Show less</string>
+    <string name="river_find_course">Find a course</string>
+    <string name="river_show_courses">Show all %1$d courses</string>
+    <string name="river_no_course">No matching course</string>
 </resources>

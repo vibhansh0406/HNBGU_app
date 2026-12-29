@@ -101,4 +101,7 @@
     <string name="river_notice_count">%1$d अपठित</string>
     <string name="river_expand">संदेश पढ़ें</string>
     <string name="river_collapse">कम दिखाएँ</string>
+    <string name="river_find_course">कोर्स खोजें</string>
+    <string name="river_show_courses">सभी %1$d कोर्स देखें</string>
+    <string name="river_no_course">कोई कोर्स नहीं मिला</string>
 </resources>

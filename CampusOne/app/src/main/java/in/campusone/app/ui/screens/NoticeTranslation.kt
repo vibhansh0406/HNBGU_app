@@ -121,7 +121,7 @@ internal fun NoticeLocalizedContent(
         Text(
             text = translated?.first ?: title,
             modifier = Modifier.semantics { heading() },
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.SemiBold
         )
         afterTitle()
@@ -132,11 +132,13 @@ internal fun NoticeLocalizedContent(
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(top = 16.dp)
             )
-            Text(
-                text = translated?.second ?: body,
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.padding(top = if (sourceExcerpt) 4.dp else 16.dp)
-            )
+            androidx.compose.foundation.text.selection.SelectionContainer {
+                Text(
+                    text = translated?.second ?: body,
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(top = if (sourceExcerpt) 4.dp else 12.dp)
+                )
+            }
         }
     }
 }

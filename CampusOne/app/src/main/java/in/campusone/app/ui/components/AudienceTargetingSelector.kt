@@ -4,6 +4,11 @@ import `in`.campusone.app.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Checkbox
@@ -202,7 +207,20 @@ private fun <T> MultiAudienceOptions(
     onSelectionChange: (List<T>) -> Unit
 ) {
     AudienceCheckRow(allLabel, allSelected, onAllChange)
-    options.forEach { (key, label) ->
+    val search = rememberSaveable(allLabel) { mutableStateOf("") }
+    val expanded = rememberSaveable(allLabel) { mutableStateOf(false) }
+    val longList = options.size > 8
+    if (longList) {
+        androidx.compose.material3.OutlinedTextField(
+            value = search.value, onValueChange = { search.value = it },
+            modifier = Modifier.fillMaxWidth(), singleLine = true,
+            label = { Text(stringResource(R.string.river_find_course)) })
+    }
+    val results = if (!longList || search.value.isBlank()) options else options.filter {
+        it.second.contains(search.value.trim(), true) || it.first.toString().contains(search.value.trim(), true)
+    }
+    val visible = if (longList && !expanded.value) results.take(4) else results
+    visible.forEach { (key, label) ->
         AudienceCheckRow(
             label = label,
             checked = allSelected || key in selected,
@@ -217,6 +235,15 @@ private fun <T> MultiAudienceOptions(
             indent = true
         )
     }
+    if (longList && results.size > 4) {
+        androidx.compose.material3.TextButton(onClick = { expanded.value = !expanded.value }) {
+            Text(if (expanded.value) stringResource(R.string.river_collapse)
+                else stringResource(R.string.river_show_courses, results.size))
+        }
+    }
+    if (longList && results.isEmpty()) {
+        Text(stringResource(R.string.river_no_course), style = MaterialTheme.typography.bodySmall)
+    }
 }
 
 @Composable
@@ -228,10 +255,12 @@ private fun AudienceCheckRow(
     enabled: Boolean = true
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(start = if (indent) 18.dp else 0.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .toggleable(checked, enabled = enabled, role = Role.Checkbox, onValueChange = onCheckedChange)
+            .padding(start = if (indent) 16.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Checkbox(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+        Checkbox(checked = checked, onCheckedChange = null, enabled = enabled, modifier = Modifier.padding(12.dp))
         Text(
             label,
             style = MaterialTheme.typography.bodyMedium,

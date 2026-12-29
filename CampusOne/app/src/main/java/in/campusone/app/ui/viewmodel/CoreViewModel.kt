@@ -93,6 +93,8 @@ data class CoreUiState(
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
+enum class NoticeSubmission { IDLE, POSTING, FAILED, PUBLISHED }
+
 @HiltViewModel
 class CoreViewModel @Inject constructor(
     private val repository: CoreCampusRepository,
@@ -617,6 +619,16 @@ class CoreViewModel @Inject constructor(
     suspend fun downloadNoticeAttachment(url: String): Result<ByteArray> =
         repository.downloadNoticeAttachment(url)
 
+    private val _submission = MutableStateFlow(NoticeSubmission.IDLE)
+    val submission = _submission.asStateFlow()
+    private var pendingNotice: Pair<List<Any?>, String>? = null
+
+    fun resetSubmission() {
+        if (_submission.value == NoticeSubmission.POSTING) return
+        pendingNotice = null
+        _submission.value = NoticeSubmission.IDLE
+    }
+
     fun postNotice(
         title: String,
         body: String,
@@ -628,9 +640,19 @@ class CoreViewModel @Inject constructor(
         isOfficial: Boolean = false,
         audienceTarget: AudienceTarget = AudienceTarget.forProfile(uiState.value.profile)
     ) {
+        // The view model outlives a rotated editor. Reuse the ID only for an
+        // unchanged retry, including the same account and recipient selection.
+        if (_submission.value == NoticeSubmission.POSTING || _submission.value == NoticeSubmission.PUBLISHED) return
+        val owner = uiState.value.profile
+        val input = listOf(owner.uid, owner.role, title, body, attachmentUrl, attachmentType,
+            isPinned, category, priority, isOfficial, audienceTarget)
+        val id = pendingNotice?.takeIf { it.first == input }?.second ?: java.util.UUID.randomUUID().toString()
+        pendingNotice = input to id
+        _submission.value = NoticeSubmission.POSTING
         viewModelScope.launch {
             val result = repository.postNotice(
-                profile = uiState.value.profile,
+                profile = owner,
+                noticeId = id,
                 title = title,
                 body = body,
                 attachmentUrl = attachmentUrl,
@@ -641,10 +663,14 @@ class CoreViewModel @Inject constructor(
                 isOfficial = isOfficial,
                 audienceTarget = audienceTarget
             )
-            if (result.isSuccess) {
-                _uiMessages.emit("Notice published to section!")
+            if (owner.uid != uiState.value.profile.uid) {
+                pendingNotice = null
+                _submission.value = NoticeSubmission.IDLE
+            } else if (result.isSuccess) {
+                pendingNotice = null
+                _submission.value = NoticeSubmission.PUBLISHED
             } else {
-                _uiMessages.emit(result.exceptionOrNull()?.message ?: "Failed to post notice")
+                _submission.value = NoticeSubmission.FAILED
             }
         }
     }

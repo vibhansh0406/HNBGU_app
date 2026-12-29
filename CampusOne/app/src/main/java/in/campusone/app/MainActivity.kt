@@ -803,6 +803,8 @@ fun CampusOneRoot(
                                 onMarkNoticeRead = coreViewModel::markNoticeRead,
                                 onMarkAllRead = coreViewModel::markAllNoticesRead,
                                 onPostNotice = coreViewModel::postNotice,
+                                submission = coreViewModel.submission.collectAsStateWithLifecycle().value,
+                                onResetSubmission = coreViewModel::resetSubmission,
                                 onUploadNoticeAttachment = coreViewModel::uploadNoticeAttachment,
                                 onDownloadNoticeAttachment = coreViewModel::downloadNoticeAttachment,
                                 dataRefreshError = noticesSyncError,

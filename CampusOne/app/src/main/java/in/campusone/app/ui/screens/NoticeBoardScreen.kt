@@ -77,7 +77,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Button
+import `in`.campusone.app.ui.viewmodel.NoticeSubmission
+import `in`.campusone.app.service.notificationLine
+import `in`.campusone.app.DeviceBudget
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -189,7 +192,9 @@ fun NoticeBoardScreen(
     onMarkNoticeUnread: (String) -> Unit = {},
     savedNoticeIds: Set<String> = emptySet(),
     onToggleSavedNotice: (String) -> Unit = {},
-    lastSyncedAtMillis: Long = 0L
+    lastSyncedAtMillis: Long = 0L,
+    submission: NoticeSubmission = NoticeSubmission.IDLE,
+    onResetSubmission: () -> Unit = {}
 ) {
     val moderationViewModel: AdminViewModel = hiltViewModel()
     val moderationState by moderationViewModel.uiState.collectAsStateWithLifecycle()
@@ -205,6 +210,8 @@ fun NoticeBoardScreen(
         onMarkNoticeRead = onMarkNoticeRead,
         onMarkAllRead = onMarkAllRead,
         onPostNotice = onPostNotice,
+        submission = submission,
+        onResetSubmission = onResetSubmission,
         onUploadNoticeAttachment = onUploadNoticeAttachment,
         onDownloadNoticeAttachment = onDownloadNoticeAttachment,
         dataRefreshError = dataRefreshError,
@@ -256,11 +263,27 @@ internal fun NoticeBoardContent(
     savedNoticeIds: Set<String> = emptySet(),
     onToggleSavedNotice: (String) -> Unit = {},
     lastSyncedAtMillis: Long = 0L,
-    onModerateNotice: ((String, String) -> Unit)? = null
+    onModerateNotice: ((String, String) -> Unit)? = null,
+    submission: NoticeSubmission = NoticeSubmission.IDLE,
+    onResetSubmission: () -> Unit = {}
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var filterIndex by rememberSaveable { mutableIntStateOf(0) }
-    var showComposer by rememberSaveable { mutableStateOf(false) }
+    var showComposer by rememberSaveable(uiState.profile.uid, uiState.profile.role) { mutableStateOf(false) }
+    var posted by remember { mutableStateOf(false) }
+    LaunchedEffect(submission) {
+        if (submission == NoticeSubmission.PUBLISHED) {
+            showComposer = false
+            posted = true
+            onResetSubmission()
+        }
+    }
+    LaunchedEffect(posted) {
+        if (posted) {
+            kotlinx.coroutines.delay(3200)
+            posted = false
+        }
+    }
     var selectedNoticeId by rememberSaveable { mutableStateOf<String?>(null) }
     var documentRequest by rememberSaveable { mutableStateOf<String?>(null) }
     fun openNotice(id: String, openFile: Boolean = false) {
@@ -297,9 +320,7 @@ internal fun NoticeBoardContent(
         }
     }
 
-    val canPost = uiState.profile.role == UserRole.CR ||
-        uiState.profile.role == UserRole.ADMIN ||
-        uiState.profile.role == UserRole.MODERATOR
+    val canPost = canComposeNotice(uiState.profile.role, uiState.profile.isModeratorApproved)
 
     val searched = remember(uiState.notices, query, selectedCategory, pinnedOnly, officialOnly) { uiState.notices.filter { notice ->
         if ((pinnedOnly && !notice.isPinned) || (officialOnly && !notice.isOfficial)) return@filter false
@@ -321,17 +342,8 @@ internal fun NoticeBoardContent(
             .groupBy { noticeDateGroup(it.createdAtMillis, today, zone) }
     }
     val feedContent: @Composable () -> Unit = {
-        Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0), floatingActionButton = {
-            if (canPost) {
-                FloatingActionButton(
-                    onClick = { showComposer = true },
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = stringResource(R.string.post_notice))
-                }
-            }
-        }) { innerPadding ->
+        Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            containerColor = MaterialTheme.colorScheme.background) { innerPadding ->
             Column(Modifier.fillMaxSize().padding(innerPadding)) {
                 FlagshipAppHeader(
                     campusName = uiState.profile.collegeName,
@@ -342,6 +354,8 @@ internal fun NoticeBoardContent(
                     collapsedTitle = stringResource(R.string.river_board),
                     showSearch = false
                 )
+                if (posted) C1Banner(text = stringResource(R.string.river_published),
+                    tone = C1Tone.SUCCESS, modifier = Modifier.padding(horizontal = pagePadding))
                 PageSwitch(
                     labels = listOf(stringResource(R.string.river_inbox),
                         stringResource(R.string.notices_filter_unread) + if (uiState.unreadNoticeCount > 0)
@@ -360,12 +374,16 @@ internal fun NoticeBoardContent(
                 ) {
                     LazyColumn(
                         state = listState,
-                        modifier = Modifier.fillMaxSize().sectionChange(filterIndex),
+                        modifier = Modifier.fillMaxSize().sectionChange(filterIndex)
+                            .pageSwipe(filters.indexOf(filter), filters.size) {
+                                listState.requestScrollToItem(0)
+                                filterIndex = filters[it].ordinal
+                            },
                         contentPadding = PaddingValues(
                             start = pagePadding,
                             end = pagePadding,
                             top = C1Spacing.lg,
-                            bottom = 96.dp
+                            bottom = C1Spacing.xxl
                         ),
                         verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
                     ) {
@@ -384,7 +402,7 @@ internal fun NoticeBoardContent(
                                         IconButton(onClick = { menu = true },
                                             modifier = Modifier.size(48.dp).clip(C1Radius.control)
                                                 .background(if (filtered) colors.primary else colors.surfaceVariant)) {
-                                            Icon(Icons.Default.Tune, stringResource(R.string.notice_composer_category),
+                                            Icon(Icons.Default.Tune, stringResource(R.string.river_filter),
                                                 tint = if (filtered) colors.onPrimary else colors.onSurfaceVariant)
                                         }
                                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false },
@@ -411,7 +429,16 @@ internal fun NoticeBoardContent(
                                     }
                                 }
                                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    C1FreshnessNote(updatedAtMillis = lastSyncedAtMillis,
+                                    if (canPost) {
+                                        Button(onClick = { posted = false; showComposer = true },
+                                            modifier = Modifier.heightIn(min = 48.dp), shape = C1Radius.control,
+                                            enabled = submission != NoticeSubmission.POSTING) {
+                                            Icon(Icons.Default.Add, null, Modifier.size(18.dp))
+                                            Spacer(Modifier.width(C1Spacing.xs))
+                                            Text(stringResource(if (submission == NoticeSubmission.POSTING)
+                                                R.string.river_sending else R.string.river_add_notice))
+                                        }
+                                    } else C1FreshnessNote(updatedAtMillis = lastSyncedAtMillis,
                                         modifier = Modifier.align(Alignment.CenterVertically))
                                     if (uiState.unreadNoticeCount > 0 && filter != NoticeFilter.SAVED) {
                                         TextButton(onClick = onMarkAllRead) {
@@ -421,6 +448,7 @@ internal fun NoticeBoardContent(
                                         }
                                     }
                                 }
+                                if (canPost) C1FreshnessNote(updatedAtMillis = lastSyncedAtMillis)
                             }
                         }
                         if (uiState.isLoading && uiState.notices.isEmpty()) {
@@ -557,15 +585,16 @@ internal fun NoticeBoardContent(
         }
     }
 
-    if (showComposer) {
+    if (showComposer && canPost) {
         PostNoticeDialog(
+            canChooseAudience = uiState.profile.role != UserRole.CR,
+            submission = submission,
             isAdmin = uiState.profile.role == UserRole.ADMIN,
             initialAudienceTarget = AudienceTarget.initialFor(uiState.profile),
-            onDismiss = { showComposer = false },
+            onDismiss = { showComposer = false; onResetSubmission() },
             onUploadAttachment = onUploadNoticeAttachment,
             onSubmit = { title, body, url, type, pinned, category, priority, official, audience ->
                 onPostNotice(title, body, url, type, pinned, category, priority, official, audience)
-                showComposer = false
             }
         )
     }
@@ -699,36 +728,21 @@ private fun NoticeListCard(
                 NoticeLabels(notice, Modifier.weight(1f))
                 actions()
             }
-            val article: @Composable () -> Unit = {
-                Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                    Text(notice.title, style = if (lead) title.headlineSmall else title.titleMedium,
-                        fontWeight = if (notice.isRead && !lead) FontWeight.Medium else FontWeight.Bold,
-                        color = scheme.onSurface, maxLines = if (lead) 5 else 3, overflow = TextOverflow.Ellipsis)
-                    val excerpt = remember(notice) { notice.readerBody() }
-                    if (lead && excerpt.isNotBlank() && excerpt.trim() != notice.title.trim()) {
-                        Text(excerpt, style = title.bodyMedium, color = scheme.onSurfaceVariant,
-                            maxLines = 3, overflow = TextOverflow.Ellipsis)
-                    }
-                    val byline = listOfNotNull(
-                        if (notice.isOfficial) stringResource(R.string.notice_official) else null,
-                        notice.authorName.takeIf { it.isNotBlank() },
-                        if (lead || LocalDensity.current.fontScale > 1.3f) formatNoticeDate(notice.createdAtMillis) else null
-                    ).joinToString(" · ")
-                    if (byline.isNotBlank()) Text(byline, style = title.bodySmall, color = scheme.onSurfaceVariant)
-                }
+            Text(notificationLine(notice.title), style = title.titleMedium,
+                fontWeight = if (notice.isRead && !lead) FontWeight.Medium else FontWeight.Bold,
+                color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val excerpt = remember(notice) { notificationLine(notice.readerBody()) }
+            if (excerpt.isNotBlank() && excerpt != notificationLine(notice.title)) {
+                Text(excerpt, style = title.bodyMedium, color = scheme.onSurfaceVariant,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (lead || LocalDensity.current.fontScale > 1.3f) article() else {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
-                    Column(Modifier.widthIn(min = 44.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(date.format(java.time.format.DateTimeFormatter.ofPattern("dd", locale)), style = title.titleLarge,
-                            color = if (notice.isRead) scheme.onSurfaceVariant else scheme.primary,
-                            fontWeight = FontWeight.Bold)
-                        Text(date.format(java.time.format.DateTimeFormatter.ofPattern("MMM", locale)),
-                            style = title.labelMedium, color = scheme.onSurfaceVariant)
-                    }
-                    Box(Modifier.weight(1f)) { article() }
-                }
-            }
+            val byline = listOfNotNull(
+                date.format(java.time.format.DateTimeFormatter.ofPattern("d MMM · HH:mm", locale)),
+                if (notice.isOfficial) stringResource(R.string.notice_official) else null,
+                notice.authorName.takeIf { it.isNotBlank() }
+            ).joinToString(" · ")
+            Text(byline, style = title.bodySmall, color = scheme.onSurfaceVariant,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (attachment.isNotBlank()) {
                 if (pdf) {
                     NoticePdfButton(onOpenPdf)
@@ -1009,6 +1023,13 @@ private fun NoticeImagePreview(
     url: String,
     onDownloadAttachment: suspend (String) -> Result<ByteArray>
 ) {
+    val context = LocalContext.current
+    val compact = remember(context) { DeviceBudget.from(context).compact }
+    var requested by remember(url) { mutableStateOf(!compact) }
+    if (!requested) {
+        TextButton(onClick = { requested = true }) { Text(stringResource(R.string.river_view_image)) }
+        return
+    }
     var bitmap by remember(url) { mutableStateOf<android.graphics.Bitmap?>(null) }
     var failed by remember(url) { mutableStateOf(false) }
 
@@ -1022,7 +1043,8 @@ private fun NoticeImagePreview(
                     throw IllegalStateException("The attachment is not a readable image")
                 }
                 var sampleSize = 1
-                while (bounds.outWidth / sampleSize > 1600 || bounds.outHeight / sampleSize > 1600) {
+                val limit = if (compact) 1024 else 1600
+                while (bounds.outWidth / sampleSize > limit || bounds.outHeight / sampleSize > limit) {
                     sampleSize *= 2
                 }
                 BitmapFactory.decodeByteArray(
@@ -1062,6 +1084,8 @@ private fun NoticeImagePreview(
 @Composable
 private fun PostNoticeDialog(
     isAdmin: Boolean,
+    canChooseAudience: Boolean,
+    submission: NoticeSubmission,
     initialAudienceTarget: AudienceTarget,
     onDismiss: () -> Unit,
     onUploadAttachment: suspend (contentUri: String, mimeType: String) -> Result<String>,
@@ -1077,7 +1101,14 @@ private fun PostNoticeDialog(
         audienceTarget: AudienceTarget
     ) -> Unit
 ) {
-    var audienceTarget by remember { mutableStateOf(initialAudienceTarget) }
+    val audienceSaver = remember {
+        androidx.compose.runtime.saveable.Saver<AudienceTarget, String>(
+            save = { it.toJson() }, restore = { AudienceTarget.fromJson(it) })
+    }
+    var audienceTarget by rememberSaveable(initialAudienceTarget, stateSaver = audienceSaver) {
+        mutableStateOf(initialAudienceTarget)
+    }
+    val busy = submission == NoticeSubmission.POSTING
     var title by rememberSaveable { mutableStateOf("") }
     var body by rememberSaveable { mutableStateOf("") }
     var attachmentUrl by rememberSaveable { mutableStateOf("") }
@@ -1086,7 +1117,7 @@ private fun PostNoticeDialog(
     var priority by rememberSaveable { mutableStateOf("NORMAL") }
     var isOfficial by rememberSaveable { mutableStateOf(false) }
     var uploadedAttachmentType by rememberSaveable { mutableStateOf(AttachmentType.NONE.name) }
-    var isUploadingAttachment by rememberSaveable { mutableStateOf(false) }
+    var isUploadingAttachment by remember { mutableStateOf(false) }
     var attachmentUploadError by rememberSaveable { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -1115,9 +1146,9 @@ private fun PostNoticeDialog(
         }
     }
 
-    var step by remember { mutableIntStateOf(0) }
+    var step by rememberSaveable { mutableIntStateOf(0) }
     val colors = MaterialTheme.colorScheme
-    val previous: () -> Unit = { if (step == 0) onDismiss() else { step = 0 } }
+    val previous: () -> Unit = { if (!busy) { if (step == 0) onDismiss() else step = 0 } }
     androidx.compose.ui.window.Dialog(
         onDismissRequest = previous,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
@@ -1128,7 +1159,13 @@ private fun PostNoticeDialog(
                 Column(Modifier.widthIn(max = 700.dp).fillMaxSize()) {
                     FlagshipSubHeader(title = stringResource(R.string.post_notice), onBack = previous)
                     // Keep controls in the same scroll container on a short screen or with the IME up.
-                    androidx.compose.runtime.key(step) {
+                    if (busy) {
+                        Column(Modifier.fillMaxWidth().padding(C1Spacing.lg),
+                            verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
+                            Text(stringResource(R.string.river_sending), style = MaterialTheme.typography.titleMedium)
+                            androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+                        }
+                    } else androidx.compose.runtime.key(step) {
                         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
                             .padding(horizontal = C1Spacing.lg, vertical = C1Spacing.md),
                             verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
@@ -1197,15 +1234,17 @@ private fun PostNoticeDialog(
                             } else {
                                 Column(Modifier.fillMaxWidth().background(colors.surfaceVariant, C1Radius.md).padding(C1Spacing.lg),
                                     verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                                    Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                                    Text(body, style = MaterialTheme.typography.bodyLarge)
+                                    Text(notificationLine(title), style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(notificationLine(body), style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     if (attachmentUrl.isNotBlank()) {
                                         Text(attachmentUrl, style = MaterialTheme.typography.bodySmall,
                                             color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     }
                                     TextButton(onClick = { step = 0 }) { Text(stringResource(R.string.river_edit_notice)) }
                                 }
-                                if (isAdmin) {
+                                if (canChooseAudience) {
                                     AudienceTargetingSelector(
                                         value = audienceTarget,
                                         onValueChange = { audienceTarget = it },
@@ -1252,6 +1291,11 @@ private fun PostNoticeDialog(
                                         Text(stringResource(R.string.notice_composer_official))
                                     }
                                 }
+                                AudienceReceipt(audienceTarget)
+                                if (submission == NoticeSubmission.FAILED) {
+                                    Text(stringResource(R.string.river_post_failed), style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.error)
+                                }
                                 C1Button(
                                     text = stringResource(R.string.notice_publish), fullWidth = true,
                                     onClick = {
@@ -1279,7 +1323,8 @@ private fun PostNoticeDialog(
                                             audienceTarget
                                         )
                                     },
-                                    enabled = title.isNotBlank() && body.isNotBlank() && !isUploadingAttachment
+                                    enabled = title.isNotBlank() && body.isNotBlank() && !isUploadingAttachment &&
+                                        audienceTarget.isValid() && !busy
                                 )
                             }
                             TextButton(onClick = previous, modifier = Modifier.align(Alignment.CenterHorizontally)) {
@@ -1345,4 +1390,36 @@ private fun noticePriorityLabel(priority: String): String = when (priority) {
     "HIGH" -> stringResource(R.string.notice_priority_high)
     "URGENT" -> stringResource(R.string.notice_priority_urgent)
     else -> stringResource(R.string.notice_priority_normal)
+}
+
+internal fun canComposeNotice(role: UserRole, approved: Boolean): Boolean = when (role) {
+    UserRole.ADMIN, UserRole.CR -> true
+    UserRole.MODERATOR -> approved
+    UserRole.STUDENT -> false
+}
+
+/** Show the actual destination alongside Publish. Never infer recipients from the role label. */
+@Composable
+private fun AudienceReceipt(value: AudienceTarget) {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().background(colors.surfaceVariant, C1Radius.md)
+        .padding(C1Spacing.md), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+        Text(stringResource(R.string.river_send_to), style = MaterialTheme.typography.labelLarge,
+            color = colors.primary)
+        val lines = when {
+            !value.isValid() -> listOf(stringResource(R.string.river_complete_scope))
+            value.isEntireUniversity -> listOf(stringResource(R.string.audience_entire_university))
+            else -> listOf(
+                if (value.allCampuses) stringResource(R.string.audience_all_campuses) else value.campuses.joinToString(),
+                if (value.allCourses) stringResource(R.string.audience_all_courses) else value.courseIds.joinToString { id ->
+                    `in`.campusone.app.domain.model.HnbguAcademicCatalog.courses.firstOrNull { it.first == id }?.second ?: id
+                },
+                if (value.allSemesters) stringResource(R.string.audience_all_semesters)
+                else stringResource(R.string.audience_semester) + " " + value.semesters.joinToString(),
+                if (value.allSections) stringResource(R.string.audience_all_sections)
+                else stringResource(R.string.audience_section) + " " + value.sections.joinToString()
+            )
+        }
+        lines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant) }
+    }
 }
