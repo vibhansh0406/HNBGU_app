@@ -86,7 +86,7 @@ class CoreCampusRepository @Inject constructor(
     private var lastSyncSectionKey = ""
 
     suspend fun syncProfileToCloud(profile: UserProfile): Result<Unit> {
-        if (profile.uid != authManager.currentUserId()) return Result.failure(IllegalStateException("Session changed"))
+        if (!supabaseSync.isSyncedEnabled()) return Result.success(Unit)
         return runCatching {
             // The row must exist before it can be updated: a plain UPDATE on a
             // missing row silently matches nothing. bootstrap_profile is
@@ -126,7 +126,7 @@ class CoreCampusRepository @Inject constructor(
     }
 
     suspend fun fetchRemoteProfile(uid: String): UserProfile? {
-        val remote = supabaseSync.downloadProfile(uid, requireSnapshot = true) ?: return null
+        val remote = supabaseSync.downloadProfile(uid) ?: return null
         val courseId = remote["course_id"] as? String ?: ""
         // Supabase enum/text values may arrive with different casing. Normalize
         // before resolving the role so an approved MODERATOR is never hydrated

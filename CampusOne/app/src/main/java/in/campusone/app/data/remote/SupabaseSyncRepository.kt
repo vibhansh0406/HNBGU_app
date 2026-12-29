@@ -132,10 +132,9 @@ class SupabaseSyncRepository @Inject constructor(
         }.getOrDefault(false)
     }
 
-    suspend fun downloadProfile(uid: String, requireSnapshot: Boolean = false): Map<String, Any>? {
-        if (!isSyncedEnabled() && !requireSnapshot) return null
+    suspend fun downloadProfile(uid: String): Map<String, Any>? {
+        if (!isSyncedEnabled()) return null
         val result = supabaseClient.from("profiles").select("*").eq("id", uid).execute()
-        if (requireSnapshot) check(result.isSuccess && result.data is List<*> && uid == currentUserId)
         return (result.data as? List<Map<String, Any>>)?.firstOrNull()
     }
 
@@ -170,9 +169,7 @@ class SupabaseSyncRepository @Inject constructor(
                     "updated_at" to System.currentTimeMillis()
                 )
             )
-        val confirmed = (result.data as? List<*>)?.singleOrNull() as? Map<*, *>
-        return result.isSuccess && currentUserId == uid && confirmed?.get("id") == uid &&
-            confirmed?.get("onboarding_completed") == true
+        return result.isSuccess
     }
 
     // =========================================================================
