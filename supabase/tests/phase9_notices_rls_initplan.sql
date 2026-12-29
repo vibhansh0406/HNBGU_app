@@ -176,11 +176,21 @@ BEGIN
   END IF;
 
   -- 4. Approved active moderator: sees hidden + own-college + non-official global target_stu_b
+  --    (+ p9_n_global_auto ONLY when hosted notices_approved_moderator_global_auto_select branch is preserved)
   PERFORM set_config('request.jwt.claim.sub', 'd9000000-0000-4000-8000-000000000003', true);
   PERFORM set_config('request.jwt.claims', '{"sub":"d9000000-0000-4000-8000-000000000003","role":"authenticated"}', true);
   SELECT coalesce(array_agg(id ORDER BY id), ARRAY[]::text[]) INTO v_ids
     FROM public.notices WHERE id LIKE 'p9_n_%';
-  IF v_ids IS DISTINCT FROM ARRAY['p9_n_hidden','p9_n_hnbgu_sec','p9_n_posted_by_fb','p9_n_target_stu_a','p9_n_target_stu_b','p9_n_target_wrong_campus'] THEN
+  IF EXISTS (
+    SELECT 1 FROM pg_catalog.pg_policies
+     WHERE schemaname = 'public' AND tablename = 'notices'
+       AND policyname = 'notices_select_unified'
+       AND qual LIKE '%is_moderator_approved%'
+  ) THEN
+    IF v_ids IS DISTINCT FROM ARRAY['p9_n_global_auto','p9_n_hidden','p9_n_hnbgu_sec','p9_n_posted_by_fb','p9_n_target_stu_a','p9_n_target_stu_b','p9_n_target_wrong_campus'] THEN
+      RAISE EXCEPTION 'Approved moderator visibility mismatch (with hosted global_auto branch): %', v_ids;
+    END IF;
+  ELSIF v_ids IS DISTINCT FROM ARRAY['p9_n_hidden','p9_n_hnbgu_sec','p9_n_posted_by_fb','p9_n_target_stu_a','p9_n_target_stu_b','p9_n_target_wrong_campus'] THEN
     RAISE EXCEPTION 'Approved moderator visibility mismatch: %', v_ids;
   END IF;
 

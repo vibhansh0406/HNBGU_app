@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main, perf/phase9-release-candidate]
+    branches: [main, perf/phase1-8-handover-integration]
 
 permissions:
   contents: read
