@@ -224,3 +224,11 @@ jobs:
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261230020000_phase9_public_feed_rpcs.sql
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261230020000_phase9_public_feed_rpcs.sql
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/tests/phase9_public_feed_rpcs.sql
+
+      - name: Apply and verify Phase 9 Task 5 lightweight notice manifest v2
+        run: |
+          set -euo pipefail
+          DB="postgresql://postgres:postgres@127.0.0.1:55322/postgres"
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261230030000_phase9_lightweight_notice_manifest.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261230030000_phase9_lightweight_notice_manifest.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/tests/phase9_lightweight_notice_manifest.sql
