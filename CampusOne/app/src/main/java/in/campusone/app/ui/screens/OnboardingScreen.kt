@@ -2,6 +2,13 @@ package `in`.campusone.app.ui.screens
 
 import androidx.compose.ui.draw.clipToBounds
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.TextButton
+import `in`.campusone.app.ui.components.C1SearchBar
+import `in`.campusone.app.ui.components.C1EmptyState
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalFocusManager
@@ -16,11 +23,9 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.foundation.layout.widthIn
 import `in`.campusone.app.ui.theme.c1FocusRing
 import `in`.campusone.app.ui.theme.c1ScreenBackground
-import `in`.campusone.app.ui.motion.c1PopupOrigin
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.imePadding
 import `in`.campusone.app.ui.motion.LocalReducedMotion
@@ -47,15 +52,12 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -76,14 +78,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.R
 import `in`.campusone.app.domain.model.HnbguAcademicCatalog
@@ -94,7 +94,7 @@ import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.theme.extendedColors
 
 /**
- * Two steps collect campus details, then class and role.
+ * Identity, course, class, then an editable confirmation.
  * This screen only collects profile fields; persistence and role authority remain
  * in CoreViewModel/AuthManager and the existing Supabase policies.
  */
@@ -105,6 +105,7 @@ fun OnboardingScreen(
     isOwner: Boolean = false,
     saving: Boolean = false,
     saveFailed: Boolean = false,
+    initialName: String = "",
     onCompleteSetup: (
         name: String,
         email: String,
@@ -118,32 +119,40 @@ fun OnboardingScreen(
 ) {
     val haptics = LocalHapticFeedback.current
     var step by rememberSaveable { mutableIntStateOf(0) }
-    var name by rememberSaveable { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf(initialName) }
     var contact by rememberSaveable(initialEmail) { mutableStateOf(initialEmail) }
     val email = if (googleEmailKnown) initialEmail else contact
     val campuses = HnbguAcademicCatalog.campuses
-    var selectedCampus by rememberSaveable { mutableStateOf(campuses.first()) }
+    var selectedCampus by rememberSaveable { mutableStateOf("") }
     val courses = HnbguAcademicCatalog.courses
-    var selectedCourseIndex by rememberSaveable { mutableIntStateOf(0) }
-    var selectedSemester by rememberSaveable { mutableIntStateOf(3) }
-    var selectedSection by rememberSaveable { mutableStateOf("A") }
+    var selectedCourseIndex by rememberSaveable { mutableIntStateOf(-1) }
+    var selectedSemester by rememberSaveable { mutableIntStateOf(0) }
+    var selectedSection by rememberSaveable { mutableStateOf("") }
     var selectedRole by rememberSaveable { mutableStateOf(UserRole.STUDENT) }
-    var showCourseMenu by remember { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var editing by rememberSaveable { mutableStateOf(false) }
+    fun edit(target: Int) {
+        if (saving || step != 3) return
+        editing = true
+        step = target
+    }
 
     val reduced = LocalReducedMotion.current
     val focus = LocalFocusManager.current
     fun goBack() {
         focus.clearFocus()
-        step = 0
+        step = if (editing && selectedCourseIndex >= 0 && name.isNotBlank()) 3 else (step - 1).coerceAtLeast(0)
+        editing = false
     }
-    BackHandler(enabled = step == 1 && !saving) { goBack() }
+    BackHandler(enabled = saving || editing || step > 0) { if (!saving) goBack() }
     val progress = animateFloatAsState(
-        targetValue = (step + 1) / 2f,
+        targetValue = (step + 1) / 4f,
         animationSpec = tween(if (reduced) 0 else C1Motion.normalMillis, easing = C1Motion.emphasizedEasing),
         label = "onboardingProgress"
     )
     val emailValid = googleEmailKnown || email.trim().matches(Regex("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+$"))
-    val canContinue = step != 0 || (name.isNotBlank() && emailValid)
+    val canContinue = canAdvanceSetup(step, name.isNotBlank() && emailValid,
+        selectedCampus, selectedCourseIndex, selectedSemester, selectedSection)
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -172,10 +181,15 @@ fun OnboardingScreen(
                     horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
                     CampusMark(36.dp)
                     Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.onboarding_step_of, step + 1, 2),
+                        Text(stringResource(R.string.onboarding_step_of, step + 1, 4),
                             style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                        Text(stringResource(if (step == 0) R.string.onboarding_your_campus else R.string.onboarding_your_class),
-                            modifier = Modifier.semantics { heading() },
+                        Text(stringResource(when (step) {
+                            0 -> R.string.setup_identity
+                            1 -> R.string.setup_course
+                            2 -> R.string.setup_class
+                            else -> R.string.setup_review
+                        }),
+                            modifier = Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite },
                             style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     }
                 }
@@ -187,7 +201,7 @@ fun OnboardingScreen(
                     Valley(Modifier.wrapContentHeight(unbounded = true).graphicsLayer {
                         scaleX = 1.22f
                         scaleY = 1.22f
-                        translationX = size.width * .10f * (3f - progress.value * 4f)
+                        translationX = size.width * .10f * (1.66f - progress.value * 2.66f)
                         translationY = -size.height * .15f
                     })
                 }
@@ -235,7 +249,7 @@ fun OnboardingScreen(
                                     CampusOption(title = campus.substringBefore(",").removeSuffix(" Campus"),
                                         subtitle = campus.substringAfter(", ", ""),
                                         selected = selectedCampus == campus,
-                                        onClick = { selectedCampus = campus })
+                                        onClick = { focus.clearFocus(); selectedCampus = campus })
                                 }
                                 if (maxWidth / androidx.compose.ui.platform.LocalDensity.current.fontScale >= 320.dp &&
                                     campuses.size == 2) {
@@ -248,56 +262,46 @@ fun OnboardingScreen(
                                     }
                                 }
                             }
-                            Spacer(Modifier.height(C1Spacing.lg))
-                            FieldLabel(stringResource(R.string.onboarding_programme))
+                        }
+                        1 -> {
+                            C1SearchBar(query, { query = it; selectedCourseIndex = -1 },
+                                hint = stringResource(R.string.setup_find))
                             Spacer(Modifier.height(C1Spacing.sm))
-                            Box {
-                                OutlinedButton(
-                                    onClick = { showCourseMenu = true },
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp),
-                                    shape = C1Radius.md,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                                ) {
-                                    Icon(Icons.Default.School, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
-                                    Spacer(Modifier.width(C1Spacing.sm))
-                                    Text(
-                                        text = courses.getOrNull(selectedCourseIndex)?.second ?: stringResource(R.string.onboarding_choose_programme),
-                                        modifier = Modifier.weight(1f),
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
-                                }
-                                DropdownMenu(
-                                    expanded = showCourseMenu,
-                                    onDismissRequest = { showCourseMenu = false },
-                                    modifier = Modifier
-                                        .heightIn(max = 420.dp)
-                                        .c1PopupOrigin()
-                                ) {
-                                    courses.forEachIndexed { index, course ->
-                                        DropdownMenuItem(
-                                            text = { Text(course.second, maxLines = 2) },
-                                            onClick = {
-                                                selectedCourseIndex = index
-                                                showCourseMenu = false
-                                            },
-                                            leadingIcon = if (selectedCourseIndex == index) {
-                                                { Icon(Icons.Default.Check, contentDescription = stringResource(R.string.onboarding_selected), tint = MaterialTheme.colorScheme.secondary) }
-                                            } else null
-                                        )
+                            val found = remember(query) { matchingCourses(query) }
+                            if (found.isEmpty()) {
+                                C1EmptyState(Icons.Default.Search, stringResource(R.string.setup_empty),
+                                    stringResource(R.string.setup_try), actionLabel = stringResource(R.string.action_clear),
+                                    onAction = { query = "" })
+                            }
+                            Column(Modifier.fillMaxWidth().selectableGroup()) {
+                                val visible = if (selectedCourseIndex >= 0) listOf(selectedCourseIndex) else found
+                                visible.forEach { index ->
+                                    val selected = selectedCourseIndex == index
+                                    val scheme = MaterialTheme.colorScheme
+                                    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                                        .clip(C1Radius.md)
+                                        .background(if (selected) scheme.primaryContainer else scheme.background)
+                                        .selectable(selected, role = Role.RadioButton) {
+                                            focus.clearFocus()
+                                            selectedCourseIndex = if (selected) -1 else index
+                                        }.padding(C1Spacing.md),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
+                                        RadioButton(selected, onClick = null)
+                                        Text(courses[index].second, Modifier.weight(1f),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = if (selected) scheme.onPrimaryContainer else scheme.onBackground)
                                     }
+                                    if (!selected) HorizontalDivider(color = scheme.outlineVariant)
                                 }
                             }
-                            Spacer(Modifier.height(C1Spacing.md))
-                            Text(
-                                stringResource(R.string.river_setup_course),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            if (selectedCourseIndex >= 0) {
+                                TextButton(onClick = { selectedCourseIndex = -1; query = "" }) {
+                                    Text(stringResource(R.string.setup_edit, stringResource(R.string.profile_course)))
+                                }
+                            }
                         }
-                        else -> {
+                        2 -> {
                             FlagshipCard(containerColor = MaterialTheme.colorScheme.primaryContainer) {
                                 Text(stringResource(R.string.selected_programme), style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.SemiBold)
@@ -335,15 +339,20 @@ fun OnboardingScreen(
                             FieldLabel(stringResource(R.string.onboarding_section))
                             Spacer(Modifier.height(C1Spacing.sm))
                             val sections = listOf("A", "B", "C")
-                            C1SegmentedButton(
-                                selected = sections.indexOf(selectedSection),
-                                onSelectionChange = { if (!saving) selectedSection = sections[it] },
-                                labels = sections.map { stringResource(R.string.onboarding_section_option, it) },
-                                colors = C1SegmentedButtonColors(
-                                    MaterialTheme.colorScheme.surface, extendedColors.brandForeground,
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            )
+                            Row(Modifier.fillMaxWidth().selectableGroup(),
+                                horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                                sections.forEach { section ->
+                                    val selected = selectedSection == section
+                                    Box(Modifier.weight(1f).heightIn(min = 48.dp).toggleSquash(selected)
+                                        .clip(C1Radius.md).background(if (selected) scheme.primary else scheme.surfaceVariant)
+                                        .c1FocusRing(C1Radius.md)
+                                        .selectable(selected, role = Role.RadioButton) { selectedSection = section },
+                                        contentAlignment = Alignment.Center) {
+                                        Text(section, style = MaterialTheme.typography.titleMedium,
+                                            color = if (selected) scheme.onPrimary else scheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
                             Spacer(Modifier.height(C1Spacing.xl))
                             if (isOwner) {
                                 InfoStrip(
@@ -371,6 +380,18 @@ fun OnboardingScreen(
                                 )
                             }
                         }
+                        else -> {
+                            SummaryLine(stringResource(R.string.onboarding_student_name), name.trim(), !saving) { edit(0) }
+                            SummaryLine(stringResource(R.string.cal_campus), selectedCampus, !saving) { edit(0) }
+                            SummaryLine(stringResource(R.string.profile_course),
+                                courses.getOrNull(selectedCourseIndex)?.second.orEmpty(), !saving) { edit(1) }
+                            SummaryLine(stringResource(R.string.onboarding_your_class),
+                                stringResource(R.string.setup_class_value, selectedSemester, selectedSection), !saving) { edit(2) }
+                            if (selectedRole == UserRole.CR && !isOwner) {
+                                Text(stringResource(R.string.onboarding_cr_review_note),
+                                    Modifier.padding(vertical = C1Spacing.md), style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
                     }
                 }
             }
@@ -389,7 +410,7 @@ fun OnboardingScreen(
                         horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (step > 0) {
+                        if (step > 0 || editing) {
                             OutlinedButton(
                                 onClick = ::goBack,
                                 enabled = !saving,
@@ -403,8 +424,9 @@ fun OnboardingScreen(
                         Button(
                             onClick = {
                                 focus.clearFocus()
-                                if (step < 1) {
-                                    step += 1
+                                if (step < 3) {
+                                    step = if (editing) 3 else step + 1
+                                    editing = false
                                 } else {
                                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                     val (courseId, courseName) = courses[selectedCourseIndex]
@@ -442,21 +464,29 @@ fun OnboardingScreen(
                                     Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                                     style = MaterialTheme.typography.titleMedium)
                             } else {
-                                Text(stringResource(if (step == 1) R.string.onboarding_finish else R.string.action_next),
+                                Text(stringResource(when {
+                                    step == 3 && saveFailed -> R.string.action_retry
+                                    step == 3 -> R.string.setup_save
+                                    editing -> R.string.setup_apply
+                                    step == 2 -> R.string.setup_check
+                                    else -> R.string.action_next
+                                }),
                                     style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                 Spacer(Modifier.width(C1Spacing.sm))
-                                Icon(if (step == 1) Icons.Default.Check else Icons.AutoMirrored.Filled.ArrowForward,
+                                Icon(if (step == 3 || editing) Icons.Default.Check else Icons.AutoMirrored.Filled.ArrowForward,
                                     contentDescription = null, modifier = Modifier.size(18.dp))
                             }
                         }
                     }
                     Spacer(Modifier.height(2.dp))
-                    val failed = step == 1 && saveFailed
+                    val failed = step == 3 && saveFailed && !saving
                     Text(
                         text = stringResource(when {
                             failed -> R.string.river_setup_retry
-                            step == 1 -> R.string.river_setup_save
-                            else -> R.string.river_setup_class
+                            step == 0 -> R.string.setup_intro
+                            step == 1 -> R.string.river_setup_course
+                            step == 2 -> R.string.setup_choose
+                            else -> R.string.setup_hint
                         }),
                         style = MaterialTheme.typography.labelMedium,
                         color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -468,6 +498,22 @@ fun OnboardingScreen(
         }
     }
     }
+}
+
+@Composable
+private fun SummaryLine(label: String, value: String, enabled: Boolean, edit: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().heightIn(min = 60.dp)
+        .clickable(enabled = enabled, role = Role.Button, onClickLabel = stringResource(R.string.setup_edit, label), onClick = edit)
+        .padding(vertical = C1Spacing.md), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
+        Column(Modifier.weight(1f)) {
+            FieldLabel(label)
+            Text(value, style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
+        }
+        Icon(Icons.Default.Edit, null, Modifier.size(18.dp), tint = colors.primary)
+    }
+    HorizontalDivider(color = colors.outlineVariant)
 }
 
 @Composable

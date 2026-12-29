@@ -254,3 +254,9 @@ Start with the review queues and publishing links. Keep profile counts with Peop
 Phones use a single scrollable column. With 624dp of usable content in a non-compact window and a font scale at most 1.3, keep the date selector with resources on the left and the selected day's agenda on the right. Retain one shared date selection.
 
 [Review the layouts and verification status](docs/android-redesign/Planner.md).
+
+## Guided entry
+
+- Ask for identity and campus, course, then class. An editable review confirms the choices. Keep the Google address locked. No course, semester or section is preselected.
+- Only a confirmed setup starts the tour. The panel sits above navigation and follows the active tab. Skip unavailable stops and yield to deep links. More offers replay. Show an optional alert action after setup, with no automatic system permission sheet on return.
+- A linked inbox read and the board receipt belong to one account. An intentional mark-unread is a personal reminder and leaves the device alert silent.

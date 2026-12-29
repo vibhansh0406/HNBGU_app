@@ -130,7 +130,14 @@ import `in`.campusone.app.ui.screens.NoticeBoardScreen
 import `in`.campusone.app.ui.screens.OnboardingScreen
 import `in`.campusone.app.ui.screens.TimetableScreen
 import `in`.campusone.app.ui.theme.CampusOneTheme
-import `in`.campusone.app.ui.theme.C1Motion
+import `in`.campusone.app.ui.screens.CampusTour
+import `in`.campusone.app.ui.screens.tourStops
+import `in`.campusone.app.ui.screens.mayStartTour
+import `in`.campusone.app.ui.components.C1ErrorState
+import androidx.compose.runtime.key
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import `in`.campusone.app.ui.viewmodel.SetupSaveState
 import `in`.campusone.app.ui.motion.PredictiveBackNav
 import `in`.campusone.app.ui.viewmodel.CommunityViewModel
@@ -340,6 +347,8 @@ class MainActivity : AppCompatActivity() {
                                 runCatching { userPreferences.clearUserScoped() }
                                 runCatching { syncStateStore.clearAll() }
                             }
+                            pendingNotificationTarget = null
+                            androidx.core.app.NotificationManagerCompat.from(this@MainActivity).cancelAll()
                             authManager.signOut()
                         }
                     },
@@ -430,24 +439,22 @@ class MainActivity : AppCompatActivity() {
 }
 
 @Composable
-private fun NotificationPermissionRequest(afterSetup: Boolean) {
-    val reduced = LocalReducedMotion.current
+private fun AlertOptIn(onDismiss: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val launcher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { }
-    var asked by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        if (!asked && Build.VERSION.SDK_INT >= 33 &&
-            androidx.core.content.ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) != PackageManager.PERMISSION_GRANTED
-        ) {
-            // Give the newly saved timetable its first frame before opening the system sheet.
-            if (afterSetup && !reduced) delay(C1Motion.homeValleyMillis.toLong() + C1Motion.normalMillis)
-            asked = true
-            launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    if (Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(
+        context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.tour_later))
+            }
+            Button(onClick = {
+                launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                onDismiss()
+            }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.tour_alerts))
+            }
         }
     }
 }
@@ -470,12 +477,18 @@ fun CampusOneRoot(
     val coreState by coreViewModel.uiState.collectAsStateWithLifecycle()
     val studyCampusState by studyCampusViewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
-    val stateHolder = rememberSaveableStateHolder()
-    var currentTab by rememberSaveable { mutableStateOf(BottomNavTab.HOME) }
-    var pendingMoreScreen by rememberSaveable { mutableStateOf<MoreSubScreen?>(null) }
-    var paletteOpen by rememberSaveable { mutableStateOf(false) }
-    var pendingDay by rememberSaveable { mutableStateOf<Long?>(null) }
-    var pendingAssignmentId by rememberSaveable { mutableStateOf<String?>(null) }
+    val account = authSessionState?.user?.id
+    val stateHolder = key(account) { rememberSaveableStateHolder() }
+    var touring by rememberSaveable(account) { mutableStateOf(false) }
+    var offerAlerts by rememberSaveable(account) { mutableStateOf(false) }
+    val tourOwner by coreViewModel.tourOwner.collectAsStateWithLifecycle()
+    val readyAccount by coreViewModel.profileReady.collectAsStateWithLifecycle()
+    val failedAccount by coreViewModel.profileFailed.collectAsStateWithLifecycle()
+    var currentTab by rememberSaveable(account) { mutableStateOf(BottomNavTab.HOME) }
+    var pendingMoreScreen by rememberSaveable(account) { mutableStateOf<MoreSubScreen?>(null) }
+    var paletteOpen by rememberSaveable(account) { mutableStateOf(false) }
+    var pendingDay by rememberSaveable(account) { mutableStateOf<Long?>(null) }
+    var pendingAssignmentId by rememberSaveable(account) { mutableStateOf<String?>(null) }
     val noticesSyncError by coreViewModel.noticesSyncError.collectAsStateWithLifecycle()
     val focusedNoticeId by coreViewModel.focusedNoticeId.collectAsStateWithLifecycle()
     val noticeNavigationError by coreViewModel.noticeNavigationError.collectAsStateWithLifecycle()
@@ -512,7 +525,6 @@ fun CampusOneRoot(
         }
     }
 
-    var fromSetup by rememberSaveable { mutableStateOf(false) }
     if (authSessionState == null) {
         val seen by coreViewModel.introSeen.collectAsStateWithLifecycle()
         if (seen == null) {
@@ -535,7 +547,18 @@ fun CampusOneRoot(
     }
 
     // A restored session is not a new student while Room reads the saved profile.
-    if (coreState.isLoading) {
+    if (failedAccount != null && failedAccount == account) {
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
+            .verticalScroll(rememberScrollState()).padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            C1ErrorState(title = stringResource(R.string.setup_restore), message = stringResource(R.string.setup_connection),
+                retryLabel = stringResource(R.string.action_retry), onRetry = coreViewModel::retryProfile)
+            TextButton(onClick = onSignOut) { Text(stringResource(R.string.setup_switch)) }
+        }
+        return
+    }
+    if (coreState.isLoading || account.isNullOrBlank() || readyAccount != account ||
+        coreState.profile.uid != account || coreState.isOnboarded != coreState.profile.onboardingCompleted) {
         BrandSplash()
         return
     }
@@ -547,7 +570,8 @@ fun CampusOneRoot(
             contentAlignment = Alignment.TopCenter
         ) {
             Box(modifier = Modifier.widthIn(max = 760.dp).fillMaxSize()) {
-                OnboardingScreen(
+                key(account) { OnboardingScreen(
+                    initialName = coreState.profile.name,
                     initialEmail = signedInEmail,
                     googleEmailKnown = !authSessionState?.user?.email.isNullOrBlank(),
                     saving = saveState == SetupSaveState.SAVING,
@@ -555,12 +579,11 @@ fun CampusOneRoot(
                     isOwner = authSessionState?.user?.id == CoreCampusRepository.OWNER_UID ||
                         coreState.profile.uid == CoreCampusRepository.OWNER_UID,
                     onCompleteSetup = { name, email, collegeName, courseId, courseName, semester, section, role ->
-                        fromSetup = true
                         coreViewModel.completeOnboarding(
                             name, email, collegeName, courseId, courseName, semester, section, role
                         )
                     }
-                )
+                ) }
             }
         }
         return
@@ -574,6 +597,9 @@ fun CampusOneRoot(
 
     // Consume push links only after onboarding and maintenance checks have passed.
     fun openNotification(rawType: String, id: String) {
+        touring = false
+        offerAlerts = false
+        coreViewModel.consumeTour()
         val type = rawType.trim().uppercase()
         pendingAssignmentId = null
         pendingMoreScreen = null
@@ -618,8 +644,31 @@ fun CampusOneRoot(
         onNotificationConsumed()
     }
 
-    // Ask for notifications only now: signed in and onboarded, not over the splash/sign-in screen.
-    NotificationPermissionRequest(afterSetup = fromSetup && pendingNotificationTarget == null)
+    val stops = remember(appConfig.featureAttendance, appConfig.featureNotices, isStaff) {
+        tourStops(appConfig.featureAttendance || isStaff, appConfig.featureNotices || isStaff)
+    }
+    fun beginTour() {
+        pendingMoreScreen = null
+        currentTab = BottomNavTab.HOME
+        paletteOpen = false
+        touring = true
+    }
+    fun endTour() {
+        touring = false
+        currentTab = BottomNavTab.HOME
+    }
+    LaunchedEffect(tourOwner, account, pendingNotificationTarget) {
+        if (tourOwner != null) {
+            if (mayStartTour(tourOwner, coreState.profile.uid, coreState.isOnboarded, pendingNotificationTarget != null)) {
+                offerAlerts = true
+                beginTour()
+            }
+            coreViewModel.consumeTour()
+        }
+    }
+    LaunchedEffect(currentTab, stops, pendingMoreScreen, focusedNoticeId, paletteOpen) {
+        if (currentTab !in stops || pendingMoreScreen != null || focusedNoticeId != null || paletteOpen) touring = false
+    }
 
     // Edge-to-edge ignores adjustResize on Android 11+, so the keyboard must be handled explicitly.
     val imeInsets = WindowInsets.ime
@@ -836,6 +885,7 @@ fun CampusOneRoot(
                                 onOpenTimetable = { currentTab = BottomNavTab.TIMETABLE },
                                 onOpenAttendance = { currentTab = BottomNavTab.ATTENDANCE },
                                 onOpenNotices = { currentTab = BottomNavTab.NOTICES },
+                                onReplayTour = ::beginTour,
                                 deepLink = pendingMoreScreen,
                                 onDeepLinkConsumed = { pendingMoreScreen = null },
                                 communityViewModel = communityViewModel,
@@ -849,10 +899,21 @@ fun CampusOneRoot(
                     }
                     }
                 }
+                if (!imeVisible && !paletteOpen && pendingNotificationTarget == null) {
+                    if (touring) {
+                        CampusTour(currentTab, stops, navDestinations, { currentTab = it }, ::endTour)
+                    } else if (offerAlerts && currentTab == BottomNavTab.HOME) {
+                        AlertOptIn { offerAlerts = false }
+                    }
+                }
             }
                 }
         }
             }
+        }
+        androidx.activity.compose.BackHandler(enabled = touring && !paletteOpen && !imeVisible) {
+            val previous = stops.indexOf(currentTab) - 1
+            if (previous >= 0) currentTab = stops[previous] else endTour()
         }
         if (paletteOpen) {
             C1CommandPalette(

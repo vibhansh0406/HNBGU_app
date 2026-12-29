@@ -1,0 +1,32 @@
+<resources>
+    <string name="setup_identity">आपका नाम और कैंपस</string>
+    <string name="setup_course">आपका कोर्स कौन सा है?</string>
+    <string name="setup_class">आपकी क्लास कौन सी है?</string>
+    <string name="setup_review">सब सही है?</string>
+    <string name="setup_find">विषय या डिग्री खोजें</string>
+    <string name="setup_empty">कोई कोर्स नहीं मिला</string>
+    <string name="setup_try">विषय या छोटा नाम लिखकर देखें।</string>
+    <string name="setup_edit">%1$s बदलें</string>
+    <string name="setup_class_value">सेमेस्टर %1$d · सेक्शन %2$s</string>
+    <string name="setup_save">प्रोफ़ाइल सेव करें</string>
+    <string name="setup_check">प्रोफ़ाइल जाँचें</string>
+    <string name="setup_apply">हो गया</string>
+    <string name="setup_restore">प्रोफ़ाइल लोड नहीं हुई</string>
+    <string name="setup_connection">इंटरनेट कनेक्शन जाँचकर फिर कोशिश करें।</string>
+    <string name="setup_switch">अकाउंट बदलें</string>
+    <string name="setup_intro">आगे अपना कोर्स चुनें।</string>
+    <string name="setup_hint">बदलने के लिए उस पंक्ति पर टैप करें।</string>
+    <string name="setup_choose">अपना सेमेस्टर और सेक्शन चुनें।</string>
+    <string name="tour_name">ऐप की गाइड</string>
+    <string name="tour_hint">मुख्य टैब इस्तेमाल करना सीखें</string>
+    <string name="tour_home">क्लास देखने के लिए तारीख चुनें। थीम बदलने के लिए सूरज या चाँद पर टैप करें।</string>
+    <string name="tour_attendance">उपस्थित, अनुपस्थित या रद्द चुनें। हटाने के लिए फिर से टैप करें।</string>
+    <string name="tour_plan">महीना खोलें और टाइमटेबल देखने के लिए तारीख चुनें।</string>
+    <string name="tour_notices">सूचना खोलते ही पढ़ी हुई मानी जाएगी। बाद के लिए बुकमार्क करें।</string>
+    <string name="tour_more">यहाँ नोट्स, परीक्षाएँ और प्रोफ़ाइल मिलेंगे। गाइड अकाउंट में फिर से खोलें।</string>
+    <string name="tour_skip">गाइड छोड़ें</string>
+    <string name="tour_done">आज पर जाएँ</string>
+    <string name="tour_position">%2$d में से %1$d</string>
+    <string name="tour_alerts">अलर्ट चालू करें</string>
+    <string name="tour_later">अभी नहीं</string>
+</resources>

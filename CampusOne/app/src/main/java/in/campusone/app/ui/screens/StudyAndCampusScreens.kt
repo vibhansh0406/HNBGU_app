@@ -58,6 +58,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.material.icons.filled.Bookmark
@@ -207,6 +208,7 @@ internal fun MoreIndex(
     onNavigate: (MoreSubScreen) -> Unit,
     onEnterPortal: (MoreSubScreen) -> Unit,
     onRequestRole: () -> Unit,
+    onReplayTour: () -> Unit = {},
     onRequestSignOut: () -> Unit
 ) {
     val ws = windowSize
@@ -370,6 +372,12 @@ internal fun MoreIndex(
                     HubGroupCard(
                         rows = listOf(
                             HubRowItem(
+                                title = stringResource(R.string.tour_name),
+                                subtitle = stringResource(R.string.tour_hint),
+                                icon = Icons.Default.Explore,
+                                onClick = onReplayTour
+                            ),
+                            HubRowItem(
                                 title = stringResource(R.string.hub_settings_title),
                                 subtitle = stringResource(R.string.hub_settings_subtitle),
                                 icon = Icons.Default.Settings,
@@ -407,6 +415,7 @@ private fun MoreHubBody(
     onOpenTimetable: () -> Unit = {},
     onOpenAttendance: () -> Unit = {},
     onOpenNotices: () -> Unit = {},
+    onReplayTour: () -> Unit = {},
     activeScreen: MoreSubScreen,
     onNavigate: (MoreSubScreen) -> Unit,
     adminViewModel: `in`.campusone.app.ui.viewmodel.AdminViewModel = hiltViewModel(),
@@ -566,6 +575,7 @@ private fun MoreHubBody(
                 onNavigate(destination)
             },
             onRequestRole = { showRoleRequest = true },
+            onReplayTour = onReplayTour,
             onRequestSignOut = { showLogoutConfirm = true }
         )
         }
@@ -861,6 +871,7 @@ fun MoreHubScreen(
     onOpenTimetable: () -> Unit = {},
     onOpenAttendance: () -> Unit = {},
     onOpenNotices: () -> Unit = {},
+    onReplayTour: () -> Unit = {},
     deepLink: MoreSubScreen? = null,
     onDeepLinkConsumed: () -> Unit = {},
     adminViewModel: `in`.campusone.app.ui.viewmodel.AdminViewModel = hiltViewModel(),
@@ -900,6 +911,7 @@ fun MoreHubScreen(
             onOpenTimetable = onOpenTimetable,
             onOpenAttendance = onOpenAttendance,
             onOpenNotices = onOpenNotices,
+            onReplayTour = onReplayTour,
             adminViewModel = adminViewModel,
             moderatorViewModel = moderatorViewModel,
             communityViewModel = communityViewModel,
