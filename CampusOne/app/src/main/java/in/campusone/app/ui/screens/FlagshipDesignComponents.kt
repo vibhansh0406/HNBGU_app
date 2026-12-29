@@ -404,7 +404,8 @@ fun FlagshipNotificationsScreen(
         PullToRefreshBox(isRefreshing = uiState.notificationsRefreshing,
             onRefresh = viewModel::refreshNotifications, modifier = Modifier.weight(1f)) {
             androidx.compose.foundation.lazy.LazyColumn(
-                state = scroll, modifier = Modifier.fillMaxSize(),
+                state = scroll, modifier = Modifier.fillMaxSize()
+                    .pageSwipe(filters.indexOfFirst { it.first == filter }, filters.size) { selectFilter(filters[it].first) },
                 contentPadding = PaddingValues(horizontal = C1Spacing.pagePadding(ws), vertical = C1Spacing.sm)
             ) {
                 item(key = "inbox_controls") {
@@ -490,7 +491,7 @@ private fun FlagshipNotificationCard(notification: AppNotification, onClick: () 
         horizontalArrangement = Arrangement.spacedBy(C1Spacing.md), verticalAlignment = Alignment.Top) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
             Text(Instant.ofEpochMilli(notification.createdAtMillis).atZone(HOME_CAMPUS_ZONE)
-                .format(DateTimeFormatter.ofPattern("HH:mm", androidx.compose.ui.platform.LocalConfiguration.current.locales[0])),
+                .format(DateTimeFormatter.ofPattern("d MMM\nHH:mm", androidx.compose.ui.platform.LocalConfiguration.current.locales[0])),
                 style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                 color = if (notification.isRead) scheme.onSurfaceVariant else scheme.primary)
             if (!notification.isRead) Box(Modifier.size(7.dp).background(scheme.primary, CircleShape))
@@ -500,13 +501,21 @@ private fun FlagshipNotificationCard(notification: AppNotification, onClick: () 
                 Icon(icon, null, Modifier.size(16.dp), tint = scheme.primary)
                 Text(stringResource(labelRes), style = MaterialTheme.typography.labelLarge, color = scheme.primary)
             }
-            Text(notification.title, style = MaterialTheme.typography.titleMedium, color = scheme.onSurface,
+            Text(`in`.campusone.app.service.notificationLine(notification.title),
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.titleMedium, color = scheme.onSurface,
                 fontWeight = if (notification.isRead) FontWeight.Medium else FontWeight.Bold)
-            if (notification.body.isNotBlank() && notification.body.trim() != notification.title.trim())
-                Text(notification.body, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
-            Text(Instant.ofEpochMilli(notification.createdAtMillis).atZone(HOME_CAMPUS_ZONE)
-                .format(DateTimeFormatter.ofPattern("d MMM yyyy", androidx.compose.ui.platform.LocalConfiguration.current.locales[0])),
-                style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+            var expanded by rememberSaveable(notification.id) { mutableStateOf(false) }
+            if (!expanded && notification.body.isNotBlank() && notification.body.trim() != notification.title.trim())
+                Text(`in`.campusone.app.service.notificationLine(notification.body), maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant)
+            if (notification.targetId.isBlank() && notification.body.isNotBlank()) {
+                TextButton(onClick = { expanded = !expanded }) {
+                    Text(stringResource(if (expanded) R.string.river_collapse else R.string.river_expand))
+                }
+                if (expanded) Text(notification.body, style = MaterialTheme.typography.bodyLarge)
+            }
         }
     }
 }

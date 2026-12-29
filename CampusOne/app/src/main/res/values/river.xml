@@ -99,4 +99,6 @@
     <string name="river_dismiss">Dismiss</string>
     <string name="river_class_status">%1$s, %2$s</string>
     <string name="river_notice_count">%1$d unread</string>
+    <string name="river_expand">Read message</string>
+    <string name="river_collapse">Show less</string>
 </resources>

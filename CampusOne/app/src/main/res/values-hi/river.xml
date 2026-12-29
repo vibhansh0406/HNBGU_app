@@ -99,4 +99,6 @@
     <string name="river_dismiss">बंद करें</string>
     <string name="river_class_status">%1$s, %2$s</string>
     <string name="river_notice_count">%1$d अपठित</string>
+    <string name="river_expand">संदेश पढ़ें</string>
+    <string name="river_collapse">कम दिखाएँ</string>
 </resources>

@@ -180,12 +180,6 @@ class CampusFirebaseMessagingService : FirebaseMessagingService() {
         super.onMessageReceived(remoteMessage)
 
         val data = remoteMessage.data
-        // The ingestion backend publishes validated calendar rows before it
-        // dispatches the notice digest. Refresh Room immediately on that push,
-        // independently of whether this user muted the notification category.
-        if (data["target_type"].equals("NOTICE", ignoreCase = true)) {
-            CampusNoticeRealtimeSyncWorker.enqueue(applicationContext)
-        }
         // Server sends data-only messages. Complete rendering before this FCM
         // callback returns; a detached coroutine can be killed with the service
         // process and silently drop the heads-up notification.
@@ -197,9 +191,9 @@ class CampusFirebaseMessagingService : FirebaseMessagingService() {
         runBlocking {
             withContext(Dispatchers.IO) {
                 runCatching {
-                    val title = data["title"] ?: "CampusOne"
-                    val body = data["body"] ?: "New notification"
-                    val category = data["category"] ?: NotificationCategory.NOTICE
+                    val title = data["title"].orEmpty().ifBlank { getString(R.string.campus_brand_title) }
+                    val body = data["body"].orEmpty().ifBlank { getString(R.string.river_alert_title) }
+                    val category = data["category"]?.trim()?.lowercase()?.takeIf { it.isNotBlank() } ?: NotificationCategory.NOTICE
                     val targetType = data["target_type"]?.takeIf { it.isNotBlank() } ?: category
                     val targetId = data["target_id"] ?: ""
                     val dedupeKey = data["dedupe_key"]?.takeIf { it.isNotBlank() }
@@ -216,6 +210,12 @@ class CampusFirebaseMessagingService : FirebaseMessagingService() {
                     android.util.Log.e("CampusOneFCM", "Failed to display incoming push notification", error)
                 }
             }
+        }
+        // Do not delay the heads-up behind WorkManager. Refresh independently even
+        // when a category was muted. Some older payloads only include a category.
+        if (data["target_type"].equals("NOTICE", true) ||
+            (data["target_type"].isNullOrBlank() && data["category"].equals("notice", true))) {
+            CampusNoticeRealtimeSyncWorker.enqueue(applicationContext)
         }
     }
 

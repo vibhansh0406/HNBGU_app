@@ -662,7 +662,7 @@ fun CampusOneRoot(
             Box(modifier = Modifier.weight(1f).fillMaxSize()) {
             Scaffold(
                 containerColor = Color.Transparent,
-                snackbarHost = { SnackbarHost(snackbarHostState, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) },
+                snackbarHost = { `in`.campusone.app.ui.components.CampusMessages(snackbarHostState) },
                 bottomBar = {
                     if (!railMode && !imeVisible) {
                         C1BottomBar(
@@ -728,6 +728,7 @@ fun CampusOneRoot(
                                 },
                                 onOpenAttendance = { currentTab = BottomNavTab.ATTENDANCE },
                                 onOpenTimetable = { currentTab = BottomNavTab.TIMETABLE },
+                                onNightChange = coreViewModel::chooseNightMode,
                                 onOpenDay = { epochDay ->
                                     pendingDay = epochDay
                                     currentTab = BottomNavTab.TIMETABLE

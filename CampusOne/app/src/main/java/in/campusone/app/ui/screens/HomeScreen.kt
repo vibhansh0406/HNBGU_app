@@ -71,7 +71,8 @@ fun HomeScreen(
     lastSyncedAtMillis: Long = 0L,
     onStartClassStatusSync: () -> Unit = {},
     onStopClassStatusSync: () -> Unit = {},
-    onOpenDay: (Long) -> Unit = { onOpenTimetable() }
+    onOpenDay: (Long) -> Unit = { onOpenTimetable() },
+    onNightChange: ((Boolean) -> Unit)? = null
 ) {
     DisposableEffect(Unit) {
         onStartClassStatusSync()
@@ -126,31 +127,32 @@ fun HomeScreen(
     val valleyTime = rememberValleyTime("homeValley", C1Motion.homeValleyMillis)
     val dateList = rememberLazyListState()
     val identity: @Composable () -> Unit = {
-        DayMasthead(selected, margin, valleyTime) { dateList.firstVisibleItemScrollOffset }
+        DayMasthead(selected, margin, valleyTime, onNightChange) { dateList.firstVisibleItemScrollOffset }
         DateRibbon(today, selected, today, Modifier.padding(horizontal = C1Spacing.sm, vertical = C1Spacing.sm)) {
             offset = (it.toEpochDay() - today.toEpochDay()).toInt()
         }
     }
     val register: @Composable () -> Unit = {
         val insight = uiState.overallInsight
-        Row(Modifier.fillMaxWidth().background(colors.surfaceVariant, C1Radius.md).clip(C1Radius.md)
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
             .clickable(role = Role.Button, onClick = onOpenAttendance)
-            .padding(C1Spacing.lg), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
+            .padding(horizontal = margin, vertical = C1Spacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+            Icon(Icons.Default.CheckCircleOutline, null, tint = colors.primary, modifier = Modifier.size(20.dp))
+            Text(stringResource(R.string.river_check_in), style = type.titleSmall,
+                modifier = Modifier.weight(1f), color = colors.primary)
             if (insight.health != AttendanceHealth.NO_DATA) {
                 Text(stringResource(R.string.home_attendance_percent, insight.currentPercentage),
-                    color = if (insight.health == AttendanceHealth.CRITICAL) colors.error else colors.primary,
-                    style = type.headlineSmall, fontWeight = FontWeight.Bold)
+                    color = if (insight.health == AttendanceHealth.CRITICAL) colors.error else colors.onSurface,
+                    style = type.titleSmall.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold)
             }
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.river_check_in), style = type.titleSmall)
-                Text(attendanceAdvice(insight), style = type.bodySmall, color = colors.onSurfaceVariant)
-            }
-            Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = colors.primary)
+            Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(18.dp), tint = colors.primary)
         }
     }
     val body: @Composable () -> Unit = {
-        Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
+        Column(Modifier.pageSwipe(focus, 2) { focus = it },
+            verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
             PageSwitch(listOf(stringResource(R.string.river_classes),
                 stringResource(R.string.river_tasks) + if (agenda.isEmpty()) "" else " · " + agenda.size), focus) { focus = it }
             Crossfade(targetState = focus, modifier = Modifier.sectionChange(offset),
@@ -195,12 +197,10 @@ fun HomeScreen(
                     if (offsetDays == 0) onOpenTimetable() else onOpenDay(today.plusDays(offsetDays.toLong()).toEpochDay())
                 }
             }
-            if (priority != null) PriorityNoticeRow(priority, onOpenNotice)
         }
     }
     val links: @Composable () -> Unit = {
         Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
-            register()
             StudyShortcuts(onOpenMore)
             if (priority == null || uiState.notices.any { it.id != priority.id && !it.isHidden } || dataRefreshError) {
                 AnnouncementsSection(uiState, dataRefreshError, onOpenNotice, onOpenNotices, onRetryRefresh, priority?.id)
@@ -222,6 +222,8 @@ fun HomeScreen(
                 Row(Modifier.fillMaxSize()) {
                     LazyColumn(Modifier.weight(.48f), state = dateList, contentPadding = PaddingValues(bottom = C1Spacing.xxl)) {
                         item { identity() }
+                    item { register() }
+                    if (priority != null) item { Box(Modifier.padding(horizontal = margin)) { PriorityNoticeRow(priority, onOpenNotice) } }
                         item { Box(Modifier.padding(margin)) { links() } }
                     }
                     VerticalDivider(color = colors.outlineVariant)
@@ -234,7 +236,12 @@ fun HomeScreen(
             } else {
                 LazyColumn(Modifier.fillMaxSize(), state = dateList, contentPadding = PaddingValues(bottom = C1Spacing.xxl)) {
                     item("date") { identity() }
+                    if (priority != null) item("urgent") {
+                        Box(Modifier.padding(horizontal = margin)) { PriorityNoticeRow(priority, onOpenNotice) }
+                    }
+                    if (selected == today) item("checkin") { register() }
                     item("agenda") { Box(Modifier.padding(horizontal = margin)) { body() } }
+                    if (selected != today) item("today_register") { register() }
                     item("resources") { Box(Modifier.padding(horizontal = margin, vertical = C1Spacing.lg)) { links() } }
                 }
             }
@@ -245,7 +252,7 @@ fun HomeScreen(
 @Composable
 private fun DayMasthead(
     date: LocalDate, inset: androidx.compose.ui.unit.Dp,
-    time: () -> Float, scroll: () -> Int
+    time: () -> Float, onNightChange: ((Boolean) -> Unit)?, scroll: () -> Int
 ) {
     val locale = LocalConfiguration.current.locales[0]
     val colors = MaterialTheme.colorScheme
@@ -277,6 +284,17 @@ private fun DayMasthead(
             Box {
                 Valley(time = time, scroll = scroll)
                 if (!compact) dateText()
+                // Align the accessible theme switch to the sun and moon in the landscape.
+                if (onNightChange != null) {
+                    val night = `in`.campusone.app.ui.theme.LocalNightMode.current
+                    val description = stringResource(if (night) R.string.river_light_mode else R.string.river_dark_mode)
+                    val hit = maxOf(48.dp, heroWidth * (60f / 460f))
+                    Box(Modifier.offset(x = heroWidth * (317f / 460f) - hit / 2,
+                        y = (heroWidth * (47f / 460f) - hit / 2).coerceAtLeast(0.dp))
+                        .size(hit).clip(C1Radius.circle)
+                        .semantics { contentDescription = description }
+                        .clickable(role = Role.Button) { onNightChange(!night) })
+                }
             }
         }
     }
@@ -306,35 +324,16 @@ private fun PriorityNoticeRow(notice: NoticeItem, onOpenNotice: (String) -> Unit
         modifier = Modifier.fillMaxWidth().clip(C1Radius.control)
             .background(if (urgent) MaterialTheme.colorScheme.errorContainer else extendedColors.warningContainer)
             .clickable(role = Role.Button) { onOpenNotice(notice.id) }
-            .heightIn(min = 72.dp)
+            .heightIn(min = 48.dp)
             .padding(horizontal = C1Spacing.md, vertical = C1Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
     ) {
         Icon(Icons.Default.Campaign, null, tint = accent, modifier = Modifier.size(22.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                Text(
-                    stringResource(if (urgent) R.string.notice_priority_urgent else R.string.notice_priority_high),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = accent
-                )
-                if (!notice.isRead) Text(
-                    stringResource(R.string.notifications_unread),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = accent
-                )
-            }
-            Text(
-                notice.title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = accent,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
+        val priority = stringResource(if (urgent) R.string.notice_priority_urgent else R.string.notice_priority_high)
+        Text(notice.title, modifier = Modifier.weight(1f).semantics { stateDescription = priority },
+            style = MaterialTheme.typography.titleSmall, color = accent,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
         Icon(
             Icons.AutoMirrored.Filled.ArrowForward,
             contentDescription = null,
