@@ -85,6 +85,15 @@ interface CommunityDao {
     @Query("DELETE FROM app_notifications WHERE userId = :userId")
     suspend fun clearNotificationsForUser(userId: String)
 
+    @Query("SELECT DISTINCT targetId FROM app_notifications WHERE userId = :userId AND targetType = 'NOTICE' AND (:id IS NULL OR id = :id) AND isRead = 0")
+    suspend fun linkedUnreadNotices(userId: String, id: String?): List<String>
+
+    @Query("UPDATE app_notifications SET isRead = 1 WHERE userId = :userId AND targetType = 'NOTICE' AND isRead = 0 AND targetId IN (SELECT noticeId FROM notice_read_states WHERE userId = :userId)")
+    suspend fun inheritNoticeReads(userId: String)
+
+    @Query("SELECT EXISTS(SELECT 1 FROM app_notifications WHERE userId = :userId AND targetType = 'NOTICE' AND targetId = :id AND isRead = 1)")
+    suspend fun hasSeenAlert(userId: String, id: String): Boolean
+
     @Query("SELECT id FROM app_notifications WHERE userId = :userId AND isRead = 1")
     suspend fun readNotificationIds(userId: String): List<String>
 
@@ -93,7 +102,10 @@ interface CommunityDao {
         val locallyRead = readNotificationIds(userId).toHashSet()
         val merged = mergeNotificationSnapshot(userId, locallyRead, notifications)
         clearNotificationsForUser(userId)
-        if (merged.isNotEmpty()) upsertNotifications(merged)
+        if (merged.isNotEmpty()) {
+            upsertNotifications(merged)
+            inheritNoticeReads(userId)
+        }
     }
 
     @Query("UPDATE app_notifications SET isRead = 1 WHERE id = :notificationId AND userId = :userId")

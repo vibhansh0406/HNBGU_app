@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import `in`.campusone.app.R
+import `in`.campusone.app.data.repository.NoticeReceipts
 import `in`.campusone.app.data.remote.AuthManager
 import `in`.campusone.app.data.remote.SupabaseSyncRepository
 import `in`.campusone.app.data.preferences.UserPreferencesRepository
@@ -49,6 +50,12 @@ object NotificationCategory {
     const val ADMIN_ALERT = "admin_alert"
 }
 
+internal fun acceptPushRecipient(active: String?, recipient: String?): Boolean =
+    !active.isNullOrBlank() && (recipient.isNullOrBlank() || active == recipient)
+
+internal fun noticeAlertKey(uid: String, notice: String): String =
+    "notice:" + java.util.UUID.nameUUIDFromBytes("$uid:$notice".toByteArray())
+
 /** Stable ID used with the digest key so FCM retries replace, rather than stack, notifications. */
 internal fun stableNotificationId(dedupeKey: String): Int =
     dedupeKey.hashCode() and Int.MAX_VALUE
@@ -71,6 +78,9 @@ class CampusFirebaseMessagingService : FirebaseMessagingService() {
 
     @Inject
     lateinit var userPreferencesRepository: UserPreferencesRepository
+
+    @Inject
+    lateinit var receipts: NoticeReceipts
 
     private val notificationManagerCompat by lazy {
         NotificationManagerCompat.from(this)
@@ -178,6 +188,8 @@ class CampusFirebaseMessagingService : FirebaseMessagingService() {
         super.onMessageReceived(remoteMessage)
 
         val data = remoteMessage.data
+        val uid = authManager.currentUserId()
+        if (!acceptPushRecipient(uid, data["recipient_uid"])) return
         // The ingestion backend publishes validated calendar rows before it
         // dispatches the notice digest. Refresh Room immediately on that push,
         // independently of whether this user muted the notification category.
@@ -200,7 +212,11 @@ class CampusFirebaseMessagingService : FirebaseMessagingService() {
                     val category = data["category"] ?: NotificationCategory.NOTICE
                     val targetType = data["target_type"]?.takeIf { it.isNotBlank() } ?: category
                     val targetId = data["target_id"] ?: ""
-                    val dedupeKey = data["dedupe_key"]?.takeIf { it.isNotBlank() }
+                    val linked = targetType.equals("NOTICE", true) && targetId.isNotBlank()
+                    if (linked && receipts.seen(uid.orEmpty(), targetId)) return@runCatching
+                    if (authManager.currentUserId() != uid) return@runCatching
+                    val dedupeKey = if (linked) noticeAlertKey(uid.orEmpty(), targetId)
+                        else data["dedupe_key"]?.takeIf { it.isNotBlank() }
                         ?: if (targetId.isNotBlank()) "$targetType:$targetId" else "$category:$title:$body"
                     showNotificationIfEnabled(
                         title = title,

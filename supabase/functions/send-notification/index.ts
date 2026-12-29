@@ -168,20 +168,22 @@ async function sendFcmMessage(
               ? "campusone_admin_alerts_v2"
               : "campusone_notices_v2";
 
+    // Linked notices must reach the Android read check even in the background.
+    const linked = Boolean(data.recipient_uid);
     const message = {
       message: {
         token: fcmToken,
-        // Include both notification + data: Android displays it automatically
-        // while the app is backgrounded, and the app handles it itself in foreground.
-        notification: { title, body },
+        ...(linked ? {} : { notification: { title, body } }),
         data,
         android: {
           priority: "HIGH",
-          notification: {
-            channel_id: channelId,
-            sound: "default",
-            ...(data.dedupe_key ? { tag: data.dedupe_key } : {}),
-          },
+          ...(linked ? {} : {
+            notification: {
+              channel_id: channelId,
+              sound: "default",
+              ...(data.dedupe_key ? { tag: data.dedupe_key } : {}),
+            },
+          }),
           ...(data.dedupe_key ? { collapse_key: data.dedupe_key } : {}),
         },
         apns: {
@@ -617,9 +619,28 @@ serve(async (req) => {
         headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
       });
     }
+    const linkedNotice = String(target_type).toUpperCase() === "NOTICE" &&
+      typeof target_id === "string" &&
+      /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(target_id);
+    // Read once per target, never once per student. Keep the original audience
+    // check and inbox count. Only the device delivery list is reduced.
+    const seen = new Set<string>();
+    if (linkedNotice) {
+      const [reads, inbox] = await Promise.all([
+        fetchAllRows<{user_id: string}>((from, to) =>
+          supabase.from("notice_reads").select("user_id").eq("notice_id", target_id)
+            .order("user_id").range(from, to)),
+        fetchAllRows<{user_id: string}>((from, to) =>
+          supabase.from("notifications").select("user_id,id").eq("target_type", "NOTICE")
+            .eq("target_id", target_id).eq("is_read", true).order("id").range(from, to)),
+      ]);
+      for (const row of reads) seen.add(row.user_id);
+      for (const row of inbox) seen.add(row.user_id);
+    }
+    const recipients = targetUserIds.filter((id) => !seen.has(id));
     const tokens: Array<{ fcm_token: string; user_id: string }> = [];
-    for (let offset = 0; offset < targetUserIds.length; offset += 500) {
-      const idBatch = targetUserIds.slice(offset, offset + 500);
+    for (let offset = 0; offset < recipients.length; offset += 500) {
+      const idBatch = recipients.slice(offset, offset + 500);
       const pageTokens = await fetchAllRows<{ fcm_token: string; user_id: string }>((from, to) =>
         supabase.from("device_tokens")
           .select("fcm_token, user_id")
@@ -675,7 +696,8 @@ serve(async (req) => {
         batch.map(async (device, index) => {
           const prior = receiptKey !== null && accepted.has(hashes[index]);
           const result = prior ? { delivered: true, unregistered: false }
-            : await sendFcmMessage(fcmToken, device.fcm_token, title, notificationBody, dataPayload);
+            : await sendFcmMessage(fcmToken, device.fcm_token, title, notificationBody,
+              linkedNotice ? { ...dataPayload, recipient_uid: device.user_id } : dataPayload);
           return { device, index, result, prior };
         })
       );

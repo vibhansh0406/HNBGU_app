@@ -22,7 +22,6 @@ import `in`.campusone.app.data.sync.TimetableSnapshotValidator
 import `in`.campusone.app.data.local.entity.AcademicCalendarEventEntity
 import `in`.campusone.app.data.local.entity.AttendanceLogEntity
 import `in`.campusone.app.data.local.entity.NoticeEntity
-import `in`.campusone.app.data.local.entity.NoticeReadStateEntity
 import `in`.campusone.app.data.local.entity.SubjectEntity
 import `in`.campusone.app.data.local.entity.TimetableSlotEntity
 import `in`.campusone.app.data.preferences.UserPreferencesRepository
@@ -61,6 +60,7 @@ class CoreCampusRepository @Inject constructor(
     private val academicCalendarDao: AcademicCalendarDao,
     private val noticeDao: NoticeDao,
     private val noticeReadStateDao: NoticeReadStateDao,
+    private val receipts: NoticeReceipts,
     private val prefs: UserPreferencesRepository,
     private val supabaseClient: SupabaseClient,
     private val supabaseSync: SupabaseSyncRepository,
@@ -193,6 +193,9 @@ class CoreCampusRepository @Inject constructor(
             val syncIdentityKey = "${authManager.currentUserId().orEmpty()}:$sectionKey"
             if (!forceRefresh &&
                 syncIdentityKey == lastSyncSectionKey &&
+                // A quick logout clears the persisted account cache, even when
+                // the same UID logs back in inside the in-memory throttle.
+                syncStateStore.lastCheckAt(SyncPolicy.coreKey(authManager.currentUserId().orEmpty(), sectionKey)) > 0L &&
                 now - lastSyncAtMillis < SYNC_THROTTLE_MILLIS
             ) {
                 return@withLock Result.success(Unit)
@@ -213,7 +216,7 @@ class CoreCampusRepository @Inject constructor(
      */
     private suspend fun seedSectionData(sectionKey: String, forceRefresh: Boolean = false) {
         val profile = prefs.userProfile.first()
-        if (profile.sectionKey != sectionKey) return
+        if (profile.sectionKey != sectionKey || profile.uid != authManager.currentUserId() || !profile.onboardingCompleted) return
         if (!supabaseSync.isSyncedEnabled()) return
 
         val uid = authManager.currentUserId() ?: return
@@ -229,7 +232,8 @@ class CoreCampusRepository @Inject constructor(
         ) return
 
         // Allow forced refresh and account changes, coalesce repeat opens.
-        syncNoticeReadStates(uid)
+        val readsReady = receipts.sync(uid)
+        if (authManager.currentUserId() != uid) return
         val serverFingerprint = SyncPolicy.fingerprintOf(
             supabaseSync.fetchSyncFingerprint(sectionKey, profile.collegeId),
             SyncPolicy.CORE_FINGERPRINT_KEYS
@@ -258,10 +262,10 @@ class CoreCampusRepository @Inject constructor(
             syncStateStore.markFullSync(calendarKey, null, now)
         }
         if (noticesAction == SyncPolicy.Action.DOWNLOAD) {
-            if (syncNotices(sectionKey)) {
+            if (syncNotices(sectionKey) && readsReady) {
                 syncStateStore.markFullSync(coreKey, serverFingerprint, now)
             }
-        } else {
+        } else if (readsReady) {
             syncStateStore.markChecked(coreKey, now)
         }
 
@@ -373,33 +377,6 @@ class CoreCampusRepository @Inject constructor(
         return true
     }
 
-    /**
-     * Reconcile a student's cloud and local read states independently of notice
-     * downloads. Cloud reads restore state after reinstall; local reads are
-     * retried after offline periods without resetting the notice feed.
-     */
-    private suspend fun syncNoticeReadStates(userId: String) {
-        val cloudResult = supabaseSync.downloadReadNoticeIds(userId)
-        if (cloudResult.isFailure) return
-
-        val cloudReadIds = cloudResult.getOrThrow()
-        val localReadIds = noticeReadStateDao.getReadNoticeIds(userId).toSet()
-        val missingLocally = cloudReadIds - localReadIds
-        if (missingLocally.isNotEmpty()) {
-            val now = System.currentTimeMillis()
-            noticeReadStateDao.upsertReadStates(
-                missingLocally.map { NoticeReadStateEntity(it, userId, now) }
-            )
-        }
-
-        val missingInCloud = localReadIds - cloudReadIds
-        if (missingInCloud.isNotEmpty()) {
-            // If the network is still unavailable, the local rows remain and
-            // will be retried during the next sync opportunity.
-            supabaseSync.uploadReadNoticeIds(userId, missingInCloud)
-        }
-    }
-
     /** @return true when the download succeeded and the local feed was replaced. */
     private suspend fun syncNotices(sectionKey: String, strict: Boolean = false): Boolean {
         // Replace the local notice feed only when BOTH cloud snapshots succeeded.
@@ -417,6 +394,7 @@ class CoreCampusRepository @Inject constructor(
         val readIds = noticeReadStateDao.getReadNoticeIds(userId).toSet()
         run {
             val profile = prefs.userProfile.first()
+            if (profile.uid != userId || profile.sectionKey != sectionKey) return false
             val remoteNotices = noticesResult.getOrThrow()
                 .distinctBy { it["id"] }
                 .filter { map ->
@@ -775,34 +753,19 @@ class CoreCampusRepository @Inject constructor(
         prefs.lastSyncTimestamps.map { (timetable, notices) -> maxOf(timetable, notices) }
 
     suspend fun markNoticeRead(noticeId: String) {
-        val userId = authManager.currentUserId()?.takeIf { it.isNotBlank() } ?: return
-        val now = System.currentTimeMillis()
-        noticeReadStateDao.upsertReadStates(
-            listOf(NoticeReadStateEntity(noticeId, userId, now))
-        )
-        // Keep the legacy local flag aligned for older consumers; UI state uses
-        // the new user-scoped table exclusively.
-        noticeDao.markNoticeAsRead(noticeId)
-        supabaseSync.uploadReadNoticeIds(userId, listOf(noticeId))
+        receipts.mark(authManager.currentUserId() ?: return, listOf(noticeId))
     }
 
     suspend fun markNoticeUnread(noticeId: String) {
-        val userId = authManager.currentUserId()?.takeIf { it.isNotBlank() } ?: return
-        noticeReadStateDao.deleteReadState(userId, noticeId)
-        noticeDao.markNoticeAsUnread(noticeId)
-        supabaseSync.deleteReadNoticeId(userId, noticeId)
+        receipts.mark(authManager.currentUserId() ?: return, listOf(noticeId), read = false)
     }
 
     suspend fun markAllNoticesRead(sectionKey: String) {
-        val userId = authManager.currentUserId()?.takeIf { it.isNotBlank() } ?: return
-        val ids = noticeDao.getVisibleNoticeIds(sectionKey)
-        if (ids.isEmpty()) return
-        val now = System.currentTimeMillis()
-        noticeReadStateDao.upsertReadStates(
-            ids.map { NoticeReadStateEntity(it, userId, now) }
-        )
-        noticeDao.markAllAsRead(sectionKey)
-        supabaseSync.uploadReadNoticeIds(userId, ids)
+        val uid = authManager.currentUserId() ?: return
+        val profile = prefs.userProfile.first()
+        if (profile.uid != uid || profile.sectionKey != sectionKey) return
+        val unread = noticeDao.getVisibleNoticeIds(sectionKey) - noticeReadStateDao.getReadNoticeIds(uid).toSet()
+        receipts.mark(uid, unread)
     }
 
     /**
@@ -1015,6 +978,7 @@ class CoreCampusRepository @Inject constructor(
                 // This is the same scope used by seedSectionData; opening a
                 // refreshed screen must not cause another worker network check.
                 if (!SyncPolicy.withinCheckInterval(now, syncStateStore.lastCheckAt(coreKey))) {
+                    val readsReady = receipts.sync(uid)
                     val fingerprint = try {
                         supabaseSync.fetchSyncFingerprint(sectionKey, profile.collegeId)
                     } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -1029,10 +993,10 @@ class CoreCampusRepository @Inject constructor(
                         serverFingerprint = fingerprint?.let { SyncPolicy.fingerprintOf(it, SyncPolicy.CORE_FINGERPRINT_KEYS) },
                         force = false
                     )
-                    if (noticesAction == SyncPolicy.Action.DOWNLOAD && syncNotices(sectionKey, strict = true)) {
+                    if (noticesAction == SyncPolicy.Action.DOWNLOAD && syncNotices(sectionKey, strict = true) && readsReady) {
                         val fp = fingerprint?.let { SyncPolicy.fingerprintOf(it, SyncPolicy.CORE_FINGERPRINT_KEYS) }
                         syncStateStore.markFullSync(coreKey, fp, System.currentTimeMillis())
-                    } else if (noticesAction == SyncPolicy.Action.SKIP) {
+                    } else if (readsReady && noticesAction == SyncPolicy.Action.SKIP) {
                         syncStateStore.markChecked(coreKey, now)
                     }
                 }
