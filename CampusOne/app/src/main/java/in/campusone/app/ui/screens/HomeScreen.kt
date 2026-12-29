@@ -253,7 +253,9 @@ private fun DayMasthead(
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val heroWidth = minOf(620.dp, maxWidth)
         val measurer = androidx.compose.ui.text.rememberTextMeasurer()
-        val dayStyle = MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = (-1).sp)
+        // Keep Devanagari shaping intact and measure with the same spacing used for display.
+        val tracking = if (locale.language == "hi") 0.sp else (-1).sp
+        val dayStyle = MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = tracking)
         val dayWidth = measurer.measure(title, style = dayStyle, softWrap = false).size.width
         val dateLine = date.format(DateTimeFormatter.ofPattern("d MMMM yyyy", locale))
         val labelWidth = measurer.measure(dateLine, style = MaterialTheme.typography.bodyLarge, softWrap = false).size.width
@@ -263,8 +265,9 @@ private fun DayMasthead(
         val dateText: @Composable () -> Unit = {
             Column(Modifier.padding(start = inset, top = C1Spacing.sm, end = inset)
                 .sectionChange(date.toEpochDay().toInt()).semantics(mergeDescendants = true) { heading() }) {
-                Text(title, style = if (compact) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.displayMedium,
-                    fontWeight = FontWeight.Bold, letterSpacing = (-1).sp, color = colors.onBackground)
+                Text(title, modifier = if (compact) Modifier.fillMaxWidth() else Modifier,
+                    style = if (compact) MaterialTheme.typography.headlineLarge else dayStyle,
+                    fontWeight = FontWeight.Bold, letterSpacing = tracking, color = colors.onBackground)
                 Text(dateLine,
                     style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
             }
