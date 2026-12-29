@@ -254,11 +254,19 @@ jobs:
           script: |
             adb install -r app/build/outputs/apk/release/app-release.apk
             adb shell pm path in.campusone.app
+            python3 scripts/check_entry_layout.py standard
             adb install -r app/build/outputs/apk/lite/app-lite.apk
             adb shell pm path in.campusone.app
-            adb shell am start -W -n in.campusone.app/.MainActivity
-            sleep 4
+            python3 scripts/check_entry_layout.py lite
             adb shell pidof in.campusone.app
+
+      - name: Keep signed-out phone, Hindi and tablet previews
+        if: always() && hashFiles('CampusOne/app/build/reports/entry/*.png') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: campusone-entry-${{ github.sha }}
+          path: CampusOne/app/build/reports/entry/*.png
+          retention-days: 7
 
       - name: Clean up signing and build secrets
         if: always()
