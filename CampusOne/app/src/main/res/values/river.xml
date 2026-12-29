@@ -4,6 +4,12 @@
     <string name="river_replay">Replay the valley animation</string>
     <string name="river_saving_profile">Saving profile…</string>
     <string name="river_setup_retry">Couldn’t save your profile. Check your connection and try again.</string>
+    <string name="river_light_mode">Switch to light theme</string>
+    <string name="river_dark_mode">Switch to dark theme</string>
+    <string name="river_setup_course">This sets your timetable and notices. You can change it in Profile.</string>
+    <string name="river_setup_class">Choose the class you attend this semester.</string>
+    <string name="river_setup_save">Finish setup to save your class to your profile.</string>
+    <string name="river_setup_cr">CR access needs admin approval.</string>
     <string name="river_intro_body">Your timetable, attendance and notices for Birla and Chauras.</string>
     <string name="river_independent">An independent student app by VEDA LAB</string>
     <string name="river_classes">Classes</string>

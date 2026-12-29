@@ -102,6 +102,7 @@ import `in`.campusone.app.ui.theme.extendedColors
 @Composable
 fun OnboardingScreen(
     initialEmail: String = "",
+    googleEmailKnown: Boolean = false,
     isOwner: Boolean = false,
     saving: Boolean = false,
     saveFailed: Boolean = false,
@@ -119,7 +120,8 @@ fun OnboardingScreen(
     val haptics = LocalHapticFeedback.current
     var step by rememberSaveable { mutableIntStateOf(0) }
     var name by rememberSaveable { mutableStateOf("") }
-    var email by rememberSaveable { mutableStateOf(initialEmail) }
+    var contact by rememberSaveable(initialEmail) { mutableStateOf(initialEmail) }
+    val email = if (googleEmailKnown) initialEmail else contact
     val campuses = HnbguAcademicCatalog.campuses
     var selectedCampus by rememberSaveable { mutableStateOf(campuses.first()) }
     val courses = HnbguAcademicCatalog.courses
@@ -141,7 +143,7 @@ fun OnboardingScreen(
         animationSpec = tween(if (reduced) 0 else C1Motion.normalMillis, easing = C1Motion.emphasizedEasing),
         label = "onboardingProgress"
     )
-    val emailValid = email.trim().matches(Regex("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+$"))
+    val emailValid = googleEmailKnown || email.trim().matches(Regex("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+$"))
     val canContinue = step != 0 || (name.isNotBlank() && emailValid)
 
     Surface(
@@ -151,6 +153,8 @@ fun OnboardingScreen(
         BoxWithConstraints(Modifier.fillMaxSize().c1ScreenBackground().imePadding()) {
         // Let the header and actions scroll away too when the keyboard leaves little room.
         val short = maxHeight < 380.dp || (maxHeight < 520.dp && androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f)
+        val showLandscape = !short && maxHeight >= 585.dp &&
+            androidx.compose.ui.platform.LocalDensity.current.fontScale < 1.3f
         val bodyScroll = rememberScrollState()
         LaunchedEffect(step) { bodyScroll.scrollTo(0) }
         Column(
@@ -172,12 +176,13 @@ fun OnboardingScreen(
                         Text(stringResource(R.string.onboarding_step_of, step + 1, 2),
                             style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                         Text(stringResource(if (step == 0) R.string.onboarding_your_campus else R.string.onboarding_your_class),
-                            style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                            modifier = Modifier.semantics { heading() },
+                            style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     }
                 }
                 Spacer(Modifier.height(C1Spacing.md))
             }
-            if (!short && maxHeight >= 585.dp && androidx.compose.ui.platform.LocalDensity.current.fontScale < 1.3f) {
+            if (showLandscape) {
                 // The picture stays mounted while the form changes. Follow the bridge to the campus.
                 Box(Modifier.fillMaxWidth().height(88.dp).clipToBounds(), contentAlignment = Alignment.Center) {
                     Valley(Modifier.wrapContentHeight(unbounded = true).graphicsLayer {
@@ -204,16 +209,6 @@ fun OnboardingScreen(
                 ) {
                     when (currentStep) {
                         0 -> {
-                            StepHeading(
-                                title = stringResource(R.string.onboarding_verify_title),
-                                subtitle = stringResource(R.string.onboarding_verify_subtitle)
-                            )
-                            Spacer(Modifier.height(C1Spacing.lg))
-                            InfoStrip(
-                                icon = { Icon(Icons.Default.Lock, contentDescription = null) },
-                                text = stringResource(R.string.onboarding_google_signin_note)
-                            )
-                            Spacer(Modifier.height(C1Spacing.lg))
                             ProfileField(
                                 value = name,
                                 onValueChange = { name = it },
@@ -225,10 +220,11 @@ fun OnboardingScreen(
                             Spacer(Modifier.height(C1Spacing.md))
                             ProfileField(
                                 value = email,
-                                onValueChange = { email = it },
+                                onValueChange = { contact = it },
+                                readOnly = googleEmailKnown,
                                 label = stringResource(R.string.onboarding_google_email),
                                 placeholder = stringResource(R.string.onboarding_email_placeholder),
-                                icon = { Icon(Icons.Default.Email, contentDescription = null) },
+                                icon = { Icon(if (googleEmailKnown) Icons.Default.Lock else Icons.Default.Email, null) },
                                 keyboardType = KeyboardType.Email,
                                 supportingText = if (email.isNotBlank() && !emailValid) stringResource(R.string.onboarding_email_invalid) else null
                             )
@@ -237,9 +233,8 @@ fun OnboardingScreen(
                             Spacer(Modifier.height(C1Spacing.sm))
                             BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup()) {
                                 val choice: @Composable (String) -> Unit = { campus ->
-                                    CampusOption(title = campus,
-                                        subtitle = stringResource(if (campus.contains("Birla")) R.string.onboarding_campus_main
-                                            else R.string.onboarding_campus_chauras),
+                                    CampusOption(title = campus.substringBefore(","),
+                                        subtitle = campus.substringAfter(", ", ""),
                                         selected = selectedCampus == campus,
                                         onClick = { selectedCampus = campus })
                                 }
@@ -298,19 +293,15 @@ fun OnboardingScreen(
                             }
                             Spacer(Modifier.height(C1Spacing.md))
                             Text(
-                                stringResource(R.string.onboarding_programme_note),
+                                stringResource(R.string.river_setup_course),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         else -> {
-                            StepHeading(
-                                title = stringResource(R.string.onboarding_academic_title),
-                                subtitle = stringResource(R.string.onboarding_academic_subtitle)
-                            )
-                            Spacer(Modifier.height(C1Spacing.lg))
                             FlagshipCard(containerColor = MaterialTheme.colorScheme.primaryContainer) {
-                                Text(stringResource(R.string.selected_programme), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.SemiBold)
+                                Text(stringResource(R.string.selected_programme), style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.SemiBold)
                                 Spacer(Modifier.height(C1Spacing.xs))
                                 Text(courses.getOrNull(selectedCourseIndex)?.second ?: stringResource(R.string.onboarding_programme_not_selected), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
                                 Text(selectedCampus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f))
@@ -371,17 +362,12 @@ fun OnboardingScreen(
                                     )
                                 }
                                 Text(
-                                    stringResource(R.string.onboarding_cr_review_note),
+                                    stringResource(R.string.river_setup_cr),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(top = C1Spacing.sm)
                                 )
                             }
-                            Spacer(Modifier.height(C1Spacing.md))
-                            InfoStrip(
-                                icon = { Icon(Icons.Default.Lock, contentDescription = null) },
-                                text = stringResource(R.string.onboarding_academic_saved_note)
-                            )
                         }
                     }
                 }
@@ -467,8 +453,8 @@ fun OnboardingScreen(
                     Text(
                         text = stringResource(when {
                             failed -> R.string.river_setup_retry
-                            step == 1 -> R.string.onboarding_saved_hint
-                            else -> R.string.onboarding_review_hint
+                            step == 1 -> R.string.river_setup_save
+                            else -> R.string.river_setup_class
                         }),
                         style = MaterialTheme.typography.labelMedium,
                         color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -479,28 +465,6 @@ fun OnboardingScreen(
             }
         }
     }
-    }
-}
-
-@Composable
-private fun StepHeading(
-    title: String,
-    subtitle: String,
-    modifier: Modifier = Modifier
-) {
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-        Text(
-            title,
-            style = MaterialTheme.typography.headlineLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.semantics { heading() }
-        )
-        Text(
-            subtitle,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
     }
 }
 
@@ -524,6 +488,7 @@ private fun ProfileField(
     icon: @Composable () -> Unit,
     keyboardType: KeyboardType,
     supportingText: String? = null,
+    readOnly: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -531,6 +496,7 @@ private fun ProfileField(
             label = { Text(label) },
             value = value,
             onValueChange = onValueChange,
+            readOnly = readOnly,
             modifier = Modifier.fillMaxWidth(),
             placeholder = { Text(placeholder) },
             leadingIcon = icon,
@@ -563,7 +529,7 @@ private fun CampusOption(
                 color = ink, modifier = Modifier.weight(1f))
             RadioButton(selected = selected, onClick = null)
         }
-        Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = ink)
+        if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = ink)
     }
 }
 

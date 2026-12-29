@@ -527,6 +527,7 @@ fun CampusOneRoot(
                 onGoogleSignIn = onGoogleSignIn,
                 isSigningIn = isSigningIn,
                 seen = seen == true,
+                onNightChange = coreViewModel::chooseNightMode,
                 onIntroSeen = coreViewModel::markIntroSeen
             )
         }
@@ -548,6 +549,7 @@ fun CampusOneRoot(
             Box(modifier = Modifier.widthIn(max = 760.dp).fillMaxSize()) {
                 OnboardingScreen(
                     initialEmail = signedInEmail,
+                    googleEmailKnown = !authSessionState?.user?.email.isNullOrBlank(),
                     saving = saveState == SetupSaveState.SAVING,
                     saveFailed = saveState == SetupSaveState.FAILED,
                     isOwner = authSessionState?.user?.id == CoreCampusRepository.OWNER_UID ||

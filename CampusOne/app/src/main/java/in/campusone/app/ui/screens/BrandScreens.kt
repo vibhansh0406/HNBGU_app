@@ -1,7 +1,11 @@
 package `in`.campusone.app.ui.screens
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.ui.draw.clipToBounds
@@ -56,6 +60,7 @@ fun BrandSignIn(
     onGoogleSignIn: () -> Unit,
     isSigningIn: Boolean,
     seen: Boolean = false,
+    onNightChange: (Boolean) -> Unit,
     onIntroSeen: () -> Unit = {}
 ) {
     val colors = MaterialTheme.colorScheme
@@ -63,7 +68,12 @@ fun BrandSignIn(
     val pad = C1Spacing.pagePadding(windowSize) + C1Spacing.sm
     val reduced = LocalReducedMotion.current
     var replay by remember { mutableIntStateOf(0) }
+    val night = LocalNightMode.current
     val time = rememberValleyTime("welcome", C1Motion.arrivalMillis, seen, replay)
+    val replayLabel = stringResource(R.string.river_replay)
+    val picture = if (reduced || isSigningIn) Modifier else Modifier
+        .semantics { contentDescription = replayLabel }
+        .clickable(role = Role.Button) { replay++ }
     LaunchedEffect(Unit) { if (!seen) onIntroSeen() }
 
     BoxWithConstraints(Modifier.fillMaxSize().c1ScreenBackground(), contentAlignment = Alignment.Center) {
@@ -80,20 +90,22 @@ fun BrandSignIn(
                     CampusMark(40.dp)
                     Text(stringResource(R.string.campus_brand_title), Modifier.weight(1f),
                         style = type.titleLarge, fontWeight = FontWeight.Bold, color = colors.onBackground)
-                    if (!reduced) {
-                        IconButton(onClick = { replay++ }, enabled = !isSigningIn, modifier = Modifier.size(48.dp)) {
-                            Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.river_replay),
-                                modifier = Modifier.size(22.dp).graphicsLayer {
-                                    rotationZ = -270f * (1f - beat(time(), 0f, .45f))
-                                }, tint = colors.onSurfaceVariant)
-                        }
+                    IconButton(onClick = {
+                        onNightChange(!night)
+                        if (!reduced) replay++
+                    }, enabled = !isSigningIn, modifier = Modifier.size(48.dp)) {
+                        Icon(if (night) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                            contentDescription = stringResource(if (night) R.string.river_light_mode else R.string.river_dark_mode),
+                            modifier = Modifier.size(22.dp).graphicsLayer {
+                                rotationZ = -32f * (1f - beat(time(), 0f, .46f))
+                            }, tint = colors.onSurfaceVariant)
                     }
                 }
                 Column(Modifier.semantics(mergeDescendants = true) { heading() }) {
                     title.lines().forEachIndexed { index, line ->
                         Box(Modifier.clipToBounds()) {
                             Text(line, modifier = Modifier.graphicsLayer {
-                                val reveal = beat(time(), .06f + .08f * index, .29f + .08f * index)
+                                val reveal = if (replay > 0) 1f else beat(time(), .06f + .08f * index, .29f + .08f * index)
                                 translationY = (1f - reveal) * size.height
                             }, style = if (compact) type.displayMedium else type.displayLarge,
                                 color = if (index == 0) colors.onBackground else colors.primary,
@@ -120,7 +132,7 @@ fun BrandSignIn(
         if (sideBySide) {
             Row(Modifier.widthIn(max = 1080.dp).fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { Valley(portrait = true, time = time) }
+                Box(Modifier.weight(1f)) { Valley(picture, portrait = true, time = time) }
                 Column(Modifier.weight(1f)) {
                     identity()
                     action()
@@ -134,7 +146,7 @@ fun BrandSignIn(
                     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = available),
                         verticalArrangement = Arrangement.SpaceBetween) {
                         identity()
-                        Valley(Modifier.graphicsLayer {
+                        Valley(picture.graphicsLayer {
                             val pull = 1f - beat(time(), 0f, .43f)
                             transformOrigin = TransformOrigin(.55f, 1f)
                             scaleX = 1f + (if (portrait) .6f else .22f) * pull

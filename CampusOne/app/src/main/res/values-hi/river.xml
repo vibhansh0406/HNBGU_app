@@ -4,6 +4,12 @@
     <string name="river_replay">पहाड़ों का एनिमेशन दोबारा देखें</string>
     <string name="river_saving_profile">प्रोफ़ाइल सेव हो रही है…</string>
     <string name="river_setup_retry">प्रोफ़ाइल सेव नहीं हो पाई। कनेक्शन जाँचें और फिर कोशिश करें।</string>
+    <string name="river_light_mode">लाइट थीम लगाएँ</string>
+    <string name="river_dark_mode">डार्क थीम लगाएँ</string>
+    <string name="river_setup_course">इसी के हिसाब से समय सारणी और सूचनाएँ मिलेंगी। इसे प्रोफ़ाइल में बदल सकते हैं।</string>
+    <string name="river_setup_class">इस सेमेस्टर की अपनी कक्षा चुनें।</string>
+    <string name="river_setup_save">कक्षा को प्रोफ़ाइल में सेव करने के लिए सेटअप पूरा करें।</string>
+    <string name="river_setup_cr">CR के लिए एडमिन की मंज़ूरी चाहिए।</string>
     <string name="river_intro_body">बिड़ला और चौरास कैंपस की समय सारणी, उपस्थिति और सूचनाएँ।</string>
     <string name="river_independent">VEDA LAB का स्वतंत्र छात्र ऐप</string>
     <string name="river_classes">कक्षाएँ</string>

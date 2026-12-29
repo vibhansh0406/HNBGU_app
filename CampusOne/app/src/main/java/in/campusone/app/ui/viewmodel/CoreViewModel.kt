@@ -159,6 +159,10 @@ class CoreViewModel @Inject constructor(
     val introSeen: StateFlow<Boolean?> = prefs.hasSeenIntro
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    fun chooseNightMode(night: Boolean) {
+        viewModelScope.launch { prefs.setDarkMode(night) }
+    }
+
     fun markIntroSeen() {
         viewModelScope.launch { prefs.markIntroSeen() }
     }
