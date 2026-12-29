@@ -14,7 +14,7 @@ SET LOCAL campusone.skip_legacy_mirror='1';
 INSERT INTO public.attendance_logs(id,user_id,subject_id,date_iso,status,note,updated_at) VALUES
  ('phase10_a_2026-09-01_p1 ','e9100000-0000-4000-8000-000000000001','phase10_a','2026-09-01','ABSENT','old',1),
  ('phase10_a_2026-09-01_p1','e9100000-0000-4000-8000-000000000001','phase10_a','2026-09-01','PRESENT','new',2),
- ('phase10_b_2026-09-02_p2','e9100000-0000-4000-8000-000000000002','phase10_b','2026-09-02','CANCELLED','',3);
+ ('phase10_b_2026-09-02_p2','e9100000-0000-4000-8000-000000000002','phase10_b','2026-09-02','CANCELLED','fresh note',3);
 SELECT public.campusone_upsert_attendance_session_internal(
  'e9100000-0000-4000-8000-000000000001','phase10_a',262::smallint,'2026-09-03','stale',2::smallint,'stale');
 COMMIT;
@@ -53,6 +53,9 @@ BEGIN
  END IF;
  IF NOT EXISTS (SELECT 1 FROM public.attendance_bitmaps WHERE user_id='e9100000-0000-4000-8000-000000000002') THEN
    RAISE EXCEPTION 'resume skipped second user';
+ END IF;
+ IF NOT EXISTS (SELECT 1 FROM public.attendance_journal WHERE user_id='e9100000-0000-4000-8000-000000000002' AND note='fresh note' AND new_state=3) THEN
+   RAISE EXCEPTION 'set-based fresh-user path lost journal note';
  END IF;
 END $$;
 \ir ../scripts/attendance_parity_check.sql
