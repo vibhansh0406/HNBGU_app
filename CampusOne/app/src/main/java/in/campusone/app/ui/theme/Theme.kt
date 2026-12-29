@@ -2,6 +2,15 @@ package `in`.campusone.app.ui.theme
 
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import `in`.campusone.app.DeviceBudget
 import androidx.compose.runtime.remember
 import android.app.Activity
 import android.content.Context
@@ -270,26 +279,53 @@ fun CampusOneTheme(
     dark: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val reducedMotion = rememberReducedMotion()
+    val context = LocalContext.current
+    val compact = remember(context) { DeviceBudget.from(context).compact }
+    val reducedMotion = rememberReducedMotion() || compact
+    // One composition. Change palette under a brief canvas wipe without a bitmap snapshot.
+    var visibleNight by remember { mutableStateOf(dark) }
+    val cover = remember { Animatable(0f) }
+    LaunchedEffect(dark, reducedMotion) {
+        if (reducedMotion) {
+            visibleNight = dark
+            cover.snapTo(0f)
+        } else {
+            if (visibleNight != dark) {
+                cover.animateTo(1f, tween(155))
+                visibleNight = dark
+            }
+            if (cover.value > 0f) cover.animateTo(0f, tween(125))
+        }
+    }
+    val night = if (reducedMotion) dark else visibleNight
+    val curtain = if (dark) NightScheme.background else LightColorScheme.background
     val hindi = LocalConfiguration.current.locales[0].language == "hi"
     val typography = remember(windowSize, hindi) { campusTypography(windowSize, hindi) }
     CompositionLocalProvider(
-        LocalNightMode provides dark,
-        LocalExtendedColors provides if (dark) NightExtended else LightExtendedColors,
-        LocalComponentColors provides if (dark) NightComponent else LightComponentColors,
-        LocalGlassColors provides if (dark) NightGlass else LightGlassColors,
+        LocalNightMode provides night,
+        LocalExtendedColors provides if (night) NightExtended else LightExtendedColors,
+        LocalComponentColors provides if (night) NightComponent else LightComponentColors,
+        LocalGlassColors provides if (night) NightGlass else LightGlassColors,
         LocalReducedMotion provides reducedMotion,
         LocalWindowSize provides windowSize
     ) {
         MaterialTheme(
-            colorScheme = if (dark) NightScheme else LightColorScheme,
+            colorScheme = if (night) NightScheme else LightColorScheme,
             typography = typography,
             shapes = CampusOneShapes
         ) {
-            CampusOneSystemBars(dark)
+            CampusOneSystemBars(night)
             val colors = MaterialTheme.colorScheme
             CompositionLocalProvider(LocalContentColor provides colors.onBackground) {
-                Box(Modifier.fillMaxSize().background(colors.background)) {
+                Box(Modifier.fillMaxSize().background(colors.background).drawWithContent {
+                    drawContent()
+                    val fraction = cover.value
+                    if (fraction > 0f && !reducedMotion) {
+                        val origin = Offset(size.width * .69f, size.height * .14f)
+                        val reach = Offset(origin.x, size.height - origin.y).getDistance() + 1f
+                        drawCircle(curtain, reach * fraction, origin)
+                    }
+                }) {
                     content()
                 }
             }

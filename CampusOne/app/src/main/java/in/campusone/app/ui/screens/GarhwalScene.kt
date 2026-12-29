@@ -68,7 +68,7 @@ internal fun Valley(
     val height = if (portrait) 340f else 200f
     val wing = remember { Path() }
     val feather = remember { Stroke(width = 1.6f, cap = StrokeCap.Round) }
-    fun Modifier.camera(depth: Float) = graphicsLayer {
+    fun Modifier.camera(depth: Float) = if (still) this else graphicsLayer {
         val z = ValleyMotion.zoom(time(), depth, portrait)
         transformOrigin = TransformOrigin(.67f, .56f)
         scaleX = z

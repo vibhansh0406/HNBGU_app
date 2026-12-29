@@ -218,7 +218,8 @@ fun SettingsScreen(
                         SettingsSwitchRow(
                             title = stringResource(R.string.settings_dark_theme),
                             subtitle = stringResource(R.string.settings_dark_theme_summary),
-                            icon = Icons.Default.DarkMode,
+                            icon = if (`in`.campusone.app.ui.theme.LocalNightMode.current)
+                                Icons.Default.LightMode else Icons.Default.DarkMode,
                             checked = `in`.campusone.app.ui.theme.LocalNightMode.current,
                             onCheckedChange = viewModel::setDarkMode
                         )
@@ -574,8 +575,13 @@ private fun SettingsSwitchRow(
         horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
     ) {
         val scheme = MaterialTheme.colorScheme
-        Icon(icon, contentDescription = null, tint = if (enabled) scheme.primary else scheme.onSurfaceVariant,
-            modifier = Modifier.size(22.dp))
+        androidx.compose.animation.Crossfade(icon,
+            animationSpec = androidx.compose.animation.core.tween(
+                if (`in`.campusone.app.ui.motion.LocalReducedMotion.current) 0 else 160
+            ), label = "settingIcon") { glyph ->
+            Icon(glyph, null, tint = if (enabled) scheme.primary else scheme.onSurfaceVariant,
+                modifier = Modifier.size(22.dp).toggleSquash(checked))
+        }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
             Text(title, style = MaterialTheme.typography.titleMedium,
                 color = if (enabled) scheme.onSurface else scheme.onSurfaceVariant)
