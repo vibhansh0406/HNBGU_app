@@ -19,8 +19,9 @@ object SyncPolicy {
     const val CHECK_INTERVAL_MILLIS = 20 * 60_000L
     const val FULL_REFRESH_MAX_AGE_MILLIS = 24 * 60 * 60_000L
     const val TIMETABLE_MAX_AGE_MILLIS = 6 * 60 * 60_000L
-    // Official calendar events use the same 20-minute foreground sync cadence.
-    const val ACADEMIC_CALENDAR_MAX_AGE_MILLIS = 20 * 60_000L
+    // Official calendar events change infrequently; refresh every 6 hours on
+    // normal sync (matching timetable). Pull-to-refresh still forces immediate sync.
+    const val ACADEMIC_CALENDAR_MAX_AGE_MILLIS = 6 * 60 * 60_000L
 
     /** Keys of the JSON returned by the `campusone_sync_fingerprint` RPC. */
     val CORE_FINGERPRINT_KEYS = listOf("notices")

@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 from dataclasses import dataclass
 from typing import Any
 
@@ -27,9 +28,10 @@ class Provider:
 
 
 PROVIDERS: dict[str, Provider] = {
+    # Verified Groq Free Tier text models as of Dec 14, 2026 (10 RPM / 100 RPD / 8K TPM / 200K TPD each).
+    # llama-3.1-8b-instant and llama-3.3-70b-versatile moved to Enterprise-only on Groq.
     "groq": Provider("groq", "GROQ_API_KEY", "https://api.groq.com/openai/v1", (
-        "openai/gpt-oss-120b", "llama-3.3-70b-versatile", "openai/gpt-oss-20b",
-        "llama-3.1-8b-instant",
+        "openai/gpt-oss-20b", "openai/gpt-oss-120b", "qwen/qwen3.8-27b",
     )),
     "openrouter": Provider("openrouter", "OPENROUTER_API_KEY", "https://openrouter.ai/api/v1", (
         "openrouter/free",
@@ -59,6 +61,87 @@ MODEL_ERROR_MARKERS = (
 _MODEL_CANDIDATE_CACHE: dict[str, list[str]] = {}
 _RETIRED_MODELS: dict[str, set[str]] = {}
 _PROVIDER_COOLDOWNS: dict[str, str] = {}
+_CIRCUIT_FAILURES: dict[str, int] = {}
+_CIRCUIT_OPEN_UNTIL: dict[str, float] = {}
+_RATE_LIMIT_STATE: dict[tuple[str, str], dict[str, str]] = {}
+_ROUTER_METRICS: dict[str, Any] = {
+    "requests_total": 0,
+    "success_total": 0,
+    "fallback_total": 0,
+    "failed_total": 0,
+    "tokens_in_total": 0,
+    "tokens_out_total": 0,
+    "by_provider": {},
+}
+CIRCUIT_FAILURE_THRESHOLD = 3
+CIRCUIT_COOLDOWN_SEC = 60.0
+
+
+def reset_router_state() -> None:
+    """Clear in-memory router caches, cooldowns, circuit breakers, and metrics."""
+    _MODEL_CANDIDATE_CACHE.clear()
+    _RETIRED_MODELS.clear()
+    _PROVIDER_COOLDOWNS.clear()
+    _CIRCUIT_FAILURES.clear()
+    _CIRCUIT_OPEN_UNTIL.clear()
+    _RATE_LIMIT_STATE.clear()
+    _ROUTER_METRICS.update({
+        "requests_total": 0,
+        "success_total": 0,
+        "fallback_total": 0,
+        "failed_total": 0,
+        "tokens_in_total": 0,
+        "tokens_out_total": 0,
+        "by_provider": {},
+    })
+
+
+def get_router_metrics() -> dict[str, Any]:
+    """Return lightweight aggregated AI router telemetry (no secrets or prompts)."""
+    now = time.monotonic()
+    return {
+        "requests_total": _ROUTER_METRICS["requests_total"],
+        "success_total": _ROUTER_METRICS["success_total"],
+        "fallback_total": _ROUTER_METRICS["fallback_total"],
+        "failed_total": _ROUTER_METRICS["failed_total"],
+        "tokens_in_total": _ROUTER_METRICS["tokens_in_total"],
+        "tokens_out_total": _ROUTER_METRICS["tokens_out_total"],
+        "by_provider": dict(_ROUTER_METRICS["by_provider"]),
+        "active_cooldowns": dict(_PROVIDER_COOLDOWNS),
+        "open_circuits": [p for p, until in _CIRCUIT_OPEN_UNTIL.items() if until > now],
+        "rate_limits": {f"{p}/{m}": dict(v) for (p, m), v in _RATE_LIMIT_STATE.items()},
+    }
+
+
+def _prioritize_for_task(provider_name: str, models: list[str], task: str) -> list[str]:
+    """Task-specific model ordering: small/fast for classification, larger for deep extraction."""
+    if task == "default" or len(models) <= 1:
+        return models
+    if task in ("fast_classify", "excerpt"):
+        fast_hints = ("20b", "8b", "fast", "mini", "free")
+        return sorted(models, key=lambda m: (0 if any(h in m.lower() for h in fast_hints) else 1))
+    if task == "deep_extract":
+        deep_hints = ("120b", "70b", "27b", "26b")
+        return sorted(models, key=lambda m: (0 if any(h in m.lower() for h in deep_hints) else 1))
+    return models
+
+
+def _record_rate_limit_headers(provider_name: str, model: str, response: Any) -> None:
+    headers = getattr(response, "headers", None) or {}
+    if not isinstance(headers, dict) and not hasattr(headers, "get"):
+        return
+    tracked = {}
+    for hdr in (
+        "x-ratelimit-remaining-requests",
+        "x-ratelimit-remaining-tokens",
+        "x-ratelimit-reset-requests",
+        "retry-after",
+    ):
+        val = headers.get(hdr)
+        if val is not None:
+            tracked[hdr] = str(val)[:64]
+    if tracked:
+        _RATE_LIMIT_STATE[(provider_name, model)] = tracked
 
 
 class AIProviderError(RuntimeError):
@@ -211,6 +294,7 @@ def chat_completion(
     response_format: dict[str, str] | None = None,
     timeout: int = 60,
     session: requests.Session | None = None,
+    task: str = "default",
 ) -> dict[str, Any]:
     """Try configured models in priority order, then automatically fail over."""
     http = session or requests.Session()
@@ -227,6 +311,12 @@ def chat_completion(
                 "status": "SKIPPED_PROVIDER_COOLDOWN", "reason": cooldown_reason,
             })
             continue
+        if _CIRCUIT_OPEN_UNTIL.get(provider.name, 0.0) > time.monotonic():
+            attempt_log.append({
+                "provider": provider.name, "model": "",
+                "status": "SKIPPED_CIRCUIT_OPEN",
+            })
+            continue
         api_key = os.getenv(provider.key_env, "").strip()
         if not api_key:
             attempt_log.append({"provider": provider.name, "model": "", "status": "SKIPPED_NO_KEY"})
@@ -236,7 +326,7 @@ def chat_completion(
             attempt_log.append({"provider": provider.name, "model": "", "status": "SKIPPED_MISSING_ACCOUNT_ID"})
             continue
 
-        models = _candidate_models(provider, api_key, http)
+        models = _prioritize_for_task(provider.name, _candidate_models(provider, api_key, http), task)
         if not models:
             failures.append(f"{provider.name}: no usable models in provider catalogue")
             attempt_log.append({"provider": provider.name, "model": "", "status": "NO_MODELS"})
@@ -300,6 +390,17 @@ def chat_completion(
                             attempt["http_status"] = 200
                             failures.append(f"{provider.name}/{model}: invalid JSON content")
                             continue
+                    _record_rate_limit_headers(provider.name, model, response)
+                    _CIRCUIT_FAILURES[provider.name] = 0
+                    _CIRCUIT_OPEN_UNTIL.pop(provider.name, None)
+                    usage = result.get("usage") if isinstance(result.get("usage"), dict) else {}
+                    _ROUTER_METRICS["requests_total"] += 1
+                    _ROUTER_METRICS["success_total"] += 1
+                    if attempted > 1:
+                        _ROUTER_METRICS["fallback_total"] += 1
+                    _ROUTER_METRICS["tokens_in_total"] += int(usage.get("prompt_tokens") or 0)
+                    _ROUTER_METRICS["tokens_out_total"] += int(usage.get("completion_tokens") or 0)
+                    _ROUTER_METRICS["by_provider"][provider.name] = _ROUTER_METRICS["by_provider"].get(provider.name, 0) + 1
                     result["_campusone_ai_provider"] = provider.name
                     result["_campusone_ai_model"] = model
                     attempt["status"] = "SUCCESS"
@@ -383,7 +484,12 @@ def chat_completion(
                 if _is_model_error(response.status_code, body):
                     _RETIRED_MODELS.setdefault(provider.name, set()).add(model)
                     continue
+                _record_rate_limit_headers(provider.name, model, response)
                 if response.status_code in TRANSIENT_STATUS:
+                    _CIRCUIT_FAILURES[provider.name] = _CIRCUIT_FAILURES.get(provider.name, 0) + 1
+                    if _CIRCUIT_FAILURES[provider.name] >= CIRCUIT_FAILURE_THRESHOLD:
+                        _CIRCUIT_OPEN_UNTIL[provider.name] = time.monotonic() + CIRCUIT_COOLDOWN_SEC
+                        break
                     continue
                 # Other request/schema errors are provider-level for this attempt.
                 break
@@ -409,4 +515,6 @@ def chat_completion(
             "No AI provider key is configured. Add at least one supported provider key "
             "(GROQ_API_KEY, OPENROUTER_API_KEY, SAMBANOVA_API_KEY or CLOUDFLARE_API_TOKEN).", attempt_log
         )
+    _ROUTER_METRICS["requests_total"] += 1
+    _ROUTER_METRICS["failed_total"] += 1
     raise AIProviderError("All configured AI routes failed: " + "; ".join(failures[-12:]), attempt_log)

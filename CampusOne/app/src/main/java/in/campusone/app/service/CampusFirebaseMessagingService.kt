@@ -231,7 +231,7 @@ class CampusFirebaseMessagingService : FirebaseMessagingService() {
         // when a category was muted. Some older payloads only include a category.
         if (data["target_type"].equals("NOTICE", true) ||
             (data["target_type"].isNullOrBlank() && data["category"].equals("notice", true))) {
-            CampusNoticeRealtimeSyncWorker.enqueue(applicationContext)
+            uid?.let { CampusNoticeRealtimeSyncWorker.enqueue(applicationContext, accountKey = it) }
         }
     }
 
@@ -250,6 +250,14 @@ class CampusFirebaseMessagingService : FirebaseMessagingService() {
         if (!userPreferencesRepository.isNotificationCategoryEnabled(category)) {
             android.util.Log.i("CampusOneFCM", "Notification suppressed by in-app category preference: $category")
             return
+        }
+        // Cross-device consistency: never alert a student for a notice already marked read on another device.
+        if (targetType.equals("NOTICE", ignoreCase = true) && targetId.isNotBlank()) {
+            val uid = authManager.currentUserId().orEmpty()
+            if (uid.isNotBlank() && receipts.seen(uid, targetId)) {
+                android.util.Log.i("CampusOneFCM", "Notification suppressed: notice $targetId already read")
+                return
+            }
         }
         showNotification(title, body, category, targetType, targetId, dedupeKey)
     }
