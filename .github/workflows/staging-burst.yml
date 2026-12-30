@@ -1,0 +1,54 @@
+name: CampusOne bounded staging burst
+on:
+  push:
+    branches: [perf/phase10-bounded-backfill]
+    paths: [benchmarks/phase10_4_staging_burst.js, .github/workflows/staging-burst.yml]
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: campusone-isolated-staging-burst
+  cancel-in-progress: false
+jobs:
+  soak:
+    if: github.repository == 'vibhansh0406/HNBGU_app' && github.ref == 'refs/heads/perf/phase10-bounded-backfill'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install checksum-pinned k6
+        run: |
+          curl --fail --silent --show-error --location --max-time 60 https://github.com/grafana/k6/releases/download/v2.4.0/k6-v2.4.0-linux-amd64.tar.gz -o /tmp/k6.tgz
+          echo '5a5ecf23529ccf93135bc7e5b0c1cd5126ecf5f2672e22eed1556a0ab74abb87  /tmp/k6.tgz' | sha256sum -c -
+          tar -xzf /tmp/k6.tgz -C /tmp
+          /tmp/k6-v2.4.0-linux-amd64/k6 version
+      - name: Verify isolated identity and run bounded burst
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p soak-results
+          python3 - <<'PY'
+          import json,os,subprocess,urllib.parse,urllib.request
+          audience='campusone-staging-burst-20261230'
+          endpoint=os.environ['ACTIONS_ID_TOKEN_REQUEST_URL']+'&audience='+urllib.parse.quote(audience)
+          req=urllib.request.Request(endpoint,headers={'Authorization':'Bearer '+os.environ['ACTIONS_ID_TOKEN_REQUEST_TOKEN']})
+          with urllib.request.urlopen(req,timeout=20) as r: token=json.load(r)['value']
+          req=urllib.request.Request('https://campusone-burst-broker-staging.vvibhansh.workers.dev/credentials',method='POST',headers={'Authorization':'Bearer '+token,'User-Agent':'curl/8.12.1'})
+          with urllib.request.urlopen(req,timeout=20) as r: credential=json.load(r)
+          env=dict(os.environ,STAGING_PROJECT_REF='tgfacaxlewycvkkosxmt',SOAK_SEED=credential['seed'],STAGING_ANON_KEY=credential['key'])
+          # Only k6 aggregate metrics are retained, never tokens or credentials.
+          process=subprocess.run(['/tmp/k6-v2.4.0-linux-amd64/k6','run','--quiet','--summary-export=soak-results/summary.json','benchmarks/phase10_4_staging_burst.js'],env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+          open('soak-results/k6-summary.txt','w').write(process.stdout)
+          print(process.stdout)
+          raise SystemExit(process.returncode)
+          PY
+      - name: Upload sanitized soak evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: campusone-staging-burst-results
+          path: soak-results/
+          if-no-files-found: warn
+          retention-days: 7
