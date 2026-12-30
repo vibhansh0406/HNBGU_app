@@ -802,7 +802,7 @@ private fun NoticeDetail(
         if (notice.isOfficial && notice.authorUid == "hnbgu-official-source") {
             val stored = context.getSharedPreferences("official_sources", Context.MODE_PRIVATE)
                 .getString(attachment, null)
-            (stored ?: notice.body.substringAfterLast("\nOfficial source: ", "")).trim()
+            (stored ?: notice.body.replace(Regex("""\\+n"""), "\n").substringAfterLast("\nOfficial source: ", "")).trim()
                 .takeIf {
                     val uri = Uri.parse(it)
                     uri.scheme == "https" && (uri.host == "hnbgu.ac.in" || uri.host?.endsWith(".hnbgu.ac.in") == true)

@@ -25,4 +25,4 @@ internal fun officialPdfUrl(value: String): String? = runCatching {
 }.getOrNull()
 
 internal fun officialNoticePdfFallback(body: String): String? =
-    officialPdfUrl(body.substringAfterLast("\nOfficial source: ", "").lineSequence().firstOrNull().orEmpty())
+    officialPdfUrl(body.replace(Regex("""\\+n"""), "\n").substringAfterLast("\nOfficial source: ", "").lineSequence().firstOrNull().orEmpty())
