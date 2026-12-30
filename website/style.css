@@ -406,7 +406,7 @@ html.js [data-reveal].is-in { opacity: 1; transform: none; }
   .eyebrow { margin-bottom: 1.1rem; font-size: .8125rem; }
   h1 { font-size: clamp(2.25rem, 11vw, 3rem); line-height: 1.08; letter-spacing: -.018em; }
   .copy h1 > span + span { margin-left: 0; }
-  .copy > p { margin: 1.1rem 0 1.6rem; max-width: 38ch; font-size: 1rem; line-height: 1.6; color: var(--text-secondary); }
+  .copy > p { margin: 1.1rem 0 1.6rem; max-width: 38ch; font-size: 1.125rem; line-height: 1.6; color: var(--text-secondary); }
   .copy .buttons { max-width: 24rem; }
   .meta { margin-top: 1.15rem; font-size: .8125rem; gap: .4rem .5rem; }
   .bottom { bottom: 1.25rem; }
@@ -479,7 +479,7 @@ html.js [data-reveal].is-in { opacity: 1; transform: none; }
   .scrolled .menu { width: 40px; height: 40px; }
   h1 { font-size: clamp(2rem, 10vw, 2.5rem); }
   .place h2 { font-size: clamp(2rem, 9vw, 2.5rem); }
-  .copy > p { font-size: .9375rem; }
+  .copy > p { font-size: 1rem; }
   .day-lead h2 { font-size: clamp(1.75rem, 7.5vw, 2.125rem); }
   .join-text b { font-size: 1.125rem; }
   .join-text small { font-size: .875rem; }
