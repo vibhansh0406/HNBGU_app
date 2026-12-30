@@ -1,9 +1,9 @@
 /* CampusOne website — behaviour for the single editorial page.
    One responsive document at every width: language toggle (persisted in
    localStorage), menu overlay below 1050px, scrolled header pill, reading
-   progress, active nav link, the three sample-data demos, scroll reveals
-   and subtle parallax — all motion shares style.css tokens and this one
-   rAF-throttled scroll loop. No idle loops. */
+   progress, active nav link, chapter highlight, scroll reveals, pointer
+   drift on the hero valley and scroll-linked depth — all motion shares
+   style.css tokens and one rAF-throttled scroll loop. No idle loops. */
 (() => {
   'use strict';
   const root = document.documentElement, body = document.body;
@@ -52,6 +52,37 @@
   wide.addEventListener('change', e => { if (e.matches && body.classList.contains('open')) setMenu(false); });
 
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+  /* ---------- Hero depth: pointer drift on the valley, scroll ease on the copy ---------- */
+  const stage = $('.stage');
+  const copyEl = $('.copy');
+  const finePointer = matchMedia('(hover: hover) and (pointer: fine)');
+  let pointerFrame = false, pointerX = 0, pointerY = 0;
+  function clearPointer() {
+    if (!stage) return;
+    stage.style.removeProperty('--mx');
+    stage.style.removeProperty('--my');
+  }
+  function paintPointer() {
+    pointerFrame = false;
+    if (!stage || reducedMotion.matches || !finePointer.matches) return;
+    const r = stage.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const nx = Math.max(-1, Math.min(1, (pointerX - r.left) / r.width * 2 - 1));
+    const ny = Math.max(-1, Math.min(1, (pointerY - r.top) / r.height * 2 - 1));
+    stage.style.setProperty('--mx', (nx * -12).toFixed(1) + 'px');
+    stage.style.setProperty('--my', (ny * -8).toFixed(1) + 'px');
+  }
+  if (stage) {
+    stage.addEventListener('pointermove', e => {
+      if (e.pointerType === 'touch') return;
+      pointerX = e.clientX;
+      pointerY = e.clientY;
+      if (!pointerFrame) { pointerFrame = true; requestAnimationFrame(paintPointer); }
+    }, { passive: true });
+    stage.addEventListener('pointerleave', clearPointer, { passive: true });
+    stage.addEventListener('pointercancel', clearPointer, { passive: true });
+  }
 
   /* ---------- Scroll reveal (transform/opacity, one-shot) ---------- */
   const revealEls = all('[data-reveal]');
@@ -115,6 +146,10 @@
     });
     navLinks.forEach((a, i) => a.classList.toggle('active', i === current));
     if (!reducedMotion.matches) {
+      if (copyEl) {
+        const shift = Math.max(-48, Math.min(0, -y * .07));
+        copyEl.style.setProperty('--copy-y', shift.toFixed(1) + 'px');
+      }
       const centre = innerHeight / 2;
       parallaxEls.forEach(({ el, speed }) => {
         const r = el.getBoundingClientRect();
@@ -130,6 +165,15 @@
   addEventListener('resize', () => {
     request();
     if (body.classList.contains('open') && toggle.offsetWidth === 0) setMenu(false);
+  });
+  reducedMotion.addEventListener('change', () => {
+    if (reducedMotion.matches) {
+      parallaxEls.forEach(({ el }) => el.style.removeProperty('--px'));
+      if (copyEl) copyEl.style.removeProperty('--copy-y');
+      clearPointer();
+    } else {
+      request();
+    }
   });
 
   document.fonts.ready.then(request);
