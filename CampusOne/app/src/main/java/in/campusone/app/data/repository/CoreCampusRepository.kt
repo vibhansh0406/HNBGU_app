@@ -481,10 +481,8 @@ class CoreCampusRepository @Inject constructor(
                 dateEpochDay = epochDay,
                 dateIso = dateIso,
                 slotId = id.removePrefix("${subjectId}_${dateIso}_").ifBlank { "restored" },
-                status = runCatchingDefault(
-                    { AttendanceStatus.valueOf(map["status"] as? String ?: "PRESENT") },
-                    AttendanceStatus.PRESENT
-                ),
+                status = AttendanceStatus.values().firstOrNull { it.name == map["status"] }
+                    ?: return@mapNotNull null,
                 note = map["note"] as? String ?: "",
                 isSynced = true,
                 updatedAtMillis = (map["updated_at"] as? Number)?.toLong() ?: System.currentTimeMillis()
@@ -548,7 +546,7 @@ class CoreCampusRepository @Inject constructor(
      */
     suspend fun markAttendance(
         subjectId: String,
-        date: LocalDate = LocalDate.now(),
+        date: LocalDate = AttendanceCheckIn.campusDate(),
         slotId: String = "manual_${System.currentTimeMillis() / 3600000}",
         status: AttendanceStatus,
         note: String = ""
@@ -559,7 +557,7 @@ class CoreCampusRepository @Inject constructor(
     /** Creates a local subject for a class that is not in the published timetable. */
     suspend fun addManualSubject(name: String): String {
         val profile = prefs.userProfile.first()
-        val id = "extra_${System.currentTimeMillis()}"
+        val id = "extra_${java.util.UUID.randomUUID()}"
         attendanceDao.upsertSubjects(
             listOf(
                 SubjectEntity(
@@ -586,6 +584,7 @@ class CoreCampusRepository @Inject constructor(
         attendanceMutex.withLock {
             val now = System.currentTimeMillis()
             val uid = prefs.userProfile.first().uid
+            if (marks.any { it.date != AttendanceCheckIn.campusDate(now) }) return
             val entities = marks.map { mark ->
                 AttendanceLogEntity(
                     id = AttendanceCheckIn.logId(mark.subjectId, mark.date, mark.slotId),
@@ -616,6 +615,8 @@ class CoreCampusRepository @Inject constructor(
         if (unique.isEmpty()) return
         attendanceMutex.withLock {
             val uid = prefs.userProfile.first().uid
+            val today = AttendanceCheckIn.campusDate().toEpochDay()
+            if (attendanceDao.editableIds(uid, today, unique).size != unique.size) return
             unique.forEach { attendanceDao.deleteAttendanceLog(uid, it) }
             runCatching {
                 if (prefs.userProfile.first().syncAttendanceToCloud) {
@@ -662,7 +663,13 @@ class CoreCampusRepository @Inject constructor(
             val uid = cloudAttendanceUserId() ?: return
             // Never upload a row that belongs to another account or an unclaimed
             // legacy row; the current user's rows are the only valid payload.
-            val owned = entities.filter { it.ownerId == uid }
+            val now = System.currentTimeMillis()
+            val owned = entities.filter { log ->
+                val date = LocalDate.ofEpochDay(log.dateEpochDay)
+                log.ownerId == uid && date.toString() == log.dateIso &&
+                    AttendanceCheckIn.validEdit(date, log.updatedAtMillis, now)
+            }
+            if (strict && owned.size != entities.size) error("Attendance sync requires review")
             if (owned.isEmpty()) return
             val response = supabaseClient.from("attendance_logs").upsert(
                 owned.map { log ->

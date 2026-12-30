@@ -1243,11 +1243,57 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertTrue(result["audience_review_required"])
         self.assertEqual(result["audience"]["courseIds"], [])
 
+    def test_official_publication_wins_over_update_and_history_is_silent(self):
+        from datetime import datetime, timezone
+        from hnbgu_monitor import SourceResponse, apply_recency_policy, resolve_notice_created_at
+        url = "https://hnbgu.ac.in/notices"
+        page = SourceResponse(url, {}, b"""<table>
+            <tr><th>Title</th><th>Published on</th><th>Last updated</th></tr>
+            <tr><td>Exam date sheet notice</td><td>01/07/2026</td><td>30/12/2026</td></tr>
+            <tr><td>Campus library notice</td><td>30/12/2026</td><td>30/12/2026</td></tr>
+            </table>""")
+        with patch("hnbgu_monitor.fetch", return_value=page):
+            rows = parse_source_page(url)
+        dates = [r["source_last_updated"] for r in rows]
+        self.assertEqual(dates, ["01/07/2026", "30/12/2026"])
+        self.assertLess(resolve_notice_created_at(dates[0]), resolve_notice_created_at(dates[1]))
+        now = datetime(2026, 12, 29, 18, 30, tzinfo=timezone.utc)
+        for i, date in enumerate(dates):
+            policy, queue, _ = apply_recency_policy({"important": i == 0, "notify": i == 0}, date, now=now)
+            self.assertEqual(queue, i == 1)
+            self.assertEqual(policy["priority"], "NORMAL")
+        self.assertFalse(is_recent_source_item("31/12/2026", now))
+        self.assertEqual(resolve_notice_created_at(""), 0)
+
+    def test_relative_pdf_in_article_and_extensionless_binary(self):
+        from hnbgu_monitor import SourceResponse, download_pdf
+        url = "https://hnbgu.ac.in/news/42"
+        html = b'<article><p>Exam details</p><a href="../files/Exam%20A.PDF?q=1#page=1">View</a></article>'
+        pdf = SourceResponse(url, {"Content-Type": "application/octet-stream"}, b"%PDF-1.6")
+        article = []
+        with patch("hnbgu_monitor.SOURCE_FETCHER.fetch", side_effect=[
+            SourceResponse(url, {"Content-Type": "text/html"}, html), pdf, pdf
+        ]) as fetch:
+            self.assertEqual(download_pdf(url, article=article), pdf.content)
+            self.assertEqual(article, ["Exam details"])
+            self.assertEqual(fetch.call_args.args[0], "https://hnbgu.ac.in/files/Exam%20A.PDF?q=1")
+            self.assertEqual(download_pdf(url), pdf.content)
+
+    def test_untrusted_or_multiple_article_pdfs_are_not_followed(self):
+        from hnbgu_monitor import SourceResponse, download_pdf
+        url = "https://hnbgu.ac.in/news/42"
+        for links in [b'<a href="https://example.com/file.pdf">View</a>',
+                      b'<a href="/a.pdf">A</a><a href="/b.pdf">B</a>']:
+            page = SourceResponse(url, {"Content-Type": "text/html"}, b"<article>" + links + b"</article>")
+            with patch("hnbgu_monitor.SOURCE_FETCHER.fetch", return_value=page) as fetch:
+                self.assertIsNone(download_pdf(url, article=[]))
+                fetch.assert_called_once()
+
     def test_only_verifiably_recent_source_dates_can_trigger_push(self):
         from datetime import datetime, timezone
         now = datetime(2026, 12, 15, 12, 0, tzinfo=timezone.utc)
         self.assertTrue(is_recent_source_item("15/12/2026", now))
-        self.assertTrue(is_recent_source_item("14/12/2026", now))
+        self.assertFalse(is_recent_source_item("14/12/2026", now))
         self.assertFalse(is_recent_source_item("10/12/2026", now))
         self.assertFalse(is_recent_source_item("", now))
         self.assertFalse(is_recent_source_item("Updated recently", now))
@@ -1678,7 +1724,7 @@ class HnbguMonitorTests(unittest.TestCase):
         self.assertTrue(base["important"])
         self.assertTrue(base["notify"])
 
-        fresh, push_ok, imp_ok = apply_recency_policy(base, "29/12/2026", now=now)
+        fresh, push_ok, imp_ok = apply_recency_policy(base, "30/12/2026", now=now)
         self.assertEqual((fresh["priority"], fresh["important"], fresh["notify"], push_ok, imp_ok),
                          ("HIGH", True, True, True, True))
 

@@ -49,6 +49,9 @@ interface AttendanceDao {
     @Query("SELECT * FROM attendance_logs WHERE ownerId = :ownerId")
     suspend fun getAttendanceLogsSnapshot(ownerId: String): List<AttendanceLogEntity>
 
+    @Query("SELECT id FROM attendance_logs WHERE ownerId = :ownerId AND dateEpochDay = :day AND id IN (:ids)")
+    suspend fun editableIds(ownerId: String, day: Long, ids: List<String>): List<String>
+
     @Query("DELETE FROM attendance_logs WHERE id = :logId AND ownerId = :ownerId")
     suspend fun deleteAttendanceLog(ownerId: String, logId: String)
 

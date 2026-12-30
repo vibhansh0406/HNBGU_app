@@ -9,6 +9,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
+import `in`.campusone.app.domain.model.SubjectAttendanceSummary
 import java.time.LocalDateTime
 import java.time.LocalTime
 
@@ -199,5 +200,27 @@ class AttendanceCheckInTest {
         val slots = listOf(slot("a", "math", "09:00", "10:00", day = 4))
         val result = AttendanceCheckIn.catchUp(at(thursday, 18), slots, emptySet(), emptyList(), trackingSince = thursday.minusDays(3))
         assertTrue(result.none { it.date == thursday })
+    }
+
+    @Test fun midnightAndDelayedSync() {
+        val before = java.time.Instant.parse("2026-12-10T18:29:59Z").toEpochMilli()
+        val after = before + 1000
+        assertEquals(thursday, AttendanceCheckIn.campusDate(before))
+        assertEquals(thursday.plusDays(1), AttendanceCheckIn.campusDate(after))
+        assertTrue(AttendanceCheckIn.validEdit(thursday, before, after))
+        assertFalse(AttendanceCheckIn.validEdit(thursday, after, after))
+        assertFalse(AttendanceCheckIn.validEdit(thursday.plusDays(1), after, before))
+    }
+
+    @Test fun personalSubjectsRemainIndependent() {
+        val subjects = listOf("Botany", "Zoology").map { SubjectAttendanceSummary("extra_$it", it, "EXTRA") }
+        val botany = AttendanceLogItem("extra_Botany_${thursday}_x1", "extra_Botany",
+            thursday.toEpochDay(), thursday.toString(), "x1", AttendanceStatus.PRESENT)
+        val classes = AttendanceCheckIn.personalClasses(thursday, subjects, listOf(botany))
+        assertEquals(2, classes.size)
+        assertEquals(botany.id, classes.first().logId)
+        assertEquals(AttendanceStatus.PRESENT, classes.first().status)
+        assertNull(classes.last().status)
+        assertTrue(AttendanceCheckIn.personalClasses(thursday.plusDays(1), subjects, listOf(botany)).all { it.status == null })
     }
 }

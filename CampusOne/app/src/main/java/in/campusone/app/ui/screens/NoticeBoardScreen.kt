@@ -333,11 +333,9 @@ internal fun NoticeBoardContent(
         NoticeFilter.UNREAD -> searched.filter { !it.isRead }
         NoticeFilter.SAVED -> searched.filter { it.id in savedNoticeIds }
     }.sortedByDescending { it.createdAtMillis } }
-    val pinnedNotices = remember(displayedNotices) { displayedNotices.filter { it.isPinned } }
     val today = LocalDate.now(zone)
     val groupedNotices = remember(displayedNotices, zone, today) {
         displayedNotices
-            .filterNot { it.isPinned }
             .groupBy { noticeDateGroup(it.createdAtMillis, today, zone) }
     }
     val feedContent: @Composable () -> Unit = {
@@ -484,25 +482,6 @@ internal fun NoticeBoardContent(
                                     actionLabel = stringResource(if (filtered) R.string.notice_clear_filters else R.string.home_retry),
                                     onAction = if (filtered) { { query = ""; filterIndex = 0; selectedCategory = null; pinnedOnly = false; officialOnly = false } } else onRefresh
                                 )
-                            }
-                            if (pinnedNotices.isNotEmpty()) {
-                                item(key = "notice_group_pinned") {
-                                    NoticeGroupHeader(stringResource(R.string.home_pinned))
-                                }
-                                items(pinnedNotices, key = { it.id }) { notice ->
-                                    NoticeListCard(
-                                        notice = notice,
-                                        onClick = { openNotice(notice.id) },
-                                        onOpenPdf = { openNotice(notice.id, openFile = true) },
-                                        isSelected = notice.id == selectedNoticeId,
-                                        canModerateContent = onModerateNotice != null,
-                                        isSaved = notice.id in savedNoticeIds,
-                                        onToggleSaved = { onToggleSavedNotice(notice.id) },
-                                        onModerateContent = { action ->
-                                            onModerateNotice?.invoke(notice.id, action)
-                                        }
-                                    )
-                                }
                             }
                             NoticeDateGroup.entries.forEach { group ->
                                 val entries = groupedNotices[group] ?: return@forEach

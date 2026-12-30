@@ -95,6 +95,7 @@ data class CoreUiState(
     val recentAttendanceLogs: List<AttendanceLogEntity> = emptyList(),
     /** Individual logs from the last [AttendanceCheckIn.WINDOW_DAYS] days, for check-in and history. */
     val attendanceWindowLogs: List<AttendanceLogItem> = emptyList(),
+    val attendanceHistory: List<AttendanceLogItem> = emptyList(),
     /** Epoch day of the oldest log ever recorded; null until the first class is marked. */
     val attendanceTrackingSinceEpochDay: Long? = null,
     val allTimetableSlots: List<TimetableSlot> = emptyList(),
@@ -404,6 +405,7 @@ class CoreViewModel @Inject constructor(
                 subjectInsights = subjectInsights,
                 recentAttendanceLogs = logs.take(60),
                 attendanceWindowLogs = windowLogs,
+                attendanceHistory = logs.map { it.toLogItem() },
                 attendanceTrackingSinceEpochDay = trackingSince,
                 allTimetableSlots = slots,
                 todaySchedule = todayEval,
@@ -480,7 +482,7 @@ class CoreViewModel @Inject constructor(
         viewModelScope.launch {
             repository.markAttendance(
                 subjectId = subjectId,
-                date = LocalDate.now(),
+                date = AttendanceCheckIn.campusDate(),
                 slotId = slotId,
                 status = status
             )
@@ -505,6 +507,7 @@ class CoreViewModel @Inject constructor(
         occurrences: List<ClassOccurrence>,
         status: AttendanceStatus?
     ) {
+        if (occurrences.any { it.date != AttendanceCheckIn.campusDate() }) return
         if (status == null) {
             repository.deleteAttendanceLogs(occurrences.mapNotNull { it.backingLogId })
             return
@@ -517,7 +520,7 @@ class CoreViewModel @Inject constructor(
         )
     }
 
-    /** Records a class that is not on the timetable (extra lecture, makeup, past day). */
+    /** Records a class that is not on the timetable (extra lecture, makeup). */
     fun addExtraClass(subjectId: String, date: LocalDate, status: AttendanceStatus) {
         viewModelScope.launch {
             repository.markAttendance(
@@ -532,7 +535,7 @@ class CoreViewModel @Inject constructor(
     /** Records an extra class when the student has no timetable subjects yet. */
     fun addExtraClassForNewSubject(subjectName: String, date: LocalDate, status: AttendanceStatus) {
         val name = subjectName.trim()
-        if (name.isBlank()) return
+        if (name.isBlank() || date != AttendanceCheckIn.campusDate()) return
         viewModelScope.launch {
             val subjectId = repository.addManualSubject(name)
             repository.markAttendance(

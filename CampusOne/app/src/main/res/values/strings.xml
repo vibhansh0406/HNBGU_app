@@ -1524,4 +1524,7 @@
     <string name="registration_save_failed">Your details are still here. Reconnect and try saving again.</string>
     <string name="registration_restore_failed">Could not restore your profile</string>
     <string name="registration_restore_failed_body">Check your internet connection and retry. We will not replace your saved profile with a new one.</string>
+    <string name="att_new_subject">New subject</string>
+    <string name="att_unmarked">Not marked</string>
+    <string name="att_no_day_logs">No attendance recorded for this day.</string>
 </resources>

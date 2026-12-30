@@ -1507,4 +1507,7 @@
     <string name="registration_save_failed">आपकी जानकारी सुरक्षित है। इंटरनेट से जुड़ें और फिर सहेजें।</string>
     <string name="registration_restore_failed">आपका प्रोफ़ाइल वापस नहीं मिल सका</string>
     <string name="registration_restore_failed_body">इंटरनेट कनेक्शन जाँचें और फिर कोशिश करें। हम आपके सहेजे हुए प्रोफ़ाइल की जगह नया प्रोफ़ाइल नहीं बनाएँगे।</string>
+    <string name="att_new_subject">नया विषय</string>
+    <string name="att_unmarked">दर्ज नहीं</string>
+    <string name="att_no_day_logs">इस दिन की उपस्थिति दर्ज नहीं है।</string>
 </resources>
