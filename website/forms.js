@@ -40,11 +40,6 @@
     all('.step').forEach(el=>el.hidden=el!==steps[current]);
     $('.back').hidden=!current;
     $('#step').textContent=tr('Step '+(current+1)+' of '+steps.length,'चरण '+(current+1)+' / '+steps.length);
-    $('.track').replaceChildren(...steps.map((_,i)=>{
-      const el=document.createElement('i');
-      if(i<=current)el.className='on';
-      return el;
-    }));
     stars(rating());action();
     if(focus){
       message();

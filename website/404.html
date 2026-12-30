@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
 <link rel="preload" as="font" type="font/woff2" href="/assets/manrope-latin.woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=6">
+<link rel="stylesheet" href="/style.css?v=8">
 <style>
 /* 404 — flat Evergreen canvas, one heading, two actions, low-emphasis valley. */
 .not-found { position: relative; isolation: isolate; overflow: clip; display: flex; align-items: center; min-height: 100svh; padding: clamp(7.5rem, 16vh, 10rem) 0 clamp(10rem, 26vh, 14rem); background: var(--paper, #f6f7f2); }
@@ -25,6 +25,7 @@
 .not-found-actions .btn.primary { box-shadow: none; }
 .not-found-actions .btn.secondary { border-color: var(--line, rgba(19, 50, 40, .13)); background: var(--surface, #fff); color: var(--ink, #17231f); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .not-found-actions .btn.secondary:hover { border-color: var(--green, #1e634b); background: var(--surface, #fff); }
+.not-found-actions .btn:focus-visible { outline: 3px solid #c07a1c; outline-offset: 3px; }
 .not-found-copy > * { animation: nf-rise .5s var(--ease, cubic-bezier(.23, 1, .32, 1)) both; }
 .not-found-copy > :nth-child(2) { animation-delay: .06s; }
 .not-found-copy > :nth-child(3) { animation-delay: .12s; }
@@ -43,9 +44,9 @@ html:lang(hi) .not-found h1 { letter-spacing: 0; line-height: 1.26; }
 <link rel="stylesheet" href="/motion-fx.css?v=2">
 <script src="/site.js?v=4" defer></script>
 <!-- forms.js provides the shared EN/हिंदी toggle and exits before form setup when the page has no form. -->
-<script src="/forms.js?v=3" defer></script>
+<script src="/forms.js?v=4" defer></script>
 <script src="/motion-fx.js?v=2" defer></script>
-<script src="/ph" defer></script>
+<script src="/api/ph" defer></script>
 </head>
 <body data-page="not-found">
 <a class="skip" href="#main"><span data-hi="सीधे मुख्य भाग पर जाएँ">Skip to content</span></a>

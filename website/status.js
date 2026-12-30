@@ -26,11 +26,7 @@
     var el = document.querySelector('[data-svc="' + svc + '"]');
     if (!el) return;
     el.className = 'state' + (cls ? ' ' + cls : '');
-    el.textContent = '';
-    var dot = document.createElement('span');
-    dot.className = 'dot';
-    el.appendChild(dot);
-    el.appendChild(document.createTextNode(has(value) ? pick(stateText[value]) : value));
+    el.textContent = has(value) ? pick(stateText[value]) : value;
   }
 
   function renderStates() {
@@ -87,7 +83,7 @@
   });
 
   translate(get('co-lang'), false);
-  fetch('/status/api/status')
+  fetch('/api/status')
     .then(function (r) { return r.json(); })
     .then(function (d) {
       reply = d && typeof d === 'object' && !Array.isArray(d) ? d : {};

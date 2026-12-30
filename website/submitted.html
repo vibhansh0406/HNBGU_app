@@ -13,8 +13,8 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
 <link rel="preload" as="font" type="font/woff2" href="/assets/manrope-latin.woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=6">
-<link rel="stylesheet" href="/forms.css?v=4">
+<link rel="stylesheet" href="/style.css?v=8">
+<link rel="stylesheet" href="/forms.css?v=6">
 <style>
 /* Receipt — the static HTML is the no-session fallback; forms.js swaps in the confirmed state. */
 .receipt-stage { background: var(--paper, #f6f7f2); }
@@ -22,13 +22,13 @@
 .receipt-stage .mountains { opacity: .22; }
 #receipt { width: 100%; animation: receipt-rise .45s var(--ease, cubic-bezier(.23, 1, .32, 1)) both; }
 #receipt h1 { margin: 0; font-size: clamp(1.9rem, 3.4vw, 2.6rem); font-weight: 600; line-height: 1.08; letter-spacing: -.04em; color: var(--ink, #17231f); }
-#receipt h1:focus { outline: 0; }
 #receipt p { max-width: 27em; margin: .5rem 0 0; }
 .receipt-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; width: 100%; margin-top: 1.5rem; }
 .receipt-actions .btn { min-height: 3rem; padding: 0 1.35rem; border-radius: var(--radius-control, 12px); font-size: .9375rem; font-weight: 600; letter-spacing: 0; }
 .receipt-actions .btn.primary { box-shadow: none; }
 .receipt-actions .btn.secondary { border-color: var(--line, rgba(19, 50, 40, .13)); background: var(--surface, #fff); color: var(--ink, #17231f); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-.receipt-actions .btn.secondary:hover { border-color: var(--green, #1e634b); background: var(--surface, #fff); }
+.receipt-actions .btn.secondary:hover, .receipt-actions .btn.secondary:focus-visible { border-color: var(--green, #1e634b); background: var(--surface, #fff); }
+.receipt-actions .btn:focus-visible { outline: 3px solid #c07a1c; outline-offset: 3px; }
 @keyframes receipt-rise { from { opacity: 0; transform: translateY(10px); } }
 html:lang(hi) #receipt h1 { letter-spacing: 0; line-height: 1.28; }
 @media (max-width: 760px) {
@@ -42,9 +42,9 @@ html:lang(hi) #receipt h1 { letter-spacing: 0; line-height: 1.28; }
 </style>
 <link rel="stylesheet" href="/motion-fx.css?v=2">
 <script src="/site.js?v=4" defer></script>
-<script src="/forms.js?v=3" defer></script>
+<script src="/forms.js?v=4" defer></script>
 <script src="/motion-fx.js?v=2" defer></script>
-<script src="/ph" defer></script>
+<script src="/api/ph" defer></script>
 </head>
 <body data-page="submitted">
 <a class="skip" href="#main"><span data-hi="सीधे मुख्य भाग पर जाएँ">Skip to content</span></a>
