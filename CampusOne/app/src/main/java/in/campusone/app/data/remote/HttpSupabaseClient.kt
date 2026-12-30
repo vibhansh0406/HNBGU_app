@@ -16,6 +16,9 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
+import java.util.zip.GZIPInputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -124,16 +127,28 @@ class HttpSupabaseClient @Inject constructor(
     private val sessionStore: SessionStore
 ) : SupabaseClient {
 
+    internal data class EtagEntry(val etag: String, val response: SupabaseResponse)
+
     private val baseUrl = config.url.trimEnd('/') + "/rest/v1"
     private val authBaseUrl = config.url.trimEnd('/') + "/auth/v1"
+    private val etagCache = ConcurrentHashMap<String, EtagEntry>()
+    private val cacheGeneration = AtomicLong(0L)
+    private val getCoalescer = InFlightCoalescer<String, SupabaseResponse>()
+    private val boundedExecutor = BoundedNetworkExecutor(maxConcurrent = 6)
 
-    override val auth: SupabaseAuth = HttpSupabaseAuth(config, authBaseUrl, sessionStore)
+    override val auth: SupabaseAuth = HttpSupabaseAuth(config, authBaseUrl, sessionStore) { clearCaches() }
     override val sessionFlow: StateFlow<SupabaseSession?> = sessionStore.session
 
+    fun clearCaches() {
+        cacheGeneration.incrementAndGet()
+        etagCache.clear()
+    }
+
     override fun from(table: String): SupabaseQueryBuilder =
-        HttpSupabaseQueryBuilder(baseUrl, table, config, sessionStore)
+        HttpSupabaseQueryBuilder(baseUrl, table, config, sessionStore, etagCache, cacheGeneration, getCoalescer, boundedExecutor)
 
     override suspend fun rpc(function: String, params: Map<String, Any>): SupabaseResponse =
+        boundedExecutor.runBounded {
         withContext(Dispatchers.IO) {
             val conn = URL("$baseUrl/rpc/$function").openConnection() as HttpURLConnection
             try {
@@ -144,16 +159,18 @@ class HttpSupabaseClient @Inject constructor(
                     "Bearer " + (sessionStore.session.value?.accessToken?.takeIf { it.isNotBlank() } ?: config.anonKey)
                 )
                 conn.setRequestProperty("Content-Type", "application/json")
+                conn.setRequestProperty("Accept-Encoding", "gzip")
                 conn.setRequestProperty("Prefer", "return=representation")
                 conn.connectTimeout = 15000
                 conn.readTimeout = 15000
                 conn.doOutput = true
-                val body = if (params.isEmpty()) "{}" else JSONObject(params).toString()
+                val body = if (params.isEmpty()) "{}" else toJsonObject(params).toString()
                 conn.outputStream.use { it.write(body.toByteArray(StandardCharsets.UTF_8)) }
                 readResponse(conn)
             } finally {
                 conn.disconnect()
             }
+        }
         }
 
     internal fun authHeaders(): Map<String, String> {
@@ -173,7 +190,8 @@ class HttpSupabaseClient @Inject constructor(
             return SupabaseResponse(null, e.message ?: e.javaClass.simpleName, -1)
         }
         val body = try {
-            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val raw = if (code in 200..299) conn.inputStream else conn.errorStream
+            val stream = if (raw != null && conn.contentEncoding?.contains("gzip", ignoreCase = true) == true) GZIPInputStream(raw) else raw
             stream?.use { it.readBytes() } ?: ByteArray(0)
         } catch (e: Exception) {
             return SupabaseResponse(null, e.message ?: e.javaClass.simpleName, code)
@@ -209,6 +227,20 @@ class HttpSupabaseClient @Inject constructor(
         }
     }
 
+    private fun toJsonValue(value: Any?): Any = when (value) {
+        null -> JSONObject.NULL
+        is Map<*, *> -> toJsonObject(value)
+        is Collection<*> -> JSONArray().apply { value.forEach { put(toJsonValue(it)) } }
+        is Array<*> -> JSONArray().apply { value.forEach { put(toJsonValue(it)) } }
+        else -> value
+    }
+
+    private fun toJsonObject(map: Map<*, *>): JSONObject = JSONObject().apply {
+        for ((k, v) in map) {
+            if (k != null) put(k.toString(), toJsonValue(v))
+        }
+    }
+
     private fun JSONObject.toMap(): Map<String, Any?> {
         val map = mutableMapOf<String, Any?>()
         val keys = keys()
@@ -224,7 +256,11 @@ private class HttpSupabaseQueryBuilder(
     private val baseUrl: String,
     private val table: String,
     private val config: SupabaseConfig,
-    private val sessionStore: SessionStore
+    private val sessionStore: SessionStore,
+    private val etagCache: ConcurrentHashMap<String, HttpSupabaseClient.EtagEntry>,
+    private val cacheGeneration: AtomicLong,
+    private val getCoalescer: InFlightCoalescer<String, SupabaseResponse>,
+    private val boundedExecutor: BoundedNetworkExecutor
 ) : SupabaseQueryBuilder {
 
     private var selectColumns: String = "*"
@@ -327,22 +363,50 @@ private class HttpSupabaseQueryBuilder(
         return params.joinToString("&")
     }
 
-    private suspend fun doGet(): SupabaseResponse = withContext(Dispatchers.IO) {
+    private suspend fun doGet(): SupabaseResponse {
         val fullUrl = "$baseUrl/$table?${buildQuery()}"
-        val conn = URL(fullUrl).openConnection() as HttpURLConnection
-        try {
-            conn.requestMethod = "GET"
-            conn.setRequestProperty("apikey", config.anonKey)
-            conn.setRequestProperty(
-                "Authorization",
-                "Bearer " + (sessionStore.session.value?.accessToken?.takeIf { it.isNotBlank() } ?: config.anonKey)
-            )
-            if (isSingle) conn.setRequestProperty("Accept", "application/vnd.pgrst.object+json")
-            conn.connectTimeout = 15000
-            conn.readTimeout = readTimeoutMillis
-            readResponse(conn)
-        } finally {
-            conn.disconnect()
+        val startGen = cacheGeneration.get()
+        val uidScope = sessionStore.session.value?.user?.id ?: "anon"
+        val cacheKey = "$uidScope|$fullUrl|$isSingle"
+        return getCoalescer.coalesce(cacheKey) {
+            boundedExecutor.runBounded {
+                withContext(Dispatchers.IO) {
+                    val conn = URL(fullUrl).openConnection() as HttpURLConnection
+                    try {
+                        conn.requestMethod = "GET"
+                        conn.setRequestProperty("apikey", config.anonKey)
+                        conn.setRequestProperty(
+                            "Authorization",
+                            "Bearer " + (sessionStore.session.value?.accessToken?.takeIf { it.isNotBlank() } ?: config.anonKey)
+                        )
+                        conn.setRequestProperty("Accept-Encoding", "gzip")
+                        etagCache[cacheKey]?.etag?.let { conn.setRequestProperty("If-None-Match", it) }
+                        if (isSingle) conn.setRequestProperty("Accept", "application/vnd.pgrst.object+json")
+                        conn.connectTimeout = 15000
+                        conn.readTimeout = readTimeoutMillis
+                        val code = try { conn.responseCode } catch (e: Exception) {
+                            return@withContext SupabaseResponse(null, e.message ?: e.javaClass.simpleName, -1)
+                        }
+                        if (code == HttpURLConnection.HTTP_NOT_MODIFIED) {
+                            etagCache[cacheKey]?.response?.let { return@withContext it }
+                        }
+                        val response = readResponse(conn, code)
+                        // Never repopulate cache if account switched or caches cleared while request was in flight
+                        if (response.isSuccess && cacheGeneration.get() == startGen &&
+                            (sessionStore.session.value?.user?.id ?: "anon") == uidScope
+                        ) {
+                            val etag = conn.getHeaderField("ETag")?.trim().orEmpty()
+                            if (etag.isNotBlank()) {
+                                if (etagCache.size > 128) etagCache.clear()
+                                etagCache[cacheKey] = HttpSupabaseClient.EtagEntry(etag, response)
+                            }
+                        }
+                        response
+                    } finally {
+                        conn.disconnect()
+                    }
+                }
+            }
         }
     }
 
@@ -400,14 +464,15 @@ private class HttpSupabaseQueryBuilder(
             }
         }
 
-    private fun readResponse(conn: HttpURLConnection): SupabaseResponse {
-        val code = try {
+    private fun readResponse(conn: HttpURLConnection, preReadCode: Int? = null): SupabaseResponse {
+        val code = preReadCode ?: try {
             conn.responseCode
         } catch (e: Exception) {
             return SupabaseResponse(null, e.message ?: e.javaClass.simpleName, -1)
         }
         val body = try {
-            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val raw = if (code in 200..299) conn.inputStream else conn.errorStream
+            val stream = if (raw != null && conn.contentEncoding?.contains("gzip", ignoreCase = true) == true) GZIPInputStream(raw) else raw
             stream?.use { it.readBytes() } ?: ByteArray(0)
         } catch (e: Exception) {
             return SupabaseResponse(null, e.message ?: e.javaClass.simpleName, code)
@@ -473,7 +538,8 @@ private class HttpSupabaseQueryBuilder(
 private class HttpSupabaseAuth(
     private val config: SupabaseConfig,
     private val authBaseUrl: String,
-    private val sessionStore: SessionStore
+    private val sessionStore: SessionStore,
+    private val onSessionCleared: () -> Unit = {}
 ) : SupabaseAuth {
 
     override suspend fun signInWithIdToken(provider: String, token: String): SupabaseSession? =
@@ -517,6 +583,7 @@ private class HttpSupabaseAuth(
             }
         }
         sessionStore.clear()
+        onSessionCleared()
     }
 
     override suspend fun refreshSession(refreshToken: String): Boolean =

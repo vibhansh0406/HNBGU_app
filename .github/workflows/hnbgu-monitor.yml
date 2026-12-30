@@ -8,7 +8,7 @@ on:
       - 'supabase/migrations/**'
       - '.github/workflows/hnbgu-monitor.yml'
   pull_request:
-    branches: [main]
+    branches: [main, perf/phase1-8-handover-integration]
     paths:
       - 'scripts/**'
       - '.github/workflows/hnbgu-monitor.yml'
@@ -117,6 +117,8 @@ jobs:
           # official page update is scanned as soon as the runner is free.
           CAMPUSONE_AUTOMATIC_MONITOR: ${{ github.event_name == 'schedule' || inputs.origin == 'supabase-cron' || inputs.origin == 'worker-sentinel' }}
           CAMPUSONE_MONITOR_REASON: ${{ inputs.reason }}
+          PUBLIC_CACHE_URL: ${{ vars.PUBLIC_CACHE_URL }}
+          CACHE_INVALIDATE_KEY: ${{ secrets.CACHE_INVALIDATE_KEY }}
         run: python scripts/hnbgu_monitor.py
       - name: Prune class status events and old monitor telemetry
         # Retention: Live Class Board events (90 days) and monitor telemetry

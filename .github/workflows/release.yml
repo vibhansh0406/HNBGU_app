@@ -147,13 +147,27 @@ jobs:
           GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
           GOOGLE_OAUTH_WEB_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_WEB_CLIENT_ID }}
           GOOGLE_OAUTH_CALLBACK_URL: ${{ secrets.GOOGLE_OAUTH_CALLBACK_URL }}
+          PUBLIC_CACHE_URL: ${{ vars.PUBLIC_CACHE_URL }}
+          COMPACT_SYNC_ENABLED: ${{ vars.COMPACT_SYNC_ENABLED }}
         run: |
+          # Default only for the verified production project; staging stays isolated.
+          if [ "$PUBLIC_CACHE_URL" = "disabled" ]; then
+            PUBLIC_CACHE_URL=""
+          elif [ -z "$PUBLIC_CACHE_URL" ] && [ "${SUPABASE_URL%/}" = "https://eorgwoncslexxzauziwi.supabase.co" ]; then
+            PUBLIC_CACHE_URL="https://campusone-public-cache-worker.vvibhansh.workers.dev"
+          fi
+          # Default compact reads on only for the verified production project.
+          if [ -z "$COMPACT_SYNC_ENABLED" ] && [ "${SUPABASE_URL%/}" = "https://eorgwoncslexxzauziwi.supabase.co" ]; then
+            COMPACT_SYNC_ENABLED=true
+          fi
           {
+            echo "compact.sync.enabled=$COMPACT_SYNC_ENABLED"
             echo "supabase.url=$SUPABASE_URL"
             echo "supabase.anon.key=$SUPABASE_ANON_KEY"
             echo "google.oauth.client_id=$GOOGLE_OAUTH_CLIENT_ID"
             echo "google.oauth.web_client_id=$GOOGLE_OAUTH_WEB_CLIENT_ID"
             echo "google.oauth.callback_url=$GOOGLE_OAUTH_CALLBACK_URL"
+            echo "public.cache.url=$PUBLIC_CACHE_URL"
           } > local.properties
 
       - name: Write google-services.json from secret

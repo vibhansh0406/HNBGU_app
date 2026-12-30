@@ -1,0 +1,69 @@
+{
+  "benchmarks": {
+    "attendance_legacy_select_star": {
+      "status": 200,
+      "wire_bytes": 58713,
+      "raw_bytes": 58713,
+      "p50_ms": 1.48,
+      "p95_ms": 3.12
+    },
+    "attendance_phase5_binary_snapshot": {
+      "status": 200,
+      "wire_bytes": 5279,
+      "raw_bytes": 5279,
+      "p50_ms": 1.51,
+      "p95_ms": 2.09
+    },
+    "reads_legacy_select": {
+      "status": 200,
+      "wire_bytes": 613,
+      "raw_bytes": 613,
+      "p50_ms": 0.87,
+      "p95_ms": 1.08
+    },
+    "reads_phase5_buckets_full": {
+      "status": 200,
+      "wire_bytes": 1649,
+      "raw_bytes": 1649,
+      "p50_ms": 1.19,
+      "p95_ms": 1.51
+    },
+    "reads_phase5_buckets_delta_noop": {
+      "status": 200,
+      "wire_bytes": 66,
+      "raw_bytes": 66,
+      "p50_ms": 1.07,
+      "p95_ms": 1.64
+    },
+    "profile_legacy_select_star": {
+      "status": 200,
+      "wire_bytes": 439,
+      "raw_bytes": 439,
+      "p50_ms": 0.95,
+      "p95_ms": 2.33
+    },
+    "profile_phase5_projected": {
+      "status": 200,
+      "wire_bytes": 285,
+      "raw_bytes": 285,
+      "p50_ms": 0.89,
+      "p95_ms": 1.32
+    },
+    "attendance_phase5_batch_5_write": {
+      "status": 200,
+      "wire_bytes": 14,
+      "raw_bytes": 14,
+      "p50_ms": 1.13,
+      "p95_ms": 1.5
+    }
+  },
+  "security_and_cross_device": {
+    "device1_mark_http": 200,
+    "device2_fetch_http": 200,
+    "device2_sees_read_notice": true,
+    "student2_fetch_http": 200,
+    "student2_cross_account_leak": false,
+    "anon_reads_rpc_http": 401,
+    "anon_attendance_rpc_http": 401
+  }
+}

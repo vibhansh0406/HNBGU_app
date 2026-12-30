@@ -36,9 +36,37 @@ serve(async (req) => {
 
     const userId = user.id;
 
-    // Parse request body. Bound every client-supplied field: this function
-    // writes with the service-role key, so nothing unbounded reaches the DB.
-    const body = await req.json().catch(() => ({}));
+    // Enforce suspended-account boundary even while an access token has not expired.
+    const { data: profileRow } = await supabase
+      .from("profiles")
+      .select("is_suspended")
+      .eq("id", userId)
+      .maybeSingle();
+    if (profileRow?.is_suspended === true) {
+      return new Response(JSON.stringify({ ok: false, error: "Account suspended" }), {
+        status: 403,
+        headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
+      });
+    }
+
+    // Bound request body size before parsing JSON (prevents memory abuse).
+    const rawBody = await req.text();
+    if (rawBody.length > 4096) {
+      return new Response(JSON.stringify({ ok: false, error: "Payload too large" }), {
+        status: 413,
+        headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
+      });
+    }
+    let body: Record<string, unknown> = {};
+    try {
+      const parsed = JSON.parse(rawBody || "{}");
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) body = parsed;
+    } catch {
+      return new Response(JSON.stringify({ ok: false, error: "Malformed JSON" }), {
+        status: 400,
+        headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
+      });
+    }
     const fcm_token = typeof body.fcm_token === "string" ? body.fcm_token.trim() : "";
     const device_platform =
       body.device_platform === "ios" || body.device_platform === "android"

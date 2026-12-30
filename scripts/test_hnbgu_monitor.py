@@ -1644,5 +1644,43 @@ class HnbguMonitorTests(unittest.TestCase):
         ))
         self.assertFalse(should_retry_private_pdf_attachment("", {"attachment_url": "", "attachment_type": "NONE"}))
 
+    def test_invalidate_public_cache_fail_soft_and_auth_header(self):
+        from unittest.mock import MagicMock
+        from hnbgu_monitor import invalidate_public_cache
+
+        session = MagicMock()
+        # Missing URL or secret -> no HTTP call
+        self.assertFalse(invalidate_public_cache("notices", cache_url="", invalidate_key="secret", session=session))
+        self.assertFalse(invalidate_public_cache("notices", cache_url="https://cache.example", invalidate_key="", session=session))
+        # Non-HTTPS -> rejected
+        self.assertFalse(invalidate_public_cache("notices", cache_url="http://cache.example", invalidate_key="secret", session=session))
+        # Unknown dataset -> rejected
+        self.assertFalse(invalidate_public_cache("users", cache_url="https://cache.example", invalidate_key="secret", session=session))
+        session.post.assert_not_called()
+
+        # Valid HTTPS call sends Bearer token and dataset query param
+        ok_resp = MagicMock(status_code=200)
+        session.post.return_value = ok_resp
+        self.assertTrue(
+            invalidate_public_cache(
+                "calendar",
+                cache_url="https://cache.example/",
+                invalidate_key="tok-unit-test",
+                session=session,
+            )
+        )
+        session.post.assert_called_once_with(
+            "https://cache.example/v1/public/invalidate",
+            params={"dataset": "calendar"},
+            headers={"Authorization": "Bearer tok-unit-test", "Accept": "application/json"},
+            timeout=10,
+        )
+
+        # HTTP error or network exception -> returns False without raising
+        session.post.return_value = MagicMock(status_code=503)
+        self.assertFalse(invalidate_public_cache("notices", cache_url="https://cache.example", invalidate_key="tok", session=session))
+        session.post.side_effect = RuntimeError("network down")
+        self.assertFalse(invalidate_public_cache("notices", cache_url="https://cache.example", invalidate_key="tok", session=session))
+
 if __name__ == "__main__":
     unittest.main()

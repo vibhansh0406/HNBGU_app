@@ -306,7 +306,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             // Debug builds carry versionCode 1; never gate them behind release updates.
-            val currentVersionCode = if (BuildConfig.DEBUG) Int.MAX_VALUE else BuildConfig.VERSION_CODE
+            val currentVersionCode = if (BuildConfig.DEBUG || BuildConfig.VERSION_NAME.matches(Regex("^1\\.1\\.6-ci\\.\\d+$"))) Int.MAX_VALUE else BuildConfig.VERSION_CODE
             val updateStatus = androidx.compose.runtime.remember(appConfig, currentVersionCode) {
                 UpdatePolicy.status(currentVersionCode, appConfig)
             }
@@ -382,6 +382,27 @@ class MainActivity : AppCompatActivity() {
         intent.action = null
 
         if (confirmationIntent != null) {
+            // Mitigate Intent Redirection (CWE-926) on exported MainActivity: only forward
+            // legitimate Android PackageInstaller confirmation intents without URI grant flags.
+            val grantFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
+                Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
+            val resolvedInfo = packageManager.resolveActivity(confirmationIntent, 0)
+            val activityInfo = resolvedInfo?.activityInfo
+            val resolvedPkg = activityInfo?.packageName.orEmpty()
+            val isSystemApp = ((activityInfo?.applicationInfo?.flags ?: 0) and
+                android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
+            val trustedInstallers = setOf(
+                "com.android.packageinstaller",
+                "com.google.android.packageinstaller",
+                "com.samsung.android.packageinstaller",
+                "com.miui.packageinstaller"
+            )
+            if (!isSystemApp || resolvedPkg !in trustedInstallers || (confirmationIntent.flags and grantFlags) != 0) {
+                android.util.Log.w("CampusOneUpdater", "Blocked unexpected nested installer intent")
+                return
+            }
             runCatching { startActivity(confirmationIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                 .onFailure { error ->
                     android.util.Log.e("CampusOneUpdater", "Could not open Android install confirmation", error)

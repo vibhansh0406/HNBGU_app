@@ -2,6 +2,7 @@ package `in`.campusone.app.data.remote
 
 import android.content.Context
 import android.util.Log
+import `in`.campusone.app.BuildConfig
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.OutputStream
 import java.net.HttpURLConnection
@@ -21,14 +22,64 @@ import javax.inject.Singleton
 class SupabaseSyncRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val supabaseClient: SupabaseClient,
-    private val authManager: AuthManager
+    private val authManager: AuthManager,
+    private val publicEdgeCache: PublicEdgeCacheClient
 ) : ClassStatusRemote {
 
     private val currentUserId: String?
         get() = authManager.currentUserId()
 
+    private val lastObservedUserId = java.util.concurrent.atomic.AtomicReference<String?>(null)
+
     /** Check if Supabase is configured and user is signed in. */
     fun isSyncedEnabled(): Boolean = currentUserId != null
+
+    /** Clears account-scoped sync caches on sign-out or account switch. */
+    fun clearAccountCaches() {
+        lastObservedUserId.set(null)
+        context.getSharedPreferences("notice_manifest_v1", Context.MODE_PRIVATE).edit().clear().apply()
+        context.getSharedPreferences("notice_read_cursor_v1", Context.MODE_PRIVATE).edit().clear().apply()
+        publicEdgeCache.clearCache()
+    }
+
+    private fun ensureAccountScope(uid: String) {
+        val previous = lastObservedUserId.getAndSet(uid)
+        if (previous != null && previous != uid) {
+            context.getSharedPreferences("notice_manifest_v1", Context.MODE_PRIVATE).edit().clear().apply()
+            context.getSharedPreferences("notice_read_cursor_v1", Context.MODE_PRIVATE).edit().clear().apply()
+            publicEdgeCache.clearCache()
+        }
+    }
+
+    /** Non-destructive edge-cached public notices read (never used alone to delete Room rows). */
+    suspend fun fetchPublicNoticesFromEdge(): Result<List<Map<String, Any>>> {
+        if (!publicEdgeCache.isConfigured()) {
+            return Result.failure(IllegalStateException("Public cache URL not configured"))
+        }
+        val uid = currentUserId
+        if (uid != null) ensureAccountScope(uid)
+        val rows = publicEdgeCache.fetchPublicNotices()
+            ?: return Result.failure(IllegalStateException("Public notice cache unavailable"))
+        if (uid != null && currentUserId != uid) {
+            return Result.failure(IllegalStateException("Session changed"))
+        }
+        return Result.success(PublicCachePolicy.dedupeByKey(rows, keyField = "id"))
+    }
+
+    /** Non-destructive edge-cached public academic calendar read (never replaces scoped origin). */
+    suspend fun fetchPublicCalendarFromEdge(): Result<List<Map<String, Any>>> {
+        if (!publicEdgeCache.isConfigured()) {
+            return Result.failure(IllegalStateException("Public cache URL not configured"))
+        }
+        val uid = currentUserId
+        if (uid != null) ensureAccountScope(uid)
+        val rows = publicEdgeCache.fetchPublicAcademicCalendar()
+            ?: return Result.failure(IllegalStateException("Public calendar cache unavailable"))
+        if (uid != null && currentUserId != uid) {
+            return Result.failure(IllegalStateException("Session changed"))
+        }
+        return Result.success(PublicCachePolicy.dedupeByKey(rows, keyField = "source_key"))
+    }
 
     private val downloadFailures = java.util.concurrent.atomic.AtomicInteger(0)
 
@@ -80,6 +131,37 @@ class SupabaseSyncRepository @Inject constructor(
             "attachment_type", "is_pinned", "author_uid", "author_name",
             "author_role", "created_at", "is_read"
         )
+        private const val NOTICE_READ_BUCKET_PAGE_SIZE = 16
+        private const val AUDIT_LOG_COLUMNS =
+            "id,actor_id,actor_email,action,target_type,target_id,detail,result,created_at"
+        private const val PROFILE_LIST_COLUMNS =
+            "id,full_name,email,role,college_id,college_name,course_id,course_name," +
+                "semester,section,moderator_scope,is_moderator_approved,verified_role," +
+                "is_suspended,onboarding_completed,created_at,updated_at"
+        private const val ASSIGNMENT_COLUMNS =
+            "id,section_key,subject_id,subject_tag,title,description,priority," +
+                "due_date_epoch_millis,due_date_formatted,reminder_enabled," +
+                "remind_1_day_before,remind_2_hours_before,is_completed," +
+                "is_shared_by_cr_or_teacher,is_added_to_personal_list,shared_source_id," +
+                "author_name,is_synced,created_at,updated_at,audience," +
+                "source_document_key,source_item_key,source_url,source_hash," +
+                "is_official,extraction_confidence"
+        private const val EXAM_COLUMNS =
+            "id,section_key,subject_id,subject_name,subject_code,exam_title," +
+                "exam_date_epoch_millis,exam_date_iso,exam_time_formatted," +
+                "exam_date_formatted,room_or_center,reminder_enabled," +
+                "published_by_cr_or_teacher,updated_at,audience,source_document_key," +
+                "source_item_key,source_url,source_hash,is_official,extraction_confidence"
+        private const val STUDY_RESOURCE_COLUMNS =
+            "id,section_key,subject_id,subject_name,semester,title,category,exam_year," +
+                "file_url,file_type,file_size_bytes,file_hash,uploader_uid,uploader_name," +
+                "show_uploader_name,upvotes,report_count,is_flagged,is_hidden," +
+                "is_approved_by_cr,upload_status,created_at,updated_at,audience,is_pinned"
+        private const val COMMUNITY_POST_COLUMNS =
+            "id,college_id,author_uid,author_name,author_role,category,title,body," +
+                "like_count,comment_count,report_count,is_hidden,created_at,updated_at"
+        private const val COMMUNITY_COMMENT_COLUMNS =
+            "id,post_id,author_uid,author_name,author_role,body,is_hidden,created_at"
     }
 
     /** Authoritative identity/permission snapshot returned by the database. */
@@ -134,7 +216,7 @@ class SupabaseSyncRepository @Inject constructor(
 
     suspend fun downloadProfile(uid: String): Map<String, Any>? {
         if (!isSyncedEnabled()) return null
-        val result = supabaseClient.from("profiles").select("*").eq("id", uid).execute()
+        val result = supabaseClient.from("profiles").select("id,full_name,email,role,college_id,college_name,course_id,course_name,semester,section,moderator_scope,is_moderator_approved,verified_role,is_suspended,onboarding_completed,updated_at").eq("id", uid).execute()
         return (result.data as? List<Map<String, Any>>)?.firstOrNull()
     }
 
@@ -267,7 +349,7 @@ class SupabaseSyncRepository @Inject constructor(
     suspend fun downloadAuditLogs(limit: Int = 200): List<Map<String, Any>> {
         if (!isSyncedEnabled()) return emptyList()
         val result = supabaseClient.from("audit_logs")
-            .select("*")
+            .select(AUDIT_LOG_COLUMNS)
             .order("created_at", ascending = false)
             .limit(limit)
             .execute()
@@ -525,7 +607,7 @@ class SupabaseSyncRepository @Inject constructor(
     suspend fun downloadAllProfiles(): List<Map<String, Any>> {
         if (!isSyncedEnabled()) return emptyList()
         val result = supabaseClient.from("profiles")
-            .select("*")
+            .select(PROFILE_LIST_COLUMNS)
             .order("updated_at", ascending = false)
             .limit(ADMIN_PAGE_LIMIT)
             .execute()
@@ -582,7 +664,7 @@ class SupabaseSyncRepository @Inject constructor(
     suspend fun downloadFlaggedResources(): List<Map<String, Any>> {
         if (!isSyncedEnabled()) return emptyList()
         val result = supabaseClient.from("study_resources")
-            .select("*")
+            .select(STUDY_RESOURCE_COLUMNS)
             .or("is_flagged.eq.true,report_count.gt.0")
             .order("report_count", ascending = false)
             .execute()
@@ -610,7 +692,7 @@ class SupabaseSyncRepository @Inject constructor(
     suspend fun downloadFlaggedCommunityPosts(): List<Map<String, Any>> {
         if (!isSyncedEnabled()) return emptyList()
         val result = supabaseClient.from("community_posts")
-            .select("*")
+            .select(COMMUNITY_POST_COLUMNS)
             .or("report_count.gt.0,is_hidden.eq.true")
             .order("report_count", ascending = false)
             .limit(ADMIN_PAGE_LIMIT)
@@ -656,7 +738,7 @@ class SupabaseSyncRepository @Inject constructor(
     suspend fun downloadNotices(sectionKey: String): Result<List<Map<String, Any>>> {
         if (!isSyncedEnabled()) return Result.success(emptyList())
         val result = supabaseClient.from("notices")
-            .select("*")
+            .select("id,section_key,title,body,attachment_url,attachment_type,is_pinned,is_hidden,category,priority,is_official,author_uid,author_name,author_role,created_at,audience,source_url,source_origin")
             .eq("section_key", sectionKey)
             .order("created_at", ascending = false)
             .execute()
@@ -675,6 +757,7 @@ class SupabaseSyncRepository @Inject constructor(
     suspend fun downloadSectionAndGlobalNotices(sectionKey: String): Result<List<Map<String, Any>>> {
         if (!isSyncedEnabled()) return Result.success(emptyList())
         val uid = currentUserId ?: return Result.failure(IllegalStateException("Session missing"))
+        ensureAccountScope(uid)
         val manifest = try {
             loadNoticeManifest(sectionKey, uid)
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -683,7 +766,8 @@ class SupabaseSyncRepository @Inject constructor(
             null // Missing RPC or unusable cache: recover from a complete RLS-filtered snapshot.
         }
         if (uid != currentUserId) return Result.failure(IllegalStateException("Session changed"))
-        if (manifest != null) return Result.success(manifest)
+        if (manifest != null) return Result.success(PublicCachePolicy.dedupeByKey(manifest, keyField = "id"))
+        // Full RLS fallback; never treat a public-only edge response as a complete snapshot.
         val result = supabaseClient.from("notices")
             .select("id,section_key,title,body,attachment_url,attachment_type,is_pinned,is_hidden,category,priority,is_official,author_uid,author_name,author_role,created_at,audience,source_url,source_origin")
             .or("section_key.eq.$sectionKey,section_key.eq.global")
@@ -691,11 +775,13 @@ class SupabaseSyncRepository @Inject constructor(
             .order("created_at", ascending = false)
             .limit(NOTICE_DOWNLOAD_LIMIT)
             .execute()
+        if (uid != currentUserId) return Result.failure(IllegalStateException("Session changed"))
         if (!result.isSuccess) {
             logFailure("notice download", result.error)
             return Result.failure(SyncHttpException(result.statusCode))
         }
-        return Result.success(result.data as? List<Map<String, Any>> ?: emptyList())
+        val originRows = result.data as? List<Map<String, Any>> ?: emptyList()
+        return Result.success(PublicCachePolicy.dedupeByKey(originRows, keyField = "id"))
     }
 
     // A cache entry can only be reused if the server still lists its exact digest.
@@ -704,8 +790,39 @@ class SupabaseSyncRepository @Inject constructor(
         withContext(Dispatchers.IO) {
             val cache = context.getSharedPreferences("notice_manifest_v1", Context.MODE_PRIVATE)
             val scope = "$uid:$section"
-            val old: Map<String, *> = if (cache.getString("scope", null) == scope) cache.all else emptyMap<String, Any>()
-            val known = old.keys.filter { it.length == 64 }.associateWith { true }
+            val scopeMatches = cache.getString("scope", null) == scope
+            val old: Map<String, *> = if (scopeMatches) cache.all else emptyMap<String, Any>()
+            val oldByFull = old.entries
+                .mapNotNull { (k, v) -> if (k.length == 64 && v is String) k to v else null }
+                .toMap()
+            val oldByPrefix = oldByFull.entries.associate { (k, v) -> k.take(16) to (k to v) }
+            val savedHash = if (scopeMatches) cache.getString("manifest_hash", null)?.takeIf { it.length == 64 } else null
+            val savedOrder = if (scopeMatches) {
+                runCatching {
+                    val arr = org.json.JSONArray(cache.getString("manifest_order", "[]"))
+                    (0 until arr.length()).map { arr.getString(it) }
+                }.getOrNull()
+            } else null
+
+            // The authenticated manifest always controls visibility, order and deletions.
+            // Only ask for edge references when the public Worker is configured.
+            val edgeResult = if (publicEdgeCache.isConfigured()) {
+                try {
+                    loadNoticeManifestV2(cache, scope, uid, section, oldByFull, oldByPrefix,
+                        savedHash, savedOrder, allowEdge = true)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
+            } else null
+            if (edgeResult != null) return@withContext edgeResult
+            val v2Result = loadNoticeManifestV2(cache, scope, uid, section, oldByFull,
+                oldByPrefix, savedHash, savedOrder)
+            if (v2Result != null) return@withContext v2Result
+
+            // Backward-compatible fallback: legacy 2-arg campusone_notice_manifest RPC
+            val known = oldByFull.keys.associateWith { true }
             val response = supabaseClient.rpc("campusone_notice_manifest",
                 mapOf("p_section" to section, "p_known" to known))
             if (!response.isSuccess) return@withContext null
@@ -714,25 +831,116 @@ class SupabaseSyncRepository @Inject constructor(
             val edit = cache.edit().clear().putString("scope", scope)
             val digest = java.security.MessageDigest.getInstance("SHA-256")
             val result = ArrayList<Map<String, Any>>(rows.length())
+            val orderArr = org.json.JSONArray()
             for (i in 0 until rows.length()) {
                 val row = rows.getJSONObject(i)
                 val key = row.getString("k")
-                val payload = if (row.has("v")) row.getString("v") else old[key] as? String
+                val payload = if (row.has("v")) row.getString("v") else oldByFull[key]
                 if (payload == null) return@withContext null
-                val hash = java.math.BigInteger(1, digest.digest(payload.toByteArray(Charsets.UTF_8)))
-                    .toString(16).padStart(64, '0')
+                val hash = sha256Hex(digest, payload)
                 if (hash != key) {
                     cache.edit().clear().apply()
                     return@withContext null
                 }
                 edit.putString(key, payload)
+                orderArr.put(key)
                 @Suppress("UNCHECKED_CAST")
                 result.add(noticeJson(org.json.JSONObject(payload)) as Map<String, Any>)
             }
             if (uid != currentUserId) return@withContext null
-            edit.apply()
+            edit.putString("manifest_order", orderArr.toString()).apply()
             result
         }
+
+    private suspend fun loadNoticeManifestV2(
+        cache: android.content.SharedPreferences,
+        scope: String,
+        uid: String,
+        section: String,
+        oldByFull: Map<String, String>,
+        oldByPrefix: Map<String, Pair<String, String>>,
+        savedHash: String?,
+        savedOrder: List<String>?,
+        allowEdge: Boolean = false
+    ): List<Map<String, Any>>? {
+        val knownPrefixes = oldByFull.keys.associate { it.take(16) to true }
+        val params = mutableMapOf<String, Any>(
+            "p_section" to section,
+            "p_known" to knownPrefixes
+        )
+        if (savedHash != null && savedOrder != null) {
+            params["p_manifest_hash"] = savedHash
+        }
+        val response = supabaseClient.rpc(if (allowEdge) "campusone_notice_manifest_v3" else "campusone_notice_manifest_v2", params)
+        if (!response.isSuccess) return null
+        val data = response.data as? Map<*, *> ?: return null
+        val serverHash = data["m"] as? String ?: return null
+        if (serverHash.length != 64) return null
+
+        if (data["unchanged"] == true) {
+            if (savedHash == null || savedHash != serverHash || savedOrder == null) return null
+            if (uid != currentUserId) return null
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+            if (sha256Hex(digest, savedOrder.joinToString(",")) != serverHash) return null
+            val cachedRows = ArrayList<Map<String, Any>>(savedOrder.size)
+            for (key in savedOrder) {
+                val payload = oldByFull[key] ?: return null
+                if (sha256Hex(digest, payload) != key) return null
+                @Suppress("UNCHECKED_CAST")
+                cachedRows.add(noticeJson(org.json.JSONObject(payload)) as Map<String, Any>)
+            }
+            return cachedRows
+        }
+
+        val rows = data["rows"] as? org.json.JSONArray ?: return null
+        val edit = cache.edit().clear().putString("scope", scope).putString("manifest_hash", serverHash)
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        val result = ArrayList<Map<String, Any>>(rows.length())
+        val orderArr = org.json.JSONArray()
+        var edgeById: Map<String, Map<String, Any>>? = null
+        val orderedKeys = ArrayList<String>(rows.length())
+        for (i in 0 until rows.length()) {
+            val item = rows.get(i)
+            val pair: Pair<String, String> = when (item) {
+                is String -> oldByPrefix[item] ?: return null
+                is org.json.JSONObject -> {
+                    val key = item.getString("k")
+                    val payload = if (allowEdge && item.has("edge_id")) {
+                        if (edgeById == null) {
+                            val edgeRows = fetchPublicNoticesFromEdge().getOrNull() ?: return null
+                            if (uid != currentUserId) return null
+                            edgeById = edgeRows.associateBy { it["id"].toString() }
+                        }
+                        val edge = edgeById?.get(item.getString("edge_id")) ?: return null
+                        VerifiedEdgeNoticePayload.hydrate(
+                            item.getString("head"), item.getString("tail"), edge["title"], edge["body"], key
+                        ) ?: return null
+                    } else item.optString("v", "").takeIf { item.has("v") } ?: oldByFull[key] ?: return null
+                    key to payload
+                }
+                else -> return null
+            }
+            val (key, payload) = pair
+            if (sha256Hex(digest, payload) != key) {
+                cache.edit().clear().apply()
+                return null
+            }
+            edit.putString(key, payload)
+            orderArr.put(key)
+            orderedKeys.add(key)
+            @Suppress("UNCHECKED_CAST")
+            result.add(noticeJson(org.json.JSONObject(payload)) as Map<String, Any>)
+        }
+        if (uid != currentUserId || sha256Hex(digest, orderedKeys.joinToString(",")) != serverHash) return null
+        edit.putString("manifest_order", orderArr.toString()).apply()
+        return result
+    }
+
+    private fun sha256Hex(digest: java.security.MessageDigest, payload: String): String {
+        digest.reset()
+        return java.math.BigInteger(1, digest.digest(payload.toByteArray(Charsets.UTF_8)))
+            .toString(16).padStart(64, '0')
+    }
 
     private fun noticeJson(value: Any?): Any? = when (value) {
         null, org.json.JSONObject.NULL -> null
@@ -744,7 +952,7 @@ class SupabaseSyncRepository @Inject constructor(
     suspend fun downloadAttendanceLogs(uid: String): List<Map<String, Any>> {
         if (!isSyncedEnabled()) return emptyList()
         val result = supabaseClient.from("attendance_logs")
-            .select("*")
+            .select("id,subject_id,date_iso,status,note,updated_at")
             .eq("user_id", uid)
             .execute()
         return result.data as? List<Map<String, Any>> ?: emptyList()
@@ -759,15 +967,63 @@ class SupabaseSyncRepository @Inject constructor(
      */
     suspend fun downloadAcademicCalendarEvents(): Result<List<Map<String, Any>>> {
         if (!isSyncedEnabled()) return Result.success(emptyList())
+        val uid = currentUserId ?: return Result.failure(IllegalStateException("Session missing"))
+        ensureAccountScope(uid)
+        if (publicEdgeCache.isConfigured()) {
+            val hydrated = try {
+                loadCalendarEdgeManifest(uid)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            if (uid != currentUserId) return Result.failure(IllegalStateException("Session changed"))
+            if (hydrated != null) return Result.success(PublicCachePolicy.dedupeByKey(hydrated, keyField = "source_key"))
+        }
+        // Complete authenticated origin on any failed validation or old server.
         val result = supabaseClient.from("academic_calendar_events")
-            .select("*")
+            .select("id,source_key,source_document_key,title,description,event_date,event_type,course_code,course_name,semester,audience,source_url,source_page_url,confidence,is_official,updated_at")
             .order("event_date", ascending = true)
             .execute()
+        if (uid != currentUserId) return Result.failure(IllegalStateException("Session changed"))
         if (!result.isSuccess) {
             logFailure("academic calendar download", result.error)
             return Result.failure(IllegalStateException(safeError(result.error)))
         }
-        return Result.success(result.data as? List<Map<String, Any>> ?: emptyList())
+        val originRows = result.data as? List<Map<String, Any>> ?: emptyList()
+        return Result.success(PublicCachePolicy.dedupeByKey(originRows, keyField = "source_key"))
+    }
+
+    private suspend fun loadCalendarEdgeManifest(uid: String): List<Map<String, Any>>? {
+        val response = supabaseClient.rpc("campusone_calendar_edge_manifest", emptyMap())
+        if (!response.isSuccess) return null
+        val data = response.data as? Map<*, *> ?: return null
+        val rows = data["rows"] as? org.json.JSONArray ?: return null
+        val manifestHash = data["m"] as? String ?: return null
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        val result = ArrayList<Map<String, Any>>(rows.length())
+        val keys = ArrayList<String>(rows.length())
+        var edgeById: Map<String, Map<String, Any>>? = null
+        for (i in 0 until rows.length()) {
+            val item = rows.getJSONObject(i)
+            val key = item.getString("k")
+            val payload = if (item.has("edge_id")) {
+                if (edgeById == null) {
+                    val edgeRows = fetchPublicCalendarFromEdge().getOrNull() ?: return null
+                    if (uid != currentUserId) return null
+                    edgeById = edgeRows.associateBy { it["id"].toString() }
+                }
+                val edge = edgeById?.get(item.getString("edge_id")) ?: return null
+                VerifiedEdgeNoticePayload.hydrate(item.getString("head"), item.getString("tail"),
+                    edge["title"], edge["description"], key, secondField = "description") ?: return null
+            } else item.getString("v")
+            if (sha256Hex(digest, payload) != key) return null
+            keys.add(key)
+            @Suppress("UNCHECKED_CAST")
+            result.add(noticeJson(org.json.JSONObject(payload)) as Map<String, Any>)
+        }
+        if (uid != currentUserId || sha256Hex(digest, keys.joinToString(",")) != manifestHash) return null
+        return result
     }
 
     /**
@@ -806,7 +1062,7 @@ class SupabaseSyncRepository @Inject constructor(
         // Broadly targeted schedules are stored under section_key=global.
         // RLS still restricts each row to profiles matching its audience JSON.
         val broad = supabaseClient.from("timetable_slots")
-            .select("*")
+            .select("id,section_key,subject_id,subject_name,subject_code,room_number,day_of_week,start_time,end_time,is_elective,course_code,course_name,semester,section,audience")
             .eq("section_key", "global")
             .order("day_of_week", ascending = true)
             .order("start_time", ascending = true)
@@ -829,7 +1085,7 @@ class SupabaseSyncRepository @Inject constructor(
         section: String
     ): SupabaseResponse =
         supabaseClient.from("timetable_slots")
-            .select("*")
+            .select("id,section_key,subject_id,subject_name,subject_code,room_number,day_of_week,start_time,end_time,is_elective,course_code,course_name,semester,section,audience")
             .eq(column, value)
             .eq("semester", semester)
             .eq("section", section.uppercase())
@@ -938,7 +1194,7 @@ class SupabaseSyncRepository @Inject constructor(
     suspend fun downloadAssignments(sectionKey: String): List<Map<String, Any>> {
         if (!isSyncedEnabled()) return emptyList()
         val result = supabaseClient.from("assignments")
-            .select("*")
+            .select(ASSIGNMENT_COLUMNS)
             .or("section_key.eq.$sectionKey,section_key.eq.global")
             .order("due_date_epoch_millis", ascending = true)
             .execute()
@@ -959,7 +1215,7 @@ class SupabaseSyncRepository @Inject constructor(
     suspend fun downloadExams(sectionKey: String): List<Map<String, Any>> {
         if (!isSyncedEnabled()) return emptyList()
         val result = supabaseClient.from("exams")
-            .select("*")
+            .select(EXAM_COLUMNS)
             .or("section_key.eq.$sectionKey,section_key.eq.global")
             .order("exam_date_epoch_millis", ascending = true)
             .execute()
@@ -1000,7 +1256,7 @@ class SupabaseSyncRepository @Inject constructor(
     suspend fun downloadStudyResources(sectionKey: String): List<Map<String, Any>> {
         if (!isSyncedEnabled()) return emptyList()
         val result = supabaseClient.from("study_resources")
-            .select("*")
+            .select(STUDY_RESOURCE_COLUMNS)
             .eq("section_key", sectionKey)
             .order("created_at", ascending = false)
             .execute()
@@ -1247,7 +1503,7 @@ class SupabaseSyncRepository @Inject constructor(
     ): List<Map<String, Any>> {
         if (!isSyncedEnabled()) return emptyList()
         var query = supabaseClient.from("community_posts")
-            .select("*")
+            .select(COMMUNITY_POST_COLUMNS)
             .eq("college_id", collegeId)
         if (category != null) query = query.eq("category", category)
         if (beforeCreatedAt != null) query = query.lt("created_at", beforeCreatedAt)
@@ -1262,7 +1518,7 @@ class SupabaseSyncRepository @Inject constructor(
     suspend fun downloadCommunityPost(postId: String): Map<String, Any>? {
         if (!isSyncedEnabled()) return null
         val result = supabaseClient.from("community_posts")
-            .select("*")
+            .select(COMMUNITY_POST_COLUMNS)
             .eq("id", postId)
             .limit(1)
             .execute()
@@ -1272,7 +1528,7 @@ class SupabaseSyncRepository @Inject constructor(
     suspend fun downloadCommunityComments(postId: String, limit: Int = 100): List<Map<String, Any>> {
         if (!isSyncedEnabled()) return emptyList()
         val result = supabaseClient.from("community_comments")
-            .select("*")
+            .select(COMMUNITY_COMMENT_COLUMNS)
             .eq("post_id", postId)
             .order("created_at", ascending = true)
             .limit(limit)
@@ -1284,7 +1540,7 @@ class SupabaseSyncRepository @Inject constructor(
     suspend fun downloadCommunityComment(commentId: String): Map<String, Any>? {
         if (!isSyncedEnabled()) return null
         val result = supabaseClient.from("community_comments")
-            .select("*")
+            .select(COMMUNITY_COMMENT_COLUMNS)
             .eq("id", commentId)
             .limit(1)
             .execute()
@@ -1369,6 +1625,28 @@ class SupabaseSyncRepository @Inject constructor(
         if (!isSyncedEnabled() || uid != currentUserId) {
             return Result.failure(IllegalStateException("Notice read-state requires the active signed-in user"))
         }
+        if (BuildConfig.COMPACT_SYNC_ENABLED) {
+            val response = try {
+                supabaseClient.rpc("campusone_get_compatible_notice_reads")
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+            if (currentUserId != uid) return Result.failure(IllegalStateException("Account changed"))
+            val payload = response?.data as? Map<*, *>
+            val compactIds = payload?.get("ids") as? org.json.JSONArray
+            if (response?.isSuccess == true && payload?.get("ready") == true && compactIds != null) {
+                val parsed = linkedSetOf<String>()
+                for (index in 0 until compactIds.length()) {
+                    val id = compactIds.opt(index) as? String ?: break
+                    if (id.isBlank()) break
+                    parsed.add(id)
+                }
+                if (parsed.size == compactIds.length()) return Result.success(parsed)
+            }
+            // Any missing RPC, parity drift or malformed result uses legacy receipts.
+        }
         val ids = linkedSetOf<String>()
         var before: String? = null
         while (true) {
@@ -1398,6 +1676,7 @@ class SupabaseSyncRepository @Inject constructor(
         if (!isSyncedEnabled() || uid != currentUserId) return false
         val ids = noticeIds.map(String::trim).filter(String::isNotBlank).distinct()
         if (ids.isEmpty()) return true
+        // Legacy receipt triggers atomically mirror buckets and update the inbox.
         val rows = ids.map { id -> mapOf<String, Any>("notice_id" to id, "user_id" to uid) }
         val result = supabaseClient.from("notice_reads").upsert(
             rows,
@@ -1423,7 +1702,7 @@ class SupabaseSyncRepository @Inject constructor(
     suspend fun downloadNotifications(uid: String, limit: Int = 500): List<Map<String, Any>> {
         check(isSyncedEnabled() && uid == currentUserId) { "Notification account unavailable" }
         val result = supabaseClient.from("notifications")
-            .select("*")
+            .select("id,user_id,type,title,body,target_type,target_id,is_read,created_at")
             .eq("user_id", uid)
             .gte("created_at", System.currentTimeMillis() - NOTICE_HISTORY_DAYS * HISTORY_DAY_MILLIS)
             .order("created_at", ascending = false)
