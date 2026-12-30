@@ -1527,4 +1527,7 @@
     <string name="att_new_subject">New subject</string>
     <string name="att_unmarked">Not marked</string>
     <string name="att_no_day_logs">No attendance recorded for this day.</string>
+    <string name="profile_removal_title">Remove profile?</string>
+    <string name="profile_removal_body">Remove the campus profile for %1$s? Their sign-in account and local device data will remain.</string>
+    <string name="profile_remove_action">Remove</string>
 </resources>

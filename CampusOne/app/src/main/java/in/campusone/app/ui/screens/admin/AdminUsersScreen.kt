@@ -178,21 +178,16 @@ fun AdminUsersScreen(
     if (removalTarget != null) {
         AlertDialog(
             onDismissRequest = { removeUid = null },
-            title = { Text("Remove user?") },
-            text = {
-                Text(
-                    "This deletes ${removalTarget.name.ifBlank { removalTarget.email }} from the campus database. " +
-                        "Their app data stays on their device until they sign out."
-                )
-            },
+            title = { Text(stringResource(R.string.profile_removal_title)) },
+            text = { Text(stringResource(R.string.profile_removal_body, removalTarget.name.ifBlank { removalTarget.email })) },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.removeUser(removalTarget.uid)
                     removeUid = null
-                }) { Text("Remove") }
+                }) { Text(stringResource(R.string.profile_remove_action)) }
             },
             dismissButton = {
-                TextButton(onClick = { removeUid = null }) { Text("Cancel") }
+                TextButton(onClick = { removeUid = null }) { Text(stringResource(R.string.action_cancel)) }
             }
         )
     }

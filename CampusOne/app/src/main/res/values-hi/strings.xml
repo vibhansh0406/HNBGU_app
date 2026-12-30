@@ -1510,4 +1510,7 @@
     <string name="att_new_subject">नया विषय</string>
     <string name="att_unmarked">दर्ज नहीं</string>
     <string name="att_no_day_logs">इस दिन की उपस्थिति दर्ज नहीं है।</string>
+    <string name="profile_removal_title">प्रोफ़ाइल हटाएँ?</string>
+    <string name="profile_removal_body">%1$s की कैंपस प्रोफ़ाइल हटाएँ? साइन-इन खाता और डिवाइस पर मौजूद डेटा सुरक्षित रहेंगे।</string>
+    <string name="profile_remove_action">हटाएँ</string>
 </resources>

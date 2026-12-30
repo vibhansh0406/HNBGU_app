@@ -468,7 +468,7 @@ class CoreCampusRepository @Inject constructor(
         if (remoteLogs.isEmpty()) return
         val queuedDeletes = prefs.pendingAttendanceDeletes()
         val entities = remoteLogs.mapNotNull { map ->
-            val id = map["id"] as? String ?: return@mapNotNull null
+            val id = (map["id"] as? String)?.removePrefix("$uid:") ?: return@mapNotNull null
             if (id in queuedDeletes) return@mapNotNull null
             val subjectId = map["subject_id"] as? String ?: return@mapNotNull null
             val dateIso = map["date_iso"] as? String ?: return@mapNotNull null
@@ -636,9 +636,11 @@ class CoreCampusRepository @Inject constructor(
     private suspend fun flushPendingAttendanceDeletesLocked(strict: Boolean) {
         try {
             val pending = prefs.pendingAttendanceDeletes().toList()
-            if (pending.isEmpty() || cloudAttendanceUserId() == null) return
+            val uid = cloudAttendanceUserId() ?: return
+            if (pending.isEmpty()) return
             pending.chunked(50).forEach { chunk ->
-                val response = supabaseClient.from("attendance_logs").inArray("id", chunk).delete()
+                val response = supabaseClient.from("attendance_logs").eq("user_id", uid)
+                    .inArray("id", chunk.flatMap { listOf(it, "$uid:$it") }).delete()
                 if (response.isSuccess) prefs.removePendingAttendanceDeletes(chunk)
                 else if (strict) throw SyncHttpException(response.statusCode)
             }
@@ -674,7 +676,7 @@ class CoreCampusRepository @Inject constructor(
             val response = supabaseClient.from("attendance_logs").upsert(
                 owned.map { log ->
                     mapOf<String, Any>(
-                        "id" to log.id,
+                        "id" to "$uid:${log.id}",
                         "user_id" to uid,
                         "subject_id" to log.subjectId,
                         "date_iso" to log.dateIso,

@@ -1289,7 +1289,13 @@ class AdminViewModel @Inject constructor(
             val result = repository.removeUser(uid)
             if (result.success) {
                 _uiState.update { state -> state.copy(users = state.users.filterNot { it.uid == uid }) }
-                _messages.emit("User removed")
+                val refreshed = runCatching { repository.loadAllUsers() }.getOrNull()
+                if (refreshed != null) _uiState.update { it.copy(users = refreshed) }
+                _messages.emit(when {
+                    refreshed == null -> "Profile removed. Refresh to reload the directory."
+                    refreshed.any { it.uid == uid } -> "Profile still listed. Refresh and check the account."
+                    else -> "Profile removed"
+                })
                 loadAuditLogs()
             } else {
                 _messages.emit(result.message)
