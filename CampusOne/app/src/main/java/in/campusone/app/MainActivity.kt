@@ -460,7 +460,6 @@ fun CampusOneRoot(
     isSigningIn: Boolean,
     coreViewModel: CoreViewModel = hiltViewModel(),
     studyCampusViewModel: StudyAndCampusViewModel = hiltViewModel(),
-    adminViewModel: `in`.campusone.app.ui.viewmodel.AdminViewModel = hiltViewModel(),
     communityViewModel: CommunityViewModel = hiltViewModel(),
     pendingNotificationTarget: Pair<String, String>? = null,
     onNotificationConsumed: () -> Unit = {},
@@ -511,9 +510,6 @@ fun CampusOneRoot(
         studyCampusViewModel.statusMessages.collect { msg ->
             snackbarHostState.showSnackbar(msg)
         }
-    }
-    LaunchedEffect(adminViewModel) {
-        adminViewModel.messages.collect { msg -> snackbarHostState.showSnackbar(msg) }
     }
 
     var fromSetup by rememberSaveable { mutableStateOf(false) }
@@ -844,7 +840,7 @@ fun CampusOneRoot(
                                 deepLink = pendingMoreScreen,
                                 onDeepLinkConsumed = { pendingMoreScreen = null },
                                 communityViewModel = communityViewModel,
-                                adminViewModel = adminViewModel,
+                                onAdminMessage = { message -> snackbarHostState.showSnackbar(message) },
                                 coreViewModel = coreViewModel,
                                 onNotificationNavigate = ::openNotification,
                                 focusAssignmentId = pendingAssignmentId,

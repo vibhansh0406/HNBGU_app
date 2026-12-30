@@ -160,7 +160,7 @@ fun CampusEventEditorDialog(
                 C1TextField(value = venue, onValueChange = { venue = it }, label = stringResource(R.string.campus_field_venue), enabled = !saving)
                 C1TextField(value = date, onValueChange = { date = it }, label = stringResource(R.string.campus_event_datetime_ist),
                     isError = date.isNotBlank() && epoch == null, enabled = !saving)
-                C1TextField(value = category, onValueChange = { category = it }, label = stringResource(R.string.adm_field_category_event), enabled = !saving)
+                CampusCategorySelector(value = category, onChange = { category = it }, enabled = !saving)
                 AudienceTargetingSelector(value = audience, onValueChange = { if (!saving) audience = it },
                     modifier = Modifier.fillMaxWidth(), lockedCampus = null, lockedCourseId = null)
                 if (failed) Text(stringResource(R.string.campus_mutation_failed), color = MaterialTheme.colorScheme.error)
@@ -186,4 +186,23 @@ fun CampusEventEditorDialog(
         },
         dismissButton = { TextButton(enabled = !saving, onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } }
     )
+}
+
+@Composable
+fun CampusCategorySelector(value: String, onChange: (String) -> Unit, enabled: Boolean = true) {
+    val categories = listOf("TECH" to R.string.campus_category_tech, "CULTURAL" to R.string.campus_category_cultural,
+        "SPORTS" to R.string.campus_category_sports, "LITERARY" to R.string.campus_category_literary,
+        "SOCIAL" to R.string.campus_category_social, "WORKSHOP" to R.string.campus_category_workshop,
+        "OTHER" to R.string.campus_category_other)
+    var expanded by remember { mutableStateOf(false) }
+    Text(stringResource(R.string.adm_field_category_event), style = MaterialTheme.typography.labelLarge)
+    OutlinedButton(onClick = { expanded = true }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+        val label = categories.firstOrNull { it.first == value }?.second
+        Text(if (label != null) stringResource(label) else value)
+    }
+    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        categories.forEach { (key, label) ->
+            DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = { onChange(key); expanded = false })
+        }
+    }
 }

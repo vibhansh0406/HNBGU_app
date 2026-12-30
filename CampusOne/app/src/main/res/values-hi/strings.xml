@@ -1462,4 +1462,5 @@
     <string name="campus_saving">सहेज रहे हैं…</string>
     <string name="campus_linked_content_unavailable">यह सामग्री अब उपलब्ध नहीं है।</string>
     <string name="campus_rsvp_not_going_count">नहीं जा रहे %1$d</string>
+    <string name="campus_category_workshop">कार्यशाला</string>
 </resources>

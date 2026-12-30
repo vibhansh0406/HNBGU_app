@@ -873,11 +873,16 @@ fun MoreHubScreen(
     coreViewModel: CoreViewModel = hiltViewModel(),
     onNotificationNavigate: (targetType: String, targetId: String) -> Unit = { _, _ -> },
     focusAssignmentId: String? = null,
-    onFocusAssignmentConsumed: () -> Unit = {}
+    onFocusAssignmentConsumed: () -> Unit = {},
+    onAdminMessage: suspend (String) -> Unit = {}
 ) {
     var activeScreen by rememberSaveable { mutableStateOf(MoreSubScreen.HUB) }
     val onNavigate = { screen: MoreSubScreen -> activeScreen = screen }
     val destinations = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    val latestAdminMessage by androidx.compose.runtime.rememberUpdatedState(onAdminMessage)
+    LaunchedEffect(adminViewModel) {
+        adminViewModel.messages.collect { latestAdminMessage(it) }
+    }
     LaunchedEffect(deepLink) {
         if (deepLink != null) {
             activeScreen = deepLink

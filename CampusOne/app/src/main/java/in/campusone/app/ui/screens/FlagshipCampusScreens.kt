@@ -232,6 +232,7 @@ private fun categoryName(raw: String): String = when (raw.uppercase()) {
     "LITERARY" -> stringResource(R.string.campus_category_literary)
     "SOCIAL" -> stringResource(R.string.campus_category_social)
     "OTHER" -> stringResource(R.string.campus_category_other)
+    "WORKSHOP" -> stringResource(R.string.campus_category_workshop)
     else -> raw.lowercase().replaceFirstChar { it.uppercase() }
 }
 
@@ -434,6 +435,7 @@ fun FlagshipEventsAndClubsScreen(
                     "SPORTS" to stringResource(R.string.campus_category_sports),
                     "LITERARY" to stringResource(R.string.campus_category_literary),
                     "SOCIAL" to stringResource(R.string.campus_category_social),
+                    "WORKSHOP" to stringResource(R.string.campus_category_workshop),
                     "OTHER" to stringResource(R.string.campus_category_other)
                 ),
                 category

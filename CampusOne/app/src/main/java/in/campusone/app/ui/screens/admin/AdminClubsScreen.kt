@@ -117,7 +117,7 @@ fun ClubEditorDialog(initial: ClubEntity, isEditing: Boolean, viewModel: AdminVi
                 Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                     C1TextField(value = club.name, onValueChange = { draft = club.copy(name = it) }, label = stringResource(R.string.adm_club_name), singleLine = true)
-                    C1TextField(value = club.category, onValueChange = { draft = club.copy(category = it) }, label = stringResource(R.string.adm_club_category), singleLine = true)
+                    CampusCategorySelector(value = club.category, onChange = { draft = club.copy(category = it) }, enabled = !saving)
                     C1TextField(value = club.description, onValueChange = { draft = club.copy(description = it) }, label = stringResource(R.string.campus_field_description), singleLine = false)
                     C1TextField(value = club.contactEmail, onValueChange = { draft = club.copy(contactEmail = it) }, label = stringResource(R.string.adm_club_email), singleLine = true)
                     if (failed) Text(stringResource(R.string.campus_mutation_failed), color = MaterialTheme.colorScheme.error)

@@ -1479,4 +1479,5 @@
     <string name="campus_saving">Saving…</string>
     <string name="campus_linked_content_unavailable">This content is no longer available.</string>
     <string name="campus_rsvp_not_going_count">Not going %1$d</string>
+    <string name="campus_category_workshop">Workshop</string>
 </resources>
