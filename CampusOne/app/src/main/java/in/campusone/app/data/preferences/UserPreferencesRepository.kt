@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
+import `in`.campusone.app.domain.model.RegistrationDraft
 import `in`.campusone.app.domain.model.UserProfile
 import `in`.campusone.app.domain.model.UserRole
 import kotlinx.coroutines.flow.Flow
@@ -41,6 +42,7 @@ class UserPreferencesRepository @Inject constructor(
 
     private object Keys {
         val IS_ONBOARDED = booleanPreferencesKey("is_onboarded")
+        val REGISTRATION_DRAFT = stringPreferencesKey("registration_draft")
         val INTRO_SEEN = booleanPreferencesKey("intro_seen")
         val USER_PROFILE_JSON = stringPreferencesKey("user_profile_json")
         val NIGHT_MODE = booleanPreferencesKey("night_mode")
@@ -100,12 +102,26 @@ class UserPreferencesRepository @Inject constructor(
      */
     suspend fun clearUserScoped() {
         context.dataStore.edit { prefs ->
+            prefs.remove(Keys.REGISTRATION_DRAFT)
             prefs.remove(Keys.IS_ONBOARDED)
             prefs.remove(Keys.USER_PROFILE_JSON)
             prefs.remove(Keys.SAVED_NOTICE_IDS)
             prefs.remove(Keys.PENDING_ATTENDANCE_DELETES)
             prefs.remove(Keys.LAST_TIMETABLE_SYNC)
             prefs.remove(Keys.LAST_NOTICE_SYNC)
+        }
+    }
+
+    val registrationDraft: Flow<RegistrationDraft> = context.dataStore.data.map { prefs ->
+        prefs[Keys.REGISTRATION_DRAFT]?.let {
+            runCatching { json.decodeFromString<RegistrationDraft>(it) }.getOrNull()
+        } ?: RegistrationDraft()
+    }
+
+    suspend fun saveRegistrationDraft(draft: RegistrationDraft) {
+        context.dataStore.edit { prefs ->
+            if (draft == RegistrationDraft()) prefs.remove(Keys.REGISTRATION_DRAFT)
+            else prefs[Keys.REGISTRATION_DRAFT] = json.encodeToString(draft)
         }
     }
 

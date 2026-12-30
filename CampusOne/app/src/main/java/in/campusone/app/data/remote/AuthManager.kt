@@ -10,6 +10,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.tasks.await
 import kotlin.Result
 
 @Singleton
@@ -67,6 +68,11 @@ class AuthManager @Inject constructor(
     /** Sign out from Supabase. */
     suspend fun signOut(): Result<Unit> {
         return try {
+            // Clear Google's cached selection before exposing signed-out UI.
+            // This does not revoke Google consent and permits account switching.
+            kotlinx.coroutines.withTimeoutOrNull(3_000L) {
+                runCatching { googleSignInClient.signOut().await() }
+            }
             supabaseClient.auth.signOut()
             Result.success(Unit)
         } catch (e: Exception) {
@@ -102,6 +108,7 @@ class AuthManager @Inject constructor(
         role: String = "STUDENT"
     ): Result<Unit> {
         return try {
+            if (currentUserId() != uid) return Result.failure(IllegalStateException("Account changed"))
             // The row is created through a SECURITY DEFINER function so the
             // server decides the role; the client value is only a hint.
             val response = supabaseClient.rpc(

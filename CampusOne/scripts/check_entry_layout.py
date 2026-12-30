@@ -37,7 +37,7 @@ def tree_snapshot():
 
 def find_switch(locale, mode):
     switch = label(locale, f"river_{mode}_mode")
-    sign_in = label(locale, "sign_in_google")
+    sign_in = label(locale, "registration_existing_google")
     last = "no hierarchy"
     # Never sign in, dismiss consent or interact with another app.
     for attempt in range(9):
@@ -54,6 +54,7 @@ def find_switch(locale, mode):
         # Labels can sit on children of the clickable semantic node. Do not rely on
         # the platform combining them, or assume that all devices use the same script.
         has_google = "entry_google" in tags or sign_in in captions
+        has_setup = "entry_setup" in tags or label(locale, "registration_start") in captions or label(locale, "registration_resume") in captions
         has_mode = f"entry_{mode}" in tags or switch in captions
         packages = {n.get("package", "") for n in tree.iter("node")}
         last = f"{packages} nodes={len(nodes)} google={has_google} mode={has_mode} label={switch in captions}"
@@ -62,7 +63,7 @@ def find_switch(locale, mode):
             shell("input", "keyevent", "KEYCODE_WAKEUP")
             shell("wm", "dismiss-keyguard")
             shell("am", "start", "-W", "-n", APP + "/.MainActivity")
-        if not (has_google and has_mode):
+        if not (has_google and has_mode and has_setup):
             continue
         if locale.startswith("hi") and not re.search(r"[\u0900-\u097f]", captions):
             last += " missing Hindi labels"
@@ -91,6 +92,68 @@ def capture(name, size):
         raise AssertionError(f"Unexpected display for {name} {width}x{height}")
     (OUT / f"{name}.png").write_bytes(image)
     print(f"PASS {name} {width}x{height}")
+
+
+def tap_tag(tag):
+    for _ in range(8):
+        time.sleep(0.7)
+        try:
+            nodes = tree_snapshot().iter("node")
+            for node in nodes:
+                if node.get("package") != APP or node.get("resource-id", "").split("/")[-1] != tag:
+                    continue
+                if node.get("enabled") != "true":
+                    continue
+                x1, y1, x2, y2 = map(int, re.findall(r"-?\d+", node.get("bounds", "")))
+                if x2 > x1 and y2 > y1:
+                    shell("input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+                    return
+        except (ET.ParseError, ValueError, subprocess.CalledProcessError):
+            pass
+    raise AssertionError(f"Missing enabled control {tag}")
+
+
+def wait_for_caption(caption):
+    for _ in range(8):
+        time.sleep(0.7)
+        try:
+            tree = tree_snapshot()
+            if any(caption in node.get("text", "") or caption in node.get("content-desc", "")
+                   for node in tree.iter("node") if node.get("package") == APP):
+                return
+        except (ET.ParseError, ValueError, subprocess.CalledProcessError):
+            pass
+    raise AssertionError(f"Missing onboarding caption {caption}")
+
+
+def check_local_draft(edition):
+    # This is a fresh, offline disposable emulator. No Google sign-in, no
+    # profile creation, and no real personal details are used.
+    shell("pm", "clear", APP)
+    shell("wm", "size", "720x1280")
+    shell("settings", "put", "system", "font_scale", "1.0")
+    shell("cmd", "locale", "set-app-locales", APP, "--locales", "en-IN")
+    shell("am", "start", "-W", "-n", APP + "/.MainActivity")
+    tap_tag("entry_setup")
+    wait_for_caption(label("en", "registration_name_title"))
+    capture(f"{edition}-registration-name", "720x1280")
+    tap_tag("registration_name")
+    shell("input", "text", "Campus%sTest")
+    if "mInputShown=true" in shell("dumpsys", "input_method"):
+        shell("input", "keyevent", "KEYCODE_BACK")  # close IME if shown
+    tap_tag("registration_continue")
+    wait_for_caption(label("en", "registration_campus_title"))
+    capture(f"{edition}-registration-campus", "720x1280")
+    shell("am", "force-stop", APP)
+    shell("am", "start", "-W", "-n", APP + "/.MainActivity")
+    wait_for_caption(label("en", "registration_campus_title"))
+    shell("input", "keyevent", "KEYCODE_BACK")
+    wait_for_caption("Campus Test")
+    print(f"PASS {edition} offline draft, restart and back navigation")
+    # Keep the next edition's welcome checks independent and leave the
+    # process running for the workflow's post-smoke liveness assertion.
+    shell("pm", "clear", APP)
+    shell("am", "start", "-W", "-n", APP + "/.MainActivity")
 
 
 def check(edition):
@@ -136,6 +199,7 @@ def check(edition):
                 capture(f"diagnostic-{edition}-{name}", size)
     if failed:
         raise AssertionError(f"{edition} failed: {failed}")
+    check_local_draft(edition)
 
 
 if __name__ == "__main__":

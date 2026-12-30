@@ -1,5 +1,6 @@
 package `in`.campusone.app.data.remote
 
+import `in`.campusone.app.domain.model.UserProfile
 import android.content.Context
 import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -133,9 +134,12 @@ class SupabaseSyncRepository @Inject constructor(
     }
 
     suspend fun downloadProfile(uid: String): Map<String, Any>? {
-        if (!isSyncedEnabled()) return null
+        check(isSyncedEnabled() && authManager.currentUserId() == uid) { "Profile lookup requires an authenticated account" }
         val result = supabaseClient.from("profiles").select("*").eq("id", uid).execute()
-        return (result.data as? List<Map<String, Any>>)?.firstOrNull()
+        check(result.isSuccess) { "Profile lookup failed" }
+        val rows = result.data as? List<*> ?: error("Invalid profile response")
+        @Suppress("UNCHECKED_CAST")
+        return rows.firstOrNull()?.let { it as? Map<String, Any> ?: error("Invalid profile row") }
     }
 
     /**
@@ -149,15 +153,27 @@ class SupabaseSyncRepository @Inject constructor(
         courseId: String,
         courseName: String,
         semester: Int,
-        section: String
+        section: String,
+        expectedProfile: UserProfile? = null
     ): Boolean {
         if (!isSyncedEnabled() || authManager.currentUserId() != uid) return false
         if (name.isBlank() || courseId.isBlank() || semester !in 1..8 || section !in setOf("A", "B", "C")) {
             return false
         }
-        val result = supabaseClient.from("profiles")
-            .eq("id", uid)
-            .update(
+        val query = supabaseClient.from("profiles").eq("id", uid)
+        expectedProfile?.let { expected ->
+            // Optimistic compare-and-set: an intervening setup/profile edit
+            // must not be overwritten by a stale review from another device.
+            if (expected.uid != uid) return false
+            query.eq("onboarding_completed", expected.onboardingCompleted)
+                .eq("full_name", expected.name)
+                .eq("college_name", expected.collegeName)
+                .eq("course_id", expected.courseId)
+                .eq("course_name", expected.courseName)
+                .eq("semester", expected.semester)
+                .eq("section", expected.section)
+        }
+        val result = query.update(
                 mapOf(
                     "full_name" to name.trim(),
                     "college_name" to collegeName,
@@ -169,7 +185,7 @@ class SupabaseSyncRepository @Inject constructor(
                     "updated_at" to System.currentTimeMillis()
                 )
             )
-        return result.isSuccess
+        return result.isSuccess && (result.data as? List<*>)?.size == 1
     }
 
     // =========================================================================

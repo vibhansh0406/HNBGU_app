@@ -21,6 +21,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,7 +64,11 @@ fun BrandSplash() {
 @Composable
 fun BrandSignIn(
     onGoogleSignIn: () -> Unit,
+    onStartSetup: () -> Unit,
     isSigningIn: Boolean,
+    signInError: Int? = null,
+    hasDraft: Boolean = false,
+    onLanguageChange: (String) -> Unit = {},
     seen: Boolean = false,
     onNightChange: (Boolean) -> Unit,
     onIntroSeen: () -> Unit = {}
@@ -133,9 +140,22 @@ fun BrandSignIn(
         val action: @Composable () -> Unit = {
             Column(Modifier.fillMaxWidth().background(colors.surface).padding(horizontal = pad, vertical = gap),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
-                C1Button(text = stringResource(R.string.sign_in_google), onClick = onGoogleSignIn,
-                    enabled = !isSigningIn, loading = isSigningIn, fullWidth = true,
-                    modifier = Modifier.heightIn(min = 56.dp).testTag("entry_google"))
+                C1Button(text = stringResource(if (hasDraft) R.string.registration_resume else R.string.registration_start),
+                    onClick = onStartSetup, enabled = !isSigningIn, fullWidth = true,
+                    modifier = Modifier.heightIn(min = 56.dp).testTag("entry_setup"))
+                TextButton(onClick = onGoogleSignIn, enabled = !isSigningIn,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("entry_google")) {
+                    Text(stringResource(if (isSigningIn) R.string.registration_signing_in else R.string.registration_existing_google),
+                        textAlign = TextAlign.Center)
+                }
+                signInError?.let { error ->
+                    Text(stringResource(error), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        style = type.bodyMedium, color = colors.error)
+                }
+                Row(horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
+                    TextButton(onClick = { onLanguageChange("en") }, enabled = !isSigningIn) { Text(stringResource(R.string.registration_english)) }
+                    TextButton(onClick = { onLanguageChange("hi") }, enabled = !isSigningIn) { Text(stringResource(R.string.registration_hindi)) }
+                }
                 Text(stringResource(R.string.river_independent), style = type.bodySmall, color = colors.onSurfaceVariant,
                     textAlign = TextAlign.Center)
             }
@@ -150,19 +170,21 @@ fun BrandSignIn(
                 }
             }
         } else {
-            Column(Modifier.widthIn(max = 560.dp).fillMaxSize()) {
-                // Keep the action reachable even when a large type size needs scrolling above it.
-                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
-                    val available = maxHeight
-                    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = available),
-                        verticalArrangement = Arrangement.SpaceBetween) {
-                        identity()
-                        Valley(picture.graphicsLayer {
-                            val pull = 1f - beat(time(), 0f, .43f)
-                            transformOrigin = TransformOrigin(.55f, 1f)
-                            scaleX = 1f + (if (portrait) .6f else .22f) * pull
-                            scaleY = scaleX
-                        }, portrait = portrait, time = time)
+            val allScroll = maxHeight < 440.dp || typeScale > 1.45f
+            val scene: @Composable () -> Unit = {
+                identity()
+                Valley(picture.graphicsLayer {
+                    val pull = 1f - beat(time(), 0f, .43f)
+                    transformOrigin = TransformOrigin(.55f, 1f)
+                    scaleX = 1f + (if (portrait) .6f else .22f) * pull
+                    scaleY = scaleX
+                }, portrait = portrait, time = time)
+            }
+            Column(Modifier.widthIn(max = 560.dp).fillMaxSize()
+                .then(if (allScroll) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
+                if (allScroll) scene() else {
+                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+                        scene()
                     }
                 }
                 action()
