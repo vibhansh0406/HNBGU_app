@@ -127,7 +127,7 @@ jobs:
           echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
 
       - name: Prepare 1.4.1 upgrade candidate against the published Standard APK
-        if: (github.event_name == 'pull_request' && github.event.pull_request.number == 181 && github.event.pull_request.head.repo.full_name == github.repository)
+        if: (github.event_name == 'pull_request' && (github.event.pull_request.number == 181 || github.head_ref == 'feature/campusone-141-renovation') && github.event.pull_request.head.repo.full_name == github.repository)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -147,7 +147,7 @@ jobs:
       - name: Build signed APK(s)
         shell: bash
         env:
-          INCLUDE_LITE: ${{ (inputs.include_lite == true || (github.event_name == 'pull_request' && github.event.pull_request.number == 181 && github.event.pull_request.head.repo.full_name == github.repository)) && 'true' || 'false' }}
+          INCLUDE_LITE: ${{ (inputs.include_lite == true || (github.event_name == 'pull_request' && (github.event.pull_request.number == 181 || github.head_ref == 'feature/campusone-141-renovation') && github.event.pull_request.head.repo.full_name == github.repository)) && 'true' || 'false' }}
         run: |
           set -euo pipefail
           TASKS="assembleRelease"
@@ -162,7 +162,7 @@ jobs:
       - name: Verify release APK, signing identity, schemes and permissions
         shell: bash
         env:
-          INCLUDE_LITE: ${{ (inputs.include_lite == true || (github.event_name == 'pull_request' && github.event.pull_request.number == 181 && github.event.pull_request.head.repo.full_name == github.repository)) && 'true' || 'false' }}
+          INCLUDE_LITE: ${{ (inputs.include_lite == true || (github.event_name == 'pull_request' && (github.event.pull_request.number == 181 || github.head_ref == 'feature/campusone-141-renovation') && github.event.pull_request.head.repo.full_name == github.repository)) && 'true' || 'false' }}
         run: |
           set -euo pipefail
           VARIANTS=("release")
@@ -260,7 +260,7 @@ jobs:
           retention-days: 7
 
       - name: Upload signed Lite APK
-        if: (inputs.include_lite == true || (github.event_name == 'pull_request' && github.event.pull_request.number == 181 && github.event.pull_request.head.repo.full_name == github.repository))
+        if: (inputs.include_lite == true || (github.event_name == 'pull_request' && (github.event.pull_request.number == 181 || github.head_ref == 'feature/campusone-141-renovation') && github.event.pull_request.head.repo.full_name == github.repository))
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: campusone-lite-apk-${{ github.sha }}
@@ -279,7 +279,7 @@ jobs:
       - name: Smoke-test APK installation on Android 15 emulator
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         env:
-          INCLUDE_LITE: ${{ (inputs.include_lite == true || (github.event_name == 'pull_request' && github.event.pull_request.number == 181 && github.event.pull_request.head.repo.full_name == github.repository)) && 'true' || 'false' }}
+          INCLUDE_LITE: ${{ (inputs.include_lite == true || (github.event_name == 'pull_request' && (github.event.pull_request.number == 181 || github.head_ref == 'feature/campusone-141-renovation') && github.event.pull_request.head.repo.full_name == github.repository)) && 'true' || 'false' }}
         with:
           disable-linux-hw-accel: false
           working-directory: CampusOne

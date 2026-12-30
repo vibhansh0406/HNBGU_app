@@ -21,6 +21,8 @@ import `in`.campusone.app.domain.model.NoticeItem
 import `in`.campusone.app.domain.model.SubjectAttendanceSummary
 import `in`.campusone.app.domain.model.TimetableSlot
 import `in`.campusone.app.domain.model.RegistrationDraft
+import `in`.campusone.app.data.repository.AcademicEnrolmentRepository
+import `in`.campusone.app.domain.academic.AcademicRegistrationData
 import `in`.campusone.app.domain.model.RegistrationPlan
 import `in`.campusone.app.domain.model.hasCompletedRegistration
 import `in`.campusone.app.domain.model.UserProfile
@@ -114,6 +116,7 @@ enum class NoticeSubmission { IDLE, POSTING, FAILED, PUBLISHED }
 @HiltViewModel
 class CoreViewModel @Inject constructor(
     private val repository: CoreCampusRepository,
+    private val academicEnrolments: AcademicEnrolmentRepository,
     private val prefs: UserPreferencesRepository,
     private val authManager: AuthManager,
     private val classStatusRepository: ClassStatusRepository
@@ -187,6 +190,24 @@ class CoreViewModel @Inject constructor(
 
     private val _registrationDraft = MutableStateFlow<RegistrationDraft?>(null)
     val registrationDraft = _registrationDraft.asStateFlow()
+    private val _academicData = MutableStateFlow<AcademicRegistrationData?>(null)
+    val academicData = _academicData.asStateFlow()
+    private val _academicDataFailed = MutableStateFlow(false)
+    val academicDataFailed = _academicDataFailed.asStateFlow()
+
+    fun loadAcademicData() {
+        if (_academicData.value != null) return
+        viewModelScope.launch {
+            _academicDataFailed.value = false
+            try {
+                _academicData.value = academicEnrolments.data()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _academicDataFailed.value = true
+            }
+        }
+    }
     private val draftMutex = Mutex()
     private val _profileResolution = MutableStateFlow(ProfileResolution())
     val profileResolution = _profileResolution.asStateFlow()
@@ -218,6 +239,15 @@ class CoreViewModel @Inject constructor(
     }
 
     init {
+        loadAcademicData()
+        viewModelScope.launch {
+            academicEnrolments.changes.collect { owner ->
+                val profile = prefs.userProfile.first()
+                if (profile.uid == owner && profile.onboardingCompleted && authManager.currentUserId() == owner) {
+                    repository.ensureSeededForSection(profile.sectionKey, forceRefresh = true)
+                }
+            }
+        }
         viewModelScope.launch {
             _registrationDraft.value = prefs.registrationDraft.first()
             val identity = authManager.session.map { session ->
@@ -328,6 +358,15 @@ class CoreViewModel @Inject constructor(
             persistDraft()
         }
         _profileResolution.value = ProfileResolution(profile.uid, ProfileResolutionStatus.READY, profile)
+        if (complete) viewModelScope.launch {
+            try {
+                academicEnrolments.refreshAttendanceRoster(profile.uid, profile.sectionKey)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // A failed read leaves the last same-account roster available offline.
+            }
+        }
     }
 
     val uiState: StateFlow<CoreUiState> = combine(
@@ -454,10 +493,14 @@ class CoreViewModel @Inject constructor(
                 if (!base.hasCompletedRegistration()) {
                     _profileResolution.value = ProfileResolution(uid, ProfileResolutionStatus.READY, base)
                 }
-                val candidate = if (base.hasCompletedRegistration()) base else {
-                    RegistrationPlan(base, draft).completedProfile() ?: error("Incomplete academic details")
-                }
+                val plan = RegistrationPlan(base, draft, checkNotNull(_academicData.value))
+                val candidate = if (base.hasCompletedRegistration()) base
+                    else plan.completedProfile() ?: error("Incomplete academic details")
                 if (!base.hasCompletedRegistration()) {
+                    if (plan.usesCatalogue) {
+                        val enrolment = plan.displayAnswers.academicForScope()
+                        academicEnrolments.confirm(uid, expectedPreviousId = null, draft = enrolment)
+                    }
                     repository.updateAcademicProfile(
                         candidate, expectedProfile = base
                     ).getOrThrow()
@@ -614,7 +657,7 @@ class CoreViewModel @Inject constructor(
 
             val name = candidate.name.trim()
             if (name.isBlank() || candidate.courseId.isBlank() ||
-                candidate.semester !in 1..8 || candidate.section !in setOf("A", "B", "C")
+                candidate.semester !in 1..10 || candidate.section !in setOf("A", "B", "C")
             ) {
                 _uiMessages.emit("Please check your name, course, semester and section.")
                 return@launch

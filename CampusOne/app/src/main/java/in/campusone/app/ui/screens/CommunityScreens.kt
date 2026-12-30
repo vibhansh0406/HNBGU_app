@@ -1048,6 +1048,11 @@ fun StudentProfileScreen(
     onSaveProfile: (UserProfile) -> Unit
 ) {
     val profile = uiState.profile
+    var showAcademic by rememberSaveable(profile.uid) { mutableStateOf(false) }
+    if (showAcademic) {
+        AcademicEnrolmentScreen(profile.uid, profile.sectionKey, onBack = { showAcademic = false })
+        return
+    }
     var name by rememberSaveable(profile.uid) { mutableStateOf(profile.name) }
     var campus by rememberSaveable(profile.uid) { mutableStateOf(profile.collegeName) }
     var courseId by rememberSaveable(profile.uid) { mutableStateOf(profile.courseId) }
@@ -1081,6 +1086,11 @@ fun StudentProfileScreen(
         }
         androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         C1SectionHeader(title = stringResource(R.string.river_academic))
+        C1Button(
+            text = stringResource(R.string.academic_setup_title),
+            onClick = { showAcademic = true },
+            fullWidth = true
+        )
         C1TextField(
             value = name,
             onValueChange = { name = it },
@@ -1108,7 +1118,7 @@ fun StudentProfileScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         LazyRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-            items((1..8).toList()) { value ->
+            items((1..maxOf(8, profile.semester)).toList()) { value ->
                 FilterChip(
                     selected = semester == value.toString(),
                     onClick = { semester = value.toString() },

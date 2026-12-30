@@ -10,6 +10,7 @@ data class AcademicCatalogue(
     val metadata: CatalogueMetadata,
     val campuses: List<CatalogueCampus>,
     val programmes: List<CatalogueProgramme>,
+    val cohorts: List<CatalogueCohort>,
     val disciplines: List<CatalogueDiscipline>,
     @SerialName("subject_groups") val subjectGroups: List<CatalogueSubjectGroup>,
     @SerialName("admission_groups") val admissionGroups: List<CatalogueAdmissionGroup>,
@@ -34,6 +35,23 @@ data class AcademicCatalogue(
 
     fun admissionGroupsFor(programmeId: String): List<CatalogueAdmissionGroup> =
         admissionGroups.filter { programmeId in it.programmeIds }
+
+    fun majors(admissionGroupId: String): List<CatalogueDiscipline> {
+        val allowed = admissionById[admissionGroupId]?.majorGroups.orEmpty()
+        return disciplines.filter { it.groupIds.any(allowed::contains) }
+    }
+
+    fun minors(admissionGroupId: String, majorId: String): List<CatalogueDiscipline> {
+        val allowed = admissionById[admissionGroupId]?.minorGroups.orEmpty()
+        val major = disciplineById[majorId] ?: return emptyList()
+        return disciplines.filter { discipline ->
+            discipline.id != majorId && discipline.groupIds.any(allowed::contains) &&
+                clusters(major).intersect(clusters(discipline)).isNotEmpty()
+        }
+    }
+
+    private fun clusters(discipline: CatalogueDiscipline) =
+        discipline.groupIds.mapNotNull(clusterByGroup::get).toSet()
 
     fun termOfferings(programmeId: String, cohortId: String, semester: Int): List<CatalogueOffering> {
         val programme = programmeById[programmeId] ?: return emptyList()
@@ -60,7 +78,6 @@ data class AcademicCatalogue(
         val major = disciplineById[majorId] ?: return setOf("ERR_UNKNOWN_DISCIPLINE")
         val minor = disciplineById[minorId] ?: return setOf("ERR_UNKNOWN_DISCIPLINE")
         val md = disciplineById[mdId] ?: return setOf("ERR_UNKNOWN_DISCIPLINE")
-        fun clusters(discipline: CatalogueDiscipline) = discipline.groupIds.mapNotNull(clusterByGroup::get).toSet()
         val studied = class12Subjects.map { it.trim().lowercase() }.toSet()
         return buildSet {
             if (setOf(majorId, minorId, mdId).size != 3) add("ERR_DUPLICATE_DISCIPLINE")
@@ -84,6 +101,9 @@ data class AcademicCatalogue(
 
 @Serializable
 data class CatalogueMetadata(@SerialName("schema_version") val version: String)
+
+@Serializable
+data class CatalogueCohort(@SerialName("cohort_id") val id: String, val label: String)
 
 @Serializable
 data class CatalogueCampus(
@@ -119,6 +139,7 @@ data class CatalogueSubjectGroup(
 @Serializable
 data class CatalogueAdmissionGroup(
     @SerialName("admission_group_id") val id: String,
+    @SerialName("official_name") val name: String,
     @SerialName("target_programme_ids") val programmeIds: Set<String>,
     @SerialName("permitted_major_group_ids") val majorGroups: Set<String>,
     @SerialName("permitted_minor_group_ids") val minorGroups: Set<String>

@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import `in`.campusone.app.R
 import `in`.campusone.app.domain.model.HnbguAcademicCatalog
 import `in`.campusone.app.domain.model.RegistrationDraft
+import `in`.campusone.app.domain.academic.AcademicRegistrationData
 import `in`.campusone.app.domain.model.RegistrationStep
 import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.components.C1EmptyState
@@ -68,14 +69,15 @@ fun OnboardingScreen(
     existingCourseName: String = "",
     busy: Boolean = false,
     failed: Boolean = false,
-    signInError: Int? = null
+    signInError: Int? = null,
+    academicData: AcademicRegistrationData? = null
 ) {
     val authenticated = signedInEmail != null
     val steps = remember(questions) { questions + RegistrationStep.REVIEW }
     // Resume at the first unanswered question after process death. Rotation
     // preserves the actual page, including going back to edit an answer.
     var index by rememberSaveable(draft.ownerUid, questions.joinToString()) {
-        mutableIntStateOf(steps.indexOfFirst { !draft.valid(it) }.takeIf { it >= 0 } ?: steps.lastIndex)
+        mutableIntStateOf(steps.indexOfFirst { !draft.valid(it, academicData) }.takeIf { it >= 0 } ?: steps.lastIndex)
     }
     val step = steps[index.coerceIn(0, steps.lastIndex)]
     val focus = LocalFocusManager.current
@@ -141,6 +143,7 @@ fun OnboardingScreen(
                         RegistrationStep.YEAR -> R.string.registration_year_title
                         RegistrationStep.SEMESTER -> R.string.registration_semester_title
                         RegistrationStep.SECTION -> R.string.registration_section_title
+                        RegistrationStep.ACADEMICS -> R.string.academic_setup_title
                         RegistrationStep.REVIEW -> R.string.registration_review_title
                     }
                     val description = when (page) {
@@ -150,6 +153,7 @@ fun OnboardingScreen(
                         RegistrationStep.YEAR -> R.string.registration_year_subtitle
                         RegistrationStep.SEMESTER -> R.string.registration_semester_subtitle
                         RegistrationStep.SECTION -> R.string.registration_section_subtitle
+                        RegistrationStep.ACADEMICS -> R.string.academic_setup_summary
                         RegistrationStep.REVIEW -> if (authenticated) R.string.registration_review_account else R.string.registration_review_subtitle
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
@@ -216,15 +220,19 @@ fun OnboardingScreen(
                                     subtitle = campus.substringAfter(", ", ""),
                                     selected = draft.campus == campus,
                                     enabled = !busy,
-                                    onClick = { onDraftChange(draft.copy(campus = campus)) }
+                                    onClick = { onDraftChange(if (academicData != null && draft.campus != campus) draft.copy(campus = campus, courseId = "", year = 0, semester = 0) else draft.copy(campus = campus)) }
                                 )
                             }
                         }
                         RegistrationStep.COURSE -> {
                             var query by rememberSaveable { mutableStateOf("") }
-                            val courses = remember(query) {
+                            val campusCourses = academicData?.catalogue?.physicalCampuses
+                                ?.firstOrNull { it.id == draft.catalogueCampusId }
+                                ?.let { academicData.catalogue.campusProgrammes(it.id) }
+                            val courseRows = campusCourses?.map { it.id to it.name } ?: HnbguAcademicCatalog.courses
+                            val courses = remember(query, courseRows) {
                                 val text = query.trim()
-                                HnbguAcademicCatalog.courses.filter { (id, name) ->
+                                courseRows.filter { (id, name) ->
                                     name.contains(text, ignoreCase = true) ||
                                         id.replace('_', ' ').contains(text, ignoreCase = true) ||
                                         name.replace(".", "").contains(text.replace(".", ""), ignoreCase = true)
@@ -242,30 +250,36 @@ fun OnboardingScreen(
                                 )
                             } else Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
                                 courses.forEach { (id, name) ->
-                                    RegistrationChoice(name, selected = draft.courseId == id, enabled = !busy,
+                                    val location = when (campusCourses?.firstOrNull { it.id == id }?.campusId) {
+                                        "CAMPUS_SRINAGAR_UNSPECIFIED" -> stringResource(R.string.academic_campus_unverified)
+                                        "CAMPUS_SHARED_BIRLA_CHAURAS" -> stringResource(R.string.academic_campus_shared)
+                                        else -> ""
+                                    }
+                                    RegistrationChoice(name, subtitle = location, selected = draft.courseId == id, enabled = !busy,
                                         tag = "registration_course_$id",
-                                        onClick = { onDraftChange(draft.copy(courseId = id)); focus.clearFocus() })
+                                        onClick = { onDraftChange(if (draft.courseId == id) draft else draft.copy(courseId = id, year = 0, semester = 0)); focus.clearFocus() })
                                 }
                             }
                         }
                         RegistrationStep.YEAR -> Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                            (1..4).forEach { year ->
+                            val maximum = draft.maximumSemester(academicData)
+                            (1..((maximum + 1) / 2)).forEach { year ->
                                 RegistrationChoice(
                                     title = stringResource(R.string.registration_year_value, year),
                                     tag = "registration_year_$year",
-                                    subtitle = stringResource(R.string.registration_year_semesters, year * 2 - 1, year * 2),
+                                    subtitle = stringResource(R.string.registration_year_semesters, year * 2 - 1, minOf(year * 2, maximum)),
                                     selected = draft.academicYear == year, enabled = !busy,
-                                    onClick = { onDraftChange(draft.selectYear(year)) }
+                                    onClick = { onDraftChange(draft.selectYear(year, maximum)) }
                                 )
                             }
                         }
                         RegistrationStep.SEMESTER -> Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                            draft.semesterOptions.forEach { semester ->
+                            draft.semesterOptions(draft.maximumSemester(academicData)).forEach { semester ->
                                 RegistrationChoice(
                                     title = stringResource(R.string.registration_semester_value, semester),
                                     tag = "registration_semester_$semester",
                                     selected = draft.semester == semester, enabled = !busy,
-                                    onClick = { onDraftChange(draft.selectSemester(semester)) }
+                                    onClick = { onDraftChange(draft.selectSemester(semester, draft.maximumSemester(academicData))) }
                                 )
                             }
                         }
@@ -277,9 +291,16 @@ fun OnboardingScreen(
                                     onClick = { onDraftChange(draft.copy(section = section)) })
                             }
                         }
+                        RegistrationStep.ACADEMICS -> if (academicData != null) {
+                            val scoped = remember(draft) { draft.academicForScope() }
+                            AcademicEnrolmentFields(academicData, scoped.answers, !busy, includeScope = false) {
+                                onDraftChange(draft.copy(academic = scoped.edit(it)))
+                            }
+                        }
                         RegistrationStep.REVIEW -> {
                             val course = if (RegistrationStep.COURSE !in questions && existingCourseName.isNotBlank()) existingCourseName
-                                else HnbguAcademicCatalog.courses.firstOrNull { it.first == draft.courseId }?.second.orEmpty()
+                                else academicData?.catalogue?.programme(draft.courseId)?.name
+                                    ?: HnbguAcademicCatalog.courses.firstOrNull { it.first == draft.courseId }?.second.orEmpty()
                             Column(Modifier.fillMaxWidth().clip(C1Radius.lg).background(colors.surface)
                                 .padding(C1Spacing.lg), verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
                                 ReviewLine(stringResource(R.string.onboarding_student_name), draft.name, RegistrationStep.NAME in questions && !busy) { index = steps.indexOf(RegistrationStep.NAME) }
@@ -293,6 +314,16 @@ fun OnboardingScreen(
                                 ReviewLine(stringResource(R.string.onboarding_semester), draft.semester.toString(), RegistrationStep.SEMESTER in questions && !busy) { index = steps.indexOf(RegistrationStep.SEMESTER) }
                                 HorizontalDivider()
                                 ReviewLine(stringResource(R.string.onboarding_section), draft.section, RegistrationStep.SECTION in questions && !busy) { index = steps.indexOf(RegistrationStep.SECTION) }
+                                if (academicData != null && RegistrationStep.ACADEMICS in questions) {
+                                    val chosen = draft.academicForScope().answers
+                                    val labels = academicData.catalogue.disciplines.associate { it.id to it.name }
+                                    val cohort = academicData.catalogue.cohorts.firstOrNull { it.id == chosen.cohortId }?.label
+                                    val details = listOfNotNull(cohort, labels[chosen.majorId], labels[chosen.minorId], labels[chosen.mdId])
+                                    HorizontalDivider()
+                                    ReviewLine(stringResource(R.string.academic_setup_title), details.joinToString(" · "), !busy) {
+                                        index = steps.indexOf(RegistrationStep.ACADEMICS)
+                                    }
+                                }
                             }
                             Text(stringResource(if (authenticated) R.string.registration_confirm_explanation else R.string.registration_google_explanation),
                                 style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
@@ -314,7 +345,7 @@ fun OnboardingScreen(
                         authenticated -> R.string.registration_finish
                         else -> R.string.sign_in_google
                     }),
-                    enabled = !busy && (if (step == RegistrationStep.REVIEW) questions.all(draft::valid) else draft.valid(step)),
+                    enabled = !busy && (if (step == RegistrationStep.REVIEW) questions.all { draft.valid(it, academicData) } else draft.valid(step, academicData)),
                     loading = busy,
                     onClick = {
                         focus.clearFocus()

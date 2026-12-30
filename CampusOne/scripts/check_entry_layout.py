@@ -263,10 +263,14 @@ def check_local_draft(edition):
         wait_for_caption("Campus Test")
         tap_tag("registration_continue")
         wait_for_caption(label("en", "registration_campus_title"))
-        tap_tag("registration_campus_0")
+        tap_tag("registration_campus_1")
         tap_tag("registration_continue")
         wait_for_caption(label("en", "registration_course_title"))
-        tap_tag("registration_course_bsc_cs")
+        tap_tag("registration_course_search")
+        shell("input", "text", "B.Pharm")
+        if "mInputShown=true" in shell("dumpsys", "input_method"):
+            shell("input", "keyevent", "KEYCODE_BACK")
+        tap_tag("registration_course_PROG_UG_BPHARM")
         tap_tag("registration_continue")
         wait_for_caption(label("en", "registration_year_title"))
         tap_tag("registration_year_2")
@@ -284,8 +288,14 @@ def check_local_draft(edition):
         wait_for_caption(label("en", "registration_section_title"))
         tap_tag("registration_section_A")
         tap_tag("registration_continue")
+        wait_for_caption(label("en", "academic_setup_title"))
+        tap_tag("academic_cohort")
+        tap_tag("academic_option_COHORT_REGULATORY_STANDARD")
+        tap_tag("academic_term")
+        tap_tag("academic_option_2026_27_ODD")
+        tap_tag("registration_continue")
         wait_for_caption(label("en", "registration_review_title"))
-        for expected in ("Campus Test", "Birla Campus", "B.Sc.", label("en", "sign_in_google")):
+        for expected in ("Campus Test", "Chauras Campus", "B.Pharm", label("en", "sign_in_google")):
             wait_for_caption(expected)
         capture(f"{edition}-registration-review", "720x1280")
         # Review card scrolls on 720x1280; scroll to reveal Semester and Section below the fold.

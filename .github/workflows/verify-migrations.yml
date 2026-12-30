@@ -193,3 +193,9 @@ jobs:
           psql "$DB" -v ON_ERROR_STOP=1 -f "$RUNNER_TEMP/academic-catalogue.sql"
           psql "$DB" -v ON_ERROR_STOP=1 -f "$RUNNER_TEMP/academic-catalogue.sql"
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/tests/academic_catalogue.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261230161000_student_academic_enrolment.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261230162000_verified_academic_timetable.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261230164000_academic_subject_corrections.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/tests/student_academic_enrolment.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261230163000_academic_progression_prompts.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/tests/academic_progression_prompts.sql

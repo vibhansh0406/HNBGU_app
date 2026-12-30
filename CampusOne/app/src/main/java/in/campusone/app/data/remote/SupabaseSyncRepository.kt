@@ -157,7 +157,7 @@ class SupabaseSyncRepository @Inject constructor(
         expectedProfile: UserProfile? = null
     ): Boolean {
         if (!isSyncedEnabled() || authManager.currentUserId() != uid) return false
-        if (name.isBlank() || courseId.isBlank() || semester !in 1..8 || section !in setOf("A", "B", "C")) {
+        if (name.isBlank() || courseId.isBlank() || semester !in 1..10 || section !in setOf("A", "B", "C")) {
             return false
         }
         val query = supabaseClient.from("profiles").eq("id", uid)

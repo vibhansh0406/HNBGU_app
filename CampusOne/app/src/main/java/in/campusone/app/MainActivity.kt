@@ -127,7 +127,7 @@ import `in`.campusone.app.ui.screens.NoticeBoardScreen
 import `in`.campusone.app.ui.screens.OnboardingScreen
 import `in`.campusone.app.domain.model.RegistrationDraft
 import `in`.campusone.app.domain.model.RegistrationPlan
-import `in`.campusone.app.domain.model.registrationQuestions
+import `in`.campusone.app.domain.model.catalogueRegistrationQuestions
 import `in`.campusone.app.domain.model.hasCompletedRegistration
 import `in`.campusone.app.ui.viewmodel.ProfileResolutionStatus
 import `in`.campusone.app.ui.components.C1ErrorState
@@ -479,6 +479,8 @@ fun CampusOneRoot(
     }
 
     val draft by coreViewModel.registrationDraft.collectAsStateWithLifecycle()
+    val academicData by coreViewModel.academicData.collectAsStateWithLifecycle()
+    val academicDataFailed by coreViewModel.academicDataFailed.collectAsStateWithLifecycle()
     val resolution by coreViewModel.profileResolution.collectAsStateWithLifecycle()
     val saveState by coreViewModel.setupSaveState.collectAsStateWithLifecycle()
     val answers = draft
@@ -493,14 +495,20 @@ fun CampusOneRoot(
             contentAlignment = Alignment.TopCenter
         ) {
             if (answers.active && answers.ownerUid.isBlank()) {
+                val catalogue = academicData
+                if (catalogue == null) {
+                    AcademicCatalogueLoading(academicDataFailed, coreViewModel::loadAcademicData)
+                    return@Box
+                }
                 OnboardingScreen(
                     draft = answers,
-                    questions = registrationQuestions,
+                    questions = catalogueRegistrationQuestions,
                     onDraftChange = coreViewModel::updateRegistrationDraft,
                     onFinish = { coreViewModel.prepareGoogleSignIn(answers, onGoogleSignIn) },
                     onExit = { coreViewModel.updateRegistrationDraft(answers.copy(active = false)) },
                     busy = isSigningIn,
-                    signInError = signInError
+                    signInError = signInError,
+                    academicData = catalogue
                 )
             } else {
                 BrandSignIn(
@@ -549,7 +557,12 @@ fun CampusOneRoot(
     }
     val resolvedProfile = resolution.profile ?: return
     if (!resolvedProfile.hasCompletedRegistration()) {
-        val plan = RegistrationPlan(resolvedProfile, answers)
+        val catalogue = academicData
+        if (catalogue == null) {
+            AcademicCatalogueLoading(academicDataFailed, coreViewModel::loadAcademicData)
+            return
+        }
+        val plan = RegistrationPlan(resolvedProfile, answers, catalogue)
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.TopCenter) {
             OnboardingScreen(
                 draft = plan.displayAnswers,
@@ -563,7 +576,8 @@ fun CampusOneRoot(
                 },
                 onExit = onSignOut,
                 busy = saveState == SetupSaveState.SAVING,
-                failed = saveState == SetupSaveState.FAILED
+                failed = saveState == SetupSaveState.FAILED,
+                academicData = catalogue.takeIf { plan.usesCatalogue }
             )
         }
         return
@@ -878,4 +892,23 @@ fun CampusOneRoot(
         }
     }
 
+}
+
+@Composable
+private fun AcademicCatalogueLoading(failed: Boolean, onRetry: () -> Unit) {
+    if (!failed) {
+        BrandSplash()
+    } else {
+        Box(
+            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(C1Spacing.xl),
+            contentAlignment = Alignment.Center
+        ) {
+            C1ErrorState(
+                title = stringResource(R.string.academic_setup_title),
+                message = stringResource(R.string.registration_restore_failed_body),
+                retryLabel = stringResource(R.string.action_retry),
+                onRetry = onRetry
+            )
+        }
+    }
 }

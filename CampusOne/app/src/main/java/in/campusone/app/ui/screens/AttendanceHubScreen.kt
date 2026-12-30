@@ -166,13 +166,15 @@ fun AttendanceHubScreen(
         uiState.profile.selectedSubjectIds.toSet()
     }
     val todayClasses = remember(uiState.subjectInsights, uiState.allTimetableSlots, selectedIds, uiState.attendanceWindowLogs, now) {
+        val scheduledSubjects = uiState.allTimetableSlots.map { it.subjectId }.toSet()
+        val unscheduled = uiState.subjectInsights.map { it.summary }.filter { it.subjectId !in scheduledSubjects }
         AttendanceCheckIn.occurrencesOn(
             date = today,
             slots = uiState.allTimetableSlots,
             selectedSubjectIds = selectedIds,
             logs = uiState.attendanceWindowLogs,
             now = now
-        ) + AttendanceCheckIn.personalClasses(today, uiState.subjectInsights.map { it.summary }, uiState.attendanceWindowLogs)
+        ) + AttendanceCheckIn.personalClasses(today, unscheduled, uiState.attendanceWindowLogs)
     }
     var insightsOpen by rememberSaveable { mutableStateOf(true) }
     var sheetSubjectId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -700,7 +702,8 @@ private fun ClassCheckInRow(
     onSet: (AttendanceStatus?) -> Unit
 ) {
     val slot = occurrence.slot
-    val timeRange = if (slot.startTime.isBlank()) stringResource(R.string.att2_extra_class)
+    val timeRange = if (slot.startTime.isBlank() && slot.subjectId.startsWith("enrolled_")) stringResource(R.string.academic_no_verified_time)
+        else if (slot.startTime.isBlank()) stringResource(R.string.att2_extra_class)
         else stringResource(R.string.att2_time_range, slot.startTime, slot.endTime)
     val meta = listOfNotNull(timeRange, slot.roomNumber.takeIf { it.isNotBlank() }).joinToString(" · ")
     val measurer = rememberTextMeasurer()

@@ -30,6 +30,18 @@ interface AttendanceDao {
     @Insert
     suspend fun insertPersonalSubject(subject: PersonalAttendanceSubjectEntity)
 
+    @Query("DELETE FROM personal_attendance_subjects WHERE ownerId = :ownerId AND substr(subjectId, 1, 9) = 'enrolled_'")
+    suspend fun removeEnrolmentSubjects(ownerId: String)
+
+    @Insert
+    suspend fun insertEnrolmentSubjects(subjects: List<PersonalAttendanceSubjectEntity>)
+
+    @Transaction
+    suspend fun replaceEnrolmentSubjects(ownerId: String, subjects: List<PersonalAttendanceSubjectEntity>) {
+        removeEnrolmentSubjects(ownerId)
+        insertEnrolmentSubjects(subjects)
+    }
+
     @Query("""
         SELECT subjectId, subjectName FROM subjects WHERE subjectId IN (:subjectIds)
         UNION ALL

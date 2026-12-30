@@ -69,7 +69,10 @@ object AttendanceCheckIn {
         logs: List<AttendanceLogItem>
     ): List<ClassOccurrence> {
         val bySubject = logs.filter { it.dateEpochDay == date.toEpochDay() }.groupBy { it.subjectId }
-        return subjects.filter { it.subjectCode == "EXTRA" && it.subjectId.startsWith("extra_") }
+        return subjects.filter {
+            (it.subjectCode == "EXTRA" && it.subjectId.startsWith("extra_")) ||
+                (it.subjectCode == "ENROLLED" && it.subjectId.startsWith("enrolled_"))
+        }
             .flatMap { subject ->
                 val entries: List<AttendanceLogItem?> = bySubject[subject.subjectId] ?: listOf(null)
                 entries.map { log ->

@@ -60,6 +60,7 @@ import javax.inject.Singleton
 class CoreCampusRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val attendanceDao: AttendanceDao,
+    private val academicEnrolments: AcademicEnrolmentRepository,
     private val timetableDao: TimetableDao,
     private val academicCalendarDao: AcademicCalendarDao,
     private val noticeDao: NoticeDao,
@@ -283,7 +284,19 @@ class CoreCampusRepository @Inject constructor(
         // Download timetable independently — failure should not block notices sync
         // A failed request must not be mistaken for "not published": keep the
         // cached timetable and report failure so the caller retries later.
-        val timetableResult = supabaseSync.downloadStudentTimetable(
+        val catalogueSlots = try {
+            academicEnrolments.timetable(profile.uid)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            // Legacy environments may not have installed the new tables yet.
+            if (error !is SyncHttpException || error.statusCode != 404 || profile.courseId.startsWith("prog_")) {
+                if (strict) throw error
+                return false
+            }
+            null
+        }
+        val timetableResult = catalogueSlots?.let { Result.success(it) } ?: supabaseSync.downloadStudentTimetable(
             courseId = profile.courseId,
             courseName = profile.courseName,
             semester = profile.semester,
@@ -526,9 +539,9 @@ class CoreCampusRepository @Inject constructor(
                 val enrolled = subjects.map {
                     SubjectAttendanceSummary(it.subjectId, it.subjectName, it.subjectCode, isElective = it.isElective)
                 } + personal.map {
-                    SubjectAttendanceSummary(it.subjectId, it.subjectName, "EXTRA")
+                    SubjectAttendanceSummary(it.subjectId, it.subjectName, if (it.subjectId.startsWith("enrolled_")) "ENROLLED" else "EXTRA")
                 }
-                enrolled.sortedBy { it.subjectName }.map { subject ->
+                enrolled.distinctBy { it.subjectId }.sortedBy { it.subjectName }.map { subject ->
                     val subjectLogs = logsBySubject[subject.subjectId].orEmpty()
                     val attended = subjectLogs.count { it.status == AttendanceStatus.PRESENT }
                     val absent = subjectLogs.count { it.status == AttendanceStatus.ABSENT }
