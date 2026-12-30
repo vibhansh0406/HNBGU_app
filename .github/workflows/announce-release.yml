@@ -86,6 +86,16 @@ jobs:
             elif [[ "$RUN_WORKFLOW" == "Publish 1.4.1 campus life architecture hotfix" ]]; then
               [[ "$TAG" == "v1.4.1" && "$CODE" == "4004006" ]] || exit 1
               MIN="$CODE"
+            elif [[ "$RUN_WORKFLOW" == "Publish CampusOne APK Release" && "$TAG" == "v1.4.1" && "$CODE" == "4004007" ]]; then
+              # The onboarding rebuild must have BOTH verified editions before
+              # the public announcement can move the stable minimum version.
+              LITE_FILE="CampusOne-$TAG-Lite-manifest.txt"
+              gh release download "$TAG" --repo "$REPO" --pattern "$LITE_FILE" --dir "$DIR"
+              grep -Fxq "Release tag: $TAG" "$DIR/$LITE_FILE"
+              grep -Fxq "Source commit: $RUN_SHA" "$DIR/$LITE_FILE"
+              grep -Fxq "Version code: $CODE" "$DIR/$LITE_FILE"
+              curl -fsIL -o /dev/null "https://github.com/$REPO/releases/download/$TAG/CampusOne-$TAG-Lite.apk"
+              MIN="$CODE"
             fi
           fi
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Tag '$TAG' must look like v1.2.3"; exit 1; }
