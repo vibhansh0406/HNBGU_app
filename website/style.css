@@ -7,7 +7,6 @@
    transitions and one-shot reveals. No idle loops, no device mockups. */
 
 @font-face { font-family: Manrope; font-weight: 200 800; src: url(assets/manrope-latin.woff2) format("woff2"); font-display: swap; }
-@font-face { font-family: "Newsreader"; font-style: normal; font-weight: 400 700; src: url(assets/newsreader-latin.woff2) format("woff2"); font-display: swap; }
 @font-face { font-family: "Noto Sans Devanagari"; font-style: normal; font-weight: 100 900; src: url(assets/noto-sans-devanagari.woff2) format("woff2"); font-display: swap; unicode-range: U+0900-097F, U+1CD0-1CF4, U+1CF7-1CF9, U+200C-200D, U+20A8, U+20B9, U+20F0, U+25CC, U+A830-A839, U+A8E0-A8FF, U+11B00-11B0A; }
 
 :root {
@@ -34,7 +33,7 @@
      Display: Newsreader (Latin serif) · UI and body: Manrope
      Hindi: Noto Sans Devanagari · Scale: Major Third (1.25)
      Base 18px → 22.5 28 35 44 55 */
-  --font-display: "Newsreader", Georgia, "Times New Roman", Manrope, "Noto Sans Devanagari", sans-serif;
+  --font-display: Manrope, "Noto Sans Devanagari", sans-serif;
   --font-sans: Manrope, "Noto Sans Devanagari", sans-serif;
   --text-2xs: .6875rem;
   --text-xs: .8125rem;
@@ -71,7 +70,7 @@
 html { scroll-behavior: smooth; scroll-padding-top: calc(var(--bar) + .75rem); }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 450 var(--text-base)/1.65 var(--font-sans); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
 h1, h2, h3, p { margin: 0; }
-h1, h2, h3 { font-family: var(--font-display); font-weight: 500; letter-spacing: -.018em; line-height: 1.1; text-wrap: balance; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 700; letter-spacing: -.03em; line-height: 1.08; text-wrap: balance; }
 h1 { font-size: clamp(2.5rem, 6vw, 4rem); line-height: 1.08; letter-spacing: -.025em; }
 h2 { font-size: clamp(1.875rem, 4vw, 3rem); line-height: 1.12; }
 h3 { font-size: clamp(1.25rem, 2vw, 1.75rem); font-weight: 600; letter-spacing: -.01em; line-height: 1.2; }
@@ -151,7 +150,7 @@ html.js .birds { animation: birds-flight 7.5s cubic-bezier(.25, .46, .45, .94) 1
 .copy { width: 100%; max-width: 74rem; }
 html.js .copy { transform: translate3d(0, var(--copy-y, 0px), 0); }
 .eyebrow { display: flex; align-items: center; gap: .625rem; margin-bottom: clamp(1rem, 2.4vh, 1.75rem); font-size: var(--text-sm); font-weight: 600; color: #1b6949; }
-h1 { font-size: clamp(2.5rem, 6vw, 4rem); font-weight: 500; line-height: 1.08; letter-spacing: -.025em; color: var(--text-accent-dark); }
+h1 { font-size: clamp(2.5rem, 6vw, 4rem); font-weight: 700; line-height: 1.08; letter-spacing: -.03em; color: var(--text-accent-dark); }
 h1 > span { display: block; }
 .copy h1 > span { overflow: hidden; padding-block: .16em .22em; margin-block: -.16em -.22em; }
 .copy h1 > span > span { display: inline-block; transform-origin: 0 100%; }
