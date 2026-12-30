@@ -20,6 +20,11 @@ npx wrangler@4 pages deploy website --project-name campusonehnbgu --branch main
 - `/status` status page (status.html + status.js, data via /status/api/status
   proxying the existing campusone-status Worker)
 - `/submitted` submission receipt (submitted.html)
+- `/privacy` privacy policy (privacy.html + legal.css)
+- `/terms` terms of service (terms.html + legal.css)
+- `/cookies` cookie and analytics policy (cookies.html + legal.css)
+- `/disclaimer` disclaimer (disclaimer.html + legal.css)
+- `/grievance` grievance and data requests (grievance.html + legal.css)
 
 Pages Functions live in `functions/`:
 `api/submit.js`, `api/app-review.js` (shared logic in `_lib/formkit.js`,

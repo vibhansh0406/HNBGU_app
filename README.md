@@ -16,6 +16,9 @@
   <a href="https://github.com/vibhansh0406/HNBGU_app/releases/latest"><b>Download APK</b></a> &nbsp;·&nbsp;
   <a href="https://campusonehnbgu.pages.dev/app-review"><b>Reviews</b></a> &nbsp;·&nbsp;
   <a href="https://campusonehnbgu.pages.dev/early-access"><b>Early access</b></a> &nbsp;·&nbsp;
+  <a href="https://campusonehnbgu.pages.dev/privacy"><b>Privacy</b></a> &nbsp;·&nbsp;
+  <a href="https://campusonehnbgu.pages.dev/terms"><b>Terms</b></a> &nbsp;·&nbsp;
+  <a href="https://campusonehnbgu.pages.dev/grievance"><b>Grievance</b></a> &nbsp;·&nbsp;
   <a href="SECURITY.md"><b>Security</b></a>
 </p>
 
@@ -202,6 +205,7 @@ Release builds require the permanent release signing environment variables: `KEY
 - **Automated checks.** Every push runs Android build and unit-test verification plus Gitleaks secret scanning; migration changes are checked with Supabase's local migration bootstrap and SQL regression tests. Release APKs are built and signed only in GitHub Actions with repository secrets.
 - **Security issues.** Report vulnerabilities privately to **campusone.service@gmail.com** (see [SECURITY.md](SECURITY.md)). Please do not include personal data, passwords or exploit details in public issues.
 - **Feedback, bugs and content reports.** Use **campusone.service@gmail.com** for general problems and content reports. In the app, study resources, events and Lost & Found items can each be reported from their own actions; reviews are collected through the [review page](https://campusonehnbgu.pages.dev/app-review). The in-app Privacy & Open Source screen explains data handling on your device.
+- **Policies and grievances.** The public [Privacy Policy](https://campusonehnbgu.pages.dev/privacy), [Terms of Service](https://campusonehnbgu.pages.dev/terms), [Cookie & Analytics Policy](https://campusonehnbgu.pages.dev/cookies), [Disclaimer](https://campusonehnbgu.pages.dev/disclaimer) and [Grievance & data requests](https://campusonehnbgu.pages.dev/grievance) pages are linked from every website footer and the forms.
 
 ## Documentation
 

@@ -27,7 +27,7 @@
 .track i { flex: 1; height: .25rem; border-radius: var(--radius-full); background: #e3ece4; transition: background-color .25s; }
 .track .on { background: var(--green); }
 
-.step { animation: step-in .34s var(--ease) both; }
+.step { animation: step-in var(--dur-panel, 420ms) var(--ease) both; }
 .step h2 { font-size: clamp(1.5rem, 2.15vw, 1.9rem); font-weight: 600; line-height: 1.16; letter-spacing: -.032em; color: var(--ink); }
 .step h2:focus, #receipt h2:focus { outline: 0; }
 .step > p, #receipt p { margin: .5rem 0 1.45rem; font-size: .9375rem; line-height: 1.55; color: var(--muted); }
@@ -170,11 +170,11 @@ textarea { min-height: 6.25rem; padding-bottom: 1.7rem; line-height: 1.5; resize
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
 @keyframes step-in { from { opacity: 0; transform: translateY(8px); } }
 @keyframes spin { to { transform: rotate(360deg); } }
-.story > * { animation: rise .55s var(--ease) both; }
-.story > :nth-child(2) { animation-delay: .06s; }
-.story > :nth-child(3) { animation-delay: .12s; }
-.story > :nth-child(4) { animation-delay: .18s; }
-.sheet-slot > .card, .form-links, .status-grid { animation: rise .55s var(--ease) .1s both; }
+.story > * { animation: rise var(--dur-reveal, 600ms) var(--ease) both; }
+.story > :nth-child(2) { animation-delay: var(--stagger, 70ms); }
+.story > :nth-child(3) { animation-delay: calc(var(--stagger, 70ms) * 2); }
+.story > :nth-child(4) { animation-delay: calc(var(--stagger, 70ms) * 3); }
+.sheet-slot > .card, .form-links, .status-grid { animation: rise var(--dur-reveal, 600ms) var(--ease) .1s both; }
 
 /* ---------- Hover-capable pointers ---------- */
 @media (hover: hover) {

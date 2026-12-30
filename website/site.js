@@ -14,6 +14,9 @@
   const mainEl = $('main'), footEl = $('footer'), bar = $('#progress');
   let scheduled = false;
 
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const parallaxEls = all('.mountains, .land').map(el => ({ el, speed: .05 }));
+
   function update() {
     scheduled = false;
     const y = scrollY;
@@ -21,6 +24,15 @@
     if (bar) {
       const max = Math.max(1, root.scrollHeight - innerHeight);
       bar.style.transform = 'scaleX(' + Math.max(0, Math.min(1, y / max)) + ')';
+    }
+    if (!reducedMotion.matches) {
+      const centre = innerHeight / 2;
+      parallaxEls.forEach(({ el, speed }) => {
+        const r = el.getBoundingClientRect();
+        if (r.bottom < -80 || r.top > innerHeight + 80) return;
+        const px = Math.max(-42, Math.min(42, (r.top + r.height / 2 - centre) * speed));
+        el.style.setProperty('--px', px.toFixed(1) + 'px');
+      });
     }
   }
   function request() { if (!scheduled) { scheduled = true; requestAnimationFrame(update); } }

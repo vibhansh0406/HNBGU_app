@@ -1,8 +1,9 @@
 /* CampusOne website — behaviour for the single editorial page.
    One responsive document at every width: language toggle (persisted in
    localStorage), menu overlay below 1050px, scrolled header pill, reading
-   progress, active nav link, and the three sample-data demos. No timelines,
-   no idle loops, no phone choreography. */
+   progress, active nav link, the three sample-data demos, scroll reveals
+   and subtle parallax — all motion shares style.css tokens and this one
+   rAF-throttled scroll loop. No idle loops. */
 (() => {
   'use strict';
   const root = document.documentElement, body = document.body;
@@ -50,8 +51,39 @@
   const wide = matchMedia('(min-width: 1051px)');
   wide.addEventListener('change', e => { if (e.matches && body.classList.contains('open')) setMenu(false); });
 
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+  /* ---------- Scroll reveal (transform/opacity, one-shot) ---------- */
+  const revealEls = all('[data-reveal]');
+  function revealNow(el) {
+    el.classList.add('is-in');
+    // Drop the hook once the entrance settles so hover transitions own the
+    // element again (longest stagger 210ms + 600ms reveal).
+    setTimeout(() => el.removeAttribute('data-reveal'), 850);
+  }
+  if (reducedMotion.matches || !('IntersectionObserver' in window)) {
+    revealEls.forEach(revealNow);
+  } else {
+    const revealIO = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (!entry.isIntersecting) return;
+        revealIO.unobserve(entry.target);
+        revealNow(entry.target);
+      });
+    }, { threshold: .12, rootMargin: '0px 0px -8% 0px' });
+    revealEls.forEach(el => revealIO.observe(el));
+    // Safety: never leave content hidden if the observer stalls.
+    setTimeout(() => revealEls.forEach(el => { if (el.hasAttribute('data-reveal')) revealNow(el); }), 3500);
+  }
+
   /* ---------- Header pill, progress bar, active nav link ---------- */
   const mark = $('#progress');
+  const parallaxEls = [
+    { el: $('.mountains'), speed: .055 },
+    { el: $('.land'), speed: .07 },
+    { el: $('.sun'), speed: -.045 },
+    { el: $('#download > .mark'), speed: .05 }
+  ].filter(x => x.el);
   const navLinks = all('#menu a[href^="#"]');
   let scheduled = false;
   function update() {
@@ -69,6 +101,16 @@
       if (r.top <= line && r.bottom > line) current = i;
     });
     navLinks.forEach((a, i) => a.classList.toggle('active', i === current));
+    if (!reducedMotion.matches) {
+      const centre = innerHeight / 2;
+      parallaxEls.forEach(({ el, speed }) => {
+        const r = el.getBoundingClientRect();
+        if (r.bottom < -80 || r.top > innerHeight + 80) return;
+        const offset = (r.top + r.height / 2 - centre) * speed;
+        const px = clamp(offset, -42, 42);
+        el.style.setProperty('--px', px.toFixed(1) + 'px');
+      });
+    }
   }
   function request() { if (!scheduled) { scheduled = true; requestAnimationFrame(update); } }
   addEventListener('scroll', request, { passive: true });
@@ -76,26 +118,6 @@
     request();
     if (body.classList.contains('open') && toggle.offsetWidth === 0) setMenu(false);
   });
-
-  /* ---------- Sample-data demos (local only; nothing leaves the page) ---------- */
-  const ring = $('.trial .ring'), percent = $('#percent'), deltas = all('[data-delta]');
-  function simulate(value) {
-    const base = value === 'reset';
-    const attended = base ? 17 : 17 + Number(value), total = base ? 20 : 21;
-    const n = attended * 100 / total;
-    percent.textContent = base ? '85%' : n.toFixed(1) + '%';
-    ring.style.setProperty('--value', n.toFixed(1) + '%');
-    deltas.forEach(b => b.setAttribute('aria-pressed', String(!base && b === deltas.find(d => d.dataset.delta === value))));
-  }
-  deltas.forEach(btn => btn.addEventListener('click', () => simulate(btn.dataset.delta)));
-
-  for (const scope of all('.library, .agenda')) {
-    const buttons = all('.options button', scope), panels = all('.files, .daily', scope);
-    buttons.forEach((btn, i) => btn.addEventListener('click', () => {
-      buttons.forEach((b, j) => b.setAttribute('aria-pressed', String(i === j)));
-      panels.forEach((p, j) => { p.hidden = i !== j; });
-    }));
-  }
 
   document.fonts.ready.then(request);
   update();

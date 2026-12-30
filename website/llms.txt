@@ -7,6 +7,11 @@
 - Join early access: https://campusonehnbgu.pages.dev/early-access
 - Write a review: https://campusonehnbgu.pages.dev/app-review
 - System status: https://campusonehnbgu.pages.dev/status
+- Privacy Policy: https://campusonehnbgu.pages.dev/privacy
+- Terms of Service: https://campusonehnbgu.pages.dev/terms
+- Cookie and Analytics Policy: https://campusonehnbgu.pages.dev/cookies
+- Disclaimer: https://campusonehnbgu.pages.dev/disclaimer
+- Grievance and data requests: https://campusonehnbgu.pages.dev/grievance
 - Instagram: https://www.instagram.com/campus.0ne/ (@campus.0ne)
 - Support and content reports: campusone.service@gmail.com
 - Source code: https://github.com/vibhansh0406/HNBGU_app
