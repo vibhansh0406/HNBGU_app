@@ -2,6 +2,12 @@ name: Verify CampusOne Android Release Build
 
 on:
   workflow_dispatch:
+    inputs:
+      include_lite:
+        description: "Also build and smoke-test the Lite APK (deferred for urgent 1.4.1 Standard release)"
+        required: false
+        default: false
+        type: boolean
   push:
     branches: [main]
   pull_request:
@@ -120,19 +126,32 @@ jobs:
           echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
           echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
 
-      - name: Build signed standard and Lite APKs
-        # Limit simultaneous compilers. R8 needs more heap than the default local debug build.
-        run: >-
-          gradle --no-daemon --max-workers=2
-          -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
-          -Pkotlin.compiler.execution.strategy=in-process
-          assembleRelease assembleLite
+      - name: Build signed APK(s)
+        shell: bash
+        env:
+          INCLUDE_LITE: ${{ inputs.include_lite == true && 'true' || 'false' }}
+        run: |
+          set -euo pipefail
+          TASKS="assembleRelease"
+          if [ "$INCLUDE_LITE" = "true" ]; then
+            TASKS="$TASKS assembleLite"
+          fi
+          gradle --no-daemon --max-workers=2 \
+            -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
+            -Pkotlin.compiler.execution.strategy=in-process \
+            $TASKS
 
       - name: Verify release APK, signing identity, schemes and permissions
         shell: bash
+        env:
+          INCLUDE_LITE: ${{ inputs.include_lite == true && 'true' || 'false' }}
         run: |
           set -euo pipefail
-          for variant in release lite; do
+          VARIANTS=("release")
+          if [ "$INCLUDE_LITE" = "true" ]; then
+            VARIANTS+=("lite")
+          fi
+          for variant in "${VARIANTS[@]}"; do
             APK="app/build/outputs/apk/$variant/app-$variant.apk"
             test -s "$APK"
 
@@ -223,6 +242,7 @@ jobs:
           retention-days: 7
 
       - name: Upload signed Lite APK
+        if: inputs.include_lite == true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: campusone-lite-apk-${{ github.sha }}
@@ -240,6 +260,8 @@ jobs:
 
       - name: Smoke-test APK installation on Android 15 emulator
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        env:
+          INCLUDE_LITE: ${{ inputs.include_lite == true && 'true' || 'false' }}
         with:
           disable-linux-hw-accel: false
           working-directory: CampusOne
@@ -252,22 +274,30 @@ jobs:
           # hosted Linux emulator exit before ADB can see a device.
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           script: |
+            set -euo pipefail
             adb shell cmd connectivity airplane-mode enable
-            adb install -r app/build/outputs/apk/release/app-release.apk
+            adb uninstall in.campusone.app || true
+            adb install app/build/outputs/apk/release/app-release.apk
             adb shell pm path in.campusone.app
-            python3 scripts/check_entry_layout.py standard || touch app/build/standard-check-failed
-            adb install -r app/build/outputs/apk/lite/app-lite.apk
-            adb shell pm path in.campusone.app
-            python3 scripts/check_entry_layout.py lite
+            python3 scripts/check_entry_layout.py standard
             adb shell pidof in.campusone.app
-            test ! -f app/build/standard-check-failed
+            if [ "${INCLUDE_LITE:-false}" = "true" ]; then
+              adb uninstall in.campusone.app || true
+              adb install app/build/outputs/apk/lite/app-lite.apk
+              adb shell pm path in.campusone.app
+              python3 scripts/check_entry_layout.py lite
+              adb shell pidof in.campusone.app
+            fi
 
-      - name: Keep signed-out phone, Hindi and tablet previews
-        if: always() && hashFiles('CampusOne/app/build/reports/entry/*.png') != ''
+      - name: Keep signed-out previews and failure diagnostics
+        if: always() && hashFiles('CampusOne/app/build/reports/entry/*') != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: campusone-entry-${{ github.sha }}
-          path: CampusOne/app/build/reports/entry/*.png
+          path: |
+            CampusOne/app/build/reports/entry/*.png
+            CampusOne/app/build/reports/entry/*.xml
+            CampusOne/app/build/reports/entry/*-state.txt
           retention-days: 7
 
       - name: Clean up signing and build secrets

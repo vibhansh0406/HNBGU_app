@@ -128,66 +128,163 @@ def wait_for_caption(caption):
     raise AssertionError(f"Missing onboarding caption {caption}")
 
 
+def dump_diagnostics(tag_name):
+    safe = re.sub(r"[^a-zA-Z0-9._-]+", "-", tag_name).strip("-") or "failure"
+    try:
+        image = adb("exec-out", "screencap", "-p")
+        if image[:4] == b"\x89PNG":
+            (OUT / f"failure-{safe}.png").write_bytes(image)
+    except Exception as error:
+        print(f"WARN screencap failed for {safe}: {error}")
+    xml_text = ""
+    node_lines = []
+    try:
+        shell("uiautomator", "dump", "/sdcard/campusone-failure.xml")
+        xml_bytes = adb("exec-out", "cat", "/sdcard/campusone-failure.xml")
+        xml_text = xml_bytes.decode("utf-8", errors="replace").strip()
+        (OUT / f"failure-{safe}.xml").write_text(xml_text, encoding="utf-8")
+        tree = ET.fromstring(xml_text)
+        for node in tree.iter("node"):
+            pkg = node.get("package", "")
+            rid = node.get("resource-id", "").split("/")[-1]
+            txt = node.get("text", "")
+            desc = node.get("content-desc", "")
+            if pkg == APP or rid or txt or desc:
+                node_lines.append(
+                    f"pkg={pkg} id={rid} text={txt!r} desc={desc!r} "
+                    f"enabled={node.get('enabled')} clickable={node.get('clickable')} "
+                    f"focused={node.get('focused')} bounds={node.get('bounds')}"
+                )
+    except Exception as error:
+        node_lines.append(f"xml_dump_error={error}")
+    def safe_shell(*cmd):
+        try:
+            return shell(*cmd)
+        except Exception as error:
+            return f"error: {error}"
+    activities = [
+        line.strip() for line in safe_shell("dumpsys", "activity", "activities").splitlines()
+        if any(k in line for k in ("topResumedActivity", "mResumedActivity", "ResumedActivity:"))
+    ][:10]
+    windows = [
+        line.strip() for line in safe_shell("dumpsys", "window", "windows").splitlines()
+        if any(k in line for k in ("mCurrentFocus=", "mFocusedApp="))
+    ][:10]
+    ime = [
+        line.strip() for line in safe_shell("dumpsys", "input_method").splitlines()
+        if any(k in line for k in ("mInputShown=", "mImeWindowVis=", "mCurFocusedWindow="))
+    ][:10]
+    crashes = safe_shell("logcat", "-b", "crash", "-d", "-t", "80")
+    pid = safe_shell("pidof", APP)
+    state_text = "\n".join([
+        f"tag={safe}",
+        f"pid={pid}",
+        f"wm_size={safe_shell('wm', 'size')}",
+        f"locales={safe_shell('cmd', 'locale', 'get-app-locales', APP)}",
+        "--- activities ---",
+        *activities,
+        "--- windows ---",
+        *windows,
+        "--- ime ---",
+        *ime,
+        "--- app_and_labeled_nodes ---",
+        *node_lines[:120],
+        "--- crash_logcat ---",
+        crashes,
+    ])
+    (OUT / f"failure-{safe}-state.txt").write_text(state_text, encoding="utf-8")
+    print(f"DIAG {safe}: pid={pid} activities={activities} windows={windows} ime={ime}")
+    print(f"DIAG {safe} nodes ({len(node_lines)}):")
+    for line in node_lines[:40]:
+        print("  " + line)
+    crash_classes = re.findall(r"[\w.$]+(?:Exception|Error)\b", crashes)[-10:]
+    if crash_classes:
+        print(f"DIAG {safe} crash classes: {crash_classes}")
+
+
+def crash_signature_count():
+    try:
+        out = shell("logcat", "-b", "crash", "-d")
+    except Exception:
+        return 0
+    return out.count(APP)
+
+
 def check_local_draft(edition):
     # This is a fresh, offline disposable emulator. No Google sign-in, no
     # profile creation, and no real personal details are used.
-    shell("pm", "clear", APP)
-    shell("wm", "size", "720x1280")
-    shell("settings", "put", "system", "font_scale", "1.0")
-    shell("cmd", "locale", "set-app-locales", APP, "--locales", "en-IN")
-    shell("am", "start", "-W", "-n", APP + "/.MainActivity")
-    tap_tag("entry_setup")
-    wait_for_caption(label("en", "registration_name_title"))
-    capture(f"{edition}-registration-name", "720x1280")
-    tap_tag("registration_name")
-    shell("input", "text", "Campus%sTest")
-    if "mInputShown=true" in shell("dumpsys", "input_method"):
-        shell("input", "keyevent", "KEYCODE_BACK")  # close IME if shown
-    tap_tag("registration_continue")
-    wait_for_caption(label("en", "registration_campus_title"))
-    capture(f"{edition}-registration-campus", "720x1280")
-    shell("am", "force-stop", APP)
-    shell("am", "start", "-W", "-n", APP + "/.MainActivity")
-    wait_for_caption(label("en", "registration_campus_title"))
-    shell("input", "keyevent", "KEYCODE_BACK")
-    wait_for_caption("Campus Test")
-    tap_tag("registration_continue")
-    wait_for_caption(label("en", "registration_campus_title"))
-    tap_tag("registration_campus_0")
-    tap_tag("registration_continue")
-    wait_for_caption(label("en", "registration_course_title"))
-    tap_tag("registration_course_bsc_cs")
-    tap_tag("registration_continue")
-    wait_for_caption(label("en", "registration_year_title"))
-    tap_tag("registration_year_2")
-    capture(f"{edition}-registration-year", "720x1280")
-    tap_tag("registration_continue")
-    wait_for_caption(label("en", "registration_semester_title"))
-    tags = {n.get("resource-id", "").split("/")[-1] for n in tree_snapshot().iter("node")
-            if n.get("package") == APP}
-    semesters = {tag for tag in tags if re.fullmatch(r"registration_semester_\d+", tag)}
-    if semesters != {"registration_semester_3", "registration_semester_4"}:
-        raise AssertionError(f"Wrong options for year 2: {semesters}")
-    capture(f"{edition}-registration-semester", "720x1280")
-    tap_tag("registration_semester_3")
-    tap_tag("registration_continue")
-    wait_for_caption(label("en", "registration_section_title"))
-    tap_tag("registration_section_A")
-    tap_tag("registration_continue")
-    wait_for_caption(label("en", "registration_review_title"))
-    wait_for_caption(label("en", "sign_in_google"))
-    capture(f"{edition}-registration-review", "720x1280")
-    print(f"PASS {edition} offline draft, restart, back, year/semester choices and Google review")
-    # Keep the next edition's welcome checks independent and leave the
-    # process running for the workflow's post-smoke liveness assertion.
-    shell("pm", "clear", APP)
-    shell("am", "start", "-W", "-n", APP + "/.MainActivity")
+    base_crashes = crash_signature_count()
+    try:
+        shell("pm", "clear", APP)
+        shell("wm", "size", "720x1280")
+        shell("settings", "put", "system", "font_scale", "1.0")
+        shell("cmd", "locale", "set-app-locales", APP, "--locales", "en-IN")
+        shell("am", "start", "-W", "-n", APP + "/.MainActivity")
+        tap_tag("entry_setup")
+        wait_for_caption(label("en", "registration_name_title"))
+        capture(f"{edition}-registration-name", "720x1280")
+        tap_tag("registration_name")
+        shell("input", "text", "Campus%sTest")
+        if "mInputShown=true" in shell("dumpsys", "input_method"):
+            shell("input", "keyevent", "KEYCODE_BACK")  # close IME if shown
+        # Confirm typed name before continuing so input quirks are caught immediately.
+        wait_for_caption("Campus Test")
+        tap_tag("registration_continue")
+        wait_for_caption(label("en", "registration_campus_title"))
+        capture(f"{edition}-registration-campus", "720x1280")
+        shell("am", "force-stop", APP)
+        shell("am", "start", "-W", "-n", APP + "/.MainActivity")
+        wait_for_caption(label("en", "registration_campus_title"))
+        shell("input", "keyevent", "KEYCODE_BACK")
+        wait_for_caption("Campus Test")
+        tap_tag("registration_continue")
+        wait_for_caption(label("en", "registration_campus_title"))
+        tap_tag("registration_campus_0")
+        tap_tag("registration_continue")
+        wait_for_caption(label("en", "registration_course_title"))
+        tap_tag("registration_course_bsc_cs")
+        tap_tag("registration_continue")
+        wait_for_caption(label("en", "registration_year_title"))
+        tap_tag("registration_year_2")
+        capture(f"{edition}-registration-year", "720x1280")
+        tap_tag("registration_continue")
+        wait_for_caption(label("en", "registration_semester_title"))
+        tags = {n.get("resource-id", "").split("/")[-1] for n in tree_snapshot().iter("node")
+                if n.get("package") == APP}
+        semesters = {tag for tag in tags if re.fullmatch(r"registration_semester_\d+", tag)}
+        if semesters != {"registration_semester_3", "registration_semester_4"}:
+            raise AssertionError(f"Wrong options for year 2: {semesters}")
+        capture(f"{edition}-registration-semester", "720x1280")
+        tap_tag("registration_semester_3")
+        tap_tag("registration_continue")
+        wait_for_caption(label("en", "registration_section_title"))
+        tap_tag("registration_section_A")
+        tap_tag("registration_continue")
+        wait_for_caption(label("en", "registration_review_title"))
+        for expected in ("Campus Test", "Birla Campus", "B.Sc.", "Year 2", "3", "A", label("en", "sign_in_google")):
+            wait_for_caption(expected)
+        capture(f"{edition}-registration-review", "720x1280")
+        if crash_signature_count() > base_crashes:
+            raise AssertionError("Detected crash log entries for in.campusone.app during registration smoke test")
+        print(f"PASS {edition} offline draft, restart, back, year/semester choices and Google review")
+    except Exception:
+        dump_diagnostics(f"{edition}-draft")
+        raise
+    finally:
+        # Always clear state so a failure never leaks into subsequent checks,
+        # and leave the process running for the workflow's post-smoke liveness assertion.
+        try:
+            shell("pm", "clear", APP)
+            shell("am", "start", "-W", "-n", APP + "/.MainActivity")
+        except Exception as cleanup_error:
+            print(f"WARN cleanup failed: {cleanup_error}")
 
 
 def check(edition):
     if os.getenv("GITHUB_ACTIONS") != "true" or not adb("get-serialno").startswith(b"emulator-"):
         raise RuntimeError("Only run on the disposable CI emulator")
     OUT.mkdir(parents=True, exist_ok=True)
+    shell("pm", "clear", APP)
     shell("input", "keyevent", "KEYCODE_WAKEUP")
     shell("wm", "dismiss-keyguard")
     shell("settings", "put", "system", "screen_off_timeout", "1200000")
@@ -217,14 +314,7 @@ def check(edition):
         except Exception as error:
             failed.append(name)
             print(f"FAIL {edition} {name} {error}")
-            # Only report class names from the fresh emulator, never arbitrary logcat.
-            crashes = shell("logcat", "-b", "crash", "-d", "-t", "60")
-            print("Crash classes", re.findall(r"[\w.$]+(?:Exception|Error)\b", crashes)[-10:])
-            focus = next((line for line in shell("dumpsys", "window", "windows").splitlines()
-                          if "mCurrentFocus=" in line), "")
-            print("CampusOne in foreground", APP in focus)
-            # The disposable device contains no accounts or personal information.
-            # Android 15 may omit mCurrentFocus, so preserve the screen even then.
+            dump_diagnostics(f"{edition}-{name}")
             capture(f"diagnostic-{edition}-{name}", size)
     if failed:
         raise AssertionError(f"{edition} failed: {failed}")
