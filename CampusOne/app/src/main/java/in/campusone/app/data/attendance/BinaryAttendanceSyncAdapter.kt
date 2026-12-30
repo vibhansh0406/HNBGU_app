@@ -161,7 +161,7 @@ class BinaryAttendanceSyncAdapter @Inject constructor(
      * binary snapshot RPC (1 compact JSON response instead of hundreds of rows).
      */
     suspend fun fetchAttendanceSnapshot(uid: String): Result<List<AttendanceLogEntity>> = runCatching {
-        val res = supabaseClient.rpc("campusone_get_attendance_snapshot")
+        val res = supabaseClient.rpc("campusone_get_compatible_attendance_snapshot")
         check(res.isSuccess) { res.error ?: "Attendance snapshot RPC failed (HTTP ${res.statusCode})" }
         val rows = res.data as? List<*> ?: error("Invalid attendance snapshot")
         val restored = ArrayList<AttendanceLogEntity>()

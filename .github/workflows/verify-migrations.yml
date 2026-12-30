@@ -259,3 +259,10 @@ jobs:
           test "$legacy" = "$decoded"
           test "$missing" = 0
           test "$extra" = 0
+
+      - name: Verify mixed APK compact read rollout
+        run: |
+          set -euo pipefail
+          DB="postgresql://postgres:postgres@127.0.0.1:55322/postgres"
+          psql "$DB" -1 -v ON_ERROR_STOP=1 -f supabase/migrations/20261230130000_compact_compatibility_read_rollout.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/tests/compact_compatibility_read_rollout.sql

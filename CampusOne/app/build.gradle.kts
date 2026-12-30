@@ -49,7 +49,7 @@ android {
         buildConfigField("String", "GOOGLE_OAUTH_CALLBACK_URL", quoted(configValue("google.oauth.callback_url")))
         buildConfigField("String", "SUPABASE_EDGE_FUNCTION_URL", quoted(configValue("supabase.edge.function.url")))
         buildConfigField("String", "STORAGE_API_URL", quoted(configValue("storage.api.url")))
-        // Explicit opt-in for staging only until historical parity and old-client rollout are verified.
+        // Compact read projections only; legacy writes remain authoritative in mixed-APK releases.
         buildConfigField("boolean", "COMPACT_SYNC_ENABLED", (configValue("compact.sync.enabled") == "true").toString())
         buildConfigField("String", "PUBLIC_CACHE_URL", quoted(configValue("public.cache.url")))
     }

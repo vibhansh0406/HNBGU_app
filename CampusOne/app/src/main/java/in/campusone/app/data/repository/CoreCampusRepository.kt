@@ -692,9 +692,9 @@ class CoreCampusRepository @Inject constructor(
             val pending = prefs.pendingAttendanceDeletes().toList()
             if (pending.isEmpty() || cloudAttendanceUserId() == null) return
             pending.chunked(50).forEach { chunk ->
-                val binaryCleared = !BuildConfig.COMPACT_SYNC_ENABLED || binaryAttendanceSync.clearSessionIds(chunk).isSuccess
+                // Legacy delete is authoritative; its server trigger mirrors the compact projection.
                 val response = supabaseClient.from("attendance_logs").inArray("id", chunk).delete()
-                if (binaryCleared && response.isSuccess) prefs.removePendingAttendanceDeletes(chunk)
+                if (response.isSuccess) prefs.removePendingAttendanceDeletes(chunk)
                 else if (strict) throw SyncHttpException(response.statusCode)
             }
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -720,17 +720,8 @@ class CoreCampusRepository @Inject constructor(
             // legacy row; the current user's rows are the only valid payload.
             val owned = entities.filter { it.ownerId == uid }
             if (owned.isEmpty()) return
-            // Primary: 1-roundtrip atomic binary attendance batch RPC (supports >128 sessions + notes)
-            if (BuildConfig.COMPACT_SYNC_ENABLED) {
-                val binaryResult = binaryAttendanceSync.pushSessionBatch(owned)
-                if (binaryResult.isSuccess && authManager.currentUserId() == uid) {
-                    attendanceDao.markLogsSynced(uid, owned.map { it.id })
-                    return
-                }
-                if (strict) throw binaryResult.exceptionOrNull() ?: IllegalStateException("Attendance account changed")
-                return
-            }
-            // Fallback: legacy attendance_logs upsert if binary RPC is not yet deployed
+            // Mixed-APK rollout: preserve the exact legacy IDs and atomically mirror
+            // to compact storage through the database trigger. Never write bitmap-only.
             val response = supabaseClient.from("attendance_logs").upsert(
                 owned.map { log ->
                     mapOf<String, Any>(

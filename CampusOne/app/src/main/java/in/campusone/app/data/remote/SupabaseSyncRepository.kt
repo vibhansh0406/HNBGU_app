@@ -1625,6 +1625,28 @@ class SupabaseSyncRepository @Inject constructor(
         if (!isSyncedEnabled() || uid != currentUserId) {
             return Result.failure(IllegalStateException("Notice read-state requires the active signed-in user"))
         }
+        if (BuildConfig.COMPACT_SYNC_ENABLED) {
+            val response = try {
+                supabaseClient.rpc("campusone_get_compatible_notice_reads")
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+            if (currentUserId != uid) return Result.failure(IllegalStateException("Account changed"))
+            val payload = response?.data as? Map<*, *>
+            val compactIds = payload?.get("ids") as? org.json.JSONArray
+            if (response?.isSuccess == true && payload?.get("ready") == true && compactIds != null) {
+                val parsed = linkedSetOf<String>()
+                for (index in 0 until compactIds.length()) {
+                    val id = compactIds.opt(index) as? String ?: break
+                    if (id.isBlank()) break
+                    parsed.add(id)
+                }
+                if (parsed.size == compactIds.length()) return Result.success(parsed)
+            }
+            // Any missing RPC, parity drift or malformed result uses legacy receipts.
+        }
         val ids = linkedSetOf<String>()
         var before: String? = null
         while (true) {
@@ -1654,16 +1676,7 @@ class SupabaseSyncRepository @Inject constructor(
         if (!isSyncedEnabled() || uid != currentUserId) return false
         val ids = noticeIds.map(String::trim).filter(String::isNotBlank).distinct()
         if (ids.isEmpty()) return true
-        // Primary: atomic bucketed RPC (zero read-modify-write races, partitioned across 64 buckets)
-        if (BuildConfig.COMPACT_SYNC_ENABLED) {
-            // Respect the server batch bound and never replay a rejected privileged call via legacy.
-            return ids.chunked(500).all { chunk ->
-                uid == currentUserId && supabaseClient.rpc(
-                    "campusone_mark_notices_read", mapOf("p_notice_ids" to chunk)
-                ).isSuccess
-            }
-        }
-        // Backward-compatible fallback if RPC is not yet deployed
+        // Legacy receipt triggers atomically mirror buckets and update the inbox.
         val rows = ids.map { id -> mapOf<String, Any>("notice_id" to id, "user_id" to uid) }
         val result = supabaseClient.from("notice_reads").upsert(
             rows,
@@ -1675,11 +1688,6 @@ class SupabaseSyncRepository @Inject constructor(
 
     suspend fun deleteReadNoticeId(uid: String, noticeId: String): Boolean {
         if (!isSyncedEnabled() || uid != currentUserId) return false
-        if (BuildConfig.COMPACT_SYNC_ENABLED) {
-            return supabaseClient.rpc(
-                "campusone_unmark_notice_read", mapOf("p_notice_id" to noticeId.trim())
-            ).isSuccess
-        }
         val result = supabaseClient.from("notice_reads")
             .eq("user_id", uid)
             .eq("notice_id", noticeId)
