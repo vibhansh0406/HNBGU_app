@@ -68,7 +68,24 @@ internal fun RegistrationScene(draft: RegistrationDraft, step: RegistrationStep,
             rect(colors.surface, .68f, 1f-room, .014f, 1f)
             rect(colors.surface, .05f, 1f-room, .014f, 1f)
             rect(colors.surfaceContainerHighest, 0f, 1f-.23f*room, 1f, .24f)
-            val desk = 1f-.14f*room
+            val desk = 1.12f-.26f*room
+            val specimen = if (draft.courseId.contains("geo")) colors.tertiary else colors.secondary
+            val base = (1.32f - .41f * room) * h
+            drawPath(Path().apply {
+                moveTo(w*.20f,base)
+                lineTo(w*.23f,base-h*.16f)
+                lineTo(w*.31f,base-h*.22f)
+                lineTo(w*.37f,base-h*.12f)
+                lineTo(w*.39f,base)
+                close()
+            }, specimen)
+            drawPath(Path().apply {
+                moveTo(w*.20f,base)
+                lineTo(w*.31f,base-h*.22f)
+                lineTo(w*.33f,base)
+                close()
+            }, colors.onSecondary.copy(alpha=.32f))
+            drawLine(colors.surface, Offset(w*.235f,base-h*.05f), Offset(w*.35f,base-h*.13f), 1.dp.toPx())
             rect(colors.tertiary, .52f, desk, .31f, .045f)
             rect(colors.surface, .53f, desk-.025f*pages, .29f, .025f*pages)
             rect(colors.primary, .52f, desk-.025f*pages-.04f, .31f, .04f)
