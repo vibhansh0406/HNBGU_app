@@ -1424,4 +1424,24 @@
     <string name="staff_publication_approved">स्वीकृत</string>
     <string name="campus_short_name">HNBGU</string>
     <string name="campus_brand_title">CampusOne</string>
+
+    <string name="adm_edit_club">क्लब संपादित करें</string>
+    <string name="adm_club_name">क्लब का नाम</string>
+    <string name="adm_club_category">श्रेणी</string>
+    <string name="adm_club_email">संपर्क ईमेल</string>
+    <string name="adm_club_link">सोशल लिंक</string>
+    <string name="adm_club_save">क्लब सहेजें</string>
+    <string name="adm_club_delete_confirm">%1$s हटाएँ? यदि उसके कार्यक्रम हैं तो पहले उन्हें हटाएँ।</string>
+    <string name="adm_events_tab">कार्यक्रम</string>
+    <string name="adm_clubs_tab">क्लब</string>
+    <string name="adm_directory_add">संपर्क जोड़ें</string>
+    <string name="adm_directory_edit">संपर्क संपादित करें</string>
+    <string name="adm_directory_name">नाम</string>
+    <string name="adm_directory_department">विभाग</string>
+    <string name="adm_directory_designation">पद</string>
+    <string name="adm_directory_phone">फ़ोन</string>
+    <string name="adm_directory_location">कार्यालय का स्थान</string>
+    <string name="adm_directory_hours">कार्यालय समय</string>
+    <string name="adm_directory_save">संपर्क सहेजें</string>
+    <string name="adm_directory_delete">%1$s हटाएँ?</string>
 </resources>

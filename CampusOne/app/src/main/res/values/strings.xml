@@ -1441,4 +1441,24 @@
     <string name="staff_publication_approved">Approved</string>
     <string name="campus_short_name">HNBGU</string>
     <string name="campus_brand_title">CampusOne</string>
+
+    <string name="adm_edit_club">Edit club</string>
+    <string name="adm_club_name">Club name</string>
+    <string name="adm_club_category">Category</string>
+    <string name="adm_club_email">Contact email</string>
+    <string name="adm_club_link">Social link</string>
+    <string name="adm_club_save">Save club</string>
+    <string name="adm_club_delete_confirm">Delete %1$s? Remove its events first if any exist.</string>
+    <string name="adm_events_tab">Events</string>
+    <string name="adm_clubs_tab">Clubs</string>
+    <string name="adm_directory_add">Add contact</string>
+    <string name="adm_directory_edit">Edit contact</string>
+    <string name="adm_directory_name">Name</string>
+    <string name="adm_directory_department">Department</string>
+    <string name="adm_directory_designation">Designation</string>
+    <string name="adm_directory_phone">Phone</string>
+    <string name="adm_directory_location">Office location</string>
+    <string name="adm_directory_hours">Office hours</string>
+    <string name="adm_directory_save">Save contact</string>
+    <string name="adm_directory_delete">Delete %1$s?</string>
 </resources>

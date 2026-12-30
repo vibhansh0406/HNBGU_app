@@ -356,8 +356,9 @@ class AdminViewModel @Inject constructor(
         successMessage: String,
         localDelete: suspend () -> Unit
     ) {
-        if (!repository.adminModerateContent(targetType, targetId, "DELETE")) {
-            _messages.emit("Server rejected deletion. Nothing was removed locally; retry.")
+        val outcome = repository.deleteSharedContentRemote(targetType, targetId)
+        if (!outcome.success) {
+            _messages.emit(outcome.message)
             return
         }
         localDelete()
@@ -583,11 +584,11 @@ class AdminViewModel @Inject constructor(
                 _messages.emit("Choose a valid HNBGU audience")
                 return@launch
             }
-            repository.upsertAssignments(listOf(assignment))
             val (synced, pushed) = repository.publishAssignmentRemote(assignment)
+            if (synced) repository.upsertAssignments(listOf(assignment))
             _messages.emit(
                 when {
-                    !synced -> "Assignment saved locally, but cloud publishing failed"
+                    !synced -> "Assignment was not published. Retry when connected"
                     pushed -> "Assignment published to its section and push notification sent"
                     else -> "Assignment published to its section; push not delivered (check FCM setup/devices)"
                 }
@@ -608,11 +609,11 @@ class AdminViewModel @Inject constructor(
     // =========================================================================
     fun saveExam(exam: ExamEntity) {
         viewModelScope.launch {
-            repository.upsertExams(listOf(exam))
             val (synced, pushed) = repository.publishExamRemote(exam)
+            if (synced) repository.upsertExams(listOf(exam))
             _messages.emit(
                 when {
-                    !synced -> "Exam saved locally, but cloud publishing failed"
+                    !synced -> "Exam was not published. Retry when connected"
                     pushed -> "Exam published to its section and push notification sent"
                     else -> "Exam published to its section; push not delivered (check FCM setup/devices)"
                 }
@@ -633,8 +634,9 @@ class AdminViewModel @Inject constructor(
     // =========================================================================
     fun saveSyllabusTopic(topic: SyllabusTopicEntity) {
         viewModelScope.launch {
-            repository.upsertSyllabusTopics(listOf(topic))
-            _messages.emit("Syllabus topic saved")
+            val ok = repository.publishSyllabusTopicRemote(topic)
+            if (ok) repository.upsertSyllabusTopics(listOf(topic))
+            _messages.emit(if (ok) "Syllabus topic saved" else "Syllabus publishing failed; retry")
         }
     }
 
@@ -656,11 +658,11 @@ class AdminViewModel @Inject constructor(
                 _messages.emit("Choose a valid HNBGU audience")
                 return@launch
             }
-            repository.upsertStudyResources(listOf(resource))
             val synced = resource.fileUrl.startsWith("http") && repository.publishStudyResourceRemote(resource)
+            if (synced) repository.upsertStudyResources(listOf(resource))
             _messages.emit(
                 if (synced) "Resource published: ${resource.title}"
-                else "Resource saved locally, but cloud publishing failed or the file URL is not a remote link"
+                else "Resource was not published; verify the file link and connection"
             )
         }
     }
@@ -676,10 +678,13 @@ class AdminViewModel @Inject constructor(
     // =========================================================================
     // CLUBS
     // =========================================================================
-    fun saveClub(club: ClubEntity) {
+    fun saveClub(club: ClubEntity, onResult: (Boolean) -> Unit = {}) {
         viewModelScope.launch {
-            repository.upsertClubs(listOf(club))
-            _messages.emit("Club saved: ${club.name}")
+            val ok = club.name.isNotBlank() && _uiState.value.can(AdminPermission.MANAGE_EVENTS) &&
+                repository.publishClubRemote(club)
+            if (ok) repository.upsertClubs(listOf(club))
+            _messages.emit(if (ok) "Club saved: ${club.name}" else "Club was not published. Check permissions and connection.")
+            onResult(ok)
         }
     }
 
@@ -688,7 +693,7 @@ class AdminViewModel @Inject constructor(
             val synced = repository.approveClub(clubId)
             _messages.emit(
                 if (synced) "Club approved"
-                else "Club approved on this device; server sync failed"
+                else "Club approval failed; retry"
             )
         }
     }
@@ -711,11 +716,11 @@ class AdminViewModel @Inject constructor(
                 _messages.emit("Choose a valid HNBGU audience")
                 return@launch
             }
-            repository.upsertEvents(listOf(event))
             val synced = repository.publishEventRemote(event)
+            if (synced) repository.upsertEvents(listOf(event))
             _messages.emit(
                 if (synced) "Event published: ${event.title}"
-                else "Event saved locally, but cloud publishing failed"
+                else "Event was not published; retry"
             )
         }
     }
@@ -725,7 +730,7 @@ class AdminViewModel @Inject constructor(
             val synced = repository.approveEvent(eventId)
             _messages.emit(
                 if (synced) "Event approved"
-                else "Event approved on this device; server sync failed"
+                else "Event approval failed; retry"
             )
         }
     }
@@ -743,22 +748,21 @@ class AdminViewModel @Inject constructor(
     // =========================================================================
     fun saveLostFound(item: LostFoundEntity) {
         viewModelScope.launch {
-            repository.upsertLostFound(listOf(item))
-            _messages.emit("Lost & Found item saved: ${item.itemTitle}")
+            val ok = repository.publishLostFoundRemote(item)
+            if (ok) repository.upsertLostFound(listOf(item))
+            _messages.emit(if (ok) "Lost & Found item saved" else "Lost & Found item was not published; retry")
         }
     }
 
     fun resolveLostFound(id: String) {
         viewModelScope.launch {
-            repository.resolveLostFound(id)
-            _messages.emit("Item marked resolved")
+            _messages.emit(if (repository.resolveLostFound(id)) "Item marked resolved" else "Server rejected resolve; retry")
         }
     }
 
     fun hideLostFound(id: String) {
         viewModelScope.launch {
-            repository.hideLostFound(id)
-            _messages.emit("Item hidden")
+            _messages.emit(if (repository.hideLostFound(id)) "Item hidden" else "Server rejected hide; retry")
         }
     }
 
@@ -777,10 +781,12 @@ class AdminViewModel @Inject constructor(
     // =========================================================================
     // DIRECTORY
     // =========================================================================
-    fun saveDirectoryContact(contact: DirectoryContactEntity) {
+    fun saveDirectoryContact(contact: DirectoryContactEntity, onResult: (Boolean) -> Unit = {}) {
         viewModelScope.launch {
-            repository.upsertDirectory(listOf(contact))
-            _messages.emit("Directory contact saved: ${contact.name}")
+            val ok = repository.publishDirectoryRemote(contact)
+            if (ok) repository.upsertDirectory(listOf(contact))
+            _messages.emit(if (ok) "Directory contact saved" else "Directory contact was not published; retry")
+            onResult(ok)
         }
     }
 

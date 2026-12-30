@@ -256,10 +256,11 @@ class StudyAndCampusRepository @Inject constructor(
                         clubName = map["club_name"] as? String
                             ?: localClubs[clubId]?.name
                             ?: "Campus Event",
+                        category = map["category"] as? String ?: local?.category ?: "OTHER",
                         title = map["title"] as? String ?: "",
                         description = map["description"] as? String ?: "",
                         venue = map["venue"] as? String ?: "",
-                        eventDateFormatted = java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(epoch)),
+                        eventDateFormatted = (map["event_date_formatted"] as? String)?.takeIf { it.isNotBlank() } ?: java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(epoch)),
                         eventEpochMillis = epoch,
                         goingCount = (map["going_count"] as? Number)?.toInt() ?: 0,
                         interestedCount = (map["interested_count"] as? Number)?.toInt() ?: 0,
@@ -284,7 +285,7 @@ class StudyAndCampusRepository @Inject constructor(
                         id = id,
                         collegeId = map["college_id"] as? String ?: collegeId,
                         name = map["name"] as? String ?: "",
-                        logoEmojiOrUrl = local?.logoEmojiOrUrl ?: "🌟",
+                        logoEmojiOrUrl = map["logo_emoji_or_url"] as? String ?: local?.logoEmojiOrUrl ?: "🌟",
                         description = map["description"] as? String ?: "",
                         category = map["category"] as? String ?: "OTHER",
                         memberCount = (map["member_count"] as? Number)?.toInt() ?: 0,
@@ -1032,7 +1033,7 @@ class StudyAndCampusRepository @Inject constructor(
     ): Result<Unit> = runCatching {
         checkRateLimit().getOrThrow()
         val club = ClubEntity(
-            id = "club_${System.currentTimeMillis()}",
+            id = java.util.UUID.randomUUID().toString(),
             collegeId = collegeId,
             name = name.trim(),
             logoEmojiOrUrl = logoEmoji.ifBlank { "🌟" },
@@ -1046,6 +1047,16 @@ class StudyAndCampusRepository @Inject constructor(
             isFollowedByMe = true,
             isApproved = isAutoApproved
         )
+        require(club.name.isNotBlank()) { "Enter a club name" }
+        check(supabaseSync.uploadClubs(collegeId, listOf(mapOf(
+            "id" to club.id, "college_id" to collegeId, "name" to club.name,
+            "logo_emoji_or_url" to club.logoEmojiOrUrl, "description" to club.description,
+            "category" to club.category, "member_count" to club.memberCount,
+            "contact_email" to club.contactEmail, "social_link" to club.socialLink,
+            "admin_uid" to club.adminUid, "admin_name" to club.adminName,
+            "is_approved" to club.isApproved, "is_flagged" to false,
+            "updated_at" to club.updatedAtMillis
+        )))) { "Club was not published; check permissions and connection" }
         campusLifeDao.upsertClubs(listOf(club))
     }
 
@@ -1066,8 +1077,9 @@ class StudyAndCampusRepository @Inject constructor(
     }
 
     suspend fun approveClub(clubId: String): Boolean {
-        campusLifeDao.approveClubByCr(clubId)
-        return runCatching { supabaseSync.approveClubRemote(clubId) }.getOrDefault(false)
+        val ok = supabaseSync.approveClubRemote(clubId)
+        if (ok) campusLifeDao.approveClubByCr(clubId)
+        return ok
     }
 
     fun observeEvents(collegeId: String): Flow<List<CampusEventEntity>> =
@@ -1134,8 +1146,8 @@ class StudyAndCampusRepository @Inject constructor(
             isApproved = isAutoApproved,
             audienceJson = audience.toJson()
         )
-        campusLifeDao.upsertEvents(listOf(event))
-        if (supabaseSync.isSyncedEnabled()) {
+        check(supabaseSync.isSyncedEnabled()) { "Connect and sign in to publish an event" }
+        run {
             val published = supabaseSync.uploadEvents(
                 collegeId,
                 listOf(
@@ -1143,6 +1155,9 @@ class StudyAndCampusRepository @Inject constructor(
                         "id" to event.id,
                         "college_id" to collegeId,
                         "club_id" to clubId,
+                        "club_name" to event.clubName,
+                        "category" to event.category,
+                        "event_date_formatted" to event.eventDateFormatted,
                         "title" to event.title,
                         "description" to event.description,
                         "event_epoch_millis" to epoch,
@@ -1160,13 +1175,15 @@ class StudyAndCampusRepository @Inject constructor(
                     )
                 )
             )
-            check(published) { "Event saved on this device only; it was not published to the campus feed." }
+            check(published) { "Event was not published to the campus feed. Retry." }
         }
+        campusLifeDao.upsertEvents(listOf(event))
     }
 
     suspend fun approveEvent(eventId: String): Boolean {
-        campusLifeDao.approveEventByCr(eventId)
-        return runCatching { supabaseSync.approveEventRemote(eventId) }.getOrDefault(false)
+        val ok = supabaseSync.approveEventRemote(eventId)
+        if (ok) campusLifeDao.approveEventByCr(eventId)
+        return ok
     }
 
     suspend fun reportEvent(eventId: String) = campusLifeDao.reportEventAbuse(eventId)

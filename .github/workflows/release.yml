@@ -306,6 +306,8 @@ jobs:
             BODY="CampusOne 1.4.1 hotfix: timetable uploads retain existing subjects, and official document links can open in the PDF viewer. This signed rebuild keeps version 1.4.1 with a higher internal version code so existing installs receive the update."
           elif [[ "$RELEASE_TAG" == "v1.4.1" && "$RELEASE_CODE" == "4004004" ]]; then
             BODY="CampusOne 1.4.1 hotfix: subject and timetable class deletion now updates the server and local cache, retains attendance logs, and reports failed requests. Includes the previous timetable import and official PDF fixes."
+          elif [[ "$RELEASE_TAG" == "v1.4.1" && "$RELEASE_CODE" == "4004005" ]]; then
+            BODY="CampusOne 1.4.1 hotfix: club add/edit/delete, server-confirmed shared content publishing and deletion, cross-device deletion sync, and previous timetable/PDF fixes."
           fi
 
           BODY_FILE="$RUNNER_TEMP/release-body.md"
