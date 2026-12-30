@@ -32,7 +32,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.R
 import `in`.campusone.app.domain.model.HnbguAcademicCatalog
@@ -160,10 +162,38 @@ fun OnboardingScreen(
                     }
                     when (page) {
                         RegistrationStep.NAME -> {
+                            // Keep the editing buffer synchronous in Compose so rapid typing and
+                            // IME updates cannot lose characters during async StateFlow persistence.
+                            var nameField by rememberSaveable(draft.ownerUid, stateSaver = TextFieldValue.Saver) {
+                                mutableStateOf(TextFieldValue(draft.name, TextRange(draft.name.length)))
+                            }
                             // A single expressive line rather than a conventional form card.
                             TextField(
-                                value = draft.name,
-                                onValueChange = { onDraftChange(draft.copy(name = it.take(100))) },
+                                value = nameField,
+                                onValueChange = { incoming ->
+                                    val clampedText = incoming.text.take(100)
+                                    val clamped = if (clampedText.length == incoming.text.length) {
+                                        incoming
+                                    } else {
+                                        incoming.copy(
+                                            text = clampedText,
+                                            selection = TextRange(
+                                                incoming.selection.start.coerceAtMost(clampedText.length),
+                                                incoming.selection.end.coerceAtMost(clampedText.length)
+                                            ),
+                                            composition = incoming.composition?.let {
+                                                TextRange(
+                                                    it.start.coerceAtMost(clampedText.length),
+                                                    it.end.coerceAtMost(clampedText.length)
+                                                )
+                                            }
+                                        )
+                                    }
+                                    nameField = clamped
+                                    if (clamped.text != draft.name) {
+                                        onDraftChange(draft.copy(name = clamped.text))
+                                    }
+                                },
                                 enabled = !busy, singleLine = true,
                                 modifier = Modifier.fillMaxWidth().testTag("registration_name"),
                                 textStyle = MaterialTheme.typography.headlineSmall,

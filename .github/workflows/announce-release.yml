@@ -87,15 +87,14 @@ jobs:
               [[ "$TAG" == "v1.4.1" && "$CODE" == "4004006" ]] || exit 1
               MIN="$CODE"
             elif [[ "$RUN_WORKFLOW" == "Publish CampusOne APK Release" && "$TAG" == "v1.4.1" && "$CODE" == "4004007" ]]; then
-              # The onboarding rebuild must have BOTH verified editions before
-              # the public announcement can move the stable minimum version.
-              LITE_FILE="CampusOne-$TAG-Lite-manifest.txt"
-              gh release download "$TAG" --repo "$REPO" --pattern "$LITE_FILE" --dir "$DIR"
-              grep -Fxq "Release tag: $TAG" "$DIR/$LITE_FILE"
-              grep -Fxq "Source commit: $RUN_SHA" "$DIR/$LITE_FILE"
-              grep -Fxq "Version code: $CODE" "$DIR/$LITE_FILE"
-              curl -fsIL -o /dev/null "https://github.com/$REPO/releases/download/$TAG/CampusOne-$TAG-Lite.apk"
-              MIN="$CODE"
+              # Approved Standard-only urgent release (Lite deferred to a follow-up task).
+              # Keep full Standard manifest integrity verification, and do not enable
+              # force-update automatically until post-publish endpoints are verified healthy.
+              grep -Fxq "Package: in.campusone.app" "$DIR/$FILE"
+              grep -Fxq "APK signing SHA-1: 50341BDAAE1E1CFCC7E26893D3CF8A1F7AFC35A2" "$DIR/$FILE"
+              grep -Fxq "APK signing SHA-256: E28B7893A26DF63884498AEF018575D3875ACEF2C0DC0DB9A06D4EFFA543F273" "$DIR/$FILE"
+              curl -fsIL -o /dev/null "https://github.com/$REPO/releases/download/$TAG/CampusOne-$TAG.apk"
+              MIN=""
             fi
           fi
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Tag '$TAG' must look like v1.2.3"; exit 1; }

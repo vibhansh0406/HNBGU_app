@@ -224,6 +224,14 @@ def check_local_draft(edition):
         wait_for_caption(label("en", "registration_name_title"))
         capture(f"{edition}-registration-name", "720x1280")
         tap_tag("registration_name")
+        for _ in range(6):
+            time.sleep(0.3)
+            try:
+                if any(n.get("package") == APP and n.get("resource-id", "").split("/")[-1] == "registration_name"
+                       and n.get("focused") == "true" for n in tree_snapshot().iter("node")):
+                    break
+            except (ET.ParseError, ValueError, subprocess.CalledProcessError):
+                pass
         shell("input", "text", "Campus%sTest")
         if "mInputShown=true" in shell("dumpsys", "input_method"):
             shell("input", "keyevent", "KEYCODE_BACK")  # close IME if shown
