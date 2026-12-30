@@ -311,8 +311,7 @@ class CoreViewModel @Inject constructor(
             targetAttendancePct = local.targetAttendancePct,
             reminderLeadMinutes = local.reminderLeadMinutes,
             syncAttendanceToCloud = local.syncAttendanceToCloud,
-            selectedSubjectIds = local.selectedSubjectIds,
-            assignedSectionKeys = local.assignedSectionKeys
+            selectedSubjectIds = local.selectedSubjectIds
         )
         acceptProfile(resolved)
     }
@@ -464,8 +463,7 @@ class CoreViewModel @Inject constructor(
                     targetAttendancePct = existing.targetAttendancePct,
                     reminderLeadMinutes = existing.reminderLeadMinutes,
                     syncAttendanceToCloud = existing.syncAttendanceToCloud,
-                    selectedSubjectIds = existing.selectedSubjectIds,
-                    assignedSectionKeys = existing.assignedSectionKeys
+                    selectedSubjectIds = existing.selectedSubjectIds
                 )
                 acceptProfile(hydrated)
                 _setupSaveState.value = SetupSaveState.READY

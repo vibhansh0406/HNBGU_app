@@ -533,26 +533,27 @@ fun CampusOneRoot(
     // Never show an old account's cached Home or a draft before the verified
     // profile lookup for this specific UID finishes.
     val signedInUid = authSessionState?.user?.id
-    if (signedInUid.isNullOrBlank() || answers == null || resolution.uid != signedInUid ||
-        resolution.status == ProfileResolutionStatus.LOADING) {
-        BrandSplash()
-        return
-    }
-    if (resolution.status == ProfileResolutionStatus.FAILED) {
+    val invalidSession = signedInUid.isNullOrBlank()
+    if (invalidSession || (resolution.uid == signedInUid && resolution.status == ProfileResolutionStatus.FAILED)) {
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.Center) {
             Column(Modifier.widthIn(max = 584.dp).fillMaxWidth().verticalScroll(rememberScrollState())
                 .padding(C1Spacing.xl), verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
                 C1ErrorState(
                     title = stringResource(R.string.registration_restore_failed),
                     message = stringResource(R.string.registration_restore_failed_body),
-                    retryLabel = stringResource(R.string.action_retry),
-                    onRetry = coreViewModel::retryProfileResolution
+                    retryLabel = if (invalidSession) null else stringResource(R.string.action_retry),
+                    onRetry = if (invalidSession) null else coreViewModel::retryProfileResolution
                 )
                 TextButton(onClick = onSignOut, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                     Text(stringResource(R.string.registration_change_account))
                 }
             }
         }
+        return
+    }
+    if (answers == null || resolution.uid != signedInUid ||
+        resolution.status == ProfileResolutionStatus.LOADING) {
+        BrandSplash()
         return
     }
     val resolvedProfile = resolution.profile ?: return
