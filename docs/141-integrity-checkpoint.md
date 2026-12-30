@@ -1,6 +1,16 @@
 # CampusOne 1.4.1 release checkpoint
 
-Hold publication. Base 0f25aab. The website references build 4004007. Reserve 4004008 only if inspection of public APKs and the live update manifest confirms every affected build is lower. Use the existing release input and pinned signing identity. A CI preview cannot serve as the upgrade artifact.
+## Current checkpoint
+
+- [x] Preserve the exact [PR #181 draft head](https://github.com/vibhansh0406/HNBGU_app/pull/181/commits/6d99c0906fbd4bf24f0984adc9acd088f43dba62) on local branch `feature/campusone-141-renovation`, with current main `3d364df8ab0a0396153aee65cbadfb2edc75e8ff` integrated. The PR is open, unmerged and has no recorded reviews. The [prior Android CI run](https://github.com/vibhansh0406/HNBGU_app/actions/runs/52760609432) passed signed Standard, separate Lite and a signed-out upgrade for that PR's tree. It predates the local attendance changes.
+- [x] Verified the [public 1.4.1 Standard APK](https://github.com/vibhansh0406/HNBGU_app/releases/tag/v1.4.1) against its manifest and APK checksum. Package `in.campusone.app`, versionCode `4004007`, permanent certificate. The preceding 1.4.0 manifest reports `4004000`. The live update endpoint is inaccessible from Cloud. Assign the final build code only after that endpoint and all affected stable builds have been checked.
+- [x] Preserve the original attendance record key when changing a mark backed by a legacy manual entry. On source `67954a281a125b20c4c7c74b83dece36ce895898`, all 196 Android unit tests passed and the Android instrumentation tests compiled. The monitor suite passed 233 tests and Sentinel passed 18.
+- [x] Preserve attendance, personal subjects and pending clears across sign-out and account switching. SQLite verified migration 11 to 12 against Room's generated schema and confirmed that both accounts can mark the same slot without overwrites.
+- [x] Replay the baseline and PR #181 migrations against an isolated local database. The profile removal fixture and an attendance account isolation and legacy key check passed. The full attendance fixture requires the optional binary mirror function, which is absent from the local baseline.
+- [x] Smoke test eight website pages and verify the APK link and QR asset in the local checkout. The live update threshold still needs verification.
+- [ ] Obtain the required research package. The Drive folder is inaccessible from Cloud and there is no local copy. Validate the schema, sources, fixtures and unresolved campus assignments before importing verified Birla and Chauras records.
+- [ ] Implement catalogue-backed registration, term confirmation and timetable matching. Verify cross-device attendance edits and clears with restored history, including reinstall with cloud backup and recovery from interrupted sync.
+- [ ] Verify the final source with CI and an emulator, including account switching, signed-in installation and data retention. Verify role workflows, registration readback, notice delivery and bounded load against an isolated Supabase staging environment with synthetic accounts. No production deployment, version change or force update has been made.
 
 ## Verification and delivery order
 
