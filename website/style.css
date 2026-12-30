@@ -396,15 +396,15 @@ html.js [data-reveal].is-in { opacity: 1; transform: none; }
   .open .lang button { height: 2.75rem; min-width: 2.75rem; }
 
   /* Hero: sky, type, then the valley in its true proportions */
-  .stage { align-items: flex-start; min-height: clamp(44rem, 100svh, 56rem); padding: 6.5rem 0 5.25rem; }
+  .stage { align-items: flex-start; min-height: clamp(38rem, 100svh, 48rem); padding: 6rem 0 4.5rem; }
   .sky { background: #f3f8ee; }
   .mountains { height: clamp(10.5rem, 44vw, 16rem); opacity: 1; background-size: cover; background-position: center 70%; -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 38%, #000 100%); mask-image: linear-gradient(180deg, transparent 0%, #000 38%, #000 100%); }
   .mountains::after { background: linear-gradient(180deg, #f0f9f3 0%, rgba(240, 249, 243, 0) 38%); }
   .copy { width: 100%; max-width: none; padding-top: clamp(.75rem, 6svh, 3rem); }
   .eyebrow { margin-bottom: 1.1rem; font-size: .8125rem; }
-  h1 { font-size: clamp(2.75rem, 13.4vw, 3.75rem); line-height: 1.08; letter-spacing: -.018em; }
+  h1 { font-size: clamp(2.25rem, 11vw, 3rem); line-height: 1.08; letter-spacing: -.018em; }
   .copy h1 > span + span { margin-left: 0; }
-  .copy > p { margin: 1.1rem 0 1.6rem; max-width: 52ch; font-size: 1.125rem; line-height: 1.6; color: var(--text-secondary); }
+  .copy > p { margin: 1.1rem 0 1.6rem; max-width: 38ch; font-size: 1rem; line-height: 1.6; color: var(--text-secondary); }
   .copy .buttons { max-width: 24rem; }
   .meta { margin-top: 1.15rem; font-size: .8125rem; gap: .4rem .5rem; }
   .bottom { bottom: 1.25rem; }
@@ -414,7 +414,7 @@ html.js [data-reveal].is-in { opacity: 1; transform: none; }
 
   /* A campus day, in five parts */
   .day-grid { gap: 2.25rem; padding: clamp(4.25rem, 15vw, 5.5rem) 0; }
-  .day-lead h2 { margin: .75rem 0 1rem; font-size: clamp(2.3rem, 9.8vw, 2.85rem); }
+  .day-lead h2 { margin: .75rem 0 1rem; font-size: clamp(1.875rem, 8vw, 2.375rem); }
   .day-lead p { font-size: 1rem; }
   .day-item { padding: 1.35rem 0 1.35rem .9rem; }
   .day-item > div { grid-template-columns: 1fr; gap: .35rem; }
@@ -425,26 +425,27 @@ html.js [data-reveal].is-in { opacity: 1; transform: none; }
   .community-copy .label { margin-bottom: .9rem; }
 
   /* Garhwal art band */
-  .garwhal { height: clamp(27rem, 114vw, 35rem); }
+  .garwhal { height: clamp(22rem, 90vw, 28rem); }
   .sun { top: 40%; width: 34vw; max-width: 10rem; }
   .land { bottom: 0; height: 78%; background-size: cover; background-position: center 74%; -webkit-mask-image: linear-gradient(transparent, #000 28%); mask-image: linear-gradient(transparent, #000 28%); }
   .place { padding-top: 2.75rem; }
   .place .label { margin-bottom: .9rem; font-size: var(--text-2xs); }
-  .place h2 { font-size: clamp(2.9rem, 12.6vw, 3.9rem); line-height: 1.06; }
+  .place h2 { font-size: clamp(2.25rem, 10vw, 3rem); line-height: 1.06; }
   .place p { margin-top: .9rem; padding: 0 .25rem; font-size: 1rem; }
 
   /* Community */
   .community { gap: 1.75rem; }
-  .community h2 { max-width: 14em; }
+  .community h2 { max-width: 14em; font-size: clamp(1.75rem, 7.5vw, 2.25rem); }
   .community-copy p { margin-top: .85rem; font-size: 1rem; }
-  .join-card { padding: 1.35rem 0; gap: 1rem; }
-  .join-text b { font-size: 1.5rem; }
+  .join-card { padding: 1.25rem 0; gap: .875rem; }
+  .join-text b { font-size: 1.25rem; }
   .join-text small { margin-top: .3rem; font-size: 1rem; line-height: 1.55; }
 
   /* Download */
   #download > .mark { top: auto; bottom: -4rem; right: -30%; width: 18rem; opacity: .1; }
   #download .dl { gap: 2rem; }
   .dl-copy .label { margin-bottom: .9rem; }
+  .dl-copy h2 { font-size: clamp(1.875rem, 8vw, 2.375rem); }
   .dl-copy p { margin-top: 1rem; font-size: 1rem; }
   .dl-copy .buttons { margin-top: 1.6rem; }
   .dl-card { flex-direction: column; align-items: flex-start; gap: 1rem; padding: 1.25rem; border-radius: var(--radius-xl); }
@@ -468,10 +469,22 @@ html.js [data-reveal].is-in { opacity: 1; transform: none; }
 }
 
 @media (max-width: 370px) {
-  .top { gap: .35rem; }
-  .brand { gap: .35rem; font-size: clamp(15px, 4.9vw, 17px); }
-  .top > .brand .mark { width: 25px; height: 25px; }
-  .top .lang button { min-width: 44px; }
+  .top { gap: .3rem; }
+  .brand { gap: .3rem; font-size: clamp(14px, 4.9vw, 16px); }
+  .top > .brand .mark { width: 24px; height: 24px; }
+  .top .lang button { min-width: 40px; height: 40px; font-size: .75rem; }
+  .menu, .js .menu { width: 42px; height: 42px; }
+  .scrolled .menu { width: 40px; height: 40px; }
+  h1 { font-size: clamp(2rem, 10vw, 2.5rem); }
+  .place h2 { font-size: clamp(2rem, 9vw, 2.5rem); }
+  .copy > p { font-size: .9375rem; }
+  .day-lead h2 { font-size: clamp(1.75rem, 7.5vw, 2.125rem); }
+  .join-text b { font-size: 1.125rem; }
+  .join-text small { font-size: .875rem; }
+  .dl-card { padding: 1rem; }
+  .dl-card img { width: 6rem; height: 6rem; }
+  .foot .brand { font-size: 1rem; }
+  .foot .mark { width: 1.5rem; height: 1.5rem; }
 }
 
 @media (max-width: 760px) and (max-height: 480px) and (orientation: landscape) {
