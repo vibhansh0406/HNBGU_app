@@ -21,6 +21,7 @@ import `in`.campusone.app.data.local.entity.SyllabusTopicEntity
 import `in`.campusone.app.data.local.entity.TimetableSlotEntity
 import `in`.campusone.app.data.preferences.UserPreferencesRepository
 import `in`.campusone.app.data.remote.SupabaseSyncRepository
+import `in`.campusone.app.data.remote.TimetablePublishOutcome
 import `in`.campusone.app.data.remote.AcademicReviewCursor
 import `in`.campusone.app.data.remote.AcademicReviewPage
 import `in`.campusone.app.domain.model.AudienceTarget
@@ -572,9 +573,13 @@ class AdminRepository @Inject constructor(
     suspend fun upsertSubjects(subjects: List<SubjectEntity>) =
         attendanceDao.upsertSubjects(subjects)
 
-    suspend fun deleteSubject(subjectId: String) {
-        // Room has no delete-by-id on AttendanceDao; mark unenrolled instead
-        attendanceDao.setSubjectEnrollment(subjectId, false)
+    suspend fun deleteSubject(subjectId: String, sectionKey: String): TimetablePublishOutcome {
+        if (timetableDao.getTimetableSnapshot(sectionKey).any { it.subjectId == subjectId }) {
+            return TimetablePublishOutcome(false, "Remove the scheduled classes before deleting this subject")
+        }
+        val result = supabaseSync.deleteAcademicContent("SUBJECT", subjectId)
+        if (result.success) attendanceDao.deleteSubject(subjectId)
+        return result
     }
 
     // =========================================================================
@@ -586,10 +591,15 @@ class AdminRepository @Inject constructor(
     suspend fun upsertTimetableSlots(slots: List<TimetableSlotEntity>) =
         timetableDao.upsertSlots(slots)
 
-    suspend fun deleteTimetableSlot(slotId: String, sectionKey: String): Boolean {
-        if (!supabaseSync.deleteTimetableSlotRemote(slotId)) return false
+    suspend fun deleteTimetableSlot(slotId: String, sectionKey: String): TimetablePublishOutcome {
+        val existing = timetableDao.getTimetableSnapshot(sectionKey).firstOrNull { it.id == slotId }
+        val result = supabaseSync.deleteAcademicContent("TIMETABLE_SLOT", slotId)
+        if (!result.success) return result
         timetableDao.deleteSlot(slotId)
-        return true
+        if (existing != null && timetableDao.getTimetableSnapshot(sectionKey).none { it.subjectId == existing.subjectId }) {
+            attendanceDao.deleteSubject(existing.subjectId)
+        }
+        return result
     }
 
     // Remote timetable operations (admin only)
