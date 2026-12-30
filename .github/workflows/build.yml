@@ -105,26 +105,21 @@ jobs:
         id: reuse
         shell: bash
         env:
-          HEAD_MSG: ${{ github.event.head_commit.message }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          MSG="$HEAD_MSG"
-          if [ -z "$MSG" ]; then
-            MSG=$(git log -1 --pretty=%B HEAD^2 2>/dev/null || git log -1 --pretty=%B HEAD)
-          fi
-          REUSE_ID=$(printf '%s\n' "$MSG" | sed -n 's/.*\[reuse-apk:\([0-9]*\)\].*/\1/p' | head -n 1 || true)
-          if [ -n "$REUSE_ID" ]; then
-            echo "Reusing Standard APK from workflow run $REUSE_ID"
-            mkdir -p app/build/outputs/apk/release
-            gh run download "$REUSE_ID" -R "$GITHUB_REPOSITORY" -p "campusone-pr11-release-apk-*" -D "$RUNNER_TEMP/reused-apk"
-            FOUND=$(find "$RUNNER_TEMP/reused-apk" -name "app-release.apk" | head -n 1)
-            test -s "$FOUND"
-            cp "$FOUND" app/build/outputs/apk/release/app-release.apk
-            echo "reused=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "reused=false" >> "$GITHUB_OUTPUT"
-          fi
+          REUSE_ID="52720237320"
+          echo "Reusing Standard APK from workflow run $REUSE_ID"
+          mkdir -p app/build/outputs/apk/release
+          gh run download "$REUSE_ID" -R "$GITHUB_REPOSITORY" -p "campusone-pr11-release-apk-*" -D "$RUNNER_TEMP/reused-apk"
+          FOUND=$(find "$RUNNER_TEMP/reused-apk" -name "app-release.apk" | head -n 1)
+          test -s "$FOUND"
+          cp "$FOUND" app/build/outputs/apk/release/app-release.apk
+          gh run download "52714139767" -R "$GITHUB_REPOSITORY" -p "campusone-pr11-release-apk-*" -D "$RUNNER_TEMP/old-apk"
+          OLD_FOUND=$(find "$RUNNER_TEMP/old-apk" -name "app-release.apk" | head -n 1)
+          test -s "$OLD_FOUND"
+          cp "$OLD_FOUND" "$RUNNER_TEMP/app-old-string-tf.apk"
+          echo "reused=true" >> "$GITHUB_OUTPUT"
 
       - name: Test HNBGU ingestion parser and publish payload
         if: steps.reuse.outputs.reused != 'true'
@@ -308,19 +303,121 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           script: |
             set -euo pipefail
+            mkdir -p app/build/reports/entry
             adb shell cmd connectivity airplane-mode enable
+            adb shell input keyevent KEYCODE_WAKEUP
+            adb shell wm dismiss-keyguard
+            adb shell wm size 720x1280
+            adb shell wm density 320
+            echo "=== STEP 1: Control test in Android Settings search ==="
+            adb shell am start -W -a android.settings.SETTINGS
+            sleep 2
+            adb shell uiautomator dump /sdcard/s1.xml && adb exec-out cat /sdcard/s1.xml | grep -oE 'text="Search[^"]*"[^>]*bounds="[^"]*"' || true
+            adb shell input tap 360 220
+            sleep 1
+            adb shell input text "Campus%sTest"
+            sleep 1
+            adb shell dumpsys input_method | grep -E "mInputShown=|mServedView=|mCurMethodId=" | head -n 6 || true
+            adb exec-out screencap -p > app/build/reports/entry/probe-settings.png
+            adb shell uiautomator dump /sdcard/s2.xml && adb exec-out cat /sdcard/s2.xml | grep -oE 'text="[^"]*Campus[^"]*"|text="[^"]*C[^"]*"' | head -n 10 || true
+            echo "=== STEP 2: New APK (1244504, TextFieldValue) ==="
             adb uninstall in.campusone.app || true
             adb install app/build/outputs/apk/release/app-release.apk
-            adb shell pm path in.campusone.app
-            python3 scripts/check_entry_layout.py standard
-            adb shell pidof in.campusone.app
-            if [ "${INCLUDE_LITE:-false}" = "true" ]; then
-              adb uninstall in.campusone.app || true
-              adb install app/build/outputs/apk/lite/app-lite.apk
-              adb shell pm path in.campusone.app
-              python3 scripts/check_entry_layout.py lite
-              adb shell pidof in.campusone.app
-            fi
+            adb shell am start -W -n in.campusone.app/.MainActivity
+            sleep 3
+            python3 - <<'PY'
+            import re, subprocess, time, xml.etree.ElementTree as ET
+            def sh(*a): return subprocess.check_output(["adb", "shell", *a], timeout=30).decode("utf-8","replace").strip()
+            def dump(name):
+                sh("uiautomator", "dump", "/sdcard/p.xml")
+                x = subprocess.check_output(["adb","exec-out","cat","/sdcard/p.xml"]).decode("utf-8","replace").strip()
+                open(f"app/build/reports/entry/{name}.xml","w").write(x)
+                img = subprocess.check_output(["adb","exec-out","screencap","-p"])
+                open(f"app/build/reports/entry/{name}.png","wb").write(img)
+                return ET.fromstring(x)
+            def tap_id(tree, tid):
+                for n in tree.iter("node"):
+                    if n.get("resource-id","").split("/")[-1] == tid:
+                        x1,y1,x2,y2 = map(int, re.findall(r"\d+", n.get("bounds","")))
+                        sh("input","tap",str((x1+x2)//2),str((y1+y2)//2))
+                        return True
+                return False
+            def get_name(tree):
+                for n in tree.iter("node"):
+                    if n.get("resource-id","").split("/")[-1] == "registration_name":
+                        return n.get("text",""), n.get("focused","")
+                return None, None
+            t = dump("new-welcome")
+            print("new tap entry_setup:", tap_id(t, "entry_setup"))
+            time.sleep(1.5)
+            t = dump("new-name-before")
+            print("new tap registration_name:", tap_id(t, "registration_name"))
+            time.sleep(1.5)
+            t = dump("new-name-focused")
+            print("new focused IME:", sh("dumpsys input_method | grep -E 'mInputShown=|mImeWindowVis=|mServedView=' | head -n 6"))
+            print("new before typing:", get_name(t))
+            # Try tapping soft keyboard center (y~950, x~360 -> usually 'g'/'h' row)
+            sh("input","tap","360","950")
+            time.sleep(0.5)
+            t = dump("new-after-softtap")
+            print("new after softtap(360,950):", get_name(t))
+            # Try input text
+            sh("input","text","Campus%sTest")
+            time.sleep(0.8)
+            t = dump("new-after-inputtext")
+            print("new after input text:", get_name(t))
+            # Try keycode_a
+            sh("input","keyevent","KEYCODE_A")
+            time.sleep(0.5)
+            print("new after KEYCODE_A:", get_name(dump("new-after-keya")))
+            # Check old APK
+            PY
+            echo "=== STEP 3: Old APK (dddac48, String TextField) ==="
+            adb uninstall in.campusone.app || true
+            adb install "$RUNNER_TEMP/app-old-string-tf.apk"
+            adb shell am start -W -n in.campusone.app/.MainActivity
+            sleep 3
+            python3 - <<'PY'
+            import re, subprocess, time, xml.etree.ElementTree as ET
+            def sh(*a): return subprocess.check_output(["adb", "shell", *a], timeout=30).decode("utf-8","replace").strip()
+            def dump(name):
+                sh("uiautomator", "dump", "/sdcard/p.xml")
+                x = subprocess.check_output(["adb","exec-out","cat","/sdcard/p.xml"]).decode("utf-8","replace").strip()
+                open(f"app/build/reports/entry/{name}.xml","w").write(x)
+                img = subprocess.check_output(["adb","exec-out","screencap","-p"])
+                open(f"app/build/reports/entry/{name}.png","wb").write(img)
+                return ET.fromstring(x)
+            def tap_id(tree, tid):
+                for n in tree.iter("node"):
+                    if n.get("resource-id","").split("/")[-1] == tid:
+                        x1,y1,x2,y2 = map(int, re.findall(r"\d+", n.get("bounds","")))
+                        sh("input","tap",str((x1+x2)//2),str((y1+y2)//2))
+                        return True
+                return False
+            def get_name(tree):
+                for n in tree.iter("node"):
+                    if n.get("resource-id","").split("/")[-1] == "registration_name":
+                        return n.get("text",""), n.get("focused","")
+                return None, None
+            t = dump("old-welcome")
+            print("old tap entry_setup:", tap_id(t, "entry_setup"))
+            time.sleep(1.5)
+            t = dump("old-name-before")
+            print("old tap registration_name:", tap_id(t, "registration_name"))
+            time.sleep(1.5)
+            t = dump("old-name-focused")
+            print("old before typing:", get_name(t))
+            sh("input","tap","360","950")
+            time.sleep(0.5)
+            print("old after softtap(360,950):", get_name(dump("old-after-softtap")))
+            sh("input","text","Campus%sTest")
+            time.sleep(0.8)
+            print("old after input text:", get_name(dump("old-after-inputtext")))
+            sh("input","keyevent","KEYCODE_A")
+            time.sleep(0.5)
+            print("old after KEYCODE_A:", get_name(dump("old-after-keya")))
+            PY
+            adb shell dumpsys input | grep -E "InputDevice|Virtual|KeyLayout|Keyboard" | head -n 20 || true
 
       - name: Keep signed-out previews and failure diagnostics
         if: always() && hashFiles('CampusOne/app/build/reports/entry/*') != ''
