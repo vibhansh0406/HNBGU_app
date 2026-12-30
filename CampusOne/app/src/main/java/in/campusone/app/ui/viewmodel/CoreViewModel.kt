@@ -20,6 +20,9 @@ import `in`.campusone.app.domain.model.ClassStatusPublishOutcome
 import `in`.campusone.app.domain.model.NoticeItem
 import `in`.campusone.app.domain.model.SubjectAttendanceSummary
 import `in`.campusone.app.domain.model.TimetableSlot
+import `in`.campusone.app.domain.model.RegistrationDraft
+import `in`.campusone.app.domain.model.RegistrationPlan
+import `in`.campusone.app.domain.model.hasCompletedRegistration
 import `in`.campusone.app.domain.model.UserProfile
 import `in`.campusone.app.domain.model.UserRole
 import `in`.campusone.app.domain.usecase.AttendanceCalculator
@@ -39,6 +42,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
@@ -63,6 +71,13 @@ data class SubjectWithInsight(
 )
 
 enum class SetupSaveState { READY, SAVING, FAILED }
+
+enum class ProfileResolutionStatus { LOADING, READY, FAILED }
+data class ProfileResolution(
+    val uid: String = "",
+    val status: ProfileResolutionStatus = ProfileResolutionStatus.LOADING,
+    val profile: UserProfile? = null
+)
 
 enum class NoticeNavigationError {
     NOT_FOUND,
@@ -169,118 +184,149 @@ class CoreViewModel @Inject constructor(
         viewModelScope.launch { prefs.markIntroSeen() }
     }
 
+    private val _registrationDraft = MutableStateFlow<RegistrationDraft?>(null)
+    val registrationDraft = _registrationDraft.asStateFlow()
+    private val draftMutex = Mutex()
+    private val _profileResolution = MutableStateFlow(ProfileResolution())
+    val profileResolution = _profileResolution.asStateFlow()
+    private val profileRetry = MutableStateFlow(0)
+
+    fun updateRegistrationDraft(draft: RegistrationDraft) {
+        _registrationDraft.value = draft
+        viewModelScope.launch { persistDraft() }
+    }
+
+    private suspend fun persistDraft() = draftMutex.withLock {
+        prefs.saveRegistrationDraft(_registrationDraft.value ?: RegistrationDraft())
+    }
+
+    fun prepareGoogleSignIn(draft: RegistrationDraft, launch: () -> Unit) {
+        updateRegistrationDraft(draft)
+        viewModelScope.launch {
+            persistDraft()
+            if (authManager.currentUserId() == null) launch()
+        }
+    }
+
+    fun retryProfileResolution() {
+        profileRetry.value += 1
+    }
+
+    fun chooseLanguage(tag: String) {
+        viewModelScope.launch { prefs.switchLanguage(tag) }
+    }
+
     init {
         viewModelScope.launch {
-            authManager.session.collect { session ->
+            _registrationDraft.value = prefs.registrationDraft.first()
+            val identity = authManager.session.map { session ->
+                session?.user?.let { it.id to it.email }
+            }.distinctUntilChanged()
+            combine(identity, profileRetry) { account, _ -> account }.collectLatest { account ->
                 _avatarUrl.value = authManager.currentUserAvatarUrl()
-                if (session == null) _setupSaveState.value = SetupSaveState.READY
-                if (session != null) {
-                    runCatching {
-                        syncProfileOnSignIn(
-                            uid = session.user?.id,
-                            sessionEmail = session.user?.email
-                        )
+                _setupSaveState.value = SetupSaveState.READY
+                val uid = account?.first
+                if (uid.isNullOrBlank()) {
+                    if (_profileResolution.value.uid.isNotBlank()) {
+                        _registrationDraft.value = RegistrationDraft()
+                        persistDraft()
+                    }
+                    _profileResolution.value = ProfileResolution()
+                    return@collectLatest
+                }
+                _profileResolution.value = ProfileResolution(uid)
+                try {
+                    syncProfileOnSignIn(uid, account?.second)
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    if (authManager.currentUserId() == uid) {
+                        _profileResolution.value = ProfileResolution(uid, ProfileResolutionStatus.FAILED)
                     }
                 }
             }
         }
     }
 
-    private suspend fun syncProfileOnSignIn(uid: String?, sessionEmail: String?) {
-        val resolvedUid = uid ?: authManager.currentUserId() ?: return
-        val email = sessionEmail ?: authManager.currentUserEmail()
-        val isOwner = resolvedUid == CoreCampusRepository.OWNER_UID
+    private suspend fun syncProfileOnSignIn(uid: String, sessionEmail: String?) {
         var local = prefs.userProfile.first()
-        if (local.uid.isNotBlank() && local.uid != resolvedUid) {
-            // A different Google account is signing in on this device. Never let
-            // the previous student's Room rows or preferences reach the new one.
+        if (local.uid.isNotBlank() && local.uid != uid) {
             repository.clearAccountScopedData()
             local = UserProfile()
         } else {
-            // Same account (or a fresh install): claim rows written before the
-            // ownerId column existed.
-            repository.claimLegacyAttendance(resolvedUid)
+            repository.claimLegacyAttendance(uid)
         }
-        val resolvedEmail = email?.takeIf { it.isNotBlank() } ?: local.email
-        val localBelongsToAccount = local.uid == resolvedUid
-        val localProfileIsComplete = localBelongsToAccount &&
-            local.onboardingCompleted &&
-            local.name.isNotBlank() && local.courseId.isNotBlank()
+        val localComplete = local.uid == uid && local.hasCompletedRegistration()
+        val draft = (_registrationDraft.value ?: RegistrationDraft()).forAccount(uid)
+        _registrationDraft.value = draft
+        persistDraft()
 
-        // A temporary network/read failure must never erase a completed local profile.
-        // Restore it to Supabase when possible; otherwise keep the user inside the app.
-        val remote = runCatching { repository.fetchRemoteProfile(resolvedUid) }.getOrNull()
-
-        if (remote == null) {
-            if (localProfileIsComplete) {
-                val restored = local.copy(
-                    uid = resolvedUid,
-                    email = resolvedEmail,
-                    role = if (isOwner) UserRole.ADMIN else local.role,
-                    onboardingCompleted = true
-                )
-                // Bootstrap the row, then repair only academic fields. Never replace
-                // a server-assigned SUPER_ADMIN/ADMIN role with a client enum value.
-                val bootstrap = authManager.ensureUserProfile(
-                    uid = resolvedUid,
-                    email = resolvedEmail,
-                    name = restored.name,
-                    role = if (isOwner) UserRole.ADMIN.name else UserRole.STUDENT.name
-                )
-                if (bootstrap.isSuccess) repository.updateAcademicProfile(restored)
-                prefs.saveUserProfile(restored, markOnboarded = true)
+        val remote = try {
+            check(authManager.ensureFreshToken()) { "Session unavailable" }
+            repository.fetchRemoteProfile(uid)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            // A temporary network/read failure must never erase a completed
+            // same-account cache or cause us to create/overwrite a remote row.
+            if (localComplete && authManager.currentUserId() == uid) {
+                acceptProfile(local)
                 return
             }
-
-            val safeLocal = if (localBelongsToAccount) local else UserProfile()
-            prefs.saveUserProfile(
-                safeLocal.copy(
-                    uid = resolvedUid,
-                    email = resolvedEmail,
-                    role = if (isOwner) UserRole.ADMIN else safeLocal.role,
-                    onboardingCompleted = false
-                ),
-                markOnboarded = false
-            )
-            authManager.ensureUserProfile(
-                uid = resolvedUid,
-                email = resolvedEmail,
-                name = safeLocal.name,
-                role = if (isOwner) UserRole.ADMIN.name else UserRole.STUDENT.name
-            )
-            return
+            throw failure
         }
 
-        val remoteRole = if (isOwner) UserRole.ADMIN else remote.role
-
-        // If the device already has a completed profile but the server row is stale
-        // (e.g. bootstrap happened before the full profile upload), repair the server
-        // instead of sending the student through onboarding again.
-        if (!remote.onboardingCompleted && localProfileIsComplete) {
-            val restored = local.copy(
-                uid = resolvedUid,
-                email = resolvedEmail,
-                role = remoteRole,
+        check(authManager.currentUserId() == uid)
+        val email = sessionEmail?.takeIf { it.isNotBlank() }
+            ?: authManager.currentSession()?.user?.email.orEmpty()
+        check(email.isNotBlank()) { "Authenticated email unavailable" }
+        val server = remote ?: run {
+            // Only a successful empty lookup may bootstrap. Empty name avoids
+            // replacing a profile name if another caller just inserted the row.
+            check(authManager.ensureUserProfile(uid, email, "").isSuccess)
+            repository.fetchRemoteProfile(uid) ?: error("Profile unavailable after bootstrap")
+        }
+        var resolved = server.copy(email = email)
+        // Repair a genuinely incomplete bootstrap row using the completed
+        // same-account local cache. Never replace a server-completed profile.
+        if (!resolved.onboardingCompleted && resolved.courseId.isBlank() && localComplete) {
+            val repaired = resolved.copy(
+                name = local.name, collegeName = local.collegeName,
+                courseId = local.courseId, courseName = local.courseName,
+                semester = local.semester, section = local.section,
                 onboardingCompleted = true
             )
-            val sync = repository.updateAcademicProfile(restored)
-            if (sync.isSuccess) prefs.saveUserProfile(restored, markOnboarded = true)
-            return
+            if (repository.updateAcademicProfile(repaired, expectedProfile = resolved).isSuccess) {
+                resolved = repository.fetchRemoteProfile(uid)?.copy(email = email)
+                    ?: error("Saved profile unavailable")
+            } else {
+                // Another device may have won the update. Read before deciding.
+                resolved = repository.fetchRemoteProfile(uid)?.copy(email = email)
+                    ?: error("Profile unavailable")
+            }
         }
-
-        if (!remote.onboardingCompleted) {
-            prefs.saveUserProfile(remote.copy(uid = resolvedUid, role = remoteRole), markOnboarded = false)
-            return
-        }
-
-        // Server-confirmed profile: hydrate all saved academic details on this device.
-        val hydrated = remote.copy(
-            uid = resolvedUid,
-            role = remoteRole,
-            email = resolvedEmail,
-            onboardingCompleted = true
+        check(authManager.currentUserId() == uid)
+        // Keep device-level settings when restoring academic/account fields.
+        if (local.uid == uid) resolved = resolved.copy(
+            targetAttendancePct = local.targetAttendancePct,
+            reminderLeadMinutes = local.reminderLeadMinutes,
+            syncAttendanceToCloud = local.syncAttendanceToCloud,
+            selectedSubjectIds = local.selectedSubjectIds
         )
-        prefs.saveUserProfile(hydrated, markOnboarded = true)
+        acceptProfile(resolved)
+    }
+
+    private suspend fun acceptProfile(profile: UserProfile) {
+        check(authManager.currentUserId() == profile.uid)
+        val complete = profile.hasCompletedRegistration()
+        // Retain the actual server completion flag in the resolution snapshot;
+        // an invalid legacy profile must not pass the local navigation gate.
+        prefs.saveUserProfile(profile.copy(onboardingCompleted = complete), markOnboarded = complete)
+        if (complete) {
+            _registrationDraft.value = RegistrationDraft()
+            persistDraft()
+        }
+        _profileResolution.value = ProfileResolution(profile.uid, ProfileResolutionStatus.READY, profile)
     }
 
     val uiState: StateFlow<CoreUiState> = combine(
@@ -290,7 +336,7 @@ class CoreViewModel @Inject constructor(
     ) { onboarded, profile, lang ->
         Triple(onboarded, profile, lang)
     }.flatMapLatest { (onboarded, profile, lang) ->
-        viewModelScope.launch {
+        if (onboarded && profile.uid == authManager.currentUserId()) viewModelScope.launch {
             _noticesSyncError.value = repository.ensureSeededForSection(profile.sectionKey).isFailure
         }
         val campusToday = LocalDate.now(CAMPUS_ZONE)
@@ -376,81 +422,56 @@ class CoreViewModel @Inject constructor(
         initialValue = CoreUiState()
     )
 
-    fun completeOnboarding(
-        name: String,
-        email: String,
-        collegeName: String,
-        courseId: String,
-        courseName: String,
-        semester: Int,
-        section: String,
-        role: UserRole
-    ) {
+    fun completeOnboarding(draft: RegistrationDraft) {
+        val uid = authManager.currentUserId() ?: return
+        val resolution = _profileResolution.value
+        if (resolution.uid != uid || resolution.status != ProfileResolutionStatus.READY ||
+            draft.ownerUid != uid || resolution.profile == null) return
         val previous = _setupSaveState.value
         if (previous == SetupSaveState.SAVING ||
             !_setupSaveState.compareAndSet(previous, SetupSaveState.SAVING)) return
+        _registrationDraft.value = draft
         viewModelScope.launch {
-            val uid = authManager.currentUserId() ?: "local_${email.hashCode().toUInt()}"
-            val signedInEmail = authManager.currentUserEmail().orEmpty()
-            val isOwner = uid == CoreCampusRepository.OWNER_UID
-            val requestedRole = role
-            val effectiveRole = if (isOwner) UserRole.ADMIN else UserRole.STUDENT
-            val profileEmail = signedInEmail.ifBlank { email.trim() }
-            val profile = UserProfile(
-                uid = uid,
-                name = name.ifBlank { "HNBGU Student" },
-                email = profileEmail.ifBlank { "student@hnbgu.ac.in" },
-                role = effectiveRole,
-                verifiedRole = true,
-                collegeId = "hnbgu",
-                collegeName = collegeName,
-                courseId = courseId,
-                courseName = courseName,
-                semester = semester,
-                section = section,
-                onboardingCompleted = false // Not yet persisted to server
-            )
             try {
-                // Save locally first (not yet onboarded) so data isn't lost if server fails.
-                prefs.saveUserProfile(profile, markOnboarded = false)
-                repository.ensureSeededForSection(profile.sectionKey)
-
-                // Persist to server: bootstrap profile + upload full details.
-                val bootstrapResult = authManager.ensureUserProfile(
-                    uid = uid,
-                    email = profileEmail,
-                    name = name,
-                    role = effectiveRole.name
+                persistDraft()
+                check(authManager.ensureFreshToken())
+                // Re-read before any mutation: a completed profile on another
+                // device wins, and retries cannot overwrite it with stale answers.
+                val server = repository.fetchRemoteProfile(uid) ?: error("Profile unavailable")
+                val email = authManager.currentSession()?.user?.email.orEmpty()
+                check(authManager.currentUserId() == uid && email.isNotBlank())
+                val base = server.copy(email = email)
+                // If another device filled additional fields, render only the
+                // still-missing questions on retry rather than a stale review.
+                if (!base.hasCompletedRegistration()) {
+                    _profileResolution.value = ProfileResolution(uid, ProfileResolutionStatus.READY, base)
+                }
+                val candidate = if (base.hasCompletedRegistration()) base else {
+                    RegistrationPlan(base, draft).completedProfile() ?: error("Incomplete academic details")
+                }
+                if (!base.hasCompletedRegistration()) {
+                    repository.updateAcademicProfile(
+                        candidate, expectedProfile = base
+                    ).getOrThrow()
+                }
+                val confirmed = repository.fetchRemoteProfile(uid)?.copy(email = email)
+                    ?: error("Profile verification failed")
+                check(confirmed.hasCompletedRegistration())
+                check(authManager.currentUserId() == uid)
+                val existing = prefs.userProfile.first()
+                val hydrated = confirmed.copy(
+                    targetAttendancePct = existing.targetAttendancePct,
+                    reminderLeadMinutes = existing.reminderLeadMinutes,
+                    syncAttendanceToCloud = existing.syncAttendanceToCloud,
+                    selectedSubjectIds = existing.selectedSubjectIds
                 )
-                if (!bootstrapResult.isSuccess) {
-                    _setupSaveState.value = SetupSaveState.FAILED
-                    return@launch
-                }
-
-                // Sync full profile (including onboarding_completed = true) to cloud.
-                // Only mark as onboarded locally once server persistence is confirmed.
-                val cloudProfile = profile.copy(onboardingCompleted = true)
-                val syncResult = repository.syncProfileToCloud(cloudProfile)
-                if (syncResult.isFailure) {
-                    _setupSaveState.value = SetupSaveState.FAILED
-                    return@launch
-                }
-
-                // Only now mark as onboarded locally — server persistence succeeded.
-                prefs.saveUserProfile(cloudProfile, markOnboarded = true)
+                acceptProfile(hydrated)
                 _setupSaveState.value = SetupSaveState.READY
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 _setupSaveState.value = SetupSaveState.READY
                 throw cancelled
             } catch (_: Exception) {
                 _setupSaveState.value = SetupSaveState.FAILED
-                return@launch
-            }
-
-            if (!isOwner && requestedRole != UserRole.STUDENT) {
-                repository.requestRoleChange(requestedRole, "Requested during onboarding")
-                    .onSuccess { _uiMessages.emit("Role request sent for admin approval.") }
-                    .onFailure { _uiMessages.emit("Could not send role request.") }
             }
         }
     }

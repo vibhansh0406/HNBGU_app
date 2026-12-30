@@ -4,6 +4,12 @@ import `in`.campusone.app.ui.motion.toggleSquash
 import `in`.campusone.app.ui.motion.sectionChange
 import androidx.compose.foundation.layout.widthIn
 import `in`.campusone.app.ui.theme.c1ScreenBackground
+import android.Manifest
+import android.os.Build
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings as AndroidSettings
@@ -125,6 +131,10 @@ fun SettingsScreen(
     var systemNotificationsEnabled by remember {
         mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled())
     }
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        systemNotificationsEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
+    }
+    var requestedNotificationPermission by rememberSaveable { mutableStateOf(false) }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
@@ -275,10 +285,16 @@ fun SettingsScreen(
                             ),
                             icon = Icons.Default.Notifications,
                             onClick = {
-                                val intent = Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-                                    putExtra(AndroidSettings.EXTRA_APP_PACKAGE, context.packageName)
+                                if (Build.VERSION.SDK_INT >= 33 && !requestedNotificationPermission &&
+                                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                                    requestedNotificationPermission = true
+                                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                } else {
+                                    val intent = Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                        putExtra(AndroidSettings.EXTRA_APP_PACKAGE, context.packageName)
+                                    }
+                                    context.startActivity(intent)
                                 }
-                                context.startActivity(intent)
                             },
                             danger = !systemNotificationsEnabled
                         )

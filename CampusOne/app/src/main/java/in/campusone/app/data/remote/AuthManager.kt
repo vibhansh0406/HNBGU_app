@@ -10,6 +10,9 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.Result
 
 @Singleton
@@ -18,6 +21,11 @@ class AuthManager @Inject constructor(
     private val supabaseClient: SupabaseClient,
     val config: SupabaseConfig
 ) {
+
+    // Registration, FCM and background sync can all request a fresh session.
+    // Serialise token rotation and account transitions to avoid racing refresh
+    // tokens or re-establishing an account while logout is clearing it.
+    private val sessionMutex = Mutex()
 
     private val googleSignInClient: GoogleSignInClient by lazy {
         val builder = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
@@ -51,24 +59,43 @@ class AuthManager @Inject constructor(
     }
 
     /** Exchange Google ID token with Supabase. Returns the Supabase session. */
-    suspend fun signInWithGoogle(idToken: String): Result<SupabaseSession> {
-        return try {
+    suspend fun signInWithGoogle(idToken: String): Result<SupabaseSession> = sessionMutex.withLock {
+        try {
             val session = supabaseClient.auth.signInWithIdToken("google", idToken)
-            if (session != null) {
+            if (session != null && !session.user?.id.isNullOrBlank() &&
+                !session.user?.email.isNullOrBlank() && !session.accessToken.isNullOrBlank()) {
                 Result.success(session)
             } else {
-                Result.failure(Exception("Supabase sign-in returned null session"))
+                // A malformed exchange must never leave a half-authenticated
+                // session in the local session store.
+                if (session != null) supabaseClient.auth.signOut()
+                Result.failure(IllegalStateException("Supabase sign-in returned incomplete identity"))
             }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
 
     /** Sign out from Supabase. */
-    suspend fun signOut(): Result<Unit> {
-        return try {
+    suspend fun signOut(): Result<Unit> = sessionMutex.withLock {
+        try {
+            // Clear Google's cached selection before exposing signed-out UI.
+            // This does not revoke Google consent and permits account switching.
+            kotlinx.coroutines.withTimeoutOrNull(3_000L) {
+                try {
+                    googleSignInClient.signOut().await()
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // Google cache clearing is best-effort; Supabase logout is required.
+                }
+            }
             supabaseClient.auth.signOut()
             Result.success(Unit)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -102,6 +129,7 @@ class AuthManager @Inject constructor(
         role: String = "STUDENT"
     ): Result<Unit> {
         return try {
+            if (currentUserId() != uid) return Result.failure(IllegalStateException("Account changed"))
             // The row is created through a SECURITY DEFINER function so the
             // server decides the role; the client value is only a hint.
             val response = supabaseClient.rpc(
@@ -111,6 +139,8 @@ class AuthManager @Inject constructor(
             val ok = (response.data as? Map<String, Any>)?.get("ok") == true
             if (ok) Result.success(Unit)
             else Result.failure(Exception(response.error ?: "Failed to save profile"))
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -121,26 +151,26 @@ class AuthManager @Inject constructor(
      * expired session cannot be refreshed, so the caller learns about it and can
      * drop privileged access immediately.
      */
-    suspend fun ensureFreshToken(): Boolean {
-        val session = supabaseClient.auth.currentSession ?: return false
+    suspend fun ensureFreshToken(): Boolean = sessionMutex.withLock {
+        val session = supabaseClient.auth.currentSession ?: return@withLock false
         val expiresAt = session.expiresAt
         val refreshToken = session.refreshToken
-        if (refreshToken.isNullOrBlank()) return false
-        if (expiresAt > 0L && System.currentTimeMillis() < expiresAt - 60_000L) return true
-        return supabaseClient.auth.refreshSession(refreshToken)
+        if (expiresAt > 0L && System.currentTimeMillis() < expiresAt - 60_000L) return@withLock true
+        if (refreshToken.isNullOrBlank()) return@withLock false
+        supabaseClient.auth.refreshSession(refreshToken)
     }
 
     /**
      * Force a refresh after an Edge Function rejects an otherwise active session.
      * Used only for a single retry of an authenticated notification request.
      */
-    suspend fun refreshAccessToken(): String? {
+    suspend fun refreshAccessToken(): String? = sessionMutex.withLock {
         val refreshToken = supabaseClient.auth.currentSession?.refreshToken
-            ?.takeIf { it.isNotBlank() } ?: return null
+            ?.takeIf { it.isNotBlank() } ?: return@withLock null
         val refreshed = runCatching {
             supabaseClient.auth.refreshSession(refreshToken)
         }.getOrDefault(false)
-        return if (refreshed) {
+        if (refreshed) {
             supabaseClient.auth.currentSession?.accessToken?.takeIf { it.isNotBlank() }
         } else null
     }

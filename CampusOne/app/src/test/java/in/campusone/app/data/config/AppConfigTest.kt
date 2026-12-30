@@ -11,6 +11,18 @@ class AppConfigTest {
     private fun cfg(latest: Int, min: Int = 0, link: String = url) =
         AppConfig(latestVersionCode = latest, minSupportedVersionCode = min, updateUrl = link, latestVersionName = "1.2.0")
 
+    @Test fun previewChannelDoesNotGetStableForceUpdate() {
+        val stable = cfg(latest = 4004006, min = 4004006)
+        assertEquals(UpdateKind.NONE, UpdatePolicy.statusForBuild(402117, "1.1.6-ci.2117", false, stable).kind)
+        assertEquals(UpdateKind.NONE, UpdatePolicy.statusForBuild(402117, "1.4.1-ci.2117", false, stable).kind)
+        assertEquals(UpdateKind.NONE, UpdatePolicy.statusForBuild(1, "1.0.0", true, stable).kind)
+        assertEquals(UpdateKind.REQUIRED, UpdatePolicy.statusForBuild(4004005, "1.4.1", false, stable).kind)
+        assertEquals(UpdateKind.REQUIRED, UpdatePolicy.statusForBuild(402117, "1.4.1-ci.fake", false, stable).kind)
+        assertEquals(UpdateKind.NONE, UpdatePolicy.statusForBuild(4004007, "1.4.1", false, stable).kind)
+        assertEquals(UpdateKind.OPTIONAL, UpdatePolicy.statusForBuild(4004005, "1.4.1", false,
+            cfg(latest = 4004006)).kind)
+    }
+
     @Test fun upToDateMeansNoUpdate() {
         assertEquals(UpdateKind.NONE, UpdatePolicy.status(100050, cfg(latest = 100050)).kind)
         assertEquals(UpdateKind.NONE, UpdatePolicy.status(100060, cfg(latest = 100050)).kind)

@@ -14,6 +14,11 @@ on:
         description: "Optional versionCode override (must be >= the tag-derived code)"
         required: false
         type: string
+      include_lite:
+        description: "Also build, verify, and publish the Lite APK (deferred for urgent 1.4.1 Standard release)"
+        required: false
+        default: false
+        type: boolean
   workflow_dispatch:
     inputs:
       release_tag:
@@ -24,6 +29,11 @@ on:
         description: "Optional versionCode override (must be >= the tag-derived code)"
         required: false
         type: string
+      include_lite:
+        description: "Also build, verify, and publish the Lite APK (deferred for urgent 1.4.1 Standard release)"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -171,93 +181,114 @@ jobs:
       - name: Run unit tests before release
         run: gradle testDebugUnitTest
 
-      - name: Build signed release APK
-        run: gradle assembleRelease
+      - name: Build signed APK(s)
+        shell: bash
+        env:
+          INCLUDE_LITE: ${{ inputs.include_lite == true && 'true' || 'false' }}
+        run: |
+          set -euo pipefail
+          TASKS="assembleRelease"
+          if [ "$INCLUDE_LITE" = "true" ]; then
+            TASKS="$TASKS assembleLite"
+          fi
+          gradle --no-daemon --max-workers=2 \
+            -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
+            -Pkotlin.compiler.execution.strategy=in-process \
+            $TASKS
 
       - name: Verify APK, generate checksum and release manifest
         shell: bash
+        env:
+          INCLUDE_LITE: ${{ inputs.include_lite == true && 'true' || 'false' }}
         run: |
           set -euo pipefail
-          APK="app/build/outputs/apk/release/app-release.apk"
-          test -s "$APK"
-
-          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
-          AAPT=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)
-          ZIPALIGN=$(find "$ANDROID_HOME/build-tools" -type f -name zipalign | sort -V | tail -1)
-          test -x "$APKSIGNER"
-          test -x "$AAPT"
-          test -x "$ZIPALIGN"
-
-          BADGING="$("$AAPT" dump badging "$APK")"
-          PACKAGE=$(printf '%s\n' "$BADGING" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p")
-          test "$PACKAGE" = "in.campusone.app" || {
-            echo "::error::Unexpected APK package: $PACKAGE"
-            exit 1
-          }
-          printf '%s\n' "$BADGING" | grep -Fq "versionCode='$VERSION_CODE'"
-          printf '%s\n' "$BADGING" | grep -Fq "versionName='$VERSION_NAME'"
-          printf '%s\n' "$BADGING" | grep -Fq "sdkVersion:'26'"
-          printf '%s\n' "$BADGING" | grep -Fq "targetSdkVersion:'35'"
-          printf '%s\n' "$BADGING" | grep -Eq "^application:.*label='CampusOne'.*icon='"
-          if printf '%s\n' "$BADGING" | grep -q '^application-debuggable'; then
-            echo "::error::Release APK is marked debuggable."
-            exit 1
+          VARIANTS=("release")
+          if [ "$INCLUDE_LITE" = "true" ]; then
+            VARIANTS+=("lite")
           fi
+          for variant in "${VARIANTS[@]}"; do
+            APK="app/build/outputs/apk/$variant/app-$variant.apk"
+            test -s "$APK"
 
-          "$ZIPALIGN" -c 4 "$APK"
+            APKSIGNER=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
+            AAPT=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)
+            ZIPALIGN=$(find "$ANDROID_HOME/build-tools" -type f -name zipalign | sort -V | tail -1)
+            test -x "$APKSIGNER"
+            test -x "$AAPT"
+            test -x "$ZIPALIGN"
 
-          SIGNATURE="$RUNNER_TEMP/campusone-release-signature.txt"
-          "$APKSIGNER" verify --verbose --print-certs "$APK" | tee "$SIGNATURE"
-          for scheme in "v2 scheme (APK Signature Scheme v2)" "v3 scheme (APK Signature Scheme v3)"; do
-            grep -Fq "Verified using $scheme: true" "$SIGNATURE" || {
-              echo "::error::APK is missing required $scheme signature."
+            BADGING="$("$AAPT" dump badging "$APK")"
+            PACKAGE=$(printf '%s\n' "$BADGING" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p")
+            test "$PACKAGE" = "in.campusone.app" || {
+              echo "::error::Unexpected APK package: $PACKAGE"
               exit 1
             }
-          done
-
-          # Current apksigner prints fingerprints under a V3.0 Signer block.
-          SHA1=$(grep -F "certificate SHA-1 digest:" "$SIGNATURE" | tail -1 | awk -F': ' '{print $NF}' | tr -d ':' | tr '[:lower:]' '[:upper:]')
-          SHA256=$(grep -F "certificate SHA-256 digest:" "$SIGNATURE" | tail -1 | awk -F': ' '{print $NF}' | tr -d ':' | tr '[:lower:]' '[:upper:]')
-          EXPECTED_SHA1="50341BDAAE1E1CFCC7E26893D3CF8A1F7AFC35A2"
-          EXPECTED_SHA256="E28B7893A26DF63884498AEF018575D3875ACEF2C0DC0DB9A06D4EFFA543F273"
-          test "$SHA1" = "$EXPECTED_SHA1" || {
-            echo "::error::Permanent release SHA-1 mismatch."
-            exit 1
-          }
-          test "$SHA256" = "$EXPECTED_SHA256" || {
-            echo "::error::Permanent release SHA-256 mismatch."
-            exit 1
-          }
-
-          MANIFEST_DUMP="$("$AAPT" dump xmltree "$APK" AndroidManifest.xml)"
-          FORBIDDEN=(
-            "android.permission.READ_SMS"
-            "android.permission.RECEIVE_SMS"
-            "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
-            "android.permission.BIND_ACCESSIBILITY_SERVICE"
-            "android.permission.QUERY_ALL_PACKAGES"
-            "android.permission.MANAGE_EXTERNAL_STORAGE"
-            "android.permission.SYSTEM_ALERT_WINDOW"
-          )
-          # REQUEST_INSTALL_PACKAGES is intentionally allowed for the GitHub-distributed APK updater.
-          # Android still requires per-source user permission and a confirmation for each install.
-          grep -Fq "android.permission.REQUEST_INSTALL_PACKAGES" <<< "$MANIFEST_DUMP" || {
-            echo "::error::In-app APK installer permission is missing."
-            exit 1
-          }
-          for permission in "${FORBIDDEN[@]}"; do
-            if printf '%s\n' "$MANIFEST_DUMP" | grep -Fq "$permission"; then
-              echo "::error::Forbidden install-sensitive permission found: $permission"
+            printf '%s\n' "$BADGING" | grep -Fq "versionCode='$VERSION_CODE'"
+            printf '%s\n' "$BADGING" | grep -Fq "versionName='$VERSION_NAME'"
+            printf '%s\n' "$BADGING" | grep -Fq "sdkVersion:'26'"
+            printf '%s\n' "$BADGING" | grep -Fq "targetSdkVersion:'35'"
+            printf '%s\n' "$BADGING" | grep -Eq "^application:.*label='CampusOne'.*icon='"
+            if printf '%s\n' "$BADGING" | grep -q '^application-debuggable'; then
+              echo "::error::Release APK is marked debuggable."
               exit 1
             fi
-          done
 
-          RELEASE_ASSET="CampusOne-${RELEASE_TAG}.apk"
-          cp "$APK" "$RELEASE_ASSET"
-          sha256sum "$RELEASE_ASSET" > "$RELEASE_ASSET.sha256"
-          APK_SHA256=$(cut -d ' ' -f 1 "$RELEASE_ASSET.sha256")
+            "$ZIPALIGN" -c 4 "$APK"
 
-          cat > "CampusOne-${RELEASE_TAG}-manifest.txt" <<EOF
+            SIGNATURE="$RUNNER_TEMP/campusone-release-signature.txt"
+            "$APKSIGNER" verify --verbose --print-certs "$APK" | tee "$SIGNATURE"
+            for scheme in "v2 scheme (APK Signature Scheme v2)" "v3 scheme (APK Signature Scheme v3)"; do
+              grep -Fq "Verified using $scheme: true" "$SIGNATURE" || {
+                echo "::error::APK is missing required $scheme signature."
+                exit 1
+              }
+            done
+
+            # Current apksigner prints fingerprints under a V3.0 Signer block.
+            SHA1=$(grep -F "certificate SHA-1 digest:" "$SIGNATURE" | tail -1 | awk -F': ' '{print $NF}' | tr -d ':' | tr '[:lower:]' '[:upper:]')
+            SHA256=$(grep -F "certificate SHA-256 digest:" "$SIGNATURE" | tail -1 | awk -F': ' '{print $NF}' | tr -d ':' | tr '[:lower:]' '[:upper:]')
+            EXPECTED_SHA1="50341BDAAE1E1CFCC7E26893D3CF8A1F7AFC35A2"
+            EXPECTED_SHA256="E28B7893A26DF63884498AEF018575D3875ACEF2C0DC0DB9A06D4EFFA543F273"
+            test "$SHA1" = "$EXPECTED_SHA1" || {
+              echo "::error::Permanent release SHA-1 mismatch."
+              exit 1
+            }
+            test "$SHA256" = "$EXPECTED_SHA256" || {
+              echo "::error::Permanent release SHA-256 mismatch."
+              exit 1
+            }
+
+            MANIFEST_DUMP="$("$AAPT" dump xmltree "$APK" AndroidManifest.xml)"
+            FORBIDDEN=(
+              "android.permission.READ_SMS"
+              "android.permission.RECEIVE_SMS"
+              "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+              "android.permission.BIND_ACCESSIBILITY_SERVICE"
+              "android.permission.QUERY_ALL_PACKAGES"
+              "android.permission.MANAGE_EXTERNAL_STORAGE"
+              "android.permission.SYSTEM_ALERT_WINDOW"
+            )
+            # REQUEST_INSTALL_PACKAGES is intentionally allowed for the GitHub-distributed APK updater.
+            # Android still requires per-source user permission and a confirmation for each install.
+            grep -Fq "android.permission.REQUEST_INSTALL_PACKAGES" <<< "$MANIFEST_DUMP" || {
+              echo "::error::In-app APK installer permission is missing."
+              exit 1
+            }
+            for permission in "${FORBIDDEN[@]}"; do
+              if printf '%s\n' "$MANIFEST_DUMP" | grep -Fq "$permission"; then
+                echo "::error::Forbidden install-sensitive permission found: $permission"
+                exit 1
+              fi
+            done
+
+            ASSET_SUFFIX=""
+            if [[ "$variant" == "lite" ]]; then ASSET_SUFFIX="-Lite"; fi
+            RELEASE_ASSET="CampusOne-${RELEASE_TAG}${ASSET_SUFFIX}.apk"
+            cp "$APK" "$RELEASE_ASSET"
+            sha256sum "$RELEASE_ASSET" > "$RELEASE_ASSET.sha256"
+            APK_SHA256=$(cut -d ' ' -f 1 "$RELEASE_ASSET.sha256")
+
+            cat > "CampusOne-${RELEASE_TAG}${ASSET_SUFFIX}-manifest.txt" <<EOF
           App: CampusOne
           Package: in.campusone.app
           Version: $VERSION_NAME
@@ -271,10 +302,91 @@ jobs:
           APK file SHA-256: $APK_SHA256
           EOF
 
-          echo "Release asset prepared: $RELEASE_ASSET"
-          cat "CampusOne-${RELEASE_TAG}-manifest.txt"
+            echo "Release asset prepared: $RELEASE_ASSET"
+            cat "CampusOne-${RELEASE_TAG}${ASSET_SUFFIX}-manifest.txt"
 
-      - name: Publish verified APK to GitHub Releases
+          done
+
+      - name: Download currently published Standard APK for upgrade test
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          PREV_DIR="$RUNNER_TEMP/prev-release"
+          mkdir -p "$PREV_DIR"
+          if gh release download --repo "$GITHUB_REPOSITORY" --pattern "CampusOne-v*.apk" --dir "$PREV_DIR"; then
+            PREV_APK=$(find "$PREV_DIR" -maxdepth 1 -name 'CampusOne-v*.apk' ! -name '*-Lite.apk' | sort | head -n 1)
+            if [ -n "$PREV_APK" ] && [ -s "$PREV_APK" ]; then
+              echo "PREV_APK=$PREV_APK" >> "$GITHUB_ENV"
+              echo "Prepared previous published APK for upgrade compatibility test: $PREV_APK"
+            fi
+          fi
+
+      - name: Grant the runner access to KVM
+        run: |
+          test -c /dev/kvm
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm || sudo chown "$(id -u)" /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+
+      - name: Smoke-test upgrade and clean install of exact stable APK before publishing
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        env:
+          INCLUDE_LITE: ${{ inputs.include_lite == true && 'true' || 'false' }}
+          PREV_APK: ${{ env.PREV_APK }}
+          VERSION_CODE: ${{ env.VERSION_CODE }}
+        with:
+          disable-linux-hw-accel: false
+          working-directory: CampusOne
+          api-level: 35
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: |
+            set -euo pipefail
+            adb shell cmd connectivity airplane-mode enable
+            if [ -n "${PREV_APK:-}" ] && [ -s "$PREV_APK" ]; then
+              echo "Testing in-place upgrade from $PREV_APK to versionCode=$VERSION_CODE"
+              adb uninstall in.campusone.app || true
+              adb install "$PREV_APK"
+              adb shell am start -W -n in.campusone.app/.MainActivity
+              sleep 3
+              adb shell pidof in.campusone.app
+              adb install -r app/build/outputs/apk/release/app-release.apk
+              adb shell dumpsys package in.campusone.app | grep -F "versionCode=$VERSION_CODE "
+              adb shell am start -W -n in.campusone.app/.MainActivity
+              sleep 3
+              adb shell pidof in.campusone.app
+              CRASHES=$(adb shell logcat -b crash -d | grep -c "in.campusone.app" || true)
+              test "$CRASHES" -eq 0 || { echo "Upgrade crash count: $CRASHES"; exit 1; }
+              echo "PASS: in-place upgrade compatibility verified to versionCode=$VERSION_CODE"
+            fi
+            adb uninstall in.campusone.app || true
+            adb install app/build/outputs/apk/release/app-release.apk
+            python3 scripts/check_entry_layout.py standard
+            adb shell pidof in.campusone.app
+            if [ "${INCLUDE_LITE:-false}" = "true" ]; then
+              adb uninstall in.campusone.app || true
+              adb install app/build/outputs/apk/lite/app-lite.apk
+              python3 scripts/check_entry_layout.py lite
+              adb shell pidof in.campusone.app
+            fi
+
+      - name: Upload stable release smoke previews and diagnostics
+        if: always() && hashFiles('CampusOne/app/build/reports/entry/*') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: campusone-release-entry-${{ env.VERSION_CODE }}-${{ github.sha }}
+          path: |
+            CampusOne/app/build/reports/entry/*.png
+            CampusOne/app/build/reports/entry/*.xml
+            CampusOne/app/build/reports/entry/*-state.txt
+          retention-days: 14
+
+      - name: Publish verified Standard APK to GitHub Releases
+        if: inputs.include_lite != true
         uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3
         with:
           name: CampusOne ${{ inputs.release_tag || github.ref_name }}
@@ -288,6 +400,24 @@ jobs:
             CampusOne/CampusOne-${{ inputs.release_tag || github.ref_name }}.apk.sha256
             CampusOne/CampusOne-${{ inputs.release_tag || github.ref_name }}-manifest.txt
 
+      - name: Publish verified Standard and Lite APKs to GitHub Releases
+        if: inputs.include_lite == true
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3
+        with:
+          name: CampusOne ${{ inputs.release_tag || github.ref_name }}
+          tag_name: ${{ inputs.release_tag || github.ref_name }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          make_latest: true
+          overwrite_files: true
+          files: |
+            CampusOne/CampusOne-${{ inputs.release_tag || github.ref_name }}.apk
+            CampusOne/CampusOne-${{ inputs.release_tag || github.ref_name }}.apk.sha256
+            CampusOne/CampusOne-${{ inputs.release_tag || github.ref_name }}-manifest.txt
+            CampusOne/CampusOne-${{ inputs.release_tag || github.ref_name }}-Lite.apk
+            CampusOne/CampusOne-${{ inputs.release_tag || github.ref_name }}-Lite.apk.sha256
+            CampusOne/CampusOne-${{ inputs.release_tag || github.ref_name }}-Lite-manifest.txt
+
       - name: Append download and verification notes
         shell: bash
         env:
@@ -295,6 +425,7 @@ jobs:
           RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
           RELEASE_VERSION: ${{ env.VERSION_NAME }}
           RELEASE_CODE: ${{ env.VERSION_CODE }}
+          INCLUDE_LITE: ${{ inputs.include_lite == true && 'true' || 'false' }}
         run: |
           set -euo pipefail
           MARKER="<!-- campusone-release-footer -->"
@@ -310,6 +441,8 @@ jobs:
             BODY="CampusOne 1.4.1 hotfix: club add/edit/delete, server-confirmed shared content publishing and deletion, cross-device deletion sync, and previous timetable/PDF fixes."
           elif [[ "$RELEASE_TAG" == "v1.4.1" && "$RELEASE_CODE" == "4004006" ]]; then
             BODY="CampusOne 1.4.1: working campus feed and staff editors, club-linked and standalone events, user-specific follow and RSVP, targeted links, admin feedback and sync reliability. Includes prior PDF, timetable and content deletion fixes."
+          elif [[ "$RELEASE_TAG" == "v1.4.1" && "$RELEASE_CODE" == "4004007" ]]; then
+            BODY="CampusOne 1.4.1 (Standard) adds a conversational registration experience with academic year and semester selection, review and Google account connection. Existing student profiles are retained. Includes previous timetable, PDF and campus-life fixes. Lite edition is deferred to a subsequent release."
           fi
 
           BODY_FILE="$RUNNER_TEMP/release-body.md"
@@ -317,7 +450,12 @@ jobs:
           {
             printf '%s\n' "$MARKER"
             printf '## Download and verify\n\n'
-            printf -- '- **APK:** `CampusOne-%s.apk` — Android 8.0+ (API 26+), package `in.campusone.app`\n' "$RELEASE_TAG"
+            printf -- '- **APK (Standard):** `CampusOne-%s.apk` — Android 8.0+ (API 26+), package `in.campusone.app`\n' "$RELEASE_TAG"
+            if [ "$INCLUDE_LITE" = "true" ]; then
+              printf -- '- **Lite APK:** `CampusOne-%s-Lite.apk` — same app identity; Lite checksum and manifest are also attached.\n' "$RELEASE_TAG"
+            else
+              printf -- '- **Lite APK:** Deferred for this Standard-only release.\n'
+            fi
             printf -- '- **Checksum:** `CampusOne-%s.apk.sha256` — verify with `sha256sum -c CampusOne-%s.apk.sha256`\n' "$RELEASE_TAG" "$RELEASE_TAG"
             printf -- '- **Manifest:** `CampusOne-%s-manifest.txt` — version `%s` (versionCode `%s`), source commit and signing certificate fingerprints\n' "$RELEASE_TAG" "$RELEASE_VERSION" "$RELEASE_CODE"
             printf -- '- **Links:** [CHANGELOG.md](https://github.com/%s/blob/main/CHANGELOG.md) · [Website](https://campusonehnbgu.pages.dev/)\n\n' "$GITHUB_REPOSITORY"

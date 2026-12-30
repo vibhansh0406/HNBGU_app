@@ -145,11 +145,11 @@ class CoreCampusRepository @Inject constructor(
             role = role,
             verifiedRole = true,
             collegeId = (remote["college_id"] as? String).orEmpty().ifBlank { "hnbgu" },
-            collegeName = (remote["college_name"] as? String).orEmpty().ifBlank { "HNB Garhwal University (A Central University)" },
+            collegeName = (remote["college_name"] as? String).orEmpty(),
             courseId = courseId,
             courseName = remote["course_name"] as? String ?: "",
-            semester = (remote["semester"] as? Number)?.toInt() ?: 3,
-            section = remote["section"] as? String ?: "A",
+            semester = (remote["semester"] as? Number)?.toInt() ?: 0,
+            section = remote["section"] as? String ?: "",
             moderatorScope = remote["moderator_scope"] as? String ?: "",
             isModeratorApproved = remote["is_moderator_approved"] as? Boolean ?: false,
             onboardingCompleted = remote["onboarding_completed"] as? Boolean ?: false
@@ -160,7 +160,7 @@ class CoreCampusRepository @Inject constructor(
      * Saves only editable student profile fields. Permissions and account identity
      * remain server-controlled and cannot be changed by this profile form.
      */
-    suspend fun updateAcademicProfile(profile: UserProfile): Result<Unit> {
+    suspend fun updateAcademicProfile(profile: UserProfile, expectedProfile: UserProfile? = null): Result<Unit> {
         val uid = authManager.currentUserId()
             ?: return Result.failure(IllegalStateException("Sign in to update your profile"))
         if (profile.uid != uid) {
@@ -174,7 +174,8 @@ class CoreCampusRepository @Inject constructor(
                 courseId = profile.courseId,
                 courseName = profile.courseName,
                 semester = profile.semester,
-                section = profile.section
+                section = profile.section,
+                expectedProfile = expectedProfile
             )
             if (!updated) throw IllegalStateException("Could not save profile to server")
         }

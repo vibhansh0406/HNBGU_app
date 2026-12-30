@@ -1,5 +1,8 @@
 package `in`.campusone.app
 
+import `in`.campusone.app.ui.theme.C1Spacing
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import `in`.campusone.app.ui.motion.sharedAxisX
 import androidx.compose.runtime.CompositionLocalProvider
 import `in`.campusone.app.ui.components.C1CommandPalette
@@ -10,15 +13,12 @@ import `in`.campusone.app.ui.components.c1GlobalShortcuts
 import `in`.campusone.app.ui.components.rememberAppCommands
 import `in`.campusone.app.ui.theme.C1WindowSize
 import `in`.campusone.app.ui.theme.LocalWindowSize
-import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -95,7 +95,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.google.android.gms.auth.api.signin.GoogleSignIn
-import com.google.android.gms.auth.api.signin.GoogleSignInAccount
 import com.google.firebase.messaging.FirebaseMessaging
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -128,9 +127,14 @@ import `in`.campusone.app.ui.navigation.BottomNavTab
 import `in`.campusone.app.ui.navigation.MoreSubScreen
 import `in`.campusone.app.ui.screens.NoticeBoardScreen
 import `in`.campusone.app.ui.screens.OnboardingScreen
+import `in`.campusone.app.domain.model.RegistrationDraft
+import `in`.campusone.app.domain.model.RegistrationPlan
+import `in`.campusone.app.domain.model.registrationQuestions
+import `in`.campusone.app.domain.model.hasCompletedRegistration
+import `in`.campusone.app.ui.viewmodel.ProfileResolutionStatus
+import `in`.campusone.app.ui.components.C1ErrorState
 import `in`.campusone.app.ui.screens.TimetableScreen
 import `in`.campusone.app.ui.theme.CampusOneTheme
-import `in`.campusone.app.ui.theme.C1Motion
 import `in`.campusone.app.ui.viewmodel.SetupSaveState
 import `in`.campusone.app.ui.motion.PredictiveBackNav
 import `in`.campusone.app.ui.viewmodel.CommunityViewModel
@@ -174,67 +178,39 @@ class MainActivity : AppCompatActivity() {
     /** True while a Google sign-in is in flight, so the button can be re-enabled on cancel/fail. */
     private var signInInFlight: Boolean by mutableStateOf(false)
 
+    private var signInError: Int? by mutableStateOf(null)
+    private var signOutInFlight = false
+
     private val googleSignInLauncher: ActivityResultLauncher<Intent> =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            // Clear the in-flight flag on cancel/failure so the button re-enables.
-            signInInFlight = false
-            result.data?.let { data ->
+            val data = result.data
+            if (result.resultCode == RESULT_CANCELED && data == null) {
+                signInInFlight = false
+                signInError = R.string.registration_sign_in_cancelled
+            } else if (data == null) {
+                signInInFlight = false
+                signInError = R.string.registration_sign_in_failed
+            } else {
                 val task = GoogleSignIn.getSignedInAccountFromIntent(data)
-                if (task.isSuccessful) {
-                    task.result?.let { account ->
-                        val idToken = account.idToken
-                        if (idToken != null) {
-                            lifecycleScope.launch {
-                                val result = authManager.signInWithGoogle(idToken)
-                                if (result.isSuccess) {
-                                    val session = result.getOrNull()
-                                    session?.user?.id?.let { uid ->
-                                        val profileResult = authManager.ensureUserProfile(
-                                            uid = uid,
-                                            email = account.email,
-                                            name = account.displayName
-                                            // Role is assigned server-side by campusone_bootstrap_profile()
-                                            // (SECURITY DEFINER, reads the authenticated JWT email). The client
-                                            // never decides ADMIN.
-                                        )
-                                        if (!profileResult.isSuccess) {
-                                            android.widget.Toast.makeText(
-                                                this@MainActivity,
-                                                "Profile save failed: ${profileResult.exceptionOrNull()?.message ?: ""}",
-                                                android.widget.Toast.LENGTH_LONG
-                                            ).show()
-                                        }
-                                        // Register FCM token for push notifications
-                                        FirebaseMessaging.getInstance().token.addOnSuccessListener { fcmToken ->
-                                            lifecycleScope.launch {
-                                                supabaseSync.registerDeviceToken(
-                                                    uid = uid,
-                                                    fcmToken = fcmToken,
-                                                    devicePlatform = "android",
-                                                    deviceName = android.os.Build.MODEL,
-                                                    email = account.email ?: ""
-                                                )
-                                            }
-                                        }
-                                    }
-                                } else {
-                                    android.widget.Toast.makeText(
-                                        this@MainActivity,
-                                        "Sign-in failed: ${result.exceptionOrNull()?.message ?: "unknown error"}",
-                                        android.widget.Toast.LENGTH_LONG
-                                    ).show()
-                                }
-                            }
+                val idToken = if (task.isSuccessful) task.result?.idToken else null
+                if (idToken.isNullOrBlank()) {
+                    signInInFlight = false
+                    val code = (task.exception as? com.google.android.gms.common.api.ApiException)?.statusCode
+                    signInError = if (code == com.google.android.gms.auth.api.signin.GoogleSignInStatusCodes.SIGN_IN_CANCELLED)
+                        R.string.registration_sign_in_cancelled else R.string.registration_sign_in_failed
+                } else {
+                    signInInFlight = true
+                    lifecycleScope.launch {
+                        try {
+                            val exchange = authManager.signInWithGoogle(idToken)
+                            if (exchange.isFailure) signInError = R.string.registration_sign_in_failed
+                            // CoreViewModel resolves or bootstraps the profile
+                            // after the verified session. Never bootstrap over
+                            // a returning student's saved name here.
+                        } finally {
+                            signInInFlight = false
                         }
                     }
-                } else {
-                    val err = task.exception
-                    val code = (err as? com.google.android.gms.common.api.ApiException)?.statusCode ?: -1
-                    android.widget.Toast.makeText(
-                        this@MainActivity,
-                        "Google sign-in failed: code $code ${err?.message ?: ""}",
-                        android.widget.Toast.LENGTH_LONG
-                    ).show()
                 }
             }
         }
@@ -280,9 +256,21 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        val onGoogleSignIn = {
-            signInInFlight = true
-            googleSignInLauncher.launch(authManager.getSignInIntent())
+        val onGoogleSignIn: () -> Unit = {
+            if (!signInInFlight) {
+                signInError = null
+                if (!authManager.isGoogleSignInConfigured) {
+                    signInError = R.string.registration_sign_in_unavailable
+                } else {
+                    signInInFlight = true
+                    try {
+                        googleSignInLauncher.launch(authManager.getSignInIntent())
+                    } catch (_: Exception) {
+                        signInInFlight = false
+                        signInError = R.string.registration_sign_in_failed
+                    }
+                }
+            }
         }
         // Handle notification tap intent from onCreate (cold start)
         handlePackageInstallerIntent(intent)
@@ -305,10 +293,12 @@ class MainActivity : AppCompatActivity() {
                     apkUpdateManager.refreshProgress()
                 }
             }
-            // Debug builds carry versionCode 1; never gate them behind release updates.
-            val currentVersionCode = if (BuildConfig.DEBUG) Int.MAX_VALUE else BuildConfig.VERSION_CODE
-            val updateStatus = androidx.compose.runtime.remember(appConfig, currentVersionCode) {
-                UpdatePolicy.status(currentVersionCode, appConfig)
+            // Preview and debug installs are not part of the stable update channel.
+            // Release builds keep the ordinary monotonic versionCode gate.
+            val updateStatus = androidx.compose.runtime.remember(appConfig) {
+                UpdatePolicy.statusForBuild(
+                    BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME, BuildConfig.DEBUG, appConfig
+                )
             }
             val darkMode by userPreferences.darkMode.collectAsStateWithLifecycle(initialValue = false)
             CampusOneTheme(windowSize = ws, dark = darkMode) {
@@ -327,23 +317,32 @@ class MainActivity : AppCompatActivity() {
                     onGoogleSignIn = onGoogleSignIn,
                     authSession = authManager.session,
                     onSignOut = {
-                        lifecycleScope.launch {
-                            // Deactivate the device token while the session is
-                            // still valid, then wipe account-scoped local data.
-                            val fcmToken = runCatching { FirebaseMessaging.getInstance().token.await() }
-                                .getOrNull()
-                            if (!fcmToken.isNullOrBlank()) {
-                                runCatching { supabaseSync.deactivateDeviceToken(fcmToken) }
+                        if (!signOutInFlight) {
+                            signOutInFlight = true
+                            lifecycleScope.launch {
+                                try {
+                                    // Deactivate the device token while the session is
+                                    // still valid, then wipe account-scoped local data.
+                                    val fcmToken = runCatching { FirebaseMessaging.getInstance().token.await() }
+                                        .getOrNull()
+                                    if (!fcmToken.isNullOrBlank()) {
+                                        runCatching { supabaseSync.deactivateDeviceToken(fcmToken) }
+                                    }
+                                    withContext(Dispatchers.IO) {
+                                        runCatching { database.clearAllTables() }
+                                        runCatching { userPreferences.clearUserScoped() }
+                                        runCatching { syncStateStore.clearAll() }
+                                    }
+                                    authManager.signOut()
+                                    signInError = null
+                                } finally {
+                                    signOutInFlight = false
+                                }
                             }
-                            withContext(Dispatchers.IO) {
-                                runCatching { database.clearAllTables() }
-                                runCatching { userPreferences.clearUserScoped() }
-                                runCatching { syncStateStore.clearAll() }
-                            }
-                            authManager.signOut()
                         }
                     },
                     isSigningIn = signInInFlight,
+                    signInError = signInError,
                     pendingNotificationTarget = pendingNotificationTarget,
                     onNotificationConsumed = { pendingNotificationTarget = null },
                     appConfig = appConfig,
@@ -430,34 +429,12 @@ class MainActivity : AppCompatActivity() {
 }
 
 @Composable
-private fun NotificationPermissionRequest(afterSetup: Boolean) {
-    val reduced = LocalReducedMotion.current
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val launcher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { }
-    var asked by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        if (!asked && Build.VERSION.SDK_INT >= 33 &&
-            androidx.core.content.ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) != PackageManager.PERMISSION_GRANTED
-        ) {
-            // Give the newly saved timetable its first frame before opening the system sheet.
-            if (afterSetup && !reduced) delay(C1Motion.homeValleyMillis.toLong() + C1Motion.normalMillis)
-            asked = true
-            launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
-    }
-}
-
-@Composable
 fun CampusOneRoot(
     onGoogleSignIn: () -> Unit,
     authSession: StateFlow<SupabaseSession?>,
     onSignOut: () -> Unit,
     isSigningIn: Boolean,
+    signInError: Int? = null,
     coreViewModel: CoreViewModel = hiltViewModel(),
     studyCampusViewModel: StudyAndCampusViewModel = hiltViewModel(),
     communityViewModel: CommunityViewModel = hiltViewModel(),
@@ -512,10 +489,13 @@ fun CampusOneRoot(
         }
     }
 
-    var fromSetup by rememberSaveable { mutableStateOf(false) }
+    val draft by coreViewModel.registrationDraft.collectAsStateWithLifecycle()
+    val resolution by coreViewModel.profileResolution.collectAsStateWithLifecycle()
+    val saveState by coreViewModel.setupSaveState.collectAsStateWithLifecycle()
+    val answers = draft
     if (authSessionState == null) {
         val seen by coreViewModel.introSeen.collectAsStateWithLifecycle()
-        if (seen == null) {
+        if (seen == null || answers == null) {
             BrandSplash()
             return
         }
@@ -523,46 +503,84 @@ fun CampusOneRoot(
             modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
             contentAlignment = Alignment.TopCenter
         ) {
-            BrandSignIn(
-                onGoogleSignIn = onGoogleSignIn,
-                isSigningIn = isSigningIn,
-                seen = seen == true,
-                onNightChange = coreViewModel::chooseNightMode,
-                onIntroSeen = coreViewModel::markIntroSeen
-            )
+            if (answers.active && answers.ownerUid.isBlank()) {
+                OnboardingScreen(
+                    draft = answers,
+                    questions = registrationQuestions,
+                    onDraftChange = coreViewModel::updateRegistrationDraft,
+                    onFinish = { coreViewModel.prepareGoogleSignIn(answers, onGoogleSignIn) },
+                    onExit = { coreViewModel.updateRegistrationDraft(answers.copy(active = false)) },
+                    busy = isSigningIn,
+                    signInError = signInError
+                )
+            } else {
+                BrandSignIn(
+                    onStartSetup = { coreViewModel.updateRegistrationDraft(
+                        answers.forAccount("").copy(active = true)
+                    ) },
+                    onGoogleSignIn = { coreViewModel.prepareGoogleSignIn(RegistrationDraft(), onGoogleSignIn) },
+                    isSigningIn = isSigningIn,
+                    signInError = signInError,
+                    hasDraft = answers.name.isNotBlank() && answers.ownerUid.isBlank(),
+                    seen = seen == true,
+                    onNightChange = coreViewModel::chooseNightMode,
+                    onIntroSeen = coreViewModel::markIntroSeen,
+                    onLanguageChange = coreViewModel::chooseLanguage
+                )
+            }
         }
         return
     }
 
-    // A restored session is not a new student while Room reads the saved profile.
-    if (coreState.isLoading) {
+    // Never show an old account's cached Home or a draft before the verified
+    // profile lookup for this specific UID finishes.
+    val signedInUid = authSessionState?.user?.id
+    val invalidSession = signedInUid.isNullOrBlank()
+    if (invalidSession || (resolution.uid == signedInUid && resolution.status == ProfileResolutionStatus.FAILED)) {
+        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.Center) {
+            Column(Modifier.widthIn(max = 584.dp).fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(C1Spacing.xl), verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
+                C1ErrorState(
+                    title = stringResource(R.string.registration_restore_failed),
+                    message = stringResource(R.string.registration_restore_failed_body),
+                    retryLabel = if (invalidSession) null else stringResource(R.string.action_retry),
+                    onRetry = if (invalidSession) null else coreViewModel::retryProfileResolution
+                )
+                TextButton(onClick = onSignOut, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                    Text(stringResource(R.string.registration_change_account))
+                }
+            }
+        }
+        return
+    }
+    if (answers == null || resolution.uid != signedInUid ||
+        resolution.status == ProfileResolutionStatus.LOADING) {
         BrandSplash()
         return
     }
-    if (!coreState.isOnboarded) {
-        val saveState by coreViewModel.setupSaveState.collectAsStateWithLifecycle()
-        val signedInEmail = authSessionState?.user?.email ?: coreState.profile.email
-        Box(
-            modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
-            contentAlignment = Alignment.TopCenter
-        ) {
-            Box(modifier = Modifier.widthIn(max = 760.dp).fillMaxSize()) {
-                OnboardingScreen(
-                    initialEmail = signedInEmail,
-                    googleEmailKnown = !authSessionState?.user?.email.isNullOrBlank(),
-                    saving = saveState == SetupSaveState.SAVING,
-                    saveFailed = saveState == SetupSaveState.FAILED,
-                    isOwner = authSessionState?.user?.id == CoreCampusRepository.OWNER_UID ||
-                        coreState.profile.uid == CoreCampusRepository.OWNER_UID,
-                    onCompleteSetup = { name, email, collegeName, courseId, courseName, semester, section, role ->
-                        fromSetup = true
-                        coreViewModel.completeOnboarding(
-                            name, email, collegeName, courseId, courseName, semester, section, role
-                        )
-                    }
-                )
-            }
+    val resolvedProfile = resolution.profile ?: return
+    if (!resolvedProfile.hasCompletedRegistration()) {
+        val plan = RegistrationPlan(resolvedProfile, answers)
+        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.TopCenter) {
+            OnboardingScreen(
+                draft = plan.displayAnswers,
+                questions = plan.questions,
+                existingCourseName = resolvedProfile.courseName,
+                signedInEmail = resolvedProfile.email,
+                onDraftChange = coreViewModel::updateRegistrationDraft,
+                onFinish = {
+                    currentTab = BottomNavTab.HOME
+                    coreViewModel.completeOnboarding(plan.displayAnswers)
+                },
+                onExit = onSignOut,
+                busy = saveState == SetupSaveState.SAVING,
+                failed = saveState == SetupSaveState.FAILED
+            )
         }
+        return
+    }
+    if (coreState.isLoading || !coreState.isOnboarded || coreState.profile.uid != signedInUid) {
+        BrandSplash()
         return
     }
 
@@ -617,9 +635,6 @@ fun CampusOneRoot(
         openNotification(target.first, target.second)
         onNotificationConsumed()
     }
-
-    // Ask for notifications only now: signed in and onboarded, not over the splash/sign-in screen.
-    NotificationPermissionRequest(afterSetup = fromSetup && pendingNotificationTarget == null)
 
     // Edge-to-edge ignores adjustResize on Android 11+, so the keyboard must be handled explicitly.
     val imeInsets = WindowInsets.ime

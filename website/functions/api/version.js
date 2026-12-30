@@ -9,7 +9,7 @@ const FALLBACK_VERSION = 'v1.4.1';
 const FALLBACK_APK_URL = 'https://github.com/vibhansh0406/HNBGU_app/releases/download/v1.4.1/CampusOne-v1.4.1.apk';
 const RELEASE_PREFIX = 'https://github.com/vibhansh0406/HNBGU_app/releases/';
 const TTL = 3600;
-const CACHE_KEY = 'cache:version:4004002';
+const CACHE_KEY = 'cache:version:standard-apk-v2';
 const HEADERS = {
   'Content-Type': 'application/json',
   'Cache-Control': 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400',
@@ -25,7 +25,7 @@ async function fromGitHub() {
     if (!res.ok) return null;
     const data = await res.json();
     const apk = Array.isArray(data.assets)
-      ? data.assets.find((a) => typeof a?.name === 'string' && a.name.toLowerCase().endsWith('.apk'))
+      ? data.assets.find((a) => a?.name === `CampusOne-${data.tag_name}.apk`)
       : null;
     return {
       status: 'success',

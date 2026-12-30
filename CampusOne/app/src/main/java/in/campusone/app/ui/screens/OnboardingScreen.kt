@@ -1,570 +1,366 @@
 package `in`.campusone.app.ui.screens
 
-import androidx.compose.ui.draw.clipToBounds
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import `in`.campusone.app.ui.motion.sessionEntrance
-import `in`.campusone.app.ui.motion.toggleSquash
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.ui.semantics.Role
-import androidx.compose.material3.RadioButton
-import androidx.compose.foundation.layout.widthIn
-import `in`.campusone.app.ui.theme.c1FocusRing
-import `in`.campusone.app.ui.theme.c1ScreenBackground
-import `in`.campusone.app.ui.motion.c1PopupOrigin
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.imePadding
-import `in`.campusone.app.ui.motion.LocalReducedMotion
-import `in`.campusone.app.ui.motion.sharedAxisX
-import `in`.campusone.app.ui.components.C1SegmentedButton
-import `in`.campusone.app.ui.components.C1SegmentedButtonColors
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.R
 import `in`.campusone.app.domain.model.HnbguAcademicCatalog
-import `in`.campusone.app.domain.model.UserRole
+import `in`.campusone.app.domain.model.RegistrationDraft
+import `in`.campusone.app.domain.model.RegistrationStep
+import `in`.campusone.app.ui.components.C1Button
+import `in`.campusone.app.ui.components.C1EmptyState
+import `in`.campusone.app.ui.components.C1SearchBar
+import `in`.campusone.app.ui.motion.LocalReducedMotion
+import `in`.campusone.app.ui.motion.sharedAxisX
 import `in`.campusone.app.ui.theme.C1Motion
 import `in`.campusone.app.ui.theme.C1Radius
 import `in`.campusone.app.ui.theme.C1Spacing
-import `in`.campusone.app.ui.theme.extendedColors
+import `in`.campusone.app.ui.theme.LocalWindowSize
+import `in`.campusone.app.ui.theme.c1FocusRing
+import `in`.campusone.app.ui.theme.c1ScreenBackground
 
 /**
- * Two steps collect campus details, then class and role.
- * This screen only collects profile fields; persistence and role authority remain
- * in CoreViewModel/AuthManager and the existing Supabase policies.
+ * A single question per page; all answers are supplied by the account-bound
+ * ViewModel draft. This composable never creates or saves a user account.
  */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun OnboardingScreen(
-    initialEmail: String = "",
-    googleEmailKnown: Boolean = false,
-    isOwner: Boolean = false,
-    saving: Boolean = false,
-    saveFailed: Boolean = false,
-    onCompleteSetup: (
-        name: String,
-        email: String,
-        collegeName: String,
-        courseId: String,
-        courseName: String,
-        semester: Int,
-        section: String,
-        role: UserRole
-    ) -> Unit
+    draft: RegistrationDraft,
+    questions: List<RegistrationStep>,
+    onDraftChange: (RegistrationDraft) -> Unit,
+    onFinish: () -> Unit,
+    onExit: () -> Unit,
+    signedInEmail: String? = null,
+    existingCourseName: String = "",
+    busy: Boolean = false,
+    failed: Boolean = false,
+    signInError: Int? = null
 ) {
-    val haptics = LocalHapticFeedback.current
-    var step by rememberSaveable { mutableIntStateOf(0) }
-    var name by rememberSaveable { mutableStateOf("") }
-    var contact by rememberSaveable(initialEmail) { mutableStateOf(initialEmail) }
-    val email = if (googleEmailKnown) initialEmail else contact
-    val campuses = HnbguAcademicCatalog.campuses
-    var selectedCampus by rememberSaveable { mutableStateOf(campuses.first()) }
-    val courses = HnbguAcademicCatalog.courses
-    var selectedCourseIndex by rememberSaveable { mutableIntStateOf(0) }
-    var selectedSemester by rememberSaveable { mutableIntStateOf(3) }
-    var selectedSection by rememberSaveable { mutableStateOf("A") }
-    var selectedRole by rememberSaveable { mutableStateOf(UserRole.STUDENT) }
-    var showCourseMenu by remember { mutableStateOf(false) }
-
-    val reduced = LocalReducedMotion.current
-    val focus = LocalFocusManager.current
-    fun goBack() {
-        focus.clearFocus()
-        step = 0
+    val authenticated = signedInEmail != null
+    val steps = remember(questions) { questions + RegistrationStep.REVIEW }
+    // Resume at the first unanswered question after process death. Rotation
+    // preserves the actual page, including going back to edit an answer.
+    var index by rememberSaveable(draft.ownerUid, questions.joinToString()) {
+        mutableIntStateOf(steps.indexOfFirst { !draft.valid(it) }.takeIf { it >= 0 } ?: steps.lastIndex)
     }
-    BackHandler(enabled = step == 1 && !saving) { goBack() }
-    val progress = animateFloatAsState(
-        targetValue = (step + 1) / 2f,
-        animationSpec = tween(if (reduced) 0 else C1Motion.normalMillis, easing = C1Motion.emphasizedEasing),
-        label = "onboardingProgress"
-    )
-    val emailValid = googleEmailKnown || email.trim().matches(Regex("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+$"))
-    val canContinue = step != 0 || (name.isNotBlank() && emailValid)
+    val step = steps[index.coerceIn(0, steps.lastIndex)]
+    val focus = LocalFocusManager.current
+    val reduced = LocalReducedMotion.current
+    val colors = MaterialTheme.colorScheme
+    val pad = C1Spacing.pagePadding(LocalWindowSize.current)
+    fun back() {
+        focus.clearFocus()
+        if (index > 0) index-- else onExit()
+    }
+    BackHandler(enabled = !busy && (!authenticated || index > 0)) { back() }
+    // Prevent leaving the authenticated setup via system back while saving.
+    BackHandler(enabled = busy || (authenticated && index == 0)) { }
 
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
-    ) {
-        BoxWithConstraints(Modifier.fillMaxSize().c1ScreenBackground().imePadding()) {
-        // Let the header and actions scroll away too when the keyboard leaves little room.
-        val short = maxHeight < 380.dp || (maxHeight < 520.dp && androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f)
-        val showLandscape = !short && maxHeight >= 585.dp &&
-            androidx.compose.ui.platform.LocalDensity.current.fontScale < 1.3f
-        val bodyScroll = rememberScrollState()
-        LaunchedEffect(step) { bodyScroll.scrollTo(0) }
-        Column(
-            modifier = Modifier.align(Alignment.TopCenter).widthIn(max = 584.dp)
-                .then(if (short) Modifier.fillMaxWidth().verticalScroll(bodyScroll) else Modifier.fillMaxSize())
-                .sessionEntrance("setup", offset = C1Spacing.md),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = C1Spacing.lg)
-                    .padding(top = C1Spacing.md)
-            ) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
-                    CampusMark(36.dp)
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.onboarding_step_of, step + 1, 2),
-                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                        Text(stringResource(if (step == 0) R.string.onboarding_your_campus else R.string.onboarding_your_class),
-                            modifier = Modifier.semantics { heading() },
-                            style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+    val progress by animateFloatAsState(
+        targetValue = (index + 1f) / steps.size,
+        animationSpec = tween(if (reduced) 0 else C1Motion.normalMillis),
+        label = "registrationProgress"
+    )
+    BoxWithConstraints(Modifier.fillMaxSize().c1ScreenBackground().imePadding()
+        .semantics { testTagsAsResourceId = true }, contentAlignment = Alignment.TopCenter) {
+        val short = maxHeight < 400.dp || (maxHeight < 540.dp && LocalDensity.current.fontScale > 1.3f)
+        val frame = Modifier.widthIn(max = 584.dp).fillMaxWidth()
+        Column((if (short) frame.verticalScroll(rememberScrollState()) else frame.fillMaxSize()).padding(horizontal = pad)) {
+            Row(Modifier.fillMaxWidth().padding(vertical = C1Spacing.sm),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
+                if (index > 0 || !authenticated) {
+                    IconButton(onClick = ::back, enabled = !busy) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back))
+                    }
+                } else CampusMark(36.dp)
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.campus_brand_title), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.onboarding_step_of, index + 1, steps.size),
+                        style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                }
+                if (authenticated) {
+                    TextButton(onClick = onExit, enabled = !busy) {
+                        Text(stringResource(R.string.registration_change_account))
                     }
                 }
-                Spacer(Modifier.height(C1Spacing.md))
             }
-            if (showLandscape) {
-                // The picture stays mounted while the form changes. Follow the bridge to the campus.
-                Box(Modifier.fillMaxWidth().height(88.dp).clipToBounds(), contentAlignment = Alignment.Center) {
-                    Valley(Modifier.wrapContentHeight(unbounded = true).graphicsLayer {
-                        scaleX = 1.22f
-                        scaleY = 1.22f
-                        translationX = size.width * .10f * (3f - progress.value * 4f)
-                        translationY = -size.height * .15f
-                    })
-                }
-            }
-            LinearProgressIndicator(progress = { progress.value }, modifier = Modifier.fillMaxWidth().height(3.dp))
-
+            LinearProgressIndicator(
+                progress = { progress }, modifier = Modifier.fillMaxWidth().height(4.dp).clip(C1Radius.pill),
+                color = colors.primary, trackColor = colors.surfaceVariant
+            )
             AnimatedContent(
                 targetState = step,
-                label = "onboardingStep",
-                transitionSpec = sharedAxisX<Int>(reduced) { from, to -> to > from },
-                modifier = if (short) Modifier.fillMaxWidth() else Modifier.weight(1f).fillMaxWidth()
-            ) { currentStep ->
-                Column(
-                    modifier = (if (short) Modifier.fillMaxWidth() else Modifier.fillMaxSize().verticalScroll(rememberScrollState()))
-                        .padding(horizontal = C1Spacing.lg)
-                        .padding(top = C1Spacing.lg, bottom = C1Spacing.xl),
-                    horizontalAlignment = Alignment.Start
-                ) {
-                    when (currentStep) {
-                        0 -> {
-                            ProfileField(
-                                value = name,
-                                onValueChange = { name = it },
-                                label = stringResource(R.string.onboarding_student_name),
-                                placeholder = stringResource(R.string.onboarding_full_name_placeholder),
-                                icon = { Icon(Icons.Default.Person, contentDescription = null) },
-                                keyboardType = KeyboardType.Text
-                            )
-                            Spacer(Modifier.height(C1Spacing.md))
-                            ProfileField(
-                                value = email,
-                                onValueChange = { contact = it },
-                                readOnly = googleEmailKnown,
-                                label = stringResource(R.string.onboarding_google_email),
-                                placeholder = stringResource(R.string.onboarding_email_placeholder),
-                                icon = { Icon(if (googleEmailKnown) Icons.Default.Lock else Icons.Default.Email, null) },
-                                keyboardType = KeyboardType.Email,
-                                supportingText = if (email.isNotBlank() && !emailValid) stringResource(R.string.onboarding_email_invalid) else null
-                            )
-                            Spacer(Modifier.height(C1Spacing.xl))
-                            FieldLabel(stringResource(R.string.onboarding_select_campus))
-                            Spacer(Modifier.height(C1Spacing.sm))
-                            BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup()) {
-                                val choice: @Composable (String) -> Unit = { campus ->
-                                    CampusOption(title = campus.substringBefore(",").removeSuffix(" Campus"),
-                                        subtitle = campus.substringAfter(", ", ""),
-                                        selected = selectedCampus == campus,
-                                        onClick = { selectedCampus = campus })
-                                }
-                                if (maxWidth / androidx.compose.ui.platform.LocalDensity.current.fontScale >= 320.dp &&
-                                    campuses.size == 2) {
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                                        campuses.forEach { campus -> Box(Modifier.weight(1f)) { choice(campus) } }
-                                    }
-                                } else {
-                                    Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                                        campuses.forEach { choice(it) }
-                                    }
-                                }
+                modifier = if (short) Modifier.fillMaxWidth() else Modifier.weight(1f).fillMaxWidth(),
+                transitionSpec = sharedAxisX<RegistrationStep>(reduced) { from, to -> to.ordinal > from.ordinal },
+                label = "registrationQuestion"
+            ) { page ->
+                Column((if (short) Modifier.fillMaxWidth() else Modifier.fillMaxSize().verticalScroll(rememberScrollState()))
+                    .padding(vertical = if (short) C1Spacing.lg else C1Spacing.xxxl),
+                    verticalArrangement = Arrangement.spacedBy(C1Spacing.lg)) {
+                    val title = when (page) {
+                        RegistrationStep.NAME -> R.string.registration_name_title
+                        RegistrationStep.CAMPUS -> R.string.registration_campus_title
+                        RegistrationStep.COURSE -> R.string.registration_course_title
+                        RegistrationStep.YEAR -> R.string.registration_year_title
+                        RegistrationStep.SEMESTER -> R.string.registration_semester_title
+                        RegistrationStep.SECTION -> R.string.registration_section_title
+                        RegistrationStep.REVIEW -> R.string.registration_review_title
+                    }
+                    val description = when (page) {
+                        RegistrationStep.NAME -> R.string.registration_name_subtitle
+                        RegistrationStep.CAMPUS -> R.string.registration_campus_subtitle
+                        RegistrationStep.COURSE -> R.string.registration_course_subtitle
+                        RegistrationStep.YEAR -> R.string.registration_year_subtitle
+                        RegistrationStep.SEMESTER -> R.string.registration_semester_subtitle
+                        RegistrationStep.SECTION -> R.string.registration_section_subtitle
+                        RegistrationStep.REVIEW -> if (authenticated) R.string.registration_review_account else R.string.registration_review_subtitle
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                        Text(stringResource(title), Modifier.testTag("registration_question").semantics { heading() },
+                            style = MaterialTheme.typography.displayMedium, color = colors.onBackground)
+                        Text(
+                            if (page == RegistrationStep.REVIEW && authenticated)
+                                stringResource(description, signedInEmail.orEmpty())
+                            else stringResource(description),
+                            style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant
+                        )
+                    }
+                    when (page) {
+                        RegistrationStep.NAME -> {
+                            // Keep the editing buffer synchronous in Compose so rapid typing and
+                            // IME updates cannot lose characters during async StateFlow persistence.
+                            var nameField by rememberSaveable(draft.ownerUid, stateSaver = TextFieldValue.Saver) {
+                                mutableStateOf(TextFieldValue(draft.name, TextRange(draft.name.length)))
                             }
-                            Spacer(Modifier.height(C1Spacing.lg))
-                            FieldLabel(stringResource(R.string.onboarding_programme))
-                            Spacer(Modifier.height(C1Spacing.sm))
-                            Box {
-                                OutlinedButton(
-                                    onClick = { showCourseMenu = true },
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp),
-                                    shape = C1Radius.md,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                                ) {
-                                    Icon(Icons.Default.School, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
-                                    Spacer(Modifier.width(C1Spacing.sm))
-                                    Text(
-                                        text = courses.getOrNull(selectedCourseIndex)?.second ?: stringResource(R.string.onboarding_choose_programme),
-                                        modifier = Modifier.weight(1f),
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
-                                }
-                                DropdownMenu(
-                                    expanded = showCourseMenu,
-                                    onDismissRequest = { showCourseMenu = false },
-                                    modifier = Modifier
-                                        .heightIn(max = 420.dp)
-                                        .c1PopupOrigin()
-                                ) {
-                                    courses.forEachIndexed { index, course ->
-                                        DropdownMenuItem(
-                                            text = { Text(course.second, maxLines = 2) },
-                                            onClick = {
-                                                selectedCourseIndex = index
-                                                showCourseMenu = false
-                                            },
-                                            leadingIcon = if (selectedCourseIndex == index) {
-                                                { Icon(Icons.Default.Check, contentDescription = stringResource(R.string.onboarding_selected), tint = MaterialTheme.colorScheme.secondary) }
-                                            } else null
+                            // A single expressive line rather than a conventional form card.
+                            TextField(
+                                value = nameField,
+                                onValueChange = { incoming ->
+                                    val clampedText = incoming.text.take(100)
+                                    val clamped = if (clampedText.length == incoming.text.length) {
+                                        incoming
+                                    } else {
+                                        incoming.copy(
+                                            text = clampedText,
+                                            selection = TextRange(
+                                                incoming.selection.start.coerceAtMost(clampedText.length),
+                                                incoming.selection.end.coerceAtMost(clampedText.length)
+                                            ),
+                                            composition = incoming.composition?.let {
+                                                TextRange(
+                                                    it.start.coerceAtMost(clampedText.length),
+                                                    it.end.coerceAtMost(clampedText.length)
+                                                )
+                                            }
                                         )
                                     }
-                                }
-                            }
-                            Spacer(Modifier.height(C1Spacing.md))
-                            Text(
-                                stringResource(R.string.river_setup_course),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        else -> {
-                            FlagshipCard(containerColor = MaterialTheme.colorScheme.primaryContainer) {
-                                Text(stringResource(R.string.selected_programme), style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.SemiBold)
-                                Spacer(Modifier.height(C1Spacing.xs))
-                                Text(courses.getOrNull(selectedCourseIndex)?.second ?: stringResource(R.string.onboarding_programme_not_selected), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                                Text(selectedCampus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f))
-                            }
-                            Spacer(Modifier.height(C1Spacing.xl))
-                            FieldLabel(stringResource(R.string.onboarding_semester))
-                            Spacer(Modifier.height(C1Spacing.sm))
-                            val scheme = MaterialTheme.colorScheme
-                            Column(Modifier.fillMaxWidth().selectableGroup(),
-                                verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                                repeat(2) { row ->
-                                    Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                                        repeat(4) { column ->
-                                            val semester = row * 4 + column + 1
-                                            val selected = selectedSemester == semester
-                                            Box(Modifier.weight(1f).heightIn(min = 48.dp)
-                                                .toggleSquash(selected)
-                                                .clip(C1Radius.md)
-                                                .background(if (selected) scheme.primary else scheme.surfaceVariant)
-                                                .c1FocusRing(C1Radius.md)
-                                                .selectable(selected, enabled = !saving, role = Role.RadioButton) {
-                                                    selectedSemester = semester
-                                                }, contentAlignment = Alignment.Center) {
-                                                Text(semester.toString(), style = MaterialTheme.typography.titleMedium,
-                                                    color = if (selected) scheme.onPrimary else scheme.onSurfaceVariant)
-                                            }
-                                        }
+                                    nameField = clamped
+                                    if (clamped.text != draft.name) {
+                                        onDraftChange(draft.copy(name = clamped.text))
                                     }
-                                }
-                            }
-                            Spacer(Modifier.height(C1Spacing.xl))
-                            FieldLabel(stringResource(R.string.onboarding_section))
-                            Spacer(Modifier.height(C1Spacing.sm))
-                            val sections = listOf("A", "B", "C")
-                            C1SegmentedButton(
-                                selected = sections.indexOf(selectedSection),
-                                onSelectionChange = { if (!saving) selectedSection = sections[it] },
-                                labels = sections.map { stringResource(R.string.onboarding_section_option, it) },
-                                colors = C1SegmentedButtonColors(
-                                    MaterialTheme.colorScheme.surface, extendedColors.brandForeground,
-                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                enabled = !busy, singleLine = true,
+                                modifier = Modifier.fillMaxWidth().testTag("registration_name"),
+                                textStyle = MaterialTheme.typography.headlineSmall,
+                                label = { Text(stringResource(R.string.onboarding_student_name)) },
+                                placeholder = { Text(stringResource(R.string.registration_name_hint)) },
+                                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                                colors = TextFieldDefaults.colors(
+                                    focusedContainerColor = colors.background,
+                                    unfocusedContainerColor = colors.background
                                 )
                             )
-                            Spacer(Modifier.height(C1Spacing.xl))
-                            if (isOwner) {
-                                InfoStrip(
-                                    icon = { Icon(Icons.Default.Shield, contentDescription = null) },
-                                    text = stringResource(R.string.onboarding_owner_detected)
-                                )
-                            } else {
-                                FieldLabel(stringResource(R.string.onboarding_role))
-                                Spacer(Modifier.height(C1Spacing.sm))
-                                C1SegmentedButton(
-                                    selected = if (selectedRole == UserRole.CR) 1 else 0,
-                                    onSelectionChange = {
-                                        if (!saving) selectedRole = if (it == 1) UserRole.CR else UserRole.STUDENT
-                                    },
-                                    labels = listOf(stringResource(R.string.role_student), stringResource(R.string.river_role_rep)),
-                                    colors = C1SegmentedButtonColors(
-                                        scheme.surface, extendedColors.brandForeground, scheme.onSurfaceVariant
-                                    )
-                                )
-                                Text(
-                                    stringResource(R.string.river_setup_cr),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(top = C1Spacing.sm)
+                        }
+                        RegistrationStep.CAMPUS -> Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                            HnbguAcademicCatalog.campuses.forEachIndexed { campusIndex, campus ->
+                                RegistrationChoice(
+                                    title = campus.substringBefore(","),
+                                    tag = "registration_campus_$campusIndex",
+                                    subtitle = campus.substringAfter(", ", ""),
+                                    selected = draft.campus == campus,
+                                    enabled = !busy,
+                                    onClick = { onDraftChange(draft.copy(campus = campus)) }
                                 )
                             }
+                        }
+                        RegistrationStep.COURSE -> {
+                            var query by rememberSaveable { mutableStateOf("") }
+                            val courses = remember(query) {
+                                val text = query.trim()
+                                HnbguAcademicCatalog.courses.filter { (id, name) ->
+                                    name.contains(text, ignoreCase = true) ||
+                                        id.replace('_', ' ').contains(text, ignoreCase = true) ||
+                                        name.replace(".", "").contains(text.replace(".", ""), ignoreCase = true)
+                                }
+                            }
+                            C1SearchBar(query, { query = it }, hint = stringResource(R.string.registration_search_course),
+                                enabled = !busy, modifier = Modifier.testTag("registration_course_search"))
+                            if (courses.isEmpty()) {
+                                C1EmptyState(
+                                    icon = Icons.Default.Search,
+                                    title = stringResource(R.string.registration_no_courses),
+                                    message = stringResource(R.string.registration_no_courses_body),
+                                    actionLabel = stringResource(R.string.action_clear), onAction = { query = "" },
+                                    compact = true
+                                )
+                            } else Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+                                courses.forEach { (id, name) ->
+                                    RegistrationChoice(name, selected = draft.courseId == id, enabled = !busy,
+                                        tag = "registration_course_$id",
+                                        onClick = { onDraftChange(draft.copy(courseId = id)); focus.clearFocus() })
+                                }
+                            }
+                        }
+                        RegistrationStep.YEAR -> Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                            (1..4).forEach { year ->
+                                RegistrationChoice(
+                                    title = stringResource(R.string.registration_year_value, year),
+                                    tag = "registration_year_$year",
+                                    subtitle = stringResource(R.string.registration_year_semesters, year * 2 - 1, year * 2),
+                                    selected = draft.academicYear == year, enabled = !busy,
+                                    onClick = { onDraftChange(draft.selectYear(year)) }
+                                )
+                            }
+                        }
+                        RegistrationStep.SEMESTER -> Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                            draft.semesterOptions.forEach { semester ->
+                                RegistrationChoice(
+                                    title = stringResource(R.string.registration_semester_value, semester),
+                                    tag = "registration_semester_$semester",
+                                    selected = draft.semester == semester, enabled = !busy,
+                                    onClick = { onDraftChange(draft.selectSemester(semester)) }
+                                )
+                            }
+                        }
+                        RegistrationStep.SECTION -> Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                            listOf("A", "B", "C").forEach { section ->
+                                RegistrationChoice(stringResource(R.string.registration_section_value, section),
+                                    selected = draft.section == section, enabled = !busy,
+                                    tag = "registration_section_$section",
+                                    onClick = { onDraftChange(draft.copy(section = section)) })
+                            }
+                        }
+                        RegistrationStep.REVIEW -> {
+                            val course = if (RegistrationStep.COURSE !in questions && existingCourseName.isNotBlank()) existingCourseName
+                                else HnbguAcademicCatalog.courses.firstOrNull { it.first == draft.courseId }?.second.orEmpty()
+                            Column(Modifier.fillMaxWidth().clip(C1Radius.lg).background(colors.surface)
+                                .padding(C1Spacing.lg), verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
+                                ReviewLine(stringResource(R.string.onboarding_student_name), draft.name, RegistrationStep.NAME in questions && !busy) { index = steps.indexOf(RegistrationStep.NAME) }
+                                HorizontalDivider()
+                                ReviewLine(stringResource(R.string.onboarding_select_campus), draft.campus, RegistrationStep.CAMPUS in questions && !busy) { index = steps.indexOf(RegistrationStep.CAMPUS) }
+                                HorizontalDivider()
+                                ReviewLine(stringResource(R.string.onboarding_programme), course, RegistrationStep.COURSE in questions && !busy) { index = steps.indexOf(RegistrationStep.COURSE) }
+                                HorizontalDivider()
+                                ReviewLine(stringResource(R.string.registration_year_label), stringResource(R.string.registration_year_value, draft.academicYear), RegistrationStep.YEAR in questions && !busy) { index = steps.indexOf(RegistrationStep.YEAR) }
+                                HorizontalDivider()
+                                ReviewLine(stringResource(R.string.onboarding_semester), draft.semester.toString(), RegistrationStep.SEMESTER in questions && !busy) { index = steps.indexOf(RegistrationStep.SEMESTER) }
+                                HorizontalDivider()
+                                ReviewLine(stringResource(R.string.onboarding_section), draft.section, RegistrationStep.SECTION in questions && !busy) { index = steps.indexOf(RegistrationStep.SECTION) }
+                            }
+                            Text(stringResource(if (authenticated) R.string.registration_confirm_explanation else R.string.registration_google_explanation),
+                                style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                         }
                     }
                 }
             }
-
-            Surface(
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 1.dp,
-                shadowElevation = 0.dp
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = C1Spacing.lg, vertical = C1Spacing.md)
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (step > 0) {
-                            OutlinedButton(
-                                onClick = ::goBack,
-                                enabled = !saving,
-                                modifier = Modifier.size(54.dp),
-                                shape = C1Radius.md,
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
-                            ) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                            }
-                        }
-                        Button(
-                            onClick = {
-                                focus.clearFocus()
-                                if (step < 1) {
-                                    step += 1
-                                } else {
-                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    val (courseId, courseName) = courses[selectedCourseIndex]
-                                    onCompleteSetup(
-                                        name.trim(),
-                                        email.trim(),
-                                        selectedCampus,
-                                        courseId,
-                                        courseName,
-                                        selectedSemester,
-                                        selectedSection,
-                                        selectedRole
-                                    )
-                                }
-                            },
-                            enabled = canContinue && !saving,
-                            modifier = Modifier.weight(1f).heightIn(min = 54.dp),
-                            shape = C1Radius.md,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary,
-                                disabledContainerColor = if (saving) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.surfaceVariant,
-                                disabledContentColor = if (saving) MaterialTheme.colorScheme.onPrimary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        ) {
-                            if (saving) {
-                                if (!reduced) {
-                                    androidx.compose.material3.CircularProgressIndicator(
-                                        Modifier.size(18.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp)
-                                    Spacer(Modifier.width(C1Spacing.sm))
-                                }
-                                Text(stringResource(R.string.river_saving_profile),
-                                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                                    style = MaterialTheme.typography.titleMedium)
-                            } else {
-                                Text(stringResource(if (step == 1) R.string.onboarding_finish else R.string.action_next),
-                                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                Spacer(Modifier.width(C1Spacing.sm))
-                                Icon(if (step == 1) Icons.Default.Check else Icons.AutoMirrored.Filled.ArrowForward,
-                                    contentDescription = null, modifier = Modifier.size(18.dp))
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(2.dp))
-                    val failed = step == 1 && saveFailed
-                    Text(
-                        text = stringResource(when {
-                            failed -> R.string.river_setup_retry
-                            step == 1 -> R.string.river_setup_save
-                            else -> R.string.river_setup_class
-                        }),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = C1Spacing.sm)
-                            .semantics { if (failed) liveRegion = LiveRegionMode.Polite }
-                    )
-                }
+            Column(Modifier.fillMaxWidth().padding(vertical = C1Spacing.md),
+                verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                val error = if (failed) R.string.registration_save_failed else signInError
+                if (error != null) Text(stringResource(error),
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.bodyMedium, color = colors.error)
+                C1Button(
+                    text = stringResource(when {
+                        busy && authenticated -> R.string.river_saving_profile
+                        busy -> R.string.registration_signing_in
+                        step != RegistrationStep.REVIEW -> R.string.action_next
+                        authenticated -> R.string.registration_finish
+                        else -> R.string.sign_in_google
+                    }),
+                    enabled = !busy && (if (step == RegistrationStep.REVIEW) questions.all(draft::valid) else draft.valid(step)),
+                    loading = busy,
+                    onClick = {
+                        focus.clearFocus()
+                        if (step == RegistrationStep.REVIEW) onFinish() else index++
+                    },
+                    fullWidth = true, modifier = Modifier.heightIn(min = 56.dp).testTag("registration_continue")
+                )
             }
         }
     }
-    }
 }
 
 @Composable
-private fun FieldLabel(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text,
-        modifier = modifier.semantics { heading() },
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        fontWeight = FontWeight.SemiBold
-    )
-}
-
-@Composable
-private fun ProfileField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    label: String,
-    placeholder: String,
-    icon: @Composable () -> Unit,
-    keyboardType: KeyboardType,
-    supportingText: String? = null,
-    readOnly: Boolean = false,
-    modifier: Modifier = Modifier
-) {
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        OutlinedTextField(
-            label = { Text(label) },
-            value = value,
-            onValueChange = onValueChange,
-            readOnly = readOnly,
-            modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text(placeholder) },
-            leadingIcon = icon,
-            singleLine = true,
-            shape = C1Radius.md,
-            isError = supportingText != null,
-            supportingText = supportingText?.let { message -> { Text(message) } },
-            keyboardOptions = KeyboardOptions(keyboardType = keyboardType)
-        )
-    }
-}
-
-@Composable
-private fun CampusOption(
-    title: String,
-    subtitle: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    val scheme = MaterialTheme.colorScheme
-    val ink = if (selected) scheme.onPrimaryContainer else scheme.onSurface
-    Column(Modifier.fillMaxWidth().clip(C1Radius.md)
-        .toggleSquash(selected)
-        .background(if (selected) scheme.primaryContainer else scheme.surfaceVariant)
-        .c1FocusRing(C1Radius.md)
-        .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-        .padding(C1Spacing.md), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
-                color = ink, modifier = Modifier.weight(1f))
-            RadioButton(selected = selected, onClick = null)
-        }
-        if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = ink)
-    }
-}
-
-@Composable
-private fun InfoStrip(
-    icon: @Composable () -> Unit,
-    text: String,
-    modifier: Modifier = Modifier
-) {
+private fun RegistrationChoice(title: String, subtitle: String = "", selected: Boolean, enabled: Boolean, tag: String, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(C1Radius.md)
-            .background(MaterialTheme.colorScheme.secondaryContainer)
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(C1Radius.md)
+            .background(if (selected) colors.primaryContainer else colors.surface)
+            .c1FocusRing(C1Radius.md)
+            .testTag(tag)
+            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
             .padding(C1Spacing.md),
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(C1Spacing.md)
     ) {
-        Box(
-            modifier = Modifier.size(28.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            androidx.compose.runtime.CompositionLocalProvider(
-                androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSecondaryContainer
-            ) {
-                icon()
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+            Text(title, style = MaterialTheme.typography.titleMedium,
+                color = if (selected) colors.onPrimaryContainer else colors.onSurface)
+            if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodyMedium,
+                color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant)
+        }
+        if (selected) Icon(Icons.Default.Check, contentDescription = null, tint = colors.onPrimaryContainer)
+        else RadioButton(selected = false, onClick = null, enabled = enabled)
+    }
+}
+
+@Composable
+private fun ReviewLine(label: String, value: String, editable: Boolean, onEdit: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.titleMedium)
+        }
+        if (editable) {
+            val editLabel = stringResource(R.string.registration_edit_field, label)
+            TextButton(onClick = onEdit, modifier = Modifier.semantics { contentDescription = editLabel }) {
+                Text(stringResource(R.string.registration_edit))
             }
         }
-        Text(
-            text,
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSecondaryContainer
-        )
     }
 }
