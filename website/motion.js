@@ -76,6 +76,19 @@
     setTimeout(() => revealEls.forEach(el => { if (el.hasAttribute('data-reveal')) revealNow(el); }), 3500);
   }
 
+  /* ---------- Campus day chapters: the active row follows the viewport centre ---------- */
+  const dayList = $('#experience .day-list');
+  const dayItems = dayList ? all('.day-item', dayList) : [];
+  if (dayList && dayItems.length && 'IntersectionObserver' in window) {
+    const setChapter = item => dayItems.forEach(el => el.classList.toggle('is-active', el === item));
+    dayList.classList.add('chapters-ready');
+    setChapter(dayItems[0]);
+    const chapterIO = new IntersectionObserver(entries => {
+      entries.forEach(entry => { if (entry.isIntersecting) setChapter(entry.target); });
+    }, { rootMargin: '-44% 0px -44% 0px', threshold: 0 });
+    dayItems.forEach(el => chapterIO.observe(el));
+  }
+
   /* ---------- Header pill, progress bar, active nav link ---------- */
   const mark = $('#progress');
   const parallaxEls = [
