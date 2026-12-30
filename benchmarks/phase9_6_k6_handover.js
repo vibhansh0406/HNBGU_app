@@ -8,10 +8,11 @@
  *   - soak_120m     : 120-minute sustained soak to detect memory/WAL/connection/latency drift
  *
  * Required environment variables (NEVER hardcode secrets):
- *   SUPABASE_URL       Staging Supabase HTTPS URL
- *   SUPABASE_ANON_KEY  Staging anon key (public read key; NEVER service_role)
+ *   STAGING_SUPABASE_URL       Staging Supabase HTTPS URL
+ *   STAGING_SUPABASE_ANON_KEY  Staging anon key (public read key; NEVER service_role)
  *   TEST_USER_JWT      Short-lived staging student JWT for RLS-protected endpoints
- *   PUBLIC_CACHE_URL   (optional) Staging Cloudflare Worker HTTPS URL
+ *   STAGING_PUBLIC_CACHE_URL   (optional) staging Worker HTTPS URL
+ *   STAGING_PROJECT_REF       Explicit staging project reference
  *   TEST_SECTION_KEY   (optional) defaults to 'hnbgu_bsc_cs_sem3_secA'
  *   TEST_COLLEGE_ID    (optional) defaults to 'hnbgu'
  *
@@ -21,22 +22,54 @@
  *   SCENARIO=soak_120m     k6 run benchmarks/phase9_6_k6_handover.js
  *
  * IMPORTANT: Run against STAGING only. Never run load tests against production.
+ * This workload uses one student JWT: it is an endpoint load profile, not
+ * proof of 4,000 distinct users or real authentication/attendance behaviour.
  */
 
 import http from 'k6/http';
 import { check, sleep, group } from 'k6';
 import { Rate, Trend } from 'k6/metrics';
+import encoding from 'k6/encoding';
 
-const SUPABASE_URL = (__ENV.SUPABASE_URL || '').replace(/\/+$/, '');
-const SUPABASE_ANON_KEY = __ENV.SUPABASE_ANON_KEY || '';
+const SUPABASE_URL = (__ENV.STAGING_SUPABASE_URL || '').replace(/\/+$/, '');
+const SUPABASE_ANON_KEY = __ENV.STAGING_SUPABASE_ANON_KEY || '';
 const TEST_USER_JWT = __ENV.TEST_USER_JWT || '';
-const PUBLIC_CACHE_URL = (__ENV.PUBLIC_CACHE_URL || '').replace(/\/+$/, '');
+const PUBLIC_CACHE_URL = (__ENV.STAGING_PUBLIC_CACHE_URL || '').replace(/\/+$/, '');
 const SECTION_KEY = __ENV.TEST_SECTION_KEY || 'hnbgu_bsc_cs_sem3_secA';
 const COLLEGE_ID = __ENV.TEST_COLLEGE_ID || 'hnbgu';
 const SCENARIO = __ENV.SCENARIO || 'steady_4k_dau';
 
-if (!SUPABASE_URL.startsWith('https://') || !SUPABASE_ANON_KEY || !TEST_USER_JWT) {
-  throw new Error('Missing required env vars: SUPABASE_URL (https), SUPABASE_ANON_KEY, TEST_USER_JWT');
+const STAGING_REF = __ENV.STAGING_PROJECT_REF || '';
+const PRODUCTION_REF = 'eorgwoncslexxzauziwi';
+if (!/^[a-z0-9]{20}$/.test(STAGING_REF) || STAGING_REF === PRODUCTION_REF ||
+    SUPABASE_URL !== `https://${STAGING_REF}.supabase.co` ||
+    !SUPABASE_ANON_KEY || !TEST_USER_JWT) {
+  throw new Error('Explicit isolated staging project ref, matching URL, anon key and student JWT required; production is prohibited.');
+}
+if (PUBLIC_CACHE_URL && !/^https:\/\/campusone-public-cache-staging\.[a-z0-9-]+\.workers\.dev$/.test(PUBLIC_CACHE_URL)) {
+  throw new Error('Only a separately named campusone-public-cache-staging Worker is permitted.');
+}
+
+
+// Reject privileged keys before any HTTP traffic. These local checks do not
+// authenticate a JWT; the staging origin must still verify its signature.
+function jwtClaims(token) {
+  try { return JSON.parse(encoding.b64decode(token.split('.')[1], 'rawurl', 's')); }
+  catch { throw new Error('Expected a valid staging JWT'); }
+}
+const userClaims = jwtClaims(TEST_USER_JWT);
+if (userClaims.role !== 'authenticated' || userClaims.iss !== SUPABASE_URL + '/auth/v1') {
+  throw new Error('TEST_USER_JWT must be an authenticated staging user token');
+}
+if (!SUPABASE_ANON_KEY.startsWith('sb_publishable_')) {
+  const anonClaims = jwtClaims(SUPABASE_ANON_KEY);
+  if (anonClaims.role !== 'anon' || (anonClaims.ref && anonClaims.ref !== STAGING_REF)) {
+    throw new Error('Only a staging anon/publishable key is permitted');
+  }
+}
+const minimumSeconds = {steady_4k_dau: 900, exam_week: 600, soak_120m: 7200}[SCENARIO];
+if (!minimumSeconds || !Number.isFinite(userClaims.exp) || userClaims.exp <= Date.now()/1000 + minimumSeconds + 60) {
+  throw new Error('Staging JWT must remain valid for the selected scenario plus 60 seconds; do not extend production JWT lifetime.');
 }
 
 const fpDuration = new Trend('c1_sync_fingerprint_ms', true);
@@ -44,7 +77,8 @@ const manifestV2Duration = new Trend('c1_manifest_v2_ms', true);
 const noticesRlsDuration = new Trend('c1_notices_rls_ms', true);
 const edgeCacheDuration = new Trend('c1_edge_cache_ms', true);
 const edgeErrRate = new Rate('c1_edge_cache_error_rate');
-const responseWireBytes = new Trend('c1_response_wire_bytes');
+// Body estimate only, not TLS / headers / billing bytes. Use k6 data_received for actual aggregate transfer.
+const responseWireBytes = new Trend('c1_response_body_estimate_bytes');
 
 const scenarios = {
   steady_4k_dau: {
@@ -85,13 +119,16 @@ if (!scenarios[SCENARIO]) {
 export const options = {
   scenarios: { [SCENARIO]: scenarios[SCENARIO] },
   thresholds: {
-    http_req_failed: ['rate<0.01'],
+    http_req_failed: ['rate<0.001'],
+    checks: ['rate>0.99'],
+    dropped_iterations: ['count==0'],
     c1_sync_fingerprint_ms: ['p(95)<300'],
     c1_manifest_v2_ms: ['p(95)<500'],
     c1_notices_rls_ms: ['p(95)<600'],
     ...(PUBLIC_CACHE_URL ? { c1_edge_cache_ms: ['p(95)<250'], c1_edge_cache_error_rate: ['rate<0.01'] } : {}),
   },
   discardResponseBodies: false,
+  maxRedirects: 0,
 };
 
 function authHeaders() {
@@ -152,7 +189,18 @@ export default function () {
       recordBytes(res);
       check(res, {
         'manifest v2 unchanged 200': (r) => r.status === 200,
-        'manifest v2 compact body (<256 B)': (r) => (r.body ? r.body.length < 256 : true),
+        'manifest v2 compact or valid changed response': (r) => {
+          try {
+            const body = r.json();
+            if (!body || typeof body.m !== 'string' || body.m.length !== 64) return false;
+            if (body.unchanged === true) return Boolean(r.body && r.body.length < 256);
+            if (body.unchanged === false && Array.isArray(body.rows)) {
+              cachedManifestHash = body.m;
+              return true;
+            }
+            return false;
+          } catch { return false; }
+        },
       });
     });
   } else if (roll < 0.90) {

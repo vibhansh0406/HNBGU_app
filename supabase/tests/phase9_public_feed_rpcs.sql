@@ -52,6 +52,11 @@ INSERT INTO public.notices(id, section_key, title, body, is_hidden, is_official,
   ('p9pub_false_flag', 'global', 'Flag False', 'Private', false, true, 'secret-uid-7', 'HNBGU Official', 'ADMIN', (extract(epoch from now())*1000)::bigint, '{"isEntireUniversity":false}'::jsonb, 'HNBGU_AUTO', ''),
   ('p9pub_str_flag', 'global', 'String Flag', 'Malformed', false, true, 'secret-uid-8', 'HNBGU Official', 'ADMIN', (extract(epoch from now())*1000)::bigint, '{"isEntireUniversity":"true"}'::jsonb, 'HNBGU_AUTO', '')
 ON CONFLICT (id) DO NOTHING;
+INSERT INTO public.notices(id,section_key,title,body,is_hidden,is_official,author_uid,author_name,author_role,created_at,audience,source_origin,source_url) VALUES
+ ('p9pub_bad_array','global','Malformed','Private',false,true,'secret-uid-9','HNBGU Official','ADMIN',(extract(epoch from now())*1000)::bigint,'{"isEntireUniversity":true,"courseIds":"not-an-array"}'::jsonb,'HNBGU_AUTO',''),
+ ('p9pub_unknown_selector','global','Future selector','Private',false,true,'secret-uid-10','HNBGU Official','ADMIN',(extract(epoch from now())*1000)::bigint,'{"isEntireUniversity":true,"departmentIds":["private"]}'::jsonb,'HNBGU_AUTO',''),
+ ('p9pub_bad_flag','global','Bad flag','Private',false,true,'secret-uid-11','HNBGU Official','ADMIN',(extract(epoch from now())*1000)::bigint,'{"isEntireUniversity":true,"allCourses":"true"}'::jsonb,'HNBGU_AUTO','')
+ON CONFLICT (id) DO NOTHING;
 ALTER TABLE public.notices ENABLE TRIGGER USER;
 
 INSERT INTO public.academic_calendar_events(

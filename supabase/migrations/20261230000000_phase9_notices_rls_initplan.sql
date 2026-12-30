@@ -500,4 +500,33 @@ BEGIN
 END
 $migration$;
 
+
+-- Historical/unconsolidated baseline retains this FOR ALL policy, which also
+-- participates in SELECT. Cache only the two request-constant predicates.
+-- Alter only the exact known legacy expression, never overwrite hosted drift.
+DO $owner_policy$
+DECLARE
+  q text;
+  w text;
+  expected text := 'campusone_is_ownerorcampusone_caller_role=''admin''::text';
+BEGIN
+  SELECT qual, with_check INTO q,w FROM pg_catalog.pg_policies
+   WHERE schemaname='public' AND tablename='notices'
+     AND policyname='notices_owner_manage' AND cmd='ALL';
+  IF FOUND THEN
+    IF lower(regexp_replace(replace(q,'public.',''), '[()[:space:]]','','g')) = expected
+       AND lower(regexp_replace(replace(w,'public.',''), '[()[:space:]]','','g')) = expected THEN
+      ALTER POLICY notices_owner_manage ON public.notices
+        USING ((SELECT public.campusone_is_owner()) OR (SELECT public.campusone_caller_role()) = 'ADMIN')
+        WITH CHECK ((SELECT public.campusone_is_owner()) OR (SELECT public.campusone_caller_role()) = 'ADMIN');
+    ELSIF q !~* 'select[[:space:]]+(public\.)?campusone_is_owner\('
+       OR q !~* 'select[[:space:]]+(public\.)?campusone_caller_role\('
+       OR w !~* 'select[[:space:]]+(public\.)?campusone_is_owner\('
+       OR w !~* 'select[[:space:]]+(public\.)?campusone_caller_role\(' THEN
+      RAISE EXCEPTION 'Unknown notices_owner_manage expression; review before optimizing';
+    END IF;
+  END IF;
+END
+$owner_policy$;
+
 NOTIFY pgrst, 'reload schema';

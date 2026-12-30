@@ -37,39 +37,25 @@ LANGUAGE sql
 IMMUTABLE
 SET search_path = ''
 AS $fn$
-  SELECT
-    p_audience IS NOT NULL
-    AND jsonb_typeof(p_audience) = 'object'
-    AND jsonb_typeof(p_audience -> 'isEntireUniversity') = 'boolean'
-    AND (p_audience -> 'isEntireUniversity') = 'true'::jsonb
-    AND (
-      p_audience -> 'campuses' IS NULL
-      OR (jsonb_typeof(p_audience -> 'campuses') = 'array' AND jsonb_array_length(p_audience -> 'campuses') = 0)
+  SELECT CASE
+    WHEN jsonb_typeof(p_audience) IS DISTINCT FROM 'object' THEN false
+    WHEN p_audience -> 'isEntireUniversity' IS DISTINCT FROM 'true'::jsonb THEN false
+    ELSE NOT EXISTS (
+      SELECT 1 FROM jsonb_each(p_audience) AS item(key,value)
+      WHERE CASE
+        WHEN item.key='isEntireUniversity' THEN false
+        -- The Android AudienceTarget serializer may emit false all* flags
+        -- with isEntireUniversity=true; the latter overrides them. Reject
+        -- malformed flags and every non-empty or non-array selector.
+        WHEN item.key IN ('allCampuses','allCourses','allSemesters','allSections')
+          THEN jsonb_typeof(item.value) IS DISTINCT FROM 'boolean'
+        WHEN item.key IN ('campuses','courseIds','semesters','sections','courses','years','subjects')
+          THEN item.value IS DISTINCT FROM '[]'::jsonb
+        -- Unknown future selectors may narrow visibility; do not cache them.
+        ELSE true
+      END
     )
-    AND (
-      p_audience -> 'courseIds' IS NULL
-      OR (jsonb_typeof(p_audience -> 'courseIds') = 'array' AND jsonb_array_length(p_audience -> 'courseIds') = 0)
-    )
-    AND (
-      p_audience -> 'semesters' IS NULL
-      OR (jsonb_typeof(p_audience -> 'semesters') = 'array' AND jsonb_array_length(p_audience -> 'semesters') = 0)
-    )
-    AND (
-      p_audience -> 'sections' IS NULL
-      OR (jsonb_typeof(p_audience -> 'sections') = 'array' AND jsonb_array_length(p_audience -> 'sections') = 0)
-    )
-    AND (
-      p_audience -> 'courses' IS NULL
-      OR (jsonb_typeof(p_audience -> 'courses') = 'array' AND jsonb_array_length(p_audience -> 'courses') = 0)
-    )
-    AND (
-      p_audience -> 'years' IS NULL
-      OR (jsonb_typeof(p_audience -> 'years') = 'array' AND jsonb_array_length(p_audience -> 'years') = 0)
-    )
-    AND (
-      p_audience -> 'subjects' IS NULL
-      OR (jsonb_typeof(p_audience -> 'subjects') = 'array' AND jsonb_array_length(p_audience -> 'subjects') = 0)
-    );
+  END;
 $fn$;
 
 REVOKE ALL ON FUNCTION public.campusone_is_entire_university_audience(jsonb) FROM PUBLIC, anon, authenticated;

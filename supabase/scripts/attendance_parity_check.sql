@@ -80,10 +80,10 @@ decoded AS (
   WHERE ((get_byte(b.slots, s.idx / 4) >> ((s.idx % 4) * 2)) & 3) <> 0
 ),
 only_in_legacy AS (
-  SELECT * FROM legacy_valid EXCEPT SELECT * FROM decoded
+  SELECT * FROM legacy_valid EXCEPT ALL SELECT * FROM decoded
 ),
 only_in_decoded AS (
-  SELECT * FROM decoded EXCEPT SELECT * FROM legacy_valid
+  SELECT * FROM decoded EXCEPT ALL SELECT * FROM legacy_valid
 )
 SELECT
   (SELECT count(*) FROM legacy_valid) AS legacy_sessions,
