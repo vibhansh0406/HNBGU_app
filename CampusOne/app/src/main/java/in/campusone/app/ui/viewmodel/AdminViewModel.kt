@@ -131,7 +131,8 @@ class AdminViewModel @Inject constructor(
     val uiState: StateFlow<AdminUiState> = _uiState.asStateFlow()
 
     private var remoteLoaded = false
-    private var localCollectorsStarted = false
+    private var localCollectorsScope: Triple<String, String, String>? = null
+    private var localCollectorsJob: Job? = null
     private var lastSessionId: String? = null
     private var reviewAccount: String? = null
     private var overviewJob: Job? = null
@@ -224,8 +225,13 @@ class AdminViewModel @Inject constructor(
             )
         }
 
-        if (!localCollectorsStarted) {
-            localCollectorsStarted = true
+        val scope = Triple(profile.uid, sectionKey, collegeId)
+        if (scope != localCollectorsScope) {
+            localCollectorsJob?.cancel()
+            localCollectorsScope = scope
+            _uiState.update { it.copy(subjects = emptyList(), timetableSlots = emptyList(), notices = emptyList(),
+                studyResources = emptyList(), clubs = emptyList(), events = emptyList(), lostFound = emptyList(),
+                directory = emptyList(), subjectCount = 0, noticeCount = 0, clubCount = 0, eventCount = 0) }
             startLocalCollectors(sectionKey, collegeId)
         }
 
@@ -238,60 +244,62 @@ class AdminViewModel @Inject constructor(
     }
 
     private fun startLocalCollectors(sectionKey: String, collegeId: String) {
-        viewModelScope.launch {
+        localCollectorsJob = viewModelScope.launch {
+        launch {
             repository.observeSubjects(sectionKey).collect { subjects ->
                 _uiState.update { it.copy(subjects = subjects, subjectCount = subjects.size) }
             }
         }
-        viewModelScope.launch {
+        launch {
             repository.observeTimetableSlots(sectionKey).collect { slots ->
                 _uiState.update { it.copy(timetableSlots = slots) }
             }
         }
-        viewModelScope.launch {
+        launch {
             repository.observeNotices(sectionKey).collect { notices ->
                 _uiState.update { it.copy(notices = notices, noticeCount = notices.size) }
             }
         }
-        viewModelScope.launch {
+        launch {
             repository.observeAssignments().collect { assignments ->
                 _uiState.update { it.copy(assignments = assignments, assignmentCount = assignments.size) }
             }
         }
-        viewModelScope.launch {
+        launch {
             repository.observeExams().collect { exams ->
                 _uiState.update { it.copy(exams = exams, examCount = exams.size) }
             }
         }
-        viewModelScope.launch {
+        launch {
             repository.observeSyllabusTopics().collect { topics ->
                 _uiState.update { it.copy(syllabusTopics = topics) }
             }
         }
-        viewModelScope.launch {
+        launch {
             repository.observeStudyResources(sectionKey).collect { resources ->
                 _uiState.update { it.copy(studyResources = resources) }
             }
         }
-        viewModelScope.launch {
+        launch {
             repository.observeClubs(collegeId).collect { clubs ->
                 _uiState.update { it.copy(clubs = clubs, clubCount = clubs.size) }
             }
         }
-        viewModelScope.launch {
+        launch {
             repository.observeEvents(collegeId).collect { events ->
                 _uiState.update { it.copy(events = events, eventCount = events.size) }
             }
         }
-        viewModelScope.launch {
+        launch {
             repository.observeLostFound(collegeId).collect { lostFound ->
                 _uiState.update { it.copy(lostFound = lostFound) }
             }
         }
-        viewModelScope.launch {
+        launch {
             repository.observeDirectory(collegeId).collect { directory ->
                 _uiState.update { it.copy(directory = directory) }
             }
+        }
         }
     }
 
@@ -680,11 +688,16 @@ class AdminViewModel @Inject constructor(
     // =========================================================================
     fun saveClub(club: ClubEntity, onResult: (Boolean) -> Unit = {}) {
         viewModelScope.launch {
-            val ok = club.name.isNotBlank() && _uiState.value.can(AdminPermission.MANAGE_EVENTS) &&
-                repository.publishClubRemote(club)
-            if (ok) repository.upsertClubs(listOf(club))
-            _messages.emit(if (ok) "Club saved: ${club.name}" else "Club was not published. Check permissions and connection.")
+            val ok = try {
+                val state = _uiState.value
+                val published = club.name.isNotBlank() && state.identityLoaded && !state.sessionExpired &&
+                    state.can(AdminPermission.MANAGE_EVENTS) && club.collegeId == state.collegeId &&
+                    repository.publishClubRemote(club)
+                if (published) repository.upsertClubs(listOf(club))
+                published
+            } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { false }
             onResult(ok)
+            _messages.emit(if (ok) "Club saved: ${club.name}" else "Club was not published. Check permissions and connection.")
         }
     }
 
@@ -709,19 +722,24 @@ class AdminViewModel @Inject constructor(
     // =========================================================================
     // EVENTS
     // =========================================================================
-    fun saveEvent(event: CampusEventEntity) {
+    fun saveEvent(event: CampusEventEntity, onResult: (Boolean) -> Unit = {}) {
         viewModelScope.launch {
+            val state = _uiState.value
             val audience = AudienceTarget.fromJson(event.audienceJson)
-            if (audience?.canBePublishedBy(_uiState.value.profile) != true) {
-                _messages.emit("Choose a valid HNBGU audience")
-                return@launch
+            val linkedClub = event.clubId.isBlank() || state.clubs.any {
+                it.id == event.clubId && it.collegeId == event.collegeId && it.isApproved && !it.isFlagged
             }
-            val synced = repository.publishEventRemote(event)
-            if (synced) repository.upsertEvents(listOf(event))
-            _messages.emit(
-                if (synced) "Event published: ${event.title}"
-                else "Event was not published; retry"
-            )
+            val synced = try {
+                val valid = state.identityLoaded && !state.sessionExpired && state.can(AdminPermission.MANAGE_EVENTS) &&
+                    event.collegeId == state.collegeId && linkedClub && event.title.isNotBlank() && event.venue.isNotBlank() &&
+                    event.eventEpochMillis > 0 && audience != null && audience.isValid() &&
+                    (state.identity.isOwner || audience.canBePublishedBy(state.profile))
+                val ok = valid && repository.publishEventRemote(event)
+                if (ok) repository.upsertEvents(listOf(event))
+                ok
+            } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { false }
+            onResult(synced)
+            _messages.emit(if (synced) "Event published: ${event.title}" else "Event was not published; check audience, organizer and connection")
         }
     }
 

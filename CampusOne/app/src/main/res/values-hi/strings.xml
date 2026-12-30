@@ -930,7 +930,7 @@
     <string name="campus_directory_action">निर्देशिका</string>
     <string name="campus_empty_directory_title">निर्देशिका विवरण अभी उपलब्ध नहीं हैं</string>
     <string name="campus_empty_directory_body">निर्देशिका सत्यापित कैम्पस संपर्क सूची से भरी जाएगी।</string>
-    <string name="campus_club_meta">%1$s · %2$d सदस्य</string>
+    <string name="campus_club_meta">%1$s · %2$d फ़ॉलोअर</string>
     <string name="campus_status_active">सक्रिय</string>
     <string name="campus_badge_found">मिला</string>
     <string name="campus_badge_lost">खोया</string>
@@ -1331,7 +1331,7 @@
     <string name="update_error_record_missing">डाउनलोड रिकॉर्ड नहीं मिला। फिर कोशिश करें।</string>
     <string name="update_needs_permission">CampusOne को अपडेट इंस्टॉल करने दें, फिर यहाँ लौटें।</string>
     <string name="update_opening_installer_status">Android इंस्टॉलर खोल रहा है।</string>
-    <string name="adm_club_meta">%1$d सदस्य • %2$s</string>
+    <string name="adm_club_meta">%1$d फ़ॉलोअर • %2$s</string>
     <string name="adm_requests_role">%1$s के अनुरोध</string>
     <string name="adm_attachment_added">अटैचमेंट जोड़ा गया (%1$s)</string>
     <string name="widget_no_classes_left">आज कोई क्लास बाकी नहीं</string>
@@ -1444,4 +1444,23 @@
     <string name="adm_directory_hours">कार्यालय समय</string>
     <string name="adm_directory_save">संपर्क सहेजें</string>
     <string name="adm_directory_delete">%1$s हटाएँ?</string>
+    <string name="campus_mutation_failed">सर्वर पर सहेजा नहीं जा सका। इंटरनेट और अनुमति जाँचकर पुनः प्रयास करें।</string>
+    <string name="campus_edit_event">कार्यक्रम संपादित करें</string>
+    <string name="campus_delete_event_confirm">%1$s सभी के लिए हटाएँ?</string>
+    <string name="campus_general_event">स्वतंत्र परिसर कार्यक्रम</string>
+    <string name="campus_choose_organizer">आयोजक चुनें</string>
+    <string name="campus_event_datetime_ist">दिनांक और समय (YYYY-MM-DD HH:MM, IST)</string>
+    <string name="campus_manage_events">कार्यक्रम प्रबंधित करें</string>
+    <string name="campus_manage_clubs">क्लब प्रबंधित करें</string>
+    <string name="campus_club_events">कार्यक्रम देखें</string>
+    <string name="campus_club_website">क्लब का लिंक खोलें</string>
+    <string name="campus_refresh_feed">ताज़ा करें</string>
+    <string name="campus_feed_cached">ऑफ़लाइन हैं या रिफ्रेश असफल है; सहेजा डेटा दिख रहा है।</string>
+    <string name="campus_event_report_sent">रिपोर्ट मॉडरेशन के लिए भेजी गई।</string>
+    <string name="campus_show_all">सभी देखें</string>
+    <string name="campus_category_other">अन्य</string>
+    <string name="campus_saving">सहेज रहे हैं…</string>
+    <string name="campus_linked_content_unavailable">यह सामग्री अब उपलब्ध नहीं है।</string>
+    <string name="campus_rsvp_not_going_count">नहीं जा रहे %1$d</string>
+    <string name="campus_category_workshop">कार्यशाला</string>
 </resources>

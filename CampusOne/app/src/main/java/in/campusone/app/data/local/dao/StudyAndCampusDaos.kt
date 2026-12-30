@@ -165,6 +165,9 @@ interface CampusLifeDao {
     @Query("UPDATE clubs SET isFollowedByMe = :followed, memberCount = CASE WHEN :followed THEN memberCount + 1 ELSE MAX(0, memberCount - 1) END WHERE id = :clubId")
     suspend fun setClubFollowed(clubId: String, followed: Boolean)
 
+    @Query("UPDATE clubs SET isFollowedByMe = :followed, memberCount = :count WHERE id = :clubId")
+    suspend fun setClubFollowSnapshot(clubId: String, followed: Boolean, count: Int)
+
     @Query("UPDATE clubs SET isApproved = 1, isFlagged = 0 WHERE id = :clubId")
     suspend fun approveClubByCr(clubId: String)
 
@@ -178,8 +181,8 @@ interface CampusLifeDao {
     suspend fun deleteClub(id: String)
 
     // 2. Events Feed
-    @Query("SELECT * FROM campus_events WHERE collegeId = :collegeId ORDER BY eventEpochMillis ASC LIMIT :limit")
-    fun observeEvents(collegeId: String, limit: Int = 50): Flow<List<CampusEventEntity>>
+    @Query("SELECT * FROM campus_events WHERE collegeId = :collegeId ORDER BY CASE WHEN eventEpochMillis >= CAST(strftime('%s','now') AS INTEGER)*1000 THEN 0 ELSE 1 END, CASE WHEN eventEpochMillis >= CAST(strftime('%s','now') AS INTEGER)*1000 THEN eventEpochMillis ELSE -eventEpochMillis END LIMIT :limit")
+    fun observeEvents(collegeId: String, limit: Int = 501): Flow<List<CampusEventEntity>>
 
     @Query("SELECT * FROM campus_events WHERE id = :eventId LIMIT 1")
     suspend fun getEventById(eventId: String): CampusEventEntity?
@@ -211,6 +214,21 @@ interface CampusLifeDao {
 
     @Query("DELETE FROM campus_events WHERE id = :eventId")
     suspend fun deleteEvent(eventId: String)
+
+    @Query("DELETE FROM clubs WHERE collegeId = :collegeId")
+    suspend fun clearClubsForCollege(collegeId: String)
+
+    @Query("DELETE FROM campus_events WHERE collegeId = :collegeId")
+    suspend fun clearEventsForCollege(collegeId: String)
+
+    @Transaction
+    suspend fun applyCampusLifeFeed(collegeId: String, clubs: List<ClubEntity>, events: List<CampusEventEntity>,
+        clubsComplete: Boolean, eventsComplete: Boolean) {
+        if (clubsComplete) clearClubsForCollege(collegeId)
+        if (eventsComplete) clearEventsForCollege(collegeId)
+        upsertClubs(clubs)
+        upsertEvents(events)
+    }
 
     // 3. Privacy-First Lost & Found + Auto-Archive + Contact Requests
     @Query("SELECT * FROM lost_found_items WHERE collegeId = :collegeId AND isHidden = 0 ORDER BY isResolved ASC, createdAtMillis DESC LIMIT :limit")

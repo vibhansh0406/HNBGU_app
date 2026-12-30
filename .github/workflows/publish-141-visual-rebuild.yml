@@ -1,4 +1,4 @@
-name: Publish 1.4.1 shared content CRUD hotfix
+name: Publish 1.4.1 campus life architecture hotfix
 on:
   push:
     branches: [main]
@@ -7,9 +7,9 @@ permissions:
   contents: write
 jobs:
   publish:
-    if: github.event.before == '68b70157045726cd9ca5e374dfb502c2201007a3' && github.run_attempt == 1
+    if: github.event.before == '81167a2b1d7ce89e6a15258d2ea7e3b33b2320fd' && github.run_attempt == 1
     uses: ./.github/workflows/release.yml
     with:
       release_tag: 'v1.4.1'
-      version_code: '4004005'
+      version_code: '4004006'
     secrets: inherit

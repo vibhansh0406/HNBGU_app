@@ -526,6 +526,10 @@ private fun MoreHubBody(
         FlagshipEventsAndClubsScreen(
             uiState = uiState,
             viewModel = viewModel,
+            adminState = adminState,
+            adminViewModel = adminViewModel,
+            onManageClubs = { onNavigate(MoreSubScreen.ADMIN_CLUBS) },
+            onManageEvents = { onNavigate(MoreSubScreen.ADMIN_EVENTS) },
             onBack = { onNavigate(MoreSubScreen.HUB) },
             onOpenNotifications = { onNavigate(MoreSubScreen.NOTIFICATIONS) },
             onOpenProfile = { onNavigate(MoreSubScreen.PROFILE) }
@@ -709,7 +713,7 @@ private fun MoreHubBody(
                         onFocusConsumed = onFocusAssignmentConsumed
                     )
                     MoreSubScreen.EXAMS_SYLLABUS -> ExamsAndSyllabusScreen(uiState, viewModel)
-                    MoreSubScreen.EVENTS_CLUBS -> EventsAndClubsScreen(uiState, viewModel)
+                    MoreSubScreen.EVENTS_CLUBS -> Unit // handled by the active Flagship screen above
                     MoreSubScreen.LOST_FOUND -> LostAndFoundScreen(uiState, viewModel)
                     MoreSubScreen.DIRECTORY -> CampusDirectoryScreen(uiState, viewModel)
                     MoreSubScreen.SETTINGS -> SettingsScreen(
@@ -869,11 +873,16 @@ fun MoreHubScreen(
     coreViewModel: CoreViewModel = hiltViewModel(),
     onNotificationNavigate: (targetType: String, targetId: String) -> Unit = { _, _ -> },
     focusAssignmentId: String? = null,
-    onFocusAssignmentConsumed: () -> Unit = {}
+    onFocusAssignmentConsumed: () -> Unit = {},
+    onAdminMessage: suspend (String) -> Unit = {}
 ) {
     var activeScreen by rememberSaveable { mutableStateOf(MoreSubScreen.HUB) }
     val onNavigate = { screen: MoreSubScreen -> activeScreen = screen }
     val destinations = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    val latestAdminMessage by androidx.compose.runtime.rememberUpdatedState(onAdminMessage)
+    LaunchedEffect(adminViewModel) {
+        adminViewModel.messages.collect { latestAdminMessage(it) }
+    }
     LaunchedEffect(deepLink) {
         if (deepLink != null) {
             activeScreen = deepLink

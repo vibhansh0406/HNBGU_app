@@ -840,6 +840,7 @@ fun CampusOneRoot(
                                 deepLink = pendingMoreScreen,
                                 onDeepLinkConsumed = { pendingMoreScreen = null },
                                 communityViewModel = communityViewModel,
+                                onAdminMessage = { message -> snackbarHostState.showSnackbar(message) },
                                 coreViewModel = coreViewModel,
                                 onNotificationNavigate = ::openNotification,
                                 focusAssignmentId = pendingAssignmentId,
