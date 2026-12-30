@@ -306,7 +306,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             // Debug builds carry versionCode 1; never gate them behind release updates.
-            val currentVersionCode = if (BuildConfig.DEBUG) Int.MAX_VALUE else BuildConfig.VERSION_CODE
+            val currentVersionCode = if (BuildConfig.DEBUG || BuildConfig.VERSION_NAME.matches(Regex("^1\\.1\\.6-ci\\.\\d+$"))) Int.MAX_VALUE else BuildConfig.VERSION_CODE
             val updateStatus = androidx.compose.runtime.remember(appConfig, currentVersionCode) {
                 UpdatePolicy.status(currentVersionCode, appConfig)
             }
