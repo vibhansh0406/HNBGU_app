@@ -293,10 +293,12 @@ class MainActivity : AppCompatActivity() {
                     apkUpdateManager.refreshProgress()
                 }
             }
-            // Debug builds carry versionCode 1; never gate them behind release updates.
-            val currentVersionCode = if (BuildConfig.DEBUG) Int.MAX_VALUE else BuildConfig.VERSION_CODE
-            val updateStatus = androidx.compose.runtime.remember(appConfig, currentVersionCode) {
-                UpdatePolicy.status(currentVersionCode, appConfig)
+            // Preview and debug installs are not part of the stable update channel.
+            // Release builds keep the ordinary monotonic versionCode gate.
+            val updateStatus = androidx.compose.runtime.remember(appConfig) {
+                UpdatePolicy.statusForBuild(
+                    BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME, BuildConfig.DEBUG, appConfig
+                )
             }
             val darkMode by userPreferences.darkMode.collectAsStateWithLifecycle(initialValue = false)
             CampusOneTheme(windowSize = ws, dark = darkMode) {

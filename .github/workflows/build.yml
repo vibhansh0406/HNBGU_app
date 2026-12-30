@@ -109,12 +109,12 @@ jobs:
 
       - name: Assign monotonic CI preview version
         run: |
-          # Current stable v1.1.5 uses versionCode 300002. Keep CI APKs
-          # installable as updates, while leaving room for the next tagged release.
+          # CI previews intentionally have a separate naming channel. They are
+          # for clean test installs; stable releases keep their own version codes.
           VERSION_CODE=$((400000 + GITHUB_RUN_NUMBER))
-          VERSION_NAME="1.1.6-ci.${GITHUB_RUN_NUMBER}"
-          if (( VERSION_CODE <= 300002 )); then
-            echo "::error::CI APK versionCode must be greater than the current stable release (300002)."
+          VERSION_NAME="1.4.1-ci.${GITHUB_RUN_NUMBER}"
+          if (( VERSION_CODE <= 400000 || VERSION_CODE >= 4004006 )); then
+            echo "::error::CI versionCode must stay in the preview range."
             exit 1
           fi
           echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"

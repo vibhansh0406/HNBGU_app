@@ -57,7 +57,9 @@ def find_switch(locale, mode):
         has_setup = "entry_setup" in tags or label(locale, "registration_start") in captions or label(locale, "registration_resume") in captions
         has_mode = f"entry_{mode}" in tags or switch in captions
         packages = {n.get("package", "") for n in tree.iter("node")}
-        last = f"{packages} nodes={len(nodes)} google={has_google} mode={has_mode} label={switch in captions}"
+        gate = label(locale, "update_required_title") in captions
+        last = (f"{packages} nodes={len(nodes)} google={has_google} mode={has_mode} "
+                f"setup={has_setup} stable_update_gate={gate} label={switch in captions}")
         if not nodes and attempt in (2, 5):
             # A cold emulator may lock while changing display density.
             shell("input", "keyevent", "KEYCODE_WAKEUP")
@@ -149,7 +151,33 @@ def check_local_draft(edition):
     wait_for_caption(label("en", "registration_campus_title"))
     shell("input", "keyevent", "KEYCODE_BACK")
     wait_for_caption("Campus Test")
-    print(f"PASS {edition} offline draft, restart and back navigation")
+    tap_tag("registration_continue")
+    wait_for_caption(label("en", "registration_campus_title"))
+    tap_tag("registration_campus_0")
+    tap_tag("registration_continue")
+    wait_for_caption(label("en", "registration_course_title"))
+    tap_tag("registration_course_bsc_cs")
+    tap_tag("registration_continue")
+    wait_for_caption(label("en", "registration_year_title"))
+    tap_tag("registration_year_2")
+    capture(f"{edition}-registration-year", "720x1280")
+    tap_tag("registration_continue")
+    wait_for_caption(label("en", "registration_semester_title"))
+    tags = {n.get("resource-id", "").split("/")[-1] for n in tree_snapshot().iter("node")
+            if n.get("package") == APP}
+    semesters = {tag for tag in tags if re.fullmatch(r"registration_semester_\d+", tag)}
+    if semesters != {"registration_semester_3", "registration_semester_4"}:
+        raise AssertionError(f"Wrong options for year 2: {semesters}")
+    capture(f"{edition}-registration-semester", "720x1280")
+    tap_tag("registration_semester_3")
+    tap_tag("registration_continue")
+    wait_for_caption(label("en", "registration_section_title"))
+    tap_tag("registration_section_A")
+    tap_tag("registration_continue")
+    wait_for_caption(label("en", "registration_review_title"))
+    wait_for_caption(label("en", "sign_in_google"))
+    capture(f"{edition}-registration-review", "720x1280")
+    print(f"PASS {edition} offline draft, restart, back, year/semester choices and Google review")
     # Keep the next edition's welcome checks independent and leave the
     # process running for the workflow's post-smoke liveness assertion.
     shell("pm", "clear", APP)
@@ -195,8 +223,9 @@ def check(edition):
             focus = next((line for line in shell("dumpsys", "window", "windows").splitlines()
                           if "mCurrentFocus=" in line), "")
             print("CampusOne in foreground", APP in focus)
-            if APP in focus:
-                capture(f"diagnostic-{edition}-{name}", size)
+            # The disposable device contains no accounts or personal information.
+            # Android 15 may omit mCurrentFocus, so preserve the screen even then.
+            capture(f"diagnostic-{edition}-{name}", size)
     if failed:
         raise AssertionError(f"{edition} failed: {failed}")
     check_local_draft(edition)

@@ -177,9 +177,10 @@ fun OnboardingScreen(
                             )
                         }
                         RegistrationStep.CAMPUS -> Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                            HnbguAcademicCatalog.campuses.forEach { campus ->
+                            HnbguAcademicCatalog.campuses.forEachIndexed { campusIndex, campus ->
                                 RegistrationChoice(
                                     title = campus.substringBefore(","),
+                                    tag = "registration_campus_$campusIndex",
                                     subtitle = campus.substringAfter(", ", ""),
                                     selected = draft.campus == campus,
                                     enabled = !busy,
@@ -210,6 +211,7 @@ fun OnboardingScreen(
                             } else Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
                                 courses.forEach { (id, name) ->
                                     RegistrationChoice(name, selected = draft.courseId == id, enabled = !busy,
+                                        tag = "registration_course_$id",
                                         onClick = { onDraftChange(draft.copy(courseId = id)); focus.clearFocus() })
                                 }
                             }
@@ -218,6 +220,7 @@ fun OnboardingScreen(
                             (1..4).forEach { year ->
                                 RegistrationChoice(
                                     title = stringResource(R.string.registration_year_value, year),
+                                    tag = "registration_year_$year",
                                     subtitle = stringResource(R.string.registration_year_semesters, year * 2 - 1, year * 2),
                                     selected = draft.academicYear == year, enabled = !busy,
                                     onClick = { onDraftChange(draft.selectYear(year)) }
@@ -228,6 +231,7 @@ fun OnboardingScreen(
                             draft.semesterOptions.forEach { semester ->
                                 RegistrationChoice(
                                     title = stringResource(R.string.registration_semester_value, semester),
+                                    tag = "registration_semester_$semester",
                                     selected = draft.semester == semester, enabled = !busy,
                                     onClick = { onDraftChange(draft.selectSemester(semester)) }
                                 )
@@ -237,6 +241,7 @@ fun OnboardingScreen(
                             listOf("A", "B", "C").forEach { section ->
                                 RegistrationChoice(stringResource(R.string.registration_section_value, section),
                                     selected = draft.section == section, enabled = !busy,
+                                    tag = "registration_section_$section",
                                     onClick = { onDraftChange(draft.copy(section = section)) })
                             }
                         }
@@ -291,12 +296,13 @@ fun OnboardingScreen(
 }
 
 @Composable
-private fun RegistrationChoice(title: String, subtitle: String = "", selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
+private fun RegistrationChoice(title: String, subtitle: String = "", selected: Boolean, enabled: Boolean, tag: String, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(C1Radius.md)
             .background(if (selected) colors.primaryContainer else colors.surface)
             .c1FocusRing(C1Radius.md)
+            .testTag(tag)
             .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
             .padding(C1Spacing.md),
         verticalAlignment = Alignment.CenterVertically,

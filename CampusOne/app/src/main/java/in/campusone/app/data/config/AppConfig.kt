@@ -131,6 +131,19 @@ object UpdatePolicy {
     fun isSafeUpdateUrl(url: String): Boolean =
         url.length <= 512 && url.startsWith(UPDATE_URL_PREFIX) && url.none { it.isWhitespace() }
 
+    // CI previews are signed for test installs, but are not stable-channel
+    // releases. Match the exact CI version naming contract, never a remote flag.
+    private val ciPreviewVersion = Regex("""[0-9]+\.[0-9]+\.[0-9]+-ci\.[0-9]+""")
+
+    fun statusForBuild(
+        currentVersionCode: Int,
+        versionName: String,
+        isDebug: Boolean,
+        config: AppConfig
+    ): UpdateStatus =
+        if (isDebug || ciPreviewVersion.matches(versionName)) UpdateStatus.NONE
+        else status(currentVersionCode, config)
+
     fun status(currentVersionCode: Int, config: AppConfig): UpdateStatus {
         val latest = config.latestVersionCode
         if (latest <= currentVersionCode) return UpdateStatus.NONE
