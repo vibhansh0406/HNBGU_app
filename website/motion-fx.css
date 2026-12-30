@@ -21,7 +21,7 @@ html[data-fx="on"] .fx-pill-host > .fx-pill {
   box-shadow: inset 0 0 0 1px rgba(21, 90, 56, .14);
   transform-origin: 0 0;
   transform: translate3d(var(--fx-pill-x, 0px), var(--fx-pill-y, 0px), 0) scale(var(--fx-pill-sx, 1), var(--fx-pill-sy, 1));
-  transition: transform .3s var(--ease);
+  transition: transform var(--dur-ui, 320ms) var(--ease);
 }
 html[data-fx="on"] .fx-pill-host > .fx-pill.fx-pill-snap { transition: none; }
 html[data-fx="on"] .fx-pill-host > button { position: relative; z-index: 1; }
@@ -37,7 +37,7 @@ html[data-fx="on"] .options.fx-pill-host > button[aria-pressed="true"] { backgro
 @media (max-width: 1050px) {
   html[data-fx="on"] #menu.fx-origin-in {
     transform-origin: var(--fx-ox, 100%) var(--fx-oy, 0px);
-    animation: fx-menu-in .38s var(--ease) both;
+    animation: fx-menu-in var(--dur-panel, 420ms) var(--ease) both;
   }
 }
 @keyframes fx-menu-in {
