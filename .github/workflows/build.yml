@@ -273,21 +273,7 @@ jobs:
           # Keep KVM enabled. Disabling hardware acceleration makes the
           # hosted Linux emulator exit before ADB can see a device.
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
-          script: |
-            set -euo pipefail
-            adb shell cmd connectivity airplane-mode enable
-            adb uninstall in.campusone.app || true
-            adb install app/build/outputs/apk/release/app-release.apk
-            adb shell pm path in.campusone.app
-            python3 scripts/check_entry_layout.py standard
-            adb shell pidof in.campusone.app
-            if [ "${INCLUDE_LITE:-false}" = "true" ]; then
-              adb uninstall in.campusone.app || true
-              adb install app/build/outputs/apk/lite/app-lite.apk
-              adb shell pm path in.campusone.app
-              python3 scripts/check_entry_layout.py lite
-              adb shell pidof in.campusone.app
-            fi
+          script: bash scripts/smoke_release.sh
 
       - name: Keep signed-out previews and failure diagnostics
         if: always() && hashFiles('CampusOne/app/build/reports/entry/*') != ''

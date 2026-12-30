@@ -344,35 +344,7 @@ jobs:
           profile: pixel_2
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
-          script: |
-            set -euo pipefail
-            adb shell cmd connectivity airplane-mode enable
-            if [ -n "${PREV_APK:-}" ] && [ -s "$PREV_APK" ]; then
-              echo "Testing in-place upgrade from $PREV_APK to versionCode=$VERSION_CODE"
-              adb uninstall in.campusone.app || true
-              adb install "$PREV_APK"
-              adb shell am start -W -n in.campusone.app/.MainActivity
-              sleep 3
-              adb shell pidof in.campusone.app
-              adb install -r app/build/outputs/apk/release/app-release.apk
-              adb shell dumpsys package in.campusone.app | grep -F "versionCode=$VERSION_CODE "
-              adb shell am start -W -n in.campusone.app/.MainActivity
-              sleep 3
-              adb shell pidof in.campusone.app
-              CRASHES=$(adb shell logcat -b crash -d | grep -c "in.campusone.app" || true)
-              test "$CRASHES" -eq 0 || { echo "Upgrade crash count: $CRASHES"; exit 1; }
-              echo "PASS: in-place upgrade compatibility verified to versionCode=$VERSION_CODE"
-            fi
-            adb uninstall in.campusone.app || true
-            adb install app/build/outputs/apk/release/app-release.apk
-            python3 scripts/check_entry_layout.py standard
-            adb shell pidof in.campusone.app
-            if [ "${INCLUDE_LITE:-false}" = "true" ]; then
-              adb uninstall in.campusone.app || true
-              adb install app/build/outputs/apk/lite/app-lite.apk
-              python3 scripts/check_entry_layout.py lite
-              adb shell pidof in.campusone.app
-            fi
+          script: bash scripts/smoke_release.sh
 
       - name: Upload stable release smoke previews and diagnostics
         if: always() && hashFiles('CampusOne/app/build/reports/entry/*') != ''
