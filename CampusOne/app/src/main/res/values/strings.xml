@@ -975,7 +975,7 @@
     <string name="campus_directory_action">Directory</string>
     <string name="campus_empty_directory_title">Directory details are not available yet</string>
     <string name="campus_empty_directory_body">The directory will populate from the verified campus contact list.</string>
-    <string name="campus_club_meta">%1$s · %2$d members</string>
+    <string name="campus_club_meta">%1$s · %2$d followers</string>
     <string name="campus_status_active">Active</string>
     <string name="campus_badge_found">Found</string>
     <string name="campus_badge_lost">Lost</string>
@@ -1348,7 +1348,7 @@
     <string name="update_error_record_missing">Download record not found. Please retry.</string>
     <string name="update_needs_permission">Allow CampusOne to install updates, then return here.</string>
     <string name="update_opening_installer_status">Android is opening the installer.</string>
-    <string name="adm_club_meta">%1$d members • %2$s</string>
+    <string name="adm_club_meta">%1$d followers • %2$s</string>
     <string name="adm_requests_role">Requests %1$s</string>
     <string name="adm_attachment_added">Attachment added (%1$s)</string>
     <string name="widget_no_classes_left">No classes left today</string>
@@ -1461,4 +1461,22 @@
     <string name="adm_directory_hours">Office hours</string>
     <string name="adm_directory_save">Save contact</string>
     <string name="adm_directory_delete">Delete %1$s?</string>
+    <string name="campus_mutation_failed">Could not save on the server. Check your connection and permissions, then retry.</string>
+    <string name="campus_edit_event">Edit event</string>
+    <string name="campus_delete_event_confirm">Delete %1$s for everyone?</string>
+    <string name="campus_general_event">Standalone campus event</string>
+    <string name="campus_choose_organizer">Choose an organizer</string>
+    <string name="campus_event_datetime_ist">Date and time (YYYY-MM-DD HH:MM, IST)</string>
+    <string name="campus_manage_events">Manage events</string>
+    <string name="campus_manage_clubs">Manage clubs</string>
+    <string name="campus_club_events">View events</string>
+    <string name="campus_club_website">Open club link</string>
+    <string name="campus_refresh_feed">Refresh</string>
+    <string name="campus_feed_cached">Offline or refresh failed; showing saved data.</string>
+    <string name="campus_event_report_sent">Report sent to moderation.</string>
+    <string name="campus_show_all">Show all</string>
+    <string name="campus_category_other">Other</string>
+    <string name="campus_saving">Saving…</string>
+    <string name="campus_linked_content_unavailable">This content is no longer available.</string>
+    <string name="campus_rsvp_not_going_count">Not going %1$d</string>
 </resources>

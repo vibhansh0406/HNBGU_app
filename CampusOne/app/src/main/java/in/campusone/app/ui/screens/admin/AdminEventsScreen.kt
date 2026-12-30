@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
@@ -22,6 +23,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.data.local.entity.CampusEventEntity
+import `in`.campusone.app.data.local.entity.ClubEntity
 import `in`.campusone.app.data.repository.AdminPermission
 import `in`.campusone.app.domain.model.AudienceTarget
 import `in`.campusone.app.domain.model.UserRole
@@ -47,59 +53,21 @@ import androidx.compose.ui.res.stringResource
 import `in`.campusone.app.R
 import `in`.campusone.app.ui.viewmodel.AdminViewModel.AdminUiState
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdminEventsScreen(
     uiState: AdminUiState,
     viewModel: AdminViewModel,
     onBack: () -> Unit
 ) {
-    val canManageEvents = uiState.can(AdminPermission.MANAGE_EVENTS)
-    val moderatorCourseId = if (uiState.profile.role == UserRole.MODERATOR) {
-        AudienceTarget.moderatorCourseId(uiState.profile)
-    } else null
-    val canChooseAudience = uiState.profile.role == UserRole.ADMIN ||
-        (uiState.profile.role == UserRole.MODERATOR && uiState.profile.isModeratorApproved)
-    val initialAudienceTarget = if (uiState.profile.role == UserRole.MODERATOR) {
-        AudienceTarget.forModerator(uiState.profile)
-    } else {
-        AudienceTarget.initialFor(uiState.profile)
-    }
-    val lockedModeratorCampus: String? = null
-
+    val canManage = uiState.identityLoaded && !uiState.sessionExpired && uiState.can(AdminPermission.MANAGE_EVENTS)
     var showDialog by rememberSaveable { mutableStateOf(false) }
-    var clubName by rememberSaveable { mutableStateOf("CampusOne") }
-    var category by rememberSaveable { mutableStateOf("TECH") }
-    var title by rememberSaveable { mutableStateOf("") }
-    var description by rememberSaveable { mutableStateOf("") }
-    var venue by rememberSaveable { mutableStateOf("") }
-    var eventDate by rememberSaveable { mutableStateOf("") }
-    var audienceTarget by remember(
-        uiState.profile.uid,
-        uiState.profile.role,
-        uiState.profile.moderatorScope,
-        uiState.profile.courseId,
-        uiState.profile.collegeName
-    ) { mutableStateOf(initialAudienceTarget) }
-
+    var editing by remember { mutableStateOf<CampusEventEntity?>(null) }
+    var deleting by remember { mutableStateOf<CampusEventEntity?>(null) }
     Scaffold(
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         floatingActionButton = {
-            if (canManageEvents) {
-                FloatingActionButton(
-                    onClick = {
-                        clubName = "CampusOne"
-                        category = "TECH"
-                        title = ""
-                        description = ""
-                        venue = ""
-                        eventDate = ""
-                        audienceTarget = initialAudienceTarget
-                        showDialog = true
-                    }
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = stringResource(R.string.adm_add_event))
-                }
+            if (canManage) FloatingActionButton(onClick = { editing = null; showDialog = true }) {
+                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.adm_add_event))
             }
         }
     ) { padding ->
@@ -108,26 +76,20 @@ fun AdminEventsScreen(
                 StaffRecord(modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.fillMaxWidth().padding(vertical = C1Spacing.md),
                         verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                        Text(text = event.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            text = "${event.clubName} • ${event.category}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = extendedColors.brandForeground
-                        )
-                        Text(
-                            text = "${event.eventDateFormatted} • ${event.venue}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        if (event.description.isNotBlank()) {
-                            Spacer(modifier = Modifier.height(C1Spacing.xs))
-                            Text(text = event.description, style = MaterialTheme.typography.bodyMedium)
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically) {
+                        Text(event.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(listOf(event.clubName, event.category).filter { it.isNotBlank() }.joinToString(" · "),
+                            color = extendedColors.brandForeground)
+                        Text("${event.eventDateFormatted} · ${event.venue}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (event.description.isNotBlank()) Text(event.description)
+                        if (canManage) Row(verticalAlignment = Alignment.CenterVertically) {
                             PublicationApproval(event.isApproved) { viewModel.approveEvent(event.id) }
-                            IconButton(onClick = { viewModel.deleteEvent(event.id) }) {
-                                Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.community_delete))
+                            IconButton(onClick = { editing = event; showDialog = true }) {
+                                Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.campus_edit_event))
+                            }
+                            if (uiState.can(AdminPermission.MODERATE_REPORTS)) {
+                                IconButton(onClick = { deleting = event }) {
+                                    Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.community_delete))
+                                }
                             }
                         }
                     }
@@ -135,73 +97,93 @@ fun AdminEventsScreen(
             }
         }
     }
+    if (showDialog && canManage) {
+        CampusEventEditorDialog(uiState, viewModel, initial = editing, onDismiss = { showDialog = false })
+    }
+    deleting?.let { event ->
+        AlertDialog(onDismissRequest = { deleting = null },
+            title = { Text(stringResource(R.string.community_delete)) },
+            text = { Text(stringResource(R.string.campus_delete_event_confirm, event.title)) },
+            confirmButton = { TextButton(onClick = { viewModel.deleteEvent(event.id); deleting = null }) { Text(stringResource(R.string.community_delete)) } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.action_cancel)) } })
+    }
+}
 
-    if (showDialog) {
-        AlertDialog(
-            onDismissRequest = { showDialog = false },
-            title = { Text("Add Campus Event") },
-            text = {
-                Column(
-                    modifier = Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
-                ) {
-                    C1TextField(value = clubName, onValueChange = { clubName = it }, label = stringResource(R.string.adm_field_club), singleLine = true)
-                    C1TextField(value = title, onValueChange = { title = it }, label = stringResource(R.string.adm_field_event_title), singleLine = true)
-                    C1TextField(value = description, onValueChange = { description = it }, label = stringResource(R.string.campus_field_description), singleLine = false)
-                    C1TextField(value = venue, onValueChange = { venue = it }, label = stringResource(R.string.campus_field_venue), singleLine = true)
-                    C1TextField(value = eventDate, onValueChange = { eventDate = it }, label = stringResource(R.string.adm_field_event_datetime), singleLine = true)
-                    C1TextField(value = category, onValueChange = { category = it }, label = stringResource(R.string.adm_field_category_event), singleLine = true)
-                    if (canChooseAudience) {
-                        AudienceTargetingSelector(
-                            value = audienceTarget,
-                            onValueChange = { audienceTarget = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            lockedCampus = null,
-                            lockedCourseId = null
-                        )
-                    } else {
-                        Text(
-                            "Audience: Your assigned academic section",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+/** One event editor for the campus feed and staff manager. Organizer is a real club ID, or an explicit campus event. */
+@Composable
+fun CampusEventEditorDialog(
+    uiState: AdminUiState,
+    viewModel: AdminViewModel,
+    initial: CampusEventEntity? = null,
+    initialClubId: String = "",
+    onDismiss: () -> Unit
+) {
+    val clubs = uiState.clubs.filter { it.isApproved && !it.isFlagged && it.collegeId == uiState.collegeId }
+    val timezone = java.time.ZoneId.of("Asia/Kolkata")
+    val formatter = java.time.format.DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm")
+        .withResolverStyle(java.time.format.ResolverStyle.STRICT)
+    val id = rememberSaveable { initial?.id ?: java.util.UUID.randomUUID().toString() }
+    var clubId by rememberSaveable { mutableStateOf(initial?.clubId ?: initialClubId) }
+    var expanded by remember { mutableStateOf(false) }
+    var title by rememberSaveable { mutableStateOf(initial?.title.orEmpty()) }
+    var category by rememberSaveable { mutableStateOf(initial?.category ?: "OTHER") }
+    var description by rememberSaveable { mutableStateOf(initial?.description.orEmpty()) }
+    var venue by rememberSaveable { mutableStateOf(initial?.venue.orEmpty()) }
+    var date by rememberSaveable { mutableStateOf(initial?.let {
+        java.time.Instant.ofEpochMilli(it.eventEpochMillis).atZone(timezone).format(formatter)
+    }.orEmpty()) }
+    var audience by remember { mutableStateOf(AudienceTarget.fromJson(initial?.audienceJson) ?:
+        AudienceTarget(isEntireUniversity = true)) }
+    var saving by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val epoch = runCatching { java.time.LocalDateTime.parse(date.trim(), formatter).atZone(timezone).toInstant().toEpochMilli() }.getOrNull()
+    val generalLabel = stringResource(R.string.campus_general_event)
+    val selectedClub = clubs.firstOrNull { it.id == clubId }
+    AlertDialog(
+        onDismissRequest = { if (!saving) onDismiss() },
+        title = { Text(stringResource(if (initial == null) R.string.adm_add_event else R.string.campus_edit_event)) },
+        text = {
+            Column(Modifier.heightIn(max = 540.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                Text(stringResource(R.string.adm_field_club), style = MaterialTheme.typography.labelLarge)
+                OutlinedButton(onClick = { expanded = true }, enabled = !saving, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (clubId.isBlank()) generalLabel else selectedClub?.name ?: stringResource(R.string.campus_choose_organizer))
+                }
+                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                    DropdownMenuItem(text = { Text(generalLabel) }, onClick = { clubId = ""; expanded = false })
+                    clubs.forEach { club ->
+                        DropdownMenuItem(text = { Text(club.name) }, onClick = { clubId = club.id; expanded = false })
                     }
                 }
-            },
-            confirmButton = {
-                C1Button(
-                    text = stringResource(R.string.adm_publish_event),
-                    onClick = {
-                        val now = System.currentTimeMillis()
-                        val event = CampusEventEntity(
-                            id = java.util.UUID.randomUUID().toString(),
-                            collegeId = uiState.collegeId,
-                            clubId = "club_gdsc_hnbgu",
-                            clubName = clubName.ifBlank { "CampusOne" },
-                            category = category.ifBlank { "TECH" },
-                            title = title.trim(),
-                            description = description.trim(),
-                            venue = venue.trim(),
-                            eventDateFormatted = eventDate.trim(),
-                            eventEpochMillis = now,
-                            isApproved = true,
-                            updatedAtMillis = now,
-                            audienceJson = audienceTarget.toJson()
-                        )
-                        viewModel.saveEvent(event)
-                        showDialog = false
-                    },
-                    intent = C1ButtonIntent.PRIMARY,
-                    enabled = title.isNotBlank() && venue.isNotBlank() && eventDate.isNotBlank()
-                )
-            },
-            dismissButton = {
-                C1Button(
-                    text = stringResource(R.string.action_cancel),
-                    onClick = { showDialog = false },
-                    intent = C1ButtonIntent.GHOST
-                )
+                C1TextField(value = title, onValueChange = { title = it }, label = stringResource(R.string.adm_field_event_title), enabled = !saving)
+                C1TextField(value = description, onValueChange = { description = it }, label = stringResource(R.string.campus_field_description), singleLine = false, enabled = !saving)
+                C1TextField(value = venue, onValueChange = { venue = it }, label = stringResource(R.string.campus_field_venue), enabled = !saving)
+                C1TextField(value = date, onValueChange = { date = it }, label = stringResource(R.string.campus_event_datetime_ist),
+                    isError = date.isNotBlank() && epoch == null, enabled = !saving)
+                C1TextField(value = category, onValueChange = { category = it }, label = stringResource(R.string.adm_field_category_event), enabled = !saving)
+                AudienceTargetingSelector(value = audience, onValueChange = { if (!saving) audience = it },
+                    modifier = Modifier.fillMaxWidth(), lockedCampus = null, lockedCourseId = null)
+                if (failed) Text(stringResource(R.string.campus_mutation_failed), color = MaterialTheme.colorScheme.error)
             }
-        )
-    }
+        },
+        confirmButton = {
+            TextButton(enabled = !saving && title.isNotBlank() && venue.isNotBlank() &&
+                epoch != null && (initial != null || epoch > System.currentTimeMillis()) &&
+                (clubId.isBlank() || selectedClub != null) && audience.isValid(), onClick = {
+                val eventEpoch = epoch ?: return@TextButton
+                saving = true
+                failed = false
+                val base = initial ?: CampusEventEntity(id = id, collegeId = uiState.collegeId, clubId = clubId,
+                    clubName = selectedClub?.name.orEmpty(), title = "", description = "", venue = "",
+                    eventDateFormatted = "", eventEpochMillis = eventEpoch)
+                val event = base.copy(clubId = clubId, clubName = selectedClub?.name.orEmpty(),
+                    category = category.trim().uppercase(java.util.Locale.ROOT).ifBlank { "OTHER" },
+                    title = title.trim(), description = description.trim(), venue = venue.trim(),
+                    eventDateFormatted = date.trim(), eventEpochMillis = eventEpoch, isApproved = true,
+                    updatedAtMillis = System.currentTimeMillis(), audienceJson = audience.toJson())
+                viewModel.saveEvent(event) { ok -> saving = false; if (ok) onDismiss() else failed = true }
+            }) { Text(stringResource(if (saving) R.string.campus_saving else R.string.adm_publish_event)) }
+        },
+        dismissButton = { TextButton(enabled = !saving, onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } }
+    )
 }

@@ -49,6 +49,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -73,6 +76,10 @@ import `in`.campusone.app.data.local.entity.DirectoryContactEntity
 import `in`.campusone.app.data.local.entity.LostFoundEntity
 import `in`.campusone.app.domain.model.EventRsvpStatus
 import `in`.campusone.app.domain.model.UserRole
+import `in`.campusone.app.data.repository.AdminPermission
+import `in`.campusone.app.ui.viewmodel.AdminViewModel
+import `in`.campusone.app.ui.screens.admin.ClubEditorDialog
+import `in`.campusone.app.ui.screens.admin.CampusEventEditorDialog
 import `in`.campusone.app.ui.components.C1EmptyState
 import `in`.campusone.app.ui.components.C1FilterChip
 import `in`.campusone.app.ui.components.C1LiquidToggleChip
@@ -224,6 +231,7 @@ private fun categoryName(raw: String): String = when (raw.uppercase()) {
     "SPORTS" -> stringResource(R.string.campus_category_sports)
     "LITERARY" -> stringResource(R.string.campus_category_literary)
     "SOCIAL" -> stringResource(R.string.campus_category_social)
+    "OTHER" -> stringResource(R.string.campus_category_other)
     else -> raw.lowercase().replaceFirstChar { it.uppercase() }
 }
 
@@ -328,6 +336,10 @@ fun FlagshipEventsAndClubsScreen(
     uiState: StudyAndCampusUiState,
     viewModel: StudyAndCampusViewModel,
     onBack: () -> Unit,
+    adminState: AdminViewModel.AdminUiState,
+    adminViewModel: AdminViewModel,
+    onManageClubs: () -> Unit,
+    onManageEvents: () -> Unit,
     onOpenNotifications: () -> Unit = {},
     onOpenProfile: () -> Unit = {}
 ) {
@@ -335,30 +347,77 @@ fun FlagshipEventsAndClubsScreen(
     var category by rememberSaveable { mutableStateOf("ALL") }
     var page by rememberSaveable { mutableIntStateOf(0) }
     var showCreate by rememberSaveable { mutableStateOf(false) }
-    val context = LocalContext.current
+    var clubDraft by remember { mutableStateOf<ClubEntity?>(null) }
+    var filterClubId by rememberSaveable { mutableStateOf<String?>(null) }
+    val loading by viewModel.campusLifeLoading.collectAsStateWithLifecycle()
+    val failed by viewModel.campusLifeError.collectAsStateWithLifecycle()
+    LaunchedEffect(uiState.profile.uid, uiState.profile.collegeId) {
+        if (uiState.profile.uid.isNotBlank()) viewModel.refreshCampusLife()
+    }
+    val link by viewModel.contentLink.collectAsStateWithLifecycle()
+    var targetId by rememberSaveable { mutableStateOf<String?>(null) }
+    val canCreate = adminState.identityLoaded && !adminState.sessionExpired && adminState.can(AdminPermission.MANAGE_EVENTS)
     val events = uiState.events.filter { it.isApproved && !it.isFlagged }
+        .filter { filterClubId == null || it.clubId == filterClubId }
+        .filter { targetId == null || it.id == targetId }
         .filter { category == "ALL" || it.category.equals(category, true) }
         .filter { query.isBlank() || it.title.contains(query, true) || it.clubName.contains(query, true) || it.venue.contains(query, true) }
         .sortedBy { it.eventEpochMillis }
     val clubs = uiState.clubs.filter { it.isApproved && !it.isFlagged }
+        .filter { targetId == null || it.id == targetId }
         .filter { category == "ALL" || it.category.equals(category, true) }
         .filter { query.isBlank() || it.name.contains(query, true) || it.description.contains(query, true) }
-    val approvedClubs = uiState.clubs.filter { it.isApproved && !it.isFlagged }
-    val canCreate = uiState.profile.role == UserRole.CR || uiState.profile.role == UserRole.ADMIN || uiState.profile.role == UserRole.MODERATOR
-    val filtered = query.isNotBlank() || category != "ALL"
+    val filtered = query.isNotBlank() || category != "ALL" || filterClubId != null || targetId != null
     val clearFilters: () -> Unit = {
         query = ""
         category = "ALL"
+        filterClubId = null
+        targetId = null
+    }
+    LaunchedEffect(link) {
+        val target = link ?: return@LaunchedEffect
+        if (target.kind.uppercase() !in setOf("EVENT", "CLUB") || target.id.isBlank()) return@LaunchedEffect
+        clearFilters()
+        page = if (target.kind.uppercase() == "CLUB") 1 else 0
+        targetId = target.id
+        viewModel.consumeLink(target)
     }
     CampusList(
         title = stringResource(R.string.events_clubs),
         subtitle = stringResource(R.string.campus_events_subtitle),
         onBack = onBack,
-        actionLabel = if (canCreate && page == 0) stringResource(R.string.campus_create_event) else null,
-        onAction = if (canCreate) ({ showCreate = true }) else null
+        actionLabel = if (canCreate) stringResource(if (page == 0) R.string.campus_create_event else R.string.adm_add_club) else null,
+        onAction = if (canCreate) ({
+            if (page == 0) showCreate = true else clubDraft = ClubEntity(
+                id = java.util.UUID.randomUUID().toString(), collegeId = adminState.collegeId,
+                name = "", description = "", category = "OTHER", memberCount = 0, contactEmail = "",
+                socialLink = "", adminUid = adminState.profile.uid, adminName = adminState.profile.name, isApproved = true)
+        }) else null
     ) {
         item("switch") {
-            PageSwitch(listOf(stringResource(R.string.river_events), stringResource(R.string.river_clubs)), page) { page = it }
+            PageSwitch(listOf(stringResource(R.string.river_events), stringResource(R.string.river_clubs)), page) { page = it; clearFilters() }
+        }
+        item("refresh") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (loading) CircularProgressIndicator(Modifier.size(20.dp))
+                TextButton(onClick = { viewModel.refreshCampusLife(force = true) }, enabled = !loading) {
+                    Text(stringResource(R.string.campus_refresh_feed))
+                }
+                if (failed) Text(stringResource(R.string.campus_feed_cached), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error)
+            }
+        }
+        if (canCreate) item("manage") {
+            TextButton(onClick = if (page == 0) onManageEvents else onManageClubs) {
+                Text(stringResource(if (page == 0) R.string.campus_manage_events else R.string.campus_manage_clubs))
+            }
+        }
+        if (targetId != null) item("linked_item") {
+            TextButton(onClick = clearFilters) { Text(stringResource(R.string.campus_show_all)) }
+        }
+        if (page == 0 && filterClubId != null) item("club_filter") {
+            C1FilterChip(label = uiState.clubs.firstOrNull { it.id == filterClubId }?.name ?: stringResource(R.string.river_clubs),
+                selected = true, onClick = { filterClubId = null })
         }
         item {
             C1SearchBar(
@@ -374,7 +433,8 @@ fun FlagshipEventsAndClubsScreen(
                     "CULTURAL" to stringResource(R.string.campus_category_cultural),
                     "SPORTS" to stringResource(R.string.campus_category_sports),
                     "LITERARY" to stringResource(R.string.campus_category_literary),
-                    "SOCIAL" to stringResource(R.string.campus_category_social)
+                    "SOCIAL" to stringResource(R.string.campus_category_social),
+                    "OTHER" to stringResource(R.string.campus_category_other)
                 ),
                 category
             ) { category = it }
@@ -411,48 +471,16 @@ fun FlagshipEventsAndClubsScreen(
             }
         }
         items(clubs, key = { "club_" + it.id }) { club ->
-            FlagshipClubCard(club, onFollow = { viewModel.toggleFollowClub(club.id, !club.isFollowedByMe) })
+            FlagshipClubCard(club, onFollow = { viewModel.toggleFollowClub(club.id, !club.isFollowedByMe) },
+                onOpenEvents = { clearFilters(); filterClubId = club.id; page = 0 })
         }
         }
     }
-    if (showCreate) {
-        var clubIndex by rememberSaveable { mutableIntStateOf(0) }
-        var title by rememberSaveable { mutableStateOf("") }
-        var description by rememberSaveable { mutableStateOf("") }
-        var venue by rememberSaveable { mutableStateOf("") }
-        var categoryInput by rememberSaveable { mutableStateOf("TECH") }
-        var daysInput by rememberSaveable { mutableStateOf("7") }
-        AlertDialog(
-            onDismissRequest = { showCreate = false },
-            title = { Text(stringResource(R.string.campus_propose_event_title)) },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
-                    if (approvedClubs.isEmpty()) {
-                        Text(stringResource(R.string.campus_propose_requires_society), color = CampusPageMuted, style = MaterialTheme.typography.bodyMedium)
-                    } else {
-                        Text(stringResource(R.string.campus_propose_society_label, approvedClubs[clubIndex.coerceIn(0, approvedClubs.lastIndex)].name), color = CampusPageMuted, style = MaterialTheme.typography.bodyMedium)
-                        TextButton(onClick = { clubIndex = (clubIndex + 1) % approvedClubs.size }) { Text(stringResource(R.string.campus_choose_another_society)) }
-                    }
-                    OutlinedTextField(title, { title = it }, label = { Text(stringResource(R.string.campus_field_event_title)) }, singleLine = true)
-                    OutlinedTextField(categoryInput, { categoryInput = it }, label = { Text(stringResource(R.string.campus_field_category_hint)) }, singleLine = true)
-                    OutlinedTextField(description, { description = it }, label = { Text(stringResource(R.string.campus_field_description)) }, minLines = 2)
-                    OutlinedTextField(venue, { venue = it }, label = { Text(stringResource(R.string.campus_field_venue)) }, singleLine = true)
-                    OutlinedTextField(daysInput, { daysInput = it.filter(Char::isDigit).take(3) }, label = { Text(stringResource(R.string.campus_field_days_from_now)) }, singleLine = true)
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = approvedClubs.isNotEmpty() && title.isNotBlank() && venue.isNotBlank() && (daysInput.toIntOrNull() ?: 0) in 0..365,
-                    onClick = {
-                        val club = approvedClubs[clubIndex.coerceIn(0, approvedClubs.lastIndex)]
-                        val days = daysInput.toInt()
-                        viewModel.createClubEvent(club.id, club.name, categoryInput.trim().uppercase(Locale.ROOT), title.trim(), description.trim(), venue.trim(), if (days == 0) context.getString(R.string.campus_date_today) else context.getString(R.string.campus_date_in_days, days), days)
-                        showCreate = false
-                    }
-                ) { Text(stringResource(R.string.campus_submit_proposal)) }
-            },
-            dismissButton = { TextButton(onClick = { showCreate = false }) { Text(stringResource(R.string.action_cancel)) } }
-        )
+    if (showCreate && canCreate) {
+        CampusEventEditorDialog(adminState, adminViewModel, initialClubId = filterClubId.orEmpty(), onDismiss = { showCreate = false })
+    }
+    clubDraft?.takeIf { canCreate }?.let { club ->
+        ClubEditorDialog(club, isEditing = false, viewModel = adminViewModel, onDismiss = { clubDraft = null })
     }
 }
 
@@ -490,6 +518,7 @@ private fun FlagshipEventCard(event: CampusEventEntity, onRsvp: (EventRsvpStatus
             Text(event.description, style = MaterialTheme.typography.bodyMedium, color = CampusPageInk)
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
+            if (event.eventEpochMillis > System.currentTimeMillis()) {
             C1LiquidToggleChip(
                 label = stringResource(R.string.campus_rsvp_going_count, event.goingCount),
                 selected = event.myRsvpStatus == "GOING",
@@ -500,6 +529,12 @@ private fun FlagshipEventCard(event: CampusEventEntity, onRsvp: (EventRsvpStatus
                 selected = event.myRsvpStatus == "INTERESTED",
                 onClick = { onRsvp(if (event.myRsvpStatus == "INTERESTED") EventRsvpStatus.NONE else EventRsvpStatus.INTERESTED) }
             )
+            C1LiquidToggleChip(
+                label = stringResource(R.string.campus_rsvp_not_going_count, event.notGoingCount),
+                selected = event.myRsvpStatus == "NOT_GOING",
+                onClick = { onRsvp(if (event.myRsvpStatus == "NOT_GOING") EventRsvpStatus.NONE else EventRsvpStatus.NOT_GOING) }
+            )
+            }
             TextButton(onClick = onReport, modifier = Modifier.heightIn(min = C1Height.touch)) {
                 Text(stringResource(R.string.community_report))
             }
@@ -509,7 +544,7 @@ private fun FlagshipEventCard(event: CampusEventEntity, onRsvp: (EventRsvpStatus
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FlagshipClubCard(club: ClubEntity, onFollow: () -> Unit) {
+private fun FlagshipClubCard(club: ClubEntity, onFollow: () -> Unit, onOpenEvents: () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Text(club.name, style = MaterialTheme.typography.titleLarge, color = CampusPageInk,
@@ -522,11 +557,17 @@ private fun FlagshipClubCard(club: ClubEntity, onFollow: () -> Unit) {
         if (club.contactEmail.isNotBlank()) {
             SelectionContainer { Text(club.contactEmail, style = MaterialTheme.typography.bodyMedium, color = CampusPageMuted) }
         }
-        C1LiquidToggleChip(
-            label = stringResource(if (club.isFollowedByMe) R.string.following_club else R.string.follow_club),
-            selected = club.isFollowedByMe,
-            onClick = onFollow
-        )
+        if (club.socialLink.startsWith("https://", ignoreCase = true)) {
+            val context = LocalContext.current
+            TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(club.socialLink))) } }) {
+                Text(stringResource(R.string.campus_club_website))
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            C1LiquidToggleChip(label = stringResource(if (club.isFollowedByMe) R.string.following_club else R.string.follow_club),
+                selected = club.isFollowedByMe, onClick = onFollow)
+            TextButton(onClick = onOpenEvents) { Text(stringResource(R.string.campus_club_events)) }
+        }
     }
 }
 
@@ -543,14 +584,25 @@ fun FlagshipLostAndFoundScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var showAdd by rememberSaveable { mutableStateOf(false) }
     var claimItem by remember { mutableStateOf<LostFoundEntity?>(null) }
+    val link by viewModel.contentLink.collectAsStateWithLifecycle()
+    var targetId by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(link) {
+        val target = link ?: return@LaunchedEffect
+        if (target.kind.uppercase() != "LOST_FOUND" || target.id.isBlank()) return@LaunchedEffect
+        type = "ALL"
+        query = ""
+        targetId = target.id
+        viewModel.consumeLink(target)
+    }
     val visible = uiState.lostFoundItems.filter { !it.isArchived && !it.isHidden && !it.isFlagged }
+        .filter { targetId == null || it.id == targetId }
         .filter { type == "ALL" || it.type == type }
         .filter { query.isBlank() || it.itemTitle.contains(query, true) || it.description.contains(query, true) || it.location.contains(query, true) }
         .sortedByDescending { it.createdAtMillis }
     val pendingClaims = uiState.contactRequests.filter { request ->
         request.status == "PENDING" && uiState.lostFoundItems.any { it.id == request.itemId && it.posterUid == uiState.profile.uid }
     }
-    val filtered = query.isNotBlank() || type != "ALL"
+    val filtered = query.isNotBlank() || type != "ALL" || targetId != null
     CampusList(
         title = stringResource(R.string.campus_lost_found_title),
         subtitle = stringResource(R.string.campus_lost_found_subtitle),
@@ -570,6 +622,9 @@ fun FlagshipLostAndFoundScreen(
                     style = MaterialTheme.typography.bodyMedium, color = extendedColors.onInfoContainer
                 )
             }
+        }
+        if (targetId != null) item("linked_item") {
+            TextButton(onClick = { targetId = null }) { Text(stringResource(R.string.campus_show_all)) }
         }
         item {
             C1SearchBar(
@@ -611,7 +666,7 @@ fun FlagshipLostAndFoundScreen(
                     title = stringResource(R.string.campus_empty_matching_reports_title),
                     message = stringResource(R.string.campus_empty_matching_reports_body),
                     actionLabel = if (filtered) stringResource(R.string.notice_clear_filters) else null,
-                    onAction = if (filtered) ({ query = ""; type = "ALL" }) else null,
+                    onAction = if (filtered) ({ query = ""; type = "ALL"; targetId = null }) else null,
                     compact = true
                 )
             }

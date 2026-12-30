@@ -46,6 +46,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -69,6 +72,8 @@ class StudyAndCampusRepository @Inject constructor(
     private val fileStore: FileStore,
     private val syncStateStore: SyncStateStore
 ) {
+    private val campusLifeMutex = Mutex()
+    private var lastCampusLifeRefresh: Pair<String, Long>? = null
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     // Rate-limiting guard (minimum 10 seconds between user-created posts to prevent spam)
@@ -131,16 +136,14 @@ class StudyAndCampusRepository @Inject constructor(
             val localAssignments = studyDao.getAllAssignmentsSnapshot().associateBy { it.id }
             val localSyllabus = studyDao.getAllSyllabusSnapshot().associateBy { it.id }
             val localResources = studyDao.getAllResourcesSnapshot().associateBy { it.id }
-            val localEvents = campusLifeDao.getAllEventsSnapshot().associateBy { it.id }
             val localLostFound = campusLifeDao.getAllLostFoundSnapshot().associateBy { it.id }
-            val localClubs = campusLifeDao.observeClubs(collegeId).first().associateBy { it.id }
             val failuresBefore = supabaseSync.downloadFailureCount()
             val remoteExams = supabaseSync.downloadExams(sectionKey)
                 .distinctBy { it["id"] }
                 .filter { map ->
                     val audience = AudienceTarget.fromRemote(map["audience"])
                     if (audience?.isValid() == true) audience.matches(profile)
-                    else (map["section_key"] as? String) == sectionKey
+                    else (map["section_key"] as? String) in setOf(sectionKey, "global")
                 }
             if (remoteExams.isNotEmpty()) {
                 studyDao.upsertExams(remoteExams.mapNotNull { map ->
@@ -169,7 +172,7 @@ class StudyAndCampusRepository @Inject constructor(
                 .filter { map ->
                     val audience = AudienceTarget.fromRemote(map["audience"])
                     if (audience?.isValid() == true) audience.matches(profile)
-                    else (map["section_key"] as? String) == sectionKey
+                    else (map["section_key"] as? String) in setOf(sectionKey, "global")
                 }
             if (remoteSyllabus.isNotEmpty()) {
                 studyDao.upsertSyllabusTopics(remoteSyllabus.map { map ->
@@ -236,72 +239,7 @@ class StudyAndCampusRepository @Inject constructor(
                     )
                 })
             }
-            val remoteEvents = supabaseSync.downloadEvents(collegeId)
-                .distinctBy { it["id"] }
-                .filter { map ->
-                    val audience = AudienceTarget.fromRemote(map["audience"])
-                    audience?.isValid() != true || audience.matches(profile)
-                }
-            if (remoteEvents.isNotEmpty()) {
-                campusLifeDao.upsertEvents(remoteEvents.map { map ->
-                    val epoch = (map["event_epoch_millis"] as? Number)?.toLong()
-                        ?: System.currentTimeMillis()
-                    val id = map["id"] as? String ?: "event_${System.currentTimeMillis()}"
-                    val local = localEvents[id]
-                    val clubId = map["club_id"] as? String ?: ""
-                    CampusEventEntity(
-                        id = id,
-                        collegeId = map["college_id"] as? String ?: collegeId,
-                        clubId = clubId,
-                        clubName = map["club_name"] as? String
-                            ?: localClubs[clubId]?.name
-                            ?: "Campus Event",
-                        category = map["category"] as? String ?: local?.category ?: "OTHER",
-                        title = map["title"] as? String ?: "",
-                        description = map["description"] as? String ?: "",
-                        venue = map["venue"] as? String ?: "",
-                        eventDateFormatted = (map["event_date_formatted"] as? String)?.takeIf { it.isNotBlank() } ?: java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(epoch)),
-                        eventEpochMillis = epoch,
-                        goingCount = (map["going_count"] as? Number)?.toInt() ?: 0,
-                        interestedCount = (map["interested_count"] as? Number)?.toInt() ?: 0,
-                        notGoingCount = (map["not_going_count"] as? Number)?.toInt() ?: 0,
-                        myRsvpStatus = local?.myRsvpStatus ?: "NONE",
-                        reminderLeadMinutes = local?.reminderLeadMinutes ?: 60,
-                        isApproved = map["is_approved"] as? Boolean ?: true,
-                        isFlagged = map["is_flagged"] as? Boolean ?: false,
-                        reportCount = (map["report_count"] as? Number)?.toInt() ?: 0,
-                        updatedAtMillis = (map["updated_at"] as? Number)?.toLong() ?: epoch,
-                        audienceJson = AudienceTarget.fromRemote(map["audience"])?.toJson()
-                    )
-                })
-            }
-            val remoteClubs = supabaseSync.downloadClubs(collegeId)
-                .distinctBy { it["id"] }
-            if (remoteClubs.isNotEmpty()) {
-                campusLifeDao.upsertClubs(remoteClubs.mapNotNull { map ->
-                    val id = map["id"] as? String ?: return@mapNotNull null
-                    val local = localClubs[id]
-                    ClubEntity(
-                        id = id,
-                        collegeId = map["college_id"] as? String ?: collegeId,
-                        name = map["name"] as? String ?: "",
-                        logoEmojiOrUrl = map["logo_emoji_or_url"] as? String ?: local?.logoEmojiOrUrl ?: "🌟",
-                        description = map["description"] as? String ?: "",
-                        category = map["category"] as? String ?: "OTHER",
-                        memberCount = (map["member_count"] as? Number)?.toInt() ?: 0,
-                        contactEmail = map["contact_email"] as? String ?: "",
-                        socialLink = map["social_link"] as? String ?: "",
-                        adminUid = map["admin_uid"] as? String ?: "",
-                        adminName = map["admin_name"] as? String ?: "",
-                        isFollowedByMe = local?.isFollowedByMe ?: false,
-                        isApproved = map["is_approved"] as? Boolean ?: false,
-                        reportCount = (map["report_count"] as? Number)?.toInt() ?: 0,
-                        isFlagged = map["is_flagged"] as? Boolean ?: false,
-                        updatedAtMillis = (map["updated_at"] as? Number)?.toLong()
-                            ?: System.currentTimeMillis()
-                    )
-                })
-            }
+            val campusLifeSynced = syncCampusLife(collegeId, force = forceRefresh)
             val remoteDirectory = supabaseSync.downloadDirectory(collegeId)
                 .distinctBy { it["id"] }
             if (remoteDirectory.isNotEmpty()) {
@@ -471,7 +409,7 @@ class StudyAndCampusRepository @Inject constructor(
 
             // Record success only if no download failed (the helpers return an
             // empty list on failure, which must not look like "nothing changed").
-            if (supabaseSync.downloadFailureCount() == failuresBefore && remoteLostFound.isSuccess) {
+            if (supabaseSync.downloadFailureCount() == failuresBefore && remoteLostFound.isSuccess && campusLifeSynced) {
                 syncStateStore.markFullSync(studyGate.key, studyGate.fingerprint)
             }
         }
@@ -1007,6 +945,81 @@ class StudyAndCampusRepository @Inject constructor(
     // =========================================================================
     // Phase 3 Repository Methods (Clubs, 3-State Events RSVP, Privacy Lost & Found, Directory & Map)
     // =========================================================================
+    /** Feed refresh is independent of the academic fingerprint: attendance/notes are never fetched on an RSVP tap. */
+    suspend fun syncCampusLife(collegeId: String, force: Boolean = false): Boolean = campusLifeMutex.withLock {
+        val uid = authManager.currentUserId() ?: return@withLock false
+        val key = "$uid:$collegeId"
+        val now = android.os.SystemClock.elapsedRealtime()
+        val recent = lastCampusLifeRefresh
+        if (!force && recent != null && recent.first == key && now - recent.second < 30_000L) return@withLock true
+        val data = supabaseSync.downloadCampusLifeFeed(collegeId) ?: return@withLock false
+        if (authManager.currentUserId() != uid) return@withLock false
+        val remoteEvents = (data["events"] as? List<*>)?.mapNotNull { it as? Map<String, Any> } ?: return@withLock false
+        val remoteClubs = (data["clubs"] as? List<*>)?.mapNotNull { it as? Map<String, Any> } ?: return@withLock false
+        val localEvents = campusLifeDao.getAllEventsSnapshot().associateBy { it.id }
+        val localClubs = campusLifeDao.observeClubs(collegeId).first().associateBy { it.id }
+        val events = remoteEvents.mapNotNull { map ->
+                    val epoch = (map["event_epoch_millis"] as? Number)?.toLong()
+                        ?: System.currentTimeMillis()
+                    val id = map["id"] as? String ?: return@mapNotNull null
+                    val local = localEvents[id]
+                    val clubId = map["club_id"] as? String ?: ""
+                    CampusEventEntity(
+                        id = id,
+                        collegeId = map["college_id"] as? String ?: collegeId,
+                        clubId = clubId,
+                        clubName = map["club_name"] as? String
+                            ?: (remoteClubs.firstOrNull { it["id"] == clubId }?.get("name") as? String)
+                            ?: "",
+                        category = map["category"] as? String ?: local?.category ?: "OTHER",
+                        title = map["title"] as? String ?: "",
+                        description = map["description"] as? String ?: "",
+                        venue = map["venue"] as? String ?: "",
+                        eventDateFormatted = (map["event_date_formatted"] as? String)?.takeIf { it.isNotBlank() } ?: java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(epoch)),
+                        eventEpochMillis = epoch,
+                        goingCount = (map["going_count"] as? Number)?.toInt() ?: 0,
+                        interestedCount = (map["interested_count"] as? Number)?.toInt() ?: 0,
+                        notGoingCount = (map["not_going_count"] as? Number)?.toInt() ?: 0,
+                        myRsvpStatus = map["my_rsvp_status"] as? String ?: "NONE",
+                        reminderLeadMinutes = local?.reminderLeadMinutes ?: 60,
+                        isApproved = map["is_approved"] as? Boolean ?: true,
+                        isFlagged = map["is_flagged"] as? Boolean ?: false,
+                        reportCount = (map["report_count"] as? Number)?.toInt() ?: 0,
+                        updatedAtMillis = (map["updated_at"] as? Number)?.toLong() ?: epoch,
+                        audienceJson = AudienceTarget.fromRemote(map["audience"])?.toJson()
+                    )
+        }
+
+        val clubs = remoteClubs.mapNotNull { map ->
+                    val id = map["id"] as? String ?: return@mapNotNull null
+                    val local = localClubs[id]
+                    ClubEntity(
+                        id = id,
+                        collegeId = map["college_id"] as? String ?: collegeId,
+                        name = map["name"] as? String ?: "",
+                        logoEmojiOrUrl = map["logo_emoji_or_url"] as? String ?: local?.logoEmojiOrUrl ?: "🌟",
+                        description = map["description"] as? String ?: "",
+                        category = map["category"] as? String ?: "OTHER",
+                        memberCount = (map["member_count"] as? Number)?.toInt() ?: 0,
+                        contactEmail = map["contact_email"] as? String ?: "",
+                        socialLink = map["social_link"] as? String ?: "",
+                        adminUid = map["admin_uid"] as? String ?: "",
+                        adminName = map["admin_name"] as? String ?: "",
+                        isFollowedByMe = map["is_followed_by_me"] as? Boolean ?: false,
+                        isApproved = map["is_approved"] as? Boolean ?: false,
+                        reportCount = (map["report_count"] as? Number)?.toInt() ?: 0,
+                        isFlagged = map["is_flagged"] as? Boolean ?: false,
+                        updatedAtMillis = (map["updated_at"] as? Number)?.toLong()
+                            ?: System.currentTimeMillis()
+                    )
+        }
+
+        campusLifeDao.applyCampusLifeFeed(collegeId, clubs, events,
+            data["clubs_complete"] == true, data["events_complete"] == true)
+        lastCampusLifeRefresh = key to now
+        true
+    }
+
     fun observeClubs(collegeId: String): Flow<List<ClubEntity>> =
         campusLifeDao.observeClubs(collegeId)
 
@@ -1014,9 +1027,13 @@ class StudyAndCampusRepository @Inject constructor(
      * Follows/unfollows a club and subscribes/unsubscribes to FCM topic `club_{clubId}`
      * so students get a push notification whenever a followed club posts a new event.
      */
-    suspend fun toggleFollowClub(clubId: String, follow: Boolean) {
-        campusLifeDao.setClubFollowed(clubId, follow)
-        // FCM topic subscription handled via Supabase backend
+    suspend fun toggleFollowClub(clubId: String, follow: Boolean): Boolean = campusLifeMutex.withLock {
+        val uid = authManager.currentUserId() ?: return@withLock false
+        val result = supabaseSync.setClubFollow(clubId, follow) ?: return@withLock false
+        if (authManager.currentUserId() != uid) return@withLock false
+        val count = (result["member_count"] as? Number)?.toInt() ?: return@withLock false
+        campusLifeDao.setClubFollowSnapshot(clubId, result["is_followed_by_me"] == true, count)
+        true
     }
 
     suspend fun createOrProposeClub(
@@ -1088,24 +1105,16 @@ class StudyAndCampusRepository @Inject constructor(
     /**
      * Uses `CampusLifeEngine.transitionRsvp` to compute exact Going / Interested / Not Going counts.
      */
-    suspend fun updateEventRsvp(eventId: String, newStatus: EventRsvpStatus) {
-        val current = campusLifeDao.getEventById(eventId) ?: return
-        val prevStatus = runCatching { EventRsvpStatus.valueOf(current.myRsvpStatus) }
-            .getOrDefault(EventRsvpStatus.NONE)
-        val snapshot = CampusLifeEngine.transitionRsvp(
-            currentGoing = current.goingCount,
-            currentInterested = current.interestedCount,
-            currentNotGoing = current.notGoingCount,
-            previousStatus = prevStatus,
-            newStatus = newStatus
-        )
-        campusLifeDao.updateEventRsvpCounts(
-            eventId = eventId,
-            going = snapshot.goingCount,
-            interested = snapshot.interestedCount,
-            notGoing = snapshot.notGoingCount,
-            status = snapshot.userStatus.name
-        )
+    suspend fun updateEventRsvp(eventId: String, newStatus: EventRsvpStatus): Boolean = campusLifeMutex.withLock {
+        val uid = authManager.currentUserId() ?: return@withLock false
+        val result = supabaseSync.setEventRsvp(eventId, newStatus.name) ?: return@withLock false
+        if (authManager.currentUserId() != uid) return@withLock false
+        val going = (result["going_count"] as? Number)?.toInt() ?: return@withLock false
+        val interested = (result["interested_count"] as? Number)?.toInt() ?: return@withLock false
+        val notGoing = (result["not_going_count"] as? Number)?.toInt() ?: return@withLock false
+        val status = result["my_rsvp_status"] as? String ?: return@withLock false
+        campusLifeDao.updateEventRsvpCounts(eventId,going,interested,notGoing,status)
+        true
     }
 
     suspend fun createClubEvent(
@@ -1186,7 +1195,7 @@ class StudyAndCampusRepository @Inject constructor(
         return ok
     }
 
-    suspend fun reportEvent(eventId: String) = campusLifeDao.reportEventAbuse(eventId)
+    suspend fun reportEvent(eventId: String): Boolean = supabaseSync.submitContentReport("EVENT", eventId, "")
     suspend fun deleteEvent(eventId: String) = campusLifeDao.deleteEvent(eventId)
 
     // Phase 3.2: Privacy-First Lost & Found

@@ -45,10 +45,9 @@ fun AdminClubsScreen(
     viewModel: AdminViewModel,
     onBack: () -> Unit
 ) {
-    val canManage = uiState.can(AdminPermission.MANAGE_EVENTS)
+    val canManage = uiState.identityLoaded && !uiState.sessionExpired && uiState.can(AdminPermission.MANAGE_EVENTS)
     var draft by remember { mutableStateOf<ClubEntity?>(null) }
     var deleting by remember { mutableStateOf<ClubEntity?>(null) }
-    var saving by remember { mutableStateOf(false) }
     Scaffold(
         floatingActionButton = {
             if (canManage) FloatingActionButton(onClick = {
@@ -91,31 +90,8 @@ fun AdminClubsScreen(
     }
 
     draft?.let { club ->
-        AlertDialog(
-            onDismissRequest = { if (!saving) draft = null },
-            title = { Text(stringResource(if (uiState.clubs.any { it.id == club.id }) R.string.adm_edit_club else R.string.adm_add_club)) },
-            text = {
-                Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                    C1TextField(value = club.name, onValueChange = { draft = club.copy(name = it) }, label = stringResource(R.string.adm_club_name), singleLine = true)
-                    C1TextField(value = club.category, onValueChange = { draft = club.copy(category = it) }, label = stringResource(R.string.adm_club_category), singleLine = true)
-                    C1TextField(value = club.description, onValueChange = { draft = club.copy(description = it) }, label = stringResource(R.string.campus_field_description), singleLine = false)
-                    C1TextField(value = club.contactEmail, onValueChange = { draft = club.copy(contactEmail = it) }, label = stringResource(R.string.adm_club_email), singleLine = true)
-                    C1TextField(value = club.socialLink, onValueChange = { draft = club.copy(socialLink = it) }, label = stringResource(R.string.adm_club_link), singleLine = true)
-                }
-            },
-            confirmButton = {
-                TextButton(enabled = !saving && club.name.isNotBlank() && club.category.isNotBlank(), onClick = {
-                    saving = true
-                    viewModel.saveClub(club.copy(name = club.name.trim(), category = club.category.trim().uppercase(),
-                        updatedAtMillis = System.currentTimeMillis())) { ok ->
-                        saving = false
-                        if (ok) draft = null
-                    }
-                }) { Text(stringResource(R.string.adm_club_save)) }
-            },
-            dismissButton = { TextButton(enabled = !saving, onClick = { draft = null }) { Text(stringResource(R.string.action_cancel)) } }
-        )
+        ClubEditorDialog(initial = club, isEditing = uiState.clubs.any { it.id == club.id },
+            viewModel = viewModel, onDismiss = { draft = null })
     }
     deleting?.let { club ->
         AlertDialog(
@@ -126,4 +102,39 @@ fun AdminClubsScreen(
             dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.action_cancel)) } }
         )
     }
+}
+
+@Composable
+fun ClubEditorDialog(initial: ClubEntity, isEditing: Boolean, viewModel: AdminViewModel, onDismiss: () -> Unit) {
+    var draft by remember(initial.id) { mutableStateOf(initial) }
+    var saving by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val club = draft
+        AlertDialog(
+            onDismissRequest = { if (!saving) onDismiss() },
+            title = { Text(stringResource(if (isEditing) R.string.adm_edit_club else R.string.adm_add_club)) },
+            text = {
+                Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                    C1TextField(value = club.name, onValueChange = { draft = club.copy(name = it) }, label = stringResource(R.string.adm_club_name), singleLine = true)
+                    C1TextField(value = club.category, onValueChange = { draft = club.copy(category = it) }, label = stringResource(R.string.adm_club_category), singleLine = true)
+                    C1TextField(value = club.description, onValueChange = { draft = club.copy(description = it) }, label = stringResource(R.string.campus_field_description), singleLine = false)
+                    C1TextField(value = club.contactEmail, onValueChange = { draft = club.copy(contactEmail = it) }, label = stringResource(R.string.adm_club_email), singleLine = true)
+                    if (failed) Text(stringResource(R.string.campus_mutation_failed), color = MaterialTheme.colorScheme.error)
+                    C1TextField(value = club.socialLink, onValueChange = { draft = club.copy(socialLink = it) }, label = stringResource(R.string.adm_club_link), singleLine = true)
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !saving && club.name.isNotBlank() && club.category.isNotBlank(), onClick = {
+                    saving = true
+                    failed = false
+                    viewModel.saveClub(club.copy(name = club.name.trim(), category = club.category.trim().uppercase(),
+                        updatedAtMillis = System.currentTimeMillis())) { ok ->
+                        saving = false
+                        if (ok) onDismiss() else failed = true
+                    }
+                }) { Text(stringResource(if (saving) R.string.campus_saving else R.string.adm_club_save)) }
+            },
+            dismissButton = { TextButton(enabled = !saving, onClick = { onDismiss() }) { Text(stringResource(R.string.action_cancel)) } }
+        )
 }

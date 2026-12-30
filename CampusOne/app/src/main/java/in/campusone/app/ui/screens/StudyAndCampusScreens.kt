@@ -526,6 +526,10 @@ private fun MoreHubBody(
         FlagshipEventsAndClubsScreen(
             uiState = uiState,
             viewModel = viewModel,
+            adminState = adminState,
+            adminViewModel = adminViewModel,
+            onManageClubs = { onNavigate(MoreSubScreen.ADMIN_CLUBS) },
+            onManageEvents = { onNavigate(MoreSubScreen.ADMIN_EVENTS) },
             onBack = { onNavigate(MoreSubScreen.HUB) },
             onOpenNotifications = { onNavigate(MoreSubScreen.NOTIFICATIONS) },
             onOpenProfile = { onNavigate(MoreSubScreen.PROFILE) }
@@ -709,7 +713,7 @@ private fun MoreHubBody(
                         onFocusConsumed = onFocusAssignmentConsumed
                     )
                     MoreSubScreen.EXAMS_SYLLABUS -> ExamsAndSyllabusScreen(uiState, viewModel)
-                    MoreSubScreen.EVENTS_CLUBS -> EventsAndClubsScreen(uiState, viewModel)
+                    MoreSubScreen.EVENTS_CLUBS -> Unit // handled by the active Flagship screen above
                     MoreSubScreen.LOST_FOUND -> LostAndFoundScreen(uiState, viewModel)
                     MoreSubScreen.DIRECTORY -> CampusDirectoryScreen(uiState, viewModel)
                     MoreSubScreen.SETTINGS -> SettingsScreen(

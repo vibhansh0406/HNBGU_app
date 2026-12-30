@@ -215,7 +215,11 @@ class StudyAndCampusViewModel @Inject constructor(
             try {
                 val profile = prefs.userProfile.first()
                 if (profile.uid.isBlank()) return@launch
-                repository.ensureStudyAndCampusSeeded(profile.sectionKey, profile.collegeId, checkNow = true)
+                if (type.uppercase() in setOf("EVENT", "CLUB")) {
+                    if (!repository.syncCampusLife(profile.collegeId, force = true)) {
+                        _statusMessages.emit(appContext.getString(`in`.campusone.app.R.string.link_sync_failed))
+                    }
+                } else repository.ensureStudyAndCampusSeeded(profile.sectionKey, profile.collegeId, checkNow = true)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -481,13 +485,31 @@ class StudyAndCampusViewModel @Inject constructor(
     // =========================================================================
     // Phase 3 Actions (Clubs, 3-State Events RSVP, Privacy Lost & Found, Directory & Map)
     // =========================================================================
+    private val _campusLifeLoading = MutableStateFlow(false)
+    val campusLifeLoading = _campusLifeLoading.asStateFlow()
+    private val _campusLifeError = MutableStateFlow(false)
+    val campusLifeError = _campusLifeError.asStateFlow()
+
+    fun refreshCampusLife(force: Boolean = false) {
+        if (_campusLifeLoading.value) return
+        _campusLifeLoading.value = true
+        viewModelScope.launch {
+            try {
+                val profile = prefs.userProfile.first()
+                _campusLifeError.value = !repository.syncCampusLife(profile.collegeId, force)
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { _campusLifeError.value = true }
+            finally { _campusLifeLoading.value = false }
+        }
+    }
+
     fun toggleFollowClub(clubId: String, follow: Boolean) {
         viewModelScope.launch {
-            repository.toggleFollowClub(clubId, follow)
-            _statusMessages.emit(
-                if (follow) "Following club! Push notifications enabled for new events."
-                else "Unfollowed club."
-            )
+            val ok = try { repository.toggleFollowClub(clubId, follow) }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { false }
+            _statusMessages.emit(appContext.getString(if (!ok) `in`.campusone.app.R.string.campus_mutation_failed
+                else if (follow) `in`.campusone.app.R.string.following_club else `in`.campusone.app.R.string.follow_club))
         }
     }
 
@@ -544,7 +566,10 @@ class StudyAndCampusViewModel @Inject constructor(
 
     fun updateEventRsvp(eventId: String, newStatus: EventRsvpStatus) {
         viewModelScope.launch {
-            repository.updateEventRsvp(eventId, newStatus)
+            val ok = try { repository.updateEventRsvp(eventId, newStatus) }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { false }
+            if (!ok) _statusMessages.emit(appContext.getString(`in`.campusone.app.R.string.campus_mutation_failed))
         }
     }
 
@@ -598,8 +623,9 @@ class StudyAndCampusViewModel @Inject constructor(
 
     fun reportEvent(eventId: String) {
         viewModelScope.launch {
-            repository.reportEvent(eventId)
-            _statusMessages.emit("Event reported to CR / Moderator moderation queue.")
+            val ok = repository.reportEvent(eventId)
+            _statusMessages.emit(appContext.getString(if (ok) `in`.campusone.app.R.string.campus_event_report_sent
+                else `in`.campusone.app.R.string.campus_mutation_failed))
         }
     }
 

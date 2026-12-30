@@ -1011,6 +1011,28 @@ class SupabaseSyncRepository @Inject constructor(
     // =========================================================================
     // CLUBS SYNC
     // =========================================================================
+    private suspend fun campusLifeRpc(name: String, args: Map<String, Any>): Map<*, *>? {
+        if (!isSyncedEnabled()) return null
+        val result = supabaseClient.rpc(name, args)
+        if (!result.isSuccess) { logFailure(name, result.error); return null }
+        return (result.data as? Map<*, *>)?.takeIf { it["ok"] == true }
+    }
+
+    suspend fun downloadCampusLifeFeed(collegeId: String): Map<*, *>? {
+        val feed = campusLifeRpc("campusone_campus_life_feed", mapOf("p_college_id" to collegeId))
+        if (feed == null) {
+            // A failed authoritative fetch must not clear the Room cache.
+            return null
+        }
+        return feed
+    }
+
+    suspend fun setClubFollow(clubId: String, follow: Boolean): Map<*, *>? =
+        campusLifeRpc("campusone_set_club_follow", mapOf("p_club_id" to clubId, "p_follow" to follow))
+
+    suspend fun setEventRsvp(eventId: String, status: String): Map<*, *>? =
+        campusLifeRpc("campusone_set_event_rsvp", mapOf("p_event_id" to eventId, "p_status" to status))
+
     suspend fun uploadClubs(collegeId: String, clubs: List<Map<String, Any>>): Boolean {
         if (!isSyncedEnabled() || clubs.isEmpty()) return false
         val result = supabaseClient.from("clubs").upsert(clubs)
