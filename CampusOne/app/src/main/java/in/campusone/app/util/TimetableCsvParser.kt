@@ -22,8 +22,8 @@ object TimetableCsvParser {
         fun toRemoteMap(): Map<String, Any> = mapOf(
             "subject_code" to subjectCode,
             "subject_name" to subjectName,
-            "room_number" to roomNumber,
-            "day_of_week" to dayOfWeek,
+            "room" to roomNumber,
+            "day" to dayOfWeek,
             "start_time" to startTime,
             "end_time" to endTime,
             "is_elective" to false
@@ -42,7 +42,7 @@ object TimetableCsvParser {
         val lines = csvText.trim().split("\n").filter { it.isNotBlank() }
         if (lines.isEmpty()) return ParseResult(emptyList(), listOf("Empty file"))
 
-        val headers = lines[0].lowercase(Locale.ROOT).split(",").map { it.trim() }
+        val headers = lines[0].removePrefix("\uFEFF").lowercase(Locale.ROOT).split(",").map { it.trim() }
         val headerIndex = headers.mapIndexed { i, h -> h to i }.toMap()
         val missing = REQUIRED_HEADERS - headerIndex.keys
         if (missing.isNotEmpty()) {
@@ -89,14 +89,15 @@ object TimetableCsvParser {
                 return@forEachIndexed
             }
 
-            val dupKey = "$subjectCode|$day|$start"
+            val dupKey = "$day|$start"
             if (dupKey in seen) {
-                errors.add("Line $lineNum: duplicate slot for same subject/day/start")
+                errors.add("Line $lineNum: duplicate slot for same day/start")
                 return@forEachIndexed
             }
             seen.add(dupKey)
             rows.add(ParsedRow(subjectCode, subjectName, room, day, start, end))
         }
+        if (rows.isEmpty() && errors.isEmpty()) errors.add("The CSV contains no timetable rows")
         return ParseResult(rows, errors)
     }
 

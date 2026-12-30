@@ -7,7 +7,7 @@ name: Announce release to app users
 # min_supported_version_code.
 on:
   workflow_run:
-    workflows: ["Publish CampusOne APK Release"]
+    workflows: ["Publish CampusOne APK Release", "Publish 1.4.1 timetable PDF hotfix"]
     types: [completed]
   workflow_dispatch:
     inputs:
@@ -49,6 +49,7 @@ jobs:
           EVENT: ${{ github.event_name }}
           RUN_TAG: ${{ github.event.workflow_run.head_branch }}
           RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_WORKFLOW: ${{ github.event.workflow_run.name }}
           IN_TAG: ${{ inputs.tag }}
           IN_CODE: ${{ inputs.version_code }}
           IN_MIN: ${{ inputs.min_supported_version_code }}
@@ -73,6 +74,10 @@ jobs:
             grep -Fxq "Source commit: $RUN_SHA" "$DIR/$FILE" || { echo "::error::Release source differs from completed build"; exit 1; }
             CODE="$(sed -n 's/^Version code: //p' "$DIR/$FILE")"
             MIN=""; NOTES=""; DOWN="false"
+            if [[ "$RUN_WORKFLOW" == "Publish 1.4.1 timetable PDF hotfix" ]]; then
+              [[ "$TAG" == "v1.4.1" && "$CODE" == "4004003" ]] || exit 1
+              MIN="$CODE"
+            fi
           fi
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Tag '$TAG' must look like v1.2.3"; exit 1; }
           [[ "$CODE" =~ ^[0-9]+$ ]] || { echo "::error::version_code must be a number"; exit 1; }

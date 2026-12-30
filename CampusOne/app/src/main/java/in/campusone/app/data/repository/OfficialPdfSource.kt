@@ -8,6 +8,12 @@ import javax.net.ssl.HttpsURLConnection
 internal object OfficialPdfSource {
     private const val LIMIT = 24 * 1024 * 1024
 
+    fun isDirectPdf(source: String): Boolean = runCatching {
+        val uri = URI(source)
+        uri.scheme == "https" && uri.rawAuthority in setOf("hnbgu.ac.in", "www.hnbgu.ac.in") &&
+            uri.rawPath.orEmpty().startsWith("/sites/default/files/") && uri.path.orEmpty().endsWith(".pdf", ignoreCase = true)
+    }.getOrDefault(false)
+
     fun fetch(source: String, expected: String?): ByteArray? {
         val uri = URI(source)
         if (uri.scheme != "https" || uri.rawAuthority !in setOf("hnbgu.ac.in", "www.hnbgu.ac.in") ||

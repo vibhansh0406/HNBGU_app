@@ -302,6 +302,8 @@ jobs:
           BODY="${BODY%%"$MARKER"*}"
           if [[ "$RELEASE_TAG" == "v1.4.1" && "$RELEASE_CODE" == "4004002" ]]; then
             BODY="CampusOne 1.4.1 includes the redesigned home planner, attendance register, timetable and notice reader, with updated light and dark themes. Notice read status syncs across devices and offline changes retry when connected. This signed rebuild replaces the initial 1.4.1 APK. Install it over the previous build to get the new interface."
+          elif [[ "$RELEASE_TAG" == "v1.4.1" && "$RELEASE_CODE" == "4004003" ]]; then
+            BODY="CampusOne 1.4.1 hotfix: timetable uploads retain existing subjects, and official document links can open in the PDF viewer. This signed rebuild keeps version 1.4.1 with a higher internal version code so existing installs receive the update."
           fi
 
           BODY_FILE="$RUNNER_TEMP/release-body.md"

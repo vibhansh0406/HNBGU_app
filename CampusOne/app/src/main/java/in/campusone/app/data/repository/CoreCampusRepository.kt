@@ -414,13 +414,18 @@ class CoreCampusRepository @Inject constructor(
             }
             sources.apply()
             noticeDao.replaceSectionNotices(sectionKey, remoteNotices.map { map ->
+                val storedAttachment = (map["attachment_url"] as? String)?.trim().orEmpty()
+                val directPdf = (map["source_url"] as? String)?.trim().orEmpty().takeIf {
+                    map["source_origin"] == "HNBGU_AUTO" && OfficialPdfSource.isDirectPdf(it)
+                }
+                val useDirectPdf = directPdf != null && (storedAttachment.isBlank() || map["attachment_type"] == "LINK")
                 NoticeEntity(
                     id = map["id"] as? String ?: "notice_${System.currentTimeMillis()}",
                     sectionKey = sectionKey,
                     title = map["title"] as? String ?: "",
                     body = map["body"] as? String ?: "",
-                    attachmentUrl = map["attachment_url"] as? String?,
-                    attachmentType = runCatchingDefault({
+                    attachmentUrl = if (useDirectPdf) directPdf else storedAttachment.takeIf { it.isNotBlank() },
+                    attachmentType = if (useDirectPdf) AttachmentType.PDF else runCatchingDefault({
                         AttachmentType.valueOf(map["attachment_type"] as? String ?: "NONE")
                     }, AttachmentType.NONE),
                     isPinned = map["is_pinned"] == true,

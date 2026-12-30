@@ -400,16 +400,26 @@ class AdminViewModel @Inject constructor(
         academicYear: String,
         fileName: String,
         rows: List<Map<String, Any>>,
-        audienceTarget: AudienceTarget = AudienceTarget.forProfile(_uiState.value.profile)
+        audienceTarget: AudienceTarget = AudienceTarget.forProfile(_uiState.value.profile),
+        onComplete: (Boolean) -> Unit = {}
     ) {
         viewModelScope.launch {
             val profile = _uiState.value.profile
             if (!audienceTarget.canBePublishedBy(profile)) {
                 _messages.emit("Choose a valid HNBGU timetable audience")
+                onComplete(false)
                 return@launch
             }
-            val outcome = repository.publishTimetable(courseCode, courseName, semester, section, academicYear, fileName, rows, audienceTarget)
-            _messages.emit(outcome.message)
+            try {
+                val outcome = repository.publishTimetable(courseCode, courseName, semester, section, academicYear, fileName, rows, audienceTarget)
+                onComplete(outcome.success)
+                _messages.emit(outcome.message)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                onComplete(false)
+                _messages.emit(error.message ?: "Timetable could not be published")
+            }
         }
     }
 
