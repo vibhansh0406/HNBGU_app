@@ -1,4 +1,4 @@
-name: Publish 1.4.1 visual rebuild
+name: Publish 1.4.1 timetable PDF hotfix
 on:
   push:
     branches: [main]
@@ -7,9 +7,9 @@ permissions:
   contents: write
 jobs:
   publish:
-    if: github.event.before == 'c31407815b4b1fe4829dc1c315c56e1a3b05e081' && github.run_attempt == 1
+    if: github.event.before == 'e8688393197f7c3888cd2de933c60b06a6baaf89' && github.run_attempt == 1
     uses: ./.github/workflows/release.yml
     with:
       release_tag: 'v1.4.1'
-      version_code: '4004002'
+      version_code: '4004003'
     secrets: inherit
