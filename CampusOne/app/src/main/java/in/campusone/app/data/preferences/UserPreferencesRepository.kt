@@ -62,6 +62,7 @@ class UserPreferencesRepository @Inject constructor(
         val EXAM_REMINDERS_ENABLED = booleanPreferencesKey("exam_reminders_enabled")
         val EVENT_REMINDERS_ENABLED = booleanPreferencesKey("event_reminders_enabled")
         val PENDING_ATTENDANCE_DELETES = stringSetPreferencesKey("pending_attendance_deletes")
+        val LEGACY_ATTENDANCE_SCOPED = booleanPreferencesKey("legacy_attendance_scoped")
         val SAVED_NOTICE_IDS = stringSetPreferencesKey("saved_notice_ids")
     }
 
@@ -106,7 +107,6 @@ class UserPreferencesRepository @Inject constructor(
             prefs.remove(Keys.IS_ONBOARDED)
             prefs.remove(Keys.USER_PROFILE_JSON)
             prefs.remove(Keys.SAVED_NOTICE_IDS)
-            prefs.remove(Keys.PENDING_ATTENDANCE_DELETES)
             prefs.remove(Keys.LAST_TIMETABLE_SYNC)
             prefs.remove(Keys.LAST_NOTICE_SYNC)
         }
@@ -237,27 +237,15 @@ class UserPreferencesRepository @Inject constructor(
         }
     }
 
-    /**
-     * Attendance log ids the student cleared on this device whose cloud copy has not
-     * been deleted yet (offline, or sync was off). Flushed by the repository.
-     */
-    suspend fun pendingAttendanceDeletes(): Set<String> =
-        context.dataStore.data.first()[Keys.PENDING_ATTENDANCE_DELETES] ?: emptySet()
-
-    suspend fun addPendingAttendanceDeletes(ids: Collection<String>) {
-        if (ids.isEmpty()) return
-        context.dataStore.edit { prefs ->
-            prefs[Keys.PENDING_ATTENDANCE_DELETES] =
-                (prefs[Keys.PENDING_ATTENDANCE_DELETES] ?: emptySet()) + ids
-        }
+    suspend fun legacyAttendanceDeletes(): Set<String>? = context.dataStore.data.first().let { prefs ->
+        if (prefs[Keys.LEGACY_ATTENDANCE_SCOPED] == true) null
+        else prefs[Keys.PENDING_ATTENDANCE_DELETES].orEmpty()
     }
 
-    suspend fun removePendingAttendanceDeletes(ids: Collection<String>) {
-        if (ids.isEmpty()) return
+    suspend fun completeLegacyAttendanceScope() {
         context.dataStore.edit { prefs ->
-            val remaining = (prefs[Keys.PENDING_ATTENDANCE_DELETES] ?: emptySet()) - ids.toSet()
-            if (remaining.isEmpty()) prefs.remove(Keys.PENDING_ATTENDANCE_DELETES)
-            else prefs[Keys.PENDING_ATTENDANCE_DELETES] = remaining
+            prefs.remove(Keys.PENDING_ATTENDANCE_DELETES)
+            prefs[Keys.LEGACY_ATTENDANCE_SCOPED] = true
         }
     }
 

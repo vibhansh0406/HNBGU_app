@@ -83,7 +83,8 @@ data class AttendanceLogItem(
     val status: AttendanceStatus,
     val note: String = "",
     val synced: Boolean = false,
-    val timestampMillis: Long = System.currentTimeMillis()
+    val timestampMillis: Long = System.currentTimeMillis(),
+    val subjectName: String? = null
 )
 
 @Serializable

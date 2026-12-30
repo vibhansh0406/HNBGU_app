@@ -103,13 +103,11 @@ import `in`.campusone.app.data.config.ApkUpdatePhase
 import `in`.campusone.app.data.config.AppConfig
 import `in`.campusone.app.data.config.AppConfigRepository
 import `in`.campusone.app.data.config.UpdatePolicy
-import `in`.campusone.app.data.local.CampusOneDatabase
 import `in`.campusone.app.data.preferences.UserPreferencesRepository
 import `in`.campusone.app.data.remote.AuthManager
 import `in`.campusone.app.data.remote.SupabaseSession
 import `in`.campusone.app.data.repository.CoreCampusRepository
 import `in`.campusone.app.data.remote.SupabaseSyncRepository
-import `in`.campusone.app.data.sync.SyncStateStore
 import `in`.campusone.app.ui.components.C1BottomBar
 import `in`.campusone.app.ui.components.C1NavDestination
 import `in`.campusone.app.domain.model.UserRole
@@ -142,12 +140,10 @@ import `in`.campusone.app.ui.viewmodel.CoreViewModel
 import `in`.campusone.app.ui.viewmodel.NoticeNavigationError
 import `in`.campusone.app.ui.viewmodel.StudyAndCampusViewModel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
-import kotlinx.coroutines.withContext
 
 @AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
@@ -165,10 +161,7 @@ class MainActivity : AppCompatActivity() {
     lateinit var appConfigRepository: AppConfigRepository
 
     @Inject
-    lateinit var database: CampusOneDatabase
-
-    @Inject
-    lateinit var syncStateStore: SyncStateStore
+    lateinit var coreRepository: CoreCampusRepository
 
     private val apkUpdateManager by lazy(LazyThreadSafetyMode.NONE) { ApkUpdateManager(applicationContext) }
 
@@ -322,17 +315,13 @@ class MainActivity : AppCompatActivity() {
                             lifecycleScope.launch {
                                 try {
                                     // Deactivate the device token while the session is
-                                    // still valid, then wipe account-scoped local data.
+                                    // still valid, then clear the session's cached content.
                                     val fcmToken = runCatching { FirebaseMessaging.getInstance().token.await() }
                                         .getOrNull()
                                     if (!fcmToken.isNullOrBlank()) {
                                         runCatching { supabaseSync.deactivateDeviceToken(fcmToken) }
                                     }
-                                    withContext(Dispatchers.IO) {
-                                        runCatching { database.clearAllTables() }
-                                        runCatching { userPreferences.clearUserScoped() }
-                                        runCatching { syncStateStore.clearAll() }
-                                    }
+                                    runCatching { coreRepository.clearAccountScopedData() }
                                     authManager.signOut()
                                     signInError = null
                                 } finally {

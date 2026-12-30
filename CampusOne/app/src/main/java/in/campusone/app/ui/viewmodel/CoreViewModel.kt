@@ -255,7 +255,7 @@ class CoreViewModel @Inject constructor(
             repository.clearAccountScopedData()
             local = UserProfile()
         } else {
-            repository.claimLegacyAttendance(uid)
+            repository.prepareLocalAttendance()
         }
         val localComplete = local.uid == uid && local.hasCompletedRegistration()
         val draft = (_registrationDraft.value ?: RegistrationDraft()).forAccount(uid)
@@ -485,8 +485,10 @@ class CoreViewModel @Inject constructor(
     }
 
     fun markAttendance(subjectId: String, status: AttendanceStatus, slotId: String = "manual") {
+        val ownerId = uiState.value.profile.uid
         viewModelScope.launch {
             repository.markAttendance(
+                ownerId = ownerId,
                 subjectId = subjectId,
                 date = AttendanceCheckIn.campusDate(),
                 slotId = slotId,
@@ -500,31 +502,36 @@ class CoreViewModel @Inject constructor(
      * A legacy manual entry keeps its record key when edited.
      */
     fun setOccurrenceStatus(occurrence: ClassOccurrence, status: AttendanceStatus?) {
-        viewModelScope.launch { applyOccurrenceStatus(listOf(occurrence), status) }
+        val ownerId = uiState.value.profile.uid
+        viewModelScope.launch { applyOccurrenceStatus(ownerId, listOf(occurrence), status) }
     }
 
     /** Marks many classes in one go (for example "all present" or a holiday). */
     fun markOccurrences(occurrences: List<ClassOccurrence>, status: AttendanceStatus) {
         if (occurrences.isEmpty()) return
-        viewModelScope.launch { applyOccurrenceStatus(occurrences, status) }
+        val ownerId = uiState.value.profile.uid
+        viewModelScope.launch { applyOccurrenceStatus(ownerId, occurrences, status) }
     }
 
     private suspend fun applyOccurrenceStatus(
+        ownerId: String,
         occurrences: List<ClassOccurrence>,
         status: AttendanceStatus?
     ) {
         if (occurrences.any { it.date != AttendanceCheckIn.campusDate() }) return
         if (status == null) {
-            repository.deleteAttendanceLogs(occurrences.mapNotNull { it.backingLogId })
+            repository.deleteAttendanceLogs(ownerId, occurrences.mapNotNull { it.backingLogId })
             return
         }
-        repository.markAttendanceBatch(occurrences.map { it.mark(status) })
+        repository.markAttendanceBatch(ownerId, occurrences.map { it.mark(status) })
     }
 
     /** Records a class that is not on the timetable (extra lecture, makeup). */
     fun addExtraClass(subjectId: String, date: LocalDate, status: AttendanceStatus) {
+        val ownerId = uiState.value.profile.uid
         viewModelScope.launch {
             repository.markAttendance(
+                ownerId = ownerId,
                 subjectId = subjectId,
                 date = date,
                 slotId = AttendanceCheckIn.extraSlotKey(System.currentTimeMillis()),
@@ -537,9 +544,11 @@ class CoreViewModel @Inject constructor(
     fun addExtraClassForNewSubject(subjectName: String, date: LocalDate, status: AttendanceStatus) {
         val name = subjectName.trim()
         if (name.isBlank() || date != AttendanceCheckIn.campusDate()) return
+        val ownerId = uiState.value.profile.uid
         viewModelScope.launch {
-            val subjectId = repository.addManualSubject(name)
+            val subjectId = repository.addManualSubject(ownerId, name) ?: return@launch
             repository.markAttendance(
+                ownerId = ownerId,
                 subjectId = subjectId,
                 date = date,
                 slotId = AttendanceCheckIn.extraSlotKey(System.currentTimeMillis()),
@@ -551,8 +560,10 @@ class CoreViewModel @Inject constructor(
     /** Changes the status of an existing log from the subject history. */
     fun updateAttendanceLog(log: AttendanceLogItem, status: AttendanceStatus) {
         val date = runCatching { LocalDate.parse(log.dateIso) }.getOrNull() ?: return
+        val ownerId = uiState.value.profile.uid
         viewModelScope.launch {
             repository.markAttendance(
+                ownerId = ownerId,
                 subjectId = log.subjectId,
                 date = date,
                 slotId = log.slotId,
@@ -562,7 +573,8 @@ class CoreViewModel @Inject constructor(
     }
 
     fun deleteAttendanceLog(log: AttendanceLogItem) {
-        viewModelScope.launch { repository.deleteAttendanceLogs(listOf(log.id)) }
+        val ownerId = uiState.value.profile.uid
+        viewModelScope.launch { repository.deleteAttendanceLogs(ownerId, listOf(log.id)) }
     }
 
     fun setStudyChoice(key: String, value: String) {
@@ -858,5 +870,6 @@ private fun AttendanceLogEntity.toLogItem() = AttendanceLogItem(
     status = status,
     note = note,
     synced = isSynced,
-    timestampMillis = updatedAtMillis
+    timestampMillis = updatedAtMillis,
+    subjectName = subjectName
 )

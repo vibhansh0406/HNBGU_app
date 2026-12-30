@@ -4,6 +4,7 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
+import androidx.room.withTransaction
 import `in`.campusone.app.data.local.dao.AcademicCalendarDao
 import `in`.campusone.app.data.local.dao.AttendanceDao
 import `in`.campusone.app.data.local.dao.CampusLifeDao
@@ -17,6 +18,7 @@ import `in`.campusone.app.data.local.entity.AcademicCalendarEventEntity
 import `in`.campusone.app.data.local.entity.AppNotificationEntity
 import `in`.campusone.app.data.local.entity.AssignmentEntity
 import `in`.campusone.app.data.local.entity.AttendanceLogEntity
+import `in`.campusone.app.data.local.entity.AttendancePendingDeleteEntity
 import `in`.campusone.app.data.local.entity.CampusEventEntity
 import `in`.campusone.app.data.local.entity.CampusMapPlaceEntity
 import `in`.campusone.app.data.local.entity.ClassStatusEntity
@@ -31,6 +33,7 @@ import `in`.campusone.app.data.local.entity.LostFoundContactRequestEntity
 import `in`.campusone.app.data.local.entity.LostFoundEntity
 import `in`.campusone.app.data.local.entity.NoticeEntity
 import `in`.campusone.app.data.local.entity.NoticeReadStateEntity
+import `in`.campusone.app.data.local.entity.PersonalAttendanceSubjectEntity
 import `in`.campusone.app.data.local.entity.StudyResourceEntity
 import `in`.campusone.app.data.local.entity.SubjectEntity
 import `in`.campusone.app.data.local.entity.SyllabusTopicEntity
@@ -69,6 +72,8 @@ class RoomConverters {
     entities = [
         SubjectEntity::class,
         AttendanceLogEntity::class,
+        AttendancePendingDeleteEntity::class,
+        PersonalAttendanceSubjectEntity::class,
         AcademicCalendarEventEntity::class,
         TimetableSlotEntity::class,
         NoticeEntity::class,
@@ -90,7 +95,7 @@ class RoomConverters {
         AppNotificationEntity::class,
         ClassStatusEntity::class
     ],
-    version = 11,
+    version = 12,
     exportSchema = true
 )
 @TypeConverters(RoomConverters::class)
@@ -104,4 +109,20 @@ abstract class CampusOneDatabase : RoomDatabase() {
     abstract fun campusLifeDao(): CampusLifeDao
     abstract fun communityDao(): CommunityDao
     abstract fun classStatusDao(): ClassStatusDao
+
+    /** Purge cached content before showing another account. Keep the owner-scoped attendance ledger. */
+    suspend fun clearSessionCache() = withTransaction {
+        val db = openHelper.writableDatabase
+        SESSION_CACHE_TABLES.forEach { table -> db.execSQL("DELETE FROM `$table`") }
+    }
+
+    private companion object {
+        val SESSION_CACHE_TABLES = listOf(
+            "subjects", "academic_calendar_events", "timetable_slots", "notice_read_states", "notices",
+            "study_resources", "assignments", "exams", "syllabus_topics", "gpa_semesters",
+            "clubs", "campus_events", "lost_found_contact_requests", "lost_found_items",
+            "directory_contacts", "directory_suggestions", "campus_map_places",
+            "community_comments", "community_posts", "app_notifications", "class_status"
+        )
+    }
 }

@@ -685,7 +685,7 @@ private fun AttendanceCalendar(
             val name = subjects.firstOrNull { it.summary.subjectId == log.subjectId }?.summary?.subjectName
             Row(verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                Text(name ?: log.subjectId, Modifier.weight(1f))
+                Text(log.subjectName ?: name ?: log.subjectId, Modifier.weight(1f))
                 Icon(statusIcon(log.status), null)
                 Text(statusLabel(log.status))
             }
