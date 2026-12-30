@@ -1,4 +1,4 @@
-name: Publish 1.4.1 timetable PDF hotfix
+name: Publish 1.4.1 academic deletion hotfix
 on:
   push:
     branches: [main]
@@ -7,9 +7,9 @@ permissions:
   contents: write
 jobs:
   publish:
-    if: github.event.before == 'e8688393197f7c3888cd2de933c60b06a6baaf89' && github.run_attempt == 1
+    if: github.event.before == '3d8c40e892a806622294164339b030b7b8b36ecd' && github.run_attempt == 1
     uses: ./.github/workflows/release.yml
     with:
       release_tag: 'v1.4.1'
-      version_code: '4004003'
+      version_code: '4004004'
     secrets: inherit

@@ -1155,6 +1155,17 @@ class SupabaseSyncRepository @Inject constructor(
     suspend fun deleteDirectoryContactRemote(id: String): Boolean =
         adminModerateContent("DIRECTORY_CONTACT", id, "DELETE")
 
+    suspend fun deleteAcademicContent(targetType: String, id: String): TimetablePublishOutcome {
+        if (!isSyncedEnabled()) return TimetablePublishOutcome(false, "Sign in to delete academic content")
+        val response = supabaseClient.rpc("admin_moderate_content", mapOf(
+            "p_target_type" to targetType, "p_target_id" to id, "p_action" to "DELETE"
+        ))
+        if (!response.isSuccess) return TimetablePublishOutcome(false, safeError(response.error))
+        val payload = response.data as? Map<*, *>
+        return if (payload?.get("ok") == true) TimetablePublishOutcome(true, "Deleted")
+        else TimetablePublishOutcome(false, payload?.get("error") as? String ?: "Deletion was rejected")
+    }
+
     suspend fun deleteSubjectRemote(id: String): Boolean =
         adminModerateContent("SUBJECT", id, "DELETE")
 

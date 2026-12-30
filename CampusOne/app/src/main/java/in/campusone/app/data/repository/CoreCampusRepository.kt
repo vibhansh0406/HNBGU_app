@@ -319,7 +319,11 @@ class CoreCampusRepository @Inject constructor(
         }
         // A successful empty response means the administrator has not published
         // this course yet: clear stale rows instead of showing a hardcoded table.
+        val previousSubjectIds = timetableDao.getTimetableSnapshot(sectionKey).map { it.subjectId }.filter { it.isNotBlank() }.toSet()
         timetableDao.replaceSectionTimetable(sectionKey, slots)
+        val remainingSubjectIds = slots.map { it.subjectId }.toSet()
+        // Attendance logs are independent of the subject table and remain intact.
+        (previousSubjectIds - remainingSubjectIds).forEach { attendanceDao.deleteSubject(it) }
         prefs.updateSyncTimestamps(timetableSync = System.currentTimeMillis())
 
         val subjects = slots

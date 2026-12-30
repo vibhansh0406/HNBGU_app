@@ -376,8 +376,13 @@ class AdminViewModel @Inject constructor(
 
     fun deleteSubject(subjectId: String) {
         viewModelScope.launch {
-            deleteSharedContent("SUBJECT", subjectId, "Subject removed") {
-                repository.deleteSubject(subjectId)
+            try {
+                val result = repository.deleteSubject(subjectId, _uiState.value.sectionKey)
+                _messages.emit(if (result.success) "Subject removed" else result.message)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _messages.emit("Could not delete subject; retry")
             }
         }
     }
@@ -436,11 +441,14 @@ class AdminViewModel @Inject constructor(
 
     fun deleteTimetableSlot(slotId: String, sectionKey: String) {
         viewModelScope.launch {
-            val removed = repository.deleteTimetableSlot(slotId, sectionKey)
-            _messages.emit(
-                if (removed) "Timetable slot deleted"
-                else "Server rejected deletion. Nothing was removed locally; retry."
-            )
+            try {
+                val result = repository.deleteTimetableSlot(slotId, sectionKey)
+                _messages.emit(if (result.success) "Timetable slot deleted" else result.message)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _messages.emit("Could not delete timetable slot; retry")
+            }
         }
     }
 
