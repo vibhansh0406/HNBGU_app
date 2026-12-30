@@ -1644,5 +1644,126 @@ class HnbguMonitorTests(unittest.TestCase):
         ))
         self.assertFalse(should_retry_private_pdf_attachment("", {"attachment_url": "", "attachment_type": "NONE"}))
 
+    def test_parse_date_optional_supports_iso_ordinals_and_rejects_unverifiable_values(self):
+        from datetime import datetime, timezone
+        from hnbgu_monitor import parse_date_optional
+        _, iso_ms = parse_date_optional("2026-12-29")
+        self.assertEqual(
+            iso_ms,
+            int(datetime(2026, 12, 29, tzinfo=timezone.utc).timestamp() * 1000),
+        )
+        _, ord_ms = parse_date_optional("Last Updated: 29th December 2026 (Revised)")
+        self.assertEqual(ord_ms, iso_ms)
+        self.assertIsNone(parse_date_optional("")[1])
+        self.assertIsNone(parse_date_optional("Updated recently")[1])
+        self.assertIsNone(parse_date_optional("01/01/1970")[1])
+
+    def test_archive_window_uses_old_upload_url_month_for_undated_rows(self):
+        from hnbgu_monitor import is_archived_source_item
+        now_ms = 1798627200000  # 2026-12-30 UTC
+        self.assertTrue(is_archived_source_item({
+            "source_last_updated": "",
+            "source_link": "https://hnbgu.ac.in/sites/default/files/2025-11/old-exam.pdf",
+        }, now_ms=now_ms))
+        self.assertFalse(is_archived_source_item({
+            "source_last_updated": "",
+            "source_link": "https://hnbgu.ac.in/sites/default/files/2026-12/fresh-exam.pdf",
+        }, now_ms=now_ms))
+
+    def test_apply_recency_policy_gates_both_importance_and_push_windows(self):
+        from datetime import datetime, timezone
+        from hnbgu_monitor import apply_recency_policy
+        now = datetime(2026, 12, 30, 12, 0, tzinfo=timezone.utc)
+        base = classify_content("B.Sc. Life Science Revised Date Sheet")
+        self.assertTrue(base["important"])
+        self.assertTrue(base["notify"])
+
+        fresh, push_ok, imp_ok = apply_recency_policy(base, "29/12/2026", now=now)
+        self.assertEqual((fresh["priority"], fresh["important"], fresh["notify"], push_ok, imp_ok),
+                         ("HIGH", True, True, True, True))
+
+        recent, push_ok, imp_ok = apply_recency_policy(base, "26/12/2026", now=now)
+        self.assertEqual((recent["priority"], recent["important"], recent["notify"], push_ok, imp_ok),
+                         ("HIGH", True, False, False, True))
+
+        stale, push_ok, imp_ok = apply_recency_policy(base, "15/12/2026", now=now)
+        self.assertEqual((stale["priority"], stale["important"], stale["notify"], push_ok, imp_ok),
+                         ("NORMAL", False, False, False, False))
+        self.assertIn("Demoted to NORMAL", stale["importance_reason"])
+
+        undated, push_ok, imp_ok = apply_recency_policy(base, "", now=now)
+        self.assertEqual((undated["priority"], undated["important"], undated["notify"], push_ok, imp_ok),
+                         ("NORMAL", False, False, False, False))
+
+    def test_resolve_notice_created_at_never_bumps_old_or_undated_rows_to_now(self):
+        from datetime import datetime, timezone
+        from hnbgu_monitor import resolve_notice_created_at
+        now_ms = int(datetime(2026, 12, 30, 12, 0, tzinfo=timezone.utc).timestamp() * 1000)
+        old_saved = int(datetime(2026, 10, 5, 0, 0, tzinfo=timezone.utc).timestamp() * 1000)
+        self.assertEqual(
+            resolve_notice_created_at("", previous_created_at=old_saved, now_ms=now_ms),
+            old_saved,
+        )
+        month_fallback = resolve_notice_created_at(
+            "",
+            source_url="https://hnbgu.ac.in/sites/default/files/2026-08/old.pdf",
+            now_ms=now_ms,
+        )
+        expected_end = int(datetime(2026, 8, 31, 23, 59, 59, tzinfo=timezone.utc).timestamp() * 1000)
+        self.assertEqual(month_fallback, expected_end)
+
+    def test_source_item_key_deduplicates_unlinked_index_php_alias_pages(self):
+        item_a = {
+            "title": "Notification Regarding Special Back papers examination-2026-27",
+            "source_page_url": "https://www.hnbgu.ac.in/allwhatsnew",
+            "source_link": "",
+            "source_last_updated": "29/12/2026",
+        }
+        item_b = {
+            "title": "Notification Regarding Special Back papers examination-2026-27",
+            "source_page_url": "https://hnbgu.ac.in/index.php/allwhatsnew/",
+            "source_link": "",
+            "source_last_updated": "29/12/2026",
+        }
+        self.assertEqual(source_item_key(item_a), source_item_key(item_b))
+
+    def test_build_notice_payload_preserves_is_hidden_flag(self):
+        item = {
+            "title": "Official notice",
+            "source_link": "https://hnbgu.ac.in/notice.pdf",
+            "source_page_url": "https://hnbgu.ac.in/allwhatsnew",
+            "source_last_updated": "16-12-2026",
+        }
+        payload = build_notice_payload(
+            item, "k", "", "h", 1797400000000, "EXAM", False, important=False, is_hidden=True
+        )
+        self.assertTrue(payload["is_hidden"])
+        self.assertEqual(payload["priority"], "NORMAL")
+
+    def test_demote_stale_auto_notice_priorities_only_touches_old_unpinned_auto_rows(self):
+        from datetime import datetime, timezone
+        from unittest.mock import Mock
+        from hnbgu_monitor import demote_stale_auto_notice_priorities
+        now = datetime(2026, 12, 30, 12, 0, tzinfo=timezone.utc)
+        get_resp = Mock()
+        get_resp.raise_for_status.return_value = None
+        get_resp.json.return_value = [
+            {"id": "fresh-id", "source_last_updated": "28/12/2026", "source_url": "", "attachment_url": "", "priority": "HIGH"},
+            {"id": "stale-id", "source_last_updated": "10/12/2026", "source_url": "", "attachment_url": "", "priority": "HIGH"},
+            {"id": "undated-id", "source_last_updated": "", "source_url": "https://hnbgu.ac.in/sites/default/files/2026-09/x.pdf", "attachment_url": "", "priority": "URGENT"},
+        ]
+        patch_resp = Mock()
+        patch_resp.raise_for_status.return_value = None
+        with patch("hnbgu_monitor.SESSION.get", return_value=get_resp) as get_mock, \
+             patch("hnbgu_monitor.SESSION.patch", return_value=patch_resp) as patch_mock:
+            demoted = demote_stale_auto_notice_priorities("https://project.supabase.co", "service-key", now=now)
+        self.assertEqual(demoted, 2)
+        self.assertEqual(get_mock.call_args.kwargs["params"]["source_origin"], "eq.HNBGU_AUTO")
+        self.assertEqual(get_mock.call_args.kwargs["params"]["is_pinned"], "eq.false")
+        self.assertEqual(patch_mock.call_args.kwargs["params"]["id"], "in.(stale-id,undated-id)")
+        self.assertEqual(patch_mock.call_args.kwargs["json"]["priority"], "NORMAL")
+        self.assertFalse(patch_mock.call_args.kwargs["json"]["notify_students"])
+
+
 if __name__ == "__main__":
     unittest.main()

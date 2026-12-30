@@ -6,6 +6,7 @@ are stored unchanged, and each item links back to its official source.
 """
 from __future__ import annotations
 
+import calendar
 import hashlib
 import io
 import json
@@ -60,6 +61,8 @@ MAX_ITEMS_PER_SOURCE = 20
 MAX_DYNAMIC_SOURCE_PAGES = 16
 SOURCE_FETCH_WORKERS = 3
 ARCHIVE_WINDOW_DAYS = 180
+IMPORTANT_WINDOW_DAYS = 7
+PUSH_WINDOW_HOURS = 48
 _HEARTBEAT_LAST_WRITE = 0.0
 _EVENT_BATCHES: dict[tuple[str, str], list[dict]] = {}
 _EVENT_LAST_FLUSH: dict[tuple[str, str], float] = {}
@@ -360,8 +363,11 @@ def source_item_key(item: dict) -> str:
     if linked:
         identity = canonical_url(linked)
     else:
+        parsed_page = urlparse(canonical_url(str(item.get("source_page_url") or "")))
+        normalized_path = re.sub(r"^/index\.php(?=/|$)", "", parsed_page.path or "/").rstrip("/") or "/"
+        normalized_page = urlunparse((parsed_page.scheme, parsed_page.netloc, normalized_path, "", parsed_page.query, ""))
         identity = "\n".join((
-            canonical_url(str(item.get("source_page_url") or "")),
+            normalized_page,
             " ".join(str(item.get("title") or "").casefold().split()),
             str(item.get("source_last_updated") or "").strip(),
         ))
@@ -615,25 +621,90 @@ def discover_source_pages() -> list[str]:
     return result
 
 
+_DATE_PREFIX_RE = re.compile(r"^(?:last\s+updated|updated\s+on|published\s+on|posted\s+on|dated?|date)\s*[:\-]?\s*", re.I)
+_ORDINAL_DAY_RE = re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)\b", re.I)
+_EMBEDDED_DATE_RE = re.compile(
+    r"\b(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{4}|\d{1,2}\s+[A-Za-z]{3,9},?\s+\d{4})\b"
+)
+_URL_YEAR_MONTH_RE = re.compile(r"/sites/default/files/(\d{4})/(\d{2})/|/sites/default/files/(\d{4})-(\d{2})/")
+_DATE_FORMATS = (
+    "%d/%m/%Y", "%d-%m-%Y", "%d.%m.%Y",
+    "%d %B %Y", "%d %b %Y", "%d %B, %Y", "%d %b, %Y",
+    "%Y-%m-%d", "%Y/%m/%d", "%Y.%m.%d",
+)
+
+
+def parse_date_optional(value: str) -> tuple[str, int | None]:
+    """Parse an explicit source date into epoch millis, or None when unverifiable."""
+    cleaned = " ".join((value or "").split())
+    if not cleaned:
+        return "", None
+    candidates = [cleaned]
+    stripped = _ORDINAL_DAY_RE.sub(r"\1", _DATE_PREFIX_RE.sub("", cleaned)).strip(" .,;:-")
+    if stripped and stripped != cleaned:
+        candidates.append(stripped)
+    for match in _EMBEDDED_DATE_RE.finditer(_ORDINAL_DAY_RE.sub(r"\1", cleaned)):
+        token = match.group(0).strip()
+        if token not in candidates:
+            candidates.append(token)
+    for candidate in candidates:
+        for fmt in _DATE_FORMATS:
+            try:
+                parsed = datetime.strptime(candidate, fmt).replace(tzinfo=timezone.utc)
+                if 2015 <= parsed.year <= 2035:
+                    return cleaned, int(parsed.timestamp() * 1000)
+            except ValueError:
+                pass
+    return cleaned, None
+
+
 def parse_date(value: str) -> tuple[str, int]:
-    value = " ".join(value.split())
-    for fmt in ("%d/%m/%Y", "%d-%m-%Y", "%d.%m.%Y", "%d %B %Y", "%d %b %Y"):
-        try:
-            parsed = datetime.strptime(value, fmt).replace(tzinfo=timezone.utc)
-            return value, int(parsed.timestamp() * 1000)
-        except ValueError:
-            pass
-    return value, int(datetime.now(timezone.utc).timestamp() * 1000)
+    cleaned, parsed_ms = parse_date_optional(value)
+    if parsed_ms is not None:
+        return cleaned, parsed_ms
+    return cleaned, int(datetime.now(timezone.utc).timestamp() * 1000)
+
+
+def url_year_month(url: str) -> tuple[int, int] | None:
+    """Extract (year, month) from HNBGU Drupal upload paths like /sites/default/files/2026-06/."""
+    match = _URL_YEAR_MONTH_RE.search(str(url or ""))
+    if not match:
+        return None
+    year = int(match.group(1) or match.group(3))
+    month = int(match.group(2) or match.group(4))
+    if 2015 <= year <= 2035 and 1 <= month <= 12:
+        return year, month
+    return None
+
+
+def past_month_end_ms(url: str, *, now_ms: int | None = None) -> int | None:
+    """Return a conservative upper-bound millis for an older YYYY-MM upload URL, else None."""
+    ym = url_year_month(url)
+    if ym is None:
+        return None
+    year, month = ym
+    current_ms = now_ms if now_ms is not None else monitor_now_ms()
+    current_dt = datetime.fromtimestamp(current_ms / 1000, tz=timezone.utc)
+    if (year, month) >= (current_dt.year, current_dt.month):
+        return None
+    last_day = calendar.monthrange(year, month)[1]
+    end_dt = datetime(year, month, last_day, 23, 59, 59, tzinfo=timezone.utc)
+    return min(int(end_dt.timestamp() * 1000), current_ms)
 
 
 def is_archived_source_item(item: dict, now_ms: int | None = None) -> bool:
     """Keep old archive rows out of the live feed while preserving their trace."""
     raw_date = " ".join(str(item.get("source_last_updated", "")).split())
-    if not raw_date:
-        return False
-    _, published_ms = parse_date(raw_date)
     current_ms = now_ms if now_ms is not None else monitor_now_ms()
-    return published_ms < current_ms - ARCHIVE_WINDOW_DAYS * 24 * 60 * 60 * 1000
+    cutoff_ms = current_ms - ARCHIVE_WINDOW_DAYS * 24 * 60 * 60 * 1000
+    if raw_date:
+        _, published_ms = parse_date_optional(raw_date)
+        if published_ms is not None:
+            return published_ms < cutoff_ms
+    # Undated items with a verified old upload path (e.g. /sites/default/files/2025-05/)
+    # are archived too; undated items without a URL month remain conservatively kept.
+    fallback_end_ms = past_month_end_ms(str(item.get("source_link") or ""), now_ms=current_ms)
+    return fallback_end_ms is not None and fallback_end_ms < cutoff_ms
 
 
 def classify(title: str) -> tuple[str, bool]:
@@ -1073,13 +1144,13 @@ def classify_content(title: str, pdf_text: str = "") -> dict:
         routing_reason = "Postgraduate/clinical programme is outside the verified course catalogue; audience requires manual review."
     else:
         routing_reason = "No verified course or semester scope was identified; retained as university-wide."
-    matched_important = next((term for term in important_terms if term in evidence), "")
+    matched_important = next((term for term in important_terms if term in title_text), "")
     importance_reason = (
         f"Matched high-priority evidence: {matched_important}"
         if matched_important else
         ("Title-level classifier marked this as important." if title_important else "No configured high-priority evidence matched.")
     )
-    matched_notify = next((term for term in notify_terms if term in evidence), "")
+    matched_notify = next((term for term in notify_terms if term in title_text), "")
     notify_reason = (
         f"Push keyword matched: {matched_notify}"
         if matched_notify else "No urgent exam/result/deadline push keyword matched."
@@ -1605,7 +1676,7 @@ def save_monitor_items(api_url: str, service_key: str, rows: list[dict]) -> int:
 def existing_sources(api_url: str, service_key: str) -> dict[str, dict[str, str]]:
     rows = read_source_key_pages(SESSION, api_url, supabase_headers(service_key), "notices", {
         "source_origin": "eq.HNBGU_AUTO",
-        "select": "source_key,title,category,priority,notify_students,source_last_updated,source_url,source_page_url,attachment_url,attachment_type,source_hash,audience",
+        "select": "source_key,title,category,priority,notify_students,source_last_updated,source_url,source_page_url,attachment_url,attachment_type,source_hash,audience,created_at,is_hidden",
     })
     return {
         row["source_key"]: {
@@ -1620,6 +1691,8 @@ def existing_sources(api_url: str, service_key: str) -> dict[str, dict[str, str]
             "notify_students": row.get("notify_students", False),
             "source_url": row.get("source_url", ""),
             "source_page_url": row.get("source_page_url", ""),
+            "created_at": int(row.get("created_at") or 0),
+            "is_hidden": bool(row.get("is_hidden", False)),
         }
         for row in rows or [] if row.get("source_key")
     }
@@ -1712,7 +1785,8 @@ def build_notice_payload(item: dict, source_key: str, attachment_url: str,
                          category: str, notify: bool,
                          audience: dict | None = None,
                          important: bool | None = None,
-                         scope: str = "Entire HNBGU") -> dict:
+                         scope: str = "Entire HNBGU",
+                         is_hidden: bool = False) -> dict:
     if is_video_url(item.get("source_link", "")) or is_video_url(attachment_url):
         raise ValueError("YouTube/video URLs cannot be published as university notices.")
     if is_hindi_locale_url(item.get("source_page_url", "")) or is_hindi_locale_url(item.get("source_link", "")):
@@ -1752,13 +1826,13 @@ def build_notice_payload(item: dict, source_key: str, attachment_url: str,
         "source_last_updated": item["source_last_updated"],
         "source_hash": source_hash,
         "notify_students": notify,
-        "is_hidden": False,
+        "is_hidden": bool(is_hidden),
     }
 
 
 def publish_notice(api_url: str, service_key: str, item: dict, source_key: str,
                    attachment_url: str, source_hash: str, created_at: int,
-                   classification: dict) -> str:
+                   classification: dict, *, is_hidden: bool = False) -> str:
     """Upsert an official notice and return its database ID for digest deep links."""
     payload = build_notice_payload(
         item,
@@ -1771,6 +1845,7 @@ def publish_notice(api_url: str, service_key: str, item: dict, source_key: str,
         audience=classification["audience"],
         important=classification["important"],
         scope=classification["scope"],
+        is_hidden=is_hidden,
     )
     response = SESSION.post(
         f"{api_url}/rest/v1/notices",
@@ -1924,6 +1999,85 @@ def hide_legacy_auto_notices(api_url: str, service_key: str) -> int:
     return hidden
 
 
+def demote_stale_auto_notice_priorities(
+    api_url: str,
+    service_key: str,
+    *,
+    now: datetime | None = None,
+    window_days: int = IMPORTANT_WINDOW_DAYS,
+) -> int:
+    """Demote stale or undated unpinned HNBGU_AUTO HIGH/URGENT notices back to NORMAL.
+
+    Keeps manual moderator/admin notices, pinned items and created_at history intact
+    so genuinely latest official notices stay higher-priority than aged-out scans.
+    """
+    table_url = f"{api_url}/rest/v1/notices"
+    headers = supabase_headers(service_key)
+    current = now or datetime.now(timezone.utc)
+    stale_ids: list[str] = []
+    offset = 0
+    page_size = 500
+
+    while True:
+        response = SESSION.get(
+            table_url,
+            headers=headers,
+            params={
+                "select": "id,source_last_updated,source_url,attachment_url,created_at,priority",
+                "source_origin": "eq.HNBGU_AUTO",
+                "is_pinned": "eq.false",
+                "priority": "in.(HIGH,URGENT)",
+                "order": "id.asc",
+                "limit": page_size,
+                "offset": offset,
+            },
+            timeout=30,
+        )
+        response.raise_for_status()
+        rows = response.json()
+        if not isinstance(rows, list):
+            raise RuntimeError("Supabase notices priority query returned an unexpected payload")
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            source_date = str(row.get("source_last_updated") or "")
+            source_url = str(row.get("source_url") or row.get("attachment_url") or "")
+            if not is_important_for_recency(
+                source_date, source_url=source_url, now=current, window_days=window_days
+            ):
+                row_id = str(row.get("id") or "").strip()
+                if row_id:
+                    stale_ids.append(row_id)
+        if len(rows) < page_size:
+            break
+        offset += len(rows)
+
+    demoted = 0
+    updated_at = int(current.timestamp() * 1000)
+    for start in range(0, len(stale_ids), 50):
+        batch = stale_ids[start:start + 50]
+        response = SESSION.patch(
+            table_url,
+            params={
+                "source_origin": "eq.HNBGU_AUTO",
+                "is_pinned": "eq.false",
+                "priority": "in.(HIGH,URGENT)",
+                "id": f"in.({','.join(batch)})",
+            },
+            headers={**headers, "Prefer": "return=minimal"},
+            json={
+                "priority": "NORMAL",
+                "notify_students": False,
+                "updated_at": updated_at,
+            },
+            timeout=30,
+        )
+        response.raise_for_status()
+        demoted += len(batch)
+
+    return demoted
+
+
 def hide_existing_notice(api_url: str, service_key: str, source_key: str) -> None:
     """Hide a previously published notice after it is routed or held for private review."""
     if not source_key:
@@ -2073,19 +2227,74 @@ def is_academic_scan_reusable(
 
 def is_recent_source_item(value: str, now: datetime | None = None) -> bool:
     """Only notify for newly published/updated records with a verifiable recent date."""
-    value = " ".join((value or "").split())
-    parsed = None
-    for fmt in ("%d/%m/%Y", "%d-%m-%Y", "%d.%m.%Y", "%d %B %Y", "%d %b %Y", "%Y-%m-%d"):
-        try:
-            parsed = datetime.strptime(value, fmt).replace(tzinfo=timezone.utc)
-            break
-        except ValueError:
-            continue
-    if parsed is None:
+    _, parsed_ms = parse_date_optional(value)
+    if parsed_ms is None:
         return False
     current = now or datetime.now(timezone.utc)
-    age = (current - parsed).total_seconds()
-    return -86400 <= age <= 48 * 3600
+    age = current.timestamp() - (parsed_ms / 1000.0)
+    return -86400 <= age <= PUSH_WINDOW_HOURS * 3600
+
+
+def is_important_for_recency(
+    value: str,
+    *,
+    source_url: str = "",
+    now: datetime | None = None,
+    window_days: int = IMPORTANT_WINDOW_DAYS,
+) -> bool:
+    """Allow HIGH/IMPORTANT priority only for verifiably recent notices (default 7 days)."""
+    _, parsed_ms = parse_date_optional(value)
+    if parsed_ms is None:
+        return False
+    current = now or datetime.now(timezone.utc)
+    age = current.timestamp() - (parsed_ms / 1000.0)
+    if not (-86400 <= age <= window_days * 86400):
+        return False
+    return True
+
+
+def resolve_notice_created_at(
+    raw_date: str,
+    *,
+    source_url: str = "",
+    previous_created_at: int = 0,
+    now_ms: int | None = None,
+) -> int:
+    """Pick the most truthful created_at without bumping old/undated notices to now()."""
+    _, parsed_ms = parse_date_optional(raw_date)
+    if parsed_ms is not None:
+        return parsed_ms
+    if previous_created_at and int(previous_created_at) > 0:
+        return int(previous_created_at)
+    current_ms = now_ms if now_ms is not None else monitor_now_ms()
+    fallback_month_ms = past_month_end_ms(source_url, now_ms=current_ms)
+    if fallback_month_ms is not None:
+        return fallback_month_ms
+    return current_ms
+
+
+def apply_recency_policy(
+    classification: dict,
+    source_last_updated: str,
+    *,
+    source_url: str = "",
+    now: datetime | None = None,
+) -> tuple[dict, bool, bool]:
+    """Ensure older or undated scans never overwrite latest-notice priority or push alerts."""
+    recent_for_push = is_recent_source_item(source_last_updated, now=now)
+    recent_for_importance = is_important_for_recency(
+        source_last_updated, source_url=source_url, now=now
+    )
+    result = dict(classification)
+    was_important = bool(result.get("important"))
+    result["notify"] = bool(result.get("notify") and recent_for_push)
+    result["important"] = bool(was_important and recent_for_importance)
+    result["priority"] = "HIGH" if result["important"] else "NORMAL"
+    if was_important and not recent_for_importance:
+        result["importance_reason"] = (
+            f"Demoted to NORMAL: source date is older than {IMPORTANT_WINDOW_DAYS} days or unverified."
+        )
+    return result, recent_for_push, recent_for_importance
 
 
 def enqueue_notification(api_url: str, service_key: str, notification_id: str, payload: dict) -> None:
@@ -2206,6 +2415,25 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
             monitor_event(
                 api_url, service_key, run_id, "data_quality",
                 f"Legacy notice cleanup failed and will retry next production run: {str(exc)[:500]}",
+                level="ERROR",
+            )
+            monitor_update_run(api_url, service_key, run_id, {"errors_count": errors})
+        try:
+            demoted_stale = demote_stale_auto_notice_priorities(api_url, service_key)
+            if demoted_stale:
+                print(f"Demoted {demoted_stale} stale/undated HNBGU_AUTO HIGH/URGENT notices to NORMAL")
+                monitor_event(
+                    api_url, service_key, run_id, "data_quality",
+                    f"Demoted {demoted_stale} stale or undated HNBGU official notices from HIGH/URGENT to NORMAL so newer notices keep higher priority.",
+                    details={"stale_priorities_demoted": demoted_stale, "important_window_days": IMPORTANT_WINDOW_DAYS},
+                )
+        except Exception as exc:
+            errors += 1
+            metrics["errors_count"] = errors
+            print(f"WARNING stale notice priority demotion will retry next production run: {exc}")
+            monitor_event(
+                api_url, service_key, run_id, "data_quality",
+                f"Stale notice priority demotion failed and will retry next production run: {str(exc)[:500]}",
                 level="ERROR",
             )
             monitor_update_run(api_url, service_key, run_id, {"errors_count": errors})
@@ -2629,11 +2857,17 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     classification, item["title"], item["source_link"] or item["source_page_url"]
                 )
                 # Historical backfills and records without a verifiable publish date
-                # remain silent. The feed still receives them normally.
-                recent_for_push = is_recent_source_item(item["source_last_updated"])
-                publish_classification = dict(classification)
-                publish_classification["notify"] = bool(classification["notify"] and recent_for_push)
-                _, created_at = parse_date(item["source_last_updated"])
+                # remain NORMAL priority and silent so new/latest notices lead the feed.
+                publish_classification, recent_for_push, recent_for_importance = apply_recency_policy(
+                    classification,
+                    item["source_last_updated"],
+                    source_url=item["source_link"] or item["source_page_url"],
+                )
+                created_at = resolve_notice_created_at(
+                    item["source_last_updated"],
+                    source_url=item["source_link"] or item["source_page_url"],
+                    previous_created_at=int(previous.get("created_at") or 0),
+                )
                 structured_published_count = sum(structured_result.get(k, 0) for k in ("assignments", "exams", "syllabus_topics"))
                 structured_proposed_count = sum(len(structured_content.get(k, [])) for k in ("assignments", "exams", "syllabus_topics"))
                 structured_review_count = len(structured_content.get("review", []))
@@ -2719,6 +2953,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                         notice_id = publish_notice(
                             api_url, service_key, item, source_key, attachment_url,
                             source_hash, created_at, publish_classification,
+                            is_hidden=bool(previous.get("is_hidden", False)) if same_version else False,
                         )
                     else:
                         monitor_event(api_url, service_key, run_id, "notice",
@@ -2934,8 +3169,10 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     "source_hash": source_hash,
                     "audience": {} if hold_for_review else classification["audience"],
                     "category": classification["category"],
-                    "priority": classification["priority"],
+                    "priority": publish_classification["priority"],
                     "notify_students": False if hold_for_review else publish_classification["notify"],
+                    "created_at": created_at,
+                    "is_hidden": bool(previous.get("is_hidden", False)) if same_version else False,
                 }
                 # Structured extraction can use a different provider from calendar
                 # extraction. Record both immediately, before the next long PDF starts.
@@ -2955,7 +3192,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     "document_url": linked,
                     "decision": decision,
                     "category": classification["category"],
-                    "importance": "IMPORTANT" if classification["important"] else "MODERATE",
+                    "importance": "IMPORTANT" if publish_classification["important"] else "MODERATE",
                     "notify_students": bool(publish_classification["notify"]) and not hold_for_review,
                     "audience": {} if hold_for_review else classification["audience"],
                     "audience_scope": "Private review required" if hold_for_review else classification["scope"],
@@ -2967,7 +3204,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                         "AI academic extraction failed; held for private manual review with no student-facing routing."
                         if hold_for_review else classification.get("routing_reason", "")
                     ),
-                    "importance_reason": classification.get("importance_reason", ""),
+                    "importance_reason": publish_classification.get("importance_reason", ""),
                     "notify_reason": (
                         "Push suppressed: academic extraction failed and document is held for private review."
                         if hold_for_review else
@@ -3025,7 +3262,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     ),
                 })
                 processed += 1
-                level = "IMPORTANT" if classification["important"] else "MODERATE"
+                level = "IMPORTANT" if publish_classification["important"] else "MODERATE"
                 print(
                     f"{'DRY_RUN' if dry_run else 'UPSERTED'} [{classification['category']}/{level}] "
                     f"[{classification['scope']}] {item['title']}"
