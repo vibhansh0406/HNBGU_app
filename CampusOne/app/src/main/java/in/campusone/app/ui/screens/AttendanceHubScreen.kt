@@ -141,6 +141,7 @@ private const val TARGET_STEP_PCT = 5
 @Composable
 fun AttendanceHubScreen(
     uiState: CoreUiState,
+    onStudyChoice: (String, String) -> Unit,
     onSetStatus: (ClassOccurrence, AttendanceStatus?) -> Unit,
     onMarkMany: (List<ClassOccurrence>, AttendanceStatus) -> Unit,
     onAddExtraClass: (subjectId: String, date: LocalDate, status: AttendanceStatus) -> Unit,
@@ -252,8 +253,22 @@ fun AttendanceHubScreen(
                         Column {
                             Text(uiState.profile.courseName.ifBlank { stringResource(R.string.att2_subjects_title) },
                                 style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                            TextButton(onClick = onOpenProfile) { Text(stringResource(R.string.settings_edit_profile)) }
+                            Text(stringResource(R.string.att_year, (uiState.profile.semester + 1) / 2))
                             Text(stringResource(R.string.att2_subtitle_semester, uiState.profile.semester),
                                 style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                        }
+                    }
+                    item("batch") {
+                        Column {
+                            Text(stringResource(R.string.att_batch), style = MaterialTheme.typography.titleMedium)
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                                items((today.year downTo today.year - 8).toList()) { year ->
+                                    val chosen = uiState.studyChoices["batch"] == year.toString()
+                                    C1FilterChip(label = year.toString(), selected = chosen,
+                                        onClick = { onStudyChoice("batch", if (chosen) "" else year.toString()) })
+                                }
+                            }
                         }
                     }
                     if (uiState.subjectInsights.isEmpty()) {
@@ -272,6 +287,15 @@ fun AttendanceHubScreen(
                                 uiState.subjectInsights.forEachIndexed { index, subject ->
                                     if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                                     SubjectRow(subject = subject, onClick = { sheetSubjectId = subject.summary.subjectId })
+                                    val key = "subject:" + subject.summary.subjectId
+                                    LazyRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                                        items(listOf("major" to R.string.att_major, "minor" to R.string.att_minor,
+                                            "md" to R.string.att_md)) { option ->
+                                            val chosen = uiState.studyChoices[key] == option.first
+                                            C1FilterChip(label = stringResource(option.second), selected = chosen,
+                                                onClick = { onStudyChoice(key, if (chosen) "" else option.first) })
+                                        }
+                                    }
                                 }
                             }
                         }

@@ -91,6 +91,7 @@ data class CoreUiState(
     val avatarUrl: String? = null,
     val languageTag: String = "en",
     val overallInsight: AttendanceInsight = AttendanceCalculator.calculate(0, 0),
+    val studyChoices: Map<String, String> = emptyMap(),
     val subjectInsights: List<SubjectWithInsight> = emptyList(),
     val recentAttendanceLogs: List<AttendanceLogEntity> = emptyList(),
     /** Individual logs from the last [AttendanceCheckIn.WINDOW_DAYS] days, for check-in and history. */
@@ -350,13 +351,18 @@ class CoreViewModel @Inject constructor(
             Triple(slots, notices, calendarEvents)
         }
         combine(
-            repository.observeSubjectAttendanceSummaries(profile.sectionKey),
+            combine(repository.observeSubjectAttendanceSummaries(profile.sectionKey), prefs.studyChoices(profile)) {
+                subjects, choices -> subjects to choices
+            },
             repository.observeAllAttendanceLogs(),
             repository.observeUnreadNoticeCount(profile.sectionKey),
             contentStreams,
             statusStream
-        ) { summaries, logs, unreadCount, content, statuses ->
-            val slots = content.first
+        ) { study, logs, unreadCount, content, statuses ->
+            val (summaries, choices) = study
+            val electives = summaries.filter { it.isElective && choices.containsKey("subject:" + it.subjectId) }
+                .map { it.subjectId }.toSet()
+            val slots = content.first.filter { !it.isElective || electives.isEmpty() || it.subjectId in electives }
             val notices = content.second
             val calendarEvents = content.third
             val targetPct = profile.targetAttendancePct
@@ -402,6 +408,7 @@ class CoreViewModel @Inject constructor(
                 profile = profile,
                 languageTag = lang,
                 overallInsight = overall,
+                studyChoices = choices,
                 subjectInsights = subjectInsights,
                 recentAttendanceLogs = logs.take(60),
                 attendanceWindowLogs = windowLogs,
@@ -562,6 +569,13 @@ class CoreViewModel @Inject constructor(
 
     fun deleteAttendanceLog(log: AttendanceLogItem) {
         viewModelScope.launch { repository.deleteAttendanceLogs(listOf(log.id)) }
+    }
+
+    fun setStudyChoice(key: String, value: String) {
+        val profile = uiState.value.profile
+        viewModelScope.launch {
+            if (profile.uid == authManager.currentUserId()) prefs.setStudyChoice(profile, key, value)
+        }
     }
 
     fun updateTargetPercentage(targetPct: Int) {

@@ -1530,4 +1530,9 @@
     <string name="profile_removal_title">Remove profile?</string>
     <string name="profile_removal_body">Remove the campus profile for %1$s? Their sign-in account and local device data will remain.</string>
     <string name="profile_remove_action">Remove</string>
+    <string name="att_year">Year %1$d</string>
+    <string name="att_batch">Batch start year</string>
+    <string name="att_major">Major</string>
+    <string name="att_minor">Minor</string>
+    <string name="att_md">MD/ID</string>
 </resources>
