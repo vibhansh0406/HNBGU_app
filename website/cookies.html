@@ -30,13 +30,13 @@
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Cookie & Analytics Policy · CampusOne","url":"https://campusonehnbgu.pages.dev/cookies","description":"Which cookies and browser storage CampusOne's website uses, what its first-party and PostHog analytics collect, and how to block or clear them.","inLanguage":"en-IN","isPartOf":{"@type":"WebSite","@id":"https://campusonehnbgu.pages.dev/#website","name":"CampusOne","url":"https://campusonehnbgu.pages.dev/"}}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://campusonehnbgu.pages.dev/"},{"@type":"ListItem","position":2,"name":"Cookie & Analytics Policy","item":"https://campusonehnbgu.pages.dev/cookies"}]}</script>
 <link rel="preload" as="font" type="font/woff2" href="/assets/manrope-latin.woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=6">
-<link rel="stylesheet" href="/legal.css?v=1">
+<link rel="stylesheet" href="/style.css?v=8">
+<link rel="stylesheet" href="/legal.css?v=3">
 <link rel="stylesheet" href="/motion-fx.css?v=2">
 <script src="/site.js?v=4" defer></script>
-<script src="/forms.js?v=3" defer></script>
+<script src="/forms.js?v=4" defer></script>
 <script src="/motion-fx.js?v=2" defer></script>
-<script src="/ph" defer></script>
+<script src="/api/ph" defer></script>
 </head>
 <body data-page="legal">
 <a class="skip" href="#main"><span data-hi="सीधे मुख्य भाग पर जाएँ">Skip to content</span></a>
@@ -45,7 +45,7 @@
 <section class="legal-page" aria-labelledby="legal-title">
  <div class="wrap legal-wrap">
   <div class="legal-head">
-   <div class="eyebrow"><i></i><span data-hi="कानूनी">Legal</span></div>
+   <div class="eyebrow"><span data-hi="कानूनी">Legal</span></div>
    <h1 id="legal-title">Cookie &amp; Analytics Policy</h1>
    <p class="legal-meta">Effective 30 December 2026 · Last updated 30 December 2026</p>
    <p class="legal-intro">This policy explains the cookies, browser storage and analytics tools used on the CampusOne website. It does not cover the Android app, which does not use cookies or third-party advertising or product-analytics SDKs.</p>
@@ -88,7 +88,7 @@
    </section>
    <section id="posthog">
     <h2>3. PostHog analytics</h2>
-    <p>Every website page loads a script from our own domain at <code>/ph</code>. It initialises PostHog, a product analytics service, with a project key supplied by our server. PostHog's JavaScript library is loaded from <code>us-assets.i.posthog.com</code> and events are sent to <code>us.i.posthog.com</code> (PostHog's United States cloud). Our site security policy only allows these PostHog endpoints and our own domain for scripts and connections.</p>
+    <p>Every website page loads a script from our own domain at <code>/api/ph</code>. It initialises PostHog, a product analytics service, with a project key supplied by our server. PostHog's JavaScript library is loaded from <code>us-assets.i.posthog.com</code> and events are sent to <code>us.i.posthog.com</code> (PostHog's United States cloud). Our site security policy only allows these PostHog endpoints and our own domain for scripts and connections.</p>
     <p>PostHog records:</p>
     <ul>
      <li>page views and page leaves, including the page path and query string, referrer and campaign (UTM) parameters;</li>

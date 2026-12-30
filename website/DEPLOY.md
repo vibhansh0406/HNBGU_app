@@ -17,7 +17,7 @@ npx wrangler@4 pages deploy website --project-name campusonehnbgu --branch main
 - `/form` forms hub (form.html)
 - `/early-access` early-access application (early-access.html, POST /api/submit)
 - `/app-review` app review (app-review.html, POST /api/app-review)
-- `/status` status page (status.html + status.js, data via /status/api/status
+- `/status` status page (status.html + status.js, data via /api/status
   proxying the existing campusone-status Worker)
 - `/submitted` submission receipt (submitted.html)
 - `/privacy` privacy policy (privacy.html + legal.css)
@@ -26,11 +26,20 @@ npx wrangler@4 pages deploy website --project-name campusonehnbgu --branch main
 - `/disclaimer` disclaimer (disclaimer.html + legal.css)
 - `/grievance` grievance and data requests (grievance.html + legal.css)
 
+Public endpoints use the `/api/*` names without a trailing slash:
+`/api/submit`, `/api/app-review`, `/api/version`, `/api/health`,
+`/api/status`, `/api/ph` (PostHog loader + first-party beacon), and
+`/api/pv` (beacon receiver). `functions/_middleware.js` redirects
+trailing-slash variants with 308 and maps legacy `/ph` and
+`/status/api/status` paths to `/api/ph` and `/api/status`.
+
 Pages Functions live in `functions/`:
 `api/submit.js`, `api/app-review.js` (shared logic in `_lib/formkit.js`,
 writes to `public_early_access_submissions` / `public_app_reviews` with the
 service-role key; RLS enabled with no public policies),
-`status/api/status.js` (proxy to the status Worker).
+`api/status.js` (proxy to the status Worker), `api/ph.js` (PostHog loader
+and beacon script), plus `status/api/status.js` and `ph.js` as legacy
+308 redirects.
 
 ## Rollback
 

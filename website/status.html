@@ -30,13 +30,13 @@
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Service status · CampusOne","url":"https://campusonehnbgu.pages.dev/status","description":"Live reachability checks for CampusOne backend services, plus a plain list of what is not monitored yet.","inLanguage":["en","hi"],"isPartOf":{"@type":"WebSite","@id":"https://campusonehnbgu.pages.dev/#website","name":"CampusOne","url":"https://campusonehnbgu.pages.dev/"}}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://campusonehnbgu.pages.dev/"},{"@type":"ListItem","position":2,"name":"Service status","item":"https://campusonehnbgu.pages.dev/status"}]}</script>
 <link rel="preload" as="font" type="font/woff2" href="/assets/manrope-latin.woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=6">
-<link rel="stylesheet" href="/forms.css?v=4">
+<link rel="stylesheet" href="/style.css?v=8">
+<link rel="stylesheet" href="/forms.css?v=6">
 <link rel="stylesheet" href="/motion-fx.css?v=2">
 <script src="/site.js?v=4" defer></script>
-<script src="/status.js?v=3" defer></script>
+<script src="/status.js?v=4" defer></script>
 <script src="/motion-fx.js?v=2" defer></script>
-<script src="/ph" defer></script>
+<script src="/api/ph" defer></script>
 </head>
 <body data-page="status">
 <a class="skip" href="#main"><span data-hi="सीधे मुख्य भाग पर जाएँ">Skip to content</span></a>
@@ -46,31 +46,31 @@
  <div class="sky"><div class="mountains"></div></div>
  <div class="wrap">
   <div class="status-head">
-   <div class="eyebrow"><i></i><span data-hi="CampusOne स्थिति">CampusOne status</span></div>
+   <div class="eyebrow"><span data-hi="CampusOne स्थिति">CampusOne status</span></div>
    <h1><span data-hi="सेवा">Service</span> <span data-hi="स्थिति।">status.</span></h1>
    <p><span data-hi="CampusOne बैकएंड की रीचेबिलिटी जाँच, और जो अभी मॉनिटर नहीं होता उसकी साफ़ सूची।">Reachability checks for the CampusOne backend, plus a plain list of what isn’t monitored yet.</span></p>
   </div>
   <div class="status-grid">
    <section class="card status-summary" aria-labelledby="summary-title">
-    <span class="status-pill"><span class="dot"></span><span id="summary-title" data-hi="आंशिक मॉनिटरिंग">Partial monitoring</span></span>
+    <span class="status-pill"><span id="summary-title" data-hi="आंशिक मॉनिटरिंग">Partial monitoring</span></span>
     <p><span data-hi="इंफ़्रास्ट्रक्चर रीचेबिलिटी जाँच चालू है। पूरी ऐप हेल्थ मॉनिटरिंग अभी जुड़ी नहीं है।">Infrastructure reachability checks are active. Full app health monitoring is not yet connected.</span></p>
     <div class="checked"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6h4"/></svg><span id="checkedAt" aria-live="polite">Loading latest check…</span></div>
    </section>
    <section class="card status-services" aria-labelledby="services-title">
     <div class="card-head"><h2 id="services-title" data-hi="सेवा उपलब्धता">Service availability</h2></div>
-    <div class="service"><strong data-hi="ऑटोमेशन डेटाबेस">Automation database</strong><span class="state" data-svc="database"><span class="dot"></span>checking…</span></div>
-    <div class="service"><strong data-hi="कंटेंट कैश">Content cache</strong><span class="state" data-svc="cache"><span class="dot"></span>checking…</span></div>
-    <div class="service"><strong data-hi="स्टेटस API">Status API</strong><span class="state" data-svc="api"><span class="dot"></span>checking…</span></div>
-    <div class="service"><strong data-hi="ऑथेंटिकेशन">Authentication</strong><span class="state"><span class="dot"></span><span data-hi="मॉनिटर नहीं">not monitored</span></span></div>
-    <div class="service"><strong data-hi="नोटिस और कैलेंडर">Notices &amp; calendar</strong><span class="state"><span class="dot"></span><span data-hi="मॉनिटर नहीं">not monitored</span></span></div>
-    <div class="service"><strong data-hi="पुश नोटिफ़िकेशन">Push notifications</strong><span class="state"><span class="dot"></span><span data-hi="मॉनिटर नहीं">not monitored</span></span></div>
-    <div class="service"><strong data-hi="स्टडी संसाधन">Study resources</strong><span class="state"><span class="dot"></span><span data-hi="मॉनिटर नहीं">not monitored</span></span></div>
-    <div class="service"><strong data-hi="AI ऑटोमेशन">AI automation</strong><span class="state"><span class="dot"></span><span data-hi="मॉनिटर नहीं">not monitored</span></span></div>
+    <div class="service"><strong data-hi="ऑटोमेशन डेटाबेस">Automation database</strong><span class="state" data-svc="database">checking…</span></div>
+    <div class="service"><strong data-hi="कंटेंट कैश">Content cache</strong><span class="state" data-svc="cache">checking…</span></div>
+    <div class="service"><strong data-hi="स्टेटस API">Status API</strong><span class="state" data-svc="api">checking…</span></div>
+    <div class="service"><strong data-hi="ऑथेंटिकेशन">Authentication</strong><span class="state"><span data-hi="मॉनिटर नहीं">not monitored</span></span></div>
+    <div class="service"><strong data-hi="नोटिस और कैलेंडर">Notices &amp; calendar</strong><span class="state"><span data-hi="मॉनिटर नहीं">not monitored</span></span></div>
+    <div class="service"><strong data-hi="पुश नोटिफ़िकेशन">Push notifications</strong><span class="state"><span data-hi="मॉनिटर नहीं">not monitored</span></span></div>
+    <div class="service"><strong data-hi="स्टडी संसाधन">Study resources</strong><span class="state"><span data-hi="मॉनिटर नहीं">not monitored</span></span></div>
+    <div class="service"><strong data-hi="AI ऑटोमेशन">AI automation</strong><span class="state"><span data-hi="मॉनिटर नहीं">not monitored</span></span></div>
    </section>
    <section class="card status-incidents" aria-labelledby="incidents-title">
     <h2 id="incidents-title" data-hi="घटना इतिहास">Incident history</h2>
     <p data-hi="घटना ट्रैकिंग अभी जुड़ी नहीं है।">Incident tracking is not connected yet.</p>
-    <a class="status-api" href="/status/api/status"><span data-hi="रॉ स्टेटस JSON">Raw status JSON</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a>
+    <a class="status-api" href="/api/status"><span data-hi="रॉ स्टेटस JSON">Raw status JSON</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a>
    </section>
   </div>
  </div>

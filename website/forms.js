@@ -40,11 +40,6 @@
     all('.step').forEach(el=>el.hidden=el!==steps[current]);
     $('.back').hidden=!current;
     $('#step').textContent=tr('Step '+(current+1)+' of '+steps.length,'चरण '+(current+1)+' / '+steps.length);
-    $('.track').replaceChildren(...steps.map((_,i)=>{
-      const el=document.createElement('i');
-      if(i<=current)el.className='on';
-      return el;
-    }));
     stars(rating());action();
     if(focus){
       message();
@@ -157,17 +152,6 @@
        contributions:data.getAll('contribution'),availability:v('availability'),note:v('note'),contact:normalize(v('contact'))};
   }
 
-  // ============ Google Sheets delivery ============
-  // Submissions go to Supabase (via /api/submit, /api/app-review). A
-  // time-driven Apps Script (syncCampusOneFromSupabase) pulls new Supabase
-  // rows into Google Sheets every 5 minutes and the existing mailer sends the
-  // access email. The direct Apps Script web-app POST is left disabled: the
-  // deployment currently answers with Google's "unable to open the file"
-  // page, so it is not a reliable delivery path. Empty URL = skip.
-  const APPS_SCRIPT_URL = '';
-  const EA_WEBHOOK_SECRET = 'ea_sk_live_campusone_early_access_2026';
-  const AR_WEBHOOK_SECRET = 'ar_sk_live_campusone_app_review_2026';
-
   // Auto version detection from same-origin proxy (auto-evolve)
   const VERSION_API = '/api/version';
   const VERSION_CACHE_KEY = 'co-app-version';
@@ -218,86 +202,6 @@
     });
   }
 
-  function buildAppsScriptPayload(body) {
-    const isReview = body.appVersion !== undefined;
-    const payload = {
-      action: isReview ? 'app_review' : 'early_access',
-      webhookSecret: isReview ? AR_WEBHOOK_SECRET : EA_WEBHOOK_SECRET,
-      ...body
-    };
-
-    if (isReview) {
-      // App Review mapping — website has one star rating, map to all four
-      const r = body.overallRating || 0;
-      payload.overallRating = r;
-      payload.easeRating = r;
-      payload.designRating = r;
-      payload.performanceRating = r;
-      payload.sectionsTested = Array.isArray(body.sectionsTested) ? body.sectionsTested : [];
-      payload.followUpConsent = body.useAfterLaunch === 'Yes';
-      payload.osVersion = ''; // website doesn't collect Android version separately
-    } else {
-      // Early Access mapping — split contact into email/phone
-      const contact = body.contact || '';
-      if (contact.includes('@')) {
-        payload.email = contact;
-        payload.phone = '';
-      } else {
-        payload.email = '';
-        payload.phone = contact;
-      }
-      payload.authenticated = false;
-      payload.emailVerified = false;
-      payload.college = body.course || ''; // website uses course as college
-    }
-    return payload;
-  }
-
-  // Apps Script web apps reject programmatic fetch/sendBeacon POSTs with a
-  // Google "protected page", and they never answer CORS preflights. The
-  // reliable path is a real form navigation: we submit a hidden form into a
-  // hidden iframe. Apps Script reads the fields from e.parameter and runs
-  // doPost, while the page itself never leaves.
-  function submitToAppsScript(body) {
-    if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.includes('YOUR_DEPLOYMENT_ID')) {
-      return { skipped: true };
-    }
-    const payload = buildAppsScriptPayload(body);
-    try {
-      let frame = document.getElementById('fx-as-frame');
-      if (!frame) {
-        frame = document.createElement('iframe');
-        frame.id = 'fx-as-frame';
-        frame.name = 'fx-as-frame';
-        frame.style.cssText = 'position:absolute;width:0;height:0;border:0;visibility:hidden';
-        frame.setAttribute('aria-hidden', 'true');
-        frame.tabIndex = -1;
-        document.body.appendChild(frame);
-      }
-      const form = document.createElement('form');
-      form.method = 'POST';
-      form.action = APPS_SCRIPT_URL;
-      form.target = 'fx-as-frame';
-      form.style.display = 'none';
-      for (const key of Object.keys(payload)) {
-        const value = payload[key];
-        if (value === undefined || value === null) continue;
-        const input = document.createElement('input');
-        input.type = 'hidden';
-        input.name = key;
-        input.value = Array.isArray(value) ? JSON.stringify(value) : String(value);
-        form.appendChild(input);
-      }
-      document.body.appendChild(form);
-      form.submit();
-      setTimeout(() => { try { form.remove(); } catch {} }, 4000);
-      return { status: 'sent' };
-    } catch (e) {
-      return { status: 'error', message: String(e) };
-    }
-  }
-  // ============ End Apps Script Integration ============
-
   function busy(state){
     sending=state;
     form.setAttribute('aria-busy',String(state));
@@ -321,20 +225,15 @@
       // Auto-evolve: fetch latest version before submitting
       await fetchLatestVersion();
 
-      // Submit to Supabase (existing backend)
       const response=await fetch(form.action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:controller.signal});
       const result=await response.json().catch(()=>null);
-
-      // Also submit to Google Apps Script (auto email + Sheets)
-      const asBody = { ...body, appVersion: latestVersion || body.appVersion || '' };
-      const asResult = await submitToAppsScript(asBody);
 
       if(response.status===409||result?.status==='duplicate'){
         message(review?tr('A review already exists for this email.','इस ईमेल का रिव्यू पहले ही मिल चुका है।'):tr('This email or phone number has already been used.','यह ईमेल या नंबर पहले ही इस्तेमाल हो चुका है।'),true);
       }else if(response.ok&&result?.status==='success'){
         confirmed=true;
         form.reset();
-        try{sessionStorage.setItem('co-receipt',mode);location.replace('/submitted.html')}
+        try{sessionStorage.setItem('co-receipt',mode);location.replace('/submitted')}
         catch{form.hidden=true;receipt=mode;showReceipt();$('#receipt h2').focus()}
       }else{
         message(typeof result?.message==='string'&&result.message.length<320&&result.message||tr('Could not confirm submission. Please check your details and try again.','पुष्टि नहीं मिली। जानकारी जाँचकर दोबारा कोशिश करो।'),true);
