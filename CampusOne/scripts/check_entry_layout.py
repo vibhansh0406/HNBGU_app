@@ -223,91 +223,35 @@ def check_local_draft(edition):
         tap_tag("entry_setup")
         wait_for_caption(label("en", "registration_name_title"))
         capture(f"{edition}-registration-name", "720x1280")
-        def field_text():
-            try:
-                for n in tree_snapshot().iter("node"):
-                    if n.get("package") == APP and n.get("resource-id", "").split("/")[-1] == "registration_name":
-                        return n.get("text", "")
-            except (ET.ParseError, ValueError, subprocess.CalledProcessError):
-                pass
-            return None
+        def type_via_soft_keyboard(text):
+            # Exact LatinIME key centers on 720x1280 density 320 (measured from API 35 CI emulator).
+            # OnboardingScreen uses KeyboardCapitalization.Words, so the first letter and letter after space auto-capitalize.
+            keys = {
+                "q": (36, 792), "w": (108, 792), "e": (181, 792), "r": (253, 792), "t": (324, 792),
+                "y": (397, 792), "u": (468, 792), "i": (540, 792), "o": (612, 792), "p": (685, 792),
+                "a": (73, 904), "s": (144, 904), "d": (216, 904), "f": (289, 904), "g": (360, 904),
+                "h": (432, 904), "j": (503, 904), "k": (578, 904), "l": (649, 904),
+                "z": (144, 1008), "x": (216, 1008), "c": (289, 1008), "v": (361, 1008),
+                "b": (432, 1008), "n": (504, 1008), "m": (576, 1008),
+                " ": (360, 1120),
+            }
+            for ch in text:
+                x, y = keys[ch.lower()]
+                shell("input", "tap", str(x), str(y))
+                time.sleep(0.18)
 
-        def ime_summary():
-            lines = []
-            try:
-                for line in shell("dumpsys", "input_method").splitlines():
-                    if any(k in line for k in ("mCurMethodId=", "mCurId=", "mActive=", "mInputShown=", "mImeWindowVis=", "mServedView=", "mServedInputConnection=", "mCurrentText=", "mHasBeenInactive=", "mRestartOnNextWindowFocus=")):
-                        lines.append(line.strip())
-            except Exception as err:
-                lines.append(f"err={err}")
-            try:
-                imes = shell("ime", "list", "-s")
-            except Exception as err:
-                imes = f"err={err}"
-            try:
-                default_ime = shell("settings", "get", "secure", "default_input_method")
-            except Exception as err:
-                default_ime = f"err={err}"
-            return f"imes={imes!r} default={default_ime!r} dump={lines[:16]}"
-
-        print("PROBE initial ime:", ime_summary())
         tap_tag("registration_name")
-        time.sleep(0.8)
-        print("PROBE after tap ime:", ime_summary())
-        shell("input", "text", "Campus%sTest")
-        time.sleep(0.8)
-        got = field_text()
-        print(f"PROBE A (burst input text) got={got!r} ime={ime_summary()}")
-        if got != "Campus Test":
-            # Probe B: single KeyEvent per character (paced) after clearing.
-            shell("input", "keyevent", "KEYCODE_MOVE_END")
-            for _ in range(max(len(got or ""), 20)):
-                shell("input", "keyevent", "KEYCODE_DEL")
+        # Wait for LatinIME to attach and become visible before tapping soft keys.
+        for _ in range(10):
             time.sleep(0.3)
-            print(f"PROBE after clear got={field_text()!r}")
-            tap_tag("registration_name")
-            time.sleep(0.5)
-            # Send C-a-m-p-u-s-SPACE-T-e-s-t as individual paced keyevents.
-            seq = [
-                ("KEYCODE_C", True), ("KEYCODE_A", False), ("KEYCODE_M", False),
-                ("KEYCODE_P", False), ("KEYCODE_U", False), ("KEYCODE_S", False),
-                ("KEYCODE_SPACE", False),
-                ("KEYCODE_T", True), ("KEYCODE_E", False), ("KEYCODE_S", False),
-                ("KEYCODE_T", False),
-            ]
-            for code, shift in seq:
-                if shift:
-                    shell("input", "keyevent", "--meta", "65", code)
-                else:
-                    shell("input", "keyevent", code)
-                time.sleep(0.15)
-            time.sleep(0.5)
-            got_b = field_text()
-            print(f"PROBE B (paced keyevents) got={got_b!r}")
-            if got_b != "Campus Test":
-                # Probe C: plain ASCII chunks via input text with sleep between chunks.
-                shell("input", "keyevent", "KEYCODE_MOVE_END")
-                for _ in range(max(len(got_b or ""), 20)):
-                    shell("input", "keyevent", "KEYCODE_DEL")
-                time.sleep(0.3)
-                tap_tag("registration_name")
-                time.sleep(0.5)
-                for ch in "Campus Test":
-                    shell("input", "text", "%s" if ch == " " else ch)
-                    time.sleep(0.2)
-                time.sleep(0.5)
-                got_c = field_text()
-                print(f"PROBE C (paced input text) got={got_c!r}")
-                # Probe D: clipboard paste via cmd clipboard? Or logcat.
-                try:
-                    lc = shell("logcat", "-d", "-t", "120")
-                    hits = [l for l in lc.splitlines() if any(k in l for k in ("InputConnection", "LatinIME", "InputMethod", "CampusOne", "in.campusone", "ImeTracker"))]
-                    print("PROBE logcat hits:", "\n".join(hits[-25:]))
-                except Exception as err:
-                    print("PROBE logcat err:", err)
+            if "mInputShown=true" in shell("dumpsys", "input_method"):
+                break
+        time.sleep(0.5)
+        type_via_soft_keyboard("Campus Test")
+        time.sleep(0.4)
+        wait_for_caption("Campus Test")
         if "mInputShown=true" in shell("dumpsys", "input_method"):
             shell("input", "keyevent", "KEYCODE_BACK")  # close IME if shown
-        # Confirm typed name before continuing so input quirks are caught immediately.
         wait_for_caption("Campus Test")
         tap_tag("registration_continue")
         wait_for_caption(label("en", "registration_campus_title"))
