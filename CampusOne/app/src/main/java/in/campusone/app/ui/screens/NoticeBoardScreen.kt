@@ -668,8 +668,11 @@ private fun NoticeListCard(
     val readLabel = stringResource(R.string.inbox_read)
     val saveLabel = stringResource(if (isSaved) R.string.notice_remove_saved else R.string.notice_save)
     val moderate = canModerateContent && onModerateContent != null
-    val attachment = notice.attachmentUrl.orEmpty().trim()
-    val pdf = isNoticePdf(attachment, notice.attachmentType)
+    val attachment = notice.attachmentUrl.orEmpty().trim().ifBlank {
+        if (notice.isOfficial && notice.authorUid == "hnbgu-official-source")
+            officialNoticePdfFallback(notice.body).orEmpty() else ""
+    }
+    val pdf = (officialPdfUrl(attachment) != null || isNoticePdf(attachment, notice.attachmentType))
     val image = notice.attachmentType == AttachmentType.IMAGE
     val interaction = if (moderate) Modifier.combinedClickable(
         onClick = onClick, onLongClick = { showContentActions = true }, role = Role.Button
@@ -791,7 +794,10 @@ private fun NoticeDetail(
     val saveLabel = stringResource(if (isSaved) R.string.notice_remove_saved else R.string.notice_save)
     val shareLabel = stringResource(R.string.action_share)
     val excerpt = remember(notice) { notice.readerBody() }
-    val attachment = notice.attachmentUrl.orEmpty().trim()
+    val attachment = notice.attachmentUrl.orEmpty().trim().ifBlank {
+        if (notice.isOfficial && notice.authorUid == "hnbgu-official-source")
+            officialNoticePdfFallback(notice.body).orEmpty() else ""
+    }
     val original = remember(notice) {
         if (notice.isOfficial && notice.authorUid == "hnbgu-official-source") {
             val stored = context.getSharedPreferences("official_sources", Context.MODE_PRIVATE)
@@ -803,7 +809,7 @@ private fun NoticeDetail(
                 }
         } else null
     }
-    val isPdf = isNoticePdf(attachment, notice.attachmentType)
+    val isPdf = (officialPdfUrl(attachment) != null || isNoticePdf(attachment, notice.attachmentType))
     var pdfRequested by rememberSaveable(notice.id, attachment) { mutableStateOf(false) }
     var pdfBytes by remember(notice.id, attachment) { mutableStateOf<ByteArray?>(null) }
     var pdfFailed by remember(notice.id, attachment) { mutableStateOf(false) }

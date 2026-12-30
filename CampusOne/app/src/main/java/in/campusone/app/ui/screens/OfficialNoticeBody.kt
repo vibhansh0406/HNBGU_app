@@ -12,3 +12,17 @@ internal fun cleanOfficialNoticeBody(body: String): String {
         else -> source
     }
 }
+
+/** A direct university PDF is safe to request through the existing bounded official reader. */
+internal fun officialPdfUrl(value: String): String? = runCatching {
+    val url = value.trim()
+    val uri = java.net.URI(url)
+    url.takeIf {
+        uri.scheme == "https" && uri.rawAuthority in setOf("hnbgu.ac.in", "www.hnbgu.ac.in") &&
+            uri.rawPath.orEmpty().startsWith("/sites/default/files/") &&
+            uri.path.orEmpty().endsWith(".pdf", ignoreCase = true)
+    }
+}.getOrNull()
+
+internal fun officialNoticePdfFallback(body: String): String? =
+    officialPdfUrl(body.substringAfterLast("\nOfficial source: ", "").lineSequence().firstOrNull().orEmpty())

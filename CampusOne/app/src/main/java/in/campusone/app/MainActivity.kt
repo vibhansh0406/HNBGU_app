@@ -774,6 +774,7 @@ fun CampusOneRoot(
                                 )
                                 BottomNavTab.TIMETABLE -> TimetableScreen(
                                 requestedDay = pendingDay,
+                                onDownloadNoticeAttachment = coreViewModel::downloadNoticeAttachment,
                                 consumeDay = { pendingDay = null },
                                 uiState = coreState,
                                 onUpdateReminderMinutes = coreViewModel::updateReminderLeadMinutes,

@@ -157,7 +157,8 @@ fun TimetableScreen(
     onStartClassStatusSync: () -> Unit = {},
     onStopClassStatusSync: () -> Unit = {},
     requestedDay: Long? = null,
-    consumeDay: () -> Unit = {}
+    consumeDay: () -> Unit = {},
+    onDownloadNoticeAttachment: suspend (String) -> Result<ByteArray> = { Result.failure(IllegalStateException("PDF unavailable")) }
 ) {
     // Foreground-only: the section status is refreshed while this screen is composed,
     // and the loop stops as soon as it leaves.
@@ -231,6 +232,7 @@ fun TimetableScreen(
                     item("month") {
                         AcademicCalendarMonthGrid(events = uiState.academicCalendarEvents,
                             scopeLabel = scopeLabel, selectedDay = selectedDate,
+                            onDownloadNoticeAttachment = onDownloadNoticeAttachment,
                             onChooseDate = { dayOffset = (it.toEpochDay() - today.toEpochDay()).toInt() },
                             onOpenDay = {
                                 dayOffset = (it.toEpochDay() - today.toEpochDay()).toInt()
@@ -411,7 +413,8 @@ private fun AcademicCalendarMonthGrid(
     scopeLabel: String,
     selectedDay: LocalDate,
     onChooseDate: (LocalDate) -> Unit,
-    onOpenDay: (LocalDate) -> Unit
+    onOpenDay: (LocalDate) -> Unit,
+    onDownloadNoticeAttachment: suspend (String) -> Result<ByteArray>
 ) {
     val locale = LocalConfiguration.current.locales[0]
     val reducedMotion = LocalReducedMotion.current
@@ -723,6 +726,10 @@ private fun AcademicCalendarMonthGrid(
         val uriHandler = LocalUriHandler.current
         val unavailable = stringResource(R.string.cal_source_unavailable)
         val source = event.sourceUrl.ifBlank { event.sourcePageUrl }
+        val pdfSource = officialPdfUrl(event.sourceUrl) ?: officialPdfUrl(event.sourcePageUrl)
+        var pdfBytes by remember(event.id) { mutableStateOf<ByteArray?>(null) }
+        var pdfLoading by remember(event.id) { mutableStateOf(false) }
+        var pdfFailed by remember(event.id) { mutableStateOf(false) }
         val uri = remember(source) { runCatching { Uri.parse(source) }.getOrNull() }
         val canOpenSource = uri?.scheme.equals("https", ignoreCase = true) && !uri?.host.isNullOrBlank()
         AlertDialog(
@@ -741,6 +748,24 @@ private fun AcademicCalendarMonthGrid(
                     )
                     if (event.description.isNotBlank()) {
                         Text(event.description, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    if (pdfSource != null) {
+                        TextButton(enabled = !pdfLoading, onClick = {
+                            pdfLoading = true
+                            pdfFailed = false
+                            scope.launch {
+                                try {
+                                    pdfBytes = onDownloadNoticeAttachment(pdfSource).getOrThrow()
+                                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                    throw cancelled
+                                } catch (_: Exception) {
+                                    pdfFailed = true
+                                } finally {
+                                    pdfLoading = false
+                                }
+                            }
+                        }) { Text(stringResource(if (pdfLoading) R.string.notice_loading_pdf else R.string.notice_view_pdf)) }
+                        if (pdfFailed) Text(stringResource(R.string.notice_pdf_download_failed), color = MaterialTheme.colorScheme.error)
                     }
                     val scope = listOfNotNull(
                         event.courseName.takeIf { it.isNotBlank() },
@@ -763,6 +788,7 @@ private fun AcademicCalendarMonthGrid(
                 }) { Text(stringResource(R.string.cal_open_source)) }
             }
         )
+        pdfBytes?.let { NoticePdfViewerDialog(it, event.title) { pdfBytes = null } }
     }
 }
 

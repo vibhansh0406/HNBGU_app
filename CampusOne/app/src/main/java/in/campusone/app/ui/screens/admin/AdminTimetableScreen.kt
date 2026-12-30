@@ -84,10 +84,12 @@ fun AdminTimetableScreen(
     var audienceTarget by remember(
         profile.uid, profile.role, profile.moderatorScope, profile.courseId, profile.collegeName
     ) { mutableStateOf(initialAudienceTarget) }
-    val academicYear = "${java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)}-${java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) + 1}"
+    val year = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")).let { if (it.monthValue < 7) it.year - 1 else it.year }
+    val academicYear = "$year-${(year + 1).toString().takeLast(2)}"
+    var publishing by remember { mutableStateOf(false) }
 
     fun publishCsv() {
-        if (csvText.isBlank()) return
+        if (csvText.isBlank() || publishing) return
         if (!audienceTarget.canBePublishedBy(profile)) {
             vm.emitMessage("Choose an audience within your assigned academic scope")
             return
@@ -97,10 +99,15 @@ fun AdminTimetableScreen(
             vm.emitMessage("Validation errors: ${result.errors.joinToString(", ")}")
             return
         }
-        val rows = result.rows.map { it.toRemoteMap() }
-        vm.publishTimetable(courseCode, courseName, semester, section, academicYear, "manual_entry.csv", rows, audienceTarget)
-        showUploadDialog = false
-        csvText = ""
+        val rows = result.rows.mapIndexed { index, row -> row.toRemoteMap() + ("row_no" to index + 2) }
+        publishing = true
+        vm.publishTimetable(courseCode, courseName, semester, section, academicYear, "manual_entry.csv", rows, audienceTarget) { success ->
+            publishing = false
+            if (success) {
+                showUploadDialog = false
+                csvText = ""
+            }
+        }
     }
 
     fun deleteImport(importId: String) {
@@ -174,7 +181,7 @@ fun AdminTimetableScreen(
     }
 
     if (showUploadDialog) {
-        androidx.compose.ui.window.Dialog(onDismissRequest = { showUploadDialog = false }) {
+        androidx.compose.ui.window.Dialog(onDismissRequest = { if (!publishing) showUploadDialog = false }) {
             androidx.compose.material3.Surface(shape = MaterialTheme.shapes.large) {
                 Column(
                     modifier = Modifier.fillMaxWidth()
@@ -203,8 +210,8 @@ fun AdminTimetableScreen(
                     }
                     Text(stringResource(R.string.staff_csv), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                        C1Button(fullWidth = true, text = stringResource(R.string.action_cancel), onClick = { showUploadDialog = false }, intent = C1ButtonIntent.GHOST)
-                        C1Button(fullWidth = true, text = stringResource(R.string.action_publish), onClick = { publishCsv() }, enabled = csvText.isNotBlank(), intent = C1ButtonIntent.PRIMARY)
+                        C1Button(fullWidth = true, text = stringResource(R.string.action_cancel), onClick = { showUploadDialog = false }, enabled = !publishing, intent = C1ButtonIntent.GHOST)
+                        C1Button(fullWidth = true, text = stringResource(R.string.action_publish), onClick = { publishCsv() }, enabled = csvText.isNotBlank() && !publishing, intent = C1ButtonIntent.PRIMARY)
                     }
                 }
             }
