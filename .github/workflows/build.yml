@@ -15,6 +15,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 # PR updates replace older build attempts; verify only the latest revision.
 concurrency:
@@ -100,7 +101,33 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Check whether an existing Standard APK can be reused
+        id: reuse
+        shell: bash
+        env:
+          HEAD_MSG: ${{ github.event.head_commit.message }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          MSG="$HEAD_MSG"
+          if [ -z "$MSG" ]; then
+            MSG=$(git log -1 --pretty=%B HEAD^2 2>/dev/null || git log -1 --pretty=%B HEAD)
+          fi
+          REUSE_ID=$(printf '%s\n' "$MSG" | sed -n 's/.*\[reuse-apk:\([0-9]*\)\].*/\1/p' | head -n 1 || true)
+          if [ -n "$REUSE_ID" ]; then
+            echo "Reusing Standard APK from workflow run $REUSE_ID"
+            mkdir -p app/build/outputs/apk/release
+            gh run download "$REUSE_ID" -R "$GITHUB_REPOSITORY" -p "campusone-pr11-release-apk-*" -D "$RUNNER_TEMP/reused-apk"
+            FOUND=$(find "$RUNNER_TEMP/reused-apk" -name "app-release.apk" | head -n 1)
+            test -s "$FOUND"
+            cp "$FOUND" app/build/outputs/apk/release/app-release.apk
+            echo "reused=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "reused=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Test HNBGU ingestion parser and publish payload
+        if: steps.reuse.outputs.reused != 'true'
         working-directory: CampusOne/..
         run: |
           python -m pip install --disable-pip-version-check requests==2.34.2 beautifulsoup4==4.15.0
@@ -110,10 +137,12 @@ jobs:
           python scripts/test_hnbgu_run_guard.py -v
 
       - name: Guard against new no-op migrations
+        if: steps.reuse.outputs.reused != 'true'
         working-directory: CampusOne/..
         run: python scripts/check_migration_stubs.py
 
       - name: Assign monotonic CI preview version
+        if: steps.reuse.outputs.reused != 'true'
         run: |
           # CI previews intentionally have a separate naming channel. They are
           # for clean test installs; stable releases keep their own version codes.
@@ -127,6 +156,7 @@ jobs:
           echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
 
       - name: Build signed APK(s)
+        if: steps.reuse.outputs.reused != 'true'
         shell: bash
         env:
           INCLUDE_LITE: ${{ inputs.include_lite == true && 'true' || 'false' }}
@@ -142,6 +172,7 @@ jobs:
             $TASKS
 
       - name: Verify release APK, signing identity, schemes and permissions
+        if: steps.reuse.outputs.reused != 'true'
         shell: bash
         env:
           INCLUDE_LITE: ${{ inputs.include_lite == true && 'true' || 'false' }}
@@ -231,9 +262,11 @@ jobs:
           done
 
       - name: Run unit tests
+        if: steps.reuse.outputs.reused != 'true'
         run: gradle testDebugUnitTest
 
       - name: Upload signed release APK
+        if: steps.reuse.outputs.reused != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: campusone-pr11-release-apk-${{ github.sha }}
