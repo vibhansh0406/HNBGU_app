@@ -134,6 +134,7 @@ fun OnboardingScreen(
                         RegistrationStep.NAME -> R.string.registration_name_title
                         RegistrationStep.CAMPUS -> R.string.registration_campus_title
                         RegistrationStep.COURSE -> R.string.registration_course_title
+                        RegistrationStep.YEAR -> R.string.registration_year_title
                         RegistrationStep.SEMESTER -> R.string.registration_semester_title
                         RegistrationStep.SECTION -> R.string.registration_section_title
                         RegistrationStep.REVIEW -> R.string.registration_review_title
@@ -142,6 +143,7 @@ fun OnboardingScreen(
                         RegistrationStep.NAME -> R.string.registration_name_subtitle
                         RegistrationStep.CAMPUS -> R.string.registration_campus_subtitle
                         RegistrationStep.COURSE -> R.string.registration_course_subtitle
+                        RegistrationStep.YEAR -> R.string.registration_year_subtitle
                         RegistrationStep.SEMESTER -> R.string.registration_semester_subtitle
                         RegistrationStep.SECTION -> R.string.registration_section_subtitle
                         RegistrationStep.REVIEW -> if (authenticated) R.string.registration_review_account else R.string.registration_review_subtitle
@@ -212,20 +214,23 @@ fun OnboardingScreen(
                                 }
                             }
                         }
+                        RegistrationStep.YEAR -> Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                            (1..4).forEach { year ->
+                                RegistrationChoice(
+                                    title = stringResource(R.string.registration_year_value, year),
+                                    subtitle = stringResource(R.string.registration_year_semesters, year * 2 - 1, year * 2),
+                                    selected = draft.academicYear == year, enabled = !busy,
+                                    onClick = { onDraftChange(draft.selectYear(year)) }
+                                )
+                            }
+                        }
                         RegistrationStep.SEMESTER -> Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                            // Two columns leave room for large fonts and translated labels.
-                            (1..8).chunked(2).forEach { row ->
-                                Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                                    row.forEach { semester ->
-                                        Box(Modifier.weight(1f)) {
-                                            RegistrationChoice(
-                                                title = stringResource(R.string.registration_semester_value, semester),
-                                                selected = draft.semester == semester, enabled = !busy,
-                                                onClick = { onDraftChange(draft.copy(semester = semester)) }
-                                            )
-                                        }
-                                    }
-                                }
+                            draft.semesterOptions.forEach { semester ->
+                                RegistrationChoice(
+                                    title = stringResource(R.string.registration_semester_value, semester),
+                                    selected = draft.semester == semester, enabled = !busy,
+                                    onClick = { onDraftChange(draft.selectSemester(semester)) }
+                                )
                             }
                         }
                         RegistrationStep.SECTION -> Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
@@ -245,6 +250,8 @@ fun OnboardingScreen(
                                 ReviewLine(stringResource(R.string.onboarding_select_campus), draft.campus, RegistrationStep.CAMPUS in questions && !busy) { index = steps.indexOf(RegistrationStep.CAMPUS) }
                                 HorizontalDivider()
                                 ReviewLine(stringResource(R.string.onboarding_programme), course, RegistrationStep.COURSE in questions && !busy) { index = steps.indexOf(RegistrationStep.COURSE) }
+                                HorizontalDivider()
+                                ReviewLine(stringResource(R.string.registration_year_label), stringResource(R.string.registration_year_value, draft.academicYear), RegistrationStep.YEAR in questions && !busy) { index = steps.indexOf(RegistrationStep.YEAR) }
                                 HorizontalDivider()
                                 ReviewLine(stringResource(R.string.onboarding_semester), draft.semester.toString(), RegistrationStep.SEMESTER in questions && !busy) { index = steps.indexOf(RegistrationStep.SEMESTER) }
                                 HorizontalDivider()

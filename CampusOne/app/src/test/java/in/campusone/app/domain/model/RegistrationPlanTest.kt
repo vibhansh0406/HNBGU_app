@@ -12,7 +12,7 @@ class RegistrationPlanTest {
         courseId = "", courseName = "", semester = 1, section = "A"
     )
     private val draft = RegistrationDraft(
-        active = true, name = "Dev", campus = campus, courseId = "bsc_geology", semester = 3, section = "B"
+        active = true, name = "Dev", campus = campus, courseId = "bsc_geology", semester = 3, section = "B", year = 2
     )
 
     @Test fun freshRegistrationRequiresRealSelectionsAndAuthenticatedIdentity() {
@@ -56,6 +56,7 @@ class RegistrationPlanTest {
         val changed = RegistrationPlan(existing, draft.copy(name = "Other", courseId = "bca", semester = 6))
         assertTrue(changed.questions.isEmpty())
         assertEquals(existing, changed.completedProfile())
+        assertEquals(2, changed.displayAnswers.academicYear)
         assertFalse(existing.copy(courseId = "").hasCompletedRegistration())
     }
 
@@ -72,11 +73,47 @@ class RegistrationPlanTest {
 
     @Test fun bootstrapDefaultsDoNotCountAsStudentChoices() {
         val plan = RegistrationPlan(bootstrap, RegistrationDraft())
+        assertTrue(RegistrationStep.YEAR in plan.questions)
         assertTrue(RegistrationStep.SEMESTER in plan.questions)
         assertTrue(RegistrationStep.SECTION in plan.questions)
         assertFalse(RegistrationStep.NAME in plan.questions) // Google name is available
+        assertEquals(0, plan.displayAnswers.academicYear)
         assertEquals(0, plan.displayAnswers.semester)
         assertEquals("", plan.displayAnswers.section)
         assertNull(plan.completedProfile())
+    }
+
+    @Test fun yearLimitsSemesterAndChangingYearClearsIncompatibleSelection() {
+        val blank = RegistrationDraft()
+        assertFalse(blank.valid(RegistrationStep.YEAR))
+        assertTrue(blank.semesterOptions.isEmpty())
+        for (year in 1..4) {
+            val chosen = blank.selectYear(year)
+            assertEquals(listOf(year * 2 - 1, year * 2), chosen.semesterOptions)
+            assertTrue(chosen.valid(RegistrationStep.YEAR))
+            assertFalse(chosen.valid(RegistrationStep.SEMESTER))
+            chosen.semesterOptions.forEach { semester ->
+                val completed = chosen.selectSemester(semester)
+                assertTrue(completed.valid(RegistrationStep.SEMESTER))
+                assertEquals(year, completed.academicYear)
+            }
+        }
+        assertEquals(0, draft.selectYear(3).semester)
+        assertEquals(listOf(5, 6), draft.selectYear(3).semesterOptions)
+        assertEquals(draft, draft.selectSemester(7))
+        assertNull(RegistrationPlan(bootstrap, draft.copy(year = 4)).completedProfile())
+    }
+
+    @Test fun oldDraftInfersYearAndExistingProfileRetainsServerSemester() {
+        val old = Json.decodeFromString<RegistrationDraft>("""{"semester":5}""")
+        assertEquals(3, old.academicYear)
+        assertTrue(old.valid(RegistrationStep.YEAR))
+        assertTrue(old.valid(RegistrationStep.SEMESTER))
+        val partial = bootstrap.copy(courseId = "bsc_geology", courseName = "Geology",
+            collegeName = campus, semester = 6, section = "")
+        val plan = RegistrationPlan(partial, draft)
+        assertFalse(RegistrationStep.YEAR in plan.questions)
+        assertEquals(3, plan.displayAnswers.academicYear)
+        assertEquals(6, requireNotNull(plan.completedProfile()).semester)
     }
 }

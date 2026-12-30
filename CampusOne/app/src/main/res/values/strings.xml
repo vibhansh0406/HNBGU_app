@@ -1501,6 +1501,11 @@
     <string name="registration_search_course">Search programmes</string>
     <string name="registration_no_courses">No matching programme</string>
     <string name="registration_no_courses_body">Try the subject or course abbreviation.</string>
+    <string name="registration_year_title">What’s your year?</string>
+    <string name="registration_year_subtitle">Choose your current academic year.</string>
+    <string name="registration_year_value">Year %1$d</string>
+    <string name="registration_year_semesters">Semesters %1$d and %2$d</string>
+    <string name="registration_year_label">Academic year</string>
     <string name="registration_semester_title">Which semester are you in?</string>
     <string name="registration_semester_subtitle">This helps us find your class schedule.</string>
     <string name="registration_semester_value">Semester %1$d</string>

@@ -1484,6 +1484,11 @@
     <string name="registration_search_course">पाठ्यक्रम खोजें</string>
     <string name="registration_no_courses">कोई मिलान नहीं मिला</string>
     <string name="registration_no_courses_body">विषय या पाठ्यक्रम का संक्षिप्त नाम खोजें।</string>
+    <string name="registration_year_title">आप किस वर्ष में हैं?</string>
+    <string name="registration_year_subtitle">अपना वर्तमान शैक्षणिक वर्ष चुनें।</string>
+    <string name="registration_year_value">वर्ष %1$d</string>
+    <string name="registration_year_semesters">सेमेस्टर %1$d और %2$d</string>
+    <string name="registration_year_label">शैक्षणिक वर्ष</string>
     <string name="registration_semester_title">आप किस सेमेस्टर में हैं?</string>
     <string name="registration_semester_subtitle">इससे आपकी कक्षा की समय-सारिणी ढूँढने में मदद मिलेगी।</string>
     <string name="registration_semester_value">सेमेस्टर %1$d</string>

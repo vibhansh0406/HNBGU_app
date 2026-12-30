@@ -11,13 +11,31 @@ data class RegistrationDraft(
     val campus: String = "",
     val courseId: String = "",
     val semester: Int = 0,
-    val section: String = ""
+    val section: String = "",
+    // Local navigation choice only. The persisted profile's semester remains
+    // the canonical academic scope; older drafts can infer year from semester.
+    val year: Int = 0
 ) {
+    val academicYear: Int
+        get() = if (year == 0) yearForSemester(semester) else year
+
+    val semesterOptions: List<Int>
+        get() = academicYear.takeIf { it in 1..4 }?.let { listOf(it * 2 - 1, it * 2) }.orEmpty()
+
+    fun selectYear(value: Int): RegistrationDraft {
+        if (value !in 1..4) return this
+        return copy(year = value, semester = semester.takeIf { yearForSemester(it) == value } ?: 0)
+    }
+
+    fun selectSemester(value: Int): RegistrationDraft =
+        if (value in semesterOptions) copy(year = academicYear, semester = value) else this
+
     fun valid(step: RegistrationStep): Boolean = when (step) {
         RegistrationStep.NAME -> name.trim().length in 1..100
         RegistrationStep.CAMPUS -> campus in HnbguAcademicCatalog.campuses
         RegistrationStep.COURSE -> HnbguAcademicCatalog.courses.any { it.first == courseId }
-        RegistrationStep.SEMESTER -> semester in 1..8
+        RegistrationStep.YEAR -> academicYear in 1..4
+        RegistrationStep.SEMESTER -> semester in semesterOptions
         RegistrationStep.SECTION -> section in setOf("A", "B", "C")
         RegistrationStep.REVIEW -> true
     }
@@ -27,7 +45,9 @@ data class RegistrationDraft(
         else copy(ownerUid = uid)
 }
 
-enum class RegistrationStep { NAME, CAMPUS, COURSE, SEMESTER, SECTION, REVIEW }
+enum class RegistrationStep { NAME, CAMPUS, COURSE, YEAR, SEMESTER, SECTION, REVIEW }
+
+fun yearForSemester(semester: Int): Int = if (semester in 1..8) (semester + 1) / 2 else 0
 
 val registrationQuestions = RegistrationStep.entries.filter { it != RegistrationStep.REVIEW }
 
@@ -56,7 +76,10 @@ data class RegistrationPlan(val profile: UserProfile, val draft: RegistrationDra
         if (profile.collegeName.isBlank() ||
             (!profile.onboardingCompleted && profile.collegeName !in HnbguAcademicCatalog.campuses)) add(RegistrationStep.CAMPUS)
         if (!hasCourse || knownCourseName.isBlank()) add(RegistrationStep.COURSE)
-        if ((!hasCourse && !profile.onboardingCompleted) || profile.semester !in 1..8) add(RegistrationStep.SEMESTER)
+        if ((!hasCourse && !profile.onboardingCompleted) || profile.semester !in 1..8) {
+            add(RegistrationStep.YEAR)
+            add(RegistrationStep.SEMESTER)
+        }
         if ((!hasCourse && !profile.onboardingCompleted) || profile.section !in setOf("A", "B", "C")) add(RegistrationStep.SECTION)
     }
 
@@ -65,6 +88,7 @@ data class RegistrationPlan(val profile: UserProfile, val draft: RegistrationDra
         campus = if (RegistrationStep.CAMPUS in questions) answers.campus else profile.collegeName,
         courseId = if (RegistrationStep.COURSE in questions) answers.courseId else profile.courseId,
         semester = if (RegistrationStep.SEMESTER in questions) answers.semester else profile.semester,
+        year = if (RegistrationStep.YEAR in questions) answers.year else yearForSemester(profile.semester),
         section = if (RegistrationStep.SECTION in questions) answers.section else profile.section
     )
 
