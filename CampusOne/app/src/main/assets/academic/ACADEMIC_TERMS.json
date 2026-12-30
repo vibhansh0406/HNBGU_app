@@ -1,0 +1,215 @@
+{
+  "schema_version": "1.0.0",
+  "generated_date": "2026-12-30",
+  "scope": "HNBGU Birla Campus & Chauras Campus (Srinagar Garhwal)",
+  "sessions": [
+    {
+      "session_id": "SESSION_2026_27",
+      "session_label": "2026-27",
+      "session_commencement_date": "2026-07-13",
+      "terms": [
+        {
+          "term_id": "2026_27_ODD",
+          "parity": "ODD",
+          "prospectus_start_date": "2026-07-16",
+          "prospectus_end_date": "2026-12-31",
+          "exam_form_window_prospectus": {
+            "start": "2026-09-01",
+            "end": "2026-09-30"
+          },
+          "exam_form_window_actual": {
+            "start": "2026-11-03",
+            "end": "2026-11-16",
+            "notes": "Excl. 1st Sem; 3rd Sem on hnbgu.samarth.edu.in, others on online.hnbgu.ac.in (Ref HNBGU/COE/2026/645)."
+          },
+          "actual_exam_overflow_date": "2027-01-05",
+          "ug_1st_sem_registration_extended_until": "2026-07-23",
+          "general_ug_pg_final_admission_date": "2026-09-28",
+          "winter_break": {
+            "start": "2027-01-01",
+            "end": "2027-01-16"
+          },
+          "evidence_ids": [
+            "E01",
+            "E05",
+            "E41",
+            "E42",
+            "E43"
+          ]
+        },
+        {
+          "term_id": "2026_27_EVEN",
+          "parity": "EVEN",
+          "prospectus_start_date": "2027-01-17",
+          "prospectus_end_date": "2027-06-01",
+          "exam_form_window_prospectus": {
+            "start": "2027-03-01",
+            "end": "2027-03-31"
+          },
+          "exam_form_window_actual": null,
+          "summer_break": {
+            "start": "2027-06-02",
+            "end": "2027-07-14"
+          },
+          "evidence_ids": [
+            "E01"
+          ]
+        }
+      ]
+    },
+    {
+      "session_id": "SESSION_2025_26",
+      "session_label": "2025-26 (Historical Reference)",
+      "session_commencement_date": "2025-07-14",
+      "terms": [
+        {
+          "term_id": "2025_26_ODD",
+          "parity": "ODD",
+          "prospectus_start_date": "2025-07-14",
+          "prospectus_end_date": "2025-12-31",
+          "actual_delayed_sem1_sem7_exams": {
+            "ug": "2026-01-20 to 2026-02-10",
+            "pg": "2026-01-23 to 2026-02-03"
+          },
+          "winter_break": {
+            "start": "2026-01-01",
+            "end": "2026-01-16"
+          },
+          "evidence_ids": [
+            "E39",
+            "E45"
+          ]
+        },
+        {
+          "term_id": "2025_26_EVEN",
+          "parity": "EVEN",
+          "prospectus_start_date": "2026-01-17",
+          "prospectus_end_date": "2026-06-01",
+          "actual_exam_start_date": "2026-05-05",
+          "summer_break": {
+            "start": "2026-06-02",
+            "end": "2026-07-15"
+          },
+          "evidence_ids": [
+            "E39",
+            "E44"
+          ]
+        }
+      ]
+    }
+  ],
+  "programme_calendar_exceptions": [
+    {
+      "programme_group": "B.Tech. 1st Semester (Chauras)",
+      "notice_uploaded": "2026-08-05",
+      "exact_start_date": null,
+      "status": "PARTIALLY_VERIFIED",
+      "notes": "Separate commencement notice published on academic-calendar page; inner PDF URL inaccessible.",
+      "evidence_ids": [
+        "E40"
+      ]
+    },
+    {
+      "programme_group": "B.Ed. & M.Ed. 1st Semester (Session 2026-28, Birla)",
+      "notice_uploaded": "2026-08-28",
+      "exact_start_date": null,
+      "status": "PARTIALLY_VERIFIED",
+      "notes": "Separate bilingual commencement notice; excluded from Circular-440 vacant-seat cutoff.",
+      "evidence_ids": [
+        "E40",
+        "E41"
+      ]
+    },
+    {
+      "programme_group": "B.Ed. & M.Ed. 4th Semester (Session 2025-27, Birla)",
+      "notice_uploaded": "2026-12-07",
+      "exact_start_date": null,
+      "status": "PARTIALLY_VERIFIED",
+      "notes": "Separate commencement notice published Dec 2026.",
+      "evidence_ids": [
+        "E40"
+      ]
+    },
+    {
+      "programme_group": "1st & 7th Semester NEP Cohorts",
+      "notice_uploaded": "2026-01-13",
+      "exact_start_date": null,
+      "status": "VERIFIED",
+      "notes": "In 2025-26, 1st/7th Sem NEP odd exams slipped into Jan-Feb, proving CampusOne must never advance all cohorts on one fixed calendar date.",
+      "evidence_ids": [
+        "E45"
+      ]
+    }
+  ],
+  "attendance_and_promotion_rules": {
+    "standard_attendance_min_pct": 75,
+    "dean_condonation_floor_pct": 65,
+    "bped_attendance_exception": {
+      "min_pct": 75,
+      "medical_condonation_range_pct": [
+        50,
+        64
+      ],
+      "hard_floor_pct": 50,
+      "evidence_ids": [
+        "E46"
+      ]
+    },
+    "odd_to_even_continuation": {
+      "rule": "Automatic academic continuation if student satisfied >=75% attendance (or Dean condonation >=65%) and was eligible/appeared in Odd Sem exam.",
+      "campusone_action": "CREATE_NEXT_TERM_ENROLLMENT_CANDIDATE (requires student confirmation of any changing common/SEC/AEC/VAC papers; never auto-certify official university promotion).",
+      "evidence_ids": [
+        "E01"
+      ]
+    },
+    "even_to_odd_year_promotion": {
+      "ug_rule": "Cumulative credits earned >= (Total prescribed credits up to current year - Credit load of any ONE semester). Continuing admission within 15 days of result declaration.",
+      "pg_rule": "75% attendance in Sem I and Sem II separately AND >=24 credits earned across Sem I+II combined to enter Sem III.",
+      "sem6_to_sem7_hons_research": "Requires >=7.5 CGPA (75%) after Sem 6 + >=2 permanent Ph.D. supervisors in department.",
+      "campusone_action": "QUEUE_PROGRESSION_PROMPT_AFTER_TERM_END (student self-confirms promoted/year-back/exit status; backend never assumes automatic promotion on July 16).",
+      "evidence_ids": [
+        "E01",
+        "E10"
+      ]
+    },
+    "backlogs_and_exams": {
+      "grace_marks_allowed": false,
+      "supplementary_exams_allowed": false,
+      "odd_backlog_clearing_cycle": "Nov-Dec Odd Semester exams only",
+      "even_backlog_clearing_cycle": "May-Jun Even Semester exams only",
+      "max_end_sem_attempts": 3,
+      "internal_sessional_improvement_allowed": false,
+      "evidence_ids": [
+        "E01"
+      ]
+    },
+    "max_duration_conflict": {
+      "fyup_entry_exit_pdf_years": 7,
+      "prospectus_rule_15_regular_years": "Duration + 2 years (6 yrs for 4-yr FYUP; Duration + 1 yr for B.Ed/B.P.Ed/M.Ed/M.P.Ed)",
+      "pg_2yr_max_years": 4,
+      "pg_1yr_max_years": 3,
+      "integrated_5yr_max_years": 8,
+      "status": "CONFLICTING",
+      "evidence_ids": [
+        "E01",
+        "E10"
+      ]
+    }
+  },
+  "backend_progression_job_design": {
+    "architecture_pattern": "Term-versioned student_term_enrollments + bounded checkpointed batch worker (Supabase PostgreSQL + lease table)",
+    "batch_size": 250,
+    "idempotency_key": "sha256(student_id + ':' + source_term_id + '->' + target_term_id)",
+    "concurrency_control": "Advisory lease lock (campusone_scheduler_leases) + SELECT ... FOR UPDATE SKIP LOCKED on due enrollments",
+    "retry_policy": {
+      "max_attempts": 5,
+      "backoff": "exponential_jitter_seconds(30, 120, 600, 1800, 3600)",
+      "dead_letter_table": "progression_job_dlq"
+    },
+    "immutability_invariants": [
+      "Never overwrite prior student_term_enrollments rows; mark old row status = COMPLETED or ARCHIVED.",
+      "Never delete or mutate historical attendance_records; attendance_records FK points to immutable term_offering_id + student_term_enrollment_id.",
+      "Never derive attendance by matching subject display strings."
+    ]
+  }
+}

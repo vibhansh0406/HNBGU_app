@@ -1,0 +1,303 @@
+{
+  "schema_version": "1.0.0",
+  "generated_date": "2026-12-30",
+  "test_cases": [
+    {
+      "case_id": "TC_01_VALID_BSC_LIFE_SCI",
+      "category": "DROPDOWN_COMBINATION",
+      "description": "Valid B.Sc. Life Science Sem 1 selection (Botany Major, Zoology Minor, Geology MD/ID; student studied PCB in 10+2).",
+      "input": {
+        "programme_id": "PROG_UG_BSC_FYUP",
+        "admission_group_id": "ADM_BSC_LIFE_SCIENCE",
+        "cohort_id": "COHORT_FYUP_2026_ONWARDS",
+        "semester": 1,
+        "class_12_subjects": [
+          "Physics",
+          "Chemistry",
+          "Biology"
+        ],
+        "major_discipline_id": "DISC_BOTANY",
+        "minor_discipline_id": "DISC_ZOOLOGY",
+        "md_id_discipline_id": "DISC_GEOLOGY"
+      },
+      "expected": {
+        "valid": true,
+        "errors": [],
+        "derived_teaching_campus": "CAMPUS_SHARED_BIRLA_CHAURAS"
+      },
+      "evidence_ids": [
+        "E01",
+        "E27",
+        "E30"
+      ]
+    },
+    {
+      "case_id": "TC_02_INVALID_MDID_10_PLUS_2_VIOLATION",
+      "category": "ELIGIBILITY_10_PLUS_2",
+      "description": "B.Sc. Life Science student who studied PCB in 10+2 attempts to pick Chemistry as MD/ID — MUST BE REJECTED.",
+      "input": {
+        "programme_id": "PROG_UG_BSC_FYUP",
+        "admission_group_id": "ADM_BSC_LIFE_SCIENCE",
+        "cohort_id": "COHORT_FYUP_2026_ONWARDS",
+        "semester": 1,
+        "class_12_subjects": [
+          "Physics",
+          "Chemistry",
+          "Biology"
+        ],
+        "major_discipline_id": "DISC_BOTANY",
+        "minor_discipline_id": "DISC_ZOOLOGY",
+        "md_id_discipline_id": "DISC_CHEMISTRY"
+      },
+      "expected": {
+        "valid": false,
+        "errors": [
+          "ERR_MDID_STUDIED_IN_10_PLUS_2"
+        ]
+      },
+      "evidence_ids": [
+        "E01"
+      ]
+    },
+    {
+      "case_id": "TC_03_INVALID_DUPLICATE_MAJOR_MINOR",
+      "category": "DROPDOWN_COMBINATION",
+      "description": "Student selects Botany as both Major and Minor — MUST BE REJECTED.",
+      "input": {
+        "programme_id": "PROG_UG_BSC_FYUP",
+        "admission_group_id": "ADM_BSC_LIFE_SCIENCE",
+        "cohort_id": "COHORT_FYUP_2026_ONWARDS",
+        "semester": 1,
+        "class_12_subjects": [
+          "Physics",
+          "Chemistry",
+          "Biology"
+        ],
+        "major_discipline_id": "DISC_BOTANY",
+        "minor_discipline_id": "DISC_BOTANY",
+        "md_id_discipline_id": "DISC_ANTHROPOLOGY"
+      },
+      "expected": {
+        "valid": false,
+        "errors": [
+          "ERR_DUPLICATE_DISCIPLINE"
+        ]
+      },
+      "evidence_ids": [
+        "E01"
+      ]
+    },
+    {
+      "case_id": "TC_04_INVALID_CROSS_CLUSTER_SCIENCE_ARTS",
+      "category": "DROPDOWN_COMBINATION",
+      "description": "B.Sc. student attempts Physics (Group 2) Major + History (Group 4) Minor — MUST BE REJECTED (Groups 1-3 cannot mix with Groups 4-5 for Major/Minor).",
+      "input": {
+        "programme_id": "PROG_UG_BSC_FYUP",
+        "admission_group_id": "ADM_BSC_MATHS",
+        "cohort_id": "COHORT_FYUP_2026_ONWARDS",
+        "semester": 1,
+        "class_12_subjects": [
+          "Physics",
+          "Chemistry",
+          "Mathematics"
+        ],
+        "major_discipline_id": "DISC_PHYSICS",
+        "minor_discipline_id": "DISC_HISTORY",
+        "md_id_discipline_id": "DISC_GEOLOGY"
+      },
+      "expected": {
+        "valid": false,
+        "errors": [
+          "ERR_CROSS_CLUSTER_MAJOR_MINOR"
+        ]
+      },
+      "evidence_ids": [
+        "E01"
+      ]
+    },
+    {
+      "case_id": "TC_05_VALID_BSC_MATHS_WITH_CS",
+      "category": "DROPDOWN_COMBINATION",
+      "description": "Valid B.Sc. Maths Group Sem 1 with Physics Major, Computer Science Minor (120 seats at Birla/Chauras), and Economics MD/ID (not studied in 10+2).",
+      "input": {
+        "programme_id": "PROG_UG_BSC_FYUP",
+        "admission_group_id": "ADM_BSC_MATHS",
+        "cohort_id": "COHORT_FYUP_2026_ONWARDS",
+        "semester": 1,
+        "class_12_subjects": [
+          "Physics",
+          "Chemistry",
+          "Mathematics"
+        ],
+        "major_discipline_id": "DISC_PHYSICS",
+        "minor_discipline_id": "DISC_COMPUTER_SCI",
+        "md_id_discipline_id": "DISC_ECONOMICS"
+      },
+      "expected": {
+        "valid": true,
+        "errors": []
+      },
+      "evidence_ids": [
+        "E01",
+        "E02"
+      ]
+    },
+    {
+      "case_id": "TC_06_INVALID_OUT_OF_SCOPE_CAMPUS_PROGRAMME",
+      "category": "CAMPUS_SCOPE_EXCLUSION",
+      "description": "User attempts to register for LL.B. or B.Sc. Home Science at Birla/Chauras — MUST BE REJECTED as unavailable at Birla/Chauras.",
+      "input": {
+        "requested_programme_name": "LL.B.",
+        "campus_id": "CAMPUS_BIRLA"
+      },
+      "expected": {
+        "valid": false,
+        "errors": [
+          "ERR_PROGRAMME_NOT_OFFERED_AT_BIRLA_CHAURAS"
+        ]
+      },
+      "evidence_ids": [
+        "E01"
+      ]
+    },
+    {
+      "case_id": "TC_07_FIXED_CURRICULUM_BPHARM_NO_SUBJECT_PICKER",
+      "category": "FIXED_CURRICULUM_DERIVATION",
+      "description": "B.Pharm. Sem 1 student at Chauras — UI must skip Major/Minor/MD-ID dropdowns and auto-derive compulsory PCI curriculum.",
+      "input": {
+        "programme_id": "PROG_UG_BPHARM",
+        "cohort_id": "COHORT_REGULATORY_STANDARD",
+        "semester": 1
+      },
+      "expected": {
+        "valid": true,
+        "show_major_minor_picker": false,
+        "auto_derive_compulsory_courses": true,
+        "teaching_campus": "CAMPUS_CHAURAS"
+      },
+      "evidence_ids": [
+        "E01",
+        "E16"
+      ]
+    },
+    {
+      "case_id": "TC_08_BCOM_SEM3_INTERNAL_MINOR_REQUIRED",
+      "category": "CONDITIONAL_CHOICE",
+      "description": "B.Com. student advancing to Sem 3 without picking Economics or Accounting & Finance Minor track — MUST PROMPT/REJECT until selected.",
+      "input": {
+        "programme_id": "PROG_UG_BCOM_FYUP",
+        "cohort_id": "COHORT_FYUP_2026_ONWARDS",
+        "semester": 3,
+        "bcom_minor_track": null
+      },
+      "expected": {
+        "valid": false,
+        "errors": [
+          "ERR_BCOM_MINOR_REQUIRED"
+        ]
+      },
+      "evidence_ids": [
+        "E36"
+      ]
+    },
+    {
+      "case_id": "TC_09_ATTENDANCE_MAPPING_MULTI_PAPER_DISCIPLINE",
+      "category": "ATTENDANCE_MAPPING",
+      "description": "B.Sc. Biotechnology Sem 1 student attends Biomolecules (3T+1P): attendance buckets must track Theory and Practical/Paper IDs separately and exclude unstudied disciplines (e.g., Zoology).",
+      "input": {
+        "student_term_enrollment_id": "STE_1001",
+        "selected_offering_ids": [
+          "CRS_BT_S1_DSC",
+          "CRS_BOT_S1_MDID",
+          "CRS_FYUP_VAC_ENV"
+        ],
+        "unselected_offering_id": "CRS_CHEM_S1_DSC"
+      },
+      "expected": {
+        "tracked_offering_count": 3,
+        "unselected_offering_counted_in_denominator": false,
+        "keyed_by_canonical_offering_id": true
+      },
+      "evidence_ids": [
+        "E33",
+        "E34"
+      ]
+    },
+    {
+      "case_id": "TC_10_PROGRESSION_SEM1_TO_SEM2_WITH_BACKLOG_ATTENDANCE_OK",
+      "category": "SEMESTER_PROGRESSION",
+      "description": "UG Sem 1 student had 78% attendance and appeared in Odd Sem exam (1 backlog) -> Eligible for Sem 2 continuation; Sem 1 attendance remains immutable.",
+      "input": {
+        "current_semester": 1,
+        "attendance_pct": 78.0,
+        "appeared_in_odd_exam": true,
+        "backlogs": 1
+      },
+      "expected": {
+        "eligible_for_next_term": true,
+        "target_semester": 2,
+        "prior_term_attendance_mutated": false,
+        "transition_idempotent": true
+      },
+      "evidence_ids": [
+        "E01"
+      ]
+    },
+    {
+      "case_id": "TC_11_PROGRESSION_SEM1_ATTENDANCE_SHORTFALL_BELOW_65",
+      "category": "SEMESTER_PROGRESSION",
+      "description": "UG Sem 1 student had 58% attendance (<65% Dean condonation floor) -> Barred from Sem 2 continuation; must re-register Sem 1 next session.",
+      "input": {
+        "current_semester": 1,
+        "attendance_pct": 58.0,
+        "dean_condonation_granted": false
+      },
+      "expected": {
+        "eligible_for_next_term": false,
+        "required_action": "RE_REGISTER_SEM_1_NEXT_SESSION"
+      },
+      "evidence_ids": [
+        "E01"
+      ]
+    },
+    {
+      "case_id": "TC_12_PROGRESSION_SEM6_TO_SEM7_HONS_RESEARCH_CGPA_CHECK",
+      "category": "SEMESTER_PROGRESSION",
+      "description": "FYUP Sem 6 student with 7.2 CGPA requests Honours with Research -> Rejected for Research track (needs >=7.5 CGPA); allowed standard Honours track.",
+      "input": {
+        "current_semester": 6,
+        "sem6_cgpa": 7.2,
+        "requested_yr4_track": "HONOURS_WITH_RESEARCH"
+      },
+      "expected": {
+        "valid": false,
+        "errors": [
+          "ERR_HONS_RESEARCH_INELIGIBLE"
+        ],
+        "fallback_allowed": "HONOURS_WITHOUT_RESEARCH"
+      },
+      "evidence_ids": [
+        "E01",
+        "E10"
+      ]
+    },
+    {
+      "case_id": "TC_13_IDEMPOTENT_RETRY_PROGRESSION_JOB",
+      "category": "BACKEND_IDEMPOTENCY",
+      "description": "Progression batch job retries same student_id + source_term_id -> target_term_id after transient timeout -> Must not create duplicate enrollment row.",
+      "input": {
+        "student_id": "STU_9001",
+        "source_term_id": "2026_27_ODD",
+        "target_term_id": "2026_27_EVEN",
+        "attempt_number": 2
+      },
+      "expected": {
+        "duplicate_enrollment_created": false,
+        "idempotency_key_matched": true
+      },
+      "evidence_ids": [
+        "E01"
+      ]
+    }
+  ]
+}
