@@ -244,6 +244,9 @@ jobs:
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261230040000_phase9_6_calendar_fingerprint.sql
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261230040000_phase9_6_calendar_fingerprint.sql
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/tests/phase9_6_calendar_fingerprint.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261230050000_phase10_2_edge_hydration.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261230050000_phase10_2_edge_hydration.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/tests/phase10_edge_hydration.sql
 
       - name: Verify Phase 10 attendance backfill batch retries and parity
         run: |
