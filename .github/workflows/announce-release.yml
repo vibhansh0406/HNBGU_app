@@ -133,20 +133,28 @@ jobs:
       - name: Require database credential
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
-          if [ -z "$SUPABASE_DB_URL" ]; then
-            echo "::error::SUPABASE_DB_URL secret is missing (same one supabase-migrate.yml uses)."
+          if [ -z "$SUPABASE_DB_URL" ] && { [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; }; then
+            echo "::error::Provide SUPABASE_DB_URL or both SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY."
             exit 1
           fi
 
-      - name: Install psql
+      - name: Install psql if needed
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq postgresql-client
+          if [ -n "$SUPABASE_DB_URL" ] && ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-client
+          fi
 
       - name: Announce to the app
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           CODE: ${{ steps.rel.outputs.code }}
           VNAME: ${{ steps.rel.outputs.name }}
           URL: ${{ steps.rel.outputs.url }}
@@ -155,10 +163,20 @@ jobs:
           DOWN: ${{ steps.rel.outputs.down }}
         run: |
           set -euo pipefail
-          # psql quotes :'var' safely, so release notes can never inject SQL.
-          psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 \
-            -v code="$CODE" -v vname="$VNAME" -v url="$URL" \
-            -v notes="$NOTES" -v minc="$MIN" -v down="$DOWN" <<'SQL'
+          USE_PSQL=false
+          if [ -n "$SUPABASE_DB_URL" ] && command -v psql >/dev/null 2>&1; then
+            if psql "$SUPABASE_DB_URL" -X -Atc "select 1" >/dev/null; then
+              USE_PSQL=true
+            else
+              echo "::warning::SUPABASE_DB_URL failed to connect; falling back to Supabase service_role RPC."
+            fi
+          fi
+
+          if [ "$USE_PSQL" = "true" ]; then
+            # psql quotes :'var' safely, so release notes can never inject SQL.
+            psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 \
+              -v code="$CODE" -v vname="$VNAME" -v url="$URL" \
+              -v notes="$NOTES" -v minc="$MIN" -v down="$DOWN" <<'SQL'
           select to_regprocedure('public.campusone_announce_release(integer,text,text,text,integer,boolean)') is not null as has_min \gset
           \if :has_min
             select public.campusone_announce_release(:code::integer, :'vname', :'url', :'notes', nullif(:'minc', '')::integer, :down::boolean);
@@ -171,3 +189,43 @@ jobs:
             select public.campusone_announce_release(:code::integer, :'vname', :'url', :'notes', :down::boolean);
           \endif
           SQL
+          else
+            test -n "$SUPABASE_URL" || { echo "::error::Missing SUPABASE_URL for service_role RPC fallback."; exit 1; }
+            test -n "$SUPABASE_SERVICE_ROLE_KEY" || { echo "::error::Missing SUPABASE_SERVICE_ROLE_KEY for service_role RPC fallback."; exit 1; }
+            PAYLOAD_FILE="$(mktemp)"
+            RESP_FILE="$(mktemp)"
+            trap 'rm -f "$PAYLOAD_FILE" "$RESP_FILE"' EXIT
+            python3 - <<'PY' > "$PAYLOAD_FILE"
+          import json, os
+          min_raw = os.environ.get("MIN", "").strip()
+          print(json.dumps({
+              "p_version_code": int(os.environ["CODE"]),
+              "p_version_name": os.environ["VNAME"],
+              "p_update_url": os.environ["URL"],
+              "p_notes": os.environ.get("NOTES", ""),
+              "p_min_supported": int(min_raw) if min_raw else None,
+              "p_allow_downgrade": os.environ.get("DOWN", "false").lower() == "true",
+          }))
+          PY
+            HTTP_CODE="$(curl -sS -o "$RESP_FILE" -w '%{http_code}' -X POST "${SUPABASE_URL%/}/rest/v1/rpc/campusone_announce_release" \
+              -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
+              -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
+              -H "Content-Type: application/json" \
+              --data-binary "@$PAYLOAD_FILE")"
+            echo "RPC HTTP status: $HTTP_CODE"
+            cat "$RESP_FILE"
+            echo ""
+            if [[ "$HTTP_CODE" -lt 200 || "$HTTP_CODE" -ge 300 ]]; then
+              echo "::error::campusone_announce_release RPC failed with HTTP $HTTP_CODE"
+              exit 1
+            fi
+            python3 - "$RESP_FILE" "$CODE" <<'PY'
+          import json, sys
+          data = json.load(open(sys.argv[1], encoding="utf-8"))
+          expected = int(sys.argv[2])
+          if not isinstance(data, dict) or data.get("ok") is not True or int(data.get("latest_version_code", -1)) != expected:
+              raise SystemExit(f"Unexpected RPC response: {data}")
+          print(f"PASS: announced versionCode={expected} (min_supported={data.get('min_supported_version_code')})")
+          PY
+          fi
+
