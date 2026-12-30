@@ -968,6 +968,13 @@ class SupabaseSyncRepository @Inject constructor(
     }
 
 
+    suspend fun uploadSyllabusTopics(items: List<Map<String, Any>>): Boolean {
+        if (!isSyncedEnabled() || items.isEmpty()) return false
+        val result = supabaseClient.from("syllabus_topics").upsert(items)
+        if (!result.isSuccess) logFailure("syllabus upsert", result.error)
+        return result.isSuccess
+    }
+
     suspend fun downloadSyllabusTopics(sectionKey: String): List<Map<String, Any>> {
         if (!isSyncedEnabled()) return emptyList()
         val result = supabaseClient.from("syllabus_topics")
@@ -1004,9 +1011,11 @@ class SupabaseSyncRepository @Inject constructor(
     // =========================================================================
     // CLUBS SYNC
     // =========================================================================
-    suspend fun uploadClubs(collegeId: String, clubs: List<Map<String, Any>>) {
-        if (!isSyncedEnabled() || clubs.isEmpty()) return
-        supabaseClient.from("clubs").upsert(clubs)
+    suspend fun uploadClubs(collegeId: String, clubs: List<Map<String, Any>>): Boolean {
+        if (!isSyncedEnabled() || clubs.isEmpty()) return false
+        val result = supabaseClient.from("clubs").upsert(clubs)
+        if (!result.isSuccess) logFailure("clubs upsert", result.error)
+        return result.isSuccess
     }
 
     suspend fun downloadClubs(collegeId: String): List<Map<String, Any>> {
@@ -1042,9 +1051,11 @@ class SupabaseSyncRepository @Inject constructor(
     // =========================================================================
     // LOST & FOUND SYNC
     // =========================================================================
-    suspend fun uploadLostFound(collegeId: String, items: List<Map<String, Any>>) {
-        if (!isSyncedEnabled() || items.isEmpty()) return
-        supabaseClient.from("lost_found_items").upsert(items)
+    suspend fun uploadLostFound(collegeId: String, items: List<Map<String, Any>>): Boolean {
+        if (!isSyncedEnabled() || items.isEmpty()) return false
+        val result = supabaseClient.from("lost_found_items").upsert(items)
+        if (!result.isSuccess) logFailure("lost_found_items upsert", result.error)
+        return result.isSuccess
     }
 
     suspend fun downloadLostFound(collegeId: String): List<Map<String, Any>> {
@@ -1088,34 +1099,11 @@ class SupabaseSyncRepository @Inject constructor(
         return result.data as? List<Map<String, Any>> ?: emptyList()
     }
 
-    suspend fun approveClubRemote(clubId: String): Boolean {
-        if (!isSyncedEnabled()) return false
-        val result = supabaseClient.from("clubs")
-            .eq("id", clubId)
-            .update(
-                mapOf(
-                    "is_approved" to true,
-                    "is_flagged" to false,
-                    "updated_at" to System.currentTimeMillis()
-                )
-            )
-        return result.isSuccess
-    }
+    suspend fun approveClubRemote(clubId: String): Boolean =
+        adminModerateContent("CLUB", clubId, "RESTORE")
 
-    suspend fun approveEventRemote(eventId: String): Boolean {
-        if (!isSyncedEnabled()) return false
-        val result = supabaseClient.from("campus_events")
-            .eq("id", eventId)
-            .update(
-                mapOf(
-                    "is_approved" to true,
-                    "is_flagged" to false,
-                    "report_count" to 0,
-                    "updated_at" to System.currentTimeMillis()
-                )
-            )
-        return result.isSuccess
-    }
+    suspend fun approveEventRemote(eventId: String): Boolean =
+        adminModerateContent("EVENT", eventId, "RESTORE")
 
     suspend fun uploadDirectorySuggestion(suggestion: Map<String, Any>): Boolean {
         if (!isSyncedEnabled()) return false
@@ -1192,9 +1180,11 @@ class SupabaseSyncRepository @Inject constructor(
     // =========================================================================
     // DIRECTORY SYNC
     // =========================================================================
-    suspend fun uploadDirectory(collegeId: String, contacts: List<Map<String, Any>>) {
-        if (!isSyncedEnabled() || contacts.isEmpty()) return
-        supabaseClient.from("directory_contacts").upsert(contacts)
+    suspend fun uploadDirectory(collegeId: String, contacts: List<Map<String, Any>>): Boolean {
+        if (!isSyncedEnabled() || contacts.isEmpty()) return false
+        val result = supabaseClient.from("directory_contacts").upsert(contacts)
+        if (!result.isSuccess) logFailure("directory_contacts upsert", result.error)
+        return result.isSuccess
     }
 
     suspend fun downloadDirectory(collegeId: String): List<Map<String, Any>> {

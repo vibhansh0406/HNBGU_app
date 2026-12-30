@@ -119,6 +119,11 @@ fun EventsAndClubsScreen(
             
             .padding(innerPadding)
         ) {
+            Column(Modifier.fillMaxSize()) {
+                TabRow(selectedTabIndex = selectedTab) {
+                    Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text(stringResource(R.string.adm_events_tab)) })
+                    Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text(stringResource(R.string.adm_clubs_tab)) })
+                }
             when (selectedTab) {
                 0 -> EventsList(
                     events = uiState.events.filter { it.isApproved && !it.isFlagged },
@@ -128,6 +133,7 @@ fun EventsAndClubsScreen(
                     clubs = uiState.clubs.filter { it.isApproved && !it.isFlagged },
                     onToggleFollow = { club, follow -> viewModel.toggleFollowClub(club.id, follow) }
                 )
+            }
             }
         }
     }

@@ -7,7 +7,7 @@ name: Announce release to app users
 # min_supported_version_code.
 on:
   workflow_run:
-    workflows: ["Publish CampusOne APK Release", "Publish 1.4.1 timetable PDF hotfix", "Publish 1.4.1 academic deletion hotfix"]
+    workflows: ["Publish CampusOne APK Release", "Publish 1.4.1 timetable PDF hotfix", "Publish 1.4.1 academic deletion hotfix", "Publish 1.4.1 shared content CRUD hotfix"]
     types: [completed]
   workflow_dispatch:
     inputs:
@@ -79,6 +79,9 @@ jobs:
               MIN="$CODE"
             elif [[ "$RUN_WORKFLOW" == "Publish 1.4.1 academic deletion hotfix" ]]; then
               [[ "$TAG" == "v1.4.1" && "$CODE" == "4004004" ]] || exit 1
+              MIN="$CODE"
+            elif [[ "$RUN_WORKFLOW" == "Publish 1.4.1 shared content CRUD hotfix" ]]; then
+              [[ "$TAG" == "v1.4.1" && "$CODE" == "4004005" ]] || exit 1
               MIN="$CODE"
             fi
           fi

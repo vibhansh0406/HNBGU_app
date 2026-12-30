@@ -3,6 +3,27 @@ package `in`.campusone.app.ui.screens.admin
 import `in`.campusone.app.ui.theme.C1Spacing
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.unit.dp
+import `in`.campusone.app.data.local.entity.ClubEntity
+import `in`.campusone.app.data.repository.AdminPermission
+import `in`.campusone.app.ui.components.C1TextField
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
@@ -24,7 +45,18 @@ fun AdminClubsScreen(
     viewModel: AdminViewModel,
     onBack: () -> Unit
 ) {
+    val canManage = uiState.can(AdminPermission.MANAGE_EVENTS)
+    var draft by remember { mutableStateOf<ClubEntity?>(null) }
+    var deleting by remember { mutableStateOf<ClubEntity?>(null) }
+    var saving by remember { mutableStateOf(false) }
     Scaffold(
+        floatingActionButton = {
+            if (canManage) FloatingActionButton(onClick = {
+                draft = ClubEntity(id = java.util.UUID.randomUUID().toString(), collegeId = uiState.collegeId,
+                    name = "", description = "", category = "OTHER", memberCount = 0, contactEmail = "",
+                    socialLink = "", adminUid = uiState.profile.uid, adminName = uiState.profile.name, isApproved = true)
+            }) { Icon(Icons.Default.Add, contentDescription = stringResource(R.string.adm_add_club)) }
+        },
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0)
     ) { padding ->
         StaffList(padding, uiState.clubs.size, uiState.remoteLoading) {
@@ -39,10 +71,59 @@ fun AdminClubsScreen(
                         if (club.description.isNotBlank()) {
                             Text(club.description, style = MaterialTheme.typography.bodyMedium)
                         }
-                        PublicationApproval(club.isApproved) { viewModel.approveClub(club.id) }
+                        if (canManage) {
+                            Row {
+                                PublicationApproval(club.isApproved) { viewModel.approveClub(club.id) }
+                                IconButton(onClick = { draft = club }) {
+                                    Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.adm_edit_club))
+                                }
+                                if (uiState.can(AdminPermission.MODERATE_REPORTS)) {
+                                    IconButton(onClick = { deleting = club }) {
+                                        Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.community_delete))
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
+    }
+
+    draft?.let { club ->
+        AlertDialog(
+            onDismissRequest = { if (!saving) draft = null },
+            title = { Text(stringResource(if (uiState.clubs.any { it.id == club.id }) R.string.adm_edit_club else R.string.adm_add_club)) },
+            text = {
+                Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                    C1TextField(value = club.name, onValueChange = { draft = club.copy(name = it) }, label = stringResource(R.string.adm_club_name), singleLine = true)
+                    C1TextField(value = club.category, onValueChange = { draft = club.copy(category = it) }, label = stringResource(R.string.adm_club_category), singleLine = true)
+                    C1TextField(value = club.description, onValueChange = { draft = club.copy(description = it) }, label = stringResource(R.string.campus_field_description), singleLine = false)
+                    C1TextField(value = club.contactEmail, onValueChange = { draft = club.copy(contactEmail = it) }, label = stringResource(R.string.adm_club_email), singleLine = true)
+                    C1TextField(value = club.socialLink, onValueChange = { draft = club.copy(socialLink = it) }, label = stringResource(R.string.adm_club_link), singleLine = true)
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !saving && club.name.isNotBlank() && club.category.isNotBlank(), onClick = {
+                    saving = true
+                    viewModel.saveClub(club.copy(name = club.name.trim(), category = club.category.trim().uppercase(),
+                        updatedAtMillis = System.currentTimeMillis())) { ok ->
+                        saving = false
+                        if (ok) draft = null
+                    }
+                }) { Text(stringResource(R.string.adm_club_save)) }
+            },
+            dismissButton = { TextButton(enabled = !saving, onClick = { draft = null }) { Text(stringResource(R.string.action_cancel)) } }
+        )
+    }
+    deleting?.let { club ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text(stringResource(R.string.community_delete)) },
+            text = { Text(stringResource(R.string.adm_club_delete_confirm, club.name)) },
+            confirmButton = { TextButton(onClick = { viewModel.deleteClub(club.id); deleting = null }) { Text(stringResource(R.string.community_delete)) } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.action_cancel)) } }
+        )
     }
 }

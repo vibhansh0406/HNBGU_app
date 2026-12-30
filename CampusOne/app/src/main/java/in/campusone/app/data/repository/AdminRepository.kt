@@ -771,6 +771,14 @@ class AdminRepository @Inject constructor(
     suspend fun upsertSyllabusTopics(items: List<SyllabusTopicEntity>) =
         studyDao.upsertSyllabusTopics(items)
 
+    suspend fun publishSyllabusTopicRemote(item: SyllabusTopicEntity): Boolean =
+        supabaseSync.uploadSyllabusTopics(listOf(mapOf(
+            "id" to item.id, "section_key" to item.sectionKey, "subject_id" to item.subjectId,
+            "subject_name" to item.subjectName, "unit_number" to item.unitNumber,
+            "unit_title" to item.unitTitle, "topic_title" to item.topicTitle,
+            "is_completed" to false, "updated_at" to item.updatedAtMillis
+        )))
+
     suspend fun deleteSyllabusTopic(id: String) =
         studyDao.deleteSyllabusTopic(id)
 
@@ -839,9 +847,21 @@ class AdminRepository @Inject constructor(
     suspend fun upsertClubs(items: List<ClubEntity>) =
         campusLifeDao.upsertClubs(items)
 
+    suspend fun publishClubRemote(item: ClubEntity): Boolean =
+        supabaseSync.uploadClubs(item.collegeId, listOf(mapOf(
+            "id" to item.id, "college_id" to item.collegeId, "name" to item.name,
+            "category" to item.category, "description" to item.description,
+            "logo_emoji_or_url" to item.logoEmojiOrUrl,
+            "member_count" to item.memberCount, "contact_email" to item.contactEmail,
+            "social_link" to item.socialLink, "admin_uid" to item.adminUid,
+            "admin_name" to item.adminName, "is_approved" to item.isApproved,
+            "is_flagged" to item.isFlagged, "updated_at" to item.updatedAtMillis
+        )))
+
     suspend fun approveClub(clubId: String): Boolean {
-        campusLifeDao.approveClubByCr(clubId)
-        return runCatching { supabaseSync.approveClubRemote(clubId) }.getOrDefault(false)
+        val ok = supabaseSync.approveClubRemote(clubId)
+        if (ok) campusLifeDao.approveClubByCr(clubId)
+        return ok
     }
 
     suspend fun deleteClub(clubId: String) =
@@ -863,6 +883,9 @@ class AdminRepository @Inject constructor(
             "id" to item.id,
             "college_id" to item.collegeId,
             "club_id" to item.clubId,
+            "club_name" to item.clubName,
+            "category" to item.category,
+            "event_date_formatted" to item.eventDateFormatted,
             "title" to item.title,
             "description" to item.description,
             "event_epoch_millis" to item.eventEpochMillis,
@@ -882,8 +905,9 @@ class AdminRepository @Inject constructor(
     }
 
     suspend fun approveEvent(eventId: String): Boolean {
-        campusLifeDao.approveEventByCr(eventId)
-        return runCatching { supabaseSync.approveEventRemote(eventId) }.getOrDefault(false)
+        val ok = supabaseSync.approveEventRemote(eventId)
+        if (ok) campusLifeDao.approveEventByCr(eventId)
+        return ok
     }
 
     suspend fun deleteEvent(eventId: String) =
@@ -898,14 +922,27 @@ class AdminRepository @Inject constructor(
     suspend fun upsertLostFound(items: List<LostFoundEntity>) =
         campusLifeDao.upsertLostFound(items)
 
-    suspend fun resolveLostFound(id: String) {
-        campusLifeDao.markLostFoundResolved(id)
-        runCatching { supabaseSync.updateLostFoundResolved(id) }
+    suspend fun publishLostFoundRemote(item: LostFoundEntity): Boolean =
+        supabaseSync.uploadLostFound(item.collegeId, listOf(mapOf(
+            "id" to item.id, "college_id" to item.collegeId, "type" to item.type,
+            "category" to item.category, "title" to item.itemTitle, "description" to item.description,
+            "location" to item.location, "poster_uid" to item.posterUid, "poster_name" to item.posterName,
+            "poster_phone" to item.preferredContactMethod.takeUnless { it.contains("@") }.orEmpty(),
+            "poster_email" to item.preferredContactMethod.takeIf { it.contains("@") }.orEmpty(),
+            "is_resolved" to item.isResolved, "is_hidden" to item.isHidden,
+            "created_at" to item.createdAtMillis, "updated_at" to System.currentTimeMillis()
+        )))
+
+    suspend fun resolveLostFound(id: String): Boolean {
+        val ok = supabaseSync.updateLostFoundResolved(id)
+        if (ok) campusLifeDao.markLostFoundResolved(id)
+        return ok
     }
 
-    suspend fun hideLostFound(id: String) {
-        campusLifeDao.hideLostFoundByCr(id)
-        runCatching { supabaseSync.adminModerateContent("LOST_FOUND", id, "HIDE") }
+    suspend fun hideLostFound(id: String): Boolean {
+        val ok = supabaseSync.adminModerateContent("LOST_FOUND", id, "HIDE")
+        if (ok) campusLifeDao.hideLostFoundByCr(id)
+        return ok
     }
 
     suspend fun deleteLostFound(id: String) =
@@ -921,6 +958,9 @@ class AdminRepository @Inject constructor(
     suspend fun deleteClubRemote(id: String): Boolean = supabaseSync.deleteClubRemote(id)
     suspend fun deleteEventRemote(id: String): Boolean = supabaseSync.deleteEventRemote(id)
     suspend fun deleteDirectoryContactRemote(id: String): Boolean = supabaseSync.deleteDirectoryContactRemote(id)
+    suspend fun deleteSharedContentRemote(targetType: String, id: String): TimetablePublishOutcome =
+        supabaseSync.deleteAcademicContent(targetType, id)
+
     suspend fun adminModerateContent(targetType: String, targetId: String, action: String): Boolean =
         supabaseSync.adminModerateContent(targetType, targetId, action)
 
@@ -934,6 +974,16 @@ class AdminRepository @Inject constructor(
 
     suspend fun upsertDirectory(items: List<DirectoryContactEntity>) =
         campusLifeDao.upsertDirectory(items)
+
+    suspend fun publishDirectoryRemote(item: DirectoryContactEntity): Boolean =
+        supabaseSync.uploadDirectory(item.collegeId, listOf(mapOf(
+            "id" to item.id, "college_id" to item.collegeId, "name" to item.name,
+            "category" to item.category, "department" to item.department,
+            "role" to item.designation, "designation" to item.designation,
+            "phone" to item.phone, "email" to item.email, "location" to item.officeLocation,
+            "office_hours" to item.officeHours,
+            "is_emergency_or_important" to item.isEmergencyOrImportant
+        )))
 
     suspend fun deleteDirectoryContacts(ids: List<String>) =
         campusLifeDao.deleteDirectoryContacts(ids)

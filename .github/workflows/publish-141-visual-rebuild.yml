@@ -1,4 +1,4 @@
-name: Publish 1.4.1 academic deletion hotfix
+name: Publish 1.4.1 shared content CRUD hotfix
 on:
   push:
     branches: [main]
@@ -7,9 +7,9 @@ permissions:
   contents: write
 jobs:
   publish:
-    if: github.event.before == '3d8c40e892a806622294164339b030b7b8b36ecd' && github.run_attempt == 1
+    if: github.event.before == '68b70157045726cd9ca5e374dfb502c2201007a3' && github.run_attempt == 1
     uses: ./.github/workflows/release.yml
     with:
       release_tag: 'v1.4.1'
-      version_code: '4004004'
+      version_code: '4004005'
     secrets: inherit
