@@ -15,7 +15,8 @@
 - [x] Confirmed paper IDs and student-entered subjects populate the attendance roster by enrolment. A timetable is returned only for reviewed mappings matching the active catalogue version, programme, cohort, term, semester, section and selected paper. Verified mappings still need staff review and import.
 - [x] Added an idempotent, bounded progression prompt for approved term windows. It leaves the current enrolment in place until the student confirms changes. No official promotion decision uses CampusOne attendance. No production scheduler or window is enabled.
 - [x] Tested the local enrolment RPC, duplicate retries, stale-write protection, Class 12 validation, read isolation, programme/section timetable filtering and a repeated progression batch with synthetic accounts.
-- [ ] Connect the owner-reviewed subject correction API to staff and student screens and finish the official progression and exit matrix. Verify cross-device attendance edits and clears, cloud backup restoration, and signed-in upgrades. The updated offline registration smoke still needs an emulator run.
+- [x] Students can submit a fallback subject for owner review from their confirmed enrolment, with evidence and a status. Approved mappings are recorded separately and never overwrite the source catalogue or past attendance.
+- [ ] Finish the owner review screen and the official progression and exit matrix. Verify cross-device attendance edits and clears, cloud backup restoration, and signed-in upgrades. The updated offline registration smoke still needs an emulator run.
 - [ ] Verify the final source with CI and an emulator, including account switching, signed-in installation and data retention. Verify role workflows, registration readback, notice delivery and bounded load against an isolated Supabase staging environment with synthetic accounts. No production deployment, version change or force update has been made.
 
 ## Verification and delivery order

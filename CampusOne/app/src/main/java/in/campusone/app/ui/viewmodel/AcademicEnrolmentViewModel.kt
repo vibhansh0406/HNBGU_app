@@ -25,6 +25,8 @@ data class AcademicEnrolmentUiState(
     val previousId: String? = null,
     val draft: AcademicEnrolmentDraft = AcademicEnrolmentDraft(),
     val progression: AcademicProgressionPrompt? = null,
+    val confirmedAnswers: AcademicEnrolmentAnswers? = null,
+    val corrections: Map<Int, String> = emptyMap(),
     val loading: Boolean = true,
     val saving: Boolean = false,
     val failed: Boolean = false,
@@ -57,6 +59,7 @@ class AcademicEnrolmentViewModel @Inject constructor(
                 _state.value = AcademicEnrolmentUiState(
                     owner = owner, data = data, previousId = current?.id,
                     draft = pending?.draft ?: AcademicEnrolmentDraft(answers = current?.answers ?: AcademicEnrolmentAnswers()),
+                    confirmedAnswers = current?.answers,
                     loading = false
                 )
                 if (current != null) {
@@ -69,6 +72,16 @@ class AcademicEnrolmentViewModel @Inject constructor(
                     }
                     if (_state.value.owner == owner && _state.value.previousId == current.id) {
                         _state.value = _state.value.copy(progression = prompt)
+                    }
+                    try {
+                        val statuses = repository.correctionStatuses(owner, current.id)
+                        if (_state.value.owner == owner && _state.value.previousId == current.id) {
+                            _state.value = _state.value.copy(corrections = statuses)
+                        }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        // The request path verifies the status again on submit.
                     }
                 }
             } catch (cancelled: CancellationException) {
@@ -100,12 +113,34 @@ class AcademicEnrolmentViewModel @Inject constructor(
                 repository.refreshAttendanceRoster(owner, sectionKey)
                 if (_state.value.owner == owner) {
                     savedState.remove<String>("academic_edit")
-                    _state.value = pending.copy(previousId = confirmed.id, saving = false, saved = true, progression = null)
+                    _state.value = pending.copy(
+                        previousId = confirmed.id, confirmedAnswers = confirmed.answers,
+                        corrections = if (pending.previousId == confirmed.id) pending.corrections else emptyMap(),
+                        saving = false, saved = true, progression = null
+                    )
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
                 if (_state.value.owner == owner) _state.value = pending.copy(saving = false, failed = true)
+            }
+        }
+    }
+
+    fun requestCorrection(owner: String, position: Int, evidence: String) {
+        val before = _state.value
+        val id = before.previousId ?: return
+        if (before.owner != owner || before.loading || before.saving ||
+            before.draft.answers != before.confirmedAnswers || evidence.trim().length !in 1..500) return
+        _state.value = before.copy(saving = true, failed = false)
+        viewModelScope.launch {
+            try {
+                val statuses = repository.requestCorrection(owner, id, position, evidence)
+                if (_state.value.owner == owner) _state.value = before.copy(corrections = statuses, failed = false)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (_state.value.owner == owner) _state.value = before.copy(failed = true)
             }
         }
     }

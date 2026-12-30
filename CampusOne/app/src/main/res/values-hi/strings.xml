@@ -1543,4 +1543,11 @@
     <string name="academic_progression_summary">जिस सत्र में आप पढ़ रहे हैं उसे चुनें। आपके पुराने रिकॉर्ड सुरक्षित रहेंगे।</string>
     <string name="academic_no_verified_time">कक्षा के समय की पुष्टि बाकी है</string>
     <string name="academic_review_next_term">अगले सत्र की समीक्षा करें</string>
+    <string name="academic_request_correction">%1$s की सूची समीक्षा का अनुरोध करें</string>
+    <string name="academic_correction_title">पाठ्यक्रम सूची में सुधार का अनुरोध</string>
+    <string name="academic_correction_evidence">पाठ्यक्रम का संदर्भ या सहायक विवरण</string>
+    <string name="academic_submit_correction">समीक्षा के लिए भेजें</string>
+    <string name="academic_correction_pending">समीक्षा बाकी है</string>
+    <string name="academic_correction_approved">सुधार स्वीकृत</string>
+    <string name="academic_correction_declined">सुधार अस्वीकृत</string>
 </resources>

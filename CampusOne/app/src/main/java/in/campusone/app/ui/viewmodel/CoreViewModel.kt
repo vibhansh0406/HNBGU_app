@@ -21,8 +21,11 @@ import `in`.campusone.app.domain.model.NoticeItem
 import `in`.campusone.app.domain.model.SubjectAttendanceSummary
 import `in`.campusone.app.domain.model.TimetableSlot
 import `in`.campusone.app.domain.model.RegistrationDraft
+import `in`.campusone.app.domain.model.HnbguAcademicCatalog
+import `in`.campusone.app.domain.model.yearForSemester
 import `in`.campusone.app.data.repository.AcademicEnrolmentRepository
 import `in`.campusone.app.domain.academic.AcademicRegistrationData
+import `in`.campusone.app.domain.academic.AcademicEnrolmentDraft
 import `in`.campusone.app.domain.model.RegistrationPlan
 import `in`.campusone.app.domain.model.hasCompletedRegistration
 import `in`.campusone.app.domain.model.UserProfile
@@ -344,7 +347,37 @@ class CoreViewModel @Inject constructor(
             syncAttendanceToCloud = local.syncAttendanceToCloud,
             selectedSubjectIds = local.selectedSubjectIds
         )
+        if (!resolved.onboardingCompleted && resolved.courseId.isBlank()) {
+            restoreConfirmedRegistration(uid)
+        }
         acceptProfile(resolved)
+    }
+
+    // Recover after an enrolment was saved but profile completion was interrupted.
+    private suspend fun restoreConfirmedRegistration(uid: String) {
+        val saved = try {
+            academicEnrolments.current(uid)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return
+        } ?: return
+        val campus = when (saved.answers.campusId) {
+            "CAMPUS_BIRLA" -> HnbguAcademicCatalog.campuses[0]
+            "CAMPUS_CHAURAS" -> HnbguAcademicCatalog.campuses[1]
+            else -> return
+        }
+        val localDraft = _registrationDraft.value?.takeIf { it.ownerUid == uid } ?: return
+        if (authManager.currentUserId() != uid) return
+        _registrationDraft.value = localDraft.copy(
+            campus = campus,
+            courseId = saved.answers.programmeId,
+            year = yearForSemester(saved.answers.semester),
+            semester = saved.answers.semester,
+            section = saved.answers.section,
+            academic = AcademicEnrolmentDraft(saved.id, saved.answers)
+        )
+        persistDraft()
     }
 
     private suspend fun acceptProfile(profile: UserProfile) {

@@ -31,6 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import `in`.campusone.app.R
 import `in`.campusone.app.ui.components.C1Button
 import `in`.campusone.app.ui.components.C1ErrorState
+import `in`.campusone.app.ui.components.C1TextField
 import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.theme.c1ScreenBackground
 import `in`.campusone.app.ui.viewmodel.AcademicEnrolmentViewModel
@@ -45,6 +46,8 @@ internal fun AcademicEnrolmentScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(owner) { viewModel.load(owner) }
     var review by rememberSaveable(owner) { mutableStateOf(false) }
+    var correctionPosition by rememberSaveable(owner) { mutableStateOf<Int?>(null) }
+    var evidence by rememberSaveable(owner) { mutableStateOf("") }
     BackHandler(state.saving) {}
     Column(Modifier.fillMaxSize().c1ScreenBackground(), horizontalAlignment = Alignment.CenterHorizontally) {
         FlagshipSubHeader(title = stringResource(R.string.academic_setup_title), onBack = { if (!state.saving) onBack() })
@@ -77,6 +80,25 @@ internal fun AcademicEnrolmentScreen(
                     }) { Text(stringResource(R.string.academic_review_next_term)) }
                 }
                 AcademicEnrolmentFields(data, state.draft.answers, !state.saving) { viewModel.edit(owner, it) }
+                val confirmed = state.confirmedAnswers
+                if (confirmed != null && confirmed == state.draft.answers) {
+                    confirmed.confirmedSubjects.forEachIndexed { index, subject ->
+                        val position = confirmed.offeringIds.size + index + 1
+                        val status = state.corrections[position]
+                        if (status == null) {
+                            TextButton(onClick = { evidence = ""; correctionPosition = position }, enabled = !state.saving) {
+                                Text(stringResource(R.string.academic_request_correction, subject))
+                            }
+                        } else {
+                            val statusLabel = when (status) {
+                                "APPROVED" -> R.string.academic_correction_approved
+                                "DECLINED" -> R.string.academic_correction_declined
+                                else -> R.string.academic_correction_pending
+                            }
+                            Text("$subject · ${stringResource(statusLabel)}", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
                 if (state.failed || state.saved) {
                     Text(
                         stringResource(if (state.failed) R.string.academic_save_failed else R.string.academic_saved),
@@ -92,6 +114,24 @@ internal fun AcademicEnrolmentScreen(
                     onClick = { review = true },
                     enabled = !state.saving && !state.saved && data.errors(state.draft.answers).isEmpty(),
                     loading = state.saving, fullWidth = true
+                )
+            }
+            correctionPosition?.let { position ->
+                AlertDialog(
+                    onDismissRequest = { correctionPosition = null },
+                    title = { Text(stringResource(R.string.academic_correction_title)) },
+                    text = { C1TextField(evidence, { evidence = it.take(500) }, stringResource(R.string.academic_correction_evidence), singleLine = false) },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            correctionPosition = null
+                            viewModel.requestCorrection(owner, position, evidence)
+                        }, enabled = evidence.isNotBlank() && !state.saving) {
+                            Text(stringResource(R.string.academic_submit_correction))
+                        }
+                    },
+                    dismissButton = { TextButton(onClick = { correctionPosition = null }) {
+                        Text(stringResource(R.string.action_cancel))
+                    } }
                 )
             }
             if (review) {

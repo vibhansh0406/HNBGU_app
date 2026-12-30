@@ -116,6 +116,32 @@ class AcademicEnrolmentRepository @Inject constructor(
         )
     }
 
+    suspend fun correctionStatuses(owner: String, enrolmentId: String): Map<Int, String> {
+        check(auth.currentUserId() == owner)
+        val response = client.from("academic_subject_corrections")
+            .select("position,status")
+            .eq("owner_id", owner)
+            .eq("enrolment_id", enrolmentId)
+            .execute()
+        if (!response.isSuccess) throw SyncHttpException(response.statusCode)
+        check(auth.currentUserId() == owner)
+        val rows = response.data as? List<*> ?: error("Unrecognized correction response")
+        return rows.associate { raw ->
+            val row = raw as? Map<*, *> ?: error("Invalid correction")
+            val position = (row["position"] as? Number)?.toInt() ?: error("Correction position is missing")
+            position to (row["status"] as? String ?: error("Correction status is missing"))
+        }
+    }
+
+    suspend fun requestCorrection(owner: String, enrolmentId: String, position: Int, evidence: String): Map<Int, String> {
+        check(auth.currentUserId() == owner && evidence.trim().length in 1..500)
+        val result = client.rpc("campusone_request_academic_subject_correction", mapOf(
+            "p_enrolment_id" to enrolmentId, "p_position" to position, "p_evidence_note" to evidence.trim()
+        ))
+        if (!result.isSuccess) throw SyncHttpException(result.statusCode)
+        return correctionStatuses(owner, enrolmentId).also { check(position in it) }
+    }
+
     /** Replace only the active roster. Historical marks and ordinary personal subjects remain in Room. */
     suspend fun refreshAttendanceRoster(owner: String, sectionKey: String) = rosterMutex.withLock {
         require(sectionKey.isNotBlank())

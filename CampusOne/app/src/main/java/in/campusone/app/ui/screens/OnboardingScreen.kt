@@ -318,7 +318,11 @@ fun OnboardingScreen(
                                     val chosen = draft.academicForScope().answers
                                     val labels = academicData.catalogue.disciplines.associate { it.id to it.name }
                                     val cohort = academicData.catalogue.cohorts.firstOrNull { it.id == chosen.cohortId }?.label
-                                    val details = listOfNotNull(cohort, labels[chosen.majorId], labels[chosen.minorId], labels[chosen.mdId])
+                                    val paperNames = academicData.catalogue.termOfferings(
+                                        chosen.programmeId, chosen.cohortId, chosen.semester
+                                    ).filter { it.id in chosen.offeringIds }.map { it.title }
+                                    val details = listOfNotNull(cohort, labels[chosen.majorId], labels[chosen.minorId], labels[chosen.mdId]) +
+                                        paperNames + chosen.confirmedSubjects
                                     HorizontalDivider()
                                     ReviewLine(stringResource(R.string.academic_setup_title), details.joinToString(" · "), !busy) {
                                         index = steps.indexOf(RegistrationStep.ACADEMICS)

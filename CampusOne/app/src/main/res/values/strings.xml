@@ -1560,4 +1560,11 @@
     <string name="academic_progression_summary">Choose the term you are actually studying. Your existing records are kept.</string>
     <string name="academic_no_verified_time">Class time unverified</string>
     <string name="academic_review_next_term">Review the next term</string>
+    <string name="academic_request_correction">Request catalogue review for %1$s</string>
+    <string name="academic_correction_title">Request a catalogue correction</string>
+    <string name="academic_correction_evidence">Syllabus reference or supporting details</string>
+    <string name="academic_submit_correction">Send for review</string>
+    <string name="academic_correction_pending">Review pending</string>
+    <string name="academic_correction_approved">Correction approved</string>
+    <string name="academic_correction_declined">Correction declined</string>
 </resources>
