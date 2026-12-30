@@ -128,6 +128,24 @@ class AttendanceCheckInTest {
     }
 
     @Test
+    fun `editing a legacy-backed occurrence keeps the legacy key and distinct class slots`() {
+        val slots = listOf(
+            slot("a", "math", "09:00", "10:00"),
+            slot("b", "math", "11:00", "12:00")
+        )
+        val legacy = log("math", thursday, "manual_123", AttendanceStatus.ABSENT)
+        val occurrences = AttendanceCheckIn.occurrencesOn(thursday, slots, emptySet(), listOf(legacy), at(thursday, 12))
+
+        val marks = occurrences.map { it.mark(AttendanceStatus.PRESENT) }
+
+        assertEquals(listOf("manual_123", "t1100"), marks.map { it.slotId })
+        assertEquals(legacy.id, AttendanceCheckIn.logId(marks.first().subjectId, marks.first().date, marks.first().slotId))
+        val editedLogs = marks.map { log(it.subjectId, it.date, it.slotId, it.status) }
+        val edited = AttendanceCheckIn.occurrencesOn(thursday, slots, emptySet(), editedLogs, at(thursday, 12))
+        assertEquals(listOf(AttendanceStatus.PRESENT, AttendanceStatus.PRESENT), edited.map { it.status })
+    }
+
+    @Test
     fun `occurrences only include slots for that weekday`() {
         val slots = listOf(
             slot("a", "math", "09:00", "10:00", day = 4),

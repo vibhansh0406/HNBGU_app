@@ -24,10 +24,15 @@ data class ClassOccurrence(
      * only for old one-per-day "manual" logs that were matched to this class.
      */
     val backingLogId: String?,
-    val hasEnded: Boolean
+    val hasEnded: Boolean,
+    /** Stored slot key when an older manual entry supplies this occurrence. */
+    val backingSlotKey: String? = null
 ) {
     val subjectId: String get() = slot.subjectId
     val logId: String get() = AttendanceCheckIn.logId(slot.subjectId, date, slotKey)
+
+    fun mark(status: AttendanceStatus): AttendanceMark =
+        AttendanceMark(subjectId, date, backingSlotKey ?: slotKey, status)
 }
 
 /** A single attendance write, used for batch updates. */
@@ -149,7 +154,8 @@ object AttendanceCheckIn {
                 slotKey = key,
                 status = backing?.status,
                 backingLogId = backing?.id,
-                hasEnded = hasEnded(date, slot, now)
+                hasEnded = hasEnded(date, slot, now),
+                backingSlotKey = backing?.slotId
             )
         }
     }

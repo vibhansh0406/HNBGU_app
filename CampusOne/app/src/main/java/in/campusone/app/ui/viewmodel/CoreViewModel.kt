@@ -27,7 +27,6 @@ import `in`.campusone.app.domain.model.UserProfile
 import `in`.campusone.app.domain.model.UserRole
 import `in`.campusone.app.domain.usecase.AttendanceCalculator
 import `in`.campusone.app.domain.usecase.AttendanceCheckIn
-import `in`.campusone.app.domain.usecase.AttendanceMark
 import `in`.campusone.app.domain.usecase.ClassOccurrence
 import `in`.campusone.app.domain.usecase.ClassStatusEngine
 import `in`.campusone.app.domain.usecase.AttendanceInsight
@@ -498,7 +497,7 @@ class CoreViewModel @Inject constructor(
 
     /**
      * Sets, switches or clears (status = null) the attendance of one class.
-     * Old one-per-day "manual" logs that backed this class are replaced by the exact slot log.
+     * A legacy manual entry keeps its record key when edited.
      */
     fun setOccurrenceStatus(occurrence: ClassOccurrence, status: AttendanceStatus?) {
         viewModelScope.launch { applyOccurrenceStatus(listOf(occurrence), status) }
@@ -519,12 +518,7 @@ class CoreViewModel @Inject constructor(
             repository.deleteAttendanceLogs(occurrences.mapNotNull { it.backingLogId })
             return
         }
-        val ownIds = occurrences.map { it.logId }.toSet()
-        val legacyIds = occurrences.mapNotNull { it.backingLogId }.filter { it !in ownIds }
-        repository.deleteAttendanceLogs(legacyIds)
-        repository.markAttendanceBatch(
-            occurrences.map { AttendanceMark(it.subjectId, it.date, it.slotKey, status) }
-        )
+        repository.markAttendanceBatch(occurrences.map { it.mark(status) })
     }
 
     /** Records a class that is not on the timetable (extra lecture, makeup). */
