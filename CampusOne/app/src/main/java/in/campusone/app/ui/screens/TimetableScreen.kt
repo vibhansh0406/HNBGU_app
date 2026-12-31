@@ -115,7 +115,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import `in`.campusone.app.R
-import `in`.campusone.app.data.local.entity.AcademicCalendarEventEntity
+import `in`.campusone.app.domain.model.AttendanceLogItem
+import `in`.campusone.app.domain.model.AttendanceStatus
+import `in`.campusone.app.domain.usecase.AttendanceCheckIn
+import `in`.campusone.app.domain.usecase.ClassOccurrence
 import `in`.campusone.app.domain.model.ClassStatus
 import `in`.campusone.app.domain.model.ClassStatusKind
 import `in`.campusone.app.domain.model.ClassStatusPublishOutcome
@@ -156,6 +159,10 @@ fun TimetableScreen(
         { _, _, _, _, _ -> ClassStatusPublishOutcome.FAILED },
     onStartClassStatusSync: () -> Unit = {},
     onStopClassStatusSync: () -> Unit = {},
+    calendar: CampusCalendar,
+    onSetStatus: ((ClassOccurrence, AttendanceStatus?) -> Unit)?,
+    requestedMonth: Long?,
+    consumeMonth: () -> Unit,
     requestedDay: Long? = null,
     consumeDay: () -> Unit = {},
     onDownloadNoticeAttachment: suspend (String) -> Result<ByteArray> = { Result.failure(IllegalStateException("PDF unavailable")) }
@@ -199,6 +206,17 @@ fun TimetableScreen(
     ).joinToString(" · ")
     val listState = rememberLazyListState()
     val pagePadding = C1Spacing.pagePadding(windowSize)
+    // External links must not restore a previously filtered month over the requested date.
+    var calendarSession by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(requestedMonth) {
+        if (requestedMonth != null) {
+            calendarSession++
+            dayOffset = (requestedMonth - today.toEpochDay()).toInt()
+            selectedTab = 2
+            listState.requestScrollToItem(0)
+            consumeMonth()
+        }
+    }
     LaunchedEffect(requestedDay) {
         if (requestedDay != null) {
             dayOffset = (requestedDay - today.toEpochDay()).coerceIn(0L, 6L).toInt()
@@ -212,7 +230,7 @@ fun TimetableScreen(
         FlagshipAppHeader(uiState.profile.collegeName, uiState.profile.name, uiState.avatarUrl,
             onOpenNotifications, onOpenProfile, collapsedTitle = stringResource(R.string.timetable_title))
         PageSwitch(listOf(stringResource(R.string.river_day), stringResource(R.string.river_week_view),
-            stringResource(R.string.river_month)), selectedTab, Modifier.widthIn(max = 920.dp).padding(horizontal = pagePadding)) {
+            stringResource(R.string.day_calendar)), selectedTab, Modifier.widthIn(max = 920.dp).padding(horizontal = pagePadding)) {
             listState.requestScrollToItem(0)
             selectedTab = it
         }
@@ -229,8 +247,9 @@ fun TimetableScreen(
                 contentPadding = PaddingValues(top = C1Spacing.lg, bottom = C1Spacing.xxxl),
                 verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
                 if (selectedTab == 2) {
-                    item("month") {
-                        AcademicCalendarMonthGrid(events = uiState.academicCalendarEvents,
+                    if (requestedMonth == null && requestedDay == null) item("month_$calendarSession") {
+                        AcademicCalendarMonthGrid(events = calendar.items,
+                            attendance = calendar.attendance, uiState = uiState, onSetStatus = onSetStatus,
                             scopeLabel = scopeLabel, selectedDay = selectedDate,
                             onDownloadNoticeAttachment = onDownloadNoticeAttachment,
                             onChooseDate = { dayOffset = (it.toEpochDay() - today.toEpochDay()).toInt() },
@@ -267,6 +286,13 @@ fun TimetableScreen(
                                     }
                                 }
                             }
+                        }
+                    }
+                    if (selectedTab == 0) item("calendar_link") {
+                        CalendarLink(calendar, selectedDate) {
+                            calendarSession++
+                            listState.requestScrollToItem(0)
+                            selectedTab = 2
                         }
                     }
                     if (uiState.isLoading && byDay.isEmpty()) {
@@ -409,7 +435,10 @@ private fun calendarTypeLabel(type: String): String = stringResource(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AcademicCalendarMonthGrid(
-    events: List<AcademicCalendarEventEntity>,
+    events: List<CalendarItem>,
+    attendance: Map<String, List<AttendanceLogItem>>,
+    uiState: CoreUiState,
+    onSetStatus: ((ClassOccurrence, AttendanceStatus?) -> Unit)?,
     scopeLabel: String,
     selectedDay: LocalDate,
     onChooseDate: (LocalDate) -> Unit,
@@ -432,23 +461,25 @@ private fun AcademicCalendarMonthGrid(
         initialPage = CALENDAR_BASE_PAGE + ChronoUnit.MONTHS.between(baseMonth, YearMonth.from(selectedDay)).toInt(),
         pageCount = { CALENDAR_PAGE_COUNT }
     )
-    var selectedDateText by rememberSaveable { mutableStateOf(selectedDay.toString()) }
+    val selectedDateText = selectedDay.toString()
     var activeTypesText by rememberSaveable { mutableStateOf("") }
     var selectedEventId by rememberSaveable { mutableStateOf<String?>(null) }
 
     val visibleMonth = baseMonth.plusMonths((pagerState.currentPage - CALENDAR_BASE_PAGE).toLong())
-    val selectedDate = remember(selectedDateText) {
-        runCatching { LocalDate.parse(selectedDateText) }.getOrNull()
+    val selectedDate = selectedDay
+    LaunchedEffect(selectedDay) {
+        val target = CALENDAR_BASE_PAGE + ChronoUnit.MONTHS.between(baseMonth, YearMonth.from(selectedDay)).toInt()
+        if (!pagerState.isScrollInProgress && target != pagerState.currentPage && target in 0 until CALENDAR_PAGE_COUNT) {
+            pagerState.scrollToPage(target)
+        }
     }
-
-    // Swiping to another month moves the selection into that month.
-    LaunchedEffect(selectedDateText) { selectedDate?.let(onChooseDate) }
-    LaunchedEffect(pagerState, today) {
+    val latestDay by androidx.compose.runtime.rememberUpdatedState(selectedDay)
+    LaunchedEffect(pagerState, today, baseMonth) {
         snapshotFlow { pagerState.settledPage }.collect { page ->
+            if (pagerState.isScrollInProgress) return@collect
             val month = baseMonth.plusMonths((page - CALENDAR_BASE_PAGE).toLong())
-            val selected = runCatching { LocalDate.parse(selectedDateText) }.getOrNull()
-            if (selected == null || YearMonth.from(selected) != month) {
-                selectedDateText = (if (month == currentMonth) today else month.atDay(1)).toString()
+            if (YearMonth.from(latestDay) != month) {
+                onChooseDate(if (month == currentMonth) today else month.atDay(1))
             }
         }
     }
@@ -502,7 +533,7 @@ private fun AcademicCalendarMonthGrid(
             if (visibleMonth != currentMonth || selectedDateText != today.toString()) {
                 TextButton(
                     onClick = {
-                        selectedDateText = today.toString()
+                        onChooseDate(today)
                         goToPage(CALENDAR_BASE_PAGE + ChronoUnit.MONTHS.between(baseMonth, currentMonth).toInt())
                     }
                 ) { Text(stringResource(R.string.cal_today), fontWeight = FontWeight.SemiBold) }
@@ -560,7 +591,7 @@ private fun AcademicCalendarMonthGrid(
                 val seven = maxWidth >= cell * 7
                 val columns = if (seven) 7 else (maxWidth / cell).toInt().coerceIn(1, 4)
                 val rows = if (seven) 6 else (31 + columns - 1) / columns
-                val height = if (seven) cell else maxOf(64.dp, 48.dp * scale)
+                val height = if (seven) maxOf(cell, 34.dp * scale) else maxOf(68.dp, 54.dp * scale)
                 Column {
                     if (seven) Row(Modifier.fillMaxWidth()) {
                         repeat(7) { day ->
@@ -576,10 +607,10 @@ private fun AcademicCalendarMonthGrid(
                         CalendarMonthPage(
                             month = baseMonth.plusMonths((page - CALENDAR_BASE_PAGE).toLong()),
                             today = today, columns = columns, rows = rows,
-                            selectedDateText = selectedDateText, byDate = byDate,
+                            selectedDateText = selectedDateText, byDate = byDate, attendance = attendance,
                             onSelect = { date ->
                                 haptics.tick()
-                                selectedDateText = date.toString()
+                                onChooseDate(date)
                             }
                         )
                     }
@@ -587,7 +618,7 @@ private fun AcademicCalendarMonthGrid(
             }
         }
         val agenda: @Composable () -> Unit = {
-            if (selectedDate != null) {
+            Column {
                 Row(Modifier.fillMaxWidth().heightIn(min = 52.dp)
                     .clip(C1Radius.md).background(MaterialTheme.colorScheme.primaryContainer)
                     .clickable(role = Role.Button) { onOpenDay(selectedDate) }
@@ -608,7 +639,9 @@ private fun AcademicCalendarMonthGrid(
                     .then(if (reducedMotion) Modifier else Modifier.animateContentSize(tween(C1Motion.normalMillis))),
                 verticalArrangement = Arrangement.spacedBy(C1Spacing.md)
             ) {
-                if (events.isEmpty()) {
+                if (uiState.isLoading) {
+                    C1SkeletonRows(rows = 3)
+                } else if (events.isEmpty() && attendance[selectedDateText].isNullOrEmpty() && uiState.allTimetableSlots.isEmpty()) {
                     C1EmptyState(
                         icon = Icons.Default.CalendarMonth,
                         title = stringResource(R.string.cal_empty_title),
@@ -616,34 +649,7 @@ private fun AcademicCalendarMonthGrid(
                         modifier = Modifier.fillMaxWidth().padding(vertical = C1Spacing.lg)
                     )
                 } else {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = C1Spacing.xs),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            selectedDate?.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", locale)).orEmpty(),
-                            modifier = Modifier.weight(1f),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                        if (selectedEvents.isNotEmpty()) {
-                            C1StatusChip(
-                                text = pluralStringResource(
-                                    R.plurals.cal_item_count, selectedEvents.size, selectedEvents.size
-                                ),
-                                tone = C1Tone.NEUTRAL
-                            )
-                        }
-                    }
-
-                    if (selectedEvents.isEmpty()) {
-                        Text(
-                            stringResource(R.string.cal_nothing_scheduled),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    } else {
+                    if (selectedEvents.isNotEmpty()) {
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = C1Radius.card,
@@ -661,6 +667,11 @@ private fun AcademicCalendarMonthGrid(
                         }
                     }
 
+                    CalendarClasses(uiState, selectedDate, today, attendance[selectedDateText].orEmpty(), onSetStatus)
+                    if (selectedEvents.isEmpty()) {
+                        Text(stringResource(R.string.cal_nothing_scheduled),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     if (upcoming.isNotEmpty()) {
                         Text(
                             stringResource(R.string.cal_up_next),
@@ -689,7 +700,7 @@ private fun AcademicCalendarMonthGrid(
                                             }.getOrNull()
                                             if (date != null) {
                                                 haptics.tick()
-                                                selectedDateText = date.toString()
+                                                onChooseDate(date)
                                                 selectedEventId = event.id
                                                 goToPage(
                                                     CALENDAR_BASE_PAGE + ChronoUnit.MONTHS
@@ -793,13 +804,54 @@ private fun AcademicCalendarMonthGrid(
 }
 
 @Composable
+private fun CalendarClasses(
+    state: CoreUiState, date: LocalDate, today: LocalDate, logs: List<AttendanceLogItem>,
+    onSetStatus: ((ClassOccurrence, AttendanceStatus?) -> Unit)?
+) {
+    val now by produceState(java.time.LocalDateTime.now(TIMETABLE_CAMPUS_ZONE), date) {
+        while (date == today) {
+            value = java.time.LocalDateTime.now(TIMETABLE_CAMPUS_ZONE)
+            delay(60_000)
+        }
+    }
+    // A recurring timetable is not evidence of classes in a previous term.
+    val editable = onSetStatus != null && date <= today &&
+        date >= today.minusDays(AttendanceCheckIn.WINDOW_DAYS.toLong())
+    val classes = remember(state.allTimetableSlots, state.profile.selectedSubjectIds, date, logs, now, editable) {
+        if (date < today && !editable) emptyList() else AttendanceCheckIn.occurrencesOn(
+            date, state.allTimetableSlots, state.profile.selectedSubjectIds.toSet(), logs, now)
+    }
+    val unmatched = logs.filter { log -> classes.none { it.backingLogId == log.id } }
+    if (classes.isEmpty() && unmatched.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+        Text(stringResource(if (editable || logs.isNotEmpty()) R.string.nav_attendance else R.string.day_schedule),
+            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        if (logs.isNotEmpty()) Text(attendanceSummaryText(logs), style = MaterialTheme.typography.bodyMedium)
+        classes.forEach { occurrence ->
+            if (editable && onSetStatus != null) {
+                ClassCheckInRow(occurrence, isOngoing(occurrence, now)) { onSetStatus(occurrence, it) }
+            } else {
+                Text("${occurrence.slot.startTime} · ${occurrence.slot.subjectName}")
+            }
+        }
+        unmatched.forEach { log ->
+            val name = state.subjectInsights.firstOrNull { it.summary.subjectId == log.subjectId }
+                ?.summary?.subjectName ?: state.allTimetableSlots.firstOrNull { it.subjectId == log.subjectId }
+                ?.subjectName ?: stringResource(R.string.att2_extra_class)
+            Text(listOfNotNull(name, slotTimeLabel(log.slotId), statusLabel(log.status)).joinToString(" · "))
+        }
+    }
+}
+
+@Composable
 private fun CalendarMonthPage(
     month: YearMonth,
     today: LocalDate,
     columns: Int,
     rows: Int,
     selectedDateText: String,
-    byDate: Map<String, List<AcademicCalendarEventEntity>>,
+    byDate: Map<String, List<CalendarItem>>,
+    attendance: Map<String, List<AttendanceLogItem>>,
     onSelect: (LocalDate) -> Unit
 ) {
     val leading = if (columns == 7) month.atDay(1).dayOfWeek.value - 1 else 0 // Monday-first
@@ -820,6 +872,7 @@ private fun CalendarMonthPage(
                             isToday = date == today,
                             isSelected = date.toString() == selectedDateText,
                             dayEvents = byDate[date.toString()].orEmpty(),
+                            logs = attendance[date.toString()].orEmpty(),
                             onClick = { onSelect(date) }
                         )
                     }
@@ -835,7 +888,8 @@ private fun CalendarDayCell(
     showWeekday: Boolean,
     isToday: Boolean,
     isSelected: Boolean,
-    dayEvents: List<AcademicCalendarEventEntity>,
+    dayEvents: List<CalendarItem>,
+    logs: List<AttendanceLogItem>,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -867,7 +921,8 @@ private fun CalendarDayCell(
     else pluralStringResource(R.plurals.cal_event_count, dayEvents.size, dayEvents.size)
     val todayLabel = if (isToday) stringResource(R.string.cal_today) else null
     val labels = types.map { calendarTypeLabel(it) }.joinToString(", ").ifBlank { null }
-    val description = listOfNotNull(dateLabel, eventsLabel, labels, todayLabel).joinToString(", ")
+    val logLabel = if (logs.isEmpty()) null else attendanceSummaryText(logs)
+    val description = listOfNotNull(dateLabel, eventsLabel, labels, todayLabel, logLabel).joinToString(", ")
 
     Box(
         modifier = modifier
@@ -903,12 +958,25 @@ private fun CalendarDayCell(
                     fontWeight = if (isSelected || isToday) FontWeight.SemiBold else FontWeight.Medium
                 )
             }
+            Row(Modifier.height(6.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (types.any { it != "HOLIDAY" }) {
+                    Box(Modifier.size(5.dp).background(calendarTypeColor(types.first { it != "HOLIDAY" }), CircleShape))
+                }
+                logs.map { it.status }.distinct().forEach { status ->
+                    val ink = when (status) {
+                        AttendanceStatus.PRESENT -> extendedColors.success
+                        AttendanceStatus.ABSENT -> MaterialTheme.colorScheme.error
+                        AttendanceStatus.CANCELLED -> MaterialTheme.colorScheme.outline
+                    }
+                    Box(Modifier.width(7.dp).height(4.dp).background(ink, CircleShape))
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun AcademicCalendarAgendaRow(event: AcademicCalendarEventEntity, onClick: () -> Unit) {
+private fun AcademicCalendarAgendaRow(event: CalendarItem, onClick: () -> Unit) {
     val type = calendarTypeOf(event.eventType)
     val accent = calendarTypeColor(type)
     val semesterText = event.semester?.let { stringResource(R.string.cal_semester, it) }
@@ -980,7 +1048,7 @@ private fun AcademicCalendarAgendaRow(event: AcademicCalendarEventEntity, onClic
 
 @Composable
 private fun AcademicCalendarUpcomingRow(
-    event: AcademicCalendarEventEntity,
+    event: CalendarItem,
     today: LocalDate,
     onClick: () -> Unit
 ) {

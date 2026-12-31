@@ -445,7 +445,7 @@
     <string name="att2_review">देखें</string>
     <string name="att2_hide">छिपाएं</string>
     <string name="att2_show">दिखाएं</string>
-    <string name="att2_day_holiday">छुट्टी</string>
+    <string name="att2_day_holiday">सभी रद्द</string>
     <string name="att2_day_all_present">सभी उपस्थित</string>
     <string name="att2_subjects_title">विषय</string>
     <string name="att2_subjects_hint">इतिहास देखने के लिए विषय पर टैप करें</string>
@@ -466,7 +466,7 @@
     <string name="att2_class_added">कक्षा जोड़ी गई</string>
     <string name="att2_target_unreachable">इस सेमेस्टर में अब 100% संभव नहीं है। कक्षाएँ जारी रखें।</string>
     <string name="att2_insights_title">विश्लेषण और योजना</string>
-    <string name="att2_insights_subtitle">पिछले 4 सप्ताह और अगर-तो</string>
+    <string name="att2_insights_subtitle">कैलेंडर और उपस्थिति का अनुमान</string>
     <string name="att2_rhythm_title">पिछले 4 सप्ताह</string>
     <string name="att2_legend_none">कोई रिकॉर्ड नहीं</string>
     <string name="att2_planner_title">अगर ऐसा हुआ तो</string>
@@ -510,7 +510,7 @@
     <string name="cal_type_deadline">अंतिम तिथियाँ</string>
     <string name="cal_type_holiday">छुट्टियाँ</string>
     <string name="cal_type_other">अन्य</string>
-    <string name="cal_nothing_scheduled">इस तारीख़ को कुछ निर्धारित नहीं है।</string>
+    <string name="cal_nothing_scheduled">इस तारीख के लिए कोई कार्यक्रम नहीं दिख रहा है।</string>
     <string name="cal_up_next">आगे आने वाली</string>
     <string name="cal_official">HNBGU आधिकारिक</string>
     <string name="cal_campus">कैम्पस</string>

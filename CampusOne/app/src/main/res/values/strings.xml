@@ -486,7 +486,7 @@
     <string name="att2_review">Review</string>
     <string name="att2_hide">Hide</string>
     <string name="att2_show">Show</string>
-    <string name="att2_day_holiday">Holiday</string>
+    <string name="att2_day_holiday">All cancelled</string>
     <string name="att2_day_all_present">All present</string>
     <string name="att2_subjects_title">Subjects</string>
     <string name="att2_subjects_hint">Tap a subject for its history</string>
@@ -507,7 +507,7 @@
     <string name="att2_class_added">Class added</string>
     <string name="att2_target_unreachable">100% is not possible this semester now. Keep attending.</string>
     <string name="att2_insights_title">Insights and planner</string>
-    <string name="att2_insights_subtitle">Last 4 weeks and what-if</string>
+    <string name="att2_insights_subtitle">Calendar and attendance forecast</string>
     <string name="att2_rhythm_title">Last 4 weeks</string>
     <string name="att2_legend_none">No record</string>
     <string name="att2_planner_title">What if</string>
@@ -551,7 +551,7 @@
     <string name="cal_type_deadline">Deadlines</string>
     <string name="cal_type_holiday">Holidays</string>
     <string name="cal_type_other">Other</string>
-    <string name="cal_nothing_scheduled">Nothing scheduled for this date.</string>
+    <string name="cal_nothing_scheduled">No events to show for this date.</string>
     <string name="cal_up_next">Up next</string>
     <string name="cal_official">HNBGU official</string>
     <string name="cal_campus">Campus</string>

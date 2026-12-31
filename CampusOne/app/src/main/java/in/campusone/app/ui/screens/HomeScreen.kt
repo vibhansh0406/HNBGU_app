@@ -72,6 +72,8 @@ fun HomeScreen(
     onStartClassStatusSync: () -> Unit = {},
     onStopClassStatusSync: () -> Unit = {},
     onOpenDay: (Long) -> Unit = { onOpenTimetable() },
+    calendar: CampusCalendar,
+    onOpenCalendar: (Long) -> Unit,
     onNightChange: ((Boolean) -> Unit)? = null
 ) {
     DisposableEffect(Unit) {
@@ -131,6 +133,7 @@ fun HomeScreen(
         DateRibbon(today, selected, today, Modifier.padding(horizontal = C1Spacing.sm, vertical = C1Spacing.sm)) {
             offset = (it.toEpochDay() - today.toEpochDay()).toInt()
         }
+        Box(Modifier.padding(horizontal = margin)) { CalendarLink(calendar, selected, onOpenCalendar) }
     }
     val register: @Composable () -> Unit = {
         val insight = uiState.overallInsight

@@ -118,12 +118,10 @@ import `in`.campusone.app.ui.theme.windowSize
 import `in`.campusone.app.ui.viewmodel.CoreUiState
 import `in`.campusone.app.ui.viewmodel.SubjectWithInsight
 import kotlinx.coroutines.delay
-import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
-import java.time.format.TextStyle
 import java.util.Locale
 
 private const val HISTORY_PICKER_DAYS = 14
@@ -149,6 +147,8 @@ fun AttendanceHubScreen(
     onUpdateLog: (AttendanceLogItem, AttendanceStatus) -> Unit,
     onDeleteLog: (AttendanceLogItem) -> Unit,
     onTargetPctChange: (Int) -> Unit,
+    calendar: CampusCalendar,
+    onOpenCalendar: (Long) -> Unit,
     onOpenNotifications: () -> Unit = {},
     onOpenProfile: () -> Unit = {},
     onAddExtraClassForNewSubject: (subjectName: String, date: LocalDate, status: AttendanceStatus) -> Unit = { _, _, _ -> }
@@ -231,6 +231,7 @@ fun AttendanceHubScreen(
             } else {
                 if (page == 2) item("reading") { RegisterReading(uiState.overallInsight, target) }
                 if (page == 0) {
+                    item("calendar") { CalendarLink(calendar, today, onOpenCalendar) }
                     item("today_title") {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
@@ -287,6 +288,8 @@ fun AttendanceHubScreen(
                                 if (catchUpOpen) {
                                     catchUp.groupBy { it.date }.forEach { (date, dayClasses) ->
                                         CatchUpDayCard(
+                                            holiday = calendar.byDate[date.toString()].orEmpty()
+                                                .firstOrNull { it.eventType == "HOLIDAY" }?.title,
                                             date = date,
                                             today = today,
                                             classes = dayClasses,
@@ -347,8 +350,9 @@ fun AttendanceHubScreen(
                         InsightsCard(
                             open = insightsOpen,
                             onToggle = { insightsOpen = !insightsOpen },
+                            calendar = calendar,
                             today = today,
-                            logs = uiState.attendanceWindowLogs,
+                            onOpenCalendar = onOpenCalendar,
                             insight = uiState.overallInsight,
                             target = target
                         )
@@ -687,6 +691,7 @@ private fun RegisterActions(
 
 @Composable
 private fun CatchUpDayCard(
+    holiday: String?,
     date: LocalDate,
     today: LocalDate,
     classes: List<ClassOccurrence>,
@@ -700,7 +705,7 @@ private fun CatchUpDayCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = dayLabel(date, today),
+                text = listOfNotNull(dayLabel(date, today), holiday).joinToString(" · "),
                 modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold
@@ -728,7 +733,7 @@ private fun CatchUpDayCard(
 }
 
 @Composable
-private fun ClassCheckInRow(
+internal fun ClassCheckInRow(
     occurrence: ClassOccurrence,
     ongoing: Boolean,
     onSet: (AttendanceStatus?) -> Unit
@@ -1098,7 +1103,8 @@ private fun InsightsCard(
     open: Boolean,
     onToggle: () -> Unit,
     today: LocalDate,
-    logs: List<AttendanceLogItem>,
+    calendar: CampusCalendar,
+    onOpenCalendar: (Long) -> Unit,
     insight: AttendanceInsight,
     target: Int
 ) {
@@ -1122,89 +1128,13 @@ private fun InsightsCard(
         }
         if (open) {
             Spacer(Modifier.height(C1Spacing.md))
-            RhythmGrid(today = today, logs = logs)
+            CalendarLink(calendar, today, onOpenCalendar)
             HorizontalDivider(
                 modifier = Modifier.padding(vertical = C1Spacing.lg),
                 color = MaterialTheme.colorScheme.outlineVariant
             )
             WhatIfPlanner(insight = insight, target = target)
         }
-    }
-}
-
-@Composable
-private fun RhythmGrid(today: LocalDate, logs: List<AttendanceLogItem>) {
-    val byDate = remember(logs) { logs.groupBy { it.dateIso } }
-    val firstMonday = remember(today) { today.with(DayOfWeek.MONDAY).minusWeeks(3) }
-    val weekdayNames = remember {
-        DayOfWeek.values().map { it.getDisplayName(TextStyle.NARROW, Locale.getDefault()) }
-    }
-    Text(
-        stringResource(R.string.att2_rhythm_title),
-        style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.SemiBold
-    )
-    Spacer(Modifier.height(C1Spacing.sm))
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        weekdayNames.forEach {
-            Text(
-                it,
-                modifier = Modifier.weight(1f),
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-    Spacer(Modifier.height(4.dp))
-    for (week in 0 until 4) {
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            for (day in 0 until 7) {
-                val date = firstMonday.plusDays((week * 7 + day).toLong())
-                val entries = byDate[date.toString()].orEmpty()
-                val future = date.isAfter(today)
-                val hasPresent = entries.any { it.status == AttendanceStatus.PRESENT }
-                val hasAbsent = entries.any { it.status == AttendanceStatus.ABSENT }
-                val (container, content) = when {
-                    future -> Color.Transparent to MaterialTheme.colorScheme.onSurfaceVariant
-                    hasAbsent -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
-                    hasPresent -> extendedColors.successContainer to extendedColors.onSuccessContainer
-                    else -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
-                }
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(36.dp)
-                        .clip(C1Radius.tile)
-                        .background(container),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (entries.isNotEmpty()) {
-                        Text(
-                            date.dayOfMonth.toString(),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = content
-                        )
-                    }
-                }
-            }
-        }
-        Spacer(Modifier.height(4.dp))
-    }
-    Spacer(Modifier.height(C1Spacing.xs))
-    Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.md), verticalAlignment = Alignment.CenterVertically) {
-        LegendDot(extendedColors.successContainer, stringResource(R.string.mark_present))
-        LegendDot(MaterialTheme.colorScheme.errorContainer, stringResource(R.string.mark_absent))
-        LegendDot(MaterialTheme.colorScheme.surfaceVariant, stringResource(R.string.att2_legend_none))
-    }
-}
-
-@Composable
-private fun LegendDot(color: Color, label: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Box(Modifier.size(10.dp).clip(CircleShape).background(color))
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -1346,7 +1276,7 @@ private fun statusColors(status: AttendanceStatus, selected: Boolean): Pair<Colo
 }
 
 @Composable
-private fun statusLabel(status: AttendanceStatus): String = stringResource(
+internal fun statusLabel(status: AttendanceStatus): String = stringResource(
     when (status) {
         AttendanceStatus.PRESENT -> R.string.mark_present
         AttendanceStatus.ABSENT -> R.string.mark_absent
@@ -1360,14 +1290,14 @@ private fun statusIcon(status: AttendanceStatus): ImageVector = when (status) {
     AttendanceStatus.CANCELLED -> Icons.Default.Remove
 }
 
-private fun isOngoing(occurrence: ClassOccurrence, now: LocalDateTime): Boolean {
+internal fun isOngoing(occurrence: ClassOccurrence, now: LocalDateTime): Boolean {
     if (occurrence.date != now.toLocalDate() || occurrence.hasEnded) return false
     val start = runCatching { LocalTime.parse(occurrence.slot.startTime.trim()) }.getOrNull() ?: return false
     return !now.toLocalTime().isBefore(start)
 }
 
 /** "t0900" -> "09:00"; null for extra and legacy logs that carry no class time. */
-private fun slotTimeLabel(slotId: String): String? {
+internal fun slotTimeLabel(slotId: String): String? {
     val match = Regex("^t(\\d{2})(\\d{2})").find(slotId) ?: return null
     return match.groupValues[1] + ":" + match.groupValues[2]
 }
