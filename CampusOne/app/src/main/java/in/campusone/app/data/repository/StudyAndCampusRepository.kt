@@ -1093,10 +1093,9 @@ class StudyAndCampusRepository @Inject constructor(
         campusLifeDao.upsertClubs(listOf(club))
     }
 
-    suspend fun updateClubPage(clubId: String, description: String, email: String, socialLink: String) {
-        campusLifeDao.updateClubDetails(clubId, description.trim(), email.trim(), socialLink.trim())
-        runCatching {
-            supabaseClient.from("clubs")
+    suspend fun updateClubPage(clubId: String, description: String, email: String, socialLink: String): Boolean {
+        val uid = authManager.currentUserId() ?: return false
+        val response = supabaseClient.from("clubs")
                 .eq("id", clubId)
                 .update(
                     mapOf(
@@ -1106,7 +1105,10 @@ class StudyAndCampusRepository @Inject constructor(
                         "updated_at" to System.currentTimeMillis()
                     )
                 )
-        }
+        val row = (response.data as? List<*>)?.singleOrNull() as? Map<*, *> ?: return false
+        if (!response.isSuccess || row["id"] != clubId || authManager.currentUserId() != uid) return false
+        campusLifeDao.updateClubDetails(clubId, description.trim(), email.trim(), socialLink.trim())
+        return true
     }
 
     suspend fun approveClub(clubId: String): Boolean {
@@ -1369,9 +1371,10 @@ class StudyAndCampusRepository @Inject constructor(
 
     suspend fun reportLostFound(id: String) = supabaseSync.submitContentReport("LOST_FOUND", id, "")
 
-    suspend fun hideLostFoundByCr(id: String) {
+    suspend fun hideLostFoundByCr(id: String): Boolean {
+        if (!supabaseSync.adminModerateContent("LOST_FOUND", id, "HIDE")) return false
         campusLifeDao.hideLostFoundByCr(id)
-        runCatching { supabaseSync.adminModerateContent("LOST_FOUND", id, "HIDE") }
+        return true
     }
 
     // Phase 3.3: Campus Directory, Suggestions & Map

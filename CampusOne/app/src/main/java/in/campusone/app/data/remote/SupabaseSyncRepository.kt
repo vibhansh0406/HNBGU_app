@@ -1210,6 +1210,21 @@ class SupabaseSyncRepository @Inject constructor(
         else TimetablePublishOutcome(false, payload?.get("error") as? String ?: "Deletion was rejected")
     }
 
+    suspend fun saveSectionSubject(subject: `in`.campusone.app.data.local.entity.SubjectEntity): Boolean {
+        if (!isSyncedEnabled() || subject.sectionKey.isBlank() || subject.subjectId.isBlank() ||
+            subject.subjectName.isBlank() || subject.subjectCode.isBlank() || subject.credits < 0) return false
+        val result = supabaseClient.from("subjects").upsert(mapOf(
+            "id" to subject.subjectId,
+            "section_key" to subject.sectionKey,
+            "subject_name" to subject.subjectName.trim(),
+            "subject_code" to subject.subjectCode.trim(),
+            "is_elective" to subject.isElective,
+            "credits" to subject.credits,
+            "updated_at" to System.currentTimeMillis()
+        ))
+        return result.confirmedRow(subject.subjectId)?.get("section_key") == subject.sectionKey
+    }
+
     suspend fun deleteSubjectRemote(id: String): Boolean =
         adminModerateContent("SUBJECT", id, "DELETE")
 

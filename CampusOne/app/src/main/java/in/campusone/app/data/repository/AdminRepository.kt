@@ -570,6 +570,16 @@ class AdminRepository @Inject constructor(
     fun observeSubjects(sectionKey: String): Flow<List<SubjectEntity>> =
         attendanceDao.observeAllSectionSubjects(sectionKey)
 
+    suspend fun saveSectionSubject(subject: SubjectEntity): Boolean {
+        if (!supabaseSync.saveSectionSubject(subject)) return false
+        attendanceDao.upsertSubjects(listOf(subject))
+        return true
+    }
+
+    fun subjectResult(saved: Boolean) = context.getString(
+        if (saved) R.string.academic_saved else R.string.campus_mutation_failed
+    )
+
     suspend fun upsertSubjects(subjects: List<SubjectEntity>) =
         attendanceDao.upsertSubjects(subjects)
 

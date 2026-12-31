@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -123,4 +126,18 @@ internal fun StaffPair(
             }
         }
     }
+}
+
+@Composable
+internal fun StaffCreateAction(label: String, onClick: () -> Unit) {
+    val compact = LocalConfiguration.current.screenWidthDp < 360 || LocalDensity.current.fontScale > 1.3f
+    ExtendedFloatingActionButton(
+        onClick = onClick,
+        expanded = !compact,
+        shape = C1Radius.lg,
+        containerColor = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
+        icon = { Icon(Icons.Default.Add, if (compact) label else null) },
+        text = { Text(label) }
+    )
 }

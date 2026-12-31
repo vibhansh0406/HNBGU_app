@@ -376,10 +376,17 @@ class AdminViewModel @Inject constructor(
     // =========================================================================
     // SUBJECTS
     // =========================================================================
-    fun saveSubject(subject: SubjectEntity) {
+    fun saveSubject(subject: SubjectEntity, onComplete: (Boolean) -> Unit = {}) {
         viewModelScope.launch {
-            repository.upsertSubjects(listOf(subject))
-            _messages.emit("Subject saved: ${subject.subjectName}")
+            val saved = try {
+                subject.sectionKey == _uiState.value.sectionKey && repository.saveSectionSubject(subject)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            }
+            onComplete(saved)
+            _messages.emit(repository.subjectResult(saved))
         }
     }
 
