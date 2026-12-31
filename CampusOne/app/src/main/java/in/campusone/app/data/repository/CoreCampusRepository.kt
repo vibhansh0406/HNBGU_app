@@ -321,7 +321,7 @@ class CoreCampusRepository @Inject constructor(
         // Subject-only additions are valid before a timetable is published.
         // Keep a failed subject fetch from clearing the last usable timetable.
         val catalog = supabaseClient.from("subjects")
-            .select("id,section_key,subject_name,subject_code,is_elective,credits")
+            .select("id,section_key,subject_name,subject_code,is_elective,credits,is_enrolled")
             .eq("section_key", sectionKey).execute()
         if (!catalog.isSuccess || catalog.data !is List<*>) {
             if (strict) throw SyncHttpException(catalog.statusCode)
@@ -329,9 +329,14 @@ class CoreCampusRepository @Inject constructor(
         }
         if (authManager.currentUserId() != profile.uid || prefs.userProfile.first().sectionKey != sectionKey) return false
         val existingSubjects = attendanceDao.observeAllSectionSubjects(sectionKey).first().associateBy { it.subjectId }
+        val inactiveIds = mutableSetOf<String>()
         val publishedSubjects = (catalog.data as List<*>).mapNotNull { value ->
             val row = value as? Map<*, *> ?: return@mapNotNull null
             val id = row["id"] as? String ?: return@mapNotNull null
+            if (row["is_enrolled"] == false && row["section_key"] == sectionKey) {
+                inactiveIds.add(id)
+                return@mapNotNull null
+            }
             val name = row["subject_name"] as? String ?: return@mapNotNull null
             if (id.isBlank() || name.isBlank() || row["section_key"] != sectionKey) return@mapNotNull null
             SubjectEntity(
@@ -348,7 +353,7 @@ class CoreCampusRepository @Inject constructor(
         timetableDao.replaceSectionTimetable(sectionKey, slots)
         val remainingSubjectIds = slots.map { it.subjectId }.toSet() + publishedSubjects.map { it.subjectId }
         // Attendance logs are independent of the subject table and remain intact.
-        (previousSubjectIds - remainingSubjectIds).forEach { attendanceDao.deleteSubject(it) }
+        ((previousSubjectIds + inactiveIds.intersect(existingSubjects.keys)) - remainingSubjectIds).forEach { attendanceDao.deleteSubject(it) }
         prefs.updateSyncTimestamps(timetableSync = System.currentTimeMillis())
 
         val derivedSubjects = slots

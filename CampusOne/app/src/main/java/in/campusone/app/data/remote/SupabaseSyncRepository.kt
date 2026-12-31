@@ -1224,6 +1224,7 @@ class SupabaseSyncRepository @Inject constructor(
             "subject_code" to subject.subjectCode.trim(),
             "is_elective" to subject.isElective,
             "credits" to subject.credits,
+            "is_enrolled" to true,
             "updated_at" to System.currentTimeMillis()
         ))
         return result.confirmedRow(subject.subjectId)?.get("section_key") == subject.sectionKey
