@@ -1106,26 +1106,34 @@ class SupabaseSyncRepository @Inject constructor(
         return result.data as? List<Map<String, Any>> ?: emptyList()
     }
 
+    private fun SupabaseResponse.confirmedRow(id: String): Map<*, *>? {
+        if (!isSuccess) return null
+        val row = (data as? List<*>)?.singleOrNull() as? Map<*, *> ?: return null
+        return row.takeIf { it["id"] == id }
+    }
+
     suspend fun updateLostFoundResolved(id: String): Boolean {
         if (!isSyncedEnabled()) return false
         val result = supabaseClient.from("lost_found_items")
             .eq("id", id)
             .update(mapOf("is_resolved" to true, "updated_at" to System.currentTimeMillis()))
-        return result.isSuccess
+        return result.confirmedRow(id)?.get("is_resolved") == true
     }
 
     suspend fun uploadLostFoundContactRequest(request: Map<String, Any>): Boolean {
         if (!isSyncedEnabled()) return false
-        val result = supabaseClient.from("lost_found_contact_requests").upsert(request)
-        return result.isSuccess
+        val id = request["id"] as? String ?: return false
+        val result = supabaseClient.from("lost_found_contact_requests").insert(request)
+        return result.confirmedRow(id)?.get("status") == "PENDING"
     }
 
-    suspend fun updateLostFoundContactRequest(id: String, values: Map<String, Any>): Boolean {
-        if (!isSyncedEnabled()) return false
-        val result = supabaseClient.from("lost_found_contact_requests")
+    suspend fun updateLostFoundContactRequest(id: String, status: String): Map<*, *>? {
+        if (!isSyncedEnabled()) return null
+        return supabaseClient.from("lost_found_contact_requests")
             .eq("id", id)
-            .update(values)
-        return result.isSuccess
+            .eq("status", "PENDING")
+            .update(mapOf("status" to status))
+            .confirmedRow(id)?.takeIf { it["status"] == status }
     }
 
     suspend fun downloadLostFoundContactRequests(): List<Map<String, Any>> {
@@ -1145,16 +1153,17 @@ class SupabaseSyncRepository @Inject constructor(
 
     suspend fun uploadDirectorySuggestion(suggestion: Map<String, Any>): Boolean {
         if (!isSyncedEnabled()) return false
-        val result = supabaseClient.from("directory_suggestions").upsert(suggestion)
-        return result.isSuccess
+        val result = supabaseClient.from("directory_suggestions").insert(suggestion)
+        return result.confirmedRow(suggestion["id"] as? String ?: return false)?.get("status") == "PENDING"
     }
 
     suspend fun updateDirectorySuggestion(id: String, values: Map<String, Any>): Boolean {
         if (!isSyncedEnabled()) return false
         val result = supabaseClient.from("directory_suggestions")
             .eq("id", id)
+            .eq("status", "PENDING")
             .update(values)
-        return result.isSuccess
+        return result.confirmedRow(id)?.get("status") == values["status"]
     }
 
     suspend fun deleteLostFound(itemId: String): Boolean =

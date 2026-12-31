@@ -307,9 +307,7 @@ class StudyAndCampusRepository @Inject constructor(
                         dateFormatted = local?.dateFormatted ?: "Posted recently",
                         posterUid = row["poster_uid"] as? String ?: "",
                         posterName = row["poster_name"] as? String ?: "Campus member",
-                        preferredContactMethod = (row["poster_phone"] as? String).orEmpty()
-                            .ifBlank { (row["poster_email"] as? String).orEmpty() }
-                            .ifBlank { local?.preferredContactMethod.orEmpty() },
+                        preferredContactMethod = "",
                         status = if (resolved) "RESOLVED" else "OPEN",
                         isResolved = resolved,
                         isArchived = local?.isArchived ?: false,
@@ -1225,7 +1223,7 @@ class StudyAndCampusRepository @Inject constructor(
         val verifiedUid = authManager.currentUserId()
             ?: throw IllegalStateException("Sign in before posting a Lost & Found item")
         val now = System.currentTimeMillis()
-        val itemId = "lf_$now"
+        val itemId = "lf_${java.util.UUID.randomUUID()}"
         val title = itemTitle.trim()
         val details = description.trim()
         val place = location.trim()
@@ -1280,7 +1278,7 @@ class StudyAndCampusRepository @Inject constructor(
             dateFormatted = "Just now",
             posterUid = verifiedUid,
             posterName = posterName,
-            preferredContactMethod = contact,
+            preferredContactMethod = "",
             status = "OPEN",
             isResolved = false,
             isArchived = false,
@@ -1310,8 +1308,8 @@ class StudyAndCampusRepository @Inject constructor(
             revealedContactInfo = null,
             createdAtMillis = now
         )
-        campusLifeDao.upsertContactRequest(req)
-        supabaseSync.uploadLostFoundContactRequest(
+        require(verifiedUid != item.posterUid && message.isNotBlank())
+        check(supabaseSync.uploadLostFoundContactRequest(
             mapOf(
                 "id" to req.id,
                 "item_id" to req.itemId,
@@ -1324,36 +1322,34 @@ class StudyAndCampusRepository @Inject constructor(
                 "status" to "PENDING",
                 "created_at" to now
             )
-        )
+        ))
+        check(authManager.currentUserId() == verifiedUid)
+        campusLifeDao.upsertContactRequest(req)
     }
 
     suspend fun respondToContactRequest(
         request: LostFoundContactRequestEntity,
         accept: Boolean
-    ) {
+    ): Boolean {
+        val uid = authManager.currentUserId() ?: return false
+        if (uid != request.posterUid) return false
         val status = if (accept) "ACCEPTED" else "IGNORED"
-        val contactToShare = if (accept) {
-            campusLifeDao.getLostFoundById(request.itemId)?.preferredContactMethod
-                ?: "Verified via CampusOne"
-        } else {
-            null
-        }
-        campusLifeDao.updateContactRequestStatus(request.id, status, contactToShare)
-        val values = mutableMapOf<String, Any>("status" to status)
-        contactToShare?.let { values["revealed_contact_info"] = it }
-        supabaseSync.updateLostFoundContactRequest(request.id, values)
+        val row = supabaseSync.updateLostFoundContactRequest(request.id, status) ?: return false
+        if (authManager.currentUserId() != uid) return false
+        val contact = row["revealed_contact_info"] as? String
+        if (accept && contact.isNullOrBlank()) return false
+        campusLifeDao.updateContactRequestStatus(request.id, status, null)
+        return true
     }
 
-    suspend fun markLostFoundResolved(id: String) {
+    suspend fun markLostFoundResolved(id: String): Boolean {
+        val uid = authManager.currentUserId() ?: return false
+        if (!supabaseSync.updateLostFoundResolved(id) || uid != authManager.currentUserId()) return false
         campusLifeDao.markLostFoundResolved(id)
-        runCatching {
-            supabaseClient.from("lost_found_items")
-                .eq("id", id)
-                .update(mapOf("is_resolved" to true, "updated_at" to System.currentTimeMillis()))
-        }
+        return true
     }
 
-    suspend fun reportLostFound(id: String) = campusLifeDao.reportLostFoundAbuse(id)
+    suspend fun reportLostFound(id: String) = supabaseSync.submitContentReport("LOST_FOUND", id, "")
 
     suspend fun hideLostFoundByCr(id: String) {
         campusLifeDao.hideLostFoundByCr(id)
@@ -1377,11 +1373,24 @@ class StudyAndCampusRepository @Inject constructor(
         suggesterUid: String,
         suggesterName: String,
         proposedChange: String
-    ) {
+    ): Boolean {
         val now = System.currentTimeMillis()
-        val id = "sug_$now"
+        val id = "sug_${java.util.UUID.randomUUID()}"
         val change = proposedChange.trim()
-        val verifiedUid = authManager.currentUserId() ?: suggesterUid
+        val verifiedUid = authManager.currentUserId() ?: return false
+        if (verifiedUid != suggesterUid || change.isBlank()) return false
+        if (!supabaseSync.uploadDirectorySuggestion(
+            mapOf(
+                "id" to id,
+                "college_id" to collegeId,
+                "field" to contactId,
+                "current_value" to contactName,
+                "suggested_value" to change,
+                "submitted_by" to verifiedUid,
+                "status" to "PENDING",
+                "created_at" to now
+            )
+        ) || authManager.currentUserId() != verifiedUid) return false
         campusLifeDao.insertDirectorySuggestion(
             DirectorySuggestionEntity(
                 id = id,
@@ -1394,24 +1403,14 @@ class StudyAndCampusRepository @Inject constructor(
                 status = "PENDING"
             )
         )
-        supabaseSync.uploadDirectorySuggestion(
-            mapOf(
-                "id" to id,
-                "college_id" to collegeId,
-                "field" to contactId,
-                "current_value" to contactName,
-                "suggested_value" to change,
-                "submitted_by" to verifiedUid,
-                "status" to "PENDING",
-                "created_at" to now
-            )
-        )
+        return true
     }
 
-    suspend fun resolveDirectorySuggestion(id: String, approve: Boolean) {
+    suspend fun resolveDirectorySuggestion(id: String, approve: Boolean): Boolean {
         val status = if (approve) "APPROVED" else "REJECTED"
+        if (!supabaseSync.updateDirectorySuggestion(id, mapOf("status" to status))) return false
         campusLifeDao.updateDirectorySuggestionStatus(id, status)
-        supabaseSync.updateDirectorySuggestion(id, mapOf("status" to status))
+        return true
     }
 
     private fun Map<String, Any>.textOrNull(key: String): String? =

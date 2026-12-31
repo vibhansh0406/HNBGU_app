@@ -601,8 +601,14 @@ fun FlagshipLostAndFoundScreen(
         .filter { type == "ALL" || it.type == type }
         .filter { query.isBlank() || it.itemTitle.contains(query, true) || it.description.contains(query, true) || it.location.contains(query, true) }
         .sortedByDescending { it.createdAtMillis }
+    val saving by viewModel.savingCampusAction.collectAsStateWithLifecycle()
+    val failed by viewModel.campusActionFailed.collectAsStateWithLifecycle()
+    val openIds = uiState.lostFoundItems.asSequence()
+        .filter { !it.isResolved && !it.isHidden && !it.isArchived && it.posterUid == uiState.profile.uid }
+        .map { it.id }.toHashSet()
+    val mine = uiState.contactRequests.filter { it.requesterUid == uiState.profile.uid }.associateBy { it.itemId }
     val pendingClaims = uiState.contactRequests.filter { request ->
-        request.status == "PENDING" && uiState.lostFoundItems.any { it.id == request.itemId && it.posterUid == uiState.profile.uid }
+        request.status == "PENDING" && request.itemId in openIds
     }
     val filtered = query.isNotBlank() || type != "ALL" || targetId != null
     CampusList(
@@ -660,7 +666,7 @@ fun FlagshipLostAndFoundScreen(
                 }
             }
         }
-        item { C1SectionHeader(stringResource(R.string.campus_section_reported_items), subtitle = stringResource(R.string.campus_open_reports_count, visible.size)) }
+        item { C1SectionHeader(stringResource(R.string.campus_section_reported_items), subtitle = stringResource(R.string.campus_open_reports_count, visible.count { !it.isResolved })) }
         if (visible.isEmpty()) {
             item {
                 C1EmptyState(
@@ -674,35 +680,35 @@ fun FlagshipLostAndFoundScreen(
             }
         }
         items(visible, key = { it.id }) { item ->
-            FlagshipLostFoundCard(item, isOwner = item.posterUid == uiState.profile.uid, onClaim = { claimItem = item }, onResolve = { viewModel.resolveLostFound(item.id) }, onReport = { viewModel.reportLostFound(item.id) })
+            FlagshipLostFoundCard(item, claim = mine[item.id], isOwner = item.posterUid == uiState.profile.uid, onClaim = { claimItem = item }, onResolve = { viewModel.resolveLostFound(item.id) }, onReport = { viewModel.reportLostFound(item.id) })
         }
     }
     if (showAdd) {
-        FlagshipLostFoundReportDialog(onDismiss = { showAdd = false }) { itemType, category, title, description, location, contact ->
-            viewModel.addLostFound(itemType, category, title, description, location, contact)
-            showAdd = false
+        FlagshipLostFoundReportDialog(saving, failed, onDismiss = { if (!saving) showAdd = false }) { itemType, category, title, description, location, contact ->
+            viewModel.addLostFound(itemType, category, title, description, location, contact) { showAdd = false }
         }
     }
     claimItem?.let { item ->
         var message by remember(item.id) { mutableStateOf("") }
         AlertDialog(
-            onDismissRequest = { claimItem = null },
+            onDismissRequest = { if (!saving) claimItem = null },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
                     C1SectionHeader(stringResource(R.string.campus_verify_claim_title, item.itemTitle))
                     Text(stringResource(R.string.campus_verify_claim_body), style = MaterialTheme.typography.bodyMedium, color = CampusPageMuted)
                     OutlinedTextField(value = message, onValueChange = { message = it }, label = { Text(stringResource(R.string.campus_field_verification_message)) }, minLines = 3)
+                    CampusSaveFeedback(saving, failed)
                 }
             },
-            confirmButton = { TextButton(enabled = message.isNotBlank(), onClick = { viewModel.sendClaimRequest(item, message.trim()); claimItem = null }) { Text(stringResource(R.string.campus_send_request)) } },
-            dismissButton = { TextButton(onClick = { claimItem = null }) { Text(stringResource(R.string.action_cancel)) } }
+            confirmButton = { TextButton(enabled = !saving && message.isNotBlank(), onClick = { viewModel.sendClaimRequest(item, message.trim()) { claimItem = null } }) { Text(stringResource(R.string.campus_send_request)) } },
+            dismissButton = { TextButton(onClick = { if (!saving) claimItem = null }) { Text(stringResource(R.string.action_cancel)) } }
         )
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FlagshipLostFoundCard(item: LostFoundEntity, isOwner: Boolean, onClaim: () -> Unit, onResolve: () -> Unit, onReport: () -> Unit) {
+private fun FlagshipLostFoundCard(item: LostFoundEntity, claim: `in`.campusone.app.data.local.entity.LostFoundContactRequestEntity?, isOwner: Boolean, onClaim: () -> Unit, onResolve: () -> Unit, onReport: () -> Unit) {
     FlagshipCard {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
             FlagshipPill(stringResource(if (item.type == "FOUND") R.string.campus_badge_found_upper else R.string.campus_badge_lost_upper), if (item.type == "FOUND") CampusPageGreenSoft else CampusPageOchre, if (item.type == "FOUND") CampusPageGreen else extendedColors.warning)
@@ -731,10 +737,15 @@ private fun FlagshipLostFoundCard(item: LostFoundEntity, isOwner: Boolean, onCla
         } else {
             Spacer(Modifier.height(C1Spacing.sm))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm), verticalArrangement = Arrangement.spacedBy(C1Spacing.xs)) {
-                if (!isOwner) {
-                    FlagshipPrimaryButton(stringResource(R.string.campus_claim_with_verification), onClaim)
-                } else {
-                    FlagshipPrimaryButton(stringResource(R.string.campus_mark_resolved), onResolve)
+                when {
+                    isOwner -> FlagshipPrimaryButton(stringResource(R.string.campus_mark_resolved), onResolve)
+                    claim?.status == "PENDING" -> FlagshipPill(stringResource(R.string.lf_pending), CampusPageBlue, extendedColors.info)
+                    claim?.status == "IGNORED" -> Text(stringResource(R.string.lf_ignored), color = CampusPageMuted)
+                    claim?.status == "ACCEPTED" -> Column {
+                        Text(stringResource(R.string.lf_approved), style = MaterialTheme.typography.labelLarge, color = CampusPageGreen)
+                        SelectionContainer { Text(claim.revealedContactInfo.orEmpty(), color = CampusPageInk) }
+                    }
+                    else -> FlagshipPrimaryButton(stringResource(R.string.campus_claim_with_verification), onClaim)
                 }
                 TextButton(onClick = onReport, modifier = Modifier.heightIn(min = C1Height.touch)) {
                     Text(stringResource(R.string.community_report))
@@ -746,6 +757,8 @@ private fun FlagshipLostFoundCard(item: LostFoundEntity, isOwner: Boolean, onCla
 
 @Composable
 private fun FlagshipLostFoundReportDialog(
+    saving: Boolean,
+    failed: Boolean,
     onDismiss: () -> Unit,
     onSubmit: (String, String, String, String, String, String) -> Unit
 ) {
@@ -772,9 +785,10 @@ private fun FlagshipLostFoundReportDialog(
                 OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text(stringResource(R.string.campus_field_description)) }, minLines = 2)
                 OutlinedTextField(value = location, onValueChange = { location = it }, label = { Text(stringResource(R.string.campus_field_last_seen)) }, singleLine = true)
                 OutlinedTextField(value = contact, onValueChange = { contact = it }, label = { Text(stringResource(R.string.campus_field_preferred_contact)) }, singleLine = true)
+                CampusSaveFeedback(saving, failed)
             }
         },
-        confirmButton = { TextButton(enabled = title.isNotBlank() && location.isNotBlank() && contact.isNotBlank(), onClick = { onSubmit(type, category.uppercase(Locale.ROOT), title.trim(), description.trim(), location.trim(), contact.trim()) }) { Text(stringResource(R.string.campus_submit_report)) } },
+        confirmButton = { TextButton(enabled = !saving && description.isNotBlank() && title.isNotBlank() && location.isNotBlank() && contact.isNotBlank(), onClick = { onSubmit(type, category.uppercase(Locale.ROOT), title.trim(), description.trim(), location.trim(), contact.trim()) }) { Text(stringResource(R.string.campus_submit_report)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } }
     )
 }
@@ -880,18 +894,21 @@ fun FlagshipCampusDirectoryScreen(
         }
     }
     correction?.let { contact ->
+        val saving by viewModel.savingCampusAction.collectAsStateWithLifecycle()
+        val failed by viewModel.campusActionFailed.collectAsStateWithLifecycle()
         var value by remember(contact.id) { mutableStateOf("") }
         AlertDialog(
-            onDismissRequest = { correction = null },
+            onDismissRequest = { if (!saving) correction = null },
             title = { Text(stringResource(R.string.campus_suggest_correction_title)) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
                     Text(stringResource(R.string.campus_correction_for, contact.name), style = MaterialTheme.typography.bodyMedium, color = CampusPageMuted)
                     OutlinedTextField(value = value, onValueChange = { value = it }, label = { Text(stringResource(R.string.campus_field_proposed_update)) }, minLines = 3)
+                    CampusSaveFeedback(saving, failed)
                 }
             },
-            confirmButton = { TextButton(enabled = value.isNotBlank(), onClick = { viewModel.submitDirectoryCorrection(contact.id, contact.name, value.trim()); correction = null }) { Text(stringResource(R.string.campus_submit)) } },
-            dismissButton = { TextButton(onClick = { correction = null }) { Text(stringResource(R.string.action_cancel)) } }
+            confirmButton = { TextButton(enabled = !saving && value.isNotBlank(), onClick = { viewModel.submitDirectoryCorrection(contact.id, contact.name, value.trim()) { correction = null } }) { Text(stringResource(R.string.campus_submit)) } },
+            dismissButton = { TextButton(onClick = { if (!saving) correction = null }) { Text(stringResource(R.string.action_cancel)) } }
         )
     }
 }
@@ -952,5 +969,17 @@ private fun ContactAction(
         Icon(icon, null, tint = CampusPageGreen, modifier = Modifier.size(20.dp))
         Text(value, style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
             color = CampusPageGreen, fontWeight = FontWeight.Medium)
+    }
+}
+
+@Composable
+private fun CampusSaveFeedback(saving: Boolean, failed: Boolean) {
+    if (saving) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+            CircularProgressIndicator(Modifier.size(20.dp))
+            Text(stringResource(R.string.lf_saving), style = MaterialTheme.typography.bodyMedium)
+        }
+    } else if (failed) {
+        Text(stringResource(R.string.campus_mutation_failed), color = MaterialTheme.colorScheme.error)
     }
 }

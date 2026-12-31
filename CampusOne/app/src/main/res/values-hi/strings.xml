@@ -1507,4 +1507,13 @@
     <string name="registration_save_failed">आपकी जानकारी सुरक्षित है। इंटरनेट से जुड़ें और फिर सहेजें।</string>
     <string name="registration_restore_failed">आपका प्रोफ़ाइल वापस नहीं मिल सका</string>
     <string name="registration_restore_failed_body">इंटरनेट कनेक्शन जाँचें और फिर कोशिश करें। हम आपके सहेजे हुए प्रोफ़ाइल की जगह नया प्रोफ़ाइल नहीं बनाएँगे।</string>
+    <string name="lf_posted">पोस्ट प्रकाशित हुई</string>
+    <string name="lf_sent">अनुरोध भेजा गया</string>
+    <string name="lf_shared">संपर्क साझा किया गया</string>
+    <string name="lf_ignored">अनुरोध अस्वीकार हुआ</string>
+    <string name="lf_pending">मंज़ूरी बाकी है</string>
+    <string name="lf_approved">पोस्ट करने वाले ने संपर्क साझा किया</string>
+    <string name="lf_saving">सहेज रहे हैं…</string>
+    <string name="directory_sent">सुधार समीक्षा के लिए भेजा गया</string>
+    <string name="directory_review_saved">समीक्षा सहेजी गई</string>
 </resources>
