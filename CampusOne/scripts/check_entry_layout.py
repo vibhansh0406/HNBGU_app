@@ -115,21 +115,6 @@ def tap_tag(tag):
     raise AssertionError(f"Missing enabled control {tag}")
 
 
-def wait_for_field(tag, value=None):
-    for _ in range(8):
-        time.sleep(0.4)
-        try:
-            for node in tree_snapshot().iter("node"):
-                if (node.get("package") == APP
-                        and node.get("resource-id", "").split("/")[-1] == tag
-                        and node.get("focused") == "true"
-                        and (value is None or node.get("text") == value)):
-                    return
-        except (ET.ParseError, ValueError, subprocess.CalledProcessError):
-            pass
-    raise AssertionError(f"Field {tag} did not accept input {value!r}")
-
-
 def wait_for_caption(caption):
     for _ in range(8):
         time.sleep(0.7)
@@ -255,13 +240,15 @@ def check_local_draft(edition):
                 shell("input", "tap", str(x), str(y))
                 time.sleep(0.18)
 
-        tap_tag("registration_name")
-        # Wait for LatinIME to attach and become visible before tapping soft keys.
-        for _ in range(10):
-            time.sleep(0.3)
-            if "mInputShown=true" in shell("dumpsys", "input_method"):
-                break
-        time.sleep(0.5)
+        def focus_text_field(tag):
+            tap_tag(tag)
+            for _ in range(10):
+                time.sleep(0.3)
+                if "mInputShown=true" in shell("dumpsys", "input_method"):
+                    return
+            raise AssertionError(f"Keyboard did not open for {tag}")
+
+        focus_text_field("registration_name")
         type_via_soft_keyboard("Campus Test")
         time.sleep(0.4)
         wait_for_caption("Campus Test")
@@ -281,14 +268,9 @@ def check_local_draft(edition):
         tap_tag("registration_campus_1")
         tap_tag("registration_continue")
         wait_for_caption(label("en", "registration_course_title"))
-        tap_tag("registration_course_search")
-        wait_for_field("registration_course_search")
-        query = ""
-        # Compose may restart the input connection when search results recompose.
-        for character in "pharm":
-            shell("input", "text", character)
-            query += character
-            wait_for_field("registration_course_search", query)
+        focus_text_field("registration_course_search")
+        type_via_soft_keyboard("pharm")
+        wait_for_caption("pharm")
         if "mInputShown=true" in shell("dumpsys", "input_method"):
             shell("input", "keyevent", "KEYCODE_BACK")
         tap_tag("registration_course_PROG_UG_BPHARM")
