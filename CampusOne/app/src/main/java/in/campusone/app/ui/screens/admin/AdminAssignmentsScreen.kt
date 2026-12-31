@@ -57,7 +57,7 @@ fun AdminAssignmentsScreen(
     onBack: () -> Unit
 ) {
     var showDialog by rememberSaveable { mutableStateOf(false) }
-    var editingAssignment by rememberSaveable { mutableStateOf<AssignmentEntity?>(null) }
+    var editingAssignmentId by rememberSaveable { mutableStateOf<String?>(null) }
     var subjectTag by rememberSaveable { mutableStateOf("") }
     var title by rememberSaveable { mutableStateOf("") }
     var description by rememberSaveable { mutableStateOf("") }
@@ -78,7 +78,7 @@ fun AdminAssignmentsScreen(
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         floatingActionButton = {
             androidx.compose.material3.FloatingActionButton(onClick = {
-                editingAssignment = null
+                editingAssignmentId = null
                 subjectTag = ""
                 title = ""
                 description = ""
@@ -96,7 +96,7 @@ fun AdminAssignmentsScreen(
                 StaffRecord(
                     modifier = Modifier.fillMaxWidth(),
                     onClick = {
-                        editingAssignment = assignment
+                        editingAssignmentId = assignment.id
                         subjectTag = assignment.subjectTag
                         title = assignment.title
                         description = assignment.description
@@ -125,7 +125,7 @@ fun AdminAssignmentsScreen(
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                             IconButton(onClick = {
-                                editingAssignment = assignment
+                                editingAssignmentId = assignment.id
                                 subjectTag = assignment.subjectTag
                                 title = assignment.title
                                 description = assignment.description
@@ -167,7 +167,7 @@ fun AdminAssignmentsScreen(
             onSave = {
                 val now = System.currentTimeMillis()
                 val assignment = AssignmentEntity(
-                    id = editingAssignment?.id ?: "assign_$now",
+                    id = editingAssignmentId ?: "assign_$now",
                     sectionKey = if (audienceTarget != AudienceTarget.forProfile(uiState.profile)) "global" else uiState.sectionKey,
                     subjectId = subjectTag.substringAfterLast("•").trim(),
                     subjectTag = subjectTag,
@@ -187,8 +187,7 @@ fun AdminAssignmentsScreen(
                     updatedAtMillis = now,
                     audienceJson = audienceTarget.toJson()
                 )
-                viewModel.saveAssignment(assignment)
-                showDialog = false
+                viewModel.saveAssignment(assignment) { showDialog = false }
             }
         )
     }

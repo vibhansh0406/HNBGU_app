@@ -1309,8 +1309,8 @@ fun SuperAdminContentScreen(
                     category = noticeCategory,
                     priority = noticePriority,
                     isOfficial = noticeOfficial,
-                    attachmentUrl = null,
-                    attachmentType = AttachmentType.NONE,
+                    attachmentUrl = editingNotice?.attachmentUrl,
+                    attachmentType = editingNotice?.attachmentType ?: AttachmentType.NONE,
                     authorUid = uiState.profile.uid,
                     authorName = uiState.profile.name,
                     authorRole = uiState.profile.role,
@@ -1318,9 +1318,7 @@ fun SuperAdminContentScreen(
                     isRead = false,
                     audienceJson = noticeAudience.toJson()
                 )
-                viewModel.saveNotice(notice)
-                viewModel.saveNoticeRemote(notice)
-                showNoticeDialog = false
+                viewModel.publishNotice(notice) { showNoticeDialog = false }
             }
         )
     }
@@ -1396,8 +1394,7 @@ fun SuperAdminContentScreen(
                     authorName = uiState.profile.name,
                     audienceJson = assignmentAudience.toJson()
                 )
-                viewModel.saveAssignment(assignment)
-                showAssignmentDialog = false
+                viewModel.saveAssignment(assignment) { showAssignmentDialog = false }
             }
         )
     }
@@ -2167,7 +2164,7 @@ fun SuperAdminAcademicScreen(
             onDismiss = { showSubjectDialog = false },
             onSave = {
                 val subject = SubjectEntity(
-                    subjectId = editingSubject?.subjectId ?: subjectCode,
+                    subjectId = editingSubject?.subjectId ?: "section_${uiState.sectionKey}_${subjectCode.trim().uppercase(java.util.Locale.ROOT)}",
                     sectionKey = uiState.sectionKey,
                     subjectName = subjectName,
                     subjectCode = subjectCode,
@@ -2176,8 +2173,7 @@ fun SuperAdminAcademicScreen(
                     isEnrolled = true,
                     credits = credits
                 )
-                viewModel.saveSubject(subject)
-                showSubjectDialog = false
+                viewModel.saveSubject(subject) { if (it) showSubjectDialog = false }
             }
         )
     }

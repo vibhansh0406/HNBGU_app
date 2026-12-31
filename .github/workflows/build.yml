@@ -118,7 +118,7 @@ jobs:
           # CI previews intentionally have a separate naming channel. They are
           # for clean test installs; stable releases keep their own version codes.
           VERSION_CODE=$((400000 + GITHUB_RUN_NUMBER))
-          VERSION_NAME="1.4.1-ci.${GITHUB_RUN_NUMBER}"
+          VERSION_NAME="1.4.2-ci.${GITHUB_RUN_NUMBER}"
           if (( VERSION_CODE <= 400000 || VERSION_CODE >= 4004006 )); then
             echo "::error::CI versionCode must stay in the preview range."
             exit 1

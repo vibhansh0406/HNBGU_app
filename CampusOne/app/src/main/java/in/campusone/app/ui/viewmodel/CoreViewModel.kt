@@ -91,10 +91,12 @@ data class CoreUiState(
     val avatarUrl: String? = null,
     val languageTag: String = "en",
     val overallInsight: AttendanceInsight = AttendanceCalculator.calculate(0, 0),
+    val studyChoices: Map<String, String> = emptyMap(),
     val subjectInsights: List<SubjectWithInsight> = emptyList(),
     val recentAttendanceLogs: List<AttendanceLogEntity> = emptyList(),
     /** Individual logs from the last [AttendanceCheckIn.WINDOW_DAYS] days, for check-in and history. */
     val attendanceWindowLogs: List<AttendanceLogItem> = emptyList(),
+    val attendanceHistory: List<AttendanceLogItem> = emptyList(),
     /** Epoch day of the oldest log ever recorded; null until the first class is marked. */
     val attendanceTrackingSinceEpochDay: Long? = null,
     val allTimetableSlots: List<TimetableSlot> = emptyList(),
@@ -349,13 +351,18 @@ class CoreViewModel @Inject constructor(
             Triple(slots, notices, calendarEvents)
         }
         combine(
-            repository.observeSubjectAttendanceSummaries(profile.sectionKey),
+            combine(repository.observeSubjectAttendanceSummaries(profile.sectionKey), prefs.studyChoices(profile)) {
+                subjects, choices -> subjects to choices
+            },
             repository.observeAllAttendanceLogs(),
             repository.observeUnreadNoticeCount(profile.sectionKey),
             contentStreams,
             statusStream
-        ) { summaries, logs, unreadCount, content, statuses ->
-            val slots = content.first
+        ) { study, logs, unreadCount, content, statuses ->
+            val (summaries, choices) = study
+            val electives = summaries.filter { it.isElective && choices.containsKey("subject:" + it.subjectId) }
+                .map { it.subjectId }.toSet()
+            val slots = content.first.filter { !it.isElective || electives.isEmpty() || it.subjectId in electives }
             val notices = content.second
             val calendarEvents = content.third
             val targetPct = profile.targetAttendancePct
@@ -401,9 +408,11 @@ class CoreViewModel @Inject constructor(
                 profile = profile,
                 languageTag = lang,
                 overallInsight = overall,
+                studyChoices = choices,
                 subjectInsights = subjectInsights,
                 recentAttendanceLogs = logs.take(60),
                 attendanceWindowLogs = windowLogs,
+                attendanceHistory = logs.map { it.toLogItem() },
                 attendanceTrackingSinceEpochDay = trackingSince,
                 allTimetableSlots = slots,
                 todaySchedule = todayEval,
@@ -480,7 +489,7 @@ class CoreViewModel @Inject constructor(
         viewModelScope.launch {
             repository.markAttendance(
                 subjectId = subjectId,
-                date = LocalDate.now(),
+                date = AttendanceCheckIn.campusDate(),
                 slotId = slotId,
                 status = status
             )
@@ -505,6 +514,7 @@ class CoreViewModel @Inject constructor(
         occurrences: List<ClassOccurrence>,
         status: AttendanceStatus?
     ) {
+        if (occurrences.any { it.date != AttendanceCheckIn.campusDate() }) return
         if (status == null) {
             repository.deleteAttendanceLogs(occurrences.mapNotNull { it.backingLogId })
             return
@@ -517,7 +527,7 @@ class CoreViewModel @Inject constructor(
         )
     }
 
-    /** Records a class that is not on the timetable (extra lecture, makeup, past day). */
+    /** Records a class that is not on the timetable (extra lecture, makeup). */
     fun addExtraClass(subjectId: String, date: LocalDate, status: AttendanceStatus) {
         viewModelScope.launch {
             repository.markAttendance(
@@ -532,7 +542,7 @@ class CoreViewModel @Inject constructor(
     /** Records an extra class when the student has no timetable subjects yet. */
     fun addExtraClassForNewSubject(subjectName: String, date: LocalDate, status: AttendanceStatus) {
         val name = subjectName.trim()
-        if (name.isBlank()) return
+        if (name.isBlank() || date != AttendanceCheckIn.campusDate()) return
         viewModelScope.launch {
             val subjectId = repository.addManualSubject(name)
             repository.markAttendance(
@@ -559,6 +569,13 @@ class CoreViewModel @Inject constructor(
 
     fun deleteAttendanceLog(log: AttendanceLogItem) {
         viewModelScope.launch { repository.deleteAttendanceLogs(listOf(log.id)) }
+    }
+
+    fun setStudyChoice(key: String, value: String) {
+        val profile = uiState.value.profile
+        viewModelScope.launch {
+            if (profile.uid == authManager.currentUserId()) prefs.setStudyChoice(profile, key, value)
+        }
     }
 
     fun updateTargetPercentage(targetPct: Int) {

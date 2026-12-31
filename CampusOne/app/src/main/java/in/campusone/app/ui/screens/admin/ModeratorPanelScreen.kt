@@ -617,11 +617,10 @@ fun ModeratorPanelScreen(
                     authorName = uiState.profile.name,
                     authorRole = uiState.profile.role,
                     authorUid = uiState.profile.uid,
-                    createdAtMillis = now,
+                    createdAtMillis = editingNotice?.createdAtMillis ?: now,
                     audienceJson = selectedAudience.toJson()
                 )
-                viewModel.publishNotice(notice)
-                openNoticeDialog = false
+                viewModel.publishNotice(notice) { openNoticeDialog = false }
             }
         )
     }

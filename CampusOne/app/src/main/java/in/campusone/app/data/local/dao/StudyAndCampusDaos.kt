@@ -42,8 +42,8 @@ interface StudyDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertResources(items: List<StudyResourceEntity>)
 
-    @Query("UPDATE study_resources SET upvotes = upvotes + 1, isUpvotedByMe = 1, updatedAtMillis = :now WHERE id = :id AND isUpvotedByMe = 0")
-    suspend fun upvoteResource(id: String, now: Long = System.currentTimeMillis())
+    @Query("UPDATE study_resources SET upvotes = :total, isUpvotedByMe = 1 WHERE id = :id")
+    suspend fun confirmResourceVote(id: String, total: Int)
 
     @Query("UPDATE study_resources SET isBookmarkedOffline = :bookmarked, updatedAtMillis = :now WHERE id = :id")
     suspend fun setResourceBookmark(id: String, bookmarked: Boolean, now: Long = System.currentTimeMillis())

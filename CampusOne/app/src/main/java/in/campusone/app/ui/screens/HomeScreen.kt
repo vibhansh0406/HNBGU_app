@@ -134,12 +134,21 @@ fun HomeScreen(
     }
     val register: @Composable () -> Unit = {
         val insight = uiState.overallInsight
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        Row(Modifier.fillMaxWidth().padding(horizontal = margin, vertical = C1Spacing.sm)
+            .clip(C1Radius.md).background(colors.surfaceContainer)
             .clickable(role = Role.Button, onClick = onOpenAttendance)
-            .padding(horizontal = margin, vertical = C1Spacing.xs),
+            .heightIn(min = 64.dp).padding(horizontal = C1Spacing.md, vertical = C1Spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-            Icon(Icons.Default.CheckCircleOutline, null, tint = colors.primary, modifier = Modifier.size(20.dp))
+            if (insight.health == AttendanceHealth.NO_DATA) {
+                Icon(Icons.Default.CheckCircleOutline, null, tint = colors.primary, modifier = Modifier.size(32.dp))
+            } else {
+                AnimatedAttendanceRing(
+                    percentage = insight.currentPercentage.toDouble(), health = insight.health,
+                    size = 36.dp, strokeWidth = 4.dp, showLabel = false,
+                    modifier = Modifier.clearAndSetSemantics {}
+                )
+            }
             Text(stringResource(R.string.river_check_in), style = type.titleSmall,
                 modifier = Modifier.weight(1f), color = colors.primary)
             if (insight.health != AttendanceHealth.NO_DATA) {
@@ -153,7 +162,7 @@ fun HomeScreen(
     val body: @Composable () -> Unit = {
         Column(Modifier.pageSwipe(focus, 2) { focus = it },
             verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-            PageSwitch(listOf(stringResource(R.string.river_classes),
+            PageSwitch(listOf(stringResource(R.string.river_classes) + if (periods.isEmpty()) "" else " · " + periods.size,
                 stringResource(R.string.river_tasks) + if (agenda.isEmpty()) "" else " · " + agenda.size), focus) { focus = it }
             Crossfade(targetState = focus, modifier = Modifier.sectionChange(offset),
                 animationSpec = tween(if (reduced) 0 else C1Motion.fastMillis), label = "dayContents") { mode ->
@@ -426,6 +435,7 @@ private fun StudyShortcuts(onOpenMore: (MoreSubScreen) -> Unit) {
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(C1Spacing.xs, Alignment.CenterVertically)
                     ) {
+                        Icon(action.icon, null, tint = scheme.primary, modifier = Modifier.size(22.dp))
                         Text(labels[index], style = style, color = scheme.primary, textAlign = TextAlign.Center)
                     }
                 }
