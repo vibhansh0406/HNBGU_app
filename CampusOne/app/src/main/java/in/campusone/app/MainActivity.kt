@@ -122,6 +122,8 @@ import `in`.campusone.app.ui.screens.BrandSplash
 import `in`.campusone.app.ui.screens.BrandSignIn
 import `in`.campusone.app.ui.screens.AttendanceHubScreen
 import `in`.campusone.app.ui.screens.HomeScreen
+import `in`.campusone.app.ui.screens.CampusCalendar
+import `in`.campusone.app.ui.screens.calendarItems
 import `in`.campusone.app.ui.screens.MoreHubScreen
 import `in`.campusone.app.ui.navigation.BottomNavTab
 import `in`.campusone.app.ui.navigation.MoreSubScreen
@@ -590,6 +592,29 @@ fun CampusOneRoot(
         return
     }
 
+    var pendingMonth by rememberSaveable(coreState.profile.uid, coreState.profile.sectionKey) {
+        mutableStateOf<Long?>(null)
+    }
+    val openCalendar: (Long) -> Unit = {
+        pendingDay = null
+        pendingMonth = it
+        currentTab = BottomNavTab.TIMETABLE
+    }
+    val study = studyCampusState.takeIf {
+        it.profile.uid == coreState.profile.uid && it.profile.uid.isNotBlank() &&
+            it.profile.sectionKey == coreState.profile.sectionKey &&
+            it.profile.collegeName == coreState.profile.collegeName
+    }
+    val dates = remember(coreState.profile, coreState.academicCalendarEvents,
+        study?.assignments, study?.exams, study?.events) {
+        calendarItems(coreState.profile, coreState.academicCalendarEvents,
+            study?.assignments.orEmpty(), study?.exams.orEmpty(), study?.events.orEmpty())
+    }
+    val attendanceEnabled = appConfig.featureAttendance || isStaff
+    val calendar = remember(dates, coreState.attendanceByDate, attendanceEnabled) {
+        CampusCalendar(dates, if (attendanceEnabled) coreState.attendanceByDate else emptyMap())
+    }
+
     // Consume push links only after onboarding and maintenance checks have passed.
     fun openNotification(rawType: String, id: String) {
         val type = rawType.trim().uppercase()
@@ -720,17 +745,11 @@ fun CampusOneRoot(
                             when (tab) {
                                 BottomNavTab.HOME -> HomeScreen(
                                 uiState = coreState,
-                                campusEvents = studyCampusState.events,
-                                assignments = studyCampusState.assignments.takeIf {
-                                    studyCampusState.profile.uid == coreState.profile.uid &&
-                                        studyCampusState.profile.sectionKey == coreState.profile.sectionKey &&
-                                        studyCampusState.profile.collegeName == coreState.profile.collegeName
-                                }.orEmpty(),
-                                exams = studyCampusState.exams.takeIf {
-                                    studyCampusState.profile.uid == coreState.profile.uid &&
-                                        studyCampusState.profile.sectionKey == coreState.profile.sectionKey &&
-                                        studyCampusState.profile.collegeName == coreState.profile.collegeName
-                                }.orEmpty(),
+                                calendar = calendar,
+                                onOpenCalendar = openCalendar,
+                                campusEvents = study?.events.orEmpty(),
+                                assignments = study?.assignments.orEmpty(),
+                                exams = study?.exams.orEmpty(),
                                 onOpenAssignment = { id -> openNotification("ASSIGNMENT", id) },
                                 dataRefreshError = noticesSyncError,
                                 onOpenProfile = {
@@ -745,6 +764,7 @@ fun CampusOneRoot(
                                 onOpenTimetable = { currentTab = BottomNavTab.TIMETABLE },
                                 onNightChange = coreViewModel::chooseNightMode,
                                 onOpenDay = { epochDay ->
+                                    pendingMonth = null
                                     pendingDay = epochDay
                                     currentTab = BottomNavTab.TIMETABLE
                                 },
@@ -770,6 +790,8 @@ fun CampusOneRoot(
                                 BottomNavTab.ATTENDANCE -> if (!appConfig.featureAttendance && !isStaff) {
                                     FeatureUnavailableScreen(stringResource(R.string.nav_attendance))
                                 } else AttendanceHubScreen(
+                                calendar = calendar,
+                                onOpenCalendar = openCalendar,
                                 uiState = coreState,
                                 onSetStatus = coreViewModel::setOccurrenceStatus,
                                 onMarkMany = coreViewModel::markOccurrences,
@@ -788,6 +810,10 @@ fun CampusOneRoot(
                                 }
                                 )
                                 BottomNavTab.TIMETABLE -> TimetableScreen(
+                                calendar = calendar,
+                                onSetStatus = if (attendanceEnabled) coreViewModel::setOccurrenceStatus else null,
+                                requestedMonth = pendingMonth,
+                                consumeMonth = { pendingMonth = null },
                                 requestedDay = pendingDay,
                                 onDownloadNoticeAttachment = coreViewModel::downloadNoticeAttachment,
                                 consumeDay = { pendingDay = null },

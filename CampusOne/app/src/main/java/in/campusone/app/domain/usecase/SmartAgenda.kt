@@ -48,26 +48,8 @@ object SmartAgenda {
                     listOfNotNull("${slot.startTime} – ${slot.endTime}", slot.roomNumber.takeIf(String::isNotBlank)).joinToString(" · "),
                     today, start, evaluated.state == SlotLiveState.ONGOING)
             }
-        if (profile.uid.isNotBlank()) {
-            assignments.filter {
-                it.sectionKey == profile.sectionKey && !it.isCompleted && it.title.isNotBlank() &&
-                    it.dueDateEpochMillis > 0 && it.dueDateFormatted.isNotBlank() &&
-                    (AudienceTarget.fromJson(it.audienceJson)?.takeIf { target -> target.isValid() }
-                        ?.matches(profile) != false)
-            }.forEach { assignment ->
-                val date = Instant.ofEpochMilli(assignment.dueDateEpochMillis).atZone(now.zone).toLocalDate()
-                if (date > horizon || (date < today && !assignment.isAddedToPersonalList)) return@forEach
-                entries += AgendaEntry(assignment.id, AgendaKind.ASSIGNMENT, assignment.title,
-                    assignment.subjectTag, date, isOverdue = date < today)
-            }
-            exams.filter { it.sectionKey == profile.sectionKey && it.examTitle.isNotBlank() }.forEach { exam ->
-                // Exam dates are calendar dates, never a guessed midnight/time from the epoch field.
-                val date = runCatching { LocalDate.parse(exam.examDateIso) }.getOrNull() ?: return@forEach
-                if (date < today || date > horizon) return@forEach
-                entries += AgendaEntry(exam.id, AgendaKind.EXAM, exam.examTitle,
-                    listOf(exam.subjectName, exam.examTimeFormatted, exam.roomOrCenter)
-                        .filter(String::isNotBlank).joinToString(" · "), date)
-            }
+        entries += calendarTasks(profile, assignments, exams, now.zone, today).filter {
+            it.date <= horizon && (it.date >= today || it.isOverdue)
         }
         // Avoid a large backlog of old deadlines hiding today's classes and exams.
         // Apply priority before the preview cap, even on days with eight or more classes.
@@ -83,5 +65,35 @@ object SmartAgenda {
         if (!preview) return unique.sortedWith(order)
         return unique.filterNot { it.isOverdue }.sortedWith(order).take(8) +
             unique.filter { it.isOverdue }.sortedWith(order).take(2)
+    }
+
+    fun calendarTasks(
+        profile: UserProfile,
+        assignments: List<AssignmentEntity>,
+        exams: List<ExamEntity>,
+        zone: java.time.ZoneId,
+        today: LocalDate = LocalDate.now(zone)
+    ): List<AgendaEntry> {
+        val entries = mutableListOf<AgendaEntry>()
+        if (profile.uid.isNotBlank()) {
+            assignments.filter {
+                it.sectionKey == profile.sectionKey && !it.isCompleted && it.title.isNotBlank() &&
+                    it.dueDateEpochMillis > 0 && it.dueDateFormatted.isNotBlank() &&
+                    (AudienceTarget.fromJson(it.audienceJson)?.takeIf { target -> target.isValid() }
+                        ?.matches(profile) != false)
+            }.forEach { assignment ->
+                val date = Instant.ofEpochMilli(assignment.dueDateEpochMillis).atZone(zone).toLocalDate()
+                entries += AgendaEntry(assignment.id, AgendaKind.ASSIGNMENT, assignment.title,
+                    assignment.subjectTag, date, isOverdue = date < today && assignment.isAddedToPersonalList)
+            }
+            exams.filter { it.sectionKey == profile.sectionKey && it.examTitle.isNotBlank() }.forEach { exam ->
+                // Exam dates are calendar dates, never a guessed midnight/time from the epoch field.
+                val date = runCatching { LocalDate.parse(exam.examDateIso) }.getOrNull() ?: return@forEach
+                entries += AgendaEntry(exam.id, AgendaKind.EXAM, exam.examTitle,
+                    listOf(exam.subjectName, exam.examTimeFormatted, exam.roomOrCenter)
+                        .filter(String::isNotBlank).joinToString(" · "), date)
+            }
+        }
+        return entries
     }
 }

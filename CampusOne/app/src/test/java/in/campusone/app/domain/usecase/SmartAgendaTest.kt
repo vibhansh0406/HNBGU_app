@@ -23,6 +23,16 @@ class SmartAgendaTest {
     private fun slot(id: String, start: String, end: String) = TimetableSlot(id, "geo", id, "GEO",
         "", "Room 1", now.dayOfWeek.value, start, end)
 
+    @Test fun calendarKeepsDatesOutsideTheHomeWeekAndRespectsScope() {
+        val deadlines = listOf(deadline("later", 40), deadline("foreign", 40, "other"),
+            deadline("done", 40).copy(isCompleted = true))
+        val exams = listOf(exam("old", "2026-10-01"), exam("invalid", "bad"))
+        val dates = SmartAgenda.calendarTasks(profile, deadlines, exams, now.zone, now.toLocalDate())
+        assertEquals(setOf("later", "old"), dates.map { it.id }.toSet())
+        assertEquals(now.plusDays(40).toLocalDate(), dates.first { it.id == "later" }.date)
+        assertTrue(SmartAgenda.build(profile, emptyList(), deadlines, exams, now).isEmpty())
+    }
+
     @Test fun mergesAndFiltersRealScopedDates() {
         val rows = SmartAgenda.build(profile,
             listOf(slot("done", "08:00", "09:00"), slot("live", "09:30", "10:30"), slot("invalid", "12:00", "11:00")),

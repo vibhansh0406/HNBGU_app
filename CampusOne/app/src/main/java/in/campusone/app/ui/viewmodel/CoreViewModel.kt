@@ -104,6 +104,7 @@ data class CoreUiState(
     val todayClassStatuses: Map<String, ClassStatus> = emptyMap(),
     val notices: List<NoticeItem> = emptyList(),
     val unreadNoticeCount: Int = 0,
+    val attendanceByDate: Map<String, List<AttendanceLogItem>> = emptyMap(),
     val academicCalendarEvents: List<AcademicCalendarEventEntity> = emptyList()
 )
 
@@ -383,9 +384,8 @@ class CoreViewModel @Inject constructor(
             val now = LocalDateTime.now(CAMPUS_ZONE)
             val windowStartEpochDay = now.toLocalDate()
                 .minusDays(AttendanceCheckIn.WINDOW_DAYS.toLong()).toEpochDay()
-            val windowLogs = logs
-                .filter { it.dateEpochDay >= windowStartEpochDay }
-                .map { it.toLogItem() }
+            val history = logs.filter { it.ownerId == profile.uid }.map { it.toLogItem() }
+            val windowLogs = history.filter { it.dateEpochDay >= windowStartEpochDay }
             val trackingSince = logs.minOfOrNull { it.dateEpochDay }
             val todayEval = TimetableEngine.evaluateTodaySchedule(slots, now)
             val nextClass = TimetableEngine.findNextOrOngoingClass(slots, now)
@@ -404,6 +404,7 @@ class CoreViewModel @Inject constructor(
                 subjectInsights = subjectInsights,
                 recentAttendanceLogs = logs.take(60),
                 attendanceWindowLogs = windowLogs,
+                attendanceByDate = history.groupBy { it.dateIso },
                 attendanceTrackingSinceEpochDay = trackingSince,
                 allTimetableSlots = slots,
                 todaySchedule = todayEval,
