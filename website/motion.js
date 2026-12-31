@@ -182,7 +182,7 @@
   /* ---------- Auto version + download link update ---------- */
   async function refreshVersion() {
     try {
-      const res = await fetch('/api/version?v=' + Date.now(), { cache: 'no-store' });
+      const res = await fetch('/api/version?v=3', { cache: 'no-store' });
       if (!res.ok) return;
       const data = await res.json();
       if (data.status !== 'success') return;
@@ -190,10 +190,13 @@
       const version = data.version || '';
       const apkUrl = data.apkUrl || '';
 
+      if (!/^v\d+\.\d+\.\d+$/.test(version)) return;
+      const release = 'https://github.com/vibhansh0406/HNBGU_app/releases/';
+      if (apkUrl !== release + 'download/' + version + '/CampusOne-' + version + '.apk') return;
       all('.app-version').forEach(el => { el.textContent = version; });
       if (apkUrl) {
         all('a[data-download-url]').forEach(el => { el.href = apkUrl; });
-        all('a[href*="github.com/vibhansh0406/HNBGU_app/releases"]').forEach(el => { el.href = apkUrl; });
+        all('a[data-release-page]').forEach(el => { el.href = release + 'tag/' + version; });
       }
     } catch {}
   }

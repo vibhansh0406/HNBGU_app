@@ -3,7 +3,7 @@
 > CampusOne is a free, independent Android app by students for HNB Garhwal University (HNBGU) students. It brings timetables, attendance tracking, notices, notes and previous-year papers, exam schedules and syllabus, assignments, events and clubs, lost & found, and a campus directory together in one place, with offline-first access.
 
 - Website: https://campusonehnbgu.pages.dev/
-- Download the latest Android APK: https://github.com/vibhansh0406/HNBGU_app/releases/download/v1.4.1/CampusOne-v1.4.1.apk
+- Download the latest Android APK: https://github.com/vibhansh0406/HNBGU_app/releases/download/v1.4.2/CampusOne-v1.4.2.apk
 - Join early access: https://campusonehnbgu.pages.dev/early-access
 - Write a review: https://campusonehnbgu.pages.dev/app-review
 - System status: https://campusonehnbgu.pages.dev/status

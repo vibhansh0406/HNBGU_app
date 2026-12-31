@@ -5,11 +5,11 @@
 // hardcoded version.
 import { redis } from '../_lib/redis.js';
 
-const FALLBACK_VERSION = 'v1.4.1';
-const FALLBACK_APK_URL = 'https://github.com/vibhansh0406/HNBGU_app/releases/download/v1.4.1/CampusOne-v1.4.1.apk';
+const FALLBACK_VERSION = 'v1.4.2';
+const FALLBACK_APK_URL = 'https://github.com/vibhansh0406/HNBGU_app/releases/download/v1.4.2/CampusOne-v1.4.2.apk';
 const RELEASE_PREFIX = 'https://github.com/vibhansh0406/HNBGU_app/releases/';
 const TTL = 3600;
-const CACHE_KEY = 'cache:version:standard-apk-v2';
+const CACHE_KEY = 'cache:version:standard-apk-v3';
 const HEADERS = {
   'Content-Type': 'application/json',
   'Cache-Control': 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400',
@@ -27,6 +27,7 @@ async function fromGitHub() {
     const apk = Array.isArray(data.assets)
       ? data.assets.find((a) => a?.name === `CampusOne-${data.tag_name}.apk`)
       : null;
+    if (!apk || apk.browser_download_url !== RELEASE_PREFIX + 'download/' + data.tag_name + '/' + apk.name) return null;
     return {
       status: 'success',
       version: data.tag_name || FALLBACK_VERSION,
