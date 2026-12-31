@@ -973,7 +973,7 @@ private fun ContactAction(
 }
 
 @Composable
-private fun CampusSaveFeedback(saving: Boolean, failed: Boolean) {
+internal fun CampusSaveFeedback(saving: Boolean, failed: Boolean) {
     if (saving) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
             CircularProgressIndicator(Modifier.size(20.dp))

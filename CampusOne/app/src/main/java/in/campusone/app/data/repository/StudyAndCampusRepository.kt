@@ -224,8 +224,8 @@ class StudyAndCampusRepository @Inject constructor(
                         uploaderUid = map["uploader_uid"] as? String ?: "",
                         uploaderName = map["uploader_name"] as? String ?: "Student",
                         showUploaderName = map["show_uploader_name"] as? Boolean ?: true,
-                        upvotes = (map["upvotes"] as? Number)?.toInt() ?: 0,
-                        isUpvotedByMe = local?.isUpvotedByMe ?: false,
+                        upvotes = (map["vote_total"] as? Number)?.toInt() ?: 0,
+                        isUpvotedByMe = map["voted_by_me"] == true,
                         isBookmarkedOffline = local?.isBookmarkedOffline ?: false,
                         reportCount = (map["report_count"] as? Number)?.toInt() ?: 0,
                         isFlagged = map["is_flagged"] as? Boolean ?: false,
@@ -727,7 +727,13 @@ class StudyAndCampusRepository @Inject constructor(
         return values
     }
 
-    suspend fun upvoteResource(id: String) = studyDao.upvoteResource(id)
+    suspend fun upvoteResource(id: String): Boolean {
+        val uid = authManager.currentUserId() ?: return false
+        val total = supabaseSync.voteResource(id) ?: return false
+        if (authManager.currentUserId() != uid) return false
+        studyDao.confirmResourceVote(id, total)
+        return true
+    }
 
     suspend fun reportResourceAbuse(id: String): Boolean {
         if (!supabaseSync.submitContentReport("RESOURCE", id, "")) return false
@@ -781,7 +787,10 @@ class StudyAndCampusRepository @Inject constructor(
             authorName = authorName
         )
         if (isSharedByCrOrTeacher) {
+            val target = AudienceTarget.forProfile(prefs.userProfile.first())
+            check(target.isValid())
             check(supabaseSync.uploadAssignments(sectionKey, listOf(mapOf<String, Any>(
+                "audience" to target.toRemoteObject(),
                 "id" to entity.id,
                 "section_key" to entity.sectionKey,
                 "subject_id" to entity.subjectId,

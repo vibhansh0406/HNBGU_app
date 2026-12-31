@@ -1013,9 +1013,18 @@ class SupabaseSyncRepository @Inject constructor(
         return result.isSuccess
     }
 
+    suspend fun voteResource(id: String): Int? {
+        if (!isSyncedEnabled()) return null
+        val result = supabaseClient.rpc("campusone_vote_resource", mapOf("p_id" to id))
+        if (!result.isSuccess) return null
+        val receipt = result.data as? Map<*, *> ?: return null
+        if (receipt["id"] != id) return null
+        return (receipt["total"] as? Number)?.toInt()?.takeIf { it > 0 }
+    }
+
     suspend fun downloadStudyResources(sectionKey: String): List<Map<String, Any>> {
         if (!isSyncedEnabled()) return emptyList()
-        val result = supabaseClient.from("study_resources")
+        val result = supabaseClient.from("campusone_resource_feed")
             .select("*")
             .eq("section_key", sectionKey)
             .order("created_at", ascending = false)

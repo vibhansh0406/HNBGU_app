@@ -271,7 +271,7 @@ class StudyAndCampusViewModel @Inject constructor(
 
     suspend fun obtainViewerFile(resource: StudyResourceEntity): Pair<Int, java.io.File>? =
         repository.obtainViewerFile(resource)
-    fun upvoteResource(id: String) = viewModelScope.launch { repository.upvoteResource(id) }
+    fun upvoteResource(id: String) = saveCampusAction(R.string.academic_saved) { repository.upvoteResource(id) }
     fun toggleBookmark(id: String, bookmarked: Boolean) =
         viewModelScope.launch { repository.toggleBookmarkOffline(id, bookmarked) }
 
