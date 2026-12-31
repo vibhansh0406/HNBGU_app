@@ -1534,4 +1534,12 @@
     <string name="directory_sent">Correction sent for review</string>
     <string name="directory_review_saved">Review saved</string>
     <string name="academic_saved">Saved</string>
+    <string name="att_new_subject">New subject</string>
+    <string name="att_unmarked">Not marked</string>
+    <string name="att_no_day_logs">No attendance recorded for this day.</string>
+    <string name="att_year">Year %1$d</string>
+    <string name="att_batch">Batch start year</string>
+    <string name="att_major">Major</string>
+    <string name="att_minor">Minor</string>
+    <string name="att_md">MD/ID</string>
 </resources>

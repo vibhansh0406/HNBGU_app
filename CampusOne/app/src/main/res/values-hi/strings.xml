@@ -1517,4 +1517,12 @@
     <string name="directory_sent">सुधार समीक्षा के लिए भेजा गया</string>
     <string name="directory_review_saved">समीक्षा सहेजी गई</string>
     <string name="academic_saved">सहेजा गया</string>
+    <string name="att_new_subject">नया विषय</string>
+    <string name="att_unmarked">दर्ज नहीं</string>
+    <string name="att_no_day_logs">इस दिन की उपस्थिति दर्ज नहीं है।</string>
+    <string name="att_year">वर्ष %1$d</string>
+    <string name="att_batch">बैच का आरंभ वर्ष</string>
+    <string name="att_major">मुख्य विषय</string>
+    <string name="att_minor">गौण विषय</string>
+    <string name="att_md">एमडी/आईडी</string>
 </resources>

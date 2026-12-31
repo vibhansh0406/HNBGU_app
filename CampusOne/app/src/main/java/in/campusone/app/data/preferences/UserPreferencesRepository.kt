@@ -134,6 +134,24 @@ class UserPreferencesRepository @Inject constructor(
         }
     }
 
+    // Keep personal course choices out of shared subjects and remote role payloads.
+    private fun studyKey(profile: UserProfile) =
+        stringPreferencesKey("study_choices_${profile.uid}_${profile.sectionKey}")
+
+    fun studyChoices(profile: UserProfile): Flow<Map<String, String>> = context.dataStore.data.map {
+        it[studyKey(profile)]?.let { raw -> json.decodeFromString<Map<String, String>>(raw) } ?: emptyMap()
+    }
+
+    suspend fun setStudyChoice(profile: UserProfile, key: String, value: String) {
+        context.dataStore.edit { data ->
+            val current = data[Keys.USER_PROFILE_JSON]?.let(::decodeUserProfile) ?: return@edit
+            if (current.uid.isBlank() || current.uid != profile.uid || current.sectionKey != profile.sectionKey) return@edit
+            val storage = studyKey(profile)
+            val choices = data[storage]?.let { json.decodeFromString<Map<String, String>>(it) }.orEmpty()
+            data[storage] = json.encodeToString(if (value.isBlank()) choices - key else choices + (key to value))
+        }
+    }
+
     val darkMode: Flow<Boolean> = context.dataStore.data.map { it[Keys.NIGHT_MODE] ?: false }
     suspend fun setDarkMode(enabled: Boolean) {
         context.dataStore.edit { it[Keys.NIGHT_MODE] = enabled }

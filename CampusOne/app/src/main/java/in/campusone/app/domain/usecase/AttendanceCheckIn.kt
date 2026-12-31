@@ -4,6 +4,7 @@ import `in`.campusone.app.domain.model.AttendanceLogItem
 import `in`.campusone.app.domain.model.AttendanceStatus
 import `in`.campusone.app.domain.model.TimetableSlot
 import java.time.LocalDate
+import `in`.campusone.app.domain.model.SubjectAttendanceSummary
 import java.time.LocalDateTime
 import java.time.LocalTime
 
@@ -45,6 +46,39 @@ data class AttendanceMark(
  * on the same day are two separate records.
  */
 object AttendanceCheckIn {
+    private val zone = java.time.ZoneId.of("Asia/Kolkata")
+
+    fun campusDate(atMillis: Long = System.currentTimeMillis()): LocalDate =
+        java.time.Instant.ofEpochMilli(atMillis).atZone(zone).toLocalDate()
+
+    // An offline write can arrive after midnight. Validate the recorded edit day,
+    // not the day WorkManager happened to get a connection.
+    fun validEdit(date: LocalDate, editedAt: Long, now: Long): Boolean =
+        date == campusDate(editedAt) && date <= campusDate(now)
+
+
+    /** A personal subject has no official start time. Reuse the saved slot on edits. */
+    fun personalClasses(
+        date: LocalDate,
+        subjects: List<SubjectAttendanceSummary>,
+        logs: List<AttendanceLogItem>
+    ): List<ClassOccurrence> {
+        val bySubject = logs.filter { it.dateEpochDay == date.toEpochDay() }.groupBy { it.subjectId }
+        return subjects.filter { it.subjectCode == "EXTRA" && it.subjectId.startsWith("extra_") }
+            .flatMap { subject ->
+                val entries: List<AttendanceLogItem?> = bySubject[subject.subjectId] ?: listOf(null)
+                entries.map { log ->
+                    val key = log?.slotId ?: "manual"
+                    val slot = TimetableSlot(
+                        id = logId(subject.subjectId, date, key),
+                        subjectId = subject.subjectId, subjectName = subject.subjectName,
+                        subjectCode = subject.subjectCode, teacherName = "", roomNumber = "",
+                        dayOfWeek = date.dayOfWeek.value, startTime = "", endTime = ""
+                    )
+                    ClassOccurrence(date, slot, key, log?.status, log?.id, false)
+                }
+            }
+    }
 
     /** How far back the UI keeps individual logs in memory. */
     const val WINDOW_DAYS = 28
