@@ -289,12 +289,8 @@ class StudyAndCampusViewModel @Inject constructor(
         }
     }
 
-    fun reportResource(id: String) {
-        viewModelScope.launch {
-            repository.reportResourceAbuse(id)
-            _statusMessages.emit("Reported to CR & Moderator moderation queue.")
-        }
-    }
+    fun reportResource(id: String) =
+        saveCampusAction(R.string.campus_event_report_sent) { repository.reportResourceAbuse(id) }
 
     fun requestRole(role: UserRole, note: String) {
         viewModelScope.launch {
@@ -324,11 +320,12 @@ class StudyAndCampusViewModel @Inject constructor(
         dueDateFormatted: String,
         remind1Day: Boolean,
         remind2Hours: Boolean,
-        postToSection: Boolean
+        postToSection: Boolean,
+        onSaved: () -> Unit = {}
     ) {
         val p = uiState.value.profile
         val dueMillis = System.currentTimeMillis() + (dueOffsetDays * 86_400_000L)
-        viewModelScope.launch {
+        saveCampusAction(R.string.academic_saved, onSaved) {
             repository.saveAssignment(
                 id = id,
                 sectionKey = p.sectionKey,
@@ -344,7 +341,7 @@ class StudyAndCampusViewModel @Inject constructor(
                 isSharedByCrOrTeacher = postToSection,
                 authorName = if (postToSection) "${p.name} (${p.role.name})" else "Self"
             )
-            _statusMessages.emit("Assignment saved with offline reminders!")
+            true
         }
     }
 
@@ -368,11 +365,12 @@ class StudyAndCampusViewModel @Inject constructor(
         examDateIso: String,
         examTime: String,
         venue: String,
-        startMillis: Long
+        startMillis: Long,
+        onSaved: () -> Unit = {}
     ) {
         val p = uiState.value.profile
         val isStaffPublisher = p.role != UserRole.STUDENT
-        viewModelScope.launch {
+        saveCampusAction(R.string.river_exam_saved, onSaved) {
             repository.addOrPublishExam(
                 sectionKey = p.sectionKey,
                 subjectId = subjectCode,
@@ -385,7 +383,7 @@ class StudyAndCampusViewModel @Inject constructor(
                 startMillis = startMillis,
                 publishedByCr = isStaffPublisher
             )
-            _statusMessages.emit(appContext.getString(`in`.campusone.app.R.string.river_exam_saved))
+            true
         }
     }
 
@@ -394,10 +392,11 @@ class StudyAndCampusViewModel @Inject constructor(
         subjectName: String,
         unitNumber: Int,
         unitTitle: String,
-        topicTitle: String
+        topicTitle: String,
+        onSaved: () -> Unit = {}
     ) {
         val p = uiState.value.profile
-        viewModelScope.launch {
+        saveCampusAction(R.string.academic_saved, onSaved) {
             repository.addSyllabusTopic(
                 sectionKey = p.sectionKey,
                 subjectId = subjectId,
@@ -407,6 +406,7 @@ class StudyAndCampusViewModel @Inject constructor(
                 topicTitle = topicTitle,
                 publishedByCr = p.role != UserRole.STUDENT
             )
+            true
         }
     }
 

@@ -729,10 +729,10 @@ class StudyAndCampusRepository @Inject constructor(
 
     suspend fun upvoteResource(id: String) = studyDao.upvoteResource(id)
 
-    /** Records the abuse report locally and files it in the central moderation queue. */
-    suspend fun reportResourceAbuse(id: String) {
+    suspend fun reportResourceAbuse(id: String): Boolean {
+        if (!supabaseSync.submitContentReport("RESOURCE", id, "")) return false
         studyDao.reportResourceAbuse(id)
-        runCatching { supabaseSync.submitContentReport("RESOURCE", id, "") }
+        return true
     }
 
     suspend fun moderateHideResource(id: String, hidden: Boolean) = studyDao.setResourceHiddenByCr(id, hidden)
@@ -780,11 +780,8 @@ class StudyAndCampusRepository @Inject constructor(
             sharedSourceId = if (isSharedByCrOrTeacher) actualId else null,
             authorName = authorName
         )
-        studyDao.upsertAssignments(listOf(entity))
-
-        // Supabase permanent sync
-        if (supabaseSync.isSyncedEnabled()) {
-            supabaseSync.uploadAssignments(sectionKey, listOf(mapOf<String, Any>(
+        if (isSharedByCrOrTeacher) {
+            check(supabaseSync.uploadAssignments(sectionKey, listOf(mapOf<String, Any>(
                 "id" to entity.id,
                 "section_key" to entity.sectionKey,
                 "subject_id" to entity.subjectId,
@@ -805,8 +802,9 @@ class StudyAndCampusRepository @Inject constructor(
                 "is_synced" to entity.isSynced,
                 "created_at" to entity.createdAtMillis,
                 "updated_at" to entity.updatedAtMillis
-            )))
+            ))))
         }
+        studyDao.upsertAssignments(listOf(entity))
     }
 
     suspend fun addSharedAssignmentToPersonalList(id: String) =
@@ -857,11 +855,8 @@ class StudyAndCampusRepository @Inject constructor(
             reminderEnabled = true,
             publishedByCrOrTeacher = publishedByCr
         )
-        studyDao.upsertExams(listOf(entity))
-
-        // Supabase permanent sync
-        if (supabaseSync.isSyncedEnabled()) {
-            supabaseSync.uploadExams(sectionKey, listOf(mapOf(
+        if (publishedByCr) {
+            check(supabaseSync.uploadExams(sectionKey, listOf(mapOf(
                 "id" to entity.id,
                 "section_key" to entity.sectionKey,
                 "subject_id" to entity.subjectId,
@@ -876,8 +871,9 @@ class StudyAndCampusRepository @Inject constructor(
                 "reminder_enabled" to entity.reminderEnabled,
                 "published_by_cr_or_teacher" to entity.publishedByCrOrTeacher,
                 "updated_at" to entity.updatedAtMillis
-            )))
+            ))))
         }
+        studyDao.upsertExams(listOf(entity))
     }
 
     suspend fun addSyllabusTopic(
@@ -900,6 +896,19 @@ class StudyAndCampusRepository @Inject constructor(
             isCompleted = false,
             publishedByCrOrTeacher = publishedByCr
         )
+        if (publishedByCr) {
+            require(unitNumber > 0 && entity.topicTitle.isNotBlank() && entity.subjectName.isNotBlank())
+            check(supabaseSync.uploadSyllabusTopics(listOf(mapOf(
+                "id" to entity.id,
+                "section_key" to sectionKey,
+                "subject_id" to entity.subjectId,
+                "subject_name" to entity.subjectName,
+                "unit_number" to entity.unitNumber,
+                "unit_title" to entity.unitTitle,
+                "topic_title" to entity.topicTitle,
+                "updated_at" to entity.updatedAtMillis
+            ))))
+        }
         studyDao.upsertSyllabusTopics(listOf(entity))
     }
 
