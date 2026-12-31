@@ -98,6 +98,7 @@ fun OnboardingScreen(
     BoxWithConstraints(Modifier.fillMaxSize().c1ScreenBackground().imePadding()
         .semantics { testTagsAsResourceId = true }, contentAlignment = Alignment.TopCenter) {
         val short = maxHeight < 400.dp || (maxHeight < 540.dp && LocalDensity.current.fontScale > 1.3f)
+        val showScene = !short && maxHeight >= 600.dp
         val frame = Modifier.widthIn(max = 584.dp).fillMaxWidth()
         Column((if (short) frame.verticalScroll(rememberScrollState()) else frame.fillMaxSize()).padding(horizontal = pad)) {
             Row(Modifier.fillMaxWidth().padding(vertical = C1Spacing.sm),
@@ -123,6 +124,7 @@ fun OnboardingScreen(
                 progress = { progress }, modifier = Modifier.fillMaxWidth().height(4.dp).clip(C1Radius.pill),
                 color = colors.primary, trackColor = colors.surfaceVariant
             )
+            if (showScene) RegistrationScene(draft, step, reduced)
             AnimatedContent(
                 targetState = step,
                 modifier = if (short) Modifier.fillMaxWidth() else Modifier.weight(1f).fillMaxWidth(),

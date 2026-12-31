@@ -16,7 +16,7 @@ import sys
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from urllib.parse import unquote, urljoin, urlparse, urlunparse
 
 import requests
@@ -62,7 +62,7 @@ MAX_DYNAMIC_SOURCE_PAGES = 16
 SOURCE_FETCH_WORKERS = 3
 ARCHIVE_WINDOW_DAYS = 180
 IMPORTANT_WINDOW_DAYS = 7
-PUSH_WINDOW_HOURS = 48
+CAMPUS_ZONE = timezone(timedelta(hours=5, minutes=30))
 _HEARTBEAT_LAST_WRITE = 0.0
 _EVENT_BATCHES: dict[tuple[str, str], list[dict]] = {}
 _EVENT_LAST_FLUSH: dict[tuple[str, str], float] = {}
@@ -1261,6 +1261,17 @@ def parse_source_page(url: str, allow_anchor_fallback: bool = False) -> list[dic
     try:
         soup = BeautifulSoup(response.text, "html.parser")
         items = []
+        # A revised or fetched date must never replace an explicit publication date.
+        publication_columns = {}
+        for table in soup.select("table"):
+            header = table.find("tr")
+            if header:
+                for index, cell in enumerate(header.find_all(["th", "td"], recursive=False)):
+                    label = " ".join(cell.stripped_strings).casefold().strip(" .:")
+                    if label in {"published", "published on", "publish date", "published date",
+                                 "date of publication", "publication date", "notice date", "date of issue"}:
+                        publication_columns[id(table)] = index
+                        break
         rows = soup.select("table tr")
         for row in rows:
             cells = row.find_all(["td", "th"], recursive=False)
@@ -1280,6 +1291,8 @@ def parse_source_page(url: str, allow_anchor_fallback: bool = False) -> list[dic
                 }
             ):
                 continue
+            date_index = publication_columns.get(id(row.find_parent("table")), len(cells) - 1)
+            updated = " ".join(cells[date_index].stripped_strings) if date_index < len(cells) else ""
             linked = find_pdf_link(row, response.url)
             video_link = next((
                 urljoin(response.url, anchor.get("href", ""))
@@ -1292,11 +1305,10 @@ def parse_source_page(url: str, allow_anchor_fallback: bool = False) -> list[dic
             # terminal can preview it. The processing loop marks it SKIPPED
             # before classification, notice writes or notification dispatch.
             if not linked and video_link:
-                updated = " ".join(cells[-1].get_text(" ", strip=True).split())
                 extra_context = [
                     " ".join(cell.get_text(" ", strip=True).split())
                     for index, cell in enumerate(cells)
-                    if index not in {title_index, len(cells) - 1}
+                    if index not in {title_index, date_index}
                     and " ".join(cell.get_text(" ", strip=True).split())
                     and not " ".join(cell.get_text(" ", strip=True).split()).isdigit()
                 ]
@@ -1315,11 +1327,10 @@ def parse_source_page(url: str, allow_anchor_fallback: bool = False) -> list[dic
             # short, but require a meaningful academic/admin title otherwise.
             if not linked and not is_relevant_notice_row(title):
                 continue
-            updated = " ".join(cells[-1].get_text(" ", strip=True).split())
             extra_context = [
                 " ".join(cell.get_text(" ", strip=True).split())
                 for index, cell in enumerate(cells)
-                if index not in {title_index, len(cells) - 1}
+                if index not in {title_index, date_index}
                 and " ".join(cell.get_text(" ", strip=True).split())
                 and not " ".join(cell.get_text(" ", strip=True).split()).isdigit()
             ]
@@ -1716,18 +1727,29 @@ def download_pdf(url: str, *, article: list[str] | None = None) -> bytes | None:
     except SourceTooLarge:
         print(f"SKIP oversized PDF: {url}")
         return None
+    # Extensionless Drupal downloads may be served as application/octet-stream.
+    if response.content.startswith(b"%PDF-"):
+        return response.content
     content_type = response.headers.get("Content-Type", "").lower()
-    if "pdf" not in content_type and ".pdf" not in urlparse(url).path.lower():
-        if article is not None and "text/html" in content_type and allowed_url(response.url):
-            # Use the same bounded request. Never summarize navigation, a listing or another notice.
-            soup = BeautifulSoup(response.content[:512000], "html.parser")
-            for node in soup.select("nav, footer, aside, form, script, style, .views-row"):
-                node.decompose()
-            roots = soup.select("article, main .field--name-body")
-            if len(roots) == 1 or (roots and all(roots[0] in r.parents for r in roots[1:])):
-                article.extend(p.get_text(" ", strip=True) for p in roots[0].select("p")[:20])
+    if article is None or "text/html" not in content_type or not allowed_url(response.url):
         return None
-    return response.content if response.content.startswith(b"%PDF") else None
+    soup = BeautifulSoup(response.content[:512000], "html.parser")
+    for node in soup.select("nav, footer, aside, form, script, style, .views-row"):
+        node.decompose()
+    roots = soup.select("article, main .field--name-body")
+    if not roots or not all(roots[0] in r.parents for r in roots[1:]):
+        return None
+    article.extend(p.get_text(" ", strip=True) for p in roots[0].select("p")[:20])
+    # Follow at most one unambiguous document in this article, never a site-wide link.
+    documents = set()
+    for node in roots[0].select("a[href], iframe[src], object[data], embed[src]"):
+        raw = node.get("href") or node.get("src") or node.get("data") or ""
+        candidate = urljoin(response.url, raw.strip())
+        if allowed_url(candidate) and unquote(urlparse(candidate).path).lower().endswith(".pdf"):
+            documents.add(canonical_url(candidate))
+    if len(documents) == 1 and canonical_url(response.url) not in documents:
+        return download_pdf(documents.pop())
+    return None
 
 
 STORAGE_UPLOAD_MAX_ATTEMPTS = 4
@@ -2231,8 +2253,8 @@ def is_recent_source_item(value: str, now: datetime | None = None) -> bool:
     if parsed_ms is None:
         return False
     current = now or datetime.now(timezone.utc)
-    age = current.timestamp() - (parsed_ms / 1000.0)
-    return -86400 <= age <= PUSH_WINDOW_HOURS * 3600
+    # Date-only listing values encode the printed civil date at UTC midnight.
+    return datetime.fromtimestamp(parsed_ms / 1000, timezone.utc).date() == current.astimezone(CAMPUS_ZONE).date()
 
 
 def is_important_for_recency(
@@ -2270,7 +2292,7 @@ def resolve_notice_created_at(
     fallback_month_ms = past_month_end_ms(source_url, now_ms=current_ms)
     if fallback_month_ms is not None:
         return fallback_month_ms
-    return current_ms
+    return 0
 
 
 def apply_recency_policy(
@@ -2380,7 +2402,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
     known = existing_sources(api_url, service_key)
     scanned_documents = existing_academic_scans(api_url, service_key)
     academic_scans = academic_events = 0
-    digest_buckets: dict[tuple[str, str], dict] = {}
+    digest_buckets: dict[tuple[str, str, str], dict] = {}
     processed_versions: set[tuple[str, str, str]] = set()
     excerpt_budget = 8  # New/revised recent notices only. Historical loads stay local.
     processed, skipped, errors = 0, 0, 0
@@ -2523,7 +2545,7 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     item_rows.append(item_record)
                     skipped += 1
                     continue
-                if is_archived_source_item(item):
+                if is_archived_source_item(item) and parse_date_optional(item["source_last_updated"])[1] is None:
                     item_record["decision"] = "SKIPPED"
                     item_rows.append(item_record)
                     skipped += 1
@@ -2881,21 +2903,26 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                     dry_run=dry_run,
                     title=item.get("title", ""),
                 )
+                _, published_ms = parse_date_optional(item["source_last_updated"])
+                date_review = published_ms is None or (
+                    datetime.fromtimestamp(published_ms / 1000, timezone.utc).date() > datetime.now(CAMPUS_ZONE).date()
+                )
                 hold_for_review = (
-                    cached_review_required
+                    date_review
+                    or cached_review_required
                     or should_hold_document_for_review(
                         structured_candidate=structured_candidate,
                         ai_status=structured_trace.get("status", ""),
                     )
                     or bool(classification.get("audience_review_required"))
                 )
-                if classification.get("audience_review_required") and structured_result.get("review", 0) == 0:
+                if (date_review or classification.get("audience_review_required")) and structured_result.get("review", 0) == 0:
                     scope_review = build_structured_failure_review(
                         source_key=source_key,
                         source_url=item["source_link"] or item["source_page_url"],
                         source_hash=source_hash,
                         title=item["title"],
-                        reason=classification.get(
+                        reason="Publication date is missing, invalid or in the future." if date_review else classification.get(
                             "audience_review_reason",
                             "The document requires private manual audience review.",
                         ),
@@ -2911,7 +2938,10 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                         structured_result["review"] = persisted.get("review", 0)
                         if persisted.get("review_error"):
                             errors += 1
-                if (hold_for_review or route_only_document) and previous:
+                # Missing source metadata alone must not withdraw a previously verified notice.
+                if previous and (route_only_document or (hold_for_review and (
+                    not date_review or classification.get("audience_review_required") or cached_review_required
+                ))):
                     if dry_run:
                         monitor_event(
                             api_url, service_key, run_id, "notice-routing",
@@ -2966,13 +2996,13 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                                   details={"source_key": source_key, "proposed_records": structured_proposed_count,
                                            "published_records": structured_published_count,
                                            "destination_counts": structured_result})
-                if recent_for_push and not route_only_document and not hold_for_review:
+                if recent_for_push and not route_only_document and not hold_for_review and not previous:
                     bucket_kind = "urgent" if classification["notify"] else "digest"
                     audience_json = __import__("json").dumps(
                         classification["audience"], sort_keys=True, separators=(",", ":")
                     )
                     bucket = digest_buckets.setdefault(
-                        (bucket_kind, audience_json),
+                        (bucket_kind, audience_json, source_key),
                         {"audience": classification["audience"], "items": []},
                     )
                     bucket["items"].append({
@@ -3324,10 +3354,9 @@ def _run_monitor(api_url: str, service_key: str, run_id: str | None,
                         ),
                     )
 
-    # Group all new records from this scan by exact audience. Urgent exam/result/
-    # deadline changes get one immediate alert per audience; routine updates get
-    # one digest, never one push per notice. Queue keys make retries idempotent.
-    for (kind, audience_json), bucket in digest_buckets.items():
+    # Keep each source in its own audience-scoped queue entry so a tap always
+    # opens the exact notice and bucket membership cannot change the retry key.
+    for (kind, audience_json, _), bucket in digest_buckets.items():
         items_for_audience = dedupe_digest_items(bucket["items"])
         if not items_for_audience:
             continue

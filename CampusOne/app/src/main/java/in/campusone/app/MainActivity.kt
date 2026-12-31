@@ -772,6 +772,7 @@ fun CampusOneRoot(
                                 } else AttendanceHubScreen(
                                 uiState = coreState,
                                 onSetStatus = coreViewModel::setOccurrenceStatus,
+                                onStudyChoice = coreViewModel::setStudyChoice,
                                 onMarkMany = coreViewModel::markOccurrences,
                                 onAddExtraClass = coreViewModel::addExtraClass,
                                 onAddExtraClassForNewSubject = coreViewModel::addExtraClassForNewSubject,

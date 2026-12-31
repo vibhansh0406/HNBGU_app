@@ -285,13 +285,13 @@ def check_local_draft(edition):
         tap_tag("registration_section_A")
         tap_tag("registration_continue")
         wait_for_caption(label("en", "registration_review_title"))
-        for expected in ("Campus Test", "Birla Campus", "B.Sc.", "Year 2", label("en", "sign_in_google")):
+        for expected in ("Campus Test", "Birla Campus", "B.Sc.", label("en", "sign_in_google")):
             wait_for_caption(expected)
         capture(f"{edition}-registration-review", "720x1280")
         # Review card scrolls on 720x1280; scroll to reveal Semester and Section below the fold.
         shell("input", "swipe", "360", "900", "360", "300", "300")
         time.sleep(0.5)
-        for expected in (label("en", "onboarding_semester"), "3", label("en", "onboarding_section"), "A"):
+        for expected in ("Year 2", label("en", "onboarding_semester"), "3", label("en", "onboarding_section"), "A"):
             wait_for_caption(expected)
         capture(f"{edition}-registration-review-bottom", "720x1280")
         if crash_signature_count() > base_crashes:

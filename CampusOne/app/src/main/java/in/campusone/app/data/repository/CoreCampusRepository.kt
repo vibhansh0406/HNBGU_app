@@ -468,7 +468,7 @@ class CoreCampusRepository @Inject constructor(
         if (remoteLogs.isEmpty()) return
         val queuedDeletes = prefs.pendingAttendanceDeletes()
         val entities = remoteLogs.mapNotNull { map ->
-            val id = map["id"] as? String ?: return@mapNotNull null
+            val id = (map["id"] as? String)?.removePrefix("$uid:") ?: return@mapNotNull null
             if (id in queuedDeletes) return@mapNotNull null
             val subjectId = map["subject_id"] as? String ?: return@mapNotNull null
             val dateIso = map["date_iso"] as? String ?: return@mapNotNull null
@@ -481,10 +481,8 @@ class CoreCampusRepository @Inject constructor(
                 dateEpochDay = epochDay,
                 dateIso = dateIso,
                 slotId = id.removePrefix("${subjectId}_${dateIso}_").ifBlank { "restored" },
-                status = runCatchingDefault(
-                    { AttendanceStatus.valueOf(map["status"] as? String ?: "PRESENT") },
-                    AttendanceStatus.PRESENT
-                ),
+                status = AttendanceStatus.values().firstOrNull { it.name == map["status"] }
+                    ?: return@mapNotNull null,
                 note = map["note"] as? String ?: "",
                 isSynced = true,
                 updatedAtMillis = (map["updated_at"] as? Number)?.toLong() ?: System.currentTimeMillis()
@@ -548,7 +546,7 @@ class CoreCampusRepository @Inject constructor(
      */
     suspend fun markAttendance(
         subjectId: String,
-        date: LocalDate = LocalDate.now(),
+        date: LocalDate = AttendanceCheckIn.campusDate(),
         slotId: String = "manual_${System.currentTimeMillis() / 3600000}",
         status: AttendanceStatus,
         note: String = ""
@@ -559,7 +557,7 @@ class CoreCampusRepository @Inject constructor(
     /** Creates a local subject for a class that is not in the published timetable. */
     suspend fun addManualSubject(name: String): String {
         val profile = prefs.userProfile.first()
-        val id = "extra_${System.currentTimeMillis()}"
+        val id = "extra_${java.util.UUID.randomUUID()}"
         attendanceDao.upsertSubjects(
             listOf(
                 SubjectEntity(
@@ -586,6 +584,7 @@ class CoreCampusRepository @Inject constructor(
         attendanceMutex.withLock {
             val now = System.currentTimeMillis()
             val uid = prefs.userProfile.first().uid
+            if (marks.any { it.date != AttendanceCheckIn.campusDate(now) }) return
             val entities = marks.map { mark ->
                 AttendanceLogEntity(
                     id = AttendanceCheckIn.logId(mark.subjectId, mark.date, mark.slotId),
@@ -616,6 +615,8 @@ class CoreCampusRepository @Inject constructor(
         if (unique.isEmpty()) return
         attendanceMutex.withLock {
             val uid = prefs.userProfile.first().uid
+            val today = AttendanceCheckIn.campusDate().toEpochDay()
+            if (attendanceDao.editableIds(uid, today, unique).size != unique.size) return
             unique.forEach { attendanceDao.deleteAttendanceLog(uid, it) }
             runCatching {
                 if (prefs.userProfile.first().syncAttendanceToCloud) {
@@ -635,9 +636,11 @@ class CoreCampusRepository @Inject constructor(
     private suspend fun flushPendingAttendanceDeletesLocked(strict: Boolean) {
         try {
             val pending = prefs.pendingAttendanceDeletes().toList()
-            if (pending.isEmpty() || cloudAttendanceUserId() == null) return
+            val uid = cloudAttendanceUserId() ?: return
+            if (pending.isEmpty()) return
             pending.chunked(50).forEach { chunk ->
-                val response = supabaseClient.from("attendance_logs").inArray("id", chunk).delete()
+                val response = supabaseClient.from("attendance_logs").eq("user_id", uid)
+                    .inArray("id", chunk.flatMap { listOf(it, "$uid:$it") }).delete()
                 if (response.isSuccess) prefs.removePendingAttendanceDeletes(chunk)
                 else if (strict) throw SyncHttpException(response.statusCode)
             }
@@ -662,12 +665,18 @@ class CoreCampusRepository @Inject constructor(
             val uid = cloudAttendanceUserId() ?: return
             // Never upload a row that belongs to another account or an unclaimed
             // legacy row; the current user's rows are the only valid payload.
-            val owned = entities.filter { it.ownerId == uid }
+            val now = System.currentTimeMillis()
+            val owned = entities.filter { log ->
+                val date = LocalDate.ofEpochDay(log.dateEpochDay)
+                log.ownerId == uid && date.toString() == log.dateIso &&
+                    AttendanceCheckIn.validEdit(date, log.updatedAtMillis, now)
+            }
+            if (strict && owned.size != entities.size) error("Attendance sync requires review")
             if (owned.isEmpty()) return
             val response = supabaseClient.from("attendance_logs").upsert(
                 owned.map { log ->
                     mapOf<String, Any>(
-                        "id" to log.id,
+                        "id" to "$uid:${log.id}",
                         "user_id" to uid,
                         "subject_id" to log.subjectId,
                         "date_iso" to log.dateIso,

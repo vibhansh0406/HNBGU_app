@@ -343,22 +343,17 @@ fun SuperAdminUsersScreen(
     confirmRemove?.let { user ->
         AlertDialog(
             onDismissRequest = { confirmRemove = null },
-            title = { Text("Remove user?") },
-            text = {
-                Text(
-                    "This deletes the profile row for ${user.email}. " +
-                        "Their local device data is untouched. This cannot be undone."
-                )
-            },
+            title = { Text(stringResource(R.string.profile_removal_title)) },
+            text = { Text(stringResource(R.string.profile_removal_body, user.email)) },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.removeUser(user.uid)
                     confirmRemove = null
                     selected = null
-                }) { Text("Remove") }
+                }) { Text(stringResource(R.string.profile_remove_action)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmRemove = null }) { Text("Cancel") }
+                TextButton(onClick = { confirmRemove = null }) { Text(stringResource(R.string.action_cancel)) }
             }
         )
     }
