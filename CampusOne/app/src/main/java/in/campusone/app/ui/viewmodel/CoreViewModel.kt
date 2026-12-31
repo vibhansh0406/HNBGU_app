@@ -21,13 +21,17 @@ import `in`.campusone.app.domain.model.NoticeItem
 import `in`.campusone.app.domain.model.SubjectAttendanceSummary
 import `in`.campusone.app.domain.model.TimetableSlot
 import `in`.campusone.app.domain.model.RegistrationDraft
+import `in`.campusone.app.domain.model.HnbguAcademicCatalog
+import `in`.campusone.app.domain.model.yearForSemester
+import `in`.campusone.app.data.repository.AcademicEnrolmentRepository
+import `in`.campusone.app.domain.academic.AcademicRegistrationData
+import `in`.campusone.app.domain.academic.AcademicEnrolmentDraft
 import `in`.campusone.app.domain.model.RegistrationPlan
 import `in`.campusone.app.domain.model.hasCompletedRegistration
 import `in`.campusone.app.domain.model.UserProfile
 import `in`.campusone.app.domain.model.UserRole
 import `in`.campusone.app.domain.usecase.AttendanceCalculator
 import `in`.campusone.app.domain.usecase.AttendanceCheckIn
-import `in`.campusone.app.domain.usecase.AttendanceMark
 import `in`.campusone.app.domain.usecase.ClassOccurrence
 import `in`.campusone.app.domain.usecase.ClassStatusEngine
 import `in`.campusone.app.domain.usecase.AttendanceInsight
@@ -91,10 +95,12 @@ data class CoreUiState(
     val avatarUrl: String? = null,
     val languageTag: String = "en",
     val overallInsight: AttendanceInsight = AttendanceCalculator.calculate(0, 0),
+    val studyChoices: Map<String, String> = emptyMap(),
     val subjectInsights: List<SubjectWithInsight> = emptyList(),
     val recentAttendanceLogs: List<AttendanceLogEntity> = emptyList(),
     /** Individual logs from the last [AttendanceCheckIn.WINDOW_DAYS] days, for check-in and history. */
     val attendanceWindowLogs: List<AttendanceLogItem> = emptyList(),
+    val attendanceHistory: List<AttendanceLogItem> = emptyList(),
     /** Epoch day of the oldest log ever recorded; null until the first class is marked. */
     val attendanceTrackingSinceEpochDay: Long? = null,
     val allTimetableSlots: List<TimetableSlot> = emptyList(),
@@ -113,6 +119,7 @@ enum class NoticeSubmission { IDLE, POSTING, FAILED, PUBLISHED }
 @HiltViewModel
 class CoreViewModel @Inject constructor(
     private val repository: CoreCampusRepository,
+    private val academicEnrolments: AcademicEnrolmentRepository,
     private val prefs: UserPreferencesRepository,
     private val authManager: AuthManager,
     private val classStatusRepository: ClassStatusRepository
@@ -186,6 +193,24 @@ class CoreViewModel @Inject constructor(
 
     private val _registrationDraft = MutableStateFlow<RegistrationDraft?>(null)
     val registrationDraft = _registrationDraft.asStateFlow()
+    private val _academicData = MutableStateFlow<AcademicRegistrationData?>(null)
+    val academicData = _academicData.asStateFlow()
+    private val _academicDataFailed = MutableStateFlow(false)
+    val academicDataFailed = _academicDataFailed.asStateFlow()
+
+    fun loadAcademicData() {
+        if (_academicData.value != null) return
+        viewModelScope.launch {
+            _academicDataFailed.value = false
+            try {
+                _academicData.value = academicEnrolments.data()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _academicDataFailed.value = true
+            }
+        }
+    }
     private val draftMutex = Mutex()
     private val _profileResolution = MutableStateFlow(ProfileResolution())
     val profileResolution = _profileResolution.asStateFlow()
@@ -217,6 +242,15 @@ class CoreViewModel @Inject constructor(
     }
 
     init {
+        loadAcademicData()
+        viewModelScope.launch {
+            academicEnrolments.changes.collect { owner ->
+                val profile = prefs.userProfile.first()
+                if (profile.uid == owner && profile.onboardingCompleted && authManager.currentUserId() == owner) {
+                    repository.ensureSeededForSection(profile.sectionKey, forceRefresh = true)
+                }
+            }
+        }
         viewModelScope.launch {
             _registrationDraft.value = prefs.registrationDraft.first()
             val identity = authManager.session.map { session ->
@@ -254,7 +288,7 @@ class CoreViewModel @Inject constructor(
             repository.clearAccountScopedData()
             local = UserProfile()
         } else {
-            repository.claimLegacyAttendance(uid)
+            repository.prepareLocalAttendance()
         }
         val localComplete = local.uid == uid && local.hasCompletedRegistration()
         val draft = (_registrationDraft.value ?: RegistrationDraft()).forAccount(uid)
@@ -313,7 +347,37 @@ class CoreViewModel @Inject constructor(
             syncAttendanceToCloud = local.syncAttendanceToCloud,
             selectedSubjectIds = local.selectedSubjectIds
         )
+        if (!resolved.onboardingCompleted && resolved.courseId.isBlank()) {
+            restoreConfirmedRegistration(uid)
+        }
         acceptProfile(resolved)
+    }
+
+    // Recover after an enrolment was saved but profile completion was interrupted.
+    private suspend fun restoreConfirmedRegistration(uid: String) {
+        val saved = try {
+            academicEnrolments.current(uid)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return
+        } ?: return
+        val campus = when (saved.answers.campusId) {
+            "CAMPUS_BIRLA" -> HnbguAcademicCatalog.campuses[0]
+            "CAMPUS_CHAURAS" -> HnbguAcademicCatalog.campuses[1]
+            else -> return
+        }
+        val localDraft = _registrationDraft.value?.takeIf { it.ownerUid == uid } ?: return
+        if (authManager.currentUserId() != uid) return
+        _registrationDraft.value = localDraft.copy(
+            campus = campus,
+            courseId = saved.answers.programmeId,
+            year = yearForSemester(saved.answers.semester),
+            semester = saved.answers.semester,
+            section = saved.answers.section,
+            academic = AcademicEnrolmentDraft(saved.id, saved.answers)
+        )
+        persistDraft()
     }
 
     private suspend fun acceptProfile(profile: UserProfile) {
@@ -327,6 +391,15 @@ class CoreViewModel @Inject constructor(
             persistDraft()
         }
         _profileResolution.value = ProfileResolution(profile.uid, ProfileResolutionStatus.READY, profile)
+        if (complete) viewModelScope.launch {
+            try {
+                academicEnrolments.refreshAttendanceRoster(profile.uid, profile.sectionKey)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // A failed read leaves the last same-account roster available offline.
+            }
+        }
     }
 
     val uiState: StateFlow<CoreUiState> = combine(
@@ -349,13 +422,18 @@ class CoreViewModel @Inject constructor(
             Triple(slots, notices, calendarEvents)
         }
         combine(
-            repository.observeSubjectAttendanceSummaries(profile.sectionKey),
+            combine(repository.observeSubjectAttendanceSummaries(profile.sectionKey), prefs.studyChoices(profile)) {
+                subjects, choices -> subjects to choices
+            },
             repository.observeAllAttendanceLogs(),
             repository.observeUnreadNoticeCount(profile.sectionKey),
             contentStreams,
             statusStream
-        ) { summaries, logs, unreadCount, content, statuses ->
-            val slots = content.first
+        ) { study, logs, unreadCount, content, statuses ->
+            val (summaries, choices) = study
+            val electives = summaries.filter { it.isElective && choices.containsKey("subject:" + it.subjectId) }
+                .map { it.subjectId }.toSet()
+            val slots = content.first.filter { !it.isElective || electives.isEmpty() || it.subjectId in electives }
             val notices = content.second
             val calendarEvents = content.third
             val targetPct = profile.targetAttendancePct
@@ -401,9 +479,11 @@ class CoreViewModel @Inject constructor(
                 profile = profile,
                 languageTag = lang,
                 overallInsight = overall,
+                studyChoices = choices,
                 subjectInsights = subjectInsights,
                 recentAttendanceLogs = logs.take(60),
                 attendanceWindowLogs = windowLogs,
+                attendanceHistory = logs.map { it.toLogItem() },
                 attendanceTrackingSinceEpochDay = trackingSince,
                 allTimetableSlots = slots,
                 todaySchedule = todayEval,
@@ -446,10 +526,14 @@ class CoreViewModel @Inject constructor(
                 if (!base.hasCompletedRegistration()) {
                     _profileResolution.value = ProfileResolution(uid, ProfileResolutionStatus.READY, base)
                 }
-                val candidate = if (base.hasCompletedRegistration()) base else {
-                    RegistrationPlan(base, draft).completedProfile() ?: error("Incomplete academic details")
-                }
+                val plan = RegistrationPlan(base, draft, checkNotNull(_academicData.value))
+                val candidate = if (base.hasCompletedRegistration()) base
+                    else plan.completedProfile() ?: error("Incomplete academic details")
                 if (!base.hasCompletedRegistration()) {
+                    if (plan.usesCatalogue) {
+                        val enrolment = plan.displayAnswers.academicForScope()
+                        academicEnrolments.confirm(uid, expectedPreviousId = null, draft = enrolment)
+                    }
                     repository.updateAcademicProfile(
                         candidate, expectedProfile = base
                     ).getOrThrow()
@@ -477,10 +561,12 @@ class CoreViewModel @Inject constructor(
     }
 
     fun markAttendance(subjectId: String, status: AttendanceStatus, slotId: String = "manual") {
+        val ownerId = uiState.value.profile.uid
         viewModelScope.launch {
             repository.markAttendance(
+                ownerId = ownerId,
                 subjectId = subjectId,
-                date = LocalDate.now(),
+                date = AttendanceCheckIn.campusDate(),
                 slotId = slotId,
                 status = status
             )
@@ -489,38 +575,39 @@ class CoreViewModel @Inject constructor(
 
     /**
      * Sets, switches or clears (status = null) the attendance of one class.
-     * Old one-per-day "manual" logs that backed this class are replaced by the exact slot log.
+     * A legacy manual entry keeps its record key when edited.
      */
     fun setOccurrenceStatus(occurrence: ClassOccurrence, status: AttendanceStatus?) {
-        viewModelScope.launch { applyOccurrenceStatus(listOf(occurrence), status) }
+        val ownerId = uiState.value.profile.uid
+        viewModelScope.launch { applyOccurrenceStatus(ownerId, listOf(occurrence), status) }
     }
 
     /** Marks many classes in one go (for example "all present" or a holiday). */
     fun markOccurrences(occurrences: List<ClassOccurrence>, status: AttendanceStatus) {
         if (occurrences.isEmpty()) return
-        viewModelScope.launch { applyOccurrenceStatus(occurrences, status) }
+        val ownerId = uiState.value.profile.uid
+        viewModelScope.launch { applyOccurrenceStatus(ownerId, occurrences, status) }
     }
 
     private suspend fun applyOccurrenceStatus(
+        ownerId: String,
         occurrences: List<ClassOccurrence>,
         status: AttendanceStatus?
     ) {
+        if (occurrences.any { it.date != AttendanceCheckIn.campusDate() }) return
         if (status == null) {
-            repository.deleteAttendanceLogs(occurrences.mapNotNull { it.backingLogId })
+            repository.deleteAttendanceLogs(ownerId, occurrences.mapNotNull { it.backingLogId })
             return
         }
-        val ownIds = occurrences.map { it.logId }.toSet()
-        val legacyIds = occurrences.mapNotNull { it.backingLogId }.filter { it !in ownIds }
-        repository.deleteAttendanceLogs(legacyIds)
-        repository.markAttendanceBatch(
-            occurrences.map { AttendanceMark(it.subjectId, it.date, it.slotKey, status) }
-        )
+        repository.markAttendanceBatch(ownerId, occurrences.map { it.mark(status) })
     }
 
-    /** Records a class that is not on the timetable (extra lecture, makeup, past day). */
+    /** Records a class that is not on the timetable (extra lecture, makeup). */
     fun addExtraClass(subjectId: String, date: LocalDate, status: AttendanceStatus) {
+        val ownerId = uiState.value.profile.uid
         viewModelScope.launch {
             repository.markAttendance(
+                ownerId = ownerId,
                 subjectId = subjectId,
                 date = date,
                 slotId = AttendanceCheckIn.extraSlotKey(System.currentTimeMillis()),
@@ -532,10 +619,12 @@ class CoreViewModel @Inject constructor(
     /** Records an extra class when the student has no timetable subjects yet. */
     fun addExtraClassForNewSubject(subjectName: String, date: LocalDate, status: AttendanceStatus) {
         val name = subjectName.trim()
-        if (name.isBlank()) return
+        if (name.isBlank() || date != AttendanceCheckIn.campusDate()) return
+        val ownerId = uiState.value.profile.uid
         viewModelScope.launch {
-            val subjectId = repository.addManualSubject(name)
+            val subjectId = repository.addManualSubject(ownerId, name) ?: return@launch
             repository.markAttendance(
+                ownerId = ownerId,
                 subjectId = subjectId,
                 date = date,
                 slotId = AttendanceCheckIn.extraSlotKey(System.currentTimeMillis()),
@@ -547,8 +636,10 @@ class CoreViewModel @Inject constructor(
     /** Changes the status of an existing log from the subject history. */
     fun updateAttendanceLog(log: AttendanceLogItem, status: AttendanceStatus) {
         val date = runCatching { LocalDate.parse(log.dateIso) }.getOrNull() ?: return
+        val ownerId = uiState.value.profile.uid
         viewModelScope.launch {
             repository.markAttendance(
+                ownerId = ownerId,
                 subjectId = log.subjectId,
                 date = date,
                 slotId = log.slotId,
@@ -558,7 +649,15 @@ class CoreViewModel @Inject constructor(
     }
 
     fun deleteAttendanceLog(log: AttendanceLogItem) {
-        viewModelScope.launch { repository.deleteAttendanceLogs(listOf(log.id)) }
+        val ownerId = uiState.value.profile.uid
+        viewModelScope.launch { repository.deleteAttendanceLogs(ownerId, listOf(log.id)) }
+    }
+
+    fun setStudyChoice(key: String, value: String) {
+        val profile = uiState.value.profile
+        viewModelScope.launch {
+            if (profile.uid == authManager.currentUserId()) prefs.setStudyChoice(profile, key, value)
+        }
     }
 
     fun updateTargetPercentage(targetPct: Int) {
@@ -591,7 +690,7 @@ class CoreViewModel @Inject constructor(
 
             val name = candidate.name.trim()
             if (name.isBlank() || candidate.courseId.isBlank() ||
-                candidate.semester !in 1..8 || candidate.section !in setOf("A", "B", "C")
+                candidate.semester !in 1..10 || candidate.section !in setOf("A", "B", "C")
             ) {
                 _uiMessages.emit("Please check your name, course, semester and section.")
                 return@launch
@@ -847,5 +946,6 @@ private fun AttendanceLogEntity.toLogItem() = AttendanceLogItem(
     status = status,
     note = note,
     synced = isSynced,
-    timestampMillis = updatedAtMillis
+    timestampMillis = updatedAtMillis,
+    subjectName = subjectName
 )

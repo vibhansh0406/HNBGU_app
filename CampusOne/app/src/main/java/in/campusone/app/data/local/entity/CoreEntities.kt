@@ -22,14 +22,14 @@ data class SubjectEntity(
 
 @Entity(
     tableName = "attendance_logs",
+    primaryKeys = ["ownerId", "id"],
     indices = [
-        Index(value = ["subjectId", "dateIso", "slotId"], unique = true),
-        Index(value = ["ownerId"]),
-        Index(value = ["dateEpochDay"])
+        Index(value = ["ownerId", "subjectId", "dateIso", "slotId"], unique = true),
+        Index(value = ["ownerId", "dateEpochDay"])
     ]
 )
 data class AttendanceLogEntity(
-    @PrimaryKey val id: String, // Deterministic: "${subjectId}_${dateIso}_${slotId}" prevents duplicates
+    val id: String, // Deterministic within an account.
     val ownerId: String = "",
     val subjectId: String,
     val dateEpochDay: Long,
@@ -38,8 +38,24 @@ data class AttendanceLogEntity(
     val status: AttendanceStatus,
     val note: String = "",
     val isSynced: Boolean = false,
-    val updatedAtMillis: Long = System.currentTimeMillis()
+    val updatedAtMillis: Long = System.currentTimeMillis(),
+    val subjectName: String? = null
 )
+
+@Entity(
+    tableName = "personal_attendance_subjects",
+    primaryKeys = ["ownerId", "subjectId"],
+    indices = [Index(value = ["ownerId", "sectionKey"])]
+)
+data class PersonalAttendanceSubjectEntity(
+    val ownerId: String,
+    val subjectId: String,
+    val sectionKey: String,
+    val subjectName: String
+)
+
+@Entity(tableName = "attendance_pending_deletes", primaryKeys = ["ownerId", "id"])
+data class AttendancePendingDeleteEntity(val ownerId: String, val id: String)
 
 @Entity(
     tableName = "timetable_slots",

@@ -12,7 +12,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.TextButton
@@ -50,11 +49,11 @@ fun AdminClubsScreen(
     var deleting by remember { mutableStateOf<ClubEntity?>(null) }
     Scaffold(
         floatingActionButton = {
-            if (canManage) FloatingActionButton(onClick = {
+            if (canManage) StaffCreateAction(stringResource(R.string.adm_add_club)) {
                 draft = ClubEntity(id = java.util.UUID.randomUUID().toString(), collegeId = uiState.collegeId,
                     name = "", description = "", category = "OTHER", memberCount = 0, contactEmail = "",
                     socialLink = "", adminUid = uiState.profile.uid, adminName = uiState.profile.name, isApproved = true)
-            }) { Icon(Icons.Default.Add, contentDescription = stringResource(R.string.adm_add_club)) }
+            }
         },
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0)
     ) { padding ->

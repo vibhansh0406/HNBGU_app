@@ -1286,10 +1286,20 @@ class AdminViewModel @Inject constructor(
 
     fun removeUser(uid: String) {
         viewModelScope.launch {
+            val caller = authManager.currentUserId() ?: return@launch
+            val identity = _uiState.value.identity
             val result = repository.removeUser(uid)
+            if (caller != authManager.currentUserId() || identity != _uiState.value.identity) return@launch
             if (result.success) {
                 _uiState.update { state -> state.copy(users = state.users.filterNot { it.uid == uid }) }
-                _messages.emit("User removed")
+                val refreshed = runCatching { repository.loadAllUsers() }.getOrNull()
+                if (caller != authManager.currentUserId() || identity != _uiState.value.identity) return@launch
+                if (refreshed != null) _uiState.update { it.copy(users = refreshed) }
+                _messages.emit(when {
+                    refreshed == null -> "Profile removed. Refresh to reload the directory."
+                    refreshed.any { it.uid == uid } -> "Profile still listed. Refresh and check the account."
+                    else -> "Profile removed"
+                })
                 loadAuditLogs()
             } else {
                 _messages.emit(result.message)

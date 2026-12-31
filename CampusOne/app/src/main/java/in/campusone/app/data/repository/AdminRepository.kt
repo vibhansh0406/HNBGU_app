@@ -225,36 +225,8 @@ class AdminRepository @Inject constructor(
         // Include earlier appointments outside the general directory's latest page.
         val roster = if (directory.size >= SupabaseSyncRepository.ADMIN_PAGE_LIMIT) supabaseSync.adminListModerators() else emptyList()
         val profiles = (roster + directory).mapNotNull { it.toAdminUserRecord() }.distinctBy { it.uid }
-        val seenUids = profiles.map { it.uid }.toMutableSet()
-        val seenEmails = mutableSetOf<String>()
-        profiles.forEach { record ->
-            val key = record.email.lowercase()
-            if (key.isNotBlank()) seenEmails += key
-        }
-        val legacy = supabaseSync.downloadLegacyStudents().mapNotNull { map ->
-            val uid = map["id"] as? String ?: return@mapNotNull null
-            val email = (map["email"] as? String).orEmpty()
-            val emailKey = email.lowercase()
-            if (uid in seenUids || (emailKey.isNotBlank() && emailKey in seenEmails)) {
-                return@mapNotNull null
-            }
-            seenUids += uid
-            if (emailKey.isNotBlank()) seenEmails += emailKey
-            AdminUserRecord(
-                uid = uid,
-                name = (map["full_name"] as? String).orEmpty(),
-                email = email,
-                role = roleOf(map["role"] as? String),
-                collegeName = "",
-                courseName = (map["course"] as? String).orEmpty(),
-                semester = 1,
-                section = "A",
-                isSuspended = false,
-                createdAtMillis = map["created_at"].toEpochMillis(),
-                updatedAtMillis = map["updated_at"].toEpochMillis()
-            )
-        }
-        return (profiles + legacy).sortedByDescending { it.createdAtMillis }
+        // Legacy student rows are not profile RPC targets and can outlive removal.
+        return profiles.sortedByDescending { it.createdAtMillis }
     }
 
     suspend fun searchOwnerDirectory(

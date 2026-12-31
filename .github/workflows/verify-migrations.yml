@@ -6,6 +6,9 @@ on:
   pull_request:
     paths:
       - "supabase/**"
+      - "CampusOne/app/src/main/assets/academic/**"
+      - "CampusOne/app/src/test/resources/academic/**"
+      - "scripts/*academic_catalogue*.py"
   workflow_dispatch:
 
 permissions:
@@ -179,3 +182,20 @@ jobs:
           DB="postgresql://postgres:postgres@127.0.0.1:55322/postgres"
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261221000100_owner_overview.sql
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/tests/owner_overview.sql
+      - name: Verify academic catalogue import and permissions
+        run: |
+          set -euo pipefail
+          DB="postgresql://postgres:postgres@127.0.0.1:55322/postgres"
+          python3 scripts/check_academic_catalogue.py
+          python3 scripts/export_academic_catalogue_sql.py > "$RUNNER_TEMP/academic-catalogue.sql"
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261230155000_academic_catalogue.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261230160000_academic_catalogue_terms.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f "$RUNNER_TEMP/academic-catalogue.sql"
+          psql "$DB" -v ON_ERROR_STOP=1 -f "$RUNNER_TEMP/academic-catalogue.sql"
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/tests/academic_catalogue.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261230161000_student_academic_enrolment.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261230162000_verified_academic_timetable.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261230164000_academic_subject_corrections.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/tests/student_academic_enrolment.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/20261230163000_academic_progression_prompts.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/tests/academic_progression_prompts.sql

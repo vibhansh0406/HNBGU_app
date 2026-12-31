@@ -240,13 +240,15 @@ def check_local_draft(edition):
                 shell("input", "tap", str(x), str(y))
                 time.sleep(0.18)
 
-        tap_tag("registration_name")
-        # Wait for LatinIME to attach and become visible before tapping soft keys.
-        for _ in range(10):
-            time.sleep(0.3)
-            if "mInputShown=true" in shell("dumpsys", "input_method"):
-                break
-        time.sleep(0.5)
+        def focus_text_field(tag):
+            tap_tag(tag)
+            for _ in range(10):
+                time.sleep(0.3)
+                if "mInputShown=true" in shell("dumpsys", "input_method"):
+                    return
+            raise AssertionError(f"Keyboard did not open for {tag}")
+
+        focus_text_field("registration_name")
         type_via_soft_keyboard("Campus Test")
         time.sleep(0.4)
         wait_for_caption("Campus Test")
@@ -263,10 +265,15 @@ def check_local_draft(edition):
         wait_for_caption("Campus Test")
         tap_tag("registration_continue")
         wait_for_caption(label("en", "registration_campus_title"))
-        tap_tag("registration_campus_0")
+        tap_tag("registration_campus_1")
         tap_tag("registration_continue")
         wait_for_caption(label("en", "registration_course_title"))
-        tap_tag("registration_course_bsc_cs")
+        focus_text_field("registration_course_search")
+        type_via_soft_keyboard("pharm")
+        wait_for_caption("pharm")
+        if "mInputShown=true" in shell("dumpsys", "input_method"):
+            shell("input", "keyevent", "KEYCODE_BACK")
+        tap_tag("registration_course_PROG_UG_BPHARM")
         tap_tag("registration_continue")
         wait_for_caption(label("en", "registration_year_title"))
         tap_tag("registration_year_2")
@@ -284,14 +291,20 @@ def check_local_draft(edition):
         wait_for_caption(label("en", "registration_section_title"))
         tap_tag("registration_section_A")
         tap_tag("registration_continue")
+        wait_for_caption(label("en", "academic_setup_title"))
+        tap_tag("academic_cohort")
+        tap_tag("academic_option_COHORT_REGULATORY_STANDARD")
+        tap_tag("academic_term")
+        tap_tag("academic_option_2026_27_ODD")
+        tap_tag("registration_continue")
         wait_for_caption(label("en", "registration_review_title"))
-        for expected in ("Campus Test", "Birla Campus", "B.Sc.", "Year 2", label("en", "sign_in_google")):
+        for expected in ("Campus Test", "Chauras Campus", "B.Pharm", label("en", "sign_in_google")):
             wait_for_caption(expected)
         capture(f"{edition}-registration-review", "720x1280")
         # Review card scrolls on 720x1280; scroll to reveal Semester and Section below the fold.
         shell("input", "swipe", "360", "900", "360", "300", "300")
         time.sleep(0.5)
-        for expected in (label("en", "onboarding_semester"), "3", label("en", "onboarding_section"), "A"):
+        for expected in ("Year 2", label("en", "onboarding_semester"), "3", label("en", "onboarding_section"), "A"):
             wait_for_caption(expected)
         capture(f"{edition}-registration-review-bottom", "720x1280")
         if crash_signature_count() > base_crashes:

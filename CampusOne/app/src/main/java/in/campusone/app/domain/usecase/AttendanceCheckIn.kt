@@ -4,6 +4,7 @@ import `in`.campusone.app.domain.model.AttendanceLogItem
 import `in`.campusone.app.domain.model.AttendanceStatus
 import `in`.campusone.app.domain.model.TimetableSlot
 import java.time.LocalDate
+import `in`.campusone.app.domain.model.SubjectAttendanceSummary
 import java.time.LocalDateTime
 import java.time.LocalTime
 
@@ -23,10 +24,15 @@ data class ClassOccurrence(
      * only for old one-per-day "manual" logs that were matched to this class.
      */
     val backingLogId: String?,
-    val hasEnded: Boolean
+    val hasEnded: Boolean,
+    /** Stored slot key when an older manual entry supplies this occurrence. */
+    val backingSlotKey: String? = null
 ) {
     val subjectId: String get() = slot.subjectId
     val logId: String get() = AttendanceCheckIn.logId(slot.subjectId, date, slotKey)
+
+    fun mark(status: AttendanceStatus): AttendanceMark =
+        AttendanceMark(subjectId, date, backingSlotKey ?: slotKey, status)
 }
 
 /** A single attendance write, used for batch updates. */
@@ -45,6 +51,42 @@ data class AttendanceMark(
  * on the same day are two separate records.
  */
 object AttendanceCheckIn {
+    private val zone = java.time.ZoneId.of("Asia/Kolkata")
+
+    fun campusDate(atMillis: Long = System.currentTimeMillis()): LocalDate =
+        java.time.Instant.ofEpochMilli(atMillis).atZone(zone).toLocalDate()
+
+    // An offline write can arrive after midnight. Validate the recorded edit day,
+    // not the day WorkManager happened to get a connection.
+    fun validEdit(date: LocalDate, editedAt: Long, now: Long): Boolean =
+        date == campusDate(editedAt) && date <= campusDate(now)
+
+
+    /** A personal subject has no official start time. Reuse the saved slot on edits. */
+    fun personalClasses(
+        date: LocalDate,
+        subjects: List<SubjectAttendanceSummary>,
+        logs: List<AttendanceLogItem>
+    ): List<ClassOccurrence> {
+        val bySubject = logs.filter { it.dateEpochDay == date.toEpochDay() }.groupBy { it.subjectId }
+        return subjects.filter {
+            (it.subjectCode == "EXTRA" && it.subjectId.startsWith("extra_")) ||
+                (it.subjectCode == "ENROLLED" && it.subjectId.startsWith("enrolled_"))
+        }
+            .flatMap { subject ->
+                val entries: List<AttendanceLogItem?> = bySubject[subject.subjectId] ?: listOf(null)
+                entries.map { log ->
+                    val key = log?.slotId ?: "manual"
+                    val slot = TimetableSlot(
+                        id = logId(subject.subjectId, date, key),
+                        subjectId = subject.subjectId, subjectName = subject.subjectName,
+                        subjectCode = subject.subjectCode, teacherName = "", roomNumber = "",
+                        dayOfWeek = date.dayOfWeek.value, startTime = "", endTime = ""
+                    )
+                    ClassOccurrence(date, slot, key, log?.status, log?.id, false)
+                }
+            }
+    }
 
     /** How far back the UI keeps individual logs in memory. */
     const val WINDOW_DAYS = 28
@@ -115,7 +157,8 @@ object AttendanceCheckIn {
                 slotKey = key,
                 status = backing?.status,
                 backingLogId = backing?.id,
-                hasEnded = hasEnded(date, slot, now)
+                hasEnded = hasEnded(date, slot, now),
+                backingSlotKey = backing?.slotId
             )
         }
     }

@@ -213,6 +213,69 @@ object AppModule {
         }
     }
 
+    val MIGRATION_11_12 = object : Migration(11, 12) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE attendance_logs_v12 (
+                    ownerId TEXT NOT NULL,
+                    id TEXT NOT NULL,
+                    subjectId TEXT NOT NULL,
+                    dateEpochDay INTEGER NOT NULL,
+                    dateIso TEXT NOT NULL,
+                    slotId TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    note TEXT NOT NULL,
+                    isSynced INTEGER NOT NULL,
+                    updatedAtMillis INTEGER NOT NULL,
+                    subjectName TEXT,
+                    PRIMARY KEY (ownerId, id)
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                """
+                INSERT INTO attendance_logs_v12
+                  (ownerId, id, subjectId, dateEpochDay, dateIso, slotId, status, note,
+                   isSynced, updatedAtMillis, subjectName)
+                SELECT log.ownerId, log.id, log.subjectId, log.dateEpochDay, log.dateIso,
+                       log.slotId, log.status, log.note, log.isSynced, log.updatedAtMillis, subj.subjectName
+                FROM attendance_logs log LEFT JOIN subjects subj ON subj.subjectId = log.subjectId
+                """.trimIndent()
+            )
+            db.execSQL("DROP TABLE attendance_logs")
+            db.execSQL("ALTER TABLE attendance_logs_v12 RENAME TO attendance_logs")
+            db.execSQL("CREATE UNIQUE INDEX index_attendance_logs_ownerId_subjectId_dateIso_slotId ON attendance_logs (ownerId, subjectId, dateIso, slotId)")
+            db.execSQL("CREATE INDEX index_attendance_logs_ownerId_dateEpochDay ON attendance_logs (ownerId, dateEpochDay)")
+            db.execSQL(
+                "CREATE TABLE attendance_pending_deletes (ownerId TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY (ownerId, id))"
+            )
+
+            db.execSQL(
+                """
+                CREATE TABLE personal_attendance_subjects (
+                    ownerId TEXT NOT NULL,
+                    subjectId TEXT NOT NULL,
+                    sectionKey TEXT NOT NULL,
+                    subjectName TEXT NOT NULL,
+                    PRIMARY KEY (ownerId, subjectId)
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX index_personal_attendance_subjects_ownerId_sectionKey ON personal_attendance_subjects (ownerId, sectionKey)")
+            // The prior profile in DataStore identifies the old cache owner.
+            // Wait for that binding before exposing these subjects to an account.
+            db.execSQL(
+                """
+                INSERT INTO personal_attendance_subjects (ownerId, subjectId, sectionKey, subjectName)
+                SELECT '', subjectId, sectionKey, subjectName FROM subjects
+                WHERE subjectCode = 'EXTRA' AND substr(subjectId, 1, 6) = 'extra_'
+                """.trimIndent()
+            )
+            db.execSQL("DELETE FROM subjects WHERE subjectCode = 'EXTRA' AND substr(subjectId, 1, 6) = 'extra_'")
+        }
+    }
+
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): CampusOneDatabase {
@@ -229,7 +292,8 @@ object AppModule {
                 MIGRATION_7_8,
                 MIGRATION_8_9,
                 MIGRATION_9_10,
-                MIGRATION_10_11
+                MIGRATION_10_11,
+                MIGRATION_11_12
             )
             // Versions 1-2 predate schema tracking (pre-launch builds), so only those
             // may reset the local DB. Every shipped version from 3 onward has an

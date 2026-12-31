@@ -1,0 +1,271 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://campusone.in/schemas/hnbgu-birla-chauras-catalogue-v1.json",
+  "title": "CampusOne HNBGU Birla + Chauras Academic Catalogue Schema",
+  "description": "Strict data contract distinguishing confirmed values from nullable/unknown fields. Every nullable field uses explicit ['<type>', 'null'] rather than fabricated defaults.",
+  "type": "object",
+  "required": [
+    "metadata",
+    "campuses",
+    "schools",
+    "departments",
+    "cohorts",
+    "admission_groups",
+    "subject_groups",
+    "disciplines",
+    "programmes",
+    "course_offerings",
+    "selection_rules",
+    "excluded_out_of_scope_programmes"
+  ],
+  "properties": {
+    "metadata": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "generated_date",
+        "academic_session",
+        "geographical_scope",
+        "counts_summary"
+      ]
+    },
+    "campuses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "campus_id",
+          "official_name",
+          "is_physical_campus",
+          "evidence_ids"
+        ],
+        "properties": {
+          "campus_id": {
+            "type": "string",
+            "enum": [
+              "CAMPUS_BIRLA",
+              "CAMPUS_CHAURAS",
+              "CAMPUS_SHARED_BIRLA_CHAURAS",
+              "CAMPUS_SRINAGAR_UNSPECIFIED"
+            ]
+          },
+          "official_name": {
+            "type": "string"
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "is_physical_campus": {
+            "type": "boolean"
+          },
+          "evidence_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          }
+        }
+      }
+    },
+    "departments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "department_id",
+          "school_id",
+          "official_name",
+          "teaching_campus_id",
+          "campus_verification_status",
+          "evidence_ids"
+        ],
+        "properties": {
+          "department_id": {
+            "type": "string"
+          },
+          "school_id": {
+            "type": "string"
+          },
+          "official_name": {
+            "type": "string"
+          },
+          "teaching_campus_id": {
+            "type": "string"
+          },
+          "campus_verification_status": {
+            "type": "string",
+            "enum": [
+              "VERIFIED",
+              "PARTIALLY_VERIFIED",
+              "CONFLICTING",
+              "HISTORICAL",
+              "UNKNOWN"
+            ]
+          },
+          "evidence_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          }
+        }
+      }
+    },
+    "programmes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "programme_id",
+          "official_name",
+          "degree_level",
+          "anchor_department_id",
+          "school_id",
+          "teaching_campus_id",
+          "curriculum_model",
+          "duration_years",
+          "total_semesters",
+          "applicable_cohort_ids",
+          "entry_route",
+          "srinagar_intake_2026_27",
+          "fee_mode",
+          "verification_status",
+          "evidence_ids"
+        ],
+        "properties": {
+          "programme_id": {
+            "type": "string"
+          },
+          "official_name": {
+            "type": "string"
+          },
+          "degree_level": {
+            "type": "string",
+            "enum": [
+              "UG",
+              "Integrated",
+              "PG",
+              "PG_1Year",
+              "PG_Diploma",
+              "UG_Diploma",
+              "Certificate"
+            ]
+          },
+          "curriculum_model": {
+            "type": "string",
+            "enum": [
+              "MODEL_A_FYUP_FLEXIBLE",
+              "MODEL_B_FIXED_REGULATORY",
+              "MODEL_C_BRANCH_SPECIALIZATION",
+              "MODEL_D_SINGLE_MAJOR_ELECTIVE"
+            ]
+          },
+          "uet_paper_code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Null for CUET/JEE/NCET/merit programmes or omitted prospectus rows."
+          },
+          "srinagar_intake_2026_27": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Combined Birla+Chauras Srinagar intake; null when pending notification or omitted in prospectus."
+          },
+          "verification_status": {
+            "type": "string",
+            "enum": [
+              "VERIFIED",
+              "PARTIALLY_VERIFIED",
+              "CONFLICTING",
+              "HISTORICAL",
+              "UNKNOWN"
+            ]
+          },
+          "evidence_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          }
+        }
+      }
+    },
+    "disciplines": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "discipline_id",
+          "official_name",
+          "department_id",
+          "teaching_campus_id",
+          "subject_group_ids",
+          "ten_plus_two_conflict_subjects",
+          "evidence_ids"
+        ],
+        "properties": {
+          "srinagar_bsc_intake_2026_27": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "srinagar_ba_intake_2026_27": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "md_id_quota_pct_cap": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "md_id_fixed_extra_seats": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "course_offerings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "offering_id",
+          "official_title",
+          "category",
+          "credits",
+          "semesters",
+          "applicable_programme_ids",
+          "offering_department_id",
+          "cohort_id",
+          "verification_status",
+          "evidence_ids"
+        ],
+        "properties": {
+          "course_code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Null when official HNBGU syllabus omits an alphanumeric paper code."
+          }
+        }
+      }
+    }
+  }
+}

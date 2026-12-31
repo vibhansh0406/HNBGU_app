@@ -7,9 +7,11 @@ import androidx.room.Query
 import androidx.room.Transaction
 import `in`.campusone.app.data.local.entity.AcademicCalendarEventEntity
 import `in`.campusone.app.data.local.entity.AttendanceLogEntity
+import `in`.campusone.app.data.local.entity.AttendancePendingDeleteEntity
 import `in`.campusone.app.data.local.entity.ClassStatusEntity
 import `in`.campusone.app.data.local.entity.NoticeEntity
 import `in`.campusone.app.data.local.entity.NoticeReadStateEntity
+import `in`.campusone.app.data.local.entity.PersonalAttendanceSubjectEntity
 import `in`.campusone.app.data.local.entity.SubjectEntity
 import `in`.campusone.app.data.local.entity.TimetableSlotEntity
 import kotlinx.coroutines.flow.Flow
@@ -21,6 +23,32 @@ interface AttendanceDao {
 
     @Query("SELECT * FROM subjects WHERE sectionKey = :sectionKey ORDER BY subjectName ASC")
     fun observeAllSectionSubjects(sectionKey: String): Flow<List<SubjectEntity>>
+
+    @Query("SELECT * FROM personal_attendance_subjects WHERE ownerId = :ownerId AND sectionKey = :sectionKey ORDER BY subjectName ASC")
+    fun observePersonalSubjects(ownerId: String, sectionKey: String): Flow<List<PersonalAttendanceSubjectEntity>>
+
+    @Insert
+    suspend fun insertPersonalSubject(subject: PersonalAttendanceSubjectEntity)
+
+    @Query("DELETE FROM personal_attendance_subjects WHERE ownerId = :ownerId AND substr(subjectId, 1, 9) = 'enrolled_'")
+    suspend fun removeEnrolmentSubjects(ownerId: String)
+
+    @Insert
+    suspend fun insertEnrolmentSubjects(subjects: List<PersonalAttendanceSubjectEntity>)
+
+    @Transaction
+    suspend fun replaceEnrolmentSubjects(ownerId: String, subjects: List<PersonalAttendanceSubjectEntity>) {
+        removeEnrolmentSubjects(ownerId)
+        insertEnrolmentSubjects(subjects)
+    }
+
+    @Query("""
+        SELECT subjectId, subjectName FROM subjects WHERE subjectId IN (:subjectIds)
+        UNION ALL
+        SELECT subjectId, subjectName FROM personal_attendance_subjects
+        WHERE ownerId = :ownerId AND subjectId IN (:subjectIds)
+    """)
+    suspend fun attendanceSubjectNames(ownerId: String, subjectIds: List<String>): List<AttendanceSubjectName>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertSubjects(subjects: List<SubjectEntity>)
@@ -46,11 +74,26 @@ interface AttendanceDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAttendanceLogs(logs: List<AttendanceLogEntity>)
 
-    @Query("SELECT * FROM attendance_logs WHERE ownerId = :ownerId")
-    suspend fun getAttendanceLogsSnapshot(ownerId: String): List<AttendanceLogEntity>
+    @Query("SELECT EXISTS(SELECT 1 FROM attendance_logs WHERE ownerId = :ownerId)")
+    suspend fun hasLogs(ownerId: String): Boolean
 
-    @Query("DELETE FROM attendance_logs WHERE id = :logId AND ownerId = :ownerId")
-    suspend fun deleteAttendanceLog(ownerId: String, logId: String)
+    @Query("SELECT * FROM attendance_logs WHERE ownerId = :ownerId AND id IN (:ids)")
+    suspend fun logsById(ownerId: String, ids: List<String>): List<AttendanceLogEntity>
+
+    @Query("SELECT id FROM attendance_logs WHERE ownerId = :ownerId AND dateEpochDay = :day AND id IN (:ids)")
+    suspend fun editableIds(ownerId: String, day: Long, ids: List<String>): List<String>
+
+    @Query("DELETE FROM attendance_logs WHERE ownerId = :ownerId AND id IN (:ids)")
+    suspend fun deleteAttendanceLogs(ownerId: String, ids: List<String>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun queueAttendanceDeletes(deletes: List<AttendancePendingDeleteEntity>)
+
+    @Query("SELECT id FROM attendance_pending_deletes WHERE ownerId = :ownerId")
+    suspend fun pendingAttendanceDeletes(ownerId: String): List<String>
+
+    @Query("DELETE FROM attendance_pending_deletes WHERE ownerId = :ownerId AND id IN (:ids)")
+    suspend fun removePendingAttendanceDeletes(ownerId: String, ids: List<String>)
 
     @Query("SELECT * FROM attendance_logs WHERE isSynced = 0 AND ownerId = :ownerId")
     suspend fun getUnsyncedLogs(ownerId: String): List<AttendanceLogEntity>
@@ -58,10 +101,15 @@ interface AttendanceDao {
     @Query("UPDATE attendance_logs SET isSynced = 1 WHERE id IN (:ids) AND ownerId = :ownerId")
     suspend fun markLogsSynced(ownerId: String, ids: List<String>)
 
-    /** Claims rows written before owner scoping (schema <= 9) for the signed-in account. */
-    @Query("UPDATE attendance_logs SET ownerId = :ownerId WHERE ownerId = ''")
+    /** Call once with the account stored by the old app, if it is known. */
+    @Query("UPDATE OR IGNORE attendance_logs SET ownerId = :ownerId WHERE ownerId = ''")
     suspend fun claimUnscopedLogs(ownerId: String)
+
+    @Query("UPDATE OR IGNORE personal_attendance_subjects SET ownerId = :ownerId WHERE ownerId = ''")
+    suspend fun claimUnscopedPersonalSubjects(ownerId: String)
 }
+
+data class AttendanceSubjectName(val subjectId: String, val subjectName: String)
 
 @Dao
 interface TimetableDao {

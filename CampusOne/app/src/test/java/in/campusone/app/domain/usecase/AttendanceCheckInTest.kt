@@ -9,6 +9,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
+import `in`.campusone.app.domain.model.SubjectAttendanceSummary
 import java.time.LocalDateTime
 import java.time.LocalTime
 
@@ -127,6 +128,24 @@ class AttendanceCheckInTest {
     }
 
     @Test
+    fun `editing a legacy-backed occurrence keeps the legacy key and distinct class slots`() {
+        val slots = listOf(
+            slot("a", "math", "09:00", "10:00"),
+            slot("b", "math", "11:00", "12:00")
+        )
+        val legacy = log("math", thursday, "manual_123", AttendanceStatus.ABSENT)
+        val occurrences = AttendanceCheckIn.occurrencesOn(thursday, slots, emptySet(), listOf(legacy), at(thursday, 12))
+
+        val marks = occurrences.map { it.mark(AttendanceStatus.PRESENT) }
+
+        assertEquals(listOf("manual_123", "t1100"), marks.map { it.slotId })
+        assertEquals(legacy.id, AttendanceCheckIn.logId(marks.first().subjectId, marks.first().date, marks.first().slotId))
+        val editedLogs = marks.map { log(it.subjectId, it.date, it.slotId, it.status) }
+        val edited = AttendanceCheckIn.occurrencesOn(thursday, slots, emptySet(), editedLogs, at(thursday, 12))
+        assertEquals(listOf(AttendanceStatus.PRESENT, AttendanceStatus.PRESENT), edited.map { it.status })
+    }
+
+    @Test
     fun `occurrences only include slots for that weekday`() {
         val slots = listOf(
             slot("a", "math", "09:00", "10:00", day = 4),
@@ -199,5 +218,27 @@ class AttendanceCheckInTest {
         val slots = listOf(slot("a", "math", "09:00", "10:00", day = 4))
         val result = AttendanceCheckIn.catchUp(at(thursday, 18), slots, emptySet(), emptyList(), trackingSince = thursday.minusDays(3))
         assertTrue(result.none { it.date == thursday })
+    }
+
+    @Test fun midnightAndDelayedSync() {
+        val before = java.time.Instant.parse("2026-12-10T18:29:59Z").toEpochMilli()
+        val after = before + 1000
+        assertEquals(thursday, AttendanceCheckIn.campusDate(before))
+        assertEquals(thursday.plusDays(1), AttendanceCheckIn.campusDate(after))
+        assertTrue(AttendanceCheckIn.validEdit(thursday, before, after))
+        assertFalse(AttendanceCheckIn.validEdit(thursday, after, after))
+        assertFalse(AttendanceCheckIn.validEdit(thursday.plusDays(1), after, before))
+    }
+
+    @Test fun personalSubjectsRemainIndependent() {
+        val subjects = listOf("Botany", "Zoology").map { SubjectAttendanceSummary("extra_$it", it, "EXTRA") }
+        val botany = AttendanceLogItem("extra_Botany_${thursday}_x1", "extra_Botany",
+            thursday.toEpochDay(), thursday.toString(), "x1", AttendanceStatus.PRESENT)
+        val classes = AttendanceCheckIn.personalClasses(thursday, subjects, listOf(botany))
+        assertEquals(2, classes.size)
+        assertEquals(botany.id, classes.first().logId)
+        assertEquals(AttendanceStatus.PRESENT, classes.first().status)
+        assertNull(classes.last().status)
+        assertTrue(AttendanceCheckIn.personalClasses(thursday.plusDays(1), subjects, listOf(botany)).all { it.status == null })
     }
 }

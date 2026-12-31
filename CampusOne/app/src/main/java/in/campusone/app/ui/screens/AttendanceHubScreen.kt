@@ -62,7 +62,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -126,7 +125,6 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
-private const val HISTORY_PICKER_DAYS = 14
 private const val MIN_TARGET_PCT = 60
 private const val MAX_TARGET_PCT = 90
 private const val TARGET_STEP_PCT = 5
@@ -143,6 +141,7 @@ private const val TARGET_STEP_PCT = 5
 @Composable
 fun AttendanceHubScreen(
     uiState: CoreUiState,
+    onStudyChoice: (String, String) -> Unit,
     onSetStatus: (ClassOccurrence, AttendanceStatus?) -> Unit,
     onMarkMany: (List<ClassOccurrence>, AttendanceStatus) -> Unit,
     onAddExtraClass: (subjectId: String, date: LocalDate, status: AttendanceStatus) -> Unit,
@@ -156,7 +155,8 @@ fun AttendanceHubScreen(
     val haptics = rememberC1Haptics()
     val now by produceState(initialValue = LocalDateTime.now(HOME_CAMPUS_ZONE)) {
         while (true) {
-            delay(60_000L)
+            val midnight = value.toLocalDate().plusDays(1).atStartOfDay(HOME_CAMPUS_ZONE)
+            delay((midnight.toInstant().toEpochMilli() - System.currentTimeMillis()).coerceIn(1L, 60_000L))
             value = LocalDateTime.now(HOME_CAMPUS_ZONE)
         }
     }
@@ -165,44 +165,21 @@ fun AttendanceHubScreen(
     val selectedIds = remember(uiState.profile.selectedSubjectIds) {
         uiState.profile.selectedSubjectIds.toSet()
     }
-    val todayClasses = remember(uiState.allTimetableSlots, selectedIds, uiState.attendanceWindowLogs, now) {
+    val todayClasses = remember(uiState.subjectInsights, uiState.allTimetableSlots, selectedIds, uiState.attendanceWindowLogs, now) {
+        val scheduledSubjects = uiState.allTimetableSlots.map { it.subjectId }.toSet()
+        val unscheduled = uiState.subjectInsights.map { it.summary }.filter { it.subjectId !in scheduledSubjects }
         AttendanceCheckIn.occurrencesOn(
             date = today,
             slots = uiState.allTimetableSlots,
             selectedSubjectIds = selectedIds,
             logs = uiState.attendanceWindowLogs,
             now = now
-        )
+        ) + AttendanceCheckIn.personalClasses(today, unscheduled, uiState.attendanceWindowLogs)
     }
-    val catchUp = remember(
-        uiState.allTimetableSlots,
-        selectedIds,
-        uiState.attendanceWindowLogs,
-        uiState.attendanceTrackingSinceEpochDay,
-        now
-    ) {
-        AttendanceCheckIn.catchUp(
-            now = now,
-            slots = uiState.allTimetableSlots,
-            selectedSubjectIds = selectedIds,
-            logs = uiState.attendanceWindowLogs,
-            trackingSince = uiState.attendanceTrackingSinceEpochDay?.let { LocalDate.ofEpochDay(it) }
-        )
-    }
-
-    var catchUpOpen by rememberSaveable { mutableStateOf(false) }
     var insightsOpen by rememberSaveable { mutableStateOf(true) }
     var sheetSubjectId by rememberSaveable { mutableStateOf<String?>(null) }
     var addDialogOpen by rememberSaveable { mutableStateOf(false) }
     var addDialogSubjectId by rememberSaveable { mutableStateOf<String?>(null) }
-    var showClassAdded by remember { mutableStateOf(false) }
-    LaunchedEffect(showClassAdded) {
-        if (showClassAdded) {
-            delay(2400)
-            showClassAdded = false
-        }
-    }
-
     var page by rememberSaveable(uiState.profile.uid) { mutableStateOf(0) }
     val listState = rememberLazyListState()
     val ws = windowSize
@@ -213,8 +190,6 @@ fun AttendanceHubScreen(
     Column(Modifier.fillMaxSize().c1ScreenBackground(), horizontalAlignment = Alignment.CenterHorizontally) {
         FlagshipAppHeader(uiState.profile.collegeName, uiState.profile.name, uiState.avatarUrl,
             onOpenNotifications, onOpenProfile, collapsedTitle = stringResource(R.string.attendance_page_title))
-        if (showClassAdded) C1Banner(text = stringResource(R.string.att2_class_added),
-            tone = C1Tone.SUCCESS, modifier = Modifier.padding(horizontal = padding, vertical = C1Spacing.sm))
         PageSwitch(tabs, page, Modifier.widthIn(max = 760.dp).padding(horizontal = padding)) {
             listState.requestScrollToItem(0)
             page = it
@@ -272,47 +247,30 @@ fun AttendanceHubScreen(
                         )
                     }
 
-                    if (catchUp.isNotEmpty()) {
-                        item(key = "catch_up") {
-                            Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                                C1Banner(
-                                    text = pluralStringResource(R.plurals.att2_catch_up_title, catchUp.size, catchUp.size),
-                                    tone = C1Tone.INFO,
-                                    icon = Icons.Default.Info,
-                                    actionLabel = stringResource(
-                                        if (catchUpOpen) R.string.att2_hide else R.string.att2_review
-                                    ),
-                                    onAction = { catchUpOpen = !catchUpOpen }
-                                )
-                                if (catchUpOpen) {
-                                    catchUp.groupBy { it.date }.forEach { (date, dayClasses) ->
-                                        CatchUpDayCard(
-                                            date = date,
-                                            today = today,
-                                            classes = dayClasses,
-                                            now = now,
-                                            onSet = { occurrence, status ->
-                                                haptics.confirm()
-                                                onSetStatus(occurrence, status)
-                                            },
-                                            onMarkAll = { status ->
-                                                haptics.confirm()
-                                                onMarkMany(dayClasses, status)
-                                            }
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                    item("history") {
+                        AttendanceCalendar(today, uiState.attendanceHistory, uiState.subjectInsights)
                     }
-
                 } else if (page == 1) {
                     item("course") {
                         Column {
                             Text(uiState.profile.courseName.ifBlank { stringResource(R.string.att2_subjects_title) },
                                 style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                            TextButton(onClick = onOpenProfile) { Text(stringResource(R.string.settings_edit_profile)) }
+                            Text(stringResource(R.string.att_year, (uiState.profile.semester + 1) / 2))
                             Text(stringResource(R.string.att2_subtitle_semester, uiState.profile.semester),
                                 style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                        }
+                    }
+                    item("batch") {
+                        Column {
+                            Text(stringResource(R.string.att_batch), style = MaterialTheme.typography.titleMedium)
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                                items((today.year downTo today.year - 8).toList()) { year ->
+                                    val chosen = uiState.studyChoices["batch"] == year.toString()
+                                    C1FilterChip(label = year.toString(), selected = chosen,
+                                        onClick = { onStudyChoice("batch", if (chosen) "" else year.toString()) })
+                                }
+                            }
                         }
                     }
                     if (uiState.subjectInsights.isEmpty()) {
@@ -331,6 +289,15 @@ fun AttendanceHubScreen(
                                 uiState.subjectInsights.forEachIndexed { index, subject ->
                                     if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                                     SubjectRow(subject = subject, onClick = { sheetSubjectId = subject.summary.subjectId })
+                                    val key = "subject:" + subject.summary.subjectId
+                                    LazyRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                                        items(listOf("major" to R.string.att_major, "minor" to R.string.att_minor,
+                                            "md" to R.string.att_md)) { option ->
+                                            val chosen = uiState.studyChoices[key] == option.first
+                                            C1FilterChip(label = stringResource(option.second), selected = chosen,
+                                                onClick = { onStudyChoice(key, if (chosen) "" else option.first) })
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -397,7 +364,6 @@ fun AttendanceHubScreen(
                 } else {
                     onAddExtraClassForNewSubject(newSubjectName, date, status)
                 }
-                showClassAdded = true
                 addDialogOpen = false
             }
         )
@@ -686,42 +652,44 @@ private fun RegisterActions(
 }
 
 @Composable
-private fun CatchUpDayCard(
-    date: LocalDate,
+private fun AttendanceCalendar(
     today: LocalDate,
-    classes: List<ClassOccurrence>,
-    now: LocalDateTime,
-    onSet: (ClassOccurrence, AttendanceStatus?) -> Unit,
-    onMarkAll: (AttendanceStatus) -> Unit
+    history: List<AttendanceLogItem>,
+    subjects: List<SubjectWithInsight>
 ) {
-    FlagshipCard(contentPadding = PaddingValues(vertical = C1Spacing.xs)) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(start = C1Spacing.lg, end = C1Spacing.xs),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = dayLabel(date, today),
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold
-            )
-            TextButton(
-                onClick = { onMarkAll(AttendanceStatus.CANCELLED) },
-                modifier = Modifier.heightIn(min = C1Height.touch)
-            ) { Text(stringResource(R.string.att2_day_holiday), maxLines = 1) }
-            TextButton(
-                onClick = { onMarkAll(AttendanceStatus.PRESENT) },
-                modifier = Modifier.heightIn(min = C1Height.touch)
-            ) { Text(stringResource(R.string.att2_day_all_present), maxLines = 1) }
+    var epoch by rememberSaveable(today) { mutableStateOf(today.toEpochDay()) }
+    val selected = LocalDate.ofEpochDay(epoch)
+    val month = java.time.YearMonth.from(selected)
+    val logs = remember(epoch, history) { history.filter { it.dateEpochDay == epoch } }
+    Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+        Text(selected.format(DateTimeFormatter.ofPattern("d MMMM yyyy", androidx.compose.ui.platform.LocalConfiguration.current.locales[0])), style = MaterialTheme.typography.titleMedium)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton(onClick = { epoch = month.minusMonths(1).atDay(1).toEpochDay() }) {
+                Text(stringResource(R.string.cal_prev_month))
+            }
+            TextButton(onClick = { epoch = today.toEpochDay() }) { Text(stringResource(R.string.cal_today)) }
+            TextButton(enabled = month < java.time.YearMonth.from(today),
+                onClick = { epoch = month.plusMonths(1).atDay(1).toEpochDay() }) {
+                Text(stringResource(R.string.cal_next_month))
+            }
         }
-        classes.forEach { occurrence ->
-            key(occurrence.date, occurrence.slot.id) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                ClassCheckInRow(
-                    occurrence = occurrence,
-                    ongoing = isOngoing(occurrence, now),
-                    onSet = { onSet(occurrence, it) }
-                )
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val columns = if (maxWidth < 336.dp || LocalDensity.current.fontScale > 1.3f) 4 else 7
+            val rows = if (columns == 7) 6 else 8
+            Box(Modifier.fillMaxWidth().height(64.dp * rows)) {
+                CalendarMonthPage(month, today, columns, rows, selected.toString(), emptyMap()) {
+                    if (it <= today) epoch = it.toEpochDay()
+                }
+            }
+        }
+        if (logs.isEmpty()) Text(stringResource(R.string.att_no_day_logs))
+        logs.forEach { log ->
+            val name = subjects.firstOrNull { it.summary.subjectId == log.subjectId }?.summary?.subjectName
+            Row(verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                Text(log.subjectName ?: name ?: log.subjectId, Modifier.weight(1f))
+                Icon(statusIcon(log.status), null)
+                Text(statusLabel(log.status))
             }
         }
     }
@@ -734,7 +702,9 @@ private fun ClassCheckInRow(
     onSet: (AttendanceStatus?) -> Unit
 ) {
     val slot = occurrence.slot
-    val timeRange = stringResource(R.string.att2_time_range, slot.startTime, slot.endTime)
+    val timeRange = if (slot.startTime.isBlank() && slot.subjectId.startsWith("enrolled_")) stringResource(R.string.academic_no_verified_time)
+        else if (slot.startTime.isBlank()) stringResource(R.string.att2_extra_class)
+        else stringResource(R.string.att2_time_range, slot.startTime, slot.endTime)
     val meta = listOfNotNull(timeRange, slot.roomNumber.takeIf { it.isNotBlank() }).joinToString(" · ")
     val measurer = rememberTextMeasurer()
     val type = MaterialTheme.typography
@@ -752,6 +722,7 @@ private fun ClassCheckInRow(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
             Column(Modifier.weight(1f)) {
                 Text(slot.subjectName, style = type.titleMedium, fontWeight = FontWeight.Bold)
+                if (occurrence.status == null) Text(stringResource(R.string.att_unmarked), style = type.labelMedium)
                 Text(meta, style = type.bodySmall.copy(fontFeatureSettings = "tnum"), color = colors.onSurfaceVariant)
             }
             if (ongoing) C1StatusChip(text = stringResource(R.string.att2_now), tone = C1Tone.INFO)
@@ -962,7 +933,10 @@ private fun HistoryLogRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        AttendanceStatus.values().forEach { status ->
+        if (date != today) {
+            Icon(statusIcon(log.status), null)
+            Text(statusLabel(log.status))
+        } else AttendanceStatus.values().forEach { status ->
             val selected = log.status == status
             val (container, content) = statusColors(status, selected)
             Box(
@@ -999,7 +973,7 @@ private fun AddClassDialog(
 ) {
     var subjectId by rememberSaveable { mutableStateOf(fixedSubjectId ?: subjects.firstOrNull()?.subjectId) }
     var newSubjectName by rememberSaveable { mutableStateOf("") }
-    var daysAgo by rememberSaveable { mutableIntStateOf(0) }
+    var creating by rememberSaveable { mutableStateOf(subjects.isEmpty()) }
     var present by rememberSaveable { mutableStateOf(true) }
     val subjectName = subjects.firstOrNull { it.subjectId == subjectId }?.subjectName.orEmpty()
 
@@ -1012,7 +986,7 @@ private fun AddClassDialog(
                 onConfirm(
                     subjectId,
                     newSubjectName,
-                    today.minusDays(daysAgo.toLong()),
+                    today,
                     if (present) AttendanceStatus.PRESENT else AttendanceStatus.ABSENT
                 )
             }
@@ -1020,42 +994,33 @@ private fun AddClassDialog(
         dismissLabel = stringResource(R.string.action_cancel),
         content = {
             Column(verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
-                when {
-                    subjects.isEmpty() -> {
-                        DialogLabel(stringResource(R.string.att2_add_subject))
-                        C1TextField(
-                            value = newSubjectName,
-                            onValueChange = { newSubjectName = it },
-                            label = stringResource(R.string.att2_add_subject),
-                            supportingText = stringResource(R.string.att2_add_subject_hint)
-                        )
-                    }
-                    fixedSubjectId == null -> {
-                        DialogLabel(stringResource(R.string.att2_add_subject))
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                            items(subjects, key = { it.subjectId }) { subject ->
-                                C1FilterChip(
-                                    label = subject.subjectName,
-                                    selected = subject.subjectId == subjectId,
-                                    onClick = { subjectId = subject.subjectId }
-                                )
-                            }
+                DialogLabel(stringResource(R.string.att2_add_subject))
+                if (fixedSubjectId != null) {
+                    Text(subjectName, style = MaterialTheme.typography.titleSmall)
+                } else {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
+                        item {
+                            C1FilterChip(
+                                label = stringResource(R.string.att_new_subject),
+                                selected = creating,
+                                onClick = { creating = true; subjectId = null }
+                            )
+                        }
+                        items(subjects, key = { it.subjectId }) { subject ->
+                            C1FilterChip(
+                                label = subject.subjectName,
+                                selected = subject.subjectId == subjectId,
+                                onClick = { creating = false; subjectId = subject.subjectId }
+                            )
                         }
                     }
-                    else -> {
-                        Text(subjectName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    }
+                    if (creating) C1TextField(
+                        value = newSubjectName,
+                        onValueChange = { newSubjectName = it },
+                        label = stringResource(R.string.att2_add_subject)
+                    )
                 }
-                DialogLabel(stringResource(R.string.att2_add_date))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
-                    items((0 until HISTORY_PICKER_DAYS).toList(), key = { it }) { offset ->
-                        C1FilterChip(
-                            label = dayLabel(today.minusDays(offset.toLong()), today),
-                            selected = offset == daysAgo,
-                            onClick = { daysAgo = offset }
-                        )
-                    }
-                }
+                Text(shortDate(today))
                 DialogLabel(stringResource(R.string.att2_add_status))
                 Row(horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                     C1FilterChip(
