@@ -406,12 +406,6 @@ class AdminViewModel @Inject constructor(
     // =========================================================================
     // TIMETABLE
     // =========================================================================
-    fun saveTimetableSlot(slot: TimetableSlotEntity) {
-        viewModelScope.launch {
-            repository.upsertTimetableSlots(listOf(slot))
-            _messages.emit("Timetable slot saved: ${slot.subjectName}")
-        }
-    }
 
     fun publishTimetable(
         courseCode: String,
@@ -435,6 +429,7 @@ class AdminViewModel @Inject constructor(
                 val outcome = repository.publishTimetable(courseCode, courseName, semester, section, academicYear, fileName, rows, audienceTarget)
                 onComplete(outcome.success)
                 _messages.emit(outcome.message)
+                if (outcome.success) refreshPublishedTimetable()
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -444,16 +439,6 @@ class AdminViewModel @Inject constructor(
         }
     }
 
-    fun loadTimetableImports() {
-        viewModelScope.launch {
-            val result = repository.listTimetableImports()
-            if (result.isSuccess) {
-                // TODO: expose in UI state
-            } else {
-                _messages.emit("Failed to load timetable history")
-            }
-        }
-    }
 
     fun deleteTimetableSlot(slotId: String, sectionKey: String) {
         viewModelScope.launch {
@@ -468,9 +453,30 @@ class AdminViewModel @Inject constructor(
         }
     }
 
-    fun deleteTimetableImport(importId: String) {
+    private suspend fun refreshPublishedTimetable() {
+        val key = _uiState.value.sectionKey
+        if (key.isBlank()) return
+        try {
+            coreCampusRepository.ensureSeededForSection(key, forceRefresh = true)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // The write is already confirmed. The regular sync will retry the read.
+        }
+    }
+
+    fun deleteTimetableImport(importId: String, onComplete: (Boolean) -> Unit = {}) {
         viewModelScope.launch {
-            _messages.emit(repository.deleteTimetableImport(importId).message)
+            val result = try {
+                repository.deleteTimetableImport(importId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+            onComplete(result?.success == true)
+            _messages.emit(result?.message ?: repository.subjectResult(false))
+            if (result?.success == true) refreshPublishedTimetable()
         }
     }
 
@@ -480,43 +486,48 @@ class AdminViewModel @Inject constructor(
     suspend fun uploadNoticeAttachment(contentUri: String, mimeType: String): Result<String> =
         coreCampusRepository.uploadNoticeAttachment(contentUri, mimeType)
 
-    fun saveNotice(notice: NoticeEntity) {
-        viewModelScope.launch {
-            repository.upsertNotices(listOf(notice))
-            _messages.emit("Notice published: ${notice.title}")
-        }
-    }
 
     /**
      * All notice composers (main Notice Board and Admin Panel) publish through
      * CoreCampusRepository so UUIDs, moderator audience and Supabase payloads
      * stay consistent. Existing IDs are preserved when editing a notice.
      */
-    fun publishNotice(notice: NoticeEntity) {
+    private var noticePublishing = false
+
+    fun publishNotice(notice: NoticeEntity, onSaved: () -> Unit = {}) {
+        if (noticePublishing) return
+        noticePublishing = true
         viewModelScope.launch {
-            val result = coreCampusRepository.postNotice(
-                profile = _uiState.value.profile,
-                title = notice.title,
-                body = notice.body,
-                attachmentUrl = notice.attachmentUrl,
-                attachmentType = notice.attachmentType,
-                isPinned = notice.isPinned,
-                category = notice.category,
-                priority = notice.priority,
-                isOfficial = notice.isOfficial,
-                noticeId = notice.id,
-                audienceTarget = AudienceTarget.fromJson(notice.audienceJson) ?: AudienceTarget.forProfile(_uiState.value.profile)
-            )
-            _messages.emit(
-                if (result.isSuccess) "Notice published successfully"
-                else result.exceptionOrNull()?.message ?: "Notice could not be published"
-            )
+            try {
+                val result = coreCampusRepository.postNotice(
+                    profile = _uiState.value.profile,
+                    title = notice.title,
+                    body = notice.body,
+                    attachmentUrl = notice.attachmentUrl,
+                    attachmentType = notice.attachmentType,
+                    isPinned = notice.isPinned,
+                    category = notice.category,
+                    priority = notice.priority,
+                    isOfficial = notice.isOfficial,
+                    noticeId = notice.id,
+                    audienceTarget = AudienceTarget.fromJson(notice.audienceJson) ?: AudienceTarget.forProfile(_uiState.value.profile),
+                    originalCreatedAt = notice.createdAtMillis
+                )
+                if (result.isSuccess) onSaved()
+                _messages.emit(
+                    if (result.isSuccess) "Notice published successfully"
+                    else result.exceptionOrNull()?.message ?: "Notice could not be published"
+                )
+            } finally {
+                noticePublishing = false
+            }
         }
     }
 
     fun saveNoticeRemote(notice: NoticeEntity, shouldNotify: Boolean = true) {
         viewModelScope.launch {
             val (synced, pushed) = repository.saveNoticeRemote(notice, shouldNotify)
+            if (synced) repository.upsertNotices(listOf(notice))
             _messages.emit(
                 when {
                     !synced -> "Notice could not be saved to cloud"
@@ -592,15 +603,24 @@ class AdminViewModel @Inject constructor(
     // =========================================================================
     // ASSIGNMENTS
     // =========================================================================
-    fun saveAssignment(assignment: AssignmentEntity) {
+    fun saveAssignment(assignment: AssignmentEntity, onSaved: () -> Unit = {}) {
         viewModelScope.launch {
             val audience = AudienceTarget.fromJson(assignment.audienceJson)
             if (audience?.canBePublishedBy(_uiState.value.profile) != true) {
                 _messages.emit("Choose a valid HNBGU audience")
                 return@launch
             }
-            val (synced, pushed) = repository.publishAssignmentRemote(assignment)
-            if (synced) repository.upsertAssignments(listOf(assignment))
+            val (synced, pushed) = try {
+                repository.publishAssignmentRemote(assignment)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false to false
+            }
+            if (synced) {
+                repository.upsertAssignments(listOf(assignment))
+                onSaved()
+            }
             _messages.emit(
                 when {
                     !synced -> "Assignment was not published. Retry when connected"

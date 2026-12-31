@@ -71,7 +71,8 @@ fun AdminNoticesScreen(
     onBack: () -> Unit
 ) {
     var showDialog by rememberSaveable { mutableStateOf(false) }
-    var editingNotice by rememberSaveable { mutableStateOf<NoticeEntity?>(null) }
+    var editingNoticeId by rememberSaveable { mutableStateOf<String?>(null) }
+    var originalCreatedAt by rememberSaveable { mutableStateOf<Long?>(null) }
     var title by rememberSaveable { mutableStateOf("") }
     var body by rememberSaveable { mutableStateOf("") }
     var isPinned by rememberSaveable { mutableStateOf(false) }
@@ -123,7 +124,8 @@ fun AdminNoticesScreen(
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         floatingActionButton = {
             StaffCreateAction(stringResource(R.string.adm_add_notice)) {
-                    editingNotice = null
+                    editingNoticeId = null
+                    originalCreatedAt = null
                     title = ""
                     body = ""
                     isPinned = false
@@ -185,7 +187,8 @@ fun AdminNoticesScreen(
                         if (!notice.isOfficial || canManageOfficialNotices) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                             IconButton(onClick = {
-                                editingNotice = notice
+                                editingNoticeId = notice.id
+                                originalCreatedAt = notice.createdAtMillis
                                 title = notice.title
                                 body = notice.body
                                 isPinned = notice.isPinned
@@ -252,7 +255,7 @@ fun AdminNoticesScreen(
             onDismiss = { showDialog = false },
             onSave = {
                 val notice = NoticeEntity(
-                    id = editingNotice?.id ?: java.util.UUID.randomUUID().toString(),
+                    id = editingNoticeId ?: java.util.UUID.randomUUID().toString(),
                     sectionKey = if (audienceTarget != AudienceTarget.forProfile(uiState.profile)) "global" else uiState.sectionKey,
                     title = title,
                     body = body,
@@ -274,13 +277,12 @@ fun AdminNoticesScreen(
                     authorUid = uiState.profile.uid,
                     authorName = uiState.profile.name,
                     authorRole = uiState.profile.role,
-                    createdAtMillis = editingNotice?.createdAtMillis ?: System.currentTimeMillis(),
+                    createdAtMillis = originalCreatedAt ?: System.currentTimeMillis(),
                     isRead = false,
                     audienceJson = audienceTarget.toJson()
                 )
                 // Use the same validated publishing path as the main Notice Board.
-                viewModel.publishNotice(notice)
-                showDialog = false
+                viewModel.publishNotice(notice) { showDialog = false }
             }
         )
     }

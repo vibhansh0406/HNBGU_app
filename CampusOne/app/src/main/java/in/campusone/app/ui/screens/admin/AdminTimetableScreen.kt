@@ -50,8 +50,6 @@ import `in`.campusone.app.ui.theme.C1Spacing
 import `in`.campusone.app.ui.viewmodel.AdminViewModel
 import `in`.campusone.app.ui.viewmodel.AdminViewModel.AdminUiState
 import `in`.campusone.app.util.TimetableCsvParser
-import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -110,10 +108,13 @@ fun AdminTimetableScreen(
         }
     }
 
+    var deleting by remember { mutableStateOf<String?>(null) }
     fun deleteImport(importId: String) {
-        viewModel.viewModelScope.launch {
-            vm.deleteTimetableImport(importId)
-            historyImports = historyImports.filterNot { it["id"] == importId }
+        if (deleting != null) return
+        deleting = importId
+        vm.deleteTimetableImport(importId) { saved ->
+            deleting = null
+            if (saved) historyImports = historyImports.filterNot { it["id"] == importId }
         }
     }
 
@@ -224,7 +225,13 @@ fun AdminTimetableScreen(
         var historyFailed by remember { mutableStateOf(false) }
         LaunchedEffect(historyRequest) {
             historyLoading = true
-            val result = vm.repository.listTimetableImports()
+            val result = try {
+                vm.repository.listTimetableImports()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Result.failure(error)
+            }
             historyFailed = result.isFailure
             historyImports = result.getOrNull().orEmpty()
             historyLoading = false
@@ -278,7 +285,7 @@ fun AdminTimetableScreen(
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
                                             }
-                                            IconButton(onClick = { deleteImport(imp["id"] as String) }) {
+                                            IconButton(enabled = deleting == null, onClick = { deleteImport(imp["id"] as String) }) {
                                                 Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.action_delete), tint = MaterialTheme.colorScheme.error)
                                             }
                                         }

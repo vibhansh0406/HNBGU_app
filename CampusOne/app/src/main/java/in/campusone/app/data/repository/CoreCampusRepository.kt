@@ -905,7 +905,8 @@ class CoreCampusRepository @Inject constructor(
         priority: String = "NORMAL",
         isOfficial: Boolean = false,
         noticeId: String? = null,
-        audienceTarget: AudienceTarget = AudienceTarget.forProfile(profile)
+        audienceTarget: AudienceTarget = AudienceTarget.forProfile(profile),
+        originalCreatedAt: Long? = null
     ): kotlin.Result<Unit> = runCatching {
         require(
             profile.role == UserRole.CR ||
@@ -942,14 +943,12 @@ class CoreCampusRepository @Inject constructor(
             authorUid = authUid,
             authorName = profile.name.ifBlank { "CampusOne" },
             authorRole = profile.role,
-            createdAtMillis = now,
+            createdAtMillis = originalCreatedAt ?: now,
             isRead = true,
             audienceJson = audienceTarget.toJson()
         )
-        noticeDao.upsertNotices(listOf(entity))
-
-        // Supabase is the shared source of truth for notices.
-        if (supabaseSync.isSyncedEnabled()) {
+        check(authUid == profile.uid && supabaseSync.isSyncedEnabled())
+        run {
             val uploaded = supabaseSync.uploadNotices(targetSectionKey, listOf(mapOf<String, Any>(
                 "id" to entity.id,
                 "section_key" to targetSectionKey,
@@ -972,19 +971,27 @@ class CoreCampusRepository @Inject constructor(
             )))
             check(uploaded) { "Notice could not be published to the shared campus feed" }
 
-            // Every authorized publisher sends a push to the exact notice audience.
+            if (authManager.currentUserId() != authUid) return@run
+            noticeDao.upsertNotices(listOf(entity))
+            // Persistence succeeded. A push failure must not cause a second publish.
             // Admin/Moderator target the college; CR targets only their section.
             val shouldPush = profile.role in listOf(UserRole.ADMIN, UserRole.MODERATOR, UserRole.CR)
             if (shouldPush) {
-                supabaseSync.sendPushNotification(
-                    title = entity.title,
-                    body = entity.body,
-                    category = if (isOfficial) "announcement" else "notice",
-                    targetType = "NOTICE",
-                    targetId = entity.id,
-                    sectionKey = targetSectionKey,
-                    audienceTarget = audienceTarget
-                )
+                try {
+                    supabaseSync.sendPushNotification(
+                        title = entity.title,
+                        body = entity.body,
+                        category = if (isOfficial) "announcement" else "notice",
+                        targetType = "NOTICE",
+                        targetId = entity.id,
+                        sectionKey = targetSectionKey,
+                        audienceTarget = audienceTarget
+                    )
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    android.util.Log.w("CampusOne", "Notice saved, push unconfirmed")
+                }
             }
         }
     }

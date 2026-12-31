@@ -650,7 +650,11 @@ class SupabaseSyncRepository @Inject constructor(
     suspend fun uploadNotices(sectionKey: String, notices: List<Map<String, Any>>): Boolean {
         if (!isSyncedEnabled() || notices.isEmpty()) return false
         val result = supabaseClient.from("notices").upsert(notices)
-        if (result.isSuccess) return true
+        if (result.isSuccess) {
+            val rows = result.data as? List<*> ?: return false
+            val ids = rows.mapNotNull { (it as? Map<*, *>)?.get("id") as? String }.toSet()
+            return notices.all { row -> (row["id"] as? String)?.let { it in ids } == true }
+        }
         logFailure("notice upsert", result.error)
         // Never strip audience from a targeted notice on an older schema.
         // The migration must be applied before this payload can be published.
@@ -854,7 +858,7 @@ class SupabaseSyncRepository @Inject constructor(
             .execute()
 
     suspend fun listTimetableImports(): Result<List<Map<String, Any>>> {
-        if (!isSyncedEnabled()) return Result.success(emptyList())
+        if (!isSyncedEnabled()) return Result.failure(IllegalStateException("Session unavailable"))
         val result = supabaseClient.from("timetable_imports")
             .select("*")
             .order("created_at", ascending = false)
