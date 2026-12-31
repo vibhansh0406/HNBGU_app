@@ -206,8 +206,11 @@ fun TimetableScreen(
     ).joinToString(" · ")
     val listState = rememberLazyListState()
     val pagePadding = C1Spacing.pagePadding(windowSize)
+    // External links must not restore a previously filtered month over the requested date.
+    var calendarSession by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(requestedMonth) {
         if (requestedMonth != null) {
+            calendarSession++
             dayOffset = (requestedMonth - today.toEpochDay()).toInt()
             selectedTab = 2
             listState.requestScrollToItem(0)
@@ -244,7 +247,7 @@ fun TimetableScreen(
                 contentPadding = PaddingValues(top = C1Spacing.lg, bottom = C1Spacing.xxxl),
                 verticalArrangement = Arrangement.spacedBy(C1Spacing.md)) {
                 if (selectedTab == 2) {
-                    if (requestedMonth == null && requestedDay == null) item("month") {
+                    if (requestedMonth == null && requestedDay == null) item("month_$calendarSession") {
                         AcademicCalendarMonthGrid(events = calendar.items,
                             attendance = calendar.attendance, uiState = uiState, onSetStatus = onSetStatus,
                             scopeLabel = scopeLabel, selectedDay = selectedDate,
@@ -287,6 +290,7 @@ fun TimetableScreen(
                     }
                     if (selectedTab == 0) item("calendar_link") {
                         CalendarLink(calendar, selectedDate) {
+                            calendarSession++
                             listState.requestScrollToItem(0)
                             selectedTab = 2
                         }
@@ -449,7 +453,7 @@ private fun AcademicCalendarMonthGrid(
             value = LocalDate.now(TIMETABLE_CAMPUS_ZONE)
         }
     }
-    val baseMonth = YearMonth.of(2026, 1)
+    val baseMonth = remember { YearMonth.from(today) }
     val currentMonth = YearMonth.from(today)
     val haptics = rememberC1Haptics()
     val scope = rememberCoroutineScope()
@@ -470,7 +474,7 @@ private fun AcademicCalendarMonthGrid(
         }
     }
     val latestDay by androidx.compose.runtime.rememberUpdatedState(selectedDay)
-    LaunchedEffect(pagerState, today) {
+    LaunchedEffect(pagerState, today, baseMonth) {
         snapshotFlow { pagerState.settledPage }.collect { page ->
             if (pagerState.isScrollInProgress) return@collect
             val month = baseMonth.plusMonths((page - CALENDAR_BASE_PAGE).toLong())

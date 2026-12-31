@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import `in`.campusone.app.R
 import `in`.campusone.app.data.local.entity.*
 import `in`.campusone.app.domain.model.AttendanceLogItem
+import `in`.campusone.app.domain.model.AudienceTarget
 import `in`.campusone.app.domain.model.UserProfile
 import `in`.campusone.app.domain.usecase.AgendaKind
 import `in`.campusone.app.domain.usecase.SmartAgenda
@@ -32,7 +33,7 @@ internal fun calendarItems(
     assignments: List<AssignmentEntity>, exams: List<ExamEntity>, events: List<CampusEventEntity>
 ): List<CalendarItem> {
     val zone = ZoneId.of("Asia/Kolkata")
-    val published = academic.map {
+    val published = academic.filter { it.sectionKey == profile.sectionKey }.map {
         CalendarItem(it.id, it.eventDateIso.take(10), it.eventType.uppercase(), it.title,
             it.description, it.courseName, it.semester, it.isOfficial, it.sourceUrl, it.sourcePageUrl)
     }
@@ -41,7 +42,10 @@ internal fun calendarItems(
             if (it.kind == AgendaKind.EXAM) "EXAM" else "DEADLINE",
             it.title, it.detail, profile.courseName, profile.semester.takeIf { n -> n > 0 })
     }
-    val activities = events.filter { it.isApproved && !it.isFlagged && it.eventEpochMillis > 0 }.map {
+    val activities = events.filter {
+        it.collegeId == profile.collegeId && it.isApproved && !it.isFlagged && it.eventEpochMillis > 0 &&
+            (it.audienceJson.isNullOrBlank() || AudienceTarget.fromJson(it.audienceJson)?.matches(profile) == true)
+    }.map {
         CalendarItem("club:${it.id}", Instant.ofEpochMilli(it.eventEpochMillis).atZone(zone).toLocalDate().toString(),
             "OTHER", it.title, listOf(it.eventDateFormatted, it.venue, it.description)
                 .filter(String::isNotBlank).joinToString(" · "), it.clubName)
