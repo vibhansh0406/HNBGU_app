@@ -386,7 +386,9 @@ private class HttpSupabaseQueryBuilder(
                     "Bearer " + (sessionStore.session.value?.accessToken?.takeIf { it.isNotBlank() } ?: config.anonKey)
                 )
                 conn.setRequestProperty("Content-Type", "application/json")
-                conn.setRequestProperty("Prefer", "return=representation")
+                // Reports are write-only for students. Do not request moderator-only rows.
+                val receipt = if (method == "POST" && table == "content_reports") "minimal" else "representation"
+                conn.setRequestProperty("Prefer", "return=$receipt")
                 conn.connectTimeout = 15000
                 conn.readTimeout = 15000
                 if (data != null) {

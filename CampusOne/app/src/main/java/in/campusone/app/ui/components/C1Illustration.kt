@@ -3,6 +3,8 @@ package `in`.campusone.app.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.draw.rotate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -47,7 +49,7 @@ class C1BlobShape(
     }
 }
 
-/** The same compact marker used in an index. Empty data never schedules frames. */
+/** A stack of empty sheets. The foreground symbol identifies the missing content. */
 @Composable
 fun C1EmptyIllustration(
     icon: ImageVector,
@@ -55,9 +57,15 @@ fun C1EmptyIllustration(
     modifier: Modifier = Modifier
 ) {
     Box(
-        modifier = modifier.size(size).background(MaterialTheme.colorScheme.primaryContainer, C1Radius.md),
+        modifier = modifier.size(size),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, null, Modifier.size(size * 0.5f), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+        val colors = MaterialTheme.colorScheme
+        Box(Modifier.size(size * .72f).offset(x = size * .06f, y = -size * .06f)
+            .rotate(12f).background(colors.outlineVariant, C1Radius.sm))
+        Box(Modifier.size(size * .76f).offset(x = -size * .04f, y = size * .04f)
+            .background(colors.primaryContainer, C1Radius.sm), contentAlignment = Alignment.Center) {
+            Icon(icon, null, Modifier.size(size * .44f), tint = colors.onPrimaryContainer)
+        }
     }
 }

@@ -52,7 +52,8 @@ fun AdminSubjectsScreen(
     onBack: () -> Unit
 ) {
     var showDialog by rememberSaveable { mutableStateOf(false) }
-    var editingSubject by rememberSaveable { mutableStateOf<SubjectEntity?>(null) }
+    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var saving by androidx.compose.runtime.remember { mutableStateOf(false) }
     var subjectName by rememberSaveable { mutableStateOf("") }
     var subjectCode by rememberSaveable { mutableStateOf("") }
     var credits by rememberSaveable { mutableIntStateOf(4) }
@@ -63,7 +64,7 @@ fun AdminSubjectsScreen(
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         floatingActionButton = {
             androidx.compose.material3.FloatingActionButton(onClick = {
-                editingSubject = null
+                editingId = null
                 subjectName = ""
                 subjectCode = ""
                 credits = 4
@@ -86,7 +87,7 @@ fun AdminSubjectsScreen(
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 IconButton(onClick = {
-                                    editingSubject = subject
+                                    editingId = subject.subjectId
                                     subjectName = subject.subjectName
                                     subjectCode = subject.subjectCode
                                     credits = subject.credits
@@ -108,6 +109,7 @@ fun AdminSubjectsScreen(
 
     if (showDialog) {
         SubjectDialog(
+            saving = saving,
             subjectName = subjectName,
             subjectCode = subjectCode,
             credits = credits,
@@ -116,20 +118,23 @@ fun AdminSubjectsScreen(
             onSubjectCodeChange = { subjectCode = it },
             onCreditsChange = { credits = it },
             onElectiveChange = { isElective = it },
-            onDismiss = { showDialog = false },
+            onDismiss = { if (!saving) showDialog = false },
             onSave = {
                 val subject = SubjectEntity(
-                    subjectId = editingSubject?.subjectId ?: subjectCode,
+                    subjectId = editingId ?: "section_${uiState.sectionKey}_${subjectCode.trim().uppercase(java.util.Locale.ROOT)}",
                     sectionKey = uiState.sectionKey,
-                    subjectName = subjectName,
-                    subjectCode = subjectCode,
+                    subjectName = subjectName.trim(),
+                    subjectCode = subjectCode.trim(),
                     teacherName = "",
                     isElective = isElective,
                     isEnrolled = true,
                     credits = credits
                 )
-                viewModel.saveSubject(subject)
-                showDialog = false
+                saving = true
+                viewModel.saveSubject(subject) { saved ->
+                    saving = false
+                    if (saved) showDialog = false
+                }
             }
         )
     }
@@ -137,6 +142,7 @@ fun AdminSubjectsScreen(
 
 @Composable
 private fun SubjectDialog(
+    saving: Boolean,
     subjectName: String,
     subjectCode: String,
     credits: Int,
@@ -158,7 +164,7 @@ private fun SubjectDialog(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     C1TextField(value = credits.toString(), onValueChange = { onCreditsChange(it.toIntOrNull() ?: 4) }, label = stringResource(R.string.adm_field_credits), singleLine = true, modifier = Modifier.weight(1f))
                     Checkbox(checked = isElective, onCheckedChange = onElectiveChange)
-                    Text("Elective", style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.adm_elective), style = MaterialTheme.typography.bodyMedium)
                 }
             }
         },
@@ -166,7 +172,7 @@ private fun SubjectDialog(
             C1Button(
                 text = stringResource(R.string.assignment_save),
                 onClick = onSave,
-                enabled = subjectName.isNotBlank() && subjectCode.isNotBlank()
+                enabled = !saving && credits >= 0 && subjectName.isNotBlank() && subjectCode.isNotBlank()
             )
         },
         dismissButton = {

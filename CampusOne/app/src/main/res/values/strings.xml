@@ -1524,4 +1524,22 @@
     <string name="registration_save_failed">Your details are still here. Reconnect and try saving again.</string>
     <string name="registration_restore_failed">Could not restore your profile</string>
     <string name="registration_restore_failed_body">Check your internet connection and retry. We will not replace your saved profile with a new one.</string>
+    <string name="lf_posted">Item posted</string>
+    <string name="lf_sent">Request sent</string>
+    <string name="lf_shared">Contact shared</string>
+    <string name="lf_ignored">Request declined</string>
+    <string name="lf_pending">Waiting for approval</string>
+    <string name="lf_approved">Contact shared by the poster</string>
+    <string name="lf_saving">Saving…</string>
+    <string name="directory_sent">Correction sent for review</string>
+    <string name="directory_review_saved">Review saved</string>
+    <string name="academic_saved">Saved</string>
+    <string name="att_new_subject">New subject</string>
+    <string name="att_unmarked">Not marked</string>
+    <string name="att_no_day_logs">No attendance recorded for this day.</string>
+    <string name="att_year">Year %1$d</string>
+    <string name="att_batch">Batch start year</string>
+    <string name="att_major">Major</string>
+    <string name="att_minor">Minor</string>
+    <string name="att_md">MD/ID</string>
 </resources>

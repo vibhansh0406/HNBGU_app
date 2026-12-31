@@ -17,7 +17,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -66,9 +65,7 @@ fun AdminEventsScreen(
     Scaffold(
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         floatingActionButton = {
-            if (canManage) FloatingActionButton(onClick = { editing = null; showDialog = true }) {
-                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.adm_add_event))
-            }
+            if (canManage) StaffCreateAction(stringResource(R.string.adm_add_event)) { editing = null; showDialog = true }
         }
     ) { padding ->
         StaffList(padding, uiState.events.size, uiState.remoteLoading) {

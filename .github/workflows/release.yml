@@ -100,6 +100,11 @@ jobs:
           # without it the in-app update popup never fires for v1.1.5 installs.
           # Must match announce-release.yml exactly.
           VERSION_CODE=$((3000000 + MAJOR_NUM * 1000000 + MINOR_NUM * 1000 + PATCH_NUM))
+          # Six additional 1.4.1 rebuilds consumed codes through 4004007.
+          # Keep later tags ordered, including the 1.4.999 -> 1.5.0 boundary.
+          if (( VERSION_CODE >= 4004002 )); then
+            VERSION_CODE=$((VERSION_CODE + 6))
+          fi
           # Optional override: lets a release keep its version name while shipping a
           # higher versionCode. versionCode is the only value the in-app update gate
           # compares, so a rebuilt release without this can never reach existing installs.
@@ -415,6 +420,8 @@ jobs:
             BODY="CampusOne 1.4.1: working campus feed and staff editors, club-linked and standalone events, user-specific follow and RSVP, targeted links, admin feedback and sync reliability. Includes prior PDF, timetable and content deletion fixes."
           elif [[ "$RELEASE_TAG" == "v1.4.1" && "$RELEASE_CODE" == "4004007" ]]; then
             BODY="CampusOne 1.4.1 (Standard) adds a conversational registration experience with academic year and semester selection, review and Google account connection. Existing student profiles are retained. Includes previous timetable, PDF and campus-life fixes. Lite edition is deferred to a subsequent release."
+          elif [[ "$RELEASE_TAG" == "v1.4.2" ]]; then
+            BODY="CampusOne 1.4.2 adds claim status to Lost & Found, confirms directory corrections and shared study updates with the server, and shows attendance and class counts on Home."
           fi
 
           BODY_FILE="$RUNNER_TEMP/release-body.md"

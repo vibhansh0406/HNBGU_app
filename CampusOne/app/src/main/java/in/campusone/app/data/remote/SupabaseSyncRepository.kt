@@ -650,7 +650,11 @@ class SupabaseSyncRepository @Inject constructor(
     suspend fun uploadNotices(sectionKey: String, notices: List<Map<String, Any>>): Boolean {
         if (!isSyncedEnabled() || notices.isEmpty()) return false
         val result = supabaseClient.from("notices").upsert(notices)
-        if (result.isSuccess) return true
+        if (result.isSuccess) {
+            val rows = result.data as? List<*> ?: return false
+            val ids = rows.mapNotNull { (it as? Map<*, *>)?.get("id") as? String }.toSet()
+            return notices.all { row -> (row["id"] as? String)?.let { it in ids } == true }
+        }
         logFailure("notice upsert", result.error)
         // Never strip audience from a targeted notice on an older schema.
         // The migration must be applied before this payload can be published.
@@ -854,7 +858,7 @@ class SupabaseSyncRepository @Inject constructor(
             .execute()
 
     suspend fun listTimetableImports(): Result<List<Map<String, Any>>> {
-        if (!isSyncedEnabled()) return Result.success(emptyList())
+        if (!isSyncedEnabled()) return Result.failure(IllegalStateException("Session unavailable"))
         val result = supabaseClient.from("timetable_imports")
             .select("*")
             .order("created_at", ascending = false)
@@ -1013,9 +1017,18 @@ class SupabaseSyncRepository @Inject constructor(
         return result.isSuccess
     }
 
+    suspend fun voteResource(id: String): Int? {
+        if (!isSyncedEnabled()) return null
+        val result = supabaseClient.rpc("campusone_vote_resource", mapOf("p_id" to id))
+        if (!result.isSuccess) return null
+        val receipt = result.data as? Map<*, *> ?: return null
+        if (receipt["id"] != id) return null
+        return (receipt["total"] as? Number)?.toInt()?.takeIf { it > 0 }
+    }
+
     suspend fun downloadStudyResources(sectionKey: String): List<Map<String, Any>> {
         if (!isSyncedEnabled()) return emptyList()
-        val result = supabaseClient.from("study_resources")
+        val result = supabaseClient.from("campusone_resource_feed")
             .select("*")
             .eq("section_key", sectionKey)
             .order("created_at", ascending = false)
@@ -1106,26 +1119,34 @@ class SupabaseSyncRepository @Inject constructor(
         return result.data as? List<Map<String, Any>> ?: emptyList()
     }
 
+    private fun SupabaseResponse.confirmedRow(id: String): Map<*, *>? {
+        if (!isSuccess) return null
+        val row = (data as? List<*>)?.singleOrNull() as? Map<*, *> ?: return null
+        return row.takeIf { it["id"] == id }
+    }
+
     suspend fun updateLostFoundResolved(id: String): Boolean {
         if (!isSyncedEnabled()) return false
         val result = supabaseClient.from("lost_found_items")
             .eq("id", id)
             .update(mapOf("is_resolved" to true, "updated_at" to System.currentTimeMillis()))
-        return result.isSuccess
+        return result.confirmedRow(id)?.get("is_resolved") == true
     }
 
     suspend fun uploadLostFoundContactRequest(request: Map<String, Any>): Boolean {
         if (!isSyncedEnabled()) return false
-        val result = supabaseClient.from("lost_found_contact_requests").upsert(request)
-        return result.isSuccess
+        val id = request["id"] as? String ?: return false
+        val result = supabaseClient.from("lost_found_contact_requests").insert(request)
+        return result.confirmedRow(id)?.get("status") == "PENDING"
     }
 
-    suspend fun updateLostFoundContactRequest(id: String, values: Map<String, Any>): Boolean {
-        if (!isSyncedEnabled()) return false
-        val result = supabaseClient.from("lost_found_contact_requests")
+    suspend fun updateLostFoundContactRequest(id: String, status: String): Map<*, *>? {
+        if (!isSyncedEnabled()) return null
+        return supabaseClient.from("lost_found_contact_requests")
             .eq("id", id)
-            .update(values)
-        return result.isSuccess
+            .eq("status", "PENDING")
+            .update(mapOf("status" to status))
+            .confirmedRow(id)?.takeIf { it["status"] == status }
     }
 
     suspend fun downloadLostFoundContactRequests(): List<Map<String, Any>> {
@@ -1145,16 +1166,17 @@ class SupabaseSyncRepository @Inject constructor(
 
     suspend fun uploadDirectorySuggestion(suggestion: Map<String, Any>): Boolean {
         if (!isSyncedEnabled()) return false
-        val result = supabaseClient.from("directory_suggestions").upsert(suggestion)
-        return result.isSuccess
+        val result = supabaseClient.from("directory_suggestions").insert(suggestion)
+        return result.confirmedRow(suggestion["id"] as? String ?: return false)?.get("status") == "PENDING"
     }
 
     suspend fun updateDirectorySuggestion(id: String, values: Map<String, Any>): Boolean {
         if (!isSyncedEnabled()) return false
         val result = supabaseClient.from("directory_suggestions")
             .eq("id", id)
+            .eq("status", "PENDING")
             .update(values)
-        return result.isSuccess
+        return result.confirmedRow(id)?.get("status") == values["status"]
     }
 
     suspend fun deleteLostFound(itemId: String): Boolean =
@@ -1190,6 +1212,22 @@ class SupabaseSyncRepository @Inject constructor(
         val payload = response.data as? Map<*, *>
         return if (payload?.get("ok") == true) TimetablePublishOutcome(true, "Deleted")
         else TimetablePublishOutcome(false, payload?.get("error") as? String ?: "Deletion was rejected")
+    }
+
+    suspend fun saveSectionSubject(subject: `in`.campusone.app.data.local.entity.SubjectEntity): Boolean {
+        if (!isSyncedEnabled() || subject.sectionKey.isBlank() || subject.subjectId.isBlank() ||
+            subject.subjectName.isBlank() || subject.subjectCode.isBlank() || subject.credits < 0) return false
+        val result = supabaseClient.from("subjects").upsert(mapOf(
+            "id" to subject.subjectId,
+            "section_key" to subject.sectionKey,
+            "subject_name" to subject.subjectName.trim(),
+            "subject_code" to subject.subjectCode.trim(),
+            "is_elective" to subject.isElective,
+            "credits" to subject.credits,
+            "is_enrolled" to true,
+            "updated_at" to System.currentTimeMillis()
+        ))
+        return result.confirmedRow(subject.subjectId)?.get("section_key") == subject.sectionKey
     }
 
     suspend fun deleteSubjectRemote(id: String): Boolean =

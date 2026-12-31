@@ -1,6 +1,7 @@
 package `in`.campusone.app.ui.viewmodel
 
 import android.content.Context
+import `in`.campusone.app.R
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -270,7 +271,7 @@ class StudyAndCampusViewModel @Inject constructor(
 
     suspend fun obtainViewerFile(resource: StudyResourceEntity): Pair<Int, java.io.File>? =
         repository.obtainViewerFile(resource)
-    fun upvoteResource(id: String) = viewModelScope.launch { repository.upvoteResource(id) }
+    fun upvoteResource(id: String) = saveCampusAction(R.string.academic_saved) { repository.upvoteResource(id) }
     fun toggleBookmark(id: String, bookmarked: Boolean) =
         viewModelScope.launch { repository.toggleBookmarkOffline(id, bookmarked) }
 
@@ -288,12 +289,8 @@ class StudyAndCampusViewModel @Inject constructor(
         }
     }
 
-    fun reportResource(id: String) {
-        viewModelScope.launch {
-            repository.reportResourceAbuse(id)
-            _statusMessages.emit("Reported to CR & Moderator moderation queue.")
-        }
-    }
+    fun reportResource(id: String) =
+        saveCampusAction(R.string.campus_event_report_sent) { repository.reportResourceAbuse(id) }
 
     fun requestRole(role: UserRole, note: String) {
         viewModelScope.launch {
@@ -323,11 +320,12 @@ class StudyAndCampusViewModel @Inject constructor(
         dueDateFormatted: String,
         remind1Day: Boolean,
         remind2Hours: Boolean,
-        postToSection: Boolean
+        postToSection: Boolean,
+        onSaved: () -> Unit = {}
     ) {
         val p = uiState.value.profile
         val dueMillis = System.currentTimeMillis() + (dueOffsetDays * 86_400_000L)
-        viewModelScope.launch {
+        saveCampusAction(R.string.academic_saved, onSaved) {
             repository.saveAssignment(
                 id = id,
                 sectionKey = p.sectionKey,
@@ -343,7 +341,7 @@ class StudyAndCampusViewModel @Inject constructor(
                 isSharedByCrOrTeacher = postToSection,
                 authorName = if (postToSection) "${p.name} (${p.role.name})" else "Self"
             )
-            _statusMessages.emit("Assignment saved with offline reminders!")
+            true
         }
     }
 
@@ -367,11 +365,12 @@ class StudyAndCampusViewModel @Inject constructor(
         examDateIso: String,
         examTime: String,
         venue: String,
-        startMillis: Long
+        startMillis: Long,
+        onSaved: () -> Unit = {}
     ) {
         val p = uiState.value.profile
         val isStaffPublisher = p.role != UserRole.STUDENT
-        viewModelScope.launch {
+        saveCampusAction(R.string.river_exam_saved, onSaved) {
             repository.addOrPublishExam(
                 sectionKey = p.sectionKey,
                 subjectId = subjectCode,
@@ -384,7 +383,7 @@ class StudyAndCampusViewModel @Inject constructor(
                 startMillis = startMillis,
                 publishedByCr = isStaffPublisher
             )
-            _statusMessages.emit(appContext.getString(`in`.campusone.app.R.string.river_exam_saved))
+            true
         }
     }
 
@@ -393,10 +392,11 @@ class StudyAndCampusViewModel @Inject constructor(
         subjectName: String,
         unitNumber: Int,
         unitTitle: String,
-        topicTitle: String
+        topicTitle: String,
+        onSaved: () -> Unit = {}
     ) {
         val p = uiState.value.profile
-        viewModelScope.launch {
+        saveCampusAction(R.string.academic_saved, onSaved) {
             repository.addSyllabusTopic(
                 sectionKey = p.sectionKey,
                 subjectId = subjectId,
@@ -406,6 +406,7 @@ class StudyAndCampusViewModel @Inject constructor(
                 topicTitle = topicTitle,
                 publishedByCr = p.role != UserRole.STUDENT
             )
+            true
         }
     }
 
@@ -548,22 +549,15 @@ class StudyAndCampusViewModel @Inject constructor(
         }
     }
 
-    fun updateClubPage(clubId: String, description: String, email: String, socialLink: String) {
-        viewModelScope.launch {
+    fun updateClubPage(clubId: String, description: String, email: String, socialLink: String) =
+        saveCampusAction(R.string.academic_saved) {
             repository.updateClubPage(clubId, description, email, socialLink)
-            _statusMessages.emit("Club page updated!")
         }
-    }
 
-    fun approveClub(clubId: String) {
-        viewModelScope.launch {
-            val synced = repository.approveClub(clubId)
-            _statusMessages.emit(
-                if (synced) "Club approved and now public!"
-                else "Club approved on this device; server sync failed."
-            )
+    fun approveClub(clubId: String) =
+        saveCampusAction(R.string.academic_saved) {
+            repository.approveClub(clubId)
         }
-    }
 
     fun updateEventRsvp(eventId: String, newStatus: EventRsvpStatus) {
         viewModelScope.launch {
@@ -612,21 +606,41 @@ class StudyAndCampusViewModel @Inject constructor(
         }
     }
 
-    fun approveEvent(eventId: String) {
-        viewModelScope.launch {
-            val synced = repository.approveEvent(eventId)
-            _statusMessages.emit(
-                if (synced) "Event approved & published to campus feed!"
-                else "Event approved on this device; server sync failed."
-            )
+    fun approveEvent(eventId: String) =
+        saveCampusAction(R.string.academic_saved) {
+            repository.approveEvent(eventId)
         }
-    }
 
-    fun reportEvent(eventId: String) {
+    fun reportEvent(eventId: String) =
+        saveCampusAction(R.string.campus_event_report_sent) {
+            repository.reportEvent(eventId)
+        }
+
+    private val _savingCampusAction = MutableStateFlow(false)
+    val savingCampusAction = _savingCampusAction.asStateFlow()
+    private val _campusActionFailed = MutableStateFlow(false)
+    val campusActionFailed = _campusActionFailed.asStateFlow()
+
+    private fun saveCampusAction(
+        success: Int,
+        onSaved: () -> Unit = {},
+        operation: suspend () -> Boolean
+    ) {
+        if (!_savingCampusAction.compareAndSet(false, true)) return
+        _campusActionFailed.value = false
         viewModelScope.launch {
-            val ok = repository.reportEvent(eventId)
-            _statusMessages.emit(appContext.getString(if (ok) `in`.campusone.app.R.string.campus_event_report_sent
-                else `in`.campusone.app.R.string.campus_mutation_failed))
+            val saved = try {
+                operation()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            } finally {
+                _savingCampusAction.value = false
+            }
+            _campusActionFailed.value = !saved
+            if (saved) onSaved()
+            _statusMessages.emit(appContext.getString(if (saved) success else R.string.campus_mutation_failed))
         }
     }
 
@@ -637,11 +651,12 @@ class StudyAndCampusViewModel @Inject constructor(
         desc: String,
         location: String,
         preferredContactMethod: String,
-        photoUri: String? = null
+        photoUri: String? = null,
+        onSaved: () -> Unit = {}
     ) {
         val p = uiState.value.profile
-        viewModelScope.launch {
-            val res = repository.addLostFoundItem(
+        saveCampusAction(R.string.lf_posted, onSaved) {
+            repository.addLostFoundItem(
                 collegeId = p.collegeId,
                 type = type,
                 category = category,
@@ -652,54 +667,34 @@ class StudyAndCampusViewModel @Inject constructor(
                 posterName = p.name,
                 preferredContactMethod = preferredContactMethod,
                 photoUri = photoUri
-            )
-            if (res.isSuccess) {
-                _statusMessages.emit("Item posted. Your contact details stay private until you accept a claim request.")
-            } else {
-                _statusMessages.emit(res.exceptionOrNull()?.message ?: "Could not post item")
-            }
+            ).isSuccess
         }
     }
 
-    fun sendClaimRequest(item: LostFoundEntity, message: String) {
+    fun sendClaimRequest(item: LostFoundEntity, message: String, onSaved: () -> Unit = {}) {
         val p = uiState.value.profile
-        viewModelScope.launch {
-            repository.sendLostFoundClaimRequest(
-                item = item,
-                requesterUid = p.uid.ifBlank { "uid_requester" },
-                requesterName = p.name,
-                message = message
-            )
-            _statusMessages.emit("Claim / Contact request sent to ${item.posterName}!")
+        saveCampusAction(R.string.lf_sent, onSaved) {
+            repository.sendLostFoundClaimRequest(item, p.uid, p.name, message).isSuccess
         }
     }
 
-    fun respondToClaimRequest(request: LostFoundContactRequestEntity, accept: Boolean) {
-        viewModelScope.launch {
+    fun respondToClaimRequest(request: LostFoundContactRequestEntity, accept: Boolean) =
+        saveCampusAction(if (accept) R.string.lf_shared else R.string.lf_ignored) {
             repository.respondToContactRequest(request, accept)
-            _statusMessages.emit(
-                if (accept) "Request accepted! Your chosen contact method is now shared with ${request.requesterName}."
-                else "Request ignored. Your contact details remain private."
-            )
         }
-    }
 
     fun resolveLostFound(id: String) =
-        viewModelScope.launch { repository.markLostFoundResolved(id) }
+        saveCampusAction(R.string.campus_badge_resolved) { repository.markLostFoundResolved(id) }
 
-    fun reportLostFound(id: String) {
-        viewModelScope.launch {
-            repository.reportLostFound(id)
-            _statusMessages.emit("Reported to CR & Moderator moderation queue.")
-        }
-    }
+    fun reportLostFound(id: String) =
+        saveCampusAction(R.string.campus_event_report_sent) { repository.reportLostFound(id) }
 
     fun hideLostFoundByCr(id: String) =
-        viewModelScope.launch { repository.hideLostFoundByCr(id) }
+        saveCampusAction(R.string.academic_saved) { repository.hideLostFoundByCr(id) }
 
-    fun submitDirectoryCorrection(contactId: String, contactName: String, proposedChange: String) {
+    fun submitDirectoryCorrection(contactId: String, contactName: String, proposedChange: String, onSaved: () -> Unit = {}) {
         val p = uiState.value.profile
-        viewModelScope.launch {
+        saveCampusAction(R.string.directory_sent, onSaved) {
             repository.submitDirectorySuggestion(
                 collegeId = p.collegeId,
                 contactId = contactId,
@@ -708,14 +703,12 @@ class StudyAndCampusViewModel @Inject constructor(
                 suggesterName = p.name,
                 proposedChange = proposedChange
             )
-            _statusMessages.emit("Correction submitted to Moderator / Admin moderation queue!")
         }
     }
 
     fun resolveDirectorySuggestion(id: String, approve: Boolean) {
-        viewModelScope.launch {
+        saveCampusAction(R.string.directory_review_saved) {
             repository.resolveDirectorySuggestion(id, approve)
-            _statusMessages.emit(if (approve) "Suggestion approved!" else "Suggestion dismissed.")
         }
     }
 }

@@ -254,3 +254,9 @@ Start with the review queues and publishing links. Keep profile counts with Peop
 Phones use a single scrollable column. With 624dp of usable content in a non-compact window and a font scale at most 1.3, keep the date selector with resources on the left and the selected day's agenda on the right. Retain one shared date selection.
 
 [Review the layouts and verification status](docs/android-redesign/Planner.md).
+
+### Planner and action feedback
+
+Home shows the current attendance ring beside the numeric percentage when data exists. The class tab counts periods for the selected date. Study shortcuts use the same symbols in both layouts. Empty illustrations use two static sheets with a theme-coloured foreground icon.
+
+Shared publication forms retain input while awaiting the server. Show progress and keep the submit action available after a failure. Contact requests show pending, declined or accepted status. Only the requester sees an approved contact on the board.

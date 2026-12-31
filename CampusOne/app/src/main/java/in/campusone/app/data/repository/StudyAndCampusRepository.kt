@@ -224,8 +224,8 @@ class StudyAndCampusRepository @Inject constructor(
                         uploaderUid = map["uploader_uid"] as? String ?: "",
                         uploaderName = map["uploader_name"] as? String ?: "Student",
                         showUploaderName = map["show_uploader_name"] as? Boolean ?: true,
-                        upvotes = (map["upvotes"] as? Number)?.toInt() ?: 0,
-                        isUpvotedByMe = local?.isUpvotedByMe ?: false,
+                        upvotes = (map["vote_total"] as? Number)?.toInt() ?: 0,
+                        isUpvotedByMe = map["voted_by_me"] == true,
                         isBookmarkedOffline = local?.isBookmarkedOffline ?: false,
                         reportCount = (map["report_count"] as? Number)?.toInt() ?: 0,
                         isFlagged = map["is_flagged"] as? Boolean ?: false,
@@ -307,9 +307,7 @@ class StudyAndCampusRepository @Inject constructor(
                         dateFormatted = local?.dateFormatted ?: "Posted recently",
                         posterUid = row["poster_uid"] as? String ?: "",
                         posterName = row["poster_name"] as? String ?: "Campus member",
-                        preferredContactMethod = (row["poster_phone"] as? String).orEmpty()
-                            .ifBlank { (row["poster_email"] as? String).orEmpty() }
-                            .ifBlank { local?.preferredContactMethod.orEmpty() },
+                        preferredContactMethod = "",
                         status = if (resolved) "RESOLVED" else "OPEN",
                         isResolved = resolved,
                         isArchived = local?.isArchived ?: false,
@@ -729,12 +727,18 @@ class StudyAndCampusRepository @Inject constructor(
         return values
     }
 
-    suspend fun upvoteResource(id: String) = studyDao.upvoteResource(id)
+    suspend fun upvoteResource(id: String): Boolean {
+        val uid = authManager.currentUserId() ?: return false
+        val total = supabaseSync.voteResource(id) ?: return false
+        if (authManager.currentUserId() != uid) return false
+        studyDao.confirmResourceVote(id, total)
+        return true
+    }
 
-    /** Records the abuse report locally and files it in the central moderation queue. */
-    suspend fun reportResourceAbuse(id: String) {
+    suspend fun reportResourceAbuse(id: String): Boolean {
+        if (!supabaseSync.submitContentReport("RESOURCE", id, "")) return false
         studyDao.reportResourceAbuse(id)
-        runCatching { supabaseSync.submitContentReport("RESOURCE", id, "") }
+        return true
     }
 
     suspend fun moderateHideResource(id: String, hidden: Boolean) = studyDao.setResourceHiddenByCr(id, hidden)
@@ -782,11 +786,11 @@ class StudyAndCampusRepository @Inject constructor(
             sharedSourceId = if (isSharedByCrOrTeacher) actualId else null,
             authorName = authorName
         )
-        studyDao.upsertAssignments(listOf(entity))
-
-        // Supabase permanent sync
-        if (supabaseSync.isSyncedEnabled()) {
-            supabaseSync.uploadAssignments(sectionKey, listOf(mapOf<String, Any>(
+        if (isSharedByCrOrTeacher) {
+            val target = AudienceTarget.forProfile(prefs.userProfile.first())
+            check(target.isValid())
+            check(supabaseSync.uploadAssignments(sectionKey, listOf(mapOf<String, Any>(
+                "audience" to target.toRemoteObject(),
                 "id" to entity.id,
                 "section_key" to entity.sectionKey,
                 "subject_id" to entity.subjectId,
@@ -807,8 +811,9 @@ class StudyAndCampusRepository @Inject constructor(
                 "is_synced" to entity.isSynced,
                 "created_at" to entity.createdAtMillis,
                 "updated_at" to entity.updatedAtMillis
-            )))
+            ))))
         }
+        studyDao.upsertAssignments(listOf(entity))
     }
 
     suspend fun addSharedAssignmentToPersonalList(id: String) =
@@ -859,11 +864,8 @@ class StudyAndCampusRepository @Inject constructor(
             reminderEnabled = true,
             publishedByCrOrTeacher = publishedByCr
         )
-        studyDao.upsertExams(listOf(entity))
-
-        // Supabase permanent sync
-        if (supabaseSync.isSyncedEnabled()) {
-            supabaseSync.uploadExams(sectionKey, listOf(mapOf(
+        if (publishedByCr) {
+            check(supabaseSync.uploadExams(sectionKey, listOf(mapOf(
                 "id" to entity.id,
                 "section_key" to entity.sectionKey,
                 "subject_id" to entity.subjectId,
@@ -878,8 +880,9 @@ class StudyAndCampusRepository @Inject constructor(
                 "reminder_enabled" to entity.reminderEnabled,
                 "published_by_cr_or_teacher" to entity.publishedByCrOrTeacher,
                 "updated_at" to entity.updatedAtMillis
-            )))
+            ))))
         }
+        studyDao.upsertExams(listOf(entity))
     }
 
     suspend fun addSyllabusTopic(
@@ -902,6 +905,19 @@ class StudyAndCampusRepository @Inject constructor(
             isCompleted = false,
             publishedByCrOrTeacher = publishedByCr
         )
+        if (publishedByCr) {
+            require(unitNumber > 0 && entity.topicTitle.isNotBlank() && entity.subjectName.isNotBlank())
+            check(supabaseSync.uploadSyllabusTopics(listOf(mapOf(
+                "id" to entity.id,
+                "section_key" to sectionKey,
+                "subject_id" to entity.subjectId,
+                "subject_name" to entity.subjectName,
+                "unit_number" to entity.unitNumber,
+                "unit_title" to entity.unitTitle,
+                "topic_title" to entity.topicTitle,
+                "updated_at" to entity.updatedAtMillis
+            ))))
+        }
         studyDao.upsertSyllabusTopics(listOf(entity))
     }
 
@@ -1077,10 +1093,9 @@ class StudyAndCampusRepository @Inject constructor(
         campusLifeDao.upsertClubs(listOf(club))
     }
 
-    suspend fun updateClubPage(clubId: String, description: String, email: String, socialLink: String) {
-        campusLifeDao.updateClubDetails(clubId, description.trim(), email.trim(), socialLink.trim())
-        runCatching {
-            supabaseClient.from("clubs")
+    suspend fun updateClubPage(clubId: String, description: String, email: String, socialLink: String): Boolean {
+        val uid = authManager.currentUserId() ?: return false
+        val response = supabaseClient.from("clubs")
                 .eq("id", clubId)
                 .update(
                     mapOf(
@@ -1090,7 +1105,10 @@ class StudyAndCampusRepository @Inject constructor(
                         "updated_at" to System.currentTimeMillis()
                     )
                 )
-        }
+        val row = (response.data as? List<*>)?.singleOrNull() as? Map<*, *> ?: return false
+        if (!response.isSuccess || row["id"] != clubId || authManager.currentUserId() != uid) return false
+        campusLifeDao.updateClubDetails(clubId, description.trim(), email.trim(), socialLink.trim())
+        return true
     }
 
     suspend fun approveClub(clubId: String): Boolean {
@@ -1225,7 +1243,7 @@ class StudyAndCampusRepository @Inject constructor(
         val verifiedUid = authManager.currentUserId()
             ?: throw IllegalStateException("Sign in before posting a Lost & Found item")
         val now = System.currentTimeMillis()
-        val itemId = "lf_$now"
+        val itemId = "lf_${java.util.UUID.randomUUID()}"
         val title = itemTitle.trim()
         val details = description.trim()
         val place = location.trim()
@@ -1280,7 +1298,7 @@ class StudyAndCampusRepository @Inject constructor(
             dateFormatted = "Just now",
             posterUid = verifiedUid,
             posterName = posterName,
-            preferredContactMethod = contact,
+            preferredContactMethod = "",
             status = "OPEN",
             isResolved = false,
             isArchived = false,
@@ -1310,8 +1328,8 @@ class StudyAndCampusRepository @Inject constructor(
             revealedContactInfo = null,
             createdAtMillis = now
         )
-        campusLifeDao.upsertContactRequest(req)
-        supabaseSync.uploadLostFoundContactRequest(
+        require(verifiedUid != item.posterUid && message.isNotBlank())
+        check(supabaseSync.uploadLostFoundContactRequest(
             mapOf(
                 "id" to req.id,
                 "item_id" to req.itemId,
@@ -1324,40 +1342,39 @@ class StudyAndCampusRepository @Inject constructor(
                 "status" to "PENDING",
                 "created_at" to now
             )
-        )
+        ))
+        check(authManager.currentUserId() == verifiedUid)
+        campusLifeDao.upsertContactRequest(req)
     }
 
     suspend fun respondToContactRequest(
         request: LostFoundContactRequestEntity,
         accept: Boolean
-    ) {
+    ): Boolean {
+        val uid = authManager.currentUserId() ?: return false
+        if (uid != request.posterUid) return false
         val status = if (accept) "ACCEPTED" else "IGNORED"
-        val contactToShare = if (accept) {
-            campusLifeDao.getLostFoundById(request.itemId)?.preferredContactMethod
-                ?: "Verified via CampusOne"
-        } else {
-            null
-        }
-        campusLifeDao.updateContactRequestStatus(request.id, status, contactToShare)
-        val values = mutableMapOf<String, Any>("status" to status)
-        contactToShare?.let { values["revealed_contact_info"] = it }
-        supabaseSync.updateLostFoundContactRequest(request.id, values)
+        val row = supabaseSync.updateLostFoundContactRequest(request.id, status) ?: return false
+        if (authManager.currentUserId() != uid) return false
+        val contact = row["revealed_contact_info"] as? String
+        if (accept && contact.isNullOrBlank()) return false
+        campusLifeDao.updateContactRequestStatus(request.id, status, null)
+        return true
     }
 
-    suspend fun markLostFoundResolved(id: String) {
+    suspend fun markLostFoundResolved(id: String): Boolean {
+        val uid = authManager.currentUserId() ?: return false
+        if (!supabaseSync.updateLostFoundResolved(id) || uid != authManager.currentUserId()) return false
         campusLifeDao.markLostFoundResolved(id)
-        runCatching {
-            supabaseClient.from("lost_found_items")
-                .eq("id", id)
-                .update(mapOf("is_resolved" to true, "updated_at" to System.currentTimeMillis()))
-        }
+        return true
     }
 
-    suspend fun reportLostFound(id: String) = campusLifeDao.reportLostFoundAbuse(id)
+    suspend fun reportLostFound(id: String) = supabaseSync.submitContentReport("LOST_FOUND", id, "")
 
-    suspend fun hideLostFoundByCr(id: String) {
+    suspend fun hideLostFoundByCr(id: String): Boolean {
+        if (!supabaseSync.adminModerateContent("LOST_FOUND", id, "HIDE")) return false
         campusLifeDao.hideLostFoundByCr(id)
-        runCatching { supabaseSync.adminModerateContent("LOST_FOUND", id, "HIDE") }
+        return true
     }
 
     // Phase 3.3: Campus Directory, Suggestions & Map
@@ -1377,11 +1394,24 @@ class StudyAndCampusRepository @Inject constructor(
         suggesterUid: String,
         suggesterName: String,
         proposedChange: String
-    ) {
+    ): Boolean {
         val now = System.currentTimeMillis()
-        val id = "sug_$now"
+        val id = "sug_${java.util.UUID.randomUUID()}"
         val change = proposedChange.trim()
-        val verifiedUid = authManager.currentUserId() ?: suggesterUid
+        val verifiedUid = authManager.currentUserId() ?: return false
+        if (verifiedUid != suggesterUid || change.isBlank()) return false
+        if (!supabaseSync.uploadDirectorySuggestion(
+            mapOf(
+                "id" to id,
+                "college_id" to collegeId,
+                "field" to contactId,
+                "current_value" to contactName,
+                "suggested_value" to change,
+                "submitted_by" to verifiedUid,
+                "status" to "PENDING",
+                "created_at" to now
+            )
+        ) || authManager.currentUserId() != verifiedUid) return false
         campusLifeDao.insertDirectorySuggestion(
             DirectorySuggestionEntity(
                 id = id,
@@ -1394,24 +1424,14 @@ class StudyAndCampusRepository @Inject constructor(
                 status = "PENDING"
             )
         )
-        supabaseSync.uploadDirectorySuggestion(
-            mapOf(
-                "id" to id,
-                "college_id" to collegeId,
-                "field" to contactId,
-                "current_value" to contactName,
-                "suggested_value" to change,
-                "submitted_by" to verifiedUid,
-                "status" to "PENDING",
-                "created_at" to now
-            )
-        )
+        return true
     }
 
-    suspend fun resolveDirectorySuggestion(id: String, approve: Boolean) {
+    suspend fun resolveDirectorySuggestion(id: String, approve: Boolean): Boolean {
         val status = if (approve) "APPROVED" else "REJECTED"
+        if (!supabaseSync.updateDirectorySuggestion(id, mapOf("status" to status))) return false
         campusLifeDao.updateDirectorySuggestionStatus(id, status)
-        supabaseSync.updateDirectorySuggestion(id, mapOf("status" to status))
+        return true
     }
 
     private fun Map<String, Any>.textOrNull(key: String): String? =

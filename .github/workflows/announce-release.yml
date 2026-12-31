@@ -86,7 +86,7 @@ jobs:
             elif [[ "$RUN_WORKFLOW" == "Publish 1.4.1 campus life architecture hotfix" ]]; then
               [[ "$TAG" == "v1.4.1" && "$CODE" == "4004006" ]] || exit 1
               MIN="$CODE"
-            elif [[ "$RUN_WORKFLOW" == "Publish CampusOne APK Release" && "$TAG" == "v1.4.1" && "$CODE" == "4004007" ]]; then
+            elif [[ "$RUN_WORKFLOW" == "Publish CampusOne APK Release" && ( ( "$TAG" == "v1.4.1" && "$CODE" == "4004007" ) || ( "$TAG" == "v1.4.2" && "$CODE" == "4004008" ) ) ]]; then
               # Approved Standard-only urgent release (Lite deferred to a follow-up task).
               # Keep full Standard manifest integrity verification, and do not enable
               # force-update automatically until post-publish endpoints are verified healthy.

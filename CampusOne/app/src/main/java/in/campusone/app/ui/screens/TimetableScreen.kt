@@ -793,7 +793,7 @@ private fun AcademicCalendarMonthGrid(
 }
 
 @Composable
-private fun CalendarMonthPage(
+internal fun CalendarMonthPage(
     month: YearMonth,
     today: LocalDate,
     columns: Int,

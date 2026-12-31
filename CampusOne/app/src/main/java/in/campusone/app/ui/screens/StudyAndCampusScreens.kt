@@ -1350,7 +1350,7 @@ private fun StudyResourceCard(
                     Spacer(Modifier.width(C1Spacing.sm))
                     Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(18.dp))
                 }
-                TextButton(onClick = onUpvote, modifier = Modifier.heightIn(min = C1Height.touch)) {
+                TextButton(onClick = onUpvote, enabled = !res.isUpvotedByMe, modifier = Modifier.heightIn(min = C1Height.touch)) {
                     Icon(Icons.Default.ThumbUp, stringResource(R.string.study_upvote_cd),
                         Modifier.size(18.dp).toggleSquash(res.isUpvotedByMe),
                         tint = if (res.isUpvotedByMe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1838,6 +1838,8 @@ fun AssignmentsScreen(
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var groupBySubject by rememberSaveable { mutableStateOf(false) }
     var assignmentQuery by rememberSaveable { mutableStateOf("") }
+    val saving by viewModel.savingCampusAction.collectAsStateWithLifecycle()
+    val failed by viewModel.campusActionFailed.collectAsStateWithLifecycle()
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
     val tasksState = androidx.compose.foundation.lazy.rememberLazyListState()
     var sharedFocus by rememberSaveable { mutableStateOf<String?>(null) }
@@ -1845,7 +1847,7 @@ fun AssignmentsScreen(
     val now = System.currentTimeMillis()
     val endOfToday = java.time.Instant.ofEpochMilli(now).atZone(HOME_CAMPUS_ZONE).toLocalDate()
         .plusDays(1).atStartOfDay(HOME_CAMPUS_ZONE).toInstant().toEpochMilli() - 1L
-    val isCrOrModerator = uiState.profile.role == UserRole.CR || uiState.profile.role == UserRole.MODERATOR
+    val isCrOrModerator = uiState.profile.role in setOf(UserRole.ADMIN, UserRole.CR) || uiState.profile.isActiveModerator
 
     LaunchedEffect(focusAssignmentId, uiState.assignments) {
         val target = focusAssignmentId?.let { id -> uiState.assignments.firstOrNull { it.id == id } }
@@ -1978,6 +1980,7 @@ fun AssignmentsScreen(
 
     if (showAddDialog) {
         AddAssignmentDialog(
+            saving = saving, failed = failed,
             isCrOrModerator = isCrOrModerator,
             onDismiss = { showAddDialog = false },
             onSave = { subjectId, subjectTag, title, description, priority, dueOffsetDays, dueDateFormatted, remind1Day, remind2Hours, postToSection ->
@@ -1991,9 +1994,9 @@ fun AssignmentsScreen(
                     dueDateFormatted = dueDateFormatted,
                     remind1Day = remind1Day,
                     remind2Hours = remind2Hours,
-                    postToSection = postToSection
+                    postToSection = postToSection,
+                    onSaved = { showAddDialog = false }
                 )
-                showAddDialog = false
             }
         )
     }
@@ -2135,6 +2138,8 @@ private fun AssignmentItemCard(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AddAssignmentDialog(
+    saving: Boolean,
+    failed: Boolean,
     isCrOrModerator: Boolean,
     onDismiss: () -> Unit,
     onSave: (
@@ -2172,6 +2177,7 @@ private fun AddAssignmentDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)
             ) {
+                CampusSaveFeedback(saving, failed)
                 C1TextField(
                     value = subjectTag,
                     onValueChange = { subjectTag = it },
@@ -2261,7 +2267,7 @@ private fun AddAssignmentDialog(
                         postToWholeSection
                     )
                 },
-                enabled = title.isNotBlank() && subjectTag.isNotBlank(),
+                enabled = !saving && title.isNotBlank() && subjectTag.isNotBlank(),
                 modifier = Modifier.fillMaxWidth()
             )
         },
@@ -2306,6 +2312,8 @@ fun ExamsAndSyllabusScreen(
     viewModel: StudyAndCampusViewModel
 ) {
     val canPublish = uiState.profile.role in setOf(UserRole.ADMIN, UserRole.CR) || uiState.profile.isActiveModerator
+    val saving by viewModel.savingCampusAction.collectAsStateWithLifecycle()
+    val failed by viewModel.campusActionFailed.collectAsStateWithLifecycle()
     var showAddExamDialog by rememberSaveable { mutableStateOf(false) }
     var showAddTopicDialog by rememberSaveable { mutableStateOf(false) }
     var selectedExamTab by rememberSaveable { mutableIntStateOf(0) }
@@ -2471,16 +2479,16 @@ fun ExamsAndSyllabusScreen(
                     ExamDateField(dateIso) { dateIso = it }
                     ExamTimeField(dateIso, time) { time = it }
                     C1TextField(value = venue, onValueChange = { venue = it }, label = stringResource(R.string.study_field_exam_venue))
+                    CampusSaveFeedback(saving, failed)
                 }
             },
             confirmButton = {
                 C1Button(
                     text = stringResource(R.string.study_save_exam),
-                    enabled = startMillis != null && name.isNotBlank() && code.isNotBlank(),
+                    enabled = !saving && startMillis != null && name.isNotBlank() && code.isNotBlank(),
                     onClick = {
                         if (startMillis != null) {
-                            viewModel.addExam(code, name, examTitle, dateIso.trim(), time, venue, startMillis)
-                            showAddExamDialog = false
+                            viewModel.addExam(code, name, examTitle, dateIso.trim(), time, venue, startMillis) { showAddExamDialog = false }
                         }
                     }
                 )
@@ -2498,6 +2506,7 @@ fun ExamsAndSyllabusScreen(
     if (canPublish && showAddTopicDialog) {
         var subjId by rememberSaveable { mutableStateOf(uiState.profile.courseId) }
         var subjName by rememberSaveable { mutableStateOf(uiState.profile.courseName) }
+        var unitNumber by rememberSaveable { mutableStateOf("") }
         var unitTitle by rememberSaveable { mutableStateOf("") }
         var topicTitle by rememberSaveable { mutableStateOf("") }
 
@@ -2507,16 +2516,20 @@ fun ExamsAndSyllabusScreen(
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(C1Spacing.sm)) {
                     C1TextField(value = subjName, onValueChange = { subjName = it }, label = stringResource(R.string.study_field_subject_name))
+                    C1TextField(value = unitNumber, onValueChange = { unitNumber = it.filter(Char::isDigit).take(3) }, label = stringResource(R.string.adm_field_unit_number))
                     C1TextField(value = unitTitle, onValueChange = { unitTitle = it }, label = stringResource(R.string.study_field_unit_header))
                     C1TextField(value = topicTitle, onValueChange = { topicTitle = it }, label = stringResource(R.string.study_field_syllabus_topics))
+                    CampusSaveFeedback(saving, failed)
                 }
             },
             confirmButton = {
                 C1Button(
                     text = stringResource(R.string.study_add_topic),
+                    enabled = !saving && (unitNumber.toIntOrNull() ?: 0) > 0 && subjName.isNotBlank() && topicTitle.isNotBlank(),
                     onClick = {
-                        viewModel.addSyllabusTopic(subjId, subjName, uiState.profile.semester, unitTitle, topicTitle)
-                        showAddTopicDialog = false
+                        unitNumber.toIntOrNull()?.let { unit ->
+                            viewModel.addSyllabusTopic(subjId, subjName, unit, unitTitle, topicTitle) { showAddTopicDialog = false }
+                        }
                     }
                 )
             },
