@@ -192,3 +192,11 @@ jobs:
           DB="postgresql://postgres:postgres@127.0.0.1:55322/postgres"
           psql "$DB" -v ON_ERROR_STOP=1 --single-transaction -f supabase/migrations/20261231121000_resource_votes.sql
           psql "$DB" -v ON_ERROR_STOP=1 -f supabase/tests/resource_vote_contract.sql
+      - name: Verify attendance key migration and subject credits
+        run: |
+          set -euo pipefail
+          DB="postgresql://postgres:postgres@127.0.0.1:55322/postgres"
+          psql "$DB" -v ON_ERROR_STOP=1 --single-transaction -f supabase/migrations/20261231122000_attendance_owner_keys.sql
+          psql "$DB" -v ON_ERROR_STOP=1 --single-transaction -f supabase/migrations/20261231123000_section_subjects.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -c "select credits from public.subjects limit 0"
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/tests/attendance_owner_keys.sql
