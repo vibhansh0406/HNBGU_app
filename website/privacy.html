@@ -80,7 +80,7 @@
     <h2>2. Summary</h2>
     <ul>
      <li>We do not sell your personal data, show ads or use advertising identifiers. The app has no subscriptions or in-app purchases.</li>
-     <li>The Android app does not include third-party advertising or product-analytics SDKs. The website does use PostHog analytics and a first-party pageview counter, explained below and in the <a href="/cookies">Cookie &amp; Analytics Policy</a>.</li>
+     <li>The Android app does not include third-party advertising or product-analytics SDKs. The website does use PostHog analytics and a first-party pageview counter, and offers optional Google Analytics on the homepage, explained below and in the <a href="/cookies">Cookie &amp; Analytics Policy</a>.</li>
      <li>App sign-in uses Google Sign-In and Supabase Authentication. We receive the basic account details needed to sign you in, not your Google password.</li>
      <li>You can ask for access, correction or deletion of your data at any time by emailing <a href="mailto:campusone.service@gmail.com">campusone.service@gmail.com</a>. See <a href="/grievance">Grievance &amp; data requests</a>.</li>
      <li>We use HTTPS, Supabase row-level security and restricted maintainer access. No method of storage or transmission is completely secure.</li>
@@ -102,6 +102,7 @@
     <p>When you submit the Early Access form, we collect your name, email or WhatsApp number, course, year, interest, experience answers, contribution interests, availability and optional note. When you submit an app review, we collect your name, email, app version, device model, overall rating, sections tested, bugs, suggestions, what worked and use-after-launch answer.</p>
     <p>We also store the IP address and user agent sent with each form submission to prevent abuse, spam and duplicate entries. Rate limiting uses your IP address with short-lived counters in Upstash Redis. If you email us, we receive your email address, name (if you include it) and the contents of your message.</p>
     <h3>Website analytics and logs</h3>
+    <p>Google Analytics 4 is an optional homepage traffic measurement service. It is disabled unless you choose Allow Google Analytics at the bottom of the homepage; it may then use first-party analytics cookies and send pageview/session information to Google. We disable enhanced measurement and advertising personalisation and send a clean homepage URL without query parameters. You may withdraw consent there at any time. See our <a href="/cookies#google-analytics">Cookie &amp; Analytics Policy</a>.</p>
     <p>Every page loads a script from our own domain that starts PostHog product analytics and sends a first-party pageview notification to our backend. Depending on the page and browser, this collects the page path and query string, referrer, campaign parameters, language and timezone, approximate location derived from your IP address (country, region, city, postal code and rounded coordinates), browser and device details, screen and viewport size, hardware and network details, battery level and charging state, visit counts and identifiers stored in your browser. Cloudflare also keeps standard security and request logs. The <a href="/cookies">Cookie &amp; Analytics Policy</a> lists the storage keys and telemetry fields in detail.</p>
     <h3>Local data on your device</h3>
     <p>The app stores attendance logs, timetable data, cached notices and other content in a local database, and keeps saved files and preferences on your device so core screens work offline. This local data stays on your device unless it is synced through your signed-in account. Clearing app storage or uninstalling the app removes the local copy.</p>
@@ -134,6 +135,7 @@
      <li><strong>Supabase</strong> — authentication, database, storage and row-level security.</li>
      <li><strong>Google</strong> — Google Sign-In, Firebase Cloud Messaging and Google ML Kit language models.</li>
      <li><strong>PostHog</strong> — website product analytics (United States cloud).</li>
+     <li><strong>Google Analytics</strong> — optional homepage measurement, only after affirmative consent. See <a href="https://policies.google.com/technologies/partner-sites" rel="noopener noreferrer">Google's partner-site data policy</a>.</li>
      <li><strong>Upstash</strong> — Redis rate limiting, duplicate checks and pageview counters.</li>
      <li><strong>Telegram</strong> — private owner notifications for new form submissions and pageviews.</li>
      <li><strong>GitHub</strong> — source code, releases, update downloads and private storage of eligible study resources.</li>
