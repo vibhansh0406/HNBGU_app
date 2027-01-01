@@ -70,7 +70,7 @@
    </section>
    <section id="storage">
     <h2>2. What we store in your browser</h2>
-    <p>The table lists the first-party storage keys we set and the storage used by PostHog analytics. Most pages also use JavaScript and stylesheets stored in your browser's normal HTTP cache; these do not identify you.</p>
+    <p>The table lists first-party storage keys and PostHog storage; optional Google Analytics storage is described separately below. Most pages also use JavaScript and stylesheets stored in your browser's normal HTTP cache; these do not identify you.</p>
     <div class="legal-table-wrap">
      <table class="legal-table">
       <thead>
@@ -85,11 +85,14 @@
       </tbody>
      </table>
     </div>
-    <p>We do not currently ask for cookie consent through a banner. Where consent is required for analytics under applicable law, you can refuse or withdraw it using the browser controls in section 6 or by contacting us in section 8.</p>
+    <p>Google Analytics is optional and initially disabled. You can allow or withdraw Google Analytics using the preferences at the bottom of the homepage. Other existing website analytics are described in this policy; browser controls in section 6 can also be used to refuse storage.</p>
    </section>
    <section id="posthog">
+    <h2 id="google-analytics">Optional Google Analytics</h2>
+    <p>The homepage can optionally use Google Analytics 4 for aggregate website traffic measurement. It is disabled unless you affirmatively choose Allow Google Analytics in the <a href="/#ga4-preferences">homepage preferences</a>. If allowed, the Google tag loads and sends pageview and session measurement to Google; the homepage URL is sent without query strings and the tag does not intentionally collect form entries or personalised advertising signals. Enhanced measurement is disabled.</p>
+    <p>Your preference is stored on your device as <code>campusone.ga4.consent.v1</code> in localStorage. If you allow analytics, Google may store first-party analytics cookies prefixed <code>co_ga4</code>. Choose Do not allow in the same preferences to disable further Google Analytics measurement and remove those cookies on this origin. Other existing analytics are described below. See <a href="https://policies.google.com/technologies/partner-sites" rel="noopener noreferrer">Google's partner-site data policy</a>.</p>
     <h2>3. PostHog analytics</h2>
-    <p>Every website page loads a script from our own domain at <code>/api/ph</code>. It initialises PostHog, a product analytics service, with a project key supplied by our server. PostHog's JavaScript library is loaded from <code>us-assets.i.posthog.com</code> and events are sent to <code>us.i.posthog.com</code> (PostHog's United States cloud). Our site security policy only allows these PostHog endpoints and our own domain for scripts and connections.</p>
+    <p>Every website page loads a script from our own domain at <code>/api/ph</code>. It initialises PostHog, a product analytics service, with a project key supplied by our server. PostHog's JavaScript library is loaded from <code>us-assets.i.posthog.com</code> and events are sent to <code>us.i.posthog.com</code> (PostHog's United States cloud). Our site security policy allows these PostHog endpoints, our own domain, and the non-advertising Google Analytics endpoints described below.</p>
     <p>PostHog records:</p>
     <ul>
      <li>page views and page leaves, including the page path and query string, referrer and campaign (UTM) parameters;</li>
